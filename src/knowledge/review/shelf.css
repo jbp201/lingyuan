@@ -1,0 +1,108 @@
+.lyr-shelf {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 65px);
+  padding: clamp(27px, 6vh, 68px) var(--lyr-pad);
+  width: min(1030px, 100%);
+  margin-inline: auto;
+  overflow: auto;
+  min-height: 0;
+  align-items: start;
+}
+.lyr-start,
+.lyr-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+}
+.lyr-intro {
+  display: flex;
+  gap: 15px;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+.lyr-intro > span {
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  flex: none;
+}
+.lyr-intro h2 {
+  font-size: 21px;
+  line-height: 1.5;
+}
+.lyr-intro p,
+.lyr-empty p {
+  line-height: 1.8;
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 7px;
+}
+.lyr-recent {
+  gap: 11px;
+}
+.lyr-recent h3 {
+  margin-bottom: 5px;
+}
+.lyr-work {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+  padding-right: 8px;
+}
+.lyr-work:hover {
+  border-color: color-mix(in srgb, var(--line), var(--accent) 48%);
+}
+.lyr-work > button:first-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+  padding: 15px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lyr-work span {
+  color: var(--accent);
+  font-size: 12.5px;
+}
+.lyr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 48px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  flex: 1;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.lyr-empty > svg {
+  color: var(--accent);
+}
+.lyr-empty p {
+  max-width: 380px;
+}
+.lyr-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  z-index: 5;
+  color: var(--muted);
+}

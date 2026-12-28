@@ -1,5 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, BookOpenText, FileSearch, LoaderCircle, NotebookPen, Plus } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  LibraryBig,
+  ArrowRight,
+  BookOpenText,
+  FileSearch,
+  LoaderCircle,
+  NotebookPen,
+  Plus,
+} from 'lucide-react'
 import { errorText } from '../studio/model'
 import type { KnowledgeHit, KnowledgeProps, KnowledgeSource } from './contract'
 import { AddSources, type SourcePicker, type SourceTab } from './AddSources'
@@ -16,13 +24,15 @@ import { currentHit, Dialog, ErrorLine } from './ui'
 import { useLibrary } from './use-library'
 import { emptySearch, useResults, type SearchState } from './use-results'
 import './knowledge.css'
+import { resumeReview } from './review/return-point'
+const ReviewWorkspace = lazy(() => import('./review/Workspace'))
 
 export type { KnowledgeHit, KnowledgeProps, KnowledgeSource } from './contract'
 
 type Layer =
   | { type: 'add'; picker: SourcePicker }
   | { type: 'topic'; topic?: Topic }
-  | { type: 'panel' | 'desk' }
+  | { type: 'panel' | 'desk' | 'review' }
   | { type: 'reader'; id: string; start?: KnowledgeHit }
   | { type: 'memo'; hit: KnowledgeHit; deleting?: boolean }
 
@@ -65,7 +75,9 @@ function Workspace({ api }: { api: KnowledgeProps }) {
   const [savedFilter, filter] = useState(resume?.savedFilter || '')
   const [diverse, diversify] = useState(resume?.diverse ?? false)
   const [limit, more] = useState(12)
-  const [layer, show] = useState<Layer | undefined>(resume?.layer)
+  const [layer, show] = useState<Layer | undefined>(() =>
+    resumeReview(scope) ? { type: 'review' } : resume?.layer,
+  )
   const [selections, select] = useState<KnowledgeHit[]>(resume?.selections || [])
   const [draft, edit] = useState<EvidenceDraft>(resume?.draft || blank)
   const feed = useRef<HTMLDivElement>(null)
@@ -241,6 +253,15 @@ function Workspace({ api }: { api: KnowledgeProps }) {
       <header className="lyk-head">
         <h1>知识库</h1>
         <div className="row">
+          <button
+            className="btn lyk-review-open"
+            aria-label="综述工作台"
+            title="综述工作台"
+            onClick={() => show({ type: 'review' })}
+          >
+            <LibraryBig size={16} />
+            综述
+          </button>
           <button className="btn" onClick={() => api.openNote()}>
             <NotebookPen size={16} />
             笔记
@@ -343,6 +364,20 @@ function Workspace({ api }: { api: KnowledgeProps }) {
             )}
           </section>
         </div>
+      )}
+      {layer?.type === 'review' && (
+        <Suspense fallback={null}>
+          <ReviewWorkspace
+            scope={scope}
+            notes={api.notes}
+            picks={tray}
+            close={close}
+            saveFile={api.saveFile}
+            open={(kind, itemId, locator) => api.openStudio({ kind, itemId, locator })}
+            openNote={(id) => api.openNote(id)}
+            openUrl={api.openUrl}
+          />
+        </Suspense>
       )}
       {layer?.type === 'add' && (
         <AddSources

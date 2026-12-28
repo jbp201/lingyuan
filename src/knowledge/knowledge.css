@@ -395,3 +395,21 @@
     }
   }
 }
+
+@container knowledge (max-width:408px) {
+  .lyk-head .row .btn {
+    padding-inline: 10px;
+  }
+  .lyk-head .row .btn:not(.primary) svg {
+    display: none;
+  }
+}
+@container knowledge (max-width:342px) {
+  .lyk-head .row .btn {
+    padding-inline: 7px;
+    font-size: 12.5px;
+  }
+  .lyk-head .row {
+    gap: 4px;
+  }
+}

@@ -6,7 +6,7 @@ const bibType: Record<SourceType, string> = {
   journal: 'article',
   book: 'book',
   conference: 'inproceedings',
-  thesis: 'phdthesis',
+  thesis: 'thesis',
   online: 'online',
   other: 'misc',
 }
@@ -22,7 +22,7 @@ const risType: Record<SourceType, string> = {
 export function sourceKind(value: string): SourceType {
   const type = value.toLowerCase()
   if (/^(article|jour|jfull|journal-article|article-journal)$/.test(type)) return 'journal'
-  if (/^(book|ebook|chap|monograph|book-chapter|edited-book|inbook)$/.test(type)) return 'book'
+  if (/^(book|ebook|chap|monograph|book-chapter|edited-book|inbook|incollection)$/.test(type)) return 'book'
   if (/proceeding|conference|^conf$|^cpaper$/.test(type)) return 'conference'
   if (/thes|dissertation/.test(type)) return 'thesis'
   if (/web|elec|online/.test(type)) return 'online'
@@ -61,6 +61,22 @@ function groupAt(text: string, at: number): [string, number] {
   throw new Error('BibTeX 中有未闭合的括号或引号。')
 }
 
+function bibAuthors(value: string) {
+  const names: string[] = []
+  let depth = 0,
+    at = 0
+  for (const match of value.matchAll(/\\.|[{}]|\s+and\s+/gi)) {
+    if (match[0] === '{') depth++
+    else if (match[0] === '}') depth = Math.max(0, depth - 1)
+    else if (!depth && !match[0].startsWith('\\')) {
+      names.push(bibValue(value.slice(at, match.index)))
+      at = match.index! + match[0].length
+    }
+  }
+  names.push(bibValue(value.slice(at)))
+  return names.filter(Boolean)
+}
+
 function parseBib(text: string): Source[] {
   const items: Source[] = []
   const head = /@([a-zA-Z]+)\s*[{(]/g
@@ -72,6 +88,7 @@ function parseBib(text: string): Source[] {
     const comma = body.indexOf(',')
     if (comma < 0) continue
     const fields: Record<string, string> = Object.create(null)
+    let authors: string[] = []
     prop.lastIndex = comma + 1
     for (let pair = prop.exec(body); pair; pair = prop.exec(body)) {
       const from = prop.lastIndex
@@ -85,6 +102,7 @@ function parseBib(text: string): Source[] {
         prop.lastIndex = next < 0 ? body.length : next
         value = body.slice(from, prop.lastIndex)
       }
+      if (pair[1].toLowerCase() === 'author') authors = bibAuthors(value)
       fields[pair[1].toLowerCase()] = bibValue(value)
     }
     const item = newSource()
@@ -94,10 +112,7 @@ function parseBib(text: string): Source[] {
       key: safeKey(body.slice(0, comma)) || item.key,
       type: sourceKind(match[1]),
       title: f.title || '',
-      authors: (f.author || '')
-        .split(/\s+and\s+/i)
-        .map((a) => a.trim())
-        .filter(Boolean),
+      authors,
       year: (f.year || f.date)?.match(/\d{4}/)?.[0],
       publication: f.journal || f.journaltitle || f.booktitle,
       publisher: f.publisher || f.school || f.institution,
@@ -199,8 +214,13 @@ export function parseSources(input: string): Source[] {
 
 export function asBibTex(sources: Source[]): string {
   const escape = (value: string) => value.replace(/[{}%&#_$]/g, (c) => '\\' + c).replace(/\r?\n/g, ' ')
+  const keys = new Set<string>()
   return sources
-    .map((s) => {
+    .map((s, index) => {
+      const base = safeKey(s.key) || 'ref-' + (index + 1)
+      let key = base
+      for (let n = 2; keys.has(key); n++) key = base + '-' + n
+      keys.add(key)
       const fields: Record<string, string | undefined> = {
         title: s.title,
         author: s.authors.join(' and '),
@@ -221,10 +241,25 @@ export function asBibTex(sources: Source[]): string {
         '@' +
         bibType[s.type] +
         '{' +
-        safeKey(s.key) +
+        key +
         ',\n' +
         Object.entries(fields)
-          .flatMap(([name, value]) => (value ? ['  ' + name + ' = {' + escape(value) + '}'] : []))
+          .flatMap(([name, value]) => {
+            if (!value) return []
+            const content =
+              name === 'author'
+                ? s.authors
+                    .map((author) =>
+                      /\s+and\s+|\b(?:university|organization|institute|committee|association|group|laboratory|consortium|team)\b/i.test(
+                        author,
+                      )
+                        ? '{' + escape(author) + '}'
+                        : escape(author),
+                    )
+                    .join(' and ')
+                : escape(value)
+            return ['  ' + name + ' = {' + content + '}']
+          })
           .join(',\n') +
         '\n}'
       )

@@ -1,0 +1,422 @@
+@import './shelf.css';
+@import './extract.css';
+
+.lyr-root {
+  width: min(1300px, 96vw);
+  height: min(960px, 94dvh);
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow-float);
+  container: review / inline-size;
+  --lyr-pad: clamp(18px, 2.5vw, 30px);
+}
+.lyr-root[open] {
+  display: flex;
+  flex-direction: column;
+}
+.lyr-root::backdrop {
+  background: #12182e59;
+  backdrop-filter: blur(5px);
+}
+.lyr-header,
+.lyr-top,
+.lyr-actions,
+.lyr-topic-line,
+.lyr-filters,
+.lyr-page-nav {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+.lyr-header {
+  padding: 13px var(--lyr-pad);
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  flex: none;
+}
+.lyr-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+}
+.lyr-header svg {
+  color: var(--accent);
+}
+.lyr-header button svg {
+  color: var(--muted);
+}
+.lyr-header > .icon-btn {
+  margin-right: -7px;
+}
+.lyr-caption,
+.lyr-root small,
+.lyr-root .row-data small {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lyr-top {
+  padding: 15px var(--lyr-pad) 8px;
+  flex: none;
+}
+.lyr-top > .icon-btn {
+  margin-left: -6px;
+}
+.lyr-top .row-data {
+  gap: 1px;
+}
+.lyr-top .row-data strong {
+  font-size: 18px;
+  font-weight: 650;
+}
+.lyr-top .row-data small {
+  font-size: 11.5px;
+}
+.lyr-top .row-data small svg {
+  color: var(--success);
+}
+.lyr-actions {
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 0 var(--lyr-pad) 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lyr-actions [role='status'] {
+  color: var(--success);
+}
+.lyr-root > .alert-panel {
+  margin: 8px var(--lyr-pad);
+}
+.lyr-matrix {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 17px var(--lyr-pad);
+}
+.lyr-topic-line {
+  justify-content: space-between;
+  line-height: 1.7;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 13.5px;
+}
+.lyr-topic-line > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.lyr-topic-line > strong {
+  white-space: nowrap;
+  color: var(--accent);
+  font-size: 13px;
+}
+.lyr-filters {
+  justify-content: space-between;
+}
+.lyr-filters > .row {
+  width: min(40%, 370px);
+}
+.lyr-filters .input {
+  width: min(120px, 42%);
+  font-size: 13px;
+}
+.lyr-filters .categories button {
+  flex: none;
+  padding: 8px 10px;
+}
+.lyr-sheet {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.lyr-sheet table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  table-layout: fixed;
+  min-width: 1214px;
+}
+.lyr-sheet th,
+.lyr-sheet td {
+  padding: 12px 13px;
+  vertical-align: top;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: left;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.lyr-sheet th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 600;
+}
+.lyr-sheet th:first-child,
+.lyr-sheet td:first-child {
+  width: 241px;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.lyr-sheet th:first-child {
+  z-index: 3;
+  background: var(--panel);
+}
+.lyr-sheet th:nth-child(2) {
+  width: 110px;
+}
+.lyr-sheet th:last-child {
+  width: 114px;
+}
+.lyr-sheet td {
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.lyr-sheet td:last-child,
+.lyr-sheet th:last-child {
+  border-right: 0;
+}
+.lyr-sheet tr:hover td {
+  background: var(--panel);
+}
+.lyr-label {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+  flex-direction: column;
+  text-align: left;
+}
+.lyr-label strong,
+.lyr-cell,
+.lyr-label small {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.lyr-label strong {
+  font-size: 13.5px;
+  line-height: 1.58;
+}
+.lyr-label:hover strong {
+  color: var(--accent);
+}
+.lyr-label small {
+  -webkit-line-clamp: 2;
+}
+.lyr-blank {
+  font-size: 12px;
+  color: var(--subtle);
+}
+.lyr-status {
+  width: fit-content;
+  display: block;
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 3px 8px;
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 7px;
+  margin-bottom: 5px;
+}
+.lyr-status[data-status='include'] {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
+}
+.lyr-status[data-status='later'] {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 11%, var(--surface));
+}
+.lyr-status[data-status='exclude'] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+}
+
+@container review (max-width:890px) {
+  .lyr-filters {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .lyr-filters > .row {
+    width: 100%;
+  }
+  .lyr-filters .categories {
+    width: 100%;
+  }
+}
+@container review (max-width:715px) {
+  .lyr-shelf {
+    display: flex;
+    flex-direction: column;
+    padding-block: 19px 35px;
+    align-items: stretch;
+    gap: 28px;
+  }
+  .lyr-intro h2 {
+    font-size: 19px;
+  }
+  .lyr-start {
+    gap: 13px;
+  }
+  .lyr-sheet {
+    border: none;
+    border-radius: 0;
+  }
+  .lyr-sheet table,
+  .lyr-sheet tbody {
+    display: block;
+    min-width: 0;
+  }
+  .lyr-sheet thead,
+  .lyr-sheet td[data-field] {
+    display: none;
+  }
+  .lyr-sheet tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    gap: 10px 6px;
+    padding: 13px;
+  }
+  .lyr-sheet td,
+  .lyr-sheet td:first-child {
+    width: auto;
+    min-width: 0;
+    border: none;
+    position: static;
+    padding: 0;
+    background: transparent;
+  }
+  .lyr-sheet td:nth-child(2) {
+    max-width: 95px;
+    overflow: hidden;
+  }
+  .lyr-sheet td:last-child {
+    grid-column: 1/-1;
+  }
+  .lyr-sheet td:nth-child(2) .lyr-caption {
+    display: block;
+    max-width: 85px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .lyr-label strong {
+    font-size: 14px;
+  }
+  .lyr-sheet tr:hover td {
+    background: transparent;
+  }
+  .lyr-matrix {
+    gap: 11px;
+    padding-block: 12px;
+  }
+  .lyr-topic-line {
+    font-size: 12.5px;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .lyr-topic-line > strong {
+    font-size: 12px;
+  }
+  .lyr-actions {
+    gap: 7px 15px;
+    padding-bottom: 9px;
+  }
+  .lyr-actions .text-btn {
+    min-height: 32px;
+  }
+  .lyr-top {
+    gap: 7px;
+    padding-block: 10px 4px;
+  }
+  .lyr-top .row-data strong {
+    font-size: 15px;
+  }
+  .lyr-top .btn {
+    padding-inline: 9px;
+  }
+  .lyr-top .btn svg {
+    display: none;
+  }
+  .lyr-header {
+    padding-block: 10px;
+  }
+  .lyr-header h2 {
+    font-size: 16px;
+  }
+  .lyr-matrix > .lyr-caption {
+    display: none;
+  }
+}
+@container review (max-width:365px) {
+  .lyr-top .btn {
+    padding-inline: 7px;
+    font-size: 12.5px;
+  }
+  .lyr-top > .icon-btn {
+    min-width: 26px;
+    width: 26px;
+    margin-left: -5px;
+  }
+  .lyr-top {
+    gap: 4px;
+  }
+  .lyr-top .row-data small {
+    font-size: 10.5px;
+  }
+}
+@media (max-width: 760px) {
+  .lyr-root[open] {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    --lyr-pad: 15px;
+    padding: var(--top) var(--right) var(--bottom) var(--left);
+  }
+}
+@media (max-height: 540px) {
+  .lyr-root .lyr-topic-line,
+  .lyr-root .lyr-matrix > .lyr-caption {
+    display: none;
+  }
+  .lyr-root .lyr-header {
+    padding-block: 4px;
+  }
+  .lyr-root .lyr-top,
+  .lyr-root .lyr-actions {
+    padding-block: 4px;
+  }
+}

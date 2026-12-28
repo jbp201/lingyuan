@@ -49,9 +49,17 @@ export function mergeSources(current: Source[], additions: Source[]): { items: S
   let skipped = 0
   for (const entry of additions) {
     const byTitle = entry.title && entry.year ? titles.get(compact(entry.title) + entry.year) : undefined
+    // Same-title publications in the same year can have different authors. When identifiers
+    // are unavailable, retain versions with distinct first authors for manual screening.
+    const other = byTitle !== undefined ? items[byTitle] : undefined
+    const authorsAgree =
+      other &&
+      !!entry.authors[0] &&
+      !!other.authors[0] &&
+      compact(entry.authors[0]) === compact(other.authors[0])
     const match =
       (entry.doi ? dois.get(entry.doi.toLowerCase()) : undefined) ??
-      (byTitle !== undefined && !(entry.doi && items[byTitle].doi) ? byTitle : undefined)
+      (byTitle !== undefined && authorsAgree && !(entry.doi && items[byTitle].doi) ? byTitle : undefined)
     if (match !== undefined) {
       const old = items[match]
       if (old.provenance === 'local' && entry.provenance !== 'local' && !old.title) {
@@ -217,7 +225,7 @@ export function compileCitations(text: string, sources: Source[], style: Citatio
   if (style === 'apa')
     ordered.sort((a, b) => (a.authors[0] ?? a.title).localeCompare(b.authors[0] ?? b.title))
   const references = ordered.map((entry, i) => reference(entry, style, i + 1))
-  const heading = [...body.matchAll(/^#{1,6}\\s+(.+)$/gm)].at(-1)?.[1].trim()
+  const heading = [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].at(-1)?.[1].trim()
   const hasReferenceHeading = !!heading && /^(?:参考文献|references)$/i.test(heading)
   const markdown = references.length
     ? body.trimEnd() + (hasReferenceHeading ? '\n\n' : '\n\n## 参考文献\n\n') + references.join('\n\n')

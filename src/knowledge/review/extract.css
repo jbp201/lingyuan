@@ -1,0 +1,333 @@
+.lyr-pane {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lyr-page-nav {
+  flex: none;
+  justify-content: space-between;
+  padding: 6px var(--lyr-pad);
+}
+.lyr-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.lyr-fields,
+.lyr-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+  min-height: 0;
+  padding: 21px var(--lyr-pad) 37px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.lyr-fields h2 {
+  font-size: 18px;
+  line-height: 1.55;
+  margin: 0 0 5px;
+}
+.lyr-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 13px;
+}
+.lyr-meta,
+.lyr-check,
+.lyr-note,
+.lyr-good,
+.lyr-quote,
+.lyr-risk,
+.lyr-output-view {
+  font-size: 13px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.lyr-meta summary,
+.lyr-output-view summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 590;
+}
+.lyr-meta p {
+  margin-top: 7px;
+  color: var(--muted);
+}
+.lyr-quote,
+.lyr-note,
+.lyr-good,
+.lyr-output-view {
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: var(--panel);
+}
+.lyr-quote {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.lyr-note,
+.lyr-risk {
+  color: var(--warning);
+}
+.lyr-note {
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+}
+.lyr-note > p + p {
+  margin-top: 6px;
+}
+.lyr-good {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
+}
+.lyr-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+.lyr-check input,
+.lyr-source-list input {
+  flex: none;
+  min-width: 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+.lyr-field-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lyr-field-list label {
+  font-size: 13px;
+  font-weight: 620;
+}
+.lyr-field-list textarea {
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.lyr-evidence {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  gap: 13px;
+}
+.lyr-proof {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 16px 14px;
+  background: var(--surface);
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+.lyr-proof blockquote {
+  border-left: 3px solid var(--accent);
+  padding: 2px 0 2px 13px;
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  max-height: 260px;
+  overflow: auto;
+  line-height: 1.85;
+}
+.lyr-proof p {
+  font-size: 12.5px;
+}
+.lyr-proof .icon-btn {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+}
+.lyr-root .sheet-modal .switch-tabs {
+  max-width: 100%;
+  overflow: auto;
+}
+.lyr-root .sheet-modal .switch-tabs button {
+  flex: none;
+}
+.lyr-source-list,
+.lyr-hit-list,
+.lyr-audit-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  max-height: 40dvh;
+  overscroll-behavior: contain;
+}
+.lyr-source-list label,
+.lyr-hit-list button,
+.lyr-fix {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  cursor: pointer;
+  border-radius: 11px;
+  text-align: left;
+  padding: 12px;
+}
+.lyr-source-list label:hover,
+.lyr-hit-list button:hover,
+.lyr-fix:hover {
+  background: var(--panel);
+}
+.lyr-source-list label[data-used='true'] {
+  opacity: 0.6;
+}
+.lyr-hit-list {
+  max-height: 26dvh;
+  gap: 5px;
+}
+.lyr-hit-list button,
+.lyr-fix {
+  display: block;
+  flex: none;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.lyr-hit-list button[data-active='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyr-hit-list button span,
+.lyr-fix span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.7;
+}
+.lyr-pdf-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px auto;
+  gap: 9px;
+}
+.lyr-source-text {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  max-height: 36dvh;
+  overflow: auto;
+}
+.lyr-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.lyr-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 15px;
+  border-radius: 13px;
+  background: var(--panel);
+}
+.lyr-facts strong {
+  font-size: 24px;
+  color: var(--accent);
+}
+.lyr-facts span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lyr-output-view > * + * {
+  margin-top: 8px;
+}
+.lyr-output-view .lyr-fix:hover {
+  background: var(--hover);
+}
+.lyr-audit-list {
+  gap: 10px;
+  max-height: 53dvh;
+}
+.lyr-audit-list article {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lyr-audit-list article strong {
+  font-size: 13px;
+}
+@container review (max-width:740px) {
+  .lyr-detail {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .lyr-fields,
+  .lyr-evidence {
+    flex: none;
+    overflow: visible;
+    gap: 14px;
+    padding-block: 15px 22px;
+  }
+  .lyr-evidence {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .lyr-page-nav {
+    padding-block: 2px;
+  }
+  .lyr-two {
+    gap: 9px;
+  }
+  .lyr-field-list textarea {
+    font-size: 15px;
+  }
+  .lyr-root .sheet-modal .switch-tabs button {
+    padding: 7px 9px;
+  }
+  .lyr-root .sheet-modal .modal-foot .btn {
+    font-size: 13px;
+  }
+  .lyr-facts {
+    gap: 7px;
+  }
+  .lyr-facts > div {
+    padding: 10px;
+  }
+  .lyr-facts strong {
+    font-size: 20px;
+  }
+  .lyr-facts span {
+    font-size: 12px;
+  }
+  .lyr-pdf-picker {
+    grid-template-columns: minmax(0, 1fr) 67px auto;
+    gap: 6px;
+  }
+  .lyr-pdf-picker .btn {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+}
+
+.lyr-image {
+  max-height: 45dvh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lyr-image img {
+  display: block;
+  height: auto;
+  max-width: none;
+}

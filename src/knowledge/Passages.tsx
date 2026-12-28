@@ -274,7 +274,7 @@ export function Reader({
       <ErrorLine message={error} clear={() => fail('')} />
       {deleting ? (
         <p className="explain">
-          将从所有专题中移除此来源，同时删除对应的索引、收藏和批注。原笔记或办公作品会保留。
+          将从所有专题中移除此来源，同时删除对应的索引、收藏和批注。原笔记或办公作品会保留。综述提取记录单独保存，移除索引后相关摘录会标记为待核对。
         </p>
       ) : !ready ? (
         <p className="explain">

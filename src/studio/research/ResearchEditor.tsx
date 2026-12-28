@@ -1,5 +1,5 @@
 import { SearchDialog, SourceEditor } from './SourceDialogs'
-import { useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   CheckSquare,
@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  ClipboardList,
   Table2,
   Trash2,
   Upload,
@@ -32,11 +33,12 @@ import {
 import { blankPaper, errorText, type Collection, type Source } from '../model'
 import { decodeText, readLocalFile } from '../ingest'
 import { sourceUrl, citeLabels, reference, mergeSources } from './citations'
-import { asCsl } from './csl'
-import { asBibTex, asRis, parseSources } from './exchange'
+import { ExportSources } from './ExportSources'
+import { parseSources } from './exchange'
 import './research.css'
+const ReviewWorkspace = lazy(() => import('../../knowledge/review/Workspace'))
 
-type Panel = 'search' | 'paste' | 'edit' | 'delete' | 'ai' | 'notes' | 'detail' | 'export'
+type Panel = 'search' | 'paste' | 'edit' | 'delete' | 'ai' | 'notes' | 'detail' | 'export' | 'review'
 
 function Status({ item }: { item: Source }) {
   return (
@@ -53,9 +55,9 @@ function subtitle(item: Source): string {
   return [people, item.year, item.publication || item.publisher].filter(Boolean).join(' · ')
 }
 
-export default function ResearchEditor({ value, change, title, locator }: EditorProps<Collection>) {
+export default function ResearchEditor({ value, change, title, locator, id }: EditorProps<Collection>) {
   const { sources, style } = value
-  const { start, open, openUrl, notify, run, save } = useStudio()
+  const { start, open, openUrl, notify, save, scope } = useStudio()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const [chosen, setChosen] = useState(new Set<string>())
@@ -258,8 +260,11 @@ export default function ResearchEditor({ value, change, title, locator }: Editor
             <Button icon={Download} disabled={!batch.length} onClick={() => show('export')}>
               导出所选
             </Button>
-            <Button icon={Table2} disabled={!batch.length} onClick={matrix}>
+            <Button icon={ClipboardList} tone="soft" onClick={() => show('review')}>
               综述矩阵
+            </Button>
+            <Button icon={Table2} disabled={!batch.length} onClick={matrix}>
+              快速建表
             </Button>
             <Button icon={FilePlus2} disabled={!batch.length} onClick={() => draft()}>
               生成初稿
@@ -340,6 +345,20 @@ export default function ResearchEditor({ value, change, title, locator }: Editor
         <span>本机文献库 · {sources.length} 条</span>
         <span>题录匹配不等于全文核验</span>
       </div>
+      {panel === 'review' && (
+        <Suspense fallback={null}>
+          <ReviewWorkspace
+            scope={scope}
+            close={close}
+            seed={{ workId: id, title, items: selected, style }}
+            open={(_kind, book, position) => open(book, position?.page)}
+            openUrl={openUrl}
+            saveFile={(name, _mime, bytes) =>
+              save(name.replace(/\.(?:docx|xlsx)$/i, ''), name.endsWith('.xlsx') ? 'xlsx' : 'docx', bytes)
+            }
+          />
+        </Suspense>
+      )}
       {panel === 'search' && <SearchDialog close={close} target={target} add={add} update={edit} />}
       {(panel === 'edit' || panel === 'notes') && (
         <SourceEditor
@@ -401,44 +420,7 @@ export default function ResearchEditor({ value, change, title, locator }: Editor
           </div>
         </Dialog>
       )}
-      {panel === 'export' && (
-        <Dialog title={'导出 ' + batch.length + ' 条题录'} onClose={close}>
-          <div className="lyx-stack">
-            <p className="lyx-muted">
-              已勾选时仅导出选中项，否则导出当前筛选结果。题录文件可能包含摘要与笔记。
-            </p>
-            {(['bib', 'ris', 'json', 'txt'] as const).map((format) => (
-              <Button
-                icon={Download}
-                tone="outline"
-                key={format}
-                onClick={() => {
-                  close()
-                  run('导出题录', () =>
-                    save(
-                      title + ' · 选录',
-                      format,
-                      format === 'bib'
-                        ? asBibTex(batch)
-                        : format === 'ris'
-                          ? asRis(batch)
-                          : format === 'json'
-                            ? asCsl(batch)
-                            : batch.map((s, i) => reference(s, style, i + 1)).join('\n\n'),
-                    ),
-                  )
-                }}
-              >
-                {
-                  { bib: 'BibTeX', ris: 'RIS', json: 'CSL JSON', txt: citeLabels[style] + ' · 仅参考文献' }[
-                    format
-                  ]
-                }
-              </Button>
-            ))}
-          </div>
-        </Dialog>
-      )}
+      {panel === 'export' && <ExportSources batch={batch} title={title} style={style} close={close} />}
       {panel === 'paste' && (
         <Dialog
           title="粘贴题录"
@@ -462,7 +444,8 @@ export default function ResearchEditor({ value, change, title, locator }: Editor
         >
           <div className="lyx-stack">
             <p className="lyx-muted">
-              支持 BibTeX、RIS、CSL JSON，或每行一条 DOI / 引文。纯文本按原文保存，之后可逐条联网核对。
+              支持 Zotero 的 BibTeX、RIS、CSL JSON，以及常见 Zotero 条目 JSON。纯文本请每行一条 DOI
+              或引文，之后可逐条联网核对。
             </p>
             <textarea
               autoFocus

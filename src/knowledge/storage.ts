@@ -250,6 +250,7 @@ export async function clearKnowledge(scope: string) {
   const stores = ['sources', 'passages', 'buckets', 'topics', 'cards'] as const
   const tx = (await db()).transaction([...stores], 'readwrite')
   await Promise.all([...stores.map((store) => tx.objectStore(store).delete(inScope(scope))), tx.done])
+  await (await import('./review/library')).clearReviews(scope)
 }
 
 export async function includeSource(scope: string, topicId: string, sourceId: string) {
