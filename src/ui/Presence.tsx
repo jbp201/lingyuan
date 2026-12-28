@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Bell, PanelBottomClose } from 'lucide-react'
+import { Bell, PanelBottomClose, LockKeyhole } from 'lucide-react'
 import { toast, update, useData, warn } from '../core/app'
 import { isDesktop, platform } from '../platform'
 import { call } from '../platform/desktop'
 import { useHub } from '../sync/coordinator'
 import { useLocal } from '../sync/local'
+import { useTasks } from './useTasks'
+import { busy } from '../core/runner'
 import { Row, Toggle } from './primitives'
 
 export function TrayActivity() {
@@ -13,14 +15,9 @@ export function TrayActivity() {
     (s) => s.requests.length + (s.cloud?.invites.filter((i) => i.to === s.cloud?.selfId).length ?? 0),
   )
   const invites = useLocal((s) => s.host?.pending.length || 0)
-  const waiting = useData((s) =>
-    !s.keepTray
-      ? 0
-      : s.threads.filter((t) => t.entries.some((m) => m.state === 'review' && m.approval)).length,
-  )
-  const running = useData((s) =>
-    !s.keepTray ? 0 : s.threads.filter((t) => t.entries.some((m) => m.state === 'running')).length,
-  )
+  const threads = useTasks()
+  const waiting = enabled ? threads.filter((t) => busy(t)?.approval).length : 0
+  const running = enabled ? threads.filter((t) => busy(t)?.state === 'running').length : 0
   useEffect(() => {
     if (!isDesktop) return
     let active = true
@@ -42,6 +39,7 @@ export function TrayActivity() {
 export function PresenceSettings() {
   const notify = useData((s) => s.notify)
   const tray = useData((s) => s.keepTray)
+  const privateChat = useData((s) => !!s.privateByDefault)
   const [permission, setPermission] = useState<'granted' | 'prompt' | 'denied' | null>(() =>
     platform.notificationPermission ? null : 'granted',
   )
@@ -100,6 +98,17 @@ export function PresenceSettings() {
           value={notify && permission === 'granted'}
           onChange={(v) => void switchNotice(v).catch(warn)}
           label="任务提醒"
+        />
+      </Row>
+      <Row
+        title="新对话默认仅本机"
+        icon={LockKeyhole}
+        note="不自动同步给配对设备。发送时仍会提交给选定的模型。"
+      >
+        <Toggle
+          label="默认仅本机"
+          value={privateChat}
+          onChange={(privateByDefault) => update({ privateByDefault })}
         />
       </Row>
       {isDesktop && (

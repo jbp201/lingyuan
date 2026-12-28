@@ -29,6 +29,7 @@ import {
   safeError,
   toast,
   update,
+  useData,
   ui,
   threadById,
   replaceThread,
@@ -51,6 +52,7 @@ import type { Thread } from '../core/types'
 import { platform, isAndroid, isDesktop } from '../platform'
 import { local, localSend, hostCommand, resumeLocal } from './local'
 import { remind } from '../core/notifications'
+import { sameTask } from './paths'
 import { builtin } from '../core/skills'
 import { ownedResult, packResult, importResult } from './works'
 import { refreshPlanLinks, startPlanLinks, stopPlanLinks, receivePlan } from './plan-bridge'
@@ -58,6 +60,7 @@ import { base64Encode, base64Decode, MAX_TRANSFER } from '../shared/lan'
 
 type Out = { peer: PeerRef; wire: Wire; key?: string; failed?: string }
 type Saved = {
+  nodeId: string
   rules: Record<string, Permissions>
   noticed: string[]
   outgoing: Out[]
@@ -78,6 +81,7 @@ export type HubState = Saved & {
   loaded: boolean
 }
 const blank = (): Saved => ({
+  nodeId: '',
   rules: {},
   noticed: [],
   outgoing: [],
@@ -115,8 +119,8 @@ const storeName = () => scope() + '.sync-work'
 const fileName = (key: string, n: number, owner = scope()) => owner + '.packet.' + key + '.' + n
 async function persist() {
   if (!hub().loaded) return
-  const { rules, noticed, outgoing, requests, reports, inbox, known, name } = hub()
-  await writeData(storeName(), { rules, noticed, outgoing, requests, reports, inbox, known, name })
+  const { rules, noticed, outgoing, requests, reports, inbox, known, name, nodeId } = hub()
+  await writeData(storeName(), { rules, noticed, outgoing, requests, reports, inbox, known, name, nodeId })
 }
 function patch(next: Partial<Saved>) {
   set(next)
@@ -237,6 +241,21 @@ export function cloudDevices() {
   return hub().cloud?.devices.filter((d) => d.id !== hub().cloud?.selfId) || []
 }
 const time = () => Date.now()
+useData.subscribe((state, previous) => {
+  if (
+    !hub().loaded ||
+    !hub().outgoing.length ||
+    (state.threads === previous.threads && state.syncConversations === previous.syncConversations)
+  )
+    return
+  const next = hub().outgoing.filter((row) => {
+    const packet = row.wire.body
+    if (packet.type !== 'thread') return true
+    const item = threadById(packet.thread)
+    return !!(state.syncConversations && item && !item.private)
+  })
+  if (next.length !== hub().outgoing.length) void patch({ outgoing: next }).catch(warn)
+})
 const ttl = 7 * 86400000
 async function transmit(row: Out) {
   const { peer, wire } = row
@@ -359,6 +378,7 @@ export async function shareThread(ref: PeerRef, t: Thread) {
   const p = addr(ref)
   if (!p || !p.permission.share || t.private || t.origin || !t.entries.length) return
   const snapshot = snapshotFor(t, p)
+  snapshot.sourceNode = hub().nodeId
   await forward(p, snapshot, 'thread/' + t.id)
 }
 export async function shareRecent(ref: PeerRef) {
@@ -430,17 +450,36 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     originAt: body.updated,
     entries,
     origin: linkFor(peer, body.thread),
+    originNode: body.sourceNode || existing?.originNode,
     archived: existing?.archived,
     pinned: existing?.pinned,
     mode: body.mode,
     skill: body.skill,
   }
+  const sibling = copy.originNode
+    ? data().threads.find((t) => t.id !== copy.id && sameTask(t, copy))
+    : undefined
+  if (sibling && !existing) {
+    copy.localAlias = sibling.localAlias
+    if (sibling.localAlias) copy.title = sibling.localAlias
+    copy.pinned = sibling.pinned
+    copy.archived = sibling.archived
+  }
   replaceThread(copy)
   const pending = busy(copy)?.approval
-  if (pending && busy(existing)?.approval?.id !== pending.id) {
+  if (
+    pending &&
+    busy(existing)?.approval?.id !== pending.id &&
+    busy(sibling)?.approval?.id !== pending.id
+  ) {
     toast(peer.name + ' 正在等待确认')
     remind('灵元设备接力', '有新的操作等待审核。', 'thread', tid)
-  } else if (busy(existing) && !busy(copy) && (document.hidden || ui().thread !== tid)) {
+  } else if (
+    busy(existing) &&
+    !busy(copy) &&
+    (!sibling || !!busy(sibling) || (sibling.originAt || 0) < body.updated) &&
+    (document.hidden || ui().thread !== tid)
+  ) {
     remind('灵元设备接力', '配对设备上的任务已结束。点击查看结果。', 'thread', tid)
   }
 }
@@ -916,7 +955,9 @@ export async function initHub() {
     },
   }).catch(warn)
   if (serial !== generation) return
-  set({ ...blank(), ...saved, loaded: true, name: saved.name || appName })
+  set({ ...blank(), ...saved, loaded: true, name: saved.name || appName, nodeId: saved.nodeId || id() })
+  if (!saved.nodeId) await persist()
+  if (serial !== generation) return
   await expireQueue()
   await onLocal()
   void pollCloud()

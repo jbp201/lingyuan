@@ -173,8 +173,14 @@ export async function openScope(account: string) {
       {
         ...uiDefault(),
         mode: next.defaultMode,
+        localOnly: next.privateByDefault,
         ...(pendingLogin
-          ? { draft: prev.draft, skillId: prev.skillId, mode: prev.mode }
+          ? {
+              draft: prev.draft,
+              skillId: prev.skillId,
+              mode: prev.mode,
+              localOnly: prev.localOnly || next.privateByDefault,
+            }
           : (drafts.get() ?? {})),
       },
       true,
@@ -272,6 +278,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
         draft: '',
         attachments: [],
         mode: item?.mode || data().defaultMode,
+        localOnly: item?.private || data().privateByDefault,
         web: 'off',
         skillId: item?.skill,
         project: item?.project,
@@ -290,6 +297,7 @@ export function newChat(prompt = '', extra: { skillId?: string; mode?: Mode; pro
     draft: prompt,
     attachments: [],
     mode: data().defaultMode,
+    localOnly: data().privateByDefault,
     web: 'off',
     skillId: undefined,
     project: undefined,

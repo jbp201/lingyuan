@@ -12,8 +12,9 @@ export const useProjectChat = create<Dock>(() => ({}))
 const get = useProjectChat.getState
 const set = useProjectChat.setState
 const fresh: Draft = { text: '', mode: 'plan' }
+const local: Draft = { ...fresh, local: true }
 export function activeDraft(s?: Session) {
-  return s?.drafts[s.active] ?? fresh
+  return s?.drafts[s.active] ?? (data().privateByDefault ? local : fresh)
 }
 const slot = (pid: string) => 'editor/assistant/' + scope() + '/' + pid
 export const projectReady = (project?: WorkspaceProject | null) =>
@@ -93,7 +94,12 @@ export function showCodeThread(active: string) {
   const thread = threadById(active)
   if (active && (!thread?.workspace || slot(thread.workspace.id) !== current)) return
   const drafts = { ...s.drafts }
-  if (!drafts[active]) drafts[active] = { text: '', mode: thread?.mode || 'plan', local: !!thread?.private }
+  if (!drafts[active])
+    drafts[active] = {
+      text: '',
+      mode: thread?.mode || 'plan',
+      local: thread ? !!thread.private : !!data().privateByDefault,
+    }
   save({ active, drafts }, true)
 }
 

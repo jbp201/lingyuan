@@ -14,6 +14,7 @@ export type Peer = PeerRef & {
 }
 export type Snapshot = {
   type: 'thread'
+  sourceNode?: string
   title: string
   updated: number
   created: number
@@ -407,6 +408,7 @@ export function parseWire(text: string): Wire | undefined {
       v.body = {
         type: 'thread',
         thread: body.thread,
+        sourceNode: validId(body.sourceNode) ? body.sourceNode : undefined,
         updated: body.updated,
         created: body.created,
         title: body.title.slice(0, 160),

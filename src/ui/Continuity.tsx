@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CircleCheckBig, FileCode2, MessageSquareText } from 'lucide-react'
-import { go, newest, openThread, scope, useData, when } from '../core/app'
+import { go, newest, openThread, scope, when } from '../core/app'
+import { useTasks } from './useTasks'
 import { busy } from '../core/runner'
 import { useHub } from '../sync/coordinator'
 import { usePlanLinks } from '../sync/plan-bridge'
@@ -9,7 +10,7 @@ import { moreIndex, type Result } from './search-index'
 export function Attention() {
   const requests = useHub((s) => s.requests.length)
   const calendars = usePlanLinks((s) => s.links.filter((l) => l.phase === 'invite' || l.conflict).length)
-  const needs = useData((s) => s.threads.filter((t) => !t.archived && busy(t)?.approval).length)
+  const needs = useTasks().filter((t) => !t.archived && busy(t)?.approval).length
   if (!needs && !requests && !calendars) return null
   return (
     <button className="ly-next-review" onClick={() => go('tasks')}>
@@ -33,7 +34,7 @@ const labels = ['全部', '对话', '作品'] as const
 export function ContinueWork() {
   const [works, fill] = useState<Result[]>([])
   const [view, pick] = useState<(typeof labels)[number]>('全部')
-  const threads = useData((s) => s.threads)
+  const threads = useTasks()
   useEffect(() => {
     const owner = scope()
     let active = true

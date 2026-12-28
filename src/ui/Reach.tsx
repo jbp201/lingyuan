@@ -64,6 +64,7 @@ import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption }
 import { copyText } from '../core/clipboard'
 
 interface ShareRequest {
+  file?: File
   item?: StudioSummary
   note?: { title: string; text: string }
   peer?: string
@@ -85,8 +86,10 @@ function SendContent({ request }: { request: ShareRequest }) {
   const [error, setError] = useState('')
   const [progress, showProgress] = useState('')
   const [text, setText] = useState(request.task?.text || request.note?.text || '')
-  const [file, setFile] = useState<File>()
-  const [tab, setTab] = useState<'text' | 'task' | 'file'>(request.task ? 'task' : 'text')
+  const [file, setFile] = useState<File | undefined>(request.file)
+  const [tab, setTab] = useState<'text' | 'task' | 'file'>(
+    request.task ? 'task' : request.file ? 'file' : 'text',
+  )
   const [mode, setMode] = useState<Mode>(request.task?.mode || 'chat')
   const [skill, selectSkill] = useState(request.task?.skill || '')
   const picker = useRef<HTMLInputElement>(null)

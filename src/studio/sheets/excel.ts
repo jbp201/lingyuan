@@ -3,6 +3,7 @@ import type { Workbook, Worksheet } from '../model'
 import { exactBuffer } from '../ingest'
 import { calculator, portableFormula, rawAtom } from './formula'
 import { checkDimensions, sheetName, widthOf } from './delimited'
+import { assembleWorkbook, spreadsheetNamespaceCopy } from './xlsx-xml'
 
 function importedValue(cell: ExcelJS.Cell): string {
   const value = cell.value
@@ -26,9 +27,18 @@ function importedValue(cell: ExcelJS.Cell): string {
   return String(value)
 }
 
-export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
+async function openWorkbook(bytes: Uint8Array) {
   const excel = new ExcelJS.Workbook()
   await excel.xlsx.load(exactBuffer(bytes))
+  return excel
+}
+
+export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
+  const excel = await openWorkbook(bytes).catch(async (error: unknown) => {
+    const copy = spreadsheetNamespaceCopy(bytes)
+    if (!copy) throw error
+    return openWorkbook(copy)
+  })
   if (excel.worksheets.length > 48) throw new Error('工作表超过 48 张，请拆分后导入。')
   const sheets: Worksheet[] = []
   let total = 0
@@ -55,6 +65,7 @@ export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
 export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
   const excel = new ExcelJS.Workbook()
   excel.creator = '灵元'
+  excel.lastModifiedBy = '灵元'
   excel.calcProperties.fullCalcOnLoad = true
   const calculate = calculator(book)
   book.sheets.forEach((input, index) => {
@@ -106,5 +117,7 @@ export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
       sheet.getColumn(i + 1).width = width
     })
   })
-  return new Uint8Array(await excel.xlsx.writeBuffer())
+  // Compress once, after ordering the style properties for Office.
+  const stored = await excel.xlsx.writeBuffer({ zip: { compression: 'STORE' } })
+  return assembleWorkbook(new Uint8Array(stored))
 }

@@ -2,6 +2,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { CornerDownLeft, Search, X } from 'lucide-react'
 import { data, newChat, scope, show, useUI, short } from '../core/app'
 import { Modal, Spinner } from './primitives'
+import { hub } from '../sync/coordinator'
+import { visibleThreads } from '../sync/paths'
 import { baseIndex, find, groups, moreIndex, type Group, type Result } from './search-index'
 import './search.css'
 
@@ -19,7 +21,7 @@ function Painted({ text, query }: { text: string; query: string }) {
 }
 export function SearchAll() {
   const within = useUI((s) => s.searchWithin)
-  const [threads] = useState(() => data().threads)
+  const [threads] = useState(() => visibleThreads(data().threads, hub().peers, within))
   const current = threads.find((t) => t.id === within)
   const [query, set] = useState('')
   const term = useDeferredValue(query)

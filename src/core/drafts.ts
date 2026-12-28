@@ -2,7 +2,10 @@ import { create } from 'zustand'
 import { commitParts, readData, readParts } from './storage'
 import type { Attachment, UiState } from './types'
 
-export type Draft = Pick<UiState, 'draft' | 'attachments' | 'skillId' | 'mode' | 'web' | 'project'>
+export type Draft = Pick<
+  UiState,
+  'draft' | 'attachments' | 'skillId' | 'mode' | 'web' | 'project' | 'localOnly'
+>
 export type DraftItem = { key: string; when: number; thread?: string; value: Draft }
 type Entry = Omit<DraftItem, 'value'> & { value: Omit<Draft, 'attachments'> & { attachments: string[] } }
 export const useDraftList = create<{ items: DraftItem[] }>(() => ({ items: [] }))
@@ -56,7 +59,7 @@ export class Drafts {
   }
   keep(state: UiState) {
     if (state.page !== 'thread' && state.page !== 'home') return
-    const { thread, draft, mode, attachments, skillId, project, web } = state
+    const { thread, draft, mode, attachments, skillId, project, web, localOnly } = state
     const key = keyOf(thread)
     if (!draft.trim() && !attachments.length) {
       this.remove(key)
@@ -69,6 +72,7 @@ export class Drafts {
       old.mode === mode &&
       old.skillId === skillId &&
       old.web === web &&
+      old.localOnly === localOnly &&
       old.project === project &&
       old.attachments === attachments
     )
@@ -76,7 +80,7 @@ export class Drafts {
     this.#records.set(key, {
       key,
       thread,
-      value: { draft, mode, attachments, skillId, project, web },
+      value: { draft, mode, attachments, skillId, project, web, localOnly },
       when: Date.now(),
     })
     this.#changed()

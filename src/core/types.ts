@@ -126,6 +126,7 @@ export type Thread = {
   private?: boolean
   origin?: SourceLink
   originAt?: number
+  originNode?: string
   localAlias?: string
   sourceUnavailable?: boolean
 }
@@ -172,6 +173,7 @@ export type Data = {
   budgetPeriod: 'day' | 'month'
   notify: boolean
   keepTray: boolean
+  privateByDefault?: boolean
   autoLan: boolean
   sync: boolean
   syncConversations: boolean
@@ -190,6 +192,7 @@ export type UiState = {
   focusEntry?: string
   activeDialog?: 'login' | 'route' | 'account' | 'skill' | 'attach' | 'help' | 'layout' | 'appearance'
   draft: string
+  localOnly?: boolean
   web?: WebMode
   skillId?: string
   mode: Mode

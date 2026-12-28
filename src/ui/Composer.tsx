@@ -7,6 +7,8 @@ import {
   Folder,
   FolderOpen,
   LayoutPanelTop,
+  LockKeyhole,
+  MonitorSmartphone,
   Mic,
   Paperclip,
   Plus,
@@ -163,7 +165,18 @@ function AttachPicker({ close }: { close: () => void }) {
   )
 }
 export function Composer({ thread }: { thread?: Thread }) {
-  const { draft, mode, attachments, skillId, project, web } = useUI()
+  const { draft, mode, attachments, skillId, project, web, localOnly } = useUI()
+  const localChat = thread ? !!thread.private : !!localOnly
+  const flipPrivacy = () => {
+    if (thread) {
+      if (thread.origin) return
+      update((s) => ({
+        threads: s.threads.map((t) => (t.id === thread.id ? { ...t, private: !localChat } : t)),
+      }))
+    } else show({ localOnly: !localChat })
+    setMenu(undefined)
+    toast(localChat ? '下次同步可能包含之前的对话。' : '已关闭设备同步。发送后仍会使用选定的模型服务。')
+  }
   const projects = useData((s) => s.projects),
     thinking = useData((s) => s.thinking)
   const binding = useBinding()
@@ -342,6 +355,10 @@ export function Composer({ thread }: { thread?: Thread }) {
       )}
       {menu === 'add' && (
         <div className="composer-menu">
+          <button onClick={flipPrivacy}>
+            {localChat ? <MonitorSmartphone size={17} /> : <LockKeyhole size={17} />}
+            {localChat ? '允许此对话同步给配对设备' : '此对话仅保存在本机'}
+          </button>
           <button onClick={chooseFiles}>
             <Paperclip size={17} />
             上传文件或图片
@@ -502,8 +519,14 @@ export function Composer({ thread }: { thread?: Thread }) {
           </button>
         </div>
       )}
-      {(role || space || loading || attachments.length > 0 || (web && web !== 'off')) && (
+      {(localChat || role || space || loading || attachments.length > 0 || (web && web !== 'off')) && (
         <div className="compose-chips">
+          {localChat && (
+            <span title="不自动同步给其他设备。发给模型时仍会提交相应内容。" className="chip">
+              <LockKeyhole size={13} />
+              仅本机
+            </span>
+          )}
           {web && web !== 'off' && (
             <button className="chip selected" onClick={() => show({ web: 'off' })}>
               <Globe2 size={14} />

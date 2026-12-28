@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   ArrowUpRight,
+  ArrowLeftRight,
   ChevronDown,
   FileDown,
   FileText,
@@ -19,6 +20,8 @@ import { builtin } from '../core/skills'
 import { kindLabels } from '../core/tools'
 import { openSharedWork, requestWork, useHub, refreshThread } from '../sync/coordinator'
 import { peerKey, type Peer } from '../sync/wire'
+import { sameTask } from '../sync/paths'
+import { openThread } from '../core/app'
 import { terminal } from '../sync/dispatch'
 import { beginSend } from './Reach'
 import { IconButton, Spinner } from './primitives'
@@ -26,7 +29,7 @@ import './device-actions.css'
 
 function composeAt(peer: Peer, fromHome: boolean) {
   const { draft, mode, skillId, attachments } = ui()
-  const sendDraft = fromHome && !attachments.length
+  const sendDraft = fromHome && !attachments.length && !ui().localOnly
   const role = builtin.find((s) => s.id === skillId)
   beginSend({
     peer: peerKey(peer),
@@ -82,6 +85,18 @@ export function DeviceActions({ home = false }: { home?: boolean }) {
 export function RemoteStrip({ thread }: { thread: Thread }) {
   const origin = thread.origin!
   const peer = useHub((s) => s.peers.find((p) => peerKey(p) === peerKey(origin)))
+  const peers = useHub((s) => s.peers)
+  const threads = useData((s) => s.threads)
+  const other = threads.find(
+    (t) =>
+      t.id !== thread.id &&
+      t.origin &&
+      origin.channel !== t.origin.channel &&
+      sameTask(thread, t) &&
+      peers.some((p) => peerKey(p) === peerKey(t.origin!)),
+  )
+  const channel = origin.channel === 'lan' ? '局域网' : '账号'
+  const alternative = origin.channel === 'lan' ? '账号' : '局域网'
   const working = busy(thread)
   const Icon = peer?.online ? Wifi : WifiOff
   const status = thread.sourceUnavailable
@@ -100,8 +115,23 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
       <button className="ly-peer-status" onClick={() => go('link')} title={status}>
         <Icon size={14} />
         <strong>{origin.name}</strong>
-        <span>{status}</span>
+        <span>
+          {channel} · {status}
+        </span>
       </button>
+      {other && (
+        <IconButton
+          icon={ArrowLeftRight}
+          label={'切换到' + alternative + '连接'}
+          size={15}
+          onClick={() => {
+            const hasDraft = !!ui().draft.trim()
+            openThread(other.id)
+            void refreshThread(other).catch(warn)
+            toast('已切换到' + alternative + '连接。' + (hasDraft ? '未发送的草稿保留在原通道。' : ''))
+          }}
+        />
+      )}
       {peer && (
         <IconButton
           icon={RefreshCw}

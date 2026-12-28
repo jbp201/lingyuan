@@ -28,6 +28,7 @@ import { useCode } from './workspace'
 import { createSceneTool } from '../creative/agent'
 import { createBoardTool } from '../board/agent'
 import { plannerTools } from '../planner/tools'
+import { sameTask } from '../sync/paths'
 
 export const modeLabels: Record<Mode, string> = { chat: '对话', plan: '规划', execute: '执行' }
 export const modeHelp: Record<Mode, string> = {
@@ -95,21 +96,33 @@ function revise(threadId: string, entryId: string, patch: Partial<ChatEntry>) {
 }
 export function renameThread(threadId: string, title: string) {
   if (title.trim()) {
-    patchThread(threadId, (t) => ({
-      title: title.trim().slice(0, 160),
-      localAlias: t.origin ? title.trim().slice(0, 160) : undefined,
-      updated: Math.max(t.updated + 1, Date.now()),
-    }))
+    const thread = threadById(threadId)
+    if (!thread) return
+    const value = title.trim().slice(0, 160)
+    if (thread.origin) changeTask(thread, { title: value, localAlias: value })
+    else patchThread(threadId, (t) => ({ title: value, updated: Math.max(t.updated + 1, Date.now()) }))
     notifyThread(threadId, true)
   }
+}
+export function changeTask(
+  thread: Thread,
+  change: Partial<Pick<Thread, 'title' | 'localAlias' | 'pinned' | 'archived'>>,
+) {
+  update((s) => ({ threads: s.threads.map((t) => (sameTask(t, thread) ? { ...t, ...change } : t)) }))
 }
 export function removeThread(threadId: string) {
   const t = threadById(threadId),
     running = busy(t)
+  if (!t) return
   if (running && !t?.origin) active.get(running.id)?.abort()
-  update((s) => ({ threads: s.threads.filter((t) => t.id !== threadId) }))
-  discardDraft(threadId)
-  if (ui().thread === threadId) {
+  const removed = new Set(
+    data()
+      .threads.filter((v) => sameTask(v, t))
+      .map((v) => v.id),
+  )
+  update((s) => ({ threads: s.threads.filter((v) => !removed.has(v.id)) }))
+  for (const tid of removed) discardDraft(tid)
+  if (removed.has(ui().thread || '')) {
     show({ draft: '', attachments: [] })
     go('home', {}, true)
   }
@@ -216,7 +229,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         created: now,
         updated: now,
         entries: [user],
-        private: input.private,
+        private: input.origin ? false : (input.private ?? data().privateByDefault),
       }
   thread.skill = input.skill
   thread.mode = input.mode
@@ -238,6 +251,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
 export function sendDraft() {
   const s = ui()
   return submit({
+    private: s.localOnly,
     web: s.web,
     text: s.draft,
     thread: s.thread,

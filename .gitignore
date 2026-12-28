@@ -40,6 +40,7 @@ __pycache__/
 public/licenses/components.txt
 public/python/
 public/ocr/
+public/pdf-fonts/
 site/dist/
 site/downloads/
 site/releases/

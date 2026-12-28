@@ -55,6 +55,7 @@ import { PresenceSettings } from './Presence'
 import { DeviceActions } from './DeviceActions'
 import { PlanLinks } from './PlanLinks'
 import { DraftShelf } from './DraftShelf'
+import { useTasks } from './useTasks'
 import { ThreadMenu } from './Thread'
 import { RequestInbox, beginSend } from './Reach'
 import { DownloadBox } from './Download'
@@ -69,7 +70,7 @@ const status: Record<string, string> = {
 }
 
 export function Tasks() {
-  const threads = useData((s) => s.threads)
+  const threads = useTasks()
   const [q, setQ] = useState('')
   const [tab, setTab] = useState('全部')
   const [menu, setMenu] = useState<string>()

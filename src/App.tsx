@@ -41,6 +41,7 @@ import { generate, init, useAccount } from './core/models'
 import { busy } from './core/runner'
 import { IncomingFiles, receiveShared, intake } from './ui/Intake'
 import { getWorkspace, useCode } from './core/workspace'
+import { usePrint } from './core/pdf'
 import { defaultLayout, modes as deskModes, toolIds, tabLabel } from './ui/layout'
 import { askFromEditor, prepareProjectChat, showCodeThread, useProjectChat } from './core/project-chat'
 import { flushStorage } from './core/storage'
@@ -51,6 +52,7 @@ import { useTeamStatus } from './team/status'
 import { restoreReceipts } from './core/receipts'
 import { enableNotifications, followNotice } from './core/notifications'
 import { usePlannerStatus } from './planner/status'
+import { useTasks } from './ui/useTasks'
 import { usePlanLinks } from './sync/plan-bridge'
 import { PlanSharing } from './ui/PlanLinks'
 import { startPlannerReminders } from './planner/reminders'
@@ -82,6 +84,7 @@ const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
 const Vault = lazy(() => import('./vault'))
+const PdfOutput = lazy(() => import('./ui/PdfOutput'))
 const LayoutPanel = lazy(() => import('./ui/LayoutPanel'))
 const AppearancePanel = lazy(() => import('./ui/Appearance'))
 const Organize = lazy(() => import('./organize'))
@@ -122,7 +125,7 @@ function Nav() {
   const compact = useUI((s) => s.compact)
   const sidebar = useUI((s) => s.sidebar)
   const thread = useUI((s) => s.thread)
-  const threads = useData((s) => s.threads)
+  const threads = useTasks()
   const [menu, setMenu] = useState<string>()
   const [more, setMore] = useState(false)
   const history = newest(threads.filter((t) => !t.archived))
@@ -607,6 +610,7 @@ function useTheme() {
 }
 export function App() {
   const platformTheme = useTheme()
+  const print = usePrint((s) => s.request)
   const { ready, error, scope: owner } = useStoreStatus()
   const page = useUI((s) => s.page)
   const compact = useUI((s) => s.compact)
@@ -743,6 +747,11 @@ export function App() {
       <AccountDialogs />
       <SendDialog />
       <IncomingFiles />
+      {print && (
+        <Suspense fallback={null}>
+          <PdfOutput key={print.id} source={print.source} />
+        </Suspense>
+      )}
       {activeDialog === 'help' && (
         <Modal title="隐私与权限" close={() => show({ activeDialog: undefined })}>
           <div className="stack">

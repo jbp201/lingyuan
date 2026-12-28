@@ -1,0 +1,135 @@
+.ly-print .modal-title h2 {
+  font-size: 18px;
+}
+.ly-print .modal-scroll {
+  padding-top: 6px;
+}
+.ly-print-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.ly-print-grid[data-ready='true'] {
+  grid-template-columns: minmax(0, 1.4fr) minmax(262px, 1fr);
+}
+.ly-print-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  font-size: 13px;
+  min-width: 0;
+}
+.ly-print-options > .field {
+  margin: 0;
+  min-width: 0;
+}
+.ly-print-options > .footnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.68;
+}
+.ly-print-meter,
+.ly-print-ready {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.6;
+  font-size: 13px;
+  color: var(--accent);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--accent-soft);
+}
+.ly-print-ready {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 6%, var(--surface));
+}
+.ly-print-preview {
+  min-width: 0;
+}
+.ly-print-page {
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  height: min(51vh, 550px);
+  min-height: 170px;
+  border-radius: 13px;
+  background: var(--panel);
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+.ly-print-page canvas {
+  display: block;
+  flex: none;
+  max-height: 100%;
+  max-width: 100%;
+  box-shadow: 0 2px 12px #12192f20;
+  background: #fff;
+  object-fit: contain;
+}
+.ly-print-page[data-zoom='true'] canvas {
+  height: auto;
+  max-height: none;
+  width: 170%;
+  max-width: none;
+}
+.ly-print-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 0 0;
+}
+.ly-print-pager select {
+  font-size: 12px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.ly-print-warnings {
+  max-height: 25vh;
+  overflow: auto;
+  padding: 11px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 20%, var(--surface));
+  color: var(--warning);
+  border-radius: 11px;
+}
+.ly-print-warnings summary {
+  cursor: pointer;
+  font-weight: 620;
+}
+.ly-print-warnings p {
+  font-size: 12px;
+  margin-top: 8px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ly-print-targets {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+@media (max-width: 710px) {
+  .ly-print-grid[data-ready='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .ly-print-page {
+    height: min(37dvh, 340px);
+  }
+  .ly-print .modal-title {
+    padding-bottom: 6px;
+  }
+  .ly-print .modal-title p {
+    font-size: 12px;
+  }
+  .ly-print .ly-print-options {
+    gap: 10px;
+  }
+}

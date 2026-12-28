@@ -7,6 +7,7 @@ import { exportsFor, formatNames, renderFile } from './files'
 import type { FileFormat } from './ingest'
 import type { Draft } from './session'
 import { Button, useStudio } from './shared'
+import { openPdfExport } from '../core/pdf'
 
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
 const PaperExport = lazy(() => import('./documents/PaperExport'))
@@ -146,6 +147,18 @@ export function EditorHost({
             <ChevronDown size={14} />
           </summary>
           <div className="lyx-menu">
+            {['document', 'sheet', 'slides', 'research'].includes(kind) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (exportMenu.current) exportMenu.current.open = false
+                  openPdfExport({ kind: 'office', work: draft.read().work })
+                }}
+              >
+                <span>导出 PDF</span>
+                <small>.pdf</small>
+              </button>
+            )}
             {formats.map((format) => (
               <button key={format} type="button" onClick={() => exportNow(format)}>
                 <span>

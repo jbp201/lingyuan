@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Copy,
+  FileDown,
   FileText,
   FolderOpen,
   GitBranch,
@@ -36,6 +37,7 @@ import {
 } from '../core/app'
 import {
   busy,
+  changeTask,
   decide,
   dequeue,
   forkThread,
@@ -46,6 +48,7 @@ import {
   submit,
 } from '../core/runner'
 import { skillById } from '../core/skills'
+import { openPdfExport } from '../core/pdf'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
 import { Composer } from './Composer'
@@ -149,6 +152,14 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             }
           />
           <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note} />
+          <IconButton
+            icon={FileDown}
+            size={15}
+            label="导出回复为 PDF"
+            onClick={() =>
+              openPdfExport({ kind: 'text', title: thread.title, text: entry.text + sourceList(entry) })
+            }
+          />
           <IconButton
             icon={CalendarDays}
             size={15}
@@ -408,7 +419,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <Markdown text={m.text} />
         </Suspense>
       )}
-      {m.state === 'running' && !m.text && (
+      {!t.sourceUnavailable && m.state === 'running' && !m.text && (
         <div className="stream-pulse">
           <i />
           <i />
@@ -540,7 +551,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           icon={Pin}
           title={t.pinned ? '取消置顶' : '置顶对话'}
           onClick={() => {
-            patchThread(t.id, () => ({ pinned: !t.pinned }))
+            changeTask(t, { pinned: !t.pinned })
             close()
           }}
         />
@@ -556,7 +567,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           icon={History}
           title={t.archived ? '移回最近对话' : '归档'}
           onClick={() => {
-            patchThread(t.id, () => ({ archived: !t.archived }))
+            changeTask(t, { archived: !t.archived })
             close()
           }}
         />
@@ -602,6 +613,19 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
               .then(close)
               .catch(warn)
           }
+        />
+        <Row
+          icon={FileDown}
+          title="导出对话为 PDF"
+          note="保存本机已收到的对话正文和来源"
+          onClick={() => {
+            const text = t.entries
+              .filter((m) => m.text && m.state !== 'queued')
+              .map((m) => '## ' + (m.role === 'user' ? '我' : '灵元') + '\n\n' + m.text + sourceList(m))
+              .join('\n\n')
+            close()
+            openPdfExport({ kind: 'text', text, title: t.title })
+          }}
         />
         <Row icon={Trash2} title="删除本机对话" onClick={() => setAsk(true)} />
       </div>
