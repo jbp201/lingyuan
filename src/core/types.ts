@@ -102,6 +102,7 @@ export type Approval = Omit<ApprovalRequest, 'args'> & { at: number }
 export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | 'queued'
 export type ChatEntry = {
   id: string
+  interrupted?: boolean
   role: 'user' | 'assistant'
   text: string
   at: number

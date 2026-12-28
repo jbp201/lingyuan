@@ -289,6 +289,7 @@ export interface Round {
 }
 export interface AuditEntry extends ToolCall {
   round: number
+  interrupted?: 'pending' | 'running'
   risk: ToolRisk
   status: 'pending' | 'running' | 'success' | 'denied' | 'error' | 'cancelled'
   summary: string

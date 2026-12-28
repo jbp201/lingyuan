@@ -6,6 +6,7 @@ import type { PlannerRequest } from '../planner/contracts'
 import { deviceScope, flushStorage } from './storage'
 import { Profile } from './profile'
 import { Drafts } from './drafts'
+import { restoreTask } from './recovery'
 
 export const id = () => crypto.randomUUID()
 export const safeError = (e: unknown) =>
@@ -90,6 +91,8 @@ let needFlush = false
 let suspended = false
 let activeWrite: Promise<void> | undefined
 let currentProfile = new Profile(deviceScope())
+let repairedIds: string[] = []
+export const repairedTasks = () => repairedIds
 let drafts = new Drafts(deviceScope(), warn)
 export const profile = () => currentProfile
 export function saveLocal() {
@@ -149,23 +152,12 @@ export async function openScope(account: string) {
     activeWrite = undefined
     needFlush = false
     const next = { ...emptyData(), ...saved }
-    let recovered = false
+    repairedIds = []
+    const now = Date.now()
     next.threads = next.threads.map((thread) => {
-      if (thread.origin) return thread
-      let interrupted = false
-      const entries = thread.entries.map((m) => {
-        if (m.state !== 'running' && m.state !== 'review' && m.state !== 'queued') return m
-        recovered = interrupted = true
-        return {
-          ...m,
-          state: 'stopped' as const,
-          approval: undefined,
-          info: '上次运行已中断，已保留收到的内容。',
-        }
-      })
-      return interrupted
-        ? { ...thread, updated: Math.max(Date.now(), thread.updated + 1), entries }
-        : thread
+      const fixed = restoreTask(thread, now)
+      if (fixed !== thread) repairedIds.push(thread.id)
+      return fixed
     })
     localStorage.setItem('ly.dataScope', account)
     update(next, true)
@@ -203,7 +195,7 @@ export async function openScope(account: string) {
       (prev.knowledgeIds?.length || prev.attachments.some((f) => f.analysis || f.work || f.evidence))
     )
       toast('已切换资料空间。若需本机分析、修订作品或回查证据，请在当前账号下重新选择。')
-    if (recovered || profile.upgrade) queueMicrotask(queueSave)
+    if (repairedIds.length || profile.upgrade) queueMicrotask(queueSave)
   } catch (e) {
     useStoreStatus.setState({ ready: false, error: '无法打开本机加密资料。' + safeError(e) })
     throw e
@@ -226,11 +218,18 @@ export function rememberDraft() {
 export function discardDraft(thread?: string) {
   drafts.discard(thread)
 }
+export function saveAside(thread: string) {
+  if (!drafts.get(thread)) return
+  const key = drafts.stash(thread)
+  if (key) toast('输入框原来的内容已单独存入草稿箱。')
+  return key
+}
 export function removeDraft(key: string) {
   const item = drafts.byId(key)
   if (
     item &&
-    ((ui().page === 'home' && key === 'start') || (ui().page === 'thread' && item.thread === ui().thread))
+    ((ui().page === 'home' && key === 'start') ||
+      (ui().page === 'thread' && key === item.thread && item.thread === ui().thread))
   )
     show({ draft: '', attachments: [] })
   drafts.remove(key)
@@ -238,9 +237,14 @@ export function removeDraft(key: string) {
 export function resumeDraft(key: string) {
   const item = drafts.byId(key)
   if (!item) return
-  if (item.thread && threadById(item.thread)) openThread(item.thread)
-  else {
-    go('home', item.value)
+  const t = threadById(item.thread)
+  if (t && key === t.id) openThread(t.id)
+  else if (t) {
+    saveAside(t.id)
+    go('thread', { ...item.value, thread: t.id, project: t.project, nextBinding: undefined })
+    drafts.remove(key)
+  } else {
+    go('home', item.thread ? { ...item.value, localOnly: true } : item.value)
     if (key !== 'start') drafts.remove(key)
   }
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())

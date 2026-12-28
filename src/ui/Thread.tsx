@@ -30,6 +30,7 @@ import {
   openStudio,
   openPlan,
   patchThread,
+  saveAside,
   scope,
   show,
   ui,
@@ -54,6 +55,7 @@ import {
 import { skillById } from '../core/skills'
 import { openPdfExport } from '../core/pdf'
 import { markSeen } from '../core/activity'
+import { priorRequest } from '../core/recovery'
 import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
 import { usageCoverage } from '../core/receipts'
@@ -66,6 +68,7 @@ import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
+const ContinueTask = lazy(() => import('./ContinueTask'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
@@ -78,6 +81,19 @@ import { platform } from '../platform'
 
 type EditorAction = (entry: ChatEntry) => void
 type MessageProps = { entry: ChatEntry; thread: ChatThread; edit?: EditorAction }
+function stageAgain(thread: ChatThread, m: ChatEntry) {
+  if (ui().thread !== thread.id) return
+  if (ui().draft !== m.text || ui().attachments !== m.attachments) saveAside(thread.id)
+  show({
+    draft: m.text,
+    attachments: m.attachments || [],
+    mode: m.mode || 'chat',
+    skillId: m.skill,
+    web: m.web || 'off',
+    focusEntry: undefined,
+  })
+  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())
+}
 export function MessageActions({ entry, thread, edit }: MessageProps) {
   const coverage = usageCoverage(entry.usage, entry.rounds)
   const [open, setOpen] = useState(false)
@@ -130,15 +146,12 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
     update((s) => ({ notes: [item, ...s.notes] }))
     toast('已保存至资料库')
   }
+  const draftFirst = entry.mode === 'execute' || entry.state === 'stopped' || entry.state === 'failed'
   const retry = () => {
-    const source = thread.entries
-      .slice(
-        0,
-        thread.entries.findIndex((e) => e.id === entry.id),
-      )
-      .reverse()
-      .find((e) => e.role === 'user')
+    const source = priorRequest(thread, entry)
     if (source && edit) return edit(source)
+    if (source && (draftFirst || ui().draft.trim() || ui().attachments.length))
+      return stageAgain(thread, source)
     if (source)
       void submit({
         thread: thread.id,
@@ -194,7 +207,12 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
         </>
       )}
       {!thread.origin && !busy(thread) && (
-        <IconButton icon={RotateCcw} size={15} label={edit ? '重新编辑要求' : '重新生成'} onClick={retry} />
+        <IconButton
+          icon={RotateCcw}
+          size={15}
+          label={edit || draftFirst ? '重新编辑要求' : '重新生成'}
+          onClick={retry}
+        />
       )}
       {entry.text && (
         <button className="text-btn" onClick={() => setOpen(true)}>
@@ -398,7 +416,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
                 icon={PenLine}
                 size={14}
                 label="重新编辑"
-                onClick={() => (edit ? edit(m) : show({ draft: m.text, attachments: m.attachments || [] }))}
+                onClick={() => (edit ? edit(m) : stageAgain(t, m))}
               />
             </>
           )}
@@ -459,6 +477,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </div>
       )}
       {m.info && <p className="footnote">{m.info}</p>}
+      {!t.origin && !busy(t) && (m.state === 'failed' || m.state === 'stopped') && (
+        <Suspense fallback={null}>
+          <ContinueTask thread={t} answer={m} edit={edit} />
+        </Suspense>
+      )}
       <Sources entry={m} />
       {m.steps
         ?.filter((step) => step.status === 'success' && step.reference?.startsWith('planner:'))

@@ -107,12 +107,16 @@ export class Drafts {
     this.#changed()
   }
   stashHome() {
-    const current = this.get()
+    this.stash()
+  }
+  stash(thread?: string) {
+    const current = this.get(thread)
     if (!current) return
-    this.#records.delete(keyOf())
+    this.#records.delete(keyOf(thread))
     const key = 'draft-' + crypto.randomUUID()
-    this.#records.set(key, { key, value: current, when: Date.now() })
+    this.#records.set(key, { key, thread, value: current, when: Date.now() })
     this.#changed()
+    return key
   }
   async #commit(records: DraftItem[]) {
     const next = new Map<Attachment, string>()

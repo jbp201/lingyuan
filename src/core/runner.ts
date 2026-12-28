@@ -1,6 +1,7 @@
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
 import { inputForTurn } from './history'
 import { activityFor } from './activity'
+import { settleSteps } from './recovery'
 import { analysisContext, analysisFiles } from '../python/agent/context'
 import { webCapability } from '../engine/web-sources'
 import {
@@ -486,7 +487,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       thinking: r.reasoning || reasoning,
       usage: r.usage,
       rounds: r.rounds,
-      steps: r.steps,
+      steps: settleSteps(r.steps),
       error: r.error,
       info,
       duration: Date.now() - at,
@@ -507,6 +508,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       revise(tid, runId, {
         state: 'failed',
         error: safeError(error),
+        steps: settleSteps(steps),
         duration: Date.now() - at,
         approval: undefined,
       })

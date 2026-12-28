@@ -27,6 +27,7 @@ import {
   id,
   scope,
   saveLocal,
+  repairedTasks,
   safeError,
   toast,
   update,
@@ -124,6 +125,7 @@ let sending: Promise<void> | undefined
 let delivery: Promise<void> = Promise.resolve()
 let appName = ''
 const sentTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const restoreSent = new Set<string>()
 const client = new CloudClient({
   transport: platform.transport,
   readSecret: platform.readSecret,
@@ -212,6 +214,19 @@ function refreshPeers() {
   const fresh = peers.filter((p) => !hub().known.includes(peerKey(p)))
   const reconnected = peers.filter((p) => p.online && !addr(p)?.online)
   set({ peers })
+  // Replace any old in-flight approval with a stopped snapshot for known peers.
+  // A new pairing still uses the user's explicit history selection.
+  if (repairedTasks().length)
+    for (const peer of peers) {
+      const key = peerKey(peer)
+      if (restoreSent.has(key)) continue
+      restoreSent.add(key)
+      if (!hub().known.includes(key) || !peer.permission.share || !data().syncConversations) continue
+      for (const tid of repairedTasks()) {
+        const t = threadById(tid)
+        if (t && !t.private && !t.origin && !t.archived) void shareThread(peer, t).catch(warn)
+      }
+    }
   if (standbyActive() && !peers.some((p) => p.permission.share)) stopStandby()
   if (!inBackground()) refreshPlanLinks(peers)
   for (const peer of reconnected) {
@@ -1222,8 +1237,24 @@ export async function initHub() {
     },
   }).catch(warn)
   if (serial !== generation) return
-  set({ ...blank(), ...saved, loaded: true, name: saved.name || appName, nodeId: saved.nodeId || id() })
-  if (!saved.nodeId) await persist()
+  const repaired = new Set(repairedTasks())
+  const outgoing = (saved.outgoing || []).filter((item) => {
+    const body = item.wire.body
+    return body.type === 'thread'
+      ? !repaired.has(body.thread)
+      : body.type === 'history'
+        ? !repaired.has(body.snapshot.thread)
+        : true
+  })
+  set({
+    ...blank(),
+    ...saved,
+    outgoing,
+    loaded: true,
+    name: saved.name || appName,
+    nodeId: saved.nodeId || id(),
+  })
+  if (!saved.nodeId || repaired.size) await persist()
   if (serial !== generation) return
   await expireQueue()
   await onLocal()
@@ -1238,6 +1269,7 @@ function reset() {
   clearTimeout(pollTimer)
   for (const timeout of sentTimers.values()) clearTimeout(timeout)
   sentTimers.clear()
+  restoreSent.clear()
   set(initial(), true)
 }
 window.addEventListener('lingyuan:scope-leave', reset)

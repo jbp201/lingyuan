@@ -1,0 +1,77 @@
+.ly-paused-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 9px 13px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin-block: 9px;
+}
+.ly-paused-card button {
+  min-height: 31px;
+}
+.ly-resume-task {
+  display: grid;
+  gap: 13px;
+  font-size: 14px;
+  color: var(--text);
+}
+.ly-original-request {
+  display: flex;
+  gap: 9px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border-radius: 13px;
+  line-height: 1.6;
+  min-width: 0;
+}
+.ly-original-request svg {
+  color: var(--accent);
+  margin-top: 3px;
+  flex: none;
+}
+.ly-original-request span {
+  overflow-wrap: anywhere;
+}
+.ly-resume-log {
+  max-height: 23dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ly-resume-log > div {
+  display: flex;
+  align-items: flex-start;
+  padding: 6px 3px;
+  gap: 11px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ly-resume-log strong {
+  color: var(--muted);
+  min-width: 55px;
+  flex: none;
+}
+.ly-resume-log span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-resume-task .footnote,
+.ly-recovery-warn {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 0;
+}
+.ly-recovery-warn {
+  color: var(--danger);
+}
+.ly-resume-task select,
+.ly-resume-task textarea {
+  width: 100%;
+  min-width: 0;
+}
