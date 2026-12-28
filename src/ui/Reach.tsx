@@ -19,6 +19,7 @@ import {
 import { create } from 'zustand'
 import {
   go,
+  ui,
   newChat,
   openStudio,
   openThread,
@@ -33,6 +34,7 @@ import {
 } from '../core/app'
 import { useAccount } from '../core/models'
 import { modeLabels } from '../core/runner'
+import { builtin, skillById } from '../core/skills'
 import type { Mode } from '../engine'
 import type { StudioSummary } from '../studio/contract'
 import { platform } from '../platform'
@@ -65,6 +67,7 @@ interface ShareRequest {
   item?: StudioSummary
   note?: { title: string; text: string }
   peer?: string
+  task?: { text?: string; mode?: Mode; skill?: string; fromHome?: boolean }
 }
 const useSend = create<{ request?: ShareRequest }>(() => ({}))
 export const beginSend = (request: ShareRequest = {}) => useSend.setState({ request })
@@ -81,10 +84,11 @@ function SendContent({ request }: { request: ShareRequest }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [progress, showProgress] = useState('')
-  const [text, setText] = useState(request.note?.text || '')
+  const [text, setText] = useState(request.task?.text || request.note?.text || '')
   const [file, setFile] = useState<File>()
-  const [tab, setTab] = useState<'text' | 'task' | 'file'>('text')
-  const [mode, setMode] = useState<Mode>('chat')
+  const [tab, setTab] = useState<'text' | 'task' | 'file'>(request.task ? 'task' : 'text')
+  const [mode, setMode] = useState<Mode>(request.task?.mode || 'chat')
+  const [skill, selectSkill] = useState(request.task?.skill || '')
   const picker = useRef<HTMLInputElement>(null)
   const { item } = request
   const send = async () => {
@@ -106,8 +110,11 @@ function SendContent({ request }: { request: ShareRequest }) {
           new Uint8Array(await file.arrayBuffer()),
           progress,
         )
-      } else if (tab === 'task') await newRemoteTask(peer, text, mode)
-      else await sendText(peer, text, request.note?.title)
+      } else if (tab === 'task') {
+        await newRemoteTask(peer, text, mode, skill)
+        if (request.task?.fromHome && ui().page === 'home' && ui().draft === request.task.text)
+          show({ draft: '' })
+      } else await sendText(peer, text, request.note?.title)
       toast(item || tab === 'file' ? '已发送给 ' + peer.name : '已加入发送队列 · ' + peer.name)
       closeSend()
     } catch (e) {
@@ -193,18 +200,33 @@ function SendContent({ request }: { request: ShareRequest }) {
                 />
               )}
               {tab === 'task' && (
-                <Field
-                  label="在对方设备上执行"
-                  hint="使用对方设备选择的模型，产生的费用归该模型所属账号。对方可先审阅再接受。对方需保持灵元运行。"
-                >
-                  <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-                    {Object.entries(modeLabels).map(([k, v]) => (
-                      <option value={k} key={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                <>
+                  <Field label="使用原设备的内置技能">
+                    <select value={skill} onChange={(e) => selectSkill(e.target.value)}>
+                      <option value="">通用助手</option>
+                      {builtin.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.group} · {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field
+                    label="在对方设备上执行"
+                    hint="使用接收端选定的模型并计入其费用。只发送任务文字和技能名称，密钥标记会被隐藏。接收端需保持灵元运行。"
+                  >
+                    <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+                      {Object.entries(modeLabels).map(([k, v]) => (
+                        <option value={k} key={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  {peer && !peer.online && (
+                    <p className="footnote">该设备暂时离线，恢复连接后再投递。过期的指令不会自动执行。</p>
+                  )}
+                </>
               )}
             </>
           )}
@@ -241,7 +263,7 @@ export function RequestInbox() {
         <Row
           key={r.id}
           icon={Inbox}
-          title={r.peer.name + ' · ' + (r.thread ? '继续对话' : '新任务')}
+          title={r.peer.name + ' · ' + (r.work ? '申请取回作品' : r.thread ? '继续对话' : '新任务')}
           note={short(r.text, 72)}
           onClick={() => {
             problem('')
@@ -254,7 +276,13 @@ export function RequestInbox() {
       {current && (
         <Modal
           title={'来自 ' + current.peer.name}
-          hint={when(current.when) + ' · ' + modeLabels[current.mode]}
+          hint={
+            when(current.when) +
+            ' · ' +
+            (current.work
+              ? '作品分享'
+              : [modeLabels[current.mode], skillById(current.skill)?.name].filter(Boolean).join(' · '))
+          }
           close={() => select(undefined)}
           foot={
             <>
@@ -262,13 +290,18 @@ export function RequestInbox() {
                 拒绝
               </button>
               <button className="btn primary" disabled={busy} onClick={() => void send(true)}>
-                {busy && <Spinner />}在本机执行
+                {busy && <Spinner />}
+                {current.work ? '发送可编辑副本' : '在本机执行'}
               </button>
             </>
           }
         >
           <p className="share-message">{current.text}</p>
-          <p className="footnote">将使用本机已启用的模型方案。请确认请求来自你信任的设备。</p>
+          <p className="footnote">
+            {current.work
+              ? '发送当前版本的完整作品，包括其中的批注和可编辑内容。接收端可独立保存，发送后不会自动更新。'
+              : '将使用本机已启用的模型方案。请确认请求来自你信任的设备。'}
+          </p>
           {errorCaption(issue)}
         </Modal>
       )}
@@ -393,6 +426,7 @@ export function InboxPanel() {
 }
 
 export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?: boolean }) {
+  const shared = useData((s) => s.syncConversations)
   const [access, setAccess] = useState<'autoStart' | 'review'>()
   const [askHistory, setHistory] = useState(false)
   const toggle = (key: 'autoStart' | 'review', value: boolean) => {
@@ -401,7 +435,10 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
   }
   return (
     <>
-      <Row title="同步本机对话和进度" note="仅分享新对话与后续更新，不含原始附件。">
+      <Row
+        title="同步本机对话和进度"
+        note={shared ? '仅分享新对话与后续更新，不含原始附件。' : '本机任务接力已关闭，设备偏好暂不生效。'}
+      >
         <Toggle
           value={peer.permission.share}
           onChange={(share) => void setPermission(peer, { share }).catch(warn)}
@@ -431,7 +468,11 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
           <Send size={14} />
           发送或交办
         </button>
-        <button className="text-btn" disabled={!peer.permission.share} onClick={() => setHistory(true)}>
+        <button
+          className="text-btn"
+          disabled={!shared || !peer.permission.share}
+          onClick={() => setHistory(true)}
+        >
           <History size={15} />
           同步最近任务
         </button>

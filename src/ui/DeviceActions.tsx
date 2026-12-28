@@ -1,0 +1,169 @@
+import { useState } from 'react'
+import {
+  ArrowUpRight,
+  ChevronDown,
+  FileDown,
+  FileText,
+  FolderOpen,
+  Laptop,
+  RefreshCw,
+  SendHorizontal,
+  Smartphone,
+  Wifi,
+  WifiOff,
+} from 'lucide-react'
+import { go, openStudio, ui, useData, warn } from '../core/app'
+import type { Artifact, Thread } from '../core/types'
+import { busy, forkThread } from '../core/runner'
+import { builtin } from '../core/skills'
+import { kindLabels } from '../core/tools'
+import { openSharedWork, requestWork, useHub } from '../sync/coordinator'
+import { peerKey, type Peer } from '../sync/wire'
+import { terminal } from '../sync/dispatch'
+import { beginSend } from './Reach'
+import { IconButton, Spinner } from './primitives'
+import './device-actions.css'
+
+function composeAt(peer: Peer, fromHome: boolean) {
+  const { draft, mode, skillId, attachments } = ui()
+  const sendDraft = fromHome && !attachments.length
+  const role = builtin.find((s) => s.id === skillId)
+  beginSend({
+    peer: peerKey(peer),
+    task: sendDraft ? { text: draft, mode, skill: role?.id, fromHome: true } : {},
+  })
+}
+export function DeviceActions({ home = false }: { home?: boolean }) {
+  const peers = useHub((s) => s.peers)
+  const threads = useData((s) => s.threads)
+  const [choice, change] = useState<string>()
+  const peer = peers.find((p) => peerKey(p) === choice) || peers.find((p) => p.online) || peers[0]
+  if (!peer) return null
+  const key = peerKey(peer)
+  const running = threads.filter((t) => t.origin && peerKey(t.origin) === key && busy(t)).length
+  const Icon = peer.platform === 'desktop' ? Laptop : Smartphone
+  return (
+    <div className={'ly-peer-quick' + (home ? ' ly-peer-home' : '')}>
+      <span className="ly-peer-device" data-online={peer.online}>
+        <Icon size={19} />
+      </span>
+      <div className="ly-peer-slot">
+        <label className="ly-peer-label">
+          <strong>{peer.name}</strong>
+          {peers.length > 1 && (
+            <>
+              <ChevronDown size={14} />
+              <select aria-label="选择接力设备" value={key} onChange={(e) => change(e.target.value)}>
+                {peers.map((p) => (
+                  <option key={peerKey(p)} value={peerKey(p)}>
+                    {p.name} · {p.channel === 'account' ? '账号' : '局域网'} · {p.online ? '在线' : '离线'}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </label>
+        <small>
+          {peer.channel === 'account' ? '账号连接' : '局域网'} · {peer.online ? '在线' : '等待重连'}
+          {running ? ' · ' + running + ' 项进行中' : ''}
+        </small>
+      </div>
+      <button className="btn sm" onClick={() => composeAt(peer, home)}>
+        <SendHorizontal size={14} />
+        {peer.platform === 'desktop' ? '交给电脑' : '交给手机'}
+      </button>
+      {!home && (
+        <IconButton label="设备接力设置" icon={ArrowUpRight} onClick={() => go('link')} size={16} />
+      )}
+    </div>
+  )
+}
+
+export function RemoteStrip({ thread }: { thread: Thread }) {
+  const origin = thread.origin!
+  const peer = useHub((s) => s.peers.find((p) => peerKey(p) === peerKey(origin)))
+  const working = busy(thread)
+  const Icon = peer?.online ? Wifi : WifiOff
+  const status = !peer
+    ? '未连接，点此恢复配对'
+    : !peer.online
+      ? '离线，回复将排队'
+      : working?.state === 'review'
+        ? '等待审核'
+        : working
+          ? '正在执行'
+          : '在线，回复发回原设备'
+  return (
+    <div className="remote-strip ly-peer-strip">
+      <button className="ly-peer-status" onClick={() => go('link')} title={status}>
+        <Icon size={14} />
+        <strong>{origin.name}</strong>
+        <span>{status}</span>
+      </button>
+      <button className="text-btn" onClick={() => forkThread(thread)}>
+        在本机继续
+      </button>
+    </div>
+  )
+}
+
+export function WorkTile({ work, thread, entry }: { work: Artifact; thread: Thread; entry: string }) {
+  const record = useHub((s) => s.reports.find((r) => r.thread === thread.id && r.work === work.id))
+  const [loading, setLoading] = useState(false)
+  const hasFile = !!record?.file && record.stage === 'confirmed'
+  const waiting = !!record && !terminal(record.stage)
+  const label = hasFile
+    ? record.imported
+      ? '打开本机副本'
+      : '接收并打开'
+    : waiting
+      ? '等待原设备发送'
+      : record?.stage === 'declined'
+        ? '已拒绝，可重新申请'
+        : '申请可编辑副本'
+  const transfer = async (force = false) => {
+    if (loading || waiting) return
+    setLoading(true)
+    try {
+      if (hasFile && !force && record) {
+        const result = await openSharedWork(record)
+        if (result) openStudio({ kind: result.kind, itemId: result.id })
+      } else await requestWork(thread, entry, work.id)
+    } catch (e) {
+      warn(e)
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <div className="ly-transfer-work">
+      <button className="artifact-link" disabled={waiting || loading} onClick={() => void transfer()}>
+        <FileText size={22} />
+        <span className="row-data">
+          <strong>{work.title}</strong>
+          <small>
+            {kindLabels[work.kind]} · {label}
+          </small>
+        </span>
+        {loading ? (
+          <Spinner />
+        ) : record?.imported ? (
+          <FolderOpen size={17} />
+        ) : waiting ? (
+          <RefreshCw size={16} />
+        ) : (
+          <FileDown size={18} />
+        )}
+      </button>
+      {hasFile && (
+        <IconButton
+          icon={RefreshCw}
+          label="申请最新版本"
+          disabled={loading}
+          onClick={() => void transfer(true)}
+          size={15}
+        />
+      )}
+    </div>
+  )
+}

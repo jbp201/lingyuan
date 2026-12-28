@@ -31,8 +31,16 @@ export function queuedReport(
   original?: DispatchRecord,
 ): DispatchRecord | undefined {
   const { body, id, time } = wire
-  if (body.type !== 'launch' && body.type !== 'command' && body.type !== 'withdraw') return
   const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'request-work')
+    return {
+      ...base,
+      thread: remoteId(peer, body.thread),
+      title: '取回作品',
+      work: body.work,
+      text: '请求原设备发送可编辑副本',
+    }
+  if (body.type !== 'launch' && body.type !== 'command' && body.type !== 'withdraw') return
   if (body.type === 'withdraw')
     return {
       ...base,

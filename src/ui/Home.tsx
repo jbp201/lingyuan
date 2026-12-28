@@ -80,6 +80,7 @@ const prompts = [
   ['full-stack', '开发应用', '帮我设计并实现一个能离线使用的网页应用。主要功能是'],
   ['slides', '制作演示', '根据下面的材料做一份可演练的演示稿，每页有讲者备注。'],
 ]
+import { DeviceActions } from './DeviceActions'
 export function Home() {
   const role = skillById(useUI((s) => s.skillId))
   const threads = useData((s) => s.threads)
@@ -102,6 +103,7 @@ export function Home() {
           <p>{role ? role.description : '从一个想法开始，或把手头的材料交给灵元。'}</p>
         </div>
         <Composer />
+        <DeviceActions home />
         <div className="prompt-row">
           {role
             ? role.examples.map((prompt) => (

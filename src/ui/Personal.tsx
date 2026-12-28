@@ -50,6 +50,7 @@ import { IdentityRow, LogoutRow } from './Accounts'
 import { invokeSkill } from './Composer'
 import { Confirm, Empty, Field, IconButton, Modal, Page, Row, Spinner } from './primitives'
 import { PresenceSettings } from './Presence'
+import { DeviceActions } from './DeviceActions'
 import { ThreadMenu } from './Thread'
 import { RequestInbox, beginSend } from './Reach'
 import { DownloadBox } from './Download'
@@ -97,6 +98,7 @@ export function Tasks() {
       }
     >
       <RequestInbox />
+      <DeviceActions />
       <div className="stack">
         <div className="search-box">
           <Search size={16} />

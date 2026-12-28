@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { platform, isAndroid, isDesktop } from '../platform'
 import { call } from '../platform/desktop'
-import { id, safeError, scope, toast, warn } from '../core/app'
+import { data, id, safeError, scope, toast, warn } from '../core/app'
 import {
   base64Decode,
   base64Encode,
@@ -100,7 +100,14 @@ export async function initLocal() {
       'host.changed',
       () => void hostCommand({ op: 'status' }).catch(warn),
     )
-    await hostCommand({ op: 'status' })
+    const status = await hostCommand({ op: 'status' })
+    if (v === lastGeneration && data().autoLan && !status.active) {
+      try {
+        await hostCommand({ op: 'start' })
+      } catch (error) {
+        if (v === lastGeneration) set({ problem: safeError(error) })
+      }
+    }
   }
   if (isAndroid) {
     const saved = await platform.readSecret(slot())

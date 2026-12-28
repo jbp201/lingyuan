@@ -466,16 +466,15 @@ export function forkThread(thread: Thread, entry?: string) {
     created: at,
     updated: at,
     project: thread.project,
-    entries: thread.entries
-      .slice(0, end)
-      .map((m) => ({
-        ...m,
-        id: id(),
-        state: isWaiting(m) ? 'stopped' : m.state,
-        approval: undefined,
-        sentBy: undefined,
-        canWithdraw: undefined,
-      })),
+    entries: thread.entries.slice(0, end).map((m) => ({
+      ...m,
+      id: id(),
+      state: isWaiting(m) ? 'stopped' : m.state,
+      approval: undefined,
+      sentBy: undefined,
+      canWithdraw: undefined,
+      sharedWorks: undefined,
+    })),
     skill: thread.skill,
     mode: thread.mode,
     private: thread.private || !!thread.origin,

@@ -25,7 +25,23 @@ import {
   Columns2,
   ClipboardList,
 } from 'lucide-react'
-import { data, go, id, newChat, scope, short, show, ui, update, useData, useUI, warn } from '../core/app'
+import {
+  data,
+  go,
+  id,
+  newChat,
+  scope,
+  short,
+  show,
+  ui,
+  update,
+  useData,
+  useUI,
+  warn,
+  toast,
+} from '../core/app'
+import { useHub } from '../sync/coordinator'
+import { waitingFor } from '../sync/dispatch'
 import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../core/material'
 import { useBinding } from '../core/models'
 import { webCapability } from '../engine/web-sources'
@@ -166,7 +182,11 @@ export function Composer({ thread }: { thread?: Thread }) {
     working = busy(thread),
     isRemote = !!thread?.origin
   const space = projects.find((p) => p.id === project)
-  const query = draft.match(/^\/([^\s]*)$/)?.[1]
+  const query = isRemote ? undefined : draft.match(/^\/([^\s]*)$/)?.[1]
+  const pendingStop = useHub(
+    (s) => isRemote && !!working && s.reports.some((r) => waitingFor(r, 'stop/' + working.id)),
+  )
+  const submitting = useRef(false)
   const matches = skillSearch(allSkills(), query || '')
   const [highlight, move] = useState(0)
   const visible = menu === 'skills' || (query !== undefined && matches.length > 0)
@@ -197,12 +217,16 @@ export function Composer({ thread }: { thread?: Thread }) {
     move(0)
   }, [draft])
   const send = () => {
+    if (loading || submitting.current) return
     if (!draft.trim() && !attachments.length) {
       area.current?.focus()
       return
     }
     close()
-    void sendDraft()
+    submitting.current = true
+    void sendDraft().finally(() => {
+      submitting.current = false
+    })
   }
   const select = (skill: Skill) => {
     show({ draft: query !== undefined ? '' : draft, skillId: skill.id })
@@ -211,7 +235,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   }
   const edit = (value: string) => {
     const command = value.match(/^\/(\S+)\s+([\s\S]*)/)
-    if (command) {
+    if (command && !isRemote) {
       const found = allSkills().find(
         (s) => s.id.toLowerCase() === command[1].toLowerCase() || s.name === command[1],
       )
@@ -225,6 +249,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   }
   const upload = async (files: FileList | null) => {
     if (!files?.length) return
+    if (isRemote) return toast('请从设备接力发送文件，或在本机继续对话。', 'alert')
     const items = [...files]
     close()
     setLoading(true)
@@ -644,7 +669,8 @@ export function Composer({ thread }: { thread?: Thread }) {
         )}
         {working && (
           <IconButton
-            label="停止任务"
+            label={pendingStop ? '等待停止确认' : '停止任务'}
+            disabled={pendingStop}
             icon={Square}
             onClick={() => stopEntry(thread!, working.id)}
             extra="stop-button"

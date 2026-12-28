@@ -104,9 +104,9 @@ export class Exchange {
       if (kind === 'file') this.dropBlob(packet)
       throw new LinkFault(413, '本条内容较长，请作为文件发送')
     }
-    if (kind === 'progress' && ref)
+    if ((kind === 'progress' || kind === 'chat') && ref)
       this.packets = this.packets.filter(
-        (p) => p.deviceId !== deviceId || p.kind !== 'progress' || p.ref !== ref,
+        (p) => p.deviceId !== deviceId || p.kind !== kind || p.from !== side || p.ref !== ref,
       )
     this.packets.push(packet)
     let total = 0

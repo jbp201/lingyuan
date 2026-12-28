@@ -1,0 +1,139 @@
+.ly-peer-quick {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  background: linear-gradient(
+    108deg,
+    color-mix(in srgb, var(--accent-soft) 60%, var(--bg)),
+    var(--surface)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
+  border-radius: var(--radius);
+  gap: 12px;
+  min-width: 0;
+  margin: 8px 0 16px;
+}
+.ly-peer-home {
+  margin: 14px 0 6px;
+  padding: 9px 12px;
+}
+.ly-peer-quick .btn {
+  border-radius: 10px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.ly-peer-device {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 1px 7px #2c40710b;
+}
+.ly-peer-device::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 100%;
+  background: var(--subtle);
+}
+.ly-peer-device[data-online='true']::after {
+  background: var(--success);
+}
+.ly-peer-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+.ly-peer-slot small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-peer-label {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  align-items: center;
+  position: relative;
+}
+.ly-peer-slot small,
+.ly-peer-label strong,
+.ly-peer-status strong,
+.ly-peer-status span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ly-peer-label select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.ly-peer-label:focus-within {
+  outline: 2px solid var(--accent);
+  border-radius: 4px;
+}
+.ly-peer-status {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  color: inherit;
+}
+.ly-peer-status svg,
+.ly-peer-strip > .text-btn {
+  flex-shrink: 0;
+}
+.ly-peer-status strong {
+  max-width: min(34vw, 220px);
+}
+.ly-transfer-work {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ly-transfer-work .artifact-link {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 620px) {
+  .ly-peer-quick {
+    gap: 9px;
+    padding: 9px 10px;
+  }
+  .ly-peer-quick .btn {
+    min-height: 38px;
+    padding: 0 10px;
+  }
+  .ly-peer-strip.remote-strip {
+    gap: 5px;
+    padding: 4px 10px;
+    justify-content: space-between;
+  }
+  .ly-peer-status {
+    display: grid;
+    grid-template-columns: 16px auto;
+    text-align: left;
+    gap: 0 5px;
+  }
+  .ly-peer-status span {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .ly-peer-status strong {
+    max-width: 48vw;
+  }
+}

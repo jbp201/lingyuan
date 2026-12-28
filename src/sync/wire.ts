@@ -1,4 +1,4 @@
-import type { ChatEntry, SourceLink, Thread } from '../core/types'
+import type { Artifact, ChatEntry, SourceLink, Thread } from '../core/types'
 import type { Mode } from '../engine'
 import { validId } from '../shared/lan'
 import type { RemoteInput } from '../core/runner'
@@ -26,11 +26,13 @@ export type Message =
   | Snapshot
   | { type: 'command'; thread: string; command: RemoteInput }
   | { type: 'withdraw'; ref: string }
+  | { type: 'request-work'; thread: string; entry: string; work: string }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
   | {
       type: 'notice'
       text: string
       ref: string
+      file?: string
       stage?: 'waiting' | 'running' | 'stopped' | 'declined' | 'confirmed'
     }
   | { type: 'note'; title: string; text: string }
@@ -53,6 +55,7 @@ export type HandOff = {
   text: string
   mode: Mode
   skill?: string
+  work?: Artifact & { entry: string }
 }
 export type DispatchStage =
   | 'sending'
@@ -77,6 +80,9 @@ export type DispatchRecord = {
   key?: string
   withdraws?: string
   draft?: string
+  work?: string
+  file?: string
+  imported?: Artifact
 }
 export type InboxItem = {
   peer: PeerRef
@@ -128,8 +134,10 @@ function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
     item.info = [item.info, '含 ' + m.attachments.length + ' 个本机附件，原件未同步。']
       .filter(Boolean)
       .join(' ')
-  if (m.artifacts?.length)
-    item.info = [item.info, '可在原设备打开 ' + m.artifacts.length + ' 份作品。'].filter(Boolean).join(' ')
+  if (m.role === 'assistant' && m.artifacts?.length)
+    item.sharedWorks = m.artifacts
+      .slice(-12)
+      .map((a) => ({ id: a.id, kind: a.kind, title: redactShare(a.title.slice(0, 110)) }))
   if (m.steps?.length)
     item.steps = m.steps
       .slice(-20)
@@ -239,6 +247,17 @@ export function parseWire(text: string): Wire | undefined {
           )
         )
           item.usage = m.usage
+        if (Array.isArray(m.sharedWorks) && m.role === 'assistant')
+          item.sharedWorks = m.sharedWorks
+            .slice(0, 12)
+            .filter(
+              (a) =>
+                a &&
+                validId(a.id) &&
+                ['document', 'sheet', 'slides', 'pdf', 'research'].includes(a.kind) &&
+                typeof a.title === 'string',
+            )
+            .map((a) => ({ id: a.id, title: a.title.slice(0, 140), kind: a.kind }))
         if (Number.isFinite(m.duration)) item.duration = m.duration
         if (Array.isArray(m.steps))
           item.steps = m.steps
@@ -291,6 +310,9 @@ export function parseWire(text: string): Wire | undefined {
     case 'withdraw':
       if (validId(body.ref)) return v
       return
+    case 'request-work':
+      if (validId(body.thread) && validId(body.entry) && validId(body.work)) return v
+      return
     case 'launch':
       if (
         typeof body.text === 'string' &&
@@ -324,7 +346,7 @@ export function parseWire(text: string): Wire | undefined {
       return
     }
     case 'notice':
-      if (typeof body.text === 'string' && validId(body.ref)) return v
+      if (typeof body.text === 'string' && validId(body.ref) && (!body.file || validId(body.file))) return v
       return
     case 'note':
       if (typeof body.text === 'string' && typeof body.title === 'string') return v

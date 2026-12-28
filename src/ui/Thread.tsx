@@ -38,6 +38,7 @@ import {
   dequeue,
   forkThread,
   isWaiting,
+  notifyThread,
   removeThread,
   renameThread,
   submit,
@@ -53,6 +54,7 @@ import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
 import { Sources, sourceList } from './Sources'
 import { DispatchHistory } from './DispatchHistory'
+import { RemoteStrip, WorkTile } from './DeviceActions'
 import { useHub, withdrawRequest } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
@@ -73,16 +75,20 @@ export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: Ch
         },
         scope(),
       )
-      patchThread(thread.id, (t) => ({
-        entries: t.entries.map((m) =>
-          m.id === entry.id
-            ? {
-                ...m,
-                artifacts: [...(m.artifacts || []), { id: item.id, title: item.title, kind: item.kind }],
-              }
-            : m,
-        ),
-      }))
+      if (!thread.origin) {
+        patchThread(thread.id, (t) => ({
+          updated: Math.max(t.updated + 1, Date.now()),
+          entries: t.entries.map((m) =>
+            m.id === entry.id
+              ? {
+                  ...m,
+                  artifacts: [...(m.artifacts || []), { id: item.id, title: item.title, kind: item.kind }],
+                }
+              : m,
+          ),
+        }))
+        notifyThread(thread.id, true)
+      }
       setOpen(false)
       openStudio({ kind, itemId: item.id })
     } catch (e) {
@@ -439,6 +445,8 @@ function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread
             <ArrowRight size={16} />
           </button>
         ))}
+      {t.origin &&
+        m.sharedWorks?.map((work) => <WorkTile thread={t} entry={m.id} work={work} key={work.id} />)}
       {m.artifacts?.map((item) => (
         <button
           className="artifact-link"
@@ -592,14 +600,7 @@ export default function ThreadView() {
     )
   return (
     <div className="thread-view">
-      {thread.origin && (
-        <div className="remote-strip">
-          来自 {thread.origin.name} · 回复会发回原设备
-          <button className="text-btn" onClick={() => forkThread(thread)}>
-            在本机继续
-          </button>
-        </div>
-      )}
+      {thread.origin && <RemoteStrip thread={thread} />}
       <div
         className="message-scroll"
         ref={scroller}

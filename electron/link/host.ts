@@ -93,6 +93,7 @@ export class LinkHost {
   private warning = ''
   private activeUploads = 0
   private revision = 0
+  private run = randomUUID()
   constructor(
     private vault: Secrets,
     private emit: () => void,
@@ -184,6 +185,7 @@ export class LinkHost {
     this.exchange.remove(id)
   }
   private async start() {
+    this.run = randomUUID()
     this.warning = ''
     const keys = await getKeys(this.vault)
     await this.book.load()
@@ -347,7 +349,7 @@ export class LinkHost {
     const client = this.authorize(req)
     for (const [pid, entry] of this.requests) if (entry.deviceId === client.id) this.requests.delete(pid)
     if (path === '/v1/channel' && method === 'GET') {
-      const revision = String(this.revision)
+      const revision = this.run + '-' + this.revision
       const value = { revision, access: client.access, name: this.identity?.name }
       return send(
         res,

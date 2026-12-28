@@ -80,6 +80,7 @@ export type ChatEntry = {
   approval?: Approval
   attachments?: Attachment[]
   artifacts?: Artifact[]
+  sharedWorks?: Artifact[]
   origin?: string
   /** Local record of the device that queued this entry, never forwarded. */
   sentBy?: string
@@ -150,6 +151,7 @@ export type Data = {
   budgetPeriod: 'day' | 'month'
   notify: boolean
   keepTray: boolean
+  autoLan: boolean
   sync: boolean
   syncConversations: boolean
   syncHistory: boolean

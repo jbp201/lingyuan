@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import QRCode from 'qrcode'
-import { id, newChat, toast, warn, when, safeError } from '../core/app'
+import { id, newChat, toast, warn, when, safeError, update, useData } from '../core/app'
 import { platform, isAndroid, isDesktop } from '../platform'
 import {
   cancelPair,
@@ -34,7 +34,7 @@ import {
 import { hello, hostAddress } from '../sync/lan-client'
 import { formatBytes, pairingUri, pinHint, readInvite, type Packet, type Invite } from '../shared/lan'
 import type { NearbyHost } from '../platform/contracts'
-import { Confirm, Empty, IconButton, Row, Spinner, errorCaption } from './primitives'
+import { Confirm, Empty, IconButton, Row, Spinner, Toggle, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
 import { CloudLink, AccessRows, InboxPanel, RequestInbox, beginSend } from './Reach'
 import { useHub } from '../sync/coordinator'
@@ -44,6 +44,8 @@ import { DownloadBox } from './Download'
 
 function DesktopLink() {
   const host = useLocal((s) => s.host)
+  const problem = useLocal((s) => s.problem)
+  const autoLan = useData((s) => s.autoLan)
   const peers = useHub((s) => s.peers)
   const [addr, setAddr] = useState('')
   const [image, render] = useState('')
@@ -104,12 +106,24 @@ function DesktopLink() {
           <button
             className={host?.active ? 'btn sm' : 'btn sm primary'}
             disabled={busy}
-            onClick={() => (host?.active ? void hostCommand({ op: 'stop' }).catch(warn) : void start())}
+            onClick={() => {
+              if (!host?.active) void start()
+              else {
+                update({ autoLan: false })
+                void hostCommand({ op: 'stop' }).catch(warn)
+              }
+            }}
           >
             {busy ? <Spinner /> : host?.active ? '关闭' : '开始配对'}
           </button>
         </Row>
+        {(host?.active || autoLan) && (
+          <Row title="下次打开灵元时恢复连接" note="只对当前账号生效。自动恢复时不会生成新配对码。">
+            <Toggle label="恢复局域网连接" value={autoLan} onChange={(autoLan) => update({ autoLan })} />
+          </Row>
+        )}
       </div>
+      {errorCaption(problem)}
       {host?.active && (
         <>
           {host.pending.map((p) => (
@@ -521,6 +535,8 @@ export function LocalTransfers() {
   )
 }
 export default function Link() {
+  const share = useData((s) => s.syncConversations)
+  const history = useData((s) => s.syncHistory)
   const [down, downloads] = useState(false)
   const cloud = useHub((s) => s.cloud)
   const pending = useLocal((s) => s.host?.pending.length)
@@ -571,6 +587,31 @@ export default function Link() {
         )}
         <InboxPanel />
         <DispatchHistory />
+        <h2 className="section-title">本机同步偏好</h2>
+        <div className="group-list">
+          <Row
+            title="允许本机任务接力"
+            note="共享新对话和进度，接收远端回复、停止和审核请求。可为每台设备单独设置权限。"
+          >
+            <Toggle
+              label="允许本机任务接力"
+              value={share}
+              onChange={(v) => update({ syncConversations: v, syncHistory: v && history })}
+            />
+          </Row>
+          {share && (
+            <Row
+              title="新配对时补发最近任务"
+              note="补发最近 20 条未归档的本机对话，跳过仅本机对话和原始附件。"
+            >
+              <Toggle
+                label="新配对时补发最近任务"
+                value={history}
+                onChange={(syncHistory) => update({ syncHistory })}
+              />
+            </Row>
+          )}
+        </div>
       </div>
     </div>
   )
