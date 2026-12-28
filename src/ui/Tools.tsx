@@ -31,6 +31,7 @@ export default function Tools() {
     'board',
     'scan',
     'assemble',
+    'bilingual',
     'workflow',
     'creative',
     'link',
@@ -128,6 +129,12 @@ export default function Tools() {
       </div>
       <h2 className="section-title">其他入口</h2>
       <div className="group-list">
+        <Row
+          icon={FileText}
+          title="灵元使用手册"
+          note="离线查找功能和操作步骤"
+          onClick={() => show({ activeDialog: 'manual' })}
+        />
         {tools.map((page) => (
           <Row key={page} title={pages[page][0]} icon={pages[page][1]} onClick={() => go(page)} />
         ))}

@@ -18,6 +18,7 @@ import {
   History,
   Italic,
   LibraryBig,
+  Languages,
   Link2,
   List,
   NotebookPen,
@@ -27,7 +28,7 @@ import {
   Share2,
   Trash2,
 } from 'lucide-react'
-import { newChat, openPlan, openStudio, scope, toast, useData, warn, when } from '../core/app'
+import { go, id, newChat, openPlan, openStudio, scope, toast, useData, warn, when } from '../core/app'
 import type { Note, NoteSnapshot } from '../core/types'
 import { attachNote } from '../core/material'
 import { openPdfExport } from '../core/pdf'
@@ -342,6 +343,21 @@ export function Editor({
                         const { chatAbout } = await import('../knowledge/start-chat')
                         await chatAbout(item, owner)
                       })
+              }
+            />
+            <Row
+              title="送到双语精读"
+              icon={Languages}
+              note="打开独立副本，对照原文、译稿和术语。"
+              onClick={
+                active
+                  ? () =>
+                      carry((n) =>
+                        go('bilingual', {
+                          bilingualRequest: { id: id(), text: n.content, title: n.title },
+                        }),
+                      )
+                  : undefined
               }
             />
             <Row

@@ -1,3 +1,50 @@
+.ly-peer-task {
+  flex-wrap: wrap;
+}
+.ly-peer-recent {
+  display: flex;
+  align-items: center;
+  flex: 0 0 100%;
+  gap: 10px;
+  padding-top: 10px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+.ly-peer-recent > span {
+  flex: 1;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-peer-recent .text-btn {
+  font-size: 13px;
+  flex: none;
+  min-height: 27px;
+}
+.ly-recent-count {
+  display: flex;
+  gap: 8px;
+}
+.ly-recent-count button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+  font-size: 13px;
+  padding: 12px 4px;
+  flex: 1;
+}
+.ly-recent-count [aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.ly-recent-how {
+  line-height: 1.78;
+  font-size: 14px;
+}
 .ly-peer-quick {
   display: flex;
   align-items: center;

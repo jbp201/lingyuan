@@ -10,6 +10,7 @@ import {
   FileStack,
   FileText,
   FolderTree,
+  Languages,
   LockKeyhole,
   MessageCircle,
   Network,
@@ -396,6 +397,11 @@ function Intake({ files: sources, text, shared, issue, after, close }: IntakePro
           {media &&
             entry(ScanLine, '随手扫描', '校正图片、选取 PDF 页面或提取文字', () =>
               go('scan', { scanRequest: { id: id(), files: active } }),
+            )}
+          {single &&
+            match(/\.(txt|md|markdown|docx|pdf)$/i) &&
+            entry(Languages, '双语精读', '先在本机选取段落，再决定是否翻译', () =>
+              go('bilingual', { bilingualRequest: { id: id(), file: first } }),
             )}
           {match(/\.pdf$/i) &&
             entry(FileStack, 'PDF 组卷', '合并、提取、旋转与重排原始页面', () =>

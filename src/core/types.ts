@@ -11,6 +11,7 @@ import type { AnalysisTable } from '../python/agent/contracts'
 import type { OrganizeRequest } from '../organize/contracts'
 import type { AssembleRequest } from '../assemble/contract'
 import type { KnowledgeHit } from '../knowledge/contract'
+import type { BilingualRequest } from '../bilingual/contract'
 export type PageId =
   | 'home'
   | 'thread'
@@ -38,6 +39,7 @@ export type PageId =
   | 'samples'
   | 'organize'
   | 'assemble'
+  | 'bilingual'
 export type Theme = 'system' | 'dark' | 'light'
 export type HomeMode = 'daily' | 'research' | 'office' | 'coding' | 'design'
 export type Layout = {
@@ -136,6 +138,7 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  activity?: { id: string; at: number; read: boolean }
   usePriorMaterials?: boolean
   knowledgeIds?: string[]
   workspace?: { id: string; name: string }
@@ -221,7 +224,8 @@ export type UiState = {
   search: boolean
   searchWithin?: string
   focusEntry?: string
-  activeDialog?: 'login' | 'route' | 'account' | 'skill' | 'attach' | 'help' | 'layout' | 'appearance'
+  activeDialog?:
+    'login' | 'route' | 'account' | 'skill' | 'attach' | 'help' | 'manual' | 'layout' | 'appearance'
   draft: string
   localOnly?: boolean
   web?: WebMode
@@ -237,6 +241,7 @@ export type UiState = {
   plannerRequest?: PlannerRequest
   organizeRequest?: OrganizeRequest
   assembleRequest?: AssembleRequest
+  bilingualRequest?: BilingualRequest
   archive?: File
   vaultFile?: File
   noteId?: string

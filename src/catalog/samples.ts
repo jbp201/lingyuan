@@ -46,11 +46,15 @@ async function verify(raw: string): Promise<ExampleSet> {
 }
 export async function fetchSamples(force: boolean, show: (value: ExampleSet) => void, signal: AbortSignal) {
   const saved = await readData<{ at: number; raw: string } | null>(cacheKey, null).catch(() => null)
-  const past = saved && (await verify(saved.raw).catch(() => null))
+  const cached = saved && (await verify(saved.raw).catch(() => null))
+  const builtIn = await import('../../site/samples/catalog.json?raw')
+    .then((m) => verify(m.default))
+    .catch(() => null)
+  const past = cached && (!builtIn || cached.revision >= builtIn.revision) ? cached : builtIn
   signal.throwIfAborted()
   if (past) {
     show(past)
-    if (!force && saved && Date.now() - saved.at < 86400000) return
+    if (!force) return
   }
   const raw = await readPublic(catalogURL, signal)
   const next = await verify(raw)

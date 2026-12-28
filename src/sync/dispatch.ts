@@ -32,6 +32,13 @@ export function queuedReport(
 ): DispatchRecord | undefined {
   const { body, id, time } = wire
   const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'request-recent')
+    return {
+      ...base,
+      title: '取回最近任务',
+      key: 'request-recent',
+      text: '已请求最多 ' + body.limit + ' 条可共享的对话',
+    }
   if (body.type === 'request-work')
     return {
       ...base,

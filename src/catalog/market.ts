@@ -60,11 +60,17 @@ export async function loadCatalog(force = false) {
     const saved = await readData<{ raw: string; at: number } | undefined>(cache, undefined).catch(
       () => undefined,
     )
-    if (saved?.raw && !current.catalog) {
-      const previous = await verify(saved.raw).catch(() => undefined)
-      if (previous) {
-        set({ catalog: previous, lastFetched: saved.at })
-        if (!force && Date.now() - saved.at < 900000) return
+    if (!current.catalog) {
+      const previous = saved?.raw ? await verify(saved.raw).catch(() => undefined) : undefined
+      const packaged = await import('../../site/skills/catalog.json?raw')
+        .then((m) => verify(m.default))
+        .catch(() => undefined)
+      const useSaved = previous && (!packaged || previous.revision >= packaged.revision)
+      const base = useSaved ? previous : packaged
+      if (base) {
+        const lastFetched = useSaved && saved ? saved.at : 0
+        set({ catalog: base, lastFetched })
+        if (!force && (Date.now() - lastFetched < 900000 || !navigator.onLine)) return
       }
     }
     const raw = await readPublic(location, ctrl.signal)
@@ -72,10 +78,12 @@ export async function loadCatalog(force = false) {
     if (next.revision < (useMarket.getState().catalog?.revision || 0))
       throw new Error('站点目录较旧，继续使用本机版本。')
     const at = Date.now()
-    await writeData(cache, { raw, at })
+    if (next.revision !== (useMarket.getState().catalog?.revision || 0) || force)
+      await writeData(cache, { raw, at })
     set({ catalog: next, lastFetched: at })
   } catch (e) {
-    set({ error: ctrl.signal.aborted ? '获取技能目录超时。' : safeError(e) })
+    if (!force && useMarket.getState().catalog) set({ lastFetched: Date.now() })
+    else set({ error: ctrl.signal.aborted ? '获取技能目录超时。' : safeError(e) })
   } finally {
     clearTimeout(timer)
     set({ busy: false })

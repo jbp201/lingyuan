@@ -474,6 +474,23 @@ export default function Skills() {
             {conflict(pick) && (
               <p className="footnote">当前账号已有同名个人指令。可先保存独立副本，不会改动个人技能。</p>
             )}
+            {[
+              'translate',
+              'paper-glossary',
+              'sentence-lab',
+              'translation-review',
+              'bilingual-abstract',
+              'reading-seminar',
+            ].includes(pick.id) && (
+              <div className="group-list">
+                <Row
+                  title="打开双语精读"
+                  icon={icons.globe}
+                  note="选取页码与段落，建立中英文术语表"
+                  onClick={() => go('bilingual')}
+                />
+              </div>
+            )}
             {pick.id === 'research-team' && (
               <div className="group-list">
                 <Row
@@ -486,7 +503,15 @@ export default function Skills() {
                 />
               </div>
             )}
-            {pick.id === 'game-modeler' && (
+            {[
+              'game-modeler',
+              'motion-script',
+              'pivot-guide',
+              'clip-coach',
+              'game-motion-review',
+              'game-prop-sheet',
+              'mesh-delivery',
+            ].includes(pick.id) && (
               <div className="group-list">
                 <Row
                   title="打开 3D 创作工坊"

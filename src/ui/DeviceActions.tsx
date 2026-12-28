@@ -5,6 +5,7 @@ import {
   ChevronDown,
   FileDown,
   FileText,
+  History,
   FolderOpen,
   Laptop,
   RefreshCw,
@@ -13,18 +14,18 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { go, openStudio, ui, useData, warn, toast } from '../core/app'
+import { go, openStudio, ui, useData, warn, toast, safeError } from '../core/app'
 import type { Artifact, Thread } from '../core/types'
 import { busy, forkThread } from '../core/runner'
 import { builtin } from '../core/skills'
 import { kindLabels } from '../core/tools'
-import { openSharedWork, requestWork, useHub, refreshThread } from '../sync/coordinator'
+import { openSharedWork, requestRecent, requestWork, useHub, refreshThread } from '../sync/coordinator'
 import { peerKey, type Peer } from '../sync/wire'
 import { sameTask } from '../sync/paths'
 import { openThread } from '../core/app'
-import { terminal } from '../sync/dispatch'
+import { terminal, waitingFor } from '../sync/dispatch'
 import { beginSend } from './Reach'
-import { IconButton, Spinner } from './primitives'
+import { IconButton, Modal, Spinner, errorCaption } from './primitives'
 import './device-actions.css'
 
 function composeAt(peer: Peer, fromHome: boolean) {
@@ -36,17 +37,76 @@ function composeAt(peer: Peer, fromHome: boolean) {
     task: sendDraft ? { text: draft, mode, skill: role?.id, fromHome: true } : {},
   })
 }
+function PullRecent({ peer, close }: { peer: Peer; close: () => void }) {
+  const [limit, take] = useState<5 | 10 | 20>(10)
+  const [error, fail] = useState('')
+  const [busy, wait] = useState(false)
+  const ask = async () => {
+    wait(true)
+    fail('')
+    try {
+      await requestRecent(peer, limit)
+      close()
+      toast('已请求 ' + peer.name + ' 同步最近任务。')
+    } catch (e) {
+      fail(safeError(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <Modal
+      title="取回已有任务"
+      small
+      hint={'来源 · ' + peer.name + ' · ' + (peer.channel === 'account' ? '账号连接' : '局域网')}
+      close={() => {
+        if (!busy) close()
+      }}
+      foot={
+        <>
+          <button className="btn" disabled={busy} onClick={close}>
+            取消
+          </button>
+          <button className="btn primary" disabled={busy} onClick={() => void ask()}>
+            {busy ? <Spinner /> : <History size={16} />}请求同步
+          </button>
+        </>
+      }
+    >
+      <div className="ly-recent-count" role="group" aria-label="请求数量">
+        {([5, 10, 20] as const).map((n) => (
+          <button key={n} aria-pressed={limit === n} onClick={() => take(n)}>
+            最近 {n} 条
+          </button>
+        ))}
+      </div>
+      <p className="ly-recent-how">
+        对方可在任务中心选择要同步的对话。若原设备已允许你按需取回，就会直接分享最近的可用记录。你可以在收到的对话中继续翻阅较早的消息。
+      </p>
+      <p className="footnote">
+        跳过仅本机、已归档的对话和原始附件。两端均需使用支持此功能的版本。未在线时，请等对方打开灵元后再确认进度。
+      </p>
+      {errorCaption(error)}
+    </Modal>
+  )
+}
+
 export function DeviceActions({ home = false }: { home?: boolean }) {
   const peers = useHub((s) => s.peers)
   const threads = useData((s) => s.threads)
   const [choice, change] = useState<string>()
+  const [request, pull] = useState<Peer>()
+  const shared = useData((s) => s.syncConversations)
+  const reports = useHub((s) => s.reports)
   const peer = peers.find((p) => peerKey(p) === choice) || peers.find((p) => p.online) || peers[0]
   if (!peer) return null
   const key = peerKey(peer)
+  const record = reports.find((r) => peerKey(r.peer) === key && r.key === 'request-recent')
+  const pending = record && waitingFor(record, 'request-recent')
   const running = threads.filter((t) => t.origin && peerKey(t.origin) === key && busy(t)).length
   const Icon = peer.platform === 'desktop' ? Laptop : Smartphone
   return (
-    <div className={'ly-peer-quick' + (home ? ' ly-peer-home' : '')}>
+    <div className={'ly-peer-quick' + (home ? ' ly-peer-home' : ' ly-peer-task')}>
       <span className="ly-peer-device" data-online={peer.online}>
         <Icon size={19} />
       </span>
@@ -78,6 +138,20 @@ export function DeviceActions({ home = false }: { home?: boolean }) {
       {!home && (
         <IconButton label="设备接力设置" icon={ArrowUpRight} onClick={() => go('link')} size={16} />
       )}
+      {!home && shared && (
+        <div className="ly-peer-recent">
+          <span>
+            {record && Date.now() - record.at < 86400000
+              ? record.note || record.text
+              : '继续另一台设备上的对话'}
+          </span>
+          <button className="text-btn" disabled={!!pending} onClick={() => pull(peer)}>
+            <History size={14} />
+            {pending ? '等待对方同步' : '取回已有任务'}
+          </button>
+        </div>
+      )}
+      {request && <PullRecent peer={request} close={() => pull(undefined)} />}
     </div>
   )
 }

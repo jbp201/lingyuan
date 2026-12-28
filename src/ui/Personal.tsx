@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import {
   CalendarDays,
+  BookOpenText,
   FileText,
   Folder,
   FolderOpen,
   GraduationCap,
-  Inbox,
   Layers3,
   LayoutGrid,
   Link2,
@@ -13,11 +13,9 @@ import {
   MessageSquare,
   Monitor,
   MonitorSmartphone,
-  MoreHorizontal,
   Palette,
   PenLine,
   Plus,
-  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -40,125 +38,13 @@ import {
 } from '../core/app'
 import { useAccount, useBinding } from '../core/models'
 import type { Project, Theme } from '../core/types'
-import { busy, modeLabels } from '../core/runner'
+import { modeLabels } from '../core/runner'
 import { IdentityRow, LogoutRow } from './Accounts'
 import { Confirm, Empty, Field, IconButton, Modal, Page, Row } from './primitives'
 import { PresenceSettings } from './Presence'
-import { DeviceActions } from './DeviceActions'
-import { PlanLinks } from './PlanLinks'
-import { DraftShelf } from './DraftShelf'
-import { useTasks } from './useTasks'
-import { ThreadMenu } from './Thread'
-import { RequestInbox } from './Reach'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
-const status: Record<string, string> = {
-  stopped: '已停止',
-  running: '进行中',
-  review: '待确认',
-  done: '已完成',
-  failed: '未完成',
-  queued: '已排队',
-}
 
-export function Tasks() {
-  const threads = useTasks()
-  const [q, setQ] = useState('')
-  const [tab, setTab] = useState('全部')
-  const [menu, setMenu] = useState<string>()
-  const visible = newest(threads)
-    .filter((t) => {
-      if (tab === '归档' ? !t.archived : t.archived) return false
-      const active = busy(t)
-      if (
-        (tab === '进行中' && !active) ||
-        (tab === '待确认' && !active?.approval) ||
-        (tab === '其他设备' && !t.origin) ||
-        (tab === '已置顶' && !t.pinned)
-      )
-        return false
-      return (
-        !q || t.title.includes(q) || t.entries.some((e) => e.text.toLowerCase().includes(q.toLowerCase()))
-      )
-    })
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
-  const selected = threads.find((t) => t.id === menu)
-  return (
-    <Page
-      title="任务中心"
-      caption="查看本机和已配对设备上的任务。"
-      action={
-        <div className="row wrap">
-          <IconButton icon={CalendarDays} label="日程待办" onClick={() => openPlan()} />
-          <button className="btn primary" onClick={() => newChat()}>
-            <Plus size={16} />
-            新对话
-          </button>
-        </div>
-      }
-    >
-      <RequestInbox />
-      <PlanLinks />
-      <DeviceActions />
-      <DraftShelf />
-      <div className="stack">
-        <div className="search-box">
-          <Search size={16} />
-          <input
-            placeholder="搜索任务标题和对话内容"
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-        <div className="categories">
-          {['全部', '待确认', '进行中', '其他设备', '已置顶', '归档'].map((v) => (
-            <button data-active={tab === v} key={v} onClick={() => setTab(v)}>
-              {v}
-            </button>
-          ))}
-        </div>
-      </div>
-      {visible.length ? (
-        <section className="group-list">
-          {visible.map((t) => {
-            const last = busy(t) || t.entries.at(-1),
-              state = last?.state || 'done'
-            return (
-              <div className="binding-row" key={t.id}>
-                <button className="choose-binding" onClick={() => openThread(t.id)}>
-                  <span className="small-dot" data-state={state} />
-                  <span className="row-data">
-                    <strong>{t.title}</strong>
-                    <small>
-                      {t.origin ? t.origin.name + ' · ' : ''}
-                      {status[state]} ·{' '}
-                      {short(last?.approval?.summary || last?.text || last?.error || '正在处理', 65)}
-                    </small>
-                  </span>
-                  <small className="muted">{when(t.updated)}</small>
-                </button>
-                <IconButton label="对话选项" icon={MoreHorizontal} onClick={() => setMenu(t.id)} />
-              </div>
-            )
-          })}
-        </section>
-      ) : (
-        <Empty
-          title={q ? '没有匹配的任务' : '这里还没有任务'}
-          hint="在工作台发起对话，任务会自动保存。"
-          icon={Inbox}
-          action={
-            <button className="btn" onClick={() => go('home')}>
-              打开工作台
-            </button>
-          }
-        />
-      )}
-      {selected && <ThreadMenu t={selected} close={() => setMenu(undefined)} />}
-    </Page>
-  )
-}
 export function Projects() {
   const { projects, threads, notes } = useData()
   const [draft, setDraft] = useState<Project>()
@@ -435,9 +321,15 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       <h2 className="section-title">帮助与数据</h2>
       <div className="group-list">
         <Row
+          icon={BookOpenText}
+          title="灵元使用手册"
+          note="离线查找功能与操作步骤，电脑端可按 F1"
+          onClick={() => show({ activeDialog: 'manual' })}
+        />
+        <Row
           icon={GraduationCap}
           title="练习材料"
-          note="下载论文、批注、答辩演示和 Excel 练习"
+          note="离线打开论文、批注、答辩演示和 Excel 练习"
           onClick={() => go('samples')}
         />
         <Row

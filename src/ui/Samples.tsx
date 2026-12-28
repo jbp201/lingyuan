@@ -113,7 +113,7 @@ export default function Samples() {
         <span>
           {pack && (
             <>
-              <Check size={14} /> 已验证 {pack.items.length} 份材料，保留离线副本
+              <Check size={14} /> 已验证 {pack.items.length} 份材料，可离线打开
             </>
           )}
           {loading && <Spinner />}
@@ -165,8 +165,8 @@ export default function Samples() {
         !loading && (
           <Empty
             icon={BookOpen}
-            title="首次打开需要联网"
-            hint="也可以先到科研办公选择内置模板。"
+            title="暂时没有可用的练习材料"
+            hint="请尝试刷新材料，或先到科研办公选择内置模板。"
             action={
               <button className="btn" onClick={() => go('studio')}>
                 使用本机模板

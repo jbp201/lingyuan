@@ -700,11 +700,24 @@ button.link-row:active,
   margin-right: auto;
 }
 .ly-storage-setup {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
   color: var(--muted);
-  background: var(--surface);
+  background: var(--panel);
   font-size: 12px;
-  padding: 6px 16px;
-  text-align: center;
+  padding: 5px 9px;
+  border-radius: 9px;
+}
+@media (max-width: 1130px) {
+  .ly-storage-setup span {
+    display: none;
+  }
+  .ly-storage-setup {
+    padding: 3px;
+    background: none;
+  }
 }
 .toast {
   display: flex;

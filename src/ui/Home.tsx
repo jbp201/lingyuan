@@ -1,4 +1,4 @@
-import { ArrowUpRight, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ArrowUpRight, BookOpenText, GraduationCap, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { go, show, useData, useUI, scope, openPlan } from '../core/app'
 import { usePlannerStatus } from '../planner/status'
 import { PlannerCompact } from '../planner/PlannerCompact'
@@ -60,6 +60,7 @@ export function Home() {
     .slice(0, 5)
   const due = usePlannerStatus((s) => s.overdue + s.today)
   const name = useAccount((s) => s.snapshot?.profile?.displayName)
+  const showHelp = useData((s) => !s.threads.length && !s.notes.length && !s.projects.length)
   return (
     <div className="home-surface">
       <div className="home-inner">
@@ -135,6 +136,19 @@ export function Home() {
             )
           })}
         </div>
+        {showHelp && !role && (
+          <nav className="ly-first-steps" aria-label="第一次使用">
+            <button onClick={() => show({ activeDialog: 'manual' })}>
+              <BookOpenText size={15} />
+              打开使用手册
+            </button>
+            <i />
+            <button onClick={() => go('samples')}>
+              <GraduationCap size={16} />
+              试用练习材料
+            </button>
+          </nav>
+        )}
         {layout.showRecent && <ContinueWork />}
       </div>
     </div>

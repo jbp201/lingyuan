@@ -387,6 +387,31 @@
   line-height: 1.65;
   margin-top: 9px;
 }
+.ly-first-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-first-steps button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  min-height: 36px;
+}
+.ly-first-steps button:hover {
+  color: var(--accent);
+}
+.ly-first-steps i {
+  height: 12px;
+  width: 1px;
+  background: var(--line);
+}
 .launch-title {
   margin: 50px 2px 15px;
 }

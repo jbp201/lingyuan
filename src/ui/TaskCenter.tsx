@@ -1,0 +1,465 @@
+import { useDeferredValue, useState } from 'react'
+import {
+  Archive,
+  ArchiveRestore,
+  CalendarDays,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  Circle,
+  CircleCheck,
+  Folder,
+  Inbox,
+  ListChecks,
+  LockKeyhole,
+  MonitorSmartphone,
+  MoreHorizontal,
+  Pin,
+  Plus,
+  RefreshCw,
+  Search,
+  Smartphone,
+  Laptop,
+  WifiOff,
+  X,
+} from 'lucide-react'
+import { create } from 'zustand'
+import { go, newChat, newest, openPlan, openThread, short, toast, useData, warn, when } from '../core/app'
+import { activityKey, markSeen, markTasks, unread } from '../core/activity'
+import { busy } from '../core/runner'
+import type { Thread } from '../core/types'
+import { pollCloud, useHub } from '../sync/coordinator'
+import { resumeLocal } from '../sync/local'
+import { peerKey } from '../sync/wire'
+import { Empty, IconButton, Page, Spinner } from './primitives'
+import { DeviceActions } from './DeviceActions'
+import { PlanLinks } from './PlanLinks'
+import { DraftShelf } from './DraftShelf'
+import { useTasks } from './useTasks'
+import { ThreadMenu } from './Thread'
+import { RequestInbox } from './Reach'
+import { ShareHistory } from './ShareHistory'
+import './tasks.css'
+
+const status: Record<string, string> = {
+  stopped: '已停止',
+  running: '进行中',
+  review: '待确认',
+  done: '已完成',
+  failed: '未完成',
+  queued: '已排队',
+  unavailable: '共享已停止',
+}
+const tabs = ['全部', '未读', '待确认', '进行中', '其他设备', '未完成', '已完成', '已置顶', '归档'] as const
+type Tab = (typeof tabs)[number]
+const initial = { tab: '全部' as Tab, project: '', device: '', query: '' }
+const useTaskFilter = create(() => initial)
+const set = useTaskFilter.setState
+window.addEventListener('lingyuan:scope-leave', () => set(initial, true))
+const deviceId = (t: Thread) =>
+  t.origin ? (t.originNode ? 'device/' + t.originNode : peerKey(t.origin)) : 'local'
+function stateOf(t: Thread) {
+  return t.sourceUnavailable ? 'unavailable' : busy(t)?.state || t.entries.at(-1)?.state || 'done'
+}
+function match(t: Thread, tab: Tab) {
+  if (tab === '归档') return !!t.archived
+  if (t.archived) return false
+  const state = stateOf(t)
+  switch (tab) {
+    case '未读':
+      return unread(t)
+    case '待确认':
+      return state === 'review'
+    case '进行中':
+      return state === 'running' || state === 'queued' || state === 'review'
+    case '其他设备':
+      return !!t.origin
+    case '已置顶':
+      return !!t.pinned
+    case '未完成':
+      return ['failed', 'stopped', 'unavailable'].includes(state)
+    case '已完成':
+      return state === 'done'
+    default:
+      return true
+  }
+}
+const matches = (t: Thread, q: string) =>
+  !q ||
+  [t.title, t.origin?.name, t.workspace?.name].some((n) => n?.toLocaleLowerCase().includes(q)) ||
+  t.entries.some(
+    (m) =>
+      m.text.toLocaleLowerCase().includes(q) ||
+      m.attachments?.some((f) => f.name.toLocaleLowerCase().includes(q)) ||
+      m.artifacts?.some((a) => a.title.toLocaleLowerCase().includes(q)),
+  )
+export default function TaskCenter() {
+  const tasks = useTasks()
+  const projects = useData((s) => s.projects)
+  const sharing = useData((s) => s.syncConversations)
+  const peers = useHub((s) => s.peers)
+  const filter = useTaskFilter()
+  const { tab, query } = filter
+  const q = useDeferredValue(query.toLocaleLowerCase().trim())
+  const [menu, details] = useState<string>()
+  const [sharingIds, transfer] = useState<string[]>()
+  const [loading, wait] = useState(false)
+  const [limit, extend] = useState(60)
+  const [picking, pick] = useState(false)
+  const [picked, choose] = useState(new Set<string>())
+  const sources = new Map<string, string>()
+  const names = new Map(projects.map((p) => [p.id, p.title]))
+  for (const t of tasks) if (t.origin && !sources.has(deviceId(t))) sources.set(deviceId(t), t.origin.name)
+  const device = filter.device === 'local' || sources.has(filter.device) ? filter.device : ''
+  const project = names.has(filter.project) ? filter.project : ''
+  const scoped = tasks.filter(
+    (t) => (!device || deviceId(t) === device) && (!project || t.project === project) && matches(t, q),
+  )
+  const totals = Object.fromEntries(
+    tabs.map((label) => [label, scoped.filter((t) => match(t, label)).length]),
+  )
+  const visible = newest(scoped.filter((t) => match(t, tab))).sort(
+    (a, b) => Number(!!b.pinned) - Number(!!a.pinned),
+  )
+  const selection = visible.filter((t) => picked.has(activityKey(t)))
+  const selected = tasks.find((t) => t.id === menu)
+  const removable = selection.length > 0 && !selection.some((t) => busy(t))
+  const shareable = selection.filter((t) => !t.origin && !t.private && !t.archived && t.entries.length)
+  const canShare = sharing && peers.some((p) => p.permission.share)
+  const allPinned = selection.length > 0 && selection.every((t) => t.pinned)
+  const allRead = selection.length > 0 && selection.every((t) => !unread(t))
+  const clear = () => {
+    choose(new Set())
+    pick(false)
+  }
+  const change = (patch: Partial<typeof initial>) => {
+    clear()
+    set(patch)
+    extend(60)
+  }
+  const toggle = (key: string) => {
+    const next = new Set(picked)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    choose(next)
+  }
+  const modify = (patch: Parameters<typeof markTasks>[1], action: string) => {
+    const ids = new Set(selection.map(activityKey))
+    markTasks(ids, patch)
+    clear()
+    toast('已' + action + ' ' + ids.size + ' 条任务')
+  }
+  const refresh = async () => {
+    wait(true)
+    try {
+      await Promise.all([resumeLocal(), pollCloud()])
+      const sync = useHub.getState()
+      if (sync.problem) toast(sync.problem, 'alert')
+      else if (!sync.peers.some((p) => p.online)) toast('没有在线设备，已保留当前任务。')
+      else toast('已检查配对设备的新消息。')
+    } catch (e) {
+      warn(e)
+    } finally {
+      wait(false)
+    }
+  }
+  const reset = !!(tab !== '全部' || query || device || project)
+  return (
+    <Page
+      extra="ly-tasks"
+      title="任务中心"
+      caption="查看本机和已配对设备上的任务。"
+      action={
+        <div className="row wrap">
+          {peers.length > 0 && (
+            <IconButton
+              icon={RefreshCw}
+              label="刷新设备消息"
+              active={loading}
+              disabled={loading}
+              onClick={() => void refresh()}
+            />
+          )}
+          <IconButton icon={CalendarDays} label="日程待办" onClick={() => openPlan()} />
+          <button className="btn primary" onClick={() => newChat()}>
+            <Plus size={16} />
+            新对话
+          </button>
+        </div>
+      }
+    >
+      <RequestInbox />
+      <PlanLinks />
+      <DeviceActions />
+      <DraftShelf />
+      <div className="ly-task-filters">
+        <div className="search-box">
+          <Search size={16} />
+          <input
+            placeholder="搜索任务标题和对话内容"
+            type="search"
+            value={query}
+            onChange={(e) => change({ query: e.currentTarget.value })}
+          />
+          {q !== query.toLocaleLowerCase().trim() && <Spinner />}
+        </div>
+        {(projects.length > 0 || sources.size > 0) && (
+          <div className="ly-task-ranges">
+            {sources.size > 0 && (
+              <label data-active={!!device}>
+                <MonitorSmartphone size={15} />
+                <span>{device === 'local' ? '本机' : sources.get(device) || '全部设备'}</span>
+                <ChevronDown size={14} />
+                <select
+                  value={device}
+                  onChange={(e) => change({ device: e.target.value })}
+                  aria-label="按设备筛选任务"
+                >
+                  <option value="">全部设备</option>
+                  <option value="local">本机</option>
+                  {Array.from(sources, ([key, name]) => (
+                    <option key={key} value={key}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {projects.length > 0 && (
+              <label data-active={!!project}>
+                <Folder size={15} />
+                <span>{names.get(project) || '全部项目'}</span>
+                <ChevronDown size={14} />
+                <select
+                  value={project}
+                  onChange={(e) => change({ project: e.target.value })}
+                  aria-label="按项目筛选任务"
+                >
+                  <option value="">全部项目</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="categories ly-task-tabs" aria-label="任务状态">
+        {tabs.map((label) => (
+          <button
+            data-active={label === tab}
+            key={label}
+            aria-pressed={label === tab}
+            aria-label={label}
+            onClick={() => change({ tab: label })}
+          >
+            {label}
+            {totals[label] > 0 && <small>{totals[label]}</small>}
+          </button>
+        ))}
+      </div>
+      {visible.length ? (
+        <section>
+          <div className="ly-task-title">
+            {picking ? (
+              <button
+                className="text-btn"
+                onClick={() =>
+                  choose(
+                    selection.length === visible.length ? new Set() : new Set(visible.map(activityKey)),
+                  )
+                }
+              >
+                {selection.length === visible.length ? '取消全选' : '全选匹配项'}
+              </button>
+            ) : (
+              <span>共 {visible.length} 条</span>
+            )}
+            <span className="flex-1" />
+            {picking ? (
+              <span>已选 {selection.length} 条</span>
+            ) : (
+              !!totals['未读'] &&
+              tab !== '归档' &&
+              visible.some(unread) && (
+                <button
+                  className="text-btn"
+                  onClick={() => {
+                    markTasks(new Set(visible.map(activityKey)), { read: true })
+                    toast('当前列表已标为已读。')
+                  }}
+                >
+                  <CheckCheck size={15} />
+                  标为已读
+                </button>
+              )
+            )}
+            <button
+              className="text-btn"
+              aria-pressed={picking}
+              onClick={() => (picking ? clear() : pick(true))}
+            >
+              {picking ? <X size={15} /> : <ListChecks size={15} />}
+              {picking ? '取消' : '批量整理'}
+            </button>
+          </div>
+          {picking && (
+            <section className="ly-task-batch">
+              <div>
+                <button
+                  className="btn sm"
+                  disabled={!selection.length}
+                  onClick={() => modify({ read: !allRead }, allRead ? '标为未读' : '标为已读')}
+                >
+                  <Check size={14} />
+                  {allRead ? '未读' : '已读'}
+                </button>
+                <button
+                  className="btn sm"
+                  disabled={!selection.length}
+                  onClick={() => modify({ pinned: !allPinned }, allPinned ? '取消置顶' : '置顶')}
+                >
+                  <Pin size={14} />
+                  {allPinned ? '取消置顶' : '置顶'}
+                </button>
+                <button
+                  className="btn sm"
+                  disabled={!removable}
+                  onClick={() => modify({ archived: tab !== '归档' }, tab === '归档' ? '恢复' : '归档')}
+                >
+                  {tab === '归档' ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                  {tab === '归档' ? '恢复' : '归档'}
+                </button>
+                {canShare && tab !== '归档' && (
+                  <button
+                    className="btn primary sm"
+                    disabled={!shareable.length || shareable.length > 40}
+                    onClick={() => transfer(shareable.map((t) => t.id))}
+                  >
+                    <MonitorSmartphone size={14} />
+                    同步{shareable.length ? ' ' + shareable.length : ''}
+                  </button>
+                )}
+              </div>
+              {!removable && selection.length > 0 && <small>正在处理的任务结束后才能批量归档。</small>}
+              {canShare && tab !== '归档' && (
+                <small>
+                  {shareable.length > 40
+                    ? '一次最多同步 40 条，请缩小选择范围。'
+                    : '只同步已选的本机可共享对话，发送前可核对设备和范围。'}
+                </small>
+              )}
+            </section>
+          )}
+          <section className="group-list ly-task-list">
+            {visible.slice(0, limit).map((t) => {
+              const key = activityKey(t)
+              const last = busy(t) || t.entries.at(-1),
+                state = stateOf(t)
+              const src = t.origin
+              const peer = src ? peers.find((p) => peerKey(p) === peerKey(src)) : undefined
+              const queued = t.entries.filter((e) => e.state === 'queued').length
+              const Icon = !src
+                ? undefined
+                : !peer?.online
+                  ? WifiOff
+                  : peer.platform === 'desktop'
+                    ? Laptop
+                    : Smartphone
+              const preview =
+                last?.approval?.summary ||
+                last?.error ||
+                last?.text ||
+                last?.info ||
+                (state === 'running' ? '整理中…' : '暂无正文')
+              return (
+                <div
+                  className="binding-row ly-task-record"
+                  key={key}
+                  data-unread={unread(t)}
+                  data-picked={picking && picked.has(key)}
+                >
+                  <button
+                    className="choose-binding"
+                    aria-pressed={picking ? picked.has(key) : undefined}
+                    onClick={() => {
+                      if (picking) toggle(key)
+                      else {
+                        markSeen(t.id)
+                        openThread(t.id)
+                      }
+                    }}
+                  >
+                    {picking ? (
+                      picked.has(key) ? (
+                        <CircleCheck size={19} className="ly-task-tick" />
+                      ) : (
+                        <Circle size={19} />
+                      )
+                    ) : (
+                      <span className="small-dot" data-state={state} />
+                    )}
+                    <span className="row-data">
+                      <strong title={t.title}>
+                        {t.pinned && <Pin size={13} aria-label="已置顶" />}
+                        {t.private && !src && <LockKeyhole size={12} aria-label="仅本机" />}
+                        <span>{t.title}</span>
+                        {unread(t) && <i aria-label="未读" />}
+                      </strong>
+                      <small>{short(preview, 92)}</small>
+                      <span className="ly-task-detail">
+                        <span data-state={state}>{status[state]}</span>
+                        {src && Icon && (
+                          <span title={src.name}>
+                            <Icon size={13} />
+                            {short(src.name, 24)} · {src.channel === 'lan' ? '局域网' : '账号'}
+                          </span>
+                        )}
+                        {queued > 0 && <span>{queued} 条排队</span>}
+                        {t.project && names.has(t.project) && (
+                          <span>{short(names.get(t.project)!, 18)}</span>
+                        )}
+                        {t.workspace && <span>{short(t.workspace.name, 18)}</span>}
+                      </span>
+                    </span>
+                    <small className="muted">{when(t.updated)}</small>
+                  </button>
+                  {!picking && (
+                    <IconButton label="对话选项" icon={MoreHorizontal} onClick={() => details(t.id)} />
+                  )}
+                </div>
+              )
+            })}
+          </section>
+          {visible.length > limit && (
+            <button className="btn ly-task-more" onClick={() => extend(limit + 60)}>
+              显示更多 · 还有 {visible.length - limit} 条
+            </button>
+          )}
+        </section>
+      ) : (
+        <Empty
+          title={reset ? '没有匹配的任务' : '这里还没有任务'}
+          hint={reset ? '尝试切换筛选条件，或换一个关键词。' : '在工作台发起对话，或连接设备接收任务。'}
+          icon={Inbox}
+          action={
+            reset ? (
+              <button className="btn" onClick={() => change(initial)}>
+                重置筛选
+              </button>
+            ) : (
+              <button className="btn" onClick={() => go('home')}>
+                打开工作台
+              </button>
+            )
+          }
+        />
+      )}
+      {selected && <ThreadMenu t={selected} close={() => details(undefined)} />}
+      {sharingIds && <ShareHistory initial={sharingIds} close={() => transfer(undefined)} />}
+    </Page>
+  )
+}

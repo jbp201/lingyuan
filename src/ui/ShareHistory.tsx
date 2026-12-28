@@ -1,16 +1,28 @@
 import { useState } from 'react'
 import { Check, MonitorSmartphone, Search } from 'lucide-react'
-import { data, newest, scope, short, toast, useData, warn, when } from '../core/app'
-import { hub, shareThread, useHub } from '../sync/coordinator'
-import type { Peer } from '../sync/wire'
+import { data, newest, scope, short, toast, useData, safeError, when } from '../core/app'
+import { hub, shareThread, useHub, finishRecent } from '../sync/coordinator'
+import type { Peer, HandOff } from '../sync/wire'
 import { peerKey } from '../sync/wire'
-import { Field, Modal, Spinner } from './primitives'
+import { Field, Modal, Spinner, errorCaption } from './primitives'
 import './share-history.css'
 
 const max = 40
 const canShare = (t: { private?: boolean; archived?: boolean; origin?: unknown; entries: unknown[] }) =>
   !t.private && !t.archived && !t.origin && t.entries.length
-export function ShareHistory({ fixed, task, close }: { fixed?: Peer; task?: string; close: () => void }) {
+export function ShareHistory({
+  fixed,
+  task,
+  initial,
+  request,
+  close,
+}: {
+  fixed?: Peer
+  task?: string
+  initial?: string[]
+  request?: HandOff
+  close: () => void
+}) {
   const peers = useHub((s) => s.peers).filter((p) => p.permission.share)
   const all = useData((s) => s.threads)
   const projects = useData((s) => s.projects)
@@ -18,7 +30,19 @@ export function ShareHistory({ fixed, task, close }: { fixed?: Peer; task?: stri
   const peer = peers.find((p) => peerKey(p) === key)
   const [query, set] = useState('')
   const [project, group] = useState('')
-  const [picked, mark] = useState<Set<string>>(() => new Set(task ? [task] : []))
+  const [picked, mark] = useState<Set<string>>(
+    () =>
+      new Set(
+        task
+          ? [task]
+          : request?.recent
+            ? newest(all.filter(canShare))
+                .slice(0, request.recent)
+                .map((t) => t.id)
+            : initial?.slice(0, max),
+      ),
+  )
+  const [issue, problem] = useState('')
   const [count, show] = useState<number>()
   const submitting = count !== undefined
   const available = newest(all.filter((t) => !!canShare(t)))
@@ -33,25 +57,31 @@ export function ShareHistory({ fixed, task, close }: { fixed?: Peer; task?: stri
   const send = async () => {
     if (submitting || !peer || !ids.length) return
     const owner = scope()
+    problem('')
+    const left = new Set(ids)
     show(0)
     let sent = 0
     try {
       for (const taskId of [...ids].reverse()) {
         if (scope() !== owner) return
+        if (request && !hub().requests.some((r) => r.id === request.id && peerKey(r.peer) === key))
+          throw new Error('这次请求已撤回。')
         const thread = data().threads.find((t) => t.id === taskId)
         if (!thread || !canShare(thread)) continue
         if (!data().syncConversations || !hub().peers.some((p) => peerKey(p) === key && p.permission.share))
           throw new Error('连接或权限已变化。')
         await shareThread(peer, thread)
+        left.delete(taskId)
         show(++sent)
       }
       if (owner !== scope()) return
+      if (request) await finishRecent(request, sent)
       toast('已将 ' + sent + ' 条对话加入 ' + peer.name + ' 的发送队列。')
       close()
     } catch (e) {
       if (owner === scope()) {
-        mark(new Set(ids.slice(0, ids.length - sent)))
-        warn(e)
+        mark(left)
+        problem((sent ? '已安排 ' + sent + ' 条。' : '') + safeError(e))
       }
     } finally {
       show(undefined)
@@ -63,7 +93,10 @@ export function ShareHistory({ fixed, task, close }: { fixed?: Peer; task?: stri
       close={() => {
         if (!submitting) close()
       }}
-      hint="先发送所选对话的近期消息，配对端可以分批请求更早记录。不会自动发送原始附件。"
+      hint={
+        (request ? '根据对方请求已预选最近任务，可调整。' : '') +
+        '先发送所选对话的近期消息，配对端可以分批请求更早记录。不会自动发送原始附件。'
+      }
       foot={
         <>
           <button className="btn" disabled={submitting} onClick={close}>
@@ -86,6 +119,7 @@ export function ShareHistory({ fixed, task, close }: { fixed?: Peer; task?: stri
         </>
       }
     >
+      {errorCaption(issue)}
       {fixed ? (
         <div className="ly-range-peer">
           <MonitorSmartphone size={17} />

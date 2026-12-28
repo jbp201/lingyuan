@@ -1,0 +1,262 @@
+.history-item[data-unread='true'] > button:first-of-type {
+  font-weight: 720;
+  color: var(--text);
+}
+.history-item[data-unread='true'] .small-dot {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.bottom-nav button > span {
+  position: relative;
+}
+.ly-nav-unread {
+  position: absolute;
+  top: -5px;
+  left: calc(50% + 6px);
+  min-width: 17px;
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+  border: 1px solid var(--surface);
+  color: white;
+  background: var(--accent);
+  border-radius: 16px;
+}
+.ly-task-filters,
+.ly-task-ranges,
+.ly-task-ranges label,
+.ly-task-title,
+.ly-task-record .row-data > strong,
+.ly-task-record .row-data .ly-task-detail,
+.ly-task-batch > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+}
+.ly-task-filters .search-box {
+  flex: 1;
+  min-width: 0;
+}
+.ly-task-ranges {
+  flex: none;
+}
+.ly-task-ranges label {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 12px;
+  padding: 9px 12px;
+  position: relative;
+  max-width: 170px;
+  gap: 6px;
+  min-height: 41px;
+}
+.ly-task-ranges label span,
+.ly-task-record .row-data > strong > span {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-task-ranges label svg,
+.ly-task-record svg {
+  flex: none;
+}
+.ly-task-ranges label:hover,
+.ly-task-ranges label[data-active='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-task-ranges label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ly-task-ranges select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ly-task-tabs {
+  margin: 12px 0 7px;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+.ly-task-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex: none;
+}
+.ly-task-tabs button small {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.ly-task-title {
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 39px;
+  padding: 4px 3px 8px;
+}
+.ly-task-title .text-btn {
+  font-size: 12px;
+  gap: 5px;
+  min-height: 30px;
+}
+.ly-task-list .ly-task-record {
+  min-width: 0;
+  margin: 0;
+}
+.ly-task-list .ly-task-record .choose-binding {
+  align-items: center;
+  min-height: 85px;
+  padding-block: 14px;
+  gap: 14px;
+}
+.ly-task-record .choose-binding > .muted {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  flex: none;
+}
+.ly-task-record .row-data {
+  gap: 4px;
+}
+.ly-task-record .row-data > strong {
+  gap: 5px;
+}
+.ly-task-record .row-data > strong svg {
+  color: var(--muted);
+}
+.ly-task-record .row-data > strong > i {
+  flex: none;
+  display: inline-block;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  margin-left: 3px;
+}
+.ly-task-record[data-unread='true'] .row-data > strong {
+  font-weight: 700;
+}
+.ly-task-record[data-picked='true'] {
+  background: var(--accent-soft);
+}
+.ly-task-record .row-data > small {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.ly-task-tick {
+  color: var(--accent);
+}
+.ly-task-record .row-data .ly-task-detail {
+  gap: 4px 11px;
+  color: var(--muted);
+  font-size: 11px;
+  flex-wrap: wrap;
+  line-height: 1.5;
+}
+.ly-task-detail > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ly-task-detail [data-state='review'],
+.ly-task-detail [data-state='running'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.ly-task-detail [data-state='failed'] {
+  color: var(--danger);
+}
+.ly-task-batch {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--panel);
+  margin-bottom: 10px;
+}
+.ly-task-batch > div {
+  flex-wrap: wrap;
+}
+.ly-task-batch small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ly-task-more {
+  display: flex;
+  margin: 16px auto 0;
+}
+@media (max-width: 760px) {
+  .ly-task-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ly-task-filters .search-box {
+    flex: none;
+  }
+  .ly-task-ranges label {
+    flex: 1;
+    max-width: none;
+    min-height: 39px;
+  }
+  .ly-task-ranges label > span {
+    flex: 1;
+  }
+  .ly-task-title {
+    gap: 8px;
+  }
+  .ly-task-tabs {
+    flex-wrap: nowrap;
+  }
+  .ly-task-list .ly-task-record {
+    padding-right: 4px;
+  }
+  .ly-task-list .ly-task-record .choose-binding {
+    padding: 12px 4px 12px 13px;
+    gap: 10px;
+  }
+  .ly-task-record .choose-binding > .muted {
+    font-size: 11px;
+    align-self: flex-start;
+    line-height: 22px;
+  }
+  .ly-task-record .row-data .ly-task-detail {
+    font-size: 11px;
+    gap: 3px 8px;
+  }
+  .ly-task-record .row-data > strong {
+    line-height: 1.5;
+  }
+  .ly-task-batch .btn {
+    min-height: 33px;
+    padding: 6px 9px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .ly-task-batch > div {
+    gap: 7px;
+  }
+  .ly-tasks .page-title .row.wrap {
+    gap: 4px;
+  }
+  .ly-tasks .page-title .btn {
+    padding: 8px 10px;
+  }
+}

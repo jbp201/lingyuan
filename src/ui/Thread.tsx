@@ -52,6 +52,7 @@ import {
 } from '../core/runner'
 import { skillById } from '../core/skills'
 import { openPdfExport } from '../core/pdf'
+import { markSeen } from '../core/activity'
 import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
 import { usageCoverage } from '../core/receipts'
@@ -754,6 +755,14 @@ export default function ThreadView() {
   useLayoutEffect(() => {
     if (following.current && !focus) goBottom()
   }, [thread?.updated])
+  useEffect(() => {
+    const read = () => {
+      if (tid && !document.hidden && !below && !focus && following.current) markSeen(tid)
+    }
+    read()
+    document.addEventListener('visibilitychange', read)
+    return () => document.removeEventListener('visibilitychange', read)
+  }, [tid, thread?.activity, below, focus])
   if (!thread)
     return (
       <div className="blank">

@@ -42,6 +42,7 @@ import { peerKey } from '../sync/wire'
 import { DispatchHistory } from './DispatchHistory'
 import { PlanLinks } from './PlanLinks'
 import { DownloadBox } from './Download'
+import { Standby } from './Standby'
 
 function DesktopLink() {
   const host = useLocal((s) => s.host)
@@ -557,6 +558,7 @@ export default function Link() {
           </div>
         </div>
         {down && <DownloadBox close={() => downloads(false)} />}
+        {isAndroid && <Standby />}
         <RequestInbox />
         <div className="row spread">
           <div className="switch-tabs">

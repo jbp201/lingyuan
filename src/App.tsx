@@ -37,8 +37,9 @@ import {
   useUI,
   warn,
 } from './core/app'
-import { generate, init, useAccount } from './core/models'
+import { generate, init, useAccount, useBinding } from './core/models'
 import { busy } from './core/runner'
+import { unread } from './core/activity'
 import { IncomingFiles, receiveShared, intake } from './ui/Intake'
 import { getWorkspace, useCode } from './core/workspace'
 import { usePrint } from './core/pdf'
@@ -63,7 +64,8 @@ import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
-import { Projects, SettingsPage, Tasks } from './ui/Personal'
+import { Projects, SettingsPage } from './ui/Personal'
+import Tasks from './ui/TaskCenter'
 import { SearchAll } from './ui/SearchAll'
 import { pages } from './ui/navigation'
 import { Empty, IconButton, Loading, Mark, Modal, Toast } from './ui/primitives'
@@ -94,6 +96,8 @@ const LayoutPanel = lazy(() => import('./ui/LayoutPanel'))
 const AppearancePanel = lazy(() => import('./ui/Appearance'))
 const Organize = lazy(() => import('./organize'))
 const Assemble = lazy(() => import('./assemble'))
+const Bilingual = lazy(() => import('./bilingual'))
+const Manual = lazy(() => import('./manual'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   state = { problem: '' }
@@ -137,7 +141,7 @@ function Nav() {
   const history = newest(threads.filter((t) => !t.archived))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
     .slice(0, 16)
-  const count = threads.filter((t) => busy(t)).length
+  const count = threads.filter((t) => !t.archived && (busy(t) || unread(t))).length
   const teamCount = useTeamStatus((s) => s.running)
   const workflows = useJobs((s) => Object.keys(s.active).length)
   const due = usePlannerStatus((s) => s.today + s.overdue)
@@ -235,7 +239,12 @@ function Nav() {
               <div className="history-title">最近对话</div>
               <div className="history-list">
                 {history.map((t) => (
-                  <div key={t.id} className="history-item" data-active={thread === t.id}>
+                  <div
+                    key={t.id}
+                    className="history-item"
+                    data-unread={unread(t)}
+                    data-active={thread === t.id}
+                  >
                     {t.pinned ? (
                       <Pin size={12} />
                     ) : (
@@ -260,7 +269,7 @@ function Nav() {
     </>
   )
 }
-function Top() {
+function Top({ settingUp }: { settingUp: boolean }) {
   const preset = useData((s) => s.layout?.preset) || 'daily'
   const page = useUI((s) => s.page)
   const active = useUI((s) => s.thread)
@@ -299,6 +308,17 @@ function Top() {
           {t?.title || name}
         </div>
       )}
+      {settingUp && (
+        <span
+          className="ly-storage-setup"
+          role="status"
+          aria-label="正在首次配置本机加密存储，完成后会保存更改。"
+          title="首次准备好本机加密存储后，会保存所做的更改。"
+        >
+          <ShieldCheck size={15} />
+          <span>正在准备加密存储</span>
+        </span>
+      )}
       <div className="top-tools">
         {t ? (
           <>
@@ -316,6 +336,12 @@ function Top() {
               <Grid2x2 size={16} />
               工具箱
             </button>
+            <IconButton
+              icon={HelpCircle}
+              label="使用手册 F1"
+              extra="mobile-hide"
+              onClick={() => show({ activeDialog: 'manual' })}
+            />
             <IconButton
               label="搜索"
               icon={Search}
@@ -342,17 +368,31 @@ function Top() {
 }
 function MobileNav() {
   const page = useUI((s) => s.page)
+  const unseen = useTasks().filter((t) => !t.archived && unread(t)).length
+  const requests = useHub((s) => s.requests.length)
+  const n = unseen + requests
   const tabs = useData((s) => s.layout?.tabs) ?? defaultLayout.tabs
   const mobileIds: PageId[] = ['home', 'tasks', ...tabs, 'settings']
-  if (['thread', 'code', 'creative', 'python', 'board', 'scan', 'assemble'].includes(page)) return null
+  if (['thread', 'code', 'creative', 'python', 'board', 'scan', 'assemble', 'bilingual'].includes(page))
+    return null
   return (
     <nav className="bottom-nav">
       {mobileIds.map((item) => {
         const Icon = pages[item][1]
         return (
-          <button key={item} data-active={page === item} onClick={() => go(item)}>
+          <button
+            key={item}
+            aria-label={tabLabel(item)}
+            data-active={page === item}
+            onClick={() => go(item)}
+          >
             <span>
               <Icon size={21} strokeWidth={page === item ? 2.15 : 1.75} />
+              {item === 'tasks' && n > 0 && (
+                <small className="ly-nav-unread" aria-label={n + ' 项新进度'}>
+                  {n > 99 ? '99+' : n}
+                </small>
+              )}
             </span>
             {tabLabel(item)}
           </button>
@@ -431,6 +471,34 @@ function EvidenceView() {
     />
   )
 }
+function BilingualView() {
+  const request = useUI((s) => s.bilingualRequest)
+  const binding = useBinding()
+  return (
+    <Bilingual
+      key={scope()}
+      scope={scope()}
+      request={request}
+      onConsumed={(requestId) => {
+        if (ui().bilingualRequest?.id === requestId) show({ bilingualRequest: undefined })
+      }}
+      saveFile={isDesktop ? saveNewDesktopFile : platform.saveFile}
+      openStudio={openStudio}
+      generate={generate}
+      model={
+        binding
+          ? {
+              id: binding.id,
+              name: binding.name.includes(binding.route.model)
+                ? binding.name
+                : binding.name + ' · ' + binding.route.model,
+            }
+          : undefined
+      }
+      chooseModel={() => go('models')}
+    />
+  )
+}
 function DeliveryView() {
   const archive = useUI((s) => s.archive)
   const notes = useData((s) => s.notes),
@@ -503,6 +571,8 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       return <Vault key={scope()} />
     case 'samples':
       return <Samples />
+    case 'bilingual':
+      return <BilingualView />
     case 'assemble':
       return (
         <Assemble
@@ -662,6 +732,11 @@ export function App() {
     const handle = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return
       if (document.querySelector('dialog[open]')) return
+      if (e.key === 'F1') {
+        e.preventDefault()
+        show({ activeDialog: 'manual' })
+        return
+      }
       if (e.ctrlKey || e.metaKey) {
         const k = e.key.toLowerCase()
         if (k === 'k') {
@@ -769,12 +844,7 @@ export function App() {
       <Nav />
       {isDesktop && <TrayActivity />}
       <div className="workspace-body">
-        <Top />
-        {settingUp && (
-          <div className="ly-storage-setup" role="status">
-            首次设置本机加密存储，完成后会保存所做的更改…
-          </div>
-        )}
+        <Top settingUp={settingUp} />
         <NoticeBanner />
         <main className="page-content">
           <Boundary key={page}>
@@ -814,6 +884,11 @@ export function App() {
       {print && (
         <Suspense fallback={null}>
           <PdfOutput key={print.id} source={print.source} />
+        </Suspense>
+      )}
+      {activeDialog === 'manual' && (
+        <Suspense fallback={<Loading />}>
+          <Manual />
         </Suspense>
       )}
       {activeDialog === 'help' && (

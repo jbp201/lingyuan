@@ -5,7 +5,7 @@ import type { RemoteInput } from '../core/runner'
 import { readPlanPacket, type PlanPacket } from './plan-wire'
 
 export type PeerRef = Omit<SourceLink, 'originalId'>
-export type Permissions = { share: boolean; autoStart: boolean; review: boolean }
+export type Permissions = { share: boolean; autoStart: boolean; review: boolean; recent?: boolean }
 export type Peer = PeerRef & {
   platform: 'android' | 'desktop'
   online: boolean
@@ -34,6 +34,7 @@ export type Message =
   | { type: 'earlier'; thread: string; before: string; nonce: string }
   | { type: 'history'; snapshot: Snapshot; before: string; nonce: string }
   | { type: 'unavailable'; thread: string }
+  | { type: 'request-recent'; limit: 5 | 10 | 20 }
   | { type: 'request-work'; thread: string; entry: string; work: string }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
   | {
@@ -63,6 +64,7 @@ export type HandOff = {
   text: string
   mode: Mode
   skill?: string
+  recent?: 5 | 10 | 20
   work?: Artifact & { entry: string }
 }
 export type DispatchStage =
@@ -443,6 +445,10 @@ export function parseWire(text: string): Wire | undefined {
         body: { type: 'history', snapshot: part.body, before: body.before, nonce: body.nonce },
       }
     }
+    case 'request-recent':
+      if ([5, 10, 20].includes(body.limit))
+        return { v: 1, id: v.id, time: v.time, body: { type: 'request-recent', limit: body.limit } }
+      return
     case 'refresh':
     case 'unavailable':
       if (validId(body.thread))

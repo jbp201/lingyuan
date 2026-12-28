@@ -243,6 +243,10 @@ function SendContent({ request }: { request: ShareRequest }) {
 export function RequestInbox() {
   const requests = useHub((s) => s.requests)
   const [current, select] = useState<HandOff>()
+  const [choosing, choose] = useState(false)
+  const target = useHub((s) =>
+    current ? s.peers.find((p) => peerKey(p) === peerKey(current.peer)) : undefined,
+  )
   const [busy, wait] = useState(false)
   const [issue, problem] = useState('')
   if (!requests.length && !current) return null
@@ -266,47 +270,73 @@ export function RequestInbox() {
         <Row
           key={r.id}
           icon={Inbox}
-          title={r.peer.name + ' · ' + (r.work ? '申请取回作品' : r.thread ? '继续对话' : '新任务')}
+          title={
+            r.peer.name +
+            ' · ' +
+            (r.recent ? '请求同步已有任务' : r.work ? '申请取回作品' : r.thread ? '继续对话' : '新任务')
+          }
           note={short(r.text, 72)}
           onClick={() => {
             problem('')
+            choose(false)
             select(r)
           }}
         >
           <span className="tag">待接收</span>
         </Row>
       ))}
-      {current && (
-        <Modal
-          title={'来自 ' + current.peer.name}
-          hint={
-            when(current.when) +
-            ' · ' +
-            (current.work
-              ? '作品分享'
-              : [modeLabels[current.mode], skillById(current.skill)?.name].filter(Boolean).join(' · '))
-          }
-          close={() => select(undefined)}
-          foot={
-            <>
-              <button className="btn" disabled={busy} onClick={() => void send(false)}>
-                拒绝
-              </button>
-              <button className="btn primary" disabled={busy} onClick={() => void send(true)}>
-                {busy && <Spinner />}
-                {current.work ? '发送可编辑副本' : '在本机执行'}
-              </button>
-            </>
-          }
-        >
-          <p className="share-message">{current.text}</p>
-          <p className="footnote">
-            {current.work
-              ? '发送当前版本的完整作品，包括其中的批注和可编辑内容。接收端可独立保存，发送后不会自动更新。'
-              : '将使用本机已启用的模型方案。请确认请求来自你信任的设备。'}
-          </p>
-          {errorCaption(issue)}
-        </Modal>
+      {current?.recent && choosing && target ? (
+        <ShareHistory
+          request={current}
+          fixed={target}
+          close={() => {
+            choose(false)
+            select(undefined)
+          }}
+        />
+      ) : (
+        current && (
+          <Modal
+            title={'来自 ' + current.peer.name}
+            hint={
+              when(current.when) +
+              ' · ' +
+              (current.recent
+                ? '请求已有任务'
+                : current.work
+                  ? '作品分享'
+                  : [modeLabels[current.mode], skillById(current.skill)?.name].filter(Boolean).join(' · '))
+            }
+            close={() => select(undefined)}
+            foot={
+              <>
+                <button className="btn" disabled={busy} onClick={() => void send(false)}>
+                  拒绝
+                </button>
+                <button
+                  className="btn primary"
+                  disabled={busy || !!(current.recent && !target?.permission.share)}
+                  onClick={() => (current.recent ? choose(true) : void send(true))}
+                >
+                  {busy && <Spinner />}
+                  {current.recent ? '选择要同步的任务' : current.work ? '发送可编辑副本' : '在本机执行'}
+                </button>
+              </>
+            }
+          >
+            <p className="share-message">{current.text}</p>
+            <p className="footnote">
+              {current.recent
+                ? target?.permission.share
+                  ? '由你选择对话。不会提交模型请求，也不会附上原始文件。'
+                  : '这台设备没有共享权限或当前未连接。'
+                : current.work
+                  ? '发送当前版本的完整作品，包括其中的批注和可编辑内容。接收端可独立保存，发送后不会自动更新。'
+                  : '将使用本机已启用的模型方案。请确认请求来自你信任的设备。'}
+            </p>
+            {errorCaption(issue)}
+          </Modal>
+        )
       )}
     </section>
   )
@@ -442,9 +472,9 @@ export function InboxPanel() {
 
 export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?: boolean }) {
   const shared = useData((s) => s.syncConversations)
-  const [access, setAccess] = useState<'autoStart' | 'review'>()
+  const [access, setAccess] = useState<'autoStart' | 'review' | 'recent'>()
   const [askHistory, setHistory] = useState(false)
-  const toggle = (key: 'autoStart' | 'review', value: boolean) => {
+  const toggle = (key: 'autoStart' | 'review' | 'recent', value: boolean) => {
     if (value) setAccess(key)
     else void setPermission(peer, { [key]: false }).catch(warn)
   }
@@ -462,6 +492,17 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
       </Row>
       {!shareOnly && (
         <>
+          <Row
+            title="允许按需取回最近任务"
+            note="对方可取回最近 20 条本机可共享对话。关闭时，每次请求都需在这里选取。"
+          >
+            <Toggle
+              label="允许取回最近任务"
+              disabled={!peer.permission.share || !shared}
+              value={!!peer.permission.recent}
+              onChange={(v) => toggle('recent', v)}
+            />
+          </Row>
           <Row title="自动接收执行请求" note="对方可以使用此设备选中的模型，可能产生费用。">
             <Toggle
               value={peer.permission.autoStart}
@@ -494,15 +535,23 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
       </div>
       {access && (
         <Confirm
-          title={access === 'review' ? '允许在另一台设备上审核操作？' : '允许在本机自动执行远端请求？'}
+          title={
+            access === 'recent'
+              ? '允许对方取回已有任务？'
+              : access === 'review'
+                ? '允许在另一台设备上审核操作？'
+                : '允许在本机自动执行远端请求？'
+          }
           action="允许"
           close={() => setAccess(undefined)}
           confirm={() => setPermission(peer, { [access]: true })}
         >
           仅对「{peer.name}」的这一次设备配对生效。
-          {access === 'review'
-            ? '这台设备可以代你同意文件写入或命令，确认前请核对设备身份。'
-            : '新请求可能立即使用模型额度。需要写入或执行命令时仍须单独确认。'}
+          {access === 'recent'
+            ? '对方主动请求后，灵元会直接发送最近的本机可共享对话，并允许阅读较早消息。仅本机、已归档和其他设备的任务不会被选中。原始附件不会自动发送。'
+            : access === 'review'
+              ? '这台设备可以代你同意文件写入或命令，确认前请核对设备身份。'
+              : '新请求可能立即使用模型额度。需要写入或执行命令时仍须单独确认。'}
         </Confirm>
       )}
       {askHistory && <ShareHistory fixed={peer} close={() => setHistory(false)} />}

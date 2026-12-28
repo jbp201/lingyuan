@@ -28,6 +28,7 @@ import {
 import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
 import { busy, modeHelp, modeLabels, notifyThread, stopEntry, submit } from '../core/runner'
 import { chooseRoute, useBinding } from '../core/models'
+import { markSeen } from '../core/activity'
 import type { Mode } from '../engine'
 import type { CodeWorkspace } from '../code/workspace'
 import type { ChatEntry } from '../core/types'
@@ -71,6 +72,14 @@ export function ProjectAssistant({
   const follow = useRef(true)
   const [below, more] = useState(false)
   const [limit, page] = useState(24)
+  useEffect(() => {
+    const read = () => {
+      if (t?.id && !document.hidden && !below && scroller.current?.clientHeight) markSeen(t.id)
+    }
+    read()
+    document.addEventListener('visibilitychange', read)
+    return () => document.removeEventListener('visibilitychange', read)
+  }, [t?.id, t?.activity, below])
   const bottom = () => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight

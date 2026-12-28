@@ -1,5 +1,6 @@
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
 import { inputForTurn } from './history'
+import { activityFor } from './activity'
 import { analysisContext, analysisFiles } from '../python/agent/context'
 import { webCapability } from '../engine/web-sources'
 import {
@@ -93,10 +94,11 @@ export function notifyThread(threadId: string, final = false) {
   window.dispatchEvent(new CustomEvent('lingyuan:thread', { detail: { threadId, final } }))
 }
 function revise(threadId: string, entryId: string, patch: Partial<ChatEntry>) {
-  patchThread(threadId, (t) => ({
-    updated: Math.max(Date.now(), t.updated + 1),
-    entries: t.entries.map((m) => (m.id === entryId ? { ...m, ...patch } : m)),
-  }))
+  patchThread(threadId, (t) => {
+    const updated = Math.max(Date.now(), t.updated + 1)
+    const entries = t.entries.map((m) => (m.id === entryId ? { ...m, ...patch } : m))
+    return { updated, entries, activity: patch.state ? activityFor(entries, updated, t) : t.activity }
+  })
 }
 export function renameThread(threadId: string, title: string) {
   if (title.trim()) {

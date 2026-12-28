@@ -10,7 +10,7 @@ import type { Draft } from './session'
 import { Button, useStudio } from './shared'
 import { openPdfExport } from '../core/pdf'
 import { reviseInChat } from '../core/material'
-import { FileStack, LibraryBig, Sparkles } from 'lucide-react'
+import { FileStack, Languages, LibraryBig, Sparkles } from 'lucide-react'
 import { selectAnalysis } from '../core/pick-data'
 
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
@@ -165,6 +165,29 @@ export function EditorHost({
               <span>加入知识库并提问</span>
               <LibraryBig size={15} />
             </button>
+            {(kind === 'pdf' || kind === 'document') && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (exportMenu.current) exportMenu.current.open = false
+                  run('正在准备双语精读', async () => {
+                    await draft.flush()
+                    if (scope !== activeScope()) return
+                    const current = draft.read().work.content
+                    go('bilingual', {
+                      bilingualRequest: {
+                        id: newId(),
+                        itemId: id,
+                        page: current.kind === 'pdf' ? current.page : undefined,
+                      },
+                    })
+                  })
+                }}
+              >
+                <span>打开双语精读</span>
+                <Languages size={15} />
+              </button>
+            )}
             {kind === 'pdf' && (
               <button
                 type="button"

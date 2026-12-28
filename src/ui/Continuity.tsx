@@ -77,15 +77,7 @@ export function ContinueWork() {
   const rows = [...(view === '作品' ? [] : recent), ...(view === '对话' ? [] : works)]
     .sort((a, b) => (b.at || 0) - (a.at || 0))
     .slice(0, 5)
-  if (!recent.length && !works.length)
-    return (
-      <div className="ly-starter">
-        <button className="text-btn subtle" onClick={() => go('samples')}>
-          没有现成资料？用一份练习文件开始
-          <ArrowUpRight size={14} />
-        </button>
-      </div>
-    )
+  if (!recent.length && !works.length) return null
   return (
     <section className="home-recent">
       <div className="launch-title">

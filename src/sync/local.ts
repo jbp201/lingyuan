@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { platform, isAndroid, isDesktop } from '../platform'
 import { call } from '../platform/desktop'
+import { inBackground, stopStandby, didReceive } from './standby'
+import { issueWatch } from './lan-client'
 import { data, id, safeError, scope, toast, warn } from '../core/app'
 import {
   base64Decode,
@@ -53,6 +55,21 @@ export async function hostCommand(command: HostAction) {
   }
   return result
 }
+export async function watchPC(minutes: number, signal: AbortSignal) {
+  const current = pc
+  if (!current) throw new Error('电脑未连接。')
+  const { ticket, expires, cursor } = await issueWatch(current, minutes, signal)
+  if (current !== pc) throw new Error('已切换配对电脑。')
+  return {
+    channel: 'lan' as const,
+    ticket,
+    expires,
+    cursor,
+    host: current.host,
+    port: current.port,
+    pin: current.pin,
+  }
+}
 export async function updateRoom() {
   const current = pc
   if (!current) return
@@ -65,6 +82,7 @@ export async function updateRoom() {
     roomRevision = room.revision
     set({ room: { ...room, items: room.items || local().room?.items || [] }, connected: true, problem: '' })
     if (room.items || wasOffline) changed()
+    else if (room.cursor) didReceive('lan', room.cursor)
   } catch (e) {
     if (current === pc) {
       const wasOnline = local().connected
@@ -82,7 +100,7 @@ export async function resumeLocal() {
 async function refresh() {
   const mine = lastGeneration
   try {
-    await resumeLocal()
+    if (!inBackground()) await resumeLocal()
   } catch (e) {
     set({ problem: safeError(e) })
   }
@@ -146,6 +164,7 @@ export async function reconnectTo(host: string, port: number) {
   await updateRoom()
 }
 export async function disconnectPC() {
+  stopStandby()
   const old = pc
   pc = undefined
   roomRevision = undefined

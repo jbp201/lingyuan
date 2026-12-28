@@ -39,6 +39,7 @@ import {
   short,
 } from '../core/app'
 import { readData, writeData } from '../core/storage'
+import { activityFor } from '../core/activity'
 import {
   busy,
   decide,
@@ -54,6 +55,10 @@ import { local, localSend, hostCommand, resumeLocal } from './local'
 import { remind } from '../core/notifications'
 import { sameTask } from './paths'
 import { joinLive, joinEarlier } from './older'
+import { bindStandby, inBackground, standbyActive, stopStandby, waitingForApp, holdForApp } from './standby'
+import { didReceive } from './standby'
+import { watchPC } from './local'
+import type { RelaySource } from '../platform/contracts'
 import { builtin } from '../core/skills'
 import { ownedResult, packResult, importResult } from './works'
 import { refreshPlanLinks, startPlanLinks, stopPlanLinks, receivePlan } from './plan-bridge'
@@ -199,7 +204,8 @@ function refreshPeers() {
   const fresh = peers.filter((p) => !hub().known.includes(peerKey(p)))
   const reconnected = peers.filter((p) => p.online && !addr(p)?.online)
   set({ peers })
-  refreshPlanLinks(peers)
+  if (standbyActive() && !peers.some((p) => p.permission.share)) stopStandby()
+  if (!inBackground()) refreshPlanLinks(peers)
   for (const peer of reconnected) {
     const needs = data().threads.filter(
       (t) =>
@@ -221,6 +227,7 @@ export async function setPermission(peer: PeerRef, edit: Partial<Permissions>) {
   const old = addr(peer)
   if (!old) throw new Error('设备连接已更改')
   const permission = { ...old.permission, ...edit }
+  if (!permission.share) permission.recent = false
   if (old.channel === 'lan' && isDesktop) {
     await hostCommand({
       op: 'access',
@@ -305,7 +312,12 @@ function drain() {
   const cycle = async () => {
     await expireQueue()
     while (serial === generation && hub().loaded) {
-      const row = hub().outgoing.find((v) => !blocked(v) && !failed.has(peerKey(v.peer)))
+      const row = hub().outgoing.find(
+        (v) =>
+          !blocked(v) &&
+          !failed.has(peerKey(v.peer)) &&
+          (!inBackground() || (standbyActive() && !foregroundOnly(v.wire.body))),
+      )
       if (!row) break
       const { id: mid, body } = row.wire
       set({ inFlight: mid })
@@ -401,21 +413,33 @@ export async function shareThread(ref: PeerRef, t: Thread) {
   snapshot.sourceNode = hub().nodeId
   await forward(p, snapshot, 'thread/' + t.id)
 }
-export async function shareRecent(ref: PeerRef) {
+export async function shareRecent(ref: PeerRef, limit = 20, automatic = false) {
   if (!data().syncConversations) throw new Error('请先允许本机对话接力。')
   const peer = addr(ref)
   if (!peer?.permission.share) throw new Error('请先允许共享本机的新对话。')
   const list = data()
     .threads.filter((t) => !t.private && !t.origin && !t.archived && t.entries.length)
     .sort((a, b) => b.updated - a.updated)
-    .slice(0, 20)
+    .slice(0, Math.min(limit, 20))
   if (!list.length) return 0
   const key = peerKey(peer)
-  for (const t of list.reverse()) {
-    if (!hub().peers.find((p) => peerKey(p) === key)) break
-    await shareThread(peer, t)
+  const owner = generation
+  let sent = 0
+  for (const original of list.reverse()) {
+    const current = hub().peers.find((p) => peerKey(p) === key)
+    if (
+      owner !== generation ||
+      !current?.permission.share ||
+      !data().syncConversations ||
+      (automatic && !current.permission.recent)
+    )
+      break
+    const t = threadById(original.id)
+    if (!t || t.private || t.archived || t.origin) continue
+    await shareThread(current, t)
+    sent++
   }
-  return list.length
+  return sent
 }
 function scheduleThread(tid: string, force = false) {
   if (!hub().loaded || !data().syncConversations) return
@@ -483,8 +507,21 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     copy.pinned = sibling.pinned
     copy.archived = sibling.archived
   }
+  copy.activity = activityFor(copy.entries, copy.updated, existing, sibling)
   replaceThread(copy)
+  if (sibling && copy.activity !== sibling.activity)
+    patchThread(sibling.id, () => ({ activity: copy.activity }))
   const pending = busy(copy)?.approval
+  // A short operation can finish entirely between Android background polls.
+  const last = entries.at(-1)
+  const freshEnd =
+    inBackground() &&
+    !copy.archived &&
+    !!last &&
+    last.role === 'assistant' &&
+    (last.state === 'done' || last.state === 'failed' || last.state === 'stopped') &&
+    Math.abs(Date.now() - body.updated) < 180000 &&
+    ![existing, sibling].some((t) => t?.entries.some((e) => e.id === last.id && e.state === last.state))
   if (
     pending &&
     busy(existing)?.approval?.id !== pending.id &&
@@ -493,7 +530,7 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     toast(peer.name + ' 正在等待确认')
     remind('灵元设备接力', '有新的操作等待审核。', 'thread', tid)
   } else if (
-    busy(existing) &&
+    (busy(existing) || freshEnd) &&
     !busy(copy) &&
     (!sibling || !!busy(sibling) || (sibling.originAt || 0) < body.updated) &&
     (document.hidden || ui().thread !== tid)
@@ -597,10 +634,63 @@ function acceptHistory(peer: Peer, packet: Extract<Message, { type: 'history' }>
     show({ focusEntry: added.at(-1)!.id })
   toast(added.length ? '已取回 ' + added.length + ' 条较早的消息。' : '已与原设备核对，前面没有更多消息。')
 }
+export async function requestRecent(peer: PeerRef, limit: 5 | 10 | 20) {
+  if (!data().syncConversations) throw new Error('请先开启本机任务接力。')
+  return forward(peer, { type: 'request-recent', limit }, 'request-recent')
+}
+async function takeRecent(peer: Peer, wire: Wire, limit: 5 | 10 | 20) {
+  if (!data().syncConversations || !peer.permission.share)
+    return receipt(peer, wire.id, '该设备已关闭任务共享。')
+  if (!data().threads.some((t) => !t.origin && !t.private && !t.archived && t.entries.length))
+    return receipt(peer, wire.id, '原设备暂无可共享的本机任务。', 'confirmed')
+  if (peer.permission.recent && Math.abs(Date.now() - wire.time) < 180000) {
+    const serial = generation
+    const sent = await shareRecent(peer, limit, true)
+    if (serial === generation)
+      await receipt(peer, wire.id, '原设备已安排发送 ' + sent + ' 条任务。', 'confirmed')
+    return
+  }
+  if (hub().requests.some((r) => !!r.recent && peerKey(r.peer) === peerKey(peer)))
+    return receipt(peer, wire.id, '已有同一设备的请求等待选择，请在原设备查看。')
+  if (hub().requests.length >= 60) return receipt(peer, wire.id, '原设备的待接收列表已满。')
+  const item: HandOff = {
+    id: wire.id,
+    when: wire.time,
+    peer: copyPeer(peer),
+    recent: limit,
+    text: '想取回最近 ' + limit + ' 条任务。请在本机选择可以分享的对话。',
+    mode: 'chat',
+  }
+  await patch({ requests: [item, ...hub().requests] })
+  await receipt(peer, wire.id, '请在原设备选择要同步的对话。', 'waiting')
+  toast(peer.name + ' 想取回已有任务')
+  remind('灵元设备接力', '有设备请求同步已有任务，请选择可共享的对话。', 'tasks')
+}
+
+export async function finishRecent(item: HandOff, count: number) {
+  if (
+    !item.recent ||
+    !hub().requests.some((r) => r.id === item.id && peerKey(r.peer) === peerKey(item.peer))
+  )
+    return
+  const serial = generation
+  await receipt(
+    item.peer,
+    item.id,
+    count > 0 ? '原设备已选择 ' + count + ' 条任务，正在同步。' : '对方未分享已有对话。',
+    count > 0 ? 'confirmed' : 'declined',
+  )
+  if (serial === generation) await patch({ requests: hub().requests.filter((r) => r.id !== item.id) })
+}
 export async function respond(item: HandOff, allow: boolean) {
   const serial = generation
   if (!hub().requests.some((r) => r.id === item.id && peerKey(r.peer) === peerKey(item.peer)))
     throw new Error('这次请求已经处理或撤回。')
+  if (item.recent) {
+    if (allow) throw new Error('请先选择可以分享的对话。')
+    await finishRecent(item, 0)
+    return
+  }
   if (item.work) {
     let file: string | undefined
     if (allow) {
@@ -658,6 +748,7 @@ async function takeTask(item: HandOff) {
   }
   if (
     !item.work &&
+    !inBackground() &&
     peer.permission.autoStart &&
     getBinding() &&
     Math.abs(Date.now() - item.when) < 300000
@@ -700,6 +791,10 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
     stopEntry(thread, cmd.run)
     await receipt(peer, wire.id, '任务已停止。', 'stopped')
   } else if (cmd.kind === 'decision') {
+    if (cmd.allow && inBackground()) {
+      await receipt(peer, wire.id, '手机在后台，未执行确认。请在手机中查看或回到前台后重试。')
+      return
+    }
     if (
       !peer.permission.review ||
       running.approval?.name === 'analyze_table' ||
@@ -750,6 +845,9 @@ function restoreWithdrawn(peer: PeerRef, ref: string) {
     draft: restore ? undefined : original.draft,
   })
 }
+function foregroundOnly(body: Message) {
+  return body.type === 'bundle' || body.type === 'schedule'
+}
 async function deliver(peer: Peer, wire: Wire) {
   const serial = generation
   const body = wire.body
@@ -782,7 +880,8 @@ async function deliver(peer: Peer, wire: Wire) {
     const tid = remoteId(peer, body.thread)
     if (threadById(tid)?.origin)
       patchThread(tid, () => ({ sourceUnavailable: true, historyWait: undefined }))
-  } else if (body.type === 'schedule') await receivePlan(peer, body)
+  } else if (body.type === 'request-recent') await takeRecent(peer, wire, body.limit)
+  else if (body.type === 'schedule') await receivePlan(peer, body)
   else if (body.type === 'request-work') {
     const work = ownedResult(body.thread, body.entry, body.work)
     if (!work) await receipt(peer, wire.id, '该作品已移除或不再共享。')
@@ -845,6 +944,7 @@ function dispatch(peer: Peer, wire: Wire) {
 }
 async function onLocal() {
   if (!hub().loaded) return
+  if (inBackground() && !standbyActive()) return
   refreshPeers()
   const { host, room, pc } = local()
   if (isDesktop && host?.active) {
@@ -860,9 +960,11 @@ async function onLocal() {
       for (const m of room.items) {
         if (m.kind !== 'chat' || m.from !== 'desktop' || hub().noticed.includes(m.id)) continue
         const wire = parseWire(m.text)
+        if (wire && inBackground() && foregroundOnly(wire.body)) continue
         if (wire?.id === m.id) await dispatch(p, wire)
       }
   }
+  if (pc && room?.cursor && local().pc?.id === pc.id) didReceive('lan', room.cursor)
   if (hub().outgoing.some((o) => o.peer.channel === 'lan')) void drain().catch(warn)
 }
 window.addEventListener('lingyuan:local-update', () => {
@@ -920,6 +1022,7 @@ export async function openSharedWork(record: DispatchRecord) {
 function schedulePoll(ms?: number) {
   clearTimeout(pollTimer)
   if (!data().sync || !hub().loaded || !account().snapshot?.profile) return
+  if (inBackground() && !ms) return
   const delay = hub().online ? (document.hidden ? 9400 : ui().page === 'link' ? 2100 : 4900) : 17000
   pollTimer = setTimeout(() => void pollCloud(), ms ?? delay)
 }
@@ -939,6 +1042,7 @@ export async function setCloudEnabled(enabled: boolean, newName?: string) {
 }
 export async function pollCloud() {
   if (loop) return loop
+  if (inBackground() && (!standbyActive() || waitingForApp())) return
   const profile = account().snapshot?.profile
   if (!hub().loaded || !profile || !data().sync || scope() !== 'account-' + profile.id) return
   const serial = generation
@@ -957,17 +1061,25 @@ export async function pollCloud() {
       }
       const before = hub().cloud
       const value = await client.poll(async (delivery) => {
-        if (serial !== generation || !data().sync) return
+        if (serial !== generation || !data().sync) return false
+        if (inBackground() && !standbyActive()) return false
         set({ cloud: client.state || undefined })
         refreshPeers()
         const peer = hub().peers.find(
           (p) => p.channel === 'account' && p.device === delivery.from && p.linkId === delivery.linkId,
         )
         const wire = parseWire(delivery.text)
+        if (wire && peer && wire.id === delivery.id && inBackground() && foregroundOnly(wire.body))
+          return false
         if (wire && peer && wire.id === delivery.id) await dispatch(peer, wire)
       })
       if (serial !== generation || !data().sync) return
       set({ cloud: value, online: true, lastSync: Date.now(), problem: '' })
+      if (!value.held) didReceive('account', String(value.cursor))
+      if (value.held && inBackground() && standbyActive() && !waitingForApp()) {
+        holdForApp()
+        remind('灵元设备接力', '有文件或日程待接收，请回到灵元继续。', 'link')
+      }
       if (value.rejected.length)
         set({ status: '有 ' + value.rejected.length + ' 条消息的配对身份无法核实，未导入。' })
       refreshPeers()
@@ -979,7 +1091,7 @@ export async function pollCloud() {
         remind('灵元设备接力', '收到新的配对请求。', 'link')
       }
       void drain().catch(warn)
-      schedulePoll(value.more ? 140 : undefined)
+      schedulePoll(value.more || (value.held && !inBackground()) ? 140 : undefined)
     } catch (error) {
       if (serial !== generation || !data().sync) return
       set({ problem: safeError(error), online: false })
@@ -1008,6 +1120,7 @@ export async function answerCloud(request: string, allow: boolean, pub: string) 
 }
 export async function forgetDevice(deviceId: string) {
   await client.forget(deviceId)
+  stopStandby()
   const keep = (p: PeerRef) => p.channel !== 'account' || p.device !== deviceId
   await patch({
     outgoing: hub().outgoing.filter((i) => keep(i.peer)),
@@ -1058,12 +1171,31 @@ function reset() {
 window.addEventListener('lingyuan:scope-leave', reset)
 window.addEventListener('lingyuan:sign-out', reset)
 let lastResume = 0
+let resumedInBackground = false
 function resumeSync() {
-  if (!hub().loaded || Date.now() - lastResume < 900) return
+  if (inBackground() && !standbyActive()) return
+  if (!hub().loaded || (resumedInBackground === inBackground() && Date.now() - lastResume < 900)) return
+  resumedInBackground = inBackground()
   lastResume = Date.now()
   void resumeLocal().catch(warn)
+  if (isAndroid && !document.hidden) void onLocal().then(drain).catch(warn)
   void pollCloud()
 }
+bindStandby(
+  () => hub().loaded && hub().peers.some((p) => p.permission.share),
+  resumeSync,
+  async (minutes, signal) => {
+    const channels = new Set(
+      hub()
+        .peers.filter((p) => p.permission.share)
+        .map((p) => p.channel),
+    )
+    const pending: Promise<RelaySource>[] = []
+    if (channels.has('lan')) pending.push(watchPC(minutes, signal))
+    if (channels.has('account') && data().sync) pending.push(client.watch(minutes, signal))
+    return (await Promise.allSettled(pending)).flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+  },
+)
 platform.onResume?.(resumeSync)
 window.addEventListener('online', resumeSync)
 document.addEventListener('visibilitychange', () => {
