@@ -6,6 +6,12 @@ import {
   ChevronRight,
   ClipboardCheck,
   CloudDownload,
+  GraduationCap,
+  Languages,
+  School,
+  PanelsTopLeft,
+  Orbit,
+  Feather,
   Workflow,
 } from 'lucide-react'
 import { go, id, safeError, toast } from '../core/app'
@@ -43,6 +49,48 @@ const collections = [
     caption: '移动交互、道具设定、模型检查和版本说明',
     roles: ['mobile-spec', 'game-prop-sheet', 'mesh-delivery', 'release-notes'],
   },
+  {
+    title: '论文送审',
+    icon: GraduationCap,
+    tone: 'indigo',
+    caption: '核对学校要求、论文一致性、匿名线索和交稿安排',
+    roles: ['thesis-rules', 'thesis-structure', 'blind-copy', 'defense-kit'],
+  },
+  {
+    title: '双语精读',
+    icon: Languages,
+    tone: 'teal',
+    caption: '整理术语、读懂长句、校勘译文与准备组会领读',
+    roles: ['paper-glossary', 'sentence-lab', 'translation-review', 'reading-seminar'],
+  },
+  {
+    title: '校园教务',
+    icon: School,
+    tone: 'blue',
+    caption: '设计教学活动、协调场地、准备讲义和发送前的通知',
+    roles: ['training-plan', 'room-planner', 'class-materials', 'cohort-message'],
+  },
+  {
+    title: '项目交付',
+    icon: PanelsTopLeft,
+    tone: 'violet',
+    caption: '从用户反馈细化到改动范围、验收表和维护交接单',
+    roles: ['feature-brief', 'change-map', 'acceptance-table', 'release-handover'],
+  },
+  {
+    title: '三维动作',
+    icon: Orbit,
+    tone: 'rose',
+    caption: '为原创游戏道具设计分镜、枢轴、关键帧和交付检查',
+    roles: ['motion-script', 'pivot-guide', 'clip-coach', 'game-motion-review'],
+  },
+  {
+    title: '国风创作',
+    icon: Feather,
+    tone: 'amber',
+    caption: '采集节令材料、解读传统意象、创作短篇和复核出处',
+    roles: ['calendar-story', 'image-lexicon', 'folk-story', 'culture-proof'],
+  },
 ]
 type Collection = (typeof collections)[number]
 function installable(item: Listing) {
@@ -57,12 +105,22 @@ const listings = (items: Listing[], c: Collection) =>
   c.roles.flatMap((key) => items.filter((item) => item.id === key))
 export function Bundles({ catalog }: { catalog: Listing[] }) {
   const [open, pick] = useState<Collection>()
+  const [expanded, expand] = useState(false)
   const available = collections.filter((c) => listings(catalog, c).length === c.roles.length)
   if (!available.length) return null
   return (
     <>
+      <div className="ly-bundle-heading">
+        <strong>按任务安装</strong>
+        {available.length > 4 && (
+          <button className="text-btn" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+            {expanded ? '收起专题包' : '全部 ' + available.length + ' 个专题包'}
+            <ChevronRight size={14} />
+          </button>
+        )}
+      </div>
       <div className="ly-bundles">
-        {available.map((c) => {
+        {available.slice(0, expanded ? available.length : 4).map((c) => {
           const items = listings(catalog, c)
           const ready = items.filter((item) => !installable(item) && !conflict(item)).length
           const Icon = c.icon

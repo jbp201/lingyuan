@@ -211,15 +211,31 @@ export default function Skills() {
   const { catalog, busy, error } = useMarket()
   const online = tab === '灵元精选'
   const total = online ? catalog?.skills || [] : [...builtin, ...personal]
+  const conflict = (s: Skill) => s.source === 'catalog' && skillById(s.id)?.source === 'local'
   const installable = (s: Skill) =>
-    s.source === 'catalog' && (!skillById(s.id) || (skillById(s.id)?.version ?? 0) < (s.version ?? 0))
-  const actionText = (s: Skill) => (installable(s) ? (skillById(s.id) ? '更新' : '安装') : '使用')
-  const handleSkill = (s: Skill, q?: string) => {
+    s.source === 'catalog' &&
+    !conflict(s) &&
+    (!skillById(s.id) || (skillById(s.id)?.version ?? 0) < (s.version ?? 0))
+  const actionText = (s: Skill) =>
+    conflict(s) ? '另存副本' : installable(s) ? (skillById(s.id) ? '更新并使用' : '安装并使用') : '使用'
+  const handleSkill = (s: Skill, q?: string, onlyInstall = false) => {
     try {
+      if (conflict(s)) {
+        setEditing({
+          skill: {
+            ...s,
+            source: 'local',
+            version: undefined,
+            id: s.id.slice(0, 50) + '-' + id().slice(0, 5),
+            name: s.name + ' 副本',
+          },
+        })
+        return
+      }
       if (installable(s)) {
         const added = install(s)
         setPick(undefined)
-        if (q) invokeSkill(added, q)
+        if (!onlyInstall) invokeSkill(added, q)
       } else invokeSkill(s, q)
     } catch (e) {
       warn(e)
@@ -341,7 +357,7 @@ export default function Skills() {
                 <strong>{s.name}</strong>
                 <small>{s.description}</small>
               </button>
-              {!installable(s) && (
+              {!installable(s) && !conflict(s) && (
                 <IconButton
                   icon={Star}
                   size={17}
@@ -357,9 +373,11 @@ export default function Skills() {
                   {s.source === 'local'
                     ? '个人'
                     : s.source === 'catalog'
-                      ? installable(s)
-                        ? '精选 v' + s.version
-                        : '已安装'
+                      ? conflict(s)
+                        ? '指令重名'
+                        : installable(s)
+                          ? '精选 v' + s.version
+                          : '已安装'
                       : '内置'}
                 </span>
                 <button className="text-btn" onClick={() => handleSkill(s)}>
@@ -395,7 +413,7 @@ export default function Skills() {
             close={() => setPick(undefined)}
             foot={
               <>
-                {!installable(pick) && (
+                {!installable(pick) && !conflict(pick) && (
                   <IconButton
                     icon={Star}
                     label="收藏"
@@ -438,7 +456,7 @@ export default function Skills() {
                   {pick.source === 'local' ? '编辑' : '创建副本'}
                 </button>
                 <button className="btn primary" onClick={() => handleSkill(pick)}>
-                  {actionText(pick)}技能
+                  {actionText(pick)}
                 </button>
               </>
             }
@@ -447,6 +465,15 @@ export default function Skills() {
               <SkillIcon skill={pick} size={23} />
               <p>{pick.description}</p>
             </div>
+            {installable(pick) && (
+              <button className="text-btn" onClick={() => handleSkill(pick, undefined, true)}>
+                <CloudDownload size={15} />
+                {skillById(pick.id) ? '仅更新' : '仅安装'}，留在技能市场
+              </button>
+            )}
+            {conflict(pick) && (
+              <p className="footnote">当前账号已有同名个人指令。可先保存独立副本，不会改动个人技能。</p>
+            )}
             {pick.id === 'research-team' && (
               <div className="group-list">
                 <Row
