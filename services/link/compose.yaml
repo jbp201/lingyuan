@@ -1,0 +1,28 @@
+services:
+  lingyuan-link:
+    build: .
+    image: lingyuan/link:3.0.0
+    restart: unless-stopped
+    read_only: true
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - link-store:/data
+    mem_limit: 384m
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: 4m
+        max-file: '2'
+    networks:
+      - station
+volumes:
+  link-store:
+networks:
+  station:
+    name: ${LINGYUAN_NETWORK:-new-api_tbg-net}
+    external: true

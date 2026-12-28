@@ -1,0 +1,97 @@
+import { isIP } from 'node:net'
+import type { NativeRequest,NativeReply } from '../src/platform/contracts'
+
+export type ResponseStart=Omit<NativeReply,'body'>&{text?:string}
+type Live={control:AbortController;stream?:ReadableStreamDefaultReader<string>;timer?:NodeJS.Timeout;count:number}
+const allowedHeaders=new Set(['content-type','accept','accept-language','authorization','x-api-key',
+  'anthropic-version','anthropic-beta','x-auth-session','origin','cookie','new-api-user','x-lingyuan-device','x-lingyuan-key','if-none-match'])
+const privateHeaders=new Set(['x-auth-session','cookie','new-api-user','x-lingyuan-device','x-lingyuan-key'])
+const modelPath=/\/(chat\/completions|responses|messages|models|images\/generations|audio\/transcriptions|audio\/speech)\/?$/
+const libraryHosts=new Set(['api.openalex.org','api.crossref.org','www.ebi.ac.uk','api.semanticscholar.org','export.arxiv.org'])
+const maxSize=60*1024*1024
+function validate(options:NativeRequest){
+  const url=new URL(options.url)
+  const isLoopback=['localhost','127.0.0.1','[::1]'].includes(url.hostname)
+  if(url.username||url.password||options.probe||options.pin||url.hash||
+    !(url.protocol==='https:'||isLoopback&&url.protocol==='http:'))throw new Error('请使用安全的服务地址')
+  if(!['GET','POST','PUT','DELETE'].includes(options.method))throw new Error('不支持此请求')
+  const station=url.origin==='https://tonkenbyg.com'
+  const model=modelPath.test(url.pathname)
+  const library=libraryHosts.has(url.hostname)&&options.method==='GET'&&!url.port
+  if(!station&&!model&&!library)throw new Error('请使用受支持的模型、知识和资料接口')
+  if(!station&&!isLoopback&&isIP(url.hostname)&&url.hostname.startsWith('169.254.'))throw new Error('地址不可用')
+  const headers:Record<string,string>={'user-agent':'Lingyuan/3.0 (https://tonkenbyg.com/lingyuan/)'}
+  for(const [key,value] of Object.entries(options.headers)){
+    const name=key.toLowerCase()
+    if(!allowedHeaders.has(name)||(!station&&privateHeaders.has(name)))continue
+    if(name==='origin'&&value!=='https://tonkenbyg.com')continue
+    if(name==='authorization'&&!station&&!model)continue
+    headers[name]=value
+  }
+  if(options.body&&Buffer.byteLength(options.body)>maxSize)throw new Error('本次发送的数据较大，请拆分任务')
+  return {url,headers}
+}
+export class Requests {
+  private live=new Map<string, Live>()
+  private touch(id:string,request:Live,ms:number){
+    if(request.timer)clearTimeout(request.timer)
+    request.timer=setTimeout(()=>this.abort(id),ms)
+    request.timer.unref()
+  }
+  abort(id:string){
+    const request=this.live.get(id)
+    if(!request)return
+    this.live.delete(id);clearTimeout(request.timer)
+    request.control.abort()
+    void request.stream?.cancel().catch(()=>{})
+  }
+  stop(){for(const id of this.live.keys())this.abort(id)}
+  async open(id:string,options:NativeRequest):Promise<ResponseStart>{
+    if(!id||this.live.has(id))throw new Error('请求编号重复')
+    const {url,headers}=validate(options)
+    const item:Live={control:new AbortController(),count:0}
+    this.live.set(id,item)
+    this.touch(id,item,options.stream?185000:75000)
+    try{
+      const res=await fetch(url,{method:options.method,headers,body:options.body,redirect:'manual',signal:item.control.signal})
+      const responseHeaders=Object.fromEntries([...res.headers].filter(([name])=>name!=='set-cookie'))
+      const cookies=url.origin==='https://tonkenbyg.com'?res.headers.getSetCookie():[]
+      const start={status:res.status,headers:responseHeaders,cookies}
+      if(Number(res.headers.get('content-length'))>maxSize)throw new Error('服务器返回的数据过大')
+      if(!res.body){
+        this.abort(id)
+        return {...start,text:''}
+      }
+      item.stream=res.body.pipeThrough(new TextDecoderStream()).getReader()
+      if(options.stream)return start
+      const parts:string[]=[]
+      while(true){
+        const {done,text}=await this.read(id)
+        if(text)parts.push(text)
+        if(done)break
+      }
+      return {...start,text:parts.join('')}
+    }catch(err){
+      const timeout=item.control.signal.aborted
+      this.abort(id)
+      if(timeout)throw new Error('连接已取消或超时')
+      if(err instanceof TypeError)throw new Error('无法连接到服务。请检查网络或模型地址。')
+      throw err
+    }
+  }
+  async read(id:string){
+    const request=this.live.get(id)
+    if(!request?.stream)throw new Error('数据流已经结束')
+    this.touch(id,request,185000)
+    try{
+      const {done,value}=await request.stream.read()
+      if(done){this.live.delete(id);clearTimeout(request.timer)}
+      if(value)request.count+=Buffer.byteLength(value)
+      if(request.count>maxSize)throw new Error('数据量超出限制')
+      return {done,text:value}
+    }catch{
+      this.abort(id)
+      throw new Error('连接中断，请检查网络')
+    }
+  }
+}

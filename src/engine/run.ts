@@ -1,0 +1,191 @@
+import type { AuditEntry, EngineOptions, Round, RunEvent, RunOptions, RunRequest, RunResult } from './contracts'
+import { bounded, check, EngineError, errorText, interruptible, linkSignals, readBody, remoteError, requestId, redact } from './common'
+import { buildPrompt, contextLimit, type Exchange } from './context'
+import type { Connection, Providers } from './providers'
+import { frames } from './stream'
+import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
+import { invoke, permittedTools } from './tools'
+import { declareTools, exchange, payload, type Feedback } from './wire'
+
+type Notify=(event:RunEvent)=>void
+interface RequestStep {
+  host:EngineOptions
+  connection:Connection
+  request:RunRequest
+  signal:AbortSignal
+  body:string
+  reader:TurnReader
+  receipt:Round
+}
+
+// One HTTP send per chargeable round. Even a disconnect before the first token may be billable.
+async function submit({host, connection,request,signal,body,reader,receipt}:RequestStep):Promise<Turn> {
+  const controller=new AbortController()
+  const detach=linkSignals(controller,signal)
+  let timer: ReturnType<typeof setTimeout>
+  const pulse=()=>{
+    clearTimeout(timer)
+    timer=setTimeout(()=>controller.abort(new EngineError('等待模型超时。重试前请先核对用量。','timeout')),180_000)
+  }
+  pulse()
+  try {
+    check(controller.signal)
+    const stream=request.stream!==false
+    const response=await interruptible(host.transport({
+      method:'POST',url:connection.url,stream,body,
+      headers:{'Content-Type':'application/json',Accept:stream?'text/event-stream':'application/json',...connection.headers},
+    },controller.signal),controller.signal)
+    receipt.requestId=requestId(response)
+    if(response.status<200||response.status>=300) {
+      const raw=await interruptible(readBody(response.body,controller.signal,1_000_000),controller.signal)
+      let context:unknown
+      try { context=JSON.parse(raw) } catch { /* Never expose an HTML error document. */ }
+      throw remoteError(context,response,[connection.key])
+    }
+    for await(const packet of frames(response.body,controller.signal,pulse)) {
+      check(controller.signal)
+      reader.read(packet)
+    }
+    check(controller.signal)
+    return reader.complete()
+  } catch(error) {
+    check(controller.signal)
+    if(error instanceof EngineError) throw error
+    throw new EngineError('与模型服务的连接中断。已保留接收内容，重试前请核对用量。','connection')
+  } finally {
+    clearTimeout(timer!)
+    detach()
+  }
+}
+
+function validInput(request:RunRequest) {
+  if(!request.route.model.trim()) throw new EngineError('请先选择模型。','model')
+  if(!['chat','plan','execute'].includes(request.mode)) throw new EngineError('请选择工作模式。','mode')
+  let size=0
+  for(const message of request.messages) {
+    if(!['system','user','assistant'].includes(message.role)||typeof message.content!=='string') {
+      throw new EngineError('消息格式无效。','messages')
+    }
+    for(const image of message.images??[]) size+=image.length
+  }
+  if(size>24*1024*1024) throw new EngineError('图片总量过大，请减少图片或降低分辨率。','images')
+}
+
+function incomplete(turn:Turn):string|undefined {
+  if(['length','max_tokens','max_output_tokens','incomplete','model_context_window_exceeded'].includes(turn.finish)) {
+    return '模型达到输出或上下文上限。已保留本轮内容。'
+  }
+}
+
+export function emptyRun(id:string):RunResult {
+  return {id,status:'error',text:'',reasoning:'',usage:zeroUsage(),rounds:[],steps:[]}
+}
+
+export async function runAgent(
+  id:string,request:RunRequest,options:RunOptions,controller:AbortController,host:EngineOptions,providers:Providers,
+):Promise<RunResult> {
+  const result=emptyRun(id)
+  const {signal}=controller
+  const notify:Notify=(event)=>{
+    try {options.onEvent?.(structuredClone(event))} catch { /* A detached observer must not replay a tool or a model call. */ }
+  }
+  const history:Exchange[]=[]
+  const seen=new Set<string>()
+  let detach:(()=>void)|undefined
+  let secret=''
+  try {
+    validInput(request)
+    check(signal)
+    const tools=permittedTools(request.mode,options.tools??host.tools??[])
+    const declarations=declareTools([...tools.values()],request.route.protocol)
+    const toolChars=JSON.stringify(declarations).length
+    const maxRounds=request.mode==='chat'?1:bounded(request.maxRounds,request.mode==='plan'?6:10,1,50)
+    const maxCalls=bounded(request.maxToolCalls,48,1,200)
+    let connection:Connection|undefined
+    for(let round=1;round<=maxRounds;round++) {
+      check(signal)
+      const prompt=buildPrompt(request,history,toolChars,round===maxRounds)
+      const body=JSON.stringify(payload(request,prompt,declarations))
+      if(prompt.omittedMessages||prompt.omittedChars) notify({type:'context',runId:id,round,
+        omittedMessages:prompt.omittedMessages,omittedChars:prompt.omittedChars})
+      if(!connection) {
+        connection=await interruptible(providers.connect(request.route,signal),signal)
+        secret=connection.key
+        detach=linkSignals(controller,connection.signal)
+      }
+      check(signal)
+      const {model,protocol}=request.route
+      notify({type:'start',round,runId:id,model,protocol})
+      check(signal)
+      const started=Date.now()
+      const receipt:Round={round,model,elapsedMs:0,finish:''}
+      const fresh=new Set<string>()
+      const reader=new TurnReader(protocol,(type,fragment)=>{
+        const separator=!fresh.has(type)&&result[type]?'\n\n':''
+        fresh.add(type)
+        const delta=separator+fragment
+        result[type]+=delta
+        notify({type,round,runId:id,delta})
+      })
+      let turn:Turn
+      try {
+        turn=await submit({host,connection,request,signal,body,reader,receipt})
+      } finally {
+        const state=reader.snapshot()
+        receipt.model=state.model||model
+        receipt.elapsedMs=Date.now()-started
+        receipt.finish=signal.aborted?'cancelled':state.finish||'interrupted'
+        receipt.usage=state.usage
+        if(state.usage) result.usage=combineUsage(result.usage,state.usage)
+        result.rounds.push(receipt)
+        notify({type:'usage',round,runId:id,receipt})
+      }
+      check(signal)
+      const truncated=incomplete(turn)
+      if (truncated) return {...result,status:'limit',error:truncated}
+      if(['content_filter','failed','cancelled','refusal','in_progress'].includes(turn.finish)) {
+        throw new EngineError('模型未批准或未完成本轮请求。','unfinished')
+      }
+      if(!turn.calls.length) {
+        if(!turn.text.trim()) throw new EngineError('模型没有返回最终答复。','empty')
+        return {...result,status:'completed'}
+      }
+      if(round===maxRounds || seen.size+turn.calls.length>maxCalls) {
+        return {...result,status:'limit',error:'本次任务已达到轮数或工具次数上限，尚未执行最后提出的操作。'}
+      }
+      for(const call of turn.calls) {
+        if(!call.id||!call.name||seen.has(call.id)) throw new EngineError('模型返回了缺失或重复的工具调用编号，已阻止重复执行。','bad_call')
+        seen.add(call.id)
+      }
+      const feedback:Feedback[]=[]
+      const outputChars=Math.max(120,Math.min(16_000,Math.floor(contextLimit(request)*0.4/turn.calls.length)))
+      for(const call of turn.calls) {
+        check(signal)
+        const index=result.steps.length
+        const publish=(entry:AuditEntry)=>{
+          result.steps[index]=entry
+          notify({type:'tool',runId:id,round,entry})
+        }
+        const reply=await invoke(call,{
+          runId:id,round,mode:request.mode,tools,signal,publish,outputChars,secret,
+          approve:options.approve??host.approve,
+        })
+        feedback.push(reply)
+      }
+      history.push(exchange(request.route,turn,feedback))
+    }
+    return {...result,status:'limit',error:'已达到本次任务的轮数上限。'}
+  } catch (error) {
+    if(signal.aborted) {
+      const revoked=signal.reason instanceof EngineError && signal.reason.code==='revoked'
+      return {...result,status:'cancelled',error:revoked?signal.reason.message:'任务已停止。'}
+    }
+    return {...result,status:'error',error:errorText(error,[secret])}
+  } finally {
+    detach?.()
+    if(secret) {
+      result.text=redact(result.text,[secret])
+      result.reasoning=redact(result.reasoning,[secret])
+    }
+  }
+}

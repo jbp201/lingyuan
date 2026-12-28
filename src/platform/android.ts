@@ -1,0 +1,186 @@
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { NativeReply, NativeRequest, NearbyHost, PlatformBridge } from './contracts'
+
+type Transfer = { id: string }
+type EventData = { text?: string; file?: { id: string; name: string; size: number } }
+type FileChunk = Transfer & { base64: string }
+type NetworkHeader = Omit<NativeReply, 'body'>
+type Native = {
+  readSecret(options: { key: string }): Promise<{ value?: string }>
+  writeSecret(options: { key: string; value: string | null }): Promise<void>
+  openRequest(options: NativeRequest & Transfer & { staged?: boolean }): Promise<NetworkHeader>
+  stageBody(options: Transfer & { text: string }): Promise<void>
+  nextChunk(options: Transfer): Promise<{ text?: string; done: boolean }>
+  abort(options: Transfer): Promise<void>
+  login(): Promise<{ refresh: string }>
+  scanPairing(): Promise<{ value: string }>
+  findHosts(): Promise<{ hosts: NearbyHost[] }>
+  deviceName(): Promise<{ value: string }>
+  openUrl(options: { url: string }): Promise<void>
+  beginFile(options: Transfer & { name: string; mime: string; size: number; share: boolean }): Promise<void>
+  appendFile(options: FileChunk): Promise<void>
+  finishFile(options: Transfer): Promise<void>
+  discardFile(options: Transfer): Promise<void>
+  readShare(options: Transfer & { offset: number }): Promise<{ base64: string }>
+  releaseShare(options: Transfer): Promise<void>
+  notify(options: { title: string; body: string }): Promise<void>
+  background(): Promise<void>
+  addListener(name: 'shared', callback: (data: EventData) => void): Promise<PluginListenerHandle>
+  addListener(name: 'back', callback: () => void): Promise<PluginListenerHandle>
+}
+
+const bridge = registerPlugin<Native>('Lingyuan')
+const block = 96 * 1024
+const cancelled = () => new DOMException('已取消请求。', 'AbortError')
+
+function check(signal: AbortSignal): void {
+  if (signal.aborted) throw signal.reason ?? cancelled()
+}
+
+// Use pull-based reads. Slow consumers never accumulate an unbounded queue of SSE events.
+// Exiting a for-await loop early also closes the native HTTP response.
+async function transport(request: NativeRequest, signal: AbortSignal): Promise<NativeReply> {
+  check(signal)
+  const id = crypto.randomUUID()
+  const abort = () => {
+    void bridge.abort({ id }).catch(() => {})
+  }
+  signal.addEventListener('abort', abort, { once: true })
+  let reading = false
+  try {
+    const { body, ...head } = request
+    const staged = Boolean(body && body.length > block)
+    if (staged && body) {
+      let offset = 0
+      while (offset < body.length) {
+        check(signal)
+        let end = Math.min(body.length, offset + block)
+        const last = body.charCodeAt(end - 1)
+        if (last >= 0xd800 && last <= 0xdbff && end < body.length) end--
+        await bridge.stageBody({ id, text: body.slice(offset, end) })
+        offset = end
+      }
+    }
+    check(signal)
+    const reply = await bridge.openRequest({ ...head, id, body: staged ? undefined : body, staged })
+    check(signal)
+    async function* chunks() {
+      let complete = false
+      try {
+        while (!complete) {
+          check(signal)
+          const next = await bridge.nextChunk({ id })
+          check(signal)
+          complete = next.done
+          if (next.text) yield next.text
+        }
+      } catch (error) {
+        check(signal)
+        throw error
+      } finally {
+        signal.removeEventListener('abort', abort)
+        if (!complete) abort()
+      }
+    }
+    reading = true
+    if (request.stream) return { ...reply, body: chunks() }
+    const parts: string[] = []
+    for await (const chunk of chunks()) parts.push(chunk)
+    return { ...reply, body: parts.join('') }
+  } catch (error) {
+    check(signal)
+    throw error
+  } finally {
+    if (!reading) {
+      signal.removeEventListener('abort', abort)
+      abort()
+    }
+  }
+}
+
+function base64(bytes: Uint8Array): string {
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(text)
+}
+
+async function writeFile(name: string, mime: string, bytes: Uint8Array, share: boolean): Promise<void> {
+  const id = crypto.randomUUID()
+  await bridge.beginFile({ id, name, mime, size: bytes.byteLength, share })
+  try {
+    for (let offset = 0; offset < bytes.length; offset += block) {
+      await bridge.appendFile({ id, base64: base64(bytes.subarray(offset, offset + block)) })
+    }
+    await bridge.finishFile({ id })
+  } catch (error) {
+    await bridge.discardFile({ id }).catch(() => {})
+    throw error
+  }
+}
+
+async function receiveFile(file: NonNullable<EventData['file']>): Promise<Uint8Array> {
+  const { id, size } = file
+  try {
+    const bytes = new Uint8Array(size)
+    let offset = 0
+    while (offset < size) {
+      const chunk = atob((await bridge.readShare({ id, offset })).base64)
+      if (!chunk || chunk.length > size - offset) throw new Error('分享的文件未完整读取。')
+      for (let i = 0; i < chunk.length; i++) bytes[offset++] = chunk.charCodeAt(i)
+    }
+    return bytes
+  } finally {
+    await bridge.releaseShare({ id }).catch(() => {})
+  }
+}
+
+export const android: PlatformBridge = {
+  kind: 'android',
+  async readSecret(key) {
+    return (await bridge.readSecret({ key })).value ?? null
+  },
+  writeSecret: (key, value) => bridge.writeSecret({ key, value }),
+  transport,
+  login: () => bridge.login(),
+  saveFile: (name, mime, bytes) => writeFile(name, mime, bytes, false),
+  shareFile: (name, mime, bytes) => writeFile(name, mime, bytes, true),
+  openUrl: (url) => bridge.openUrl({ url }),
+  async scanPairing() {
+    return (await bridge.scanPairing()).value
+  },
+  async deviceName() {
+    return (await bridge.deviceName()).value
+  },
+  async findHosts() {
+    return (await bridge.findHosts()).hosts
+  },
+  notify: (title, body) => bridge.notify({ title, body }),
+  onBack(callback) {
+    const listener = bridge.addListener('back', () => {
+      if (!callback()) void bridge.background()
+    })
+    return () => {
+      void listener.then((handle) => handle.remove())
+    }
+  },
+  onShared(callback) {
+    let active = true
+    const listener = bridge.addListener('shared', ({ text, file }) => {
+      if (!file) {
+        if (active && text) callback({ text })
+        return
+      }
+      void receiveFile(file)
+        .then((bytes) => {
+          if (active) callback({ text, file: { name: file.name, bytes } })
+        })
+        .catch(() => {
+          if (active && text) callback({ text })
+        })
+    })
+    return () => {
+      active = false
+      void listener.then((handle) => handle.remove())
+    }
+  },
+}

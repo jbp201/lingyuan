@@ -1,3 +1,4 @@
+import type { WorkspaceAction,WorkspaceReply,WorkspaceOutput } from '../code/contracts'
 export type NativeRequest = {
   url: string
   method: string
@@ -30,5 +31,6 @@ export interface PlatformBridge {
   shareFile?(name:string,mime:string,bytes:Uint8Array):Promise<void>
   onShared?(callback:(data:{text?:string;file?:{name:string;bytes:Uint8Array}})=>void):()=>void
   notify?(title:string,body:string):Promise<void>
+  workspace?<A extends WorkspaceAction>(action:A):Promise<WorkspaceReply<A>>
+  onWorkspaceOutput?(listener:(event:WorkspaceOutput)=>void):()=>void
 }
-
