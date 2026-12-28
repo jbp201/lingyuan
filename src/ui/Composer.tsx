@@ -47,6 +47,7 @@ import {
   toast,
 } from '../core/app'
 import { useHub } from '../sync/coordinator'
+import { useThreadPrivacy } from './ThreadPrivacy'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
@@ -185,15 +186,12 @@ function AttachPicker({ close }: { close: () => void }) {
 export function Composer({ thread }: { thread?: Thread }) {
   const { draft, mode, attachments, skillId, project, web, localOnly, knowledgeIds, nextBinding } = useUI()
   const localChat = thread ? !!thread.private : !!localOnly
+  const privacy = useThreadPrivacy(thread)
   const flipPrivacy = () => {
-    if (thread) {
-      if (thread.origin) return
-      update((s) => ({
-        threads: s.threads.map((t) => (t.id === thread.id ? { ...t, private: !localChat } : t)),
-      }))
-    } else show({ localOnly: !localChat })
     setMenu(undefined)
-    toast(localChat ? '下次同步可能包含之前的对话。' : '已关闭设备同步。发送后仍会使用选定的模型服务。')
+    if (thread) return privacy.toggle()
+    show({ localOnly: !localChat })
+    toast(localChat ? '这条新对话可按设备权限同步。' : '已关闭设备同步。发送后仍会使用选定的模型服务。')
   }
   const projects = useData((s) => s.projects),
     thinking = useData((s) => s.thinking)
@@ -538,6 +536,7 @@ export function Composer({ thread }: { thread?: Thread }) {
           </p>
         </Modal>
       )}
+      {privacy.prompt}
       {menu === 'options' && (
         <Modal
           small

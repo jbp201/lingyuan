@@ -28,6 +28,8 @@ export type Snapshot = {
 export type Message =
   | Snapshot
   | PlanPacket
+  | { type: 'check-link' }
+  | { type: 'link-result'; ref: string; access: Permissions }
   | { type: 'command'; thread: string; command: RemoteInput }
   | { type: 'withdraw'; ref: string }
   | { type: 'refresh'; thread: string }
@@ -323,6 +325,19 @@ export function parseWire(text: string): Wire | undefined {
   if (!v || v.v !== 1 || !validId(v.id) || !Number.isSafeInteger(v.time) || !v.body) return
   const body = v.body
   switch (body.type) {
+    case 'check-link':
+      return { v: 1, id: v.id, time: v.time, body: { type: 'check-link' } }
+    case 'link-result': {
+      if (!validId(body.ref) || !body.access) return
+      const { share, review, recent, autoStart } = body.access
+      if (![share, review, recent, autoStart].every((x) => typeof x === 'boolean')) return
+      return {
+        v: 1,
+        id: v.id,
+        time: v.time,
+        body: { type: 'link-result', ref: body.ref, access: { share, review, recent, autoStart } },
+      }
+    }
     case 'schedule': {
       const packet = readPlanPacket(body)
       if (packet) return { v: 1, time: v.time, id: v.id, body: packet }

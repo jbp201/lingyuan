@@ -62,6 +62,7 @@ import type { CloudDevice } from '../sync/cloud'
 import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
 import { ShareHistory } from './ShareHistory'
+import LinkCheck from './LinkCheck'
 import { openDelivered, intake } from './Intake'
 
 interface ShareRequest {
@@ -611,6 +612,7 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
           <Send size={14} />
           发送或交办
         </button>
+        <LinkCheck key={peerKey(peer)} peer={peer} />
         <button
           className="text-btn"
           disabled={!shared || !peer.permission.share}

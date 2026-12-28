@@ -1,0 +1,59 @@
+.ly-link-check {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  padding: 20px 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 17px;
+  text-align: center;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ly-link-check[data-ok='true'] {
+  background: color-mix(in srgb, var(--success) 10%, var(--panel));
+  color: var(--success);
+}
+.ly-link-check > div {
+  display: flex;
+  gap: 10px;
+  width: min(84%, 240px);
+  align-items: center;
+}
+.ly-link-check > div > span:empty {
+  flex: 1;
+  border-bottom: 2px dotted;
+  opacity: 0.44;
+}
+.ly-link-rights {
+  margin: 18px 0 14px;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+.ly-link-rights caption {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+  margin-bottom: 6px;
+}
+.ly-link-rights :is(th, td) {
+  padding: 10px 3px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+.ly-link-rights th {
+  font-weight: 550;
+  color: var(--muted);
+}
+.ly-link-rights th:first-child {
+  text-align: left;
+}
+@media (max-width: 400px) {
+  .ly-link-rights {
+    font-size: 12px;
+  }
+}

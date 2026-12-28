@@ -75,7 +75,8 @@ import { kindLabels } from '../core/tools'
 import { Sources, sourceList } from './Sources'
 import { DispatchHistory } from './DispatchHistory'
 import { RemoteStrip, WorkTile } from './DeviceActions'
-import { useHub, withdrawRequest, loadEarlier } from '../sync/coordinator'
+import { useThreadPrivacy } from './ThreadPrivacy'
+import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 
@@ -598,6 +599,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
   const [choosing, select] = useState(false)
   const [delegating, delegate] = useState(false)
   const [charges, account] = useState(false)
+  const privacy = useThreadPrivacy(t, close)
   const peers = useHub((s) => s.peers.some((p) => p.permission.share))
   const sharing = useData((s) => s.syncConversations)
   const [title, setTitle] = useState(t.title)
@@ -695,12 +697,9 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
         {!t.origin && (
           <Row
             icon={ShieldCheck}
-            title={t.private ? '允许后续消息同步' : '设为仅本机'}
-            note="不影响其他设备已有副本"
-            onClick={() => {
-              patchThread(t.id, () => ({ private: !t.private }))
-              close()
-            }}
+            title={t.private ? '允许同步这条对话' : '设为仅本机'}
+            note={t.private ? '开启后，可同步之前的消息' : '停止共享和远程操作，保留已送达的副本'}
+            onClick={privacy.toggle}
           />
         )}
         <Row
@@ -742,6 +741,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
         />
         <Row icon={Trash2} title="删除本机对话" onClick={() => setAsk(true)} />
       </div>
+      {privacy.prompt}
       {ask && (
         <Confirm
           title="删除这条本机记录？"
@@ -750,6 +750,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           close={() => setAsk(false)}
           confirm={() => {
             removeThread(t.id)
+            if (sharing) stopSharing(t)
             close()
           }}
         >

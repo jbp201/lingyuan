@@ -56,6 +56,7 @@ import { platform, isAndroid, isDesktop } from '../platform'
 import { local, localSend, hostCommand, resumeLocal } from './local'
 import { remind } from '../core/notifications'
 import { sameTask } from './paths'
+import { acceptCheck, cancelChecks, measureLink, permissionsFor } from './pair-check'
 import { joinLive, joinEarlier } from './older'
 import { bindStandby, inBackground, standbyActive, stopStandby, waitingForApp, holdForApp } from './standby'
 import { didReceive } from './standby'
@@ -300,12 +301,21 @@ export async function setPermission(peer: PeerRef, edit: Partial<Permissions>) {
   }
   await patch({ rules: { ...hub().rules, [peerKey(peer)]: permission } })
   refreshPeers()
-  if (edit.share === false)
+  if (edit.share === false) {
     await patch({
       outgoing: hub().outgoing.filter(
-        (v) => !(peerKey(v.peer) === peerKey(peer) && v.wire.body.type === 'thread'),
+        (v) => !(peerKey(v.peer) === peerKey(peer) && ['thread', 'history'].includes(v.wire.body.type)),
       ),
     })
+    for (const t of data().threads) {
+      if (!t.origin && !t.private && busy(t)) stopSharing(t, [old])
+    }
+  }
+  if (edit.share === true && data().syncConversations) {
+    for (const t of data().threads) {
+      if (!t.origin && !t.private && busy(t)) void shareThread(peer, t).catch(warn)
+    }
+  }
   if (edit.review !== undefined)
     for (const t of data().threads.filter((t) => !t.origin && busy(t)?.approval)) scheduleThread(t.id, true)
 }
@@ -314,6 +324,13 @@ export function cloudDevices() {
 }
 const time = () => Date.now()
 useData.subscribe((state, previous) => {
+  if (hub().loaded && state.syncConversations !== previous.syncConversations) {
+    for (const t of state.threads) {
+      if (t.origin || t.private || !busy(t)) continue
+      if (state.syncConversations) scheduleThread(t.id, true)
+      else stopSharing(t)
+    }
+  }
   if (
     !hub().loaded ||
     !hub().outgoing.length ||
@@ -340,6 +357,21 @@ useData.subscribe((state, previous) => {
   if (next.length !== hub().outgoing.length) void patch({ outgoing: next }).catch(warn)
 })
 const ttl = 7 * 86400000
+export async function checkLink(target: PeerRef, signal: AbortSignal) {
+  const peer = addr(target)
+  if (!peer) throw new Error('设备配对已改变，请重新选择。')
+  const ref = id()
+  return measureLink(
+    peer,
+    ref,
+    () =>
+      transmit({
+        peer: copyPeer(peer),
+        wire: { v: 1, id: ref, time: time(), body: { type: 'check-link' } },
+      }),
+    signal,
+  )
+}
 async function transmit(row: Out) {
   const { peer, wire } = row
   const text = JSON.stringify(wire)
@@ -499,6 +531,15 @@ export async function shareThread(ref: PeerRef, t: Thread) {
   const snapshot = snapshotFor(t, p)
   snapshot.sourceNode = hub().nodeId
   await forward(p, snapshot, 'thread/' + t.id)
+}
+// Retire the controls on other screens without sending another snapshot.
+// Existing text on those devices stays there. Each channel has its own queue.
+export function stopSharing(t: Thread, peers = hub().peers) {
+  if (t.origin || t.private || !t.entries.length) return
+  for (const peer of peers) {
+    if (!peer.permission.share) continue
+    void forward(peer, { type: 'unavailable', thread: t.id }, 'thread/' + t.id).catch(warn)
+  }
 }
 export async function shareRecent(ref: PeerRef, limit = 20, automatic = false) {
   if (!data().syncConversations) throw new Error('请先允许本机对话接力。')
@@ -868,6 +909,7 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
   const thread = threadById(target)
   if (!thread || thread.origin || thread.private || !peer.permission.share || !data().syncConversations) {
     await receipt(peer, wire.id, '当前对话已停止共享。')
+    await forward(peer, { type: 'unavailable', thread: target }, 'thread/' + target)
     return
   }
   const running = busy(thread)
@@ -951,7 +993,19 @@ async function deliver(peer: Peer, wire: Wire) {
   const serial = generation
   const body = wire.body
   if (!addr(peer) || hub().noticed.includes(wire.id)) return
-  if (body.type === 'thread') rememberSnapshot(peer, body)
+  if (body.type === 'check-link') {
+    // Cloud sends share a serial connection with delivery. A reply must not
+    // hold up the receive loop, nor should a failed check block user messages.
+    const source = addr(peer)
+    if (source && Math.abs(Date.now() - wire.time) < 180000) {
+      const access = permissionsFor(source, data().syncConversations)
+      void transmit({
+        peer: copyPeer(source),
+        wire: { v: 1, id: id(), time: time(), body: { type: 'link-result', ref: wire.id, access } },
+      }).catch(() => {})
+    }
+  } else if (body.type === 'link-result') acceptCheck(peer, body.ref, body.access)
+  else if (body.type === 'thread') rememberSnapshot(peer, body)
   else if (body.type === 'history') acceptHistory(peer, body)
   else if (body.type === 'earlier') {
     const t = threadById(body.thread)
@@ -1296,6 +1350,7 @@ export async function initHub() {
 }
 function reset() {
   generation++
+  cancelChecks()
   stopPlanLinks()
   loop = undefined
   sending = undefined
