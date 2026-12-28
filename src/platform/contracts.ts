@@ -1,0 +1,34 @@
+export type NativeRequest = {
+  url: string
+  method: string
+  headers: Record<string,string>
+  body?: string
+  stream?: boolean
+  pin?: string // LAN only, lower case SHA-256 hex of server certificate DER, required for paired access
+  probe?: boolean // LAN only, no request body or headers, show the server pin for explicit confirmation
+}
+export type NativeReply = {
+  status: number
+  headers: Record<string,string>
+  cookies?: string[]
+  body: string | AsyncIterable<string>
+  pin?: string
+}
+export type NearbyHost = { name:string; host:string; port:number; id?:string }
+export interface PlatformBridge {
+  kind: 'android'|'desktop'|'browser'
+  readSecret(key:string):Promise<string|null>
+  writeSecret(key:string,value:string|null):Promise<void>
+  transport(request:NativeRequest,signal:AbortSignal):Promise<NativeReply>
+  login():Promise<{refresh:string}>
+  saveFile(name:string,mime:string,bytes:Uint8Array):Promise<void>
+  openUrl(url:string):Promise<void>
+  scanPairing?():Promise<string>
+  findHosts?():Promise<NearbyHost[]>
+  deviceName?():Promise<string>
+  onBack?(callback:()=>boolean):()=>void
+  shareFile?(name:string,mime:string,bytes:Uint8Array):Promise<void>
+  onShared?(callback:(data:{text?:string;file?:{name:string;bytes:Uint8Array}})=>void):()=>void
+  notify?(title:string,body:string):Promise<void>
+}
+

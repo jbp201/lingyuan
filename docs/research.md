@@ -1,0 +1,24 @@
+# 灵元 3.0 设计参考
+
+2026 年 12 月 28 日
+
+我们把一项工作的连续性放在第一位。学生在路上收集的 PDF 能回到课题中，办公室收到的名单能成为通知，开发者在手机上可以看清电脑准备改动哪些内容。这里记录研究来源和设计取舍，功能是否交付以各版本发布说明为准。
+
+| 参考 | 可借鉴的做法 | 灵元的设计选择 |
+| --- | --- | --- |
+| [Codex 移动工作](https://developers.openai.com/blog/mastering-codex-remote-for-engineering) | 离开电脑后查看进展、反馈和审阅 | 手机与电脑之间有独立的收件箱、任务状态和请求确认 |
+| [Claude Code Remote Control](https://code.claude.com/docs/zh-CN/remote-control) | 在其他设备接着处理原电脑上的会话 | 工作区仍属于原设备，手机能独立发起任务，连接只授权指定内容 |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 将工具、技能与会话策略分开 | 统一工具契约，普通技能只包含说明和示例，不能改变本地权限 |
+| [WorkBuddy 任务管理](https://www.codebuddy.ai/docs/zh/workbuddy/Task-Management)和[结果查看](https://www.codebuddy.ai/docs/zh/workbuddy/Results) | 按项目查找任务，在旁边看成果 | 对话可生成可编辑文稿、表格、幻灯片和代码。小屏切换到全屏编辑 |
+| [LocalSend 协议](https://github.com/localsend/protocol) | 多种发现方法与本地设备传输 | 局域网服务发现、二维码和手动地址共存。配对时核对设备身份 |
+| [Zotero PDF 阅读器](https://www.zotero.org/support/pdf_reader) | 摘录关联原文和引文 | 文献保留页码、题录和原文位置，区分未验证条目与已匹配题录 |
+| [Cherry Studio](https://github.com/CherryHQ/cherry-studio)和[CC Switch](https://github.com/farion1231/cc-switch) | 多种模型与工作配置 | 把分组、模型、令牌与对应费用放在同一处选择，保留实际请求记录 |
+| [ChatGPT 项目](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) | 把相关对话和文件放在一个上下文中 | 资料按项目组织，选择需要提交的片段，再发给模型 |
+
+## 实现依据
+
+- [DeepSeek 官方接口](https://api-docs.deepseek.com/zh-cn/)和[工具调用](https://api-docs.deepseek.com/guides/tool_calls/)用于确认直连模型名称、参数以及工具结果的格式。站点模型目录按实际返回值展示。
+- Android 17 开始应在使用局域网功能时处理[本地网络权限](https://developer.android.com/privacy-and-security/local-network-permission)。拒绝权限时仍应能使用本机功能和互联网服务。
+- 桌面窗口遵循 [Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)，秘密由系统密钥存储提供保护。项目文件操作和远端内容分别处理。
+
+这些资料用于理解用户任务及公开协议。灵元的工程、智能体、界面与配对服务独立开发。各依赖的署名及许可归其作者。
