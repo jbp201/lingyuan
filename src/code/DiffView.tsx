@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, CornerDownLeft, FileDiff } from 'lucide-react'
+import { ArrowDown, ArrowUp, CornerDownLeft, FileDiff, Files } from 'lucide-react'
 import { IconButton, Modal } from '../ui/primitives'
+import type { ChangePart } from './context-parts'
 
 export type Locate = (path: string, line?: number, column?: number, length?: number) => void
 type Segment = { from: number; before: number; after: number; title: string; length: number }
@@ -40,14 +41,21 @@ function split(patch: string) {
   return { lines, pages, added, removed }
 }
 
-type Props = { patch: string; target?: 'before' | 'after'; navigate?: (line: number) => void }
-export function DiffView({ patch, navigate, target = 'after' }: Props) {
+type Props = {
+  patch: string
+  target?: 'before' | 'after'
+  navigate?: (line: number) => void
+  attach?: (text: string) => void
+}
+export function DiffView({ patch, navigate, target = 'after', attach }: Props) {
   const { lines, pages, added, removed } = useMemo(() => split(patch), [patch])
   const [index, jump] = useState(0)
+  const [error, warn] = useState('')
   const body = useRef<HTMLDivElement>(null)
   const page = pages[Math.min(index, pages.length - 1)]
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0
+    warn('')
   }, [index, patch])
   if (!page) return <pre className="lyc-readout">{patch || '没有可显示的差异，请刷新变更状态。'}</pre>
   let old = page.before,
@@ -73,6 +81,24 @@ export function DiffView({ patch, navigate, target = 'after' }: Props) {
     }
   })
   const focus = slice.find((item) => item.change)?.line ?? Math.max(1, page.after)
+  function include() {
+    // A hunk may span multiple pages. Include only the rows shown on this page.
+    const header =
+      '@@ -' +
+      page.before +
+      ',' +
+      (old - page.before) +
+      ' +' +
+      page.after +
+      ',' +
+      (next - page.after) +
+      ' @@'
+    try {
+      attach?.([header, ...slice.map((row) => row.text)].join('\n'))
+    } catch (reason) {
+      warn(reason instanceof Error ? reason.message : String(reason))
+    }
+  }
   return (
     <div className="lyc-delta">
       <div className="lyc-delta-bar">
@@ -118,19 +144,41 @@ export function DiffView({ patch, navigate, target = 'after' }: Props) {
           </div>
         ))}
       </div>
+      {attach && (
+        <div className="lyc-diff-context">
+          {error && (
+            <span className="lyc-error" role="alert">
+              {error}
+            </span>
+          )}
+          <button className="text-btn" onClick={include}>
+            <Files size={14} />
+            将这段差异加入上下文
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
-export type Comparison = { title: string; path: string; hint: string; patch: string; locatable: boolean }
+export type Comparison = {
+  title: string
+  path: string
+  hint: string
+  patch: string
+  locatable: boolean
+  origin?: ChangePart['origin']
+}
 export function CompareModal({
   value,
   close,
   open,
+  stage,
 }: {
   value: Comparison
   close: () => void
   open: Locate
+  stage?: (part: ChangePart) => void
 }) {
   const navigate = (line: number) => {
     close()
@@ -143,7 +191,18 @@ export function CompareModal({
         {value.path}
       </div>
       <div className="lyc-patch-wrap">
-        <DiffView patch={value.patch} navigate={value.locatable ? navigate : undefined} />
+        <DiffView
+          patch={value.patch}
+          navigate={value.locatable ? navigate : undefined}
+          attach={
+            stage && value.origin
+              ? (text) => {
+                  stage({ kind: 'diff', path: value.path, origin: value.origin!, text })
+                  close()
+                }
+              : undefined
+          }
+        />
       </div>
     </Modal>
   )

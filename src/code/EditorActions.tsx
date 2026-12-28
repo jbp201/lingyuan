@@ -5,6 +5,7 @@ import {
   Bug,
   ChevronRight,
   FileSearch,
+  Files,
   LayoutTemplate,
   Paperclip,
   Search,
@@ -19,11 +20,13 @@ type Props = {
   ask?: (target: Target) => void
   find: () => void
   requirements: () => void
+  manageContext?: () => void
 }
-export function EditorActions({ workspace, ask, find, requirements }: Props) {
+export function EditorActions({ workspace, ask, find, requirements, manageContext }: Props) {
   const range = workspace.codeSelection
   const selected = !!range?.text.trim()
   const tab = workspace.active
+  const staged = workspace.getState().contextParts.length
   return (
     <div className="lyc-commands">
       <button
@@ -41,6 +44,17 @@ export function EditorActions({ workspace, ask, find, requirements }: Props) {
           </small>
         )}
       </button>
+      {manageContext && (
+        <button
+          className="lyc-ctx-trigger"
+          aria-label="管理项目上下文"
+          title="选择多个文件或代码片段 · Ctrl+Alt+J"
+          onClick={manageContext}
+        >
+          <Files size={14} />
+          上下文{staged > 0 && <b>{staged}</b>}
+        </button>
+      )}
       {ask && (
         <>
           <button

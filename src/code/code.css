@@ -1089,6 +1089,10 @@
 .lyc-root .lyc-issue > button[data-category='dependency'] {
   color: var(--warning);
 }
+.lyc-issue-actions {
+  display: flex;
+  gap: 3px;
+}
 .lyc-issue > button:first-child svg {
   margin-top: 2px;
 }
@@ -1274,6 +1278,20 @@
   color: var(--accent);
   margin-block: 6px;
 }
+.lyc-diff-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 5px 12px;
+}
+.lyc-root .lyc-diff-context button {
+  color: var(--accent);
+  min-height: 34px;
+  margin-left: auto;
+}
 .lyc-scrim {
   display: none;
 }
@@ -1414,6 +1432,17 @@
   }
 }
 @container ly-editor (max-width:480px) {
+  .lyc-root .lyc-issue {
+    flex-direction: column;
+    gap: 0;
+  }
+  .lyc-issue-actions {
+    align-self: flex-end;
+    gap: 8px;
+  }
+  .lyc-root .lyc-issue .lyc-fix {
+    min-height: 36px;
+  }
   .lyc-root .lyc-commands {
     gap: 1px;
     padding-inline: 5px;

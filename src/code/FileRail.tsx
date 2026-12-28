@@ -26,6 +26,7 @@ import { languageName } from './syntax'
 import { GitChanges } from './GitChanges'
 import { CompareModal, type Comparison } from './DiffView'
 import { fileDiff } from './patch'
+import type { ChangePart } from './context-parts'
 
 export type Section = 'files' | 'search' | 'history'
 type Open = (path: string, line?: number, column?: number, length?: number) => void
@@ -39,6 +40,7 @@ interface Props {
   create: () => void
   review: (item: Review) => void
   openTask?: (runId: string) => void
+  stageChange?: (part: ChangePart) => void
   quick: () => void
 }
 
@@ -425,7 +427,7 @@ function ProjectSearch({ workspace, open, review, state, section }: Props) {
   )
 }
 
-function Changes({ state, open, workspace, openTask }: Props) {
+function Changes({ state, open, workspace, openTask, stageChange }: Props) {
   const [pending, ask] = useState<Checkpoint>()
   const [shown, compare] = useState<Comparison>()
   const drafts = state.tabs.filter(dirty)
@@ -462,6 +464,7 @@ function Changes({ state, open, workspace, openTask }: Props) {
               onClick={() =>
                 compare({
                   title: '未保存的编辑',
+                  origin: 'editor',
                   path: tab.path,
                   hint: '相对打开时版本的变更。点击行号定位到草稿。',
                   patch: fileDiff({
@@ -531,7 +534,9 @@ function Changes({ state, open, workspace, openTask }: Props) {
           </div>
         </article>
       ))}
-      {shown && <CompareModal value={shown} open={open} close={() => compare(undefined)} />}
+      {shown && (
+        <CompareModal value={shown} open={open} close={() => compare(undefined)} stage={stageChange} />
+      )}
       {pending && (
         <Confirm
           title="撤销本次变更"

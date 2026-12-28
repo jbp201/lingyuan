@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import type { EditorSnapshot } from './Editor'
+import type { EditorSnapshot, SelectionReader } from './Editor'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -36,6 +36,8 @@ import { supported, type Scope } from './compiler/protocol'
 import { AssistantDock, useAssistantDock, type RenderAssistant } from './AssistantDock'
 import { EditorActions, QuickOpen, Requirements } from './EditorActions'
 import { contextFor, type AskContext, type Target } from './context'
+import { ContextPicker } from './ContextPicker'
+import type { ChangePart, IssuePart } from './context-parts'
 import './code.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
@@ -71,6 +73,12 @@ function ProjectView({
   const [showing, viewPage] = useState(false)
   const [quick, jump] = useState<string>()
   const [needs, describe] = useState(false)
+  const selectionReader = useRef<SelectionReader | null>(null)
+  const [context, showContext] = useState<{ picked: boolean; selection?: ReturnType<SelectionReader> }>()
+  const manageContext = useCallback(
+    () => showContext({ picked: false, selection: selectionReader.current?.() }),
+    [],
+  )
   const [terminal, display] = useState(false)
   const [analysis, inspect] = useState<SyntaxResult>()
   const [checking, progress] = useState<Scope>()
@@ -180,8 +188,13 @@ function ProjectView({
         return
       }
       if (!event.ctrlKey && !event.metaKey) return
-      if (event.target instanceof Element && event.target.closest('.lyc-assistant')) return
       const key = event.key.toLowerCase()
+      if (key === 'j' && event.altKey && canAsk) {
+        event.preventDefault()
+        manageContext()
+        return
+      }
+      if (event.target instanceof Element && event.target.closest('.lyc-assistant')) return
       if (key === 'k' && event.altKey && canAsk && active) send({ intent: 'attach' })
       else if (event.altKey) return
       else if (key === 'p' && !event.shiftKey) jump('')
@@ -226,16 +239,24 @@ function ProjectView({
       if (narrow()) drawer(false)
     })
   }
+  function stageContext(part: ChangePart | IssuePart) {
+    workspace.setContextParts(project.lease, [...workspace.getState().contextParts, part])
+    drawer(false)
+    showContext({ picked: true, selection: selectionReader.current?.() })
+  }
+  async function deliver(message: ReturnType<typeof contextFor>) {
+    workspace.assertCurrent(project.lease)
+    if (renderAssistant && !dock.visible) flushSync(() => toggleAssistant(true))
+    if (onAskContext) await onAskContext(message.prompt, message.mode, message.selection)
+    else ask?.(message.prompt)
+  }
   function send(target: Target) {
     perform(async () => {
       const path = target.issue?.path
       if (path && workspace.active?.path !== path)
         await workspace.openFile(path, target.issue?.line, target.issue?.column)
       workspace.assertCurrent(project.lease)
-      const message = contextFor(workspace, target)
-      if (renderAssistant && !dock.visible) flushSync(() => toggleAssistant(true))
-      if (onAskContext) onAskContext(message.prompt, message.mode, message.selection)
-      else ask?.(message.prompt)
+      await deliver(contextFor(workspace, target))
     })
   }
   function check(scope: Scope = 'file') {
@@ -395,6 +416,7 @@ function ProjectView({
             openTask={openTask}
             open={open}
             quick={() => jump('')}
+            stageChange={canAsk ? stageContext : undefined}
           />
           <div className="lyc-work" ref={center}>
             <div className="lyc-panels">
@@ -430,6 +452,7 @@ function ProjectView({
                   <EditorActions
                     workspace={workspace}
                     ask={canAsk ? send : undefined}
+                    manageContext={canAsk ? manageContext : undefined}
                     find={() => jump('')}
                     requirements={() => describe(true)}
                   />
@@ -448,6 +471,7 @@ function ProjectView({
                       tab={active}
                       target={state.target}
                       cache={cache.current}
+                      selectionReader={selectionReader}
                     />
                   </Suspense>
                 ) : (
@@ -458,6 +482,11 @@ function ProjectView({
                       <button className="lyc-button" onClick={() => side('files')}>
                         浏览文件
                       </button>
+                      {canAsk && (
+                        <button className="lyc-button" aria-label="管理项目上下文" onClick={manageContext}>
+                          上下文{state.contextParts.length > 0 && <b>{state.contextParts.length}</b>}
+                        </button>
+                      )}
                       <button className="lyc-button lyc-primary" onClick={() => create(true)}>
                         新建文件
                       </button>
@@ -495,6 +524,7 @@ function ProjectView({
                 openTask={openTask}
                 approve={approve}
                 locate={open}
+                stageIssue={canAsk ? (part) => perform(() => stageContext(part)) : undefined}
                 fix={canAsk ? (issue) => send({ intent: 'fix', issue }) : undefined}
               />
             )}
@@ -576,8 +606,36 @@ function ProjectView({
             </div>
           </div>
         </div>
-        {renderAssistant && <AssistantDock render={renderAssistant} {...dock} />}
+        {renderAssistant && (
+          <AssistantDock
+            render={renderAssistant}
+            onManageContext={canAsk ? manageContext : undefined}
+            contextCount={state.contextParts.length}
+            {...dock}
+          />
+        )}
       </div>
+      {context && (
+        <ContextPicker
+          workspace={workspace}
+          state={state}
+          showPicked={context.picked}
+          selection={context.selection}
+          close={() => showContext(undefined)}
+          resume={() => {
+            showContext(undefined)
+            if (dock.visible && dock.narrow) dock.close()
+            drawer(false)
+            if ((center.current?.clientWidth ?? 0) < 680) viewPage(false)
+          }}
+          locate={(path, line, column) => {
+            showContext(undefined)
+            if (dock.visible && dock.narrow) dock.close()
+            open(path, line, column)
+          }}
+          deliver={deliver}
+        />
+      )}
       {quick !== undefined && (
         <QuickOpen initial={quick} state={state} open={open} close={() => jump(undefined)} />
       )}

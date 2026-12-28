@@ -21,6 +21,7 @@ import type {
   WriteResult,
 } from './contracts'
 import { relativeName } from './files'
+import { validateContext, type ContextPart } from './context-parts'
 import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
 import { projectTools } from './tools'
@@ -54,6 +55,8 @@ export type LocalCommand =
     }
 export interface CodeState {
   project: WorkspaceProject | null
+  /** Selections stay in memory for this lease and are never included in editor layout or tool context. */
+  contextParts: ContextPart[]
   files: ProjectFile[]
   truncated: boolean
   tabs: BufferTab[]
@@ -69,6 +72,7 @@ export interface CodeState {
 
 const empty = (): CodeState => ({
   project: null,
+  contextParts: [],
   files: [],
   truncated: false,
   tabs: [],
@@ -342,6 +346,11 @@ export class CodeWorkspace {
   }
   read(path: string, lease = this.#lease()) {
     return this.#call({ type: 'read', lease, path: relativeName(path) })
+  }
+  setContextParts(lease: string, parts: ContextPart[]) {
+    this.assertCurrent(lease)
+    validateContext(parts)
+    this.#set({ contextParts: parts })
   }
   async inspectionSources(
     active: SourceFile,

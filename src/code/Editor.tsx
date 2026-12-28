@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { EditorState, Compartment, Transaction } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
@@ -27,13 +27,16 @@ import {
 } from 'lucide-react'
 import type { CodeWorkspace, BufferTab } from './workspace'
 import { syntaxFor } from './syntax'
+import { MAX_CONTEXT_CHARS, MAX_CONTEXT_PARTS, type CodePart } from './context-parts'
 
 export type EditorSnapshot = { state: EditorState; position: ReturnType<EditorView['scrollSnapshot']> }
+export type SelectionReader = () => { parts: CodePart[]; issue?: string }
 type EditorProps = {
   workspace: CodeWorkspace
   tab: BufferTab
   target?: { path: string; line: number; column: number; length?: number }
   cache: Map<string, EditorSnapshot>
+  selectionReader: RefObject<SelectionReader | null>
 }
 const theme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'var(--surface)', color: 'var(--text)', fontSize: '13px' },
@@ -68,17 +71,46 @@ const languages = new Compartment()
 const colors = new Compartment()
 const darkTheme = () => (document.documentElement.dataset.theme === 'dark' ? oneDark : [])
 
-function selection(workspace: CodeWorkspace, path: string, state: EditorState, changed = false) {
-  const { from, to } = state.selection.main
+function coordinates(state: EditorState, { from, to } = state.selection.main) {
   const start = state.doc.lineAt(from)
   const end = state.doc.lineAt(to)
-  const source = changed ? state.doc.toString() : (workspace.active?.text ?? state.doc.toString())
-  workspace.update(path, source, state.sliceDoc(from, to), {
+  return {
     fromLine: start.number,
     fromColumn: from - start.from + 1,
     toLine: end.number,
     toColumn: to - end.from + 1,
-  })
+  }
+}
+function selection(workspace: CodeWorkspace, path: string, state: EditorState, changed = false) {
+  const { from, to } = state.selection.main
+  const source = changed ? state.doc.toString() : (workspace.active?.text ?? state.doc.toString())
+  workspace.update(path, source, state.sliceDoc(from, to), coordinates(state))
+}
+
+// Capture secondary selections on demand. Normal cursor updates keep the existing single-range cost.
+function selectedParts(state: EditorState, path: string, dirty: boolean): ReturnType<SelectionReader> {
+  const ranges = state.selection.ranges.filter((range) => !range.empty)
+  if (ranges.length > MAX_CONTEXT_PARTS)
+    return {
+      parts: [],
+      issue: '编辑器中有 ' + ranges.length + ' 个选区，请缩减至 ' + MAX_CONTEXT_PARTS + ' 个以内。',
+    }
+  if (ranges.reduce((n, r) => n + r.to - r.from, 0) > MAX_CONTEXT_CHARS)
+    return { parts: [], issue: '选区合计超过 24,000 个字符，请缩小范围。' }
+  const parts: CodePart[] = []
+  for (const range of ranges) {
+    const text = state.sliceDoc(range.from, range.to)
+    if (text.trim())
+      parts.push({
+        ...coordinates(state, range),
+        path,
+        text,
+        dirty,
+        kind: 'code',
+        whole: range.from === 0 && range.to === state.doc.length,
+      })
+  }
+  return { parts }
 }
 
 const actions = [
@@ -104,7 +136,7 @@ function insert(view: EditorView, pair: string) {
     })
 }
 
-export function Editor({ workspace, tab, target, cache }: EditorProps) {
+export function Editor({ workspace, tab, target, cache, selectionReader }: EditorProps) {
   const mount = useRef<HTMLDivElement>(null)
   const instance = useRef<EditorView | null>(null)
   const path = tab.path
@@ -148,6 +180,7 @@ export function Editor({ workspace, tab, target, cache }: EditorProps) {
         })
     const view = new EditorView({ parent: mount.current, state, scrollTo: cached?.position })
     instance.current = view
+    selectionReader.current = () => selectedParts(view.state, path, workspace.isDirty(path))
     const switchTheme = () => view.dispatch({ effects: colors.reconfigure(darkTheme()) })
     if (cached) switchTheme()
     selection(workspace, path, view.state)
@@ -168,9 +201,10 @@ export function Editor({ workspace, tab, target, cache }: EditorProps) {
         cache.set(path, { state: view.state, position: view.scrollSnapshot() })
       else cache.delete(path)
       instance.current = null
+      selectionReader.current = null
       view.destroy()
     }
-  }, [path, workspace, cache])
+  }, [path, workspace, cache, selectionReader])
   useEffect(() => {
     const view = instance.current
     if (!view || view.state.doc.toString() === tab.text) return

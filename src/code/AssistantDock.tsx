@@ -9,7 +9,11 @@ import {
   type RefObject,
 } from 'react'
 
-export type RenderAssistant = (close: () => void) => ReactNode
+export type RenderAssistant = (
+  close: () => void,
+  onManageContext?: () => void,
+  contextCount?: number,
+) => ReactNode
 const desktopKey = 'ly.code.assistant.desktop'
 const mobileKey = 'ly.code.assistant.mobile'
 const widthKey = 'ly.code.assistant.width'
@@ -66,9 +70,11 @@ export function useAssistantDock(
 type Props = Pick<
   ReturnType<typeof useAssistantDock>,
   'visible' | 'narrow' | 'width' | 'maximum' | 'change' | 'close'
-> & { render: RenderAssistant }
+> & { render: RenderAssistant; onManageContext?: () => void; contextCount?: number }
 export const AssistantDock = memo(function AssistantDock({
   render,
+  onManageContext,
+  contextCount,
   close,
   visible,
   narrow,
@@ -134,7 +140,7 @@ export const AssistantDock = memo(function AssistantDock({
         data-mobile={narrow}
         style={{ width: narrow ? '100%' : width }}
       >
-        {render(close)}
+        {render(close, onManageContext, contextCount)}
       </aside>
     </>
   )

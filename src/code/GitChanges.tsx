@@ -62,6 +62,7 @@ export const GitChanges = memo(function GitChanges({ inventory, blocked, workspa
         layer === 'untracked' ? '新文件' : layer === 'staged' ? 'HEAD 与暂存区' : '暂存区与工作区'
       compare({
         path: file.path,
+        origin: layer,
         title: captions[layer] + ' · ' + statusNames[code(file, layer)],
         patch: view.patch,
         hint:

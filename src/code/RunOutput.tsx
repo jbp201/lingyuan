@@ -4,6 +4,7 @@ import {
   CheckCheck,
   CircleStop,
   FileCode,
+  Files,
   Play,
   TerminalSquare,
   WandSparkles,
@@ -13,6 +14,7 @@ import { IconButton, Modal } from '../ui/primitives'
 import type { CodeWorkspace, CodeState, LocalCommand } from './workspace'
 import type { Issue } from './syntax'
 import type { WorkspaceCommand } from './contracts'
+import type { IssuePart } from './context-parts'
 import { supported, type Scope } from './compiler/protocol'
 
 export interface SyntaxResult {
@@ -36,6 +38,7 @@ type Props = {
   stopInspection: () => void
   locate: (file: string, line: number, column: number) => void
   fix?: (issue: Issue) => void
+  stageIssue?: (part: IssuePart) => void
 }
 function NativeTools({ workspace, approve, state }: Props) {
   const [which, pick] = useState('status')
@@ -216,20 +219,51 @@ export function RunOutput(props: Props) {
                     >
                       <FileCode size={15} />
                       <span>
-                        {issue.path ?? analysis.path} · {issue.line}:{issue.column}　
+                        {issue.path ?? analysis.path} · {issue.line}:{issue.column} ·{' '}
                         {issue.code ? 'TS' + issue.code + ' · ' : ''}
                         {issue.message}
                       </span>
                     </button>
-                    {props.fix && (
-                      <button
-                        title="把检查结果和位置带入助手，先核对再修复"
-                        className="lyc-fix"
-                        onClick={() => props.fix?.({ ...issue, path: issue.path ?? analysis.path })}
-                      >
-                        <WandSparkles size={14} />
-                        修复
-                      </button>
+                    {(props.stageIssue || props.fix) && (
+                      <div className="lyc-issue-actions">
+                        {props.stageIssue && (
+                          <button
+                            className="lyc-fix"
+                            title="只加入这条诊断和位置，可再选择附近代码"
+                            aria-label={
+                              '将诊断加入上下文 · ' +
+                              (issue.path ?? analysis.path) +
+                              ' ' +
+                              issue.line +
+                              ':' +
+                              issue.column
+                            }
+                            onClick={() =>
+                              props.stageIssue?.({
+                                kind: 'issue',
+                                path: issue.path ?? analysis.path,
+                                line: issue.line,
+                                column: issue.column,
+                                code: issue.code,
+                                text: issue.message,
+                              })
+                            }
+                          >
+                            <Files size={14} />
+                            上下文
+                          </button>
+                        )}
+                        {props.fix && (
+                          <button
+                            title="把检查结果和位置带入助手，先核对再修复"
+                            className="lyc-fix"
+                            onClick={() => props.fix?.({ ...issue, path: issue.path ?? analysis.path })}
+                          >
+                            <WandSparkles size={14} />
+                            修复
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))
