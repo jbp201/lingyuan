@@ -1,0 +1,120 @@
+.lyx-home { height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--x-base) }
+.lyx-library { max-width: 1120px; margin: 0 auto; padding: clamp(22px,4.2vw,56px) clamp(16px,3vw,45px) 70px; animation: lyx-appear .21s ease-out }
+.lyx-home-title { display: flex; align-items: center; justify-content: space-between; gap: 16px }
+.lyx-home-title h1 { font-size: clamp(24px,3vw,32px); line-height: 1.25; letter-spacing: -.04em; font-weight: 680 }
+.lyx-home-title p { margin-top: 7px; color: var(--x-muted); font-size: 13px }
+.lyx-home-title .lyx-btn { min-height: 39px; padding-inline: 16px }
+.lyx-kind-document { --file: #346bc3; --file-bg: #e7efff }
+.lyx-kind-sheet { --file: #18795e; --file-bg: #ddf3e9 }
+.lyx-kind-slides { --file: #bc5c32; --file-bg: #ffeadd }
+.lyx-kind-research { --file: #6953c5; --file-bg: #ede8ff }
+.lyx-kind-pdf { --file: #bd414c; --file-bg: #fbe6e9 }
+.lyx-create { margin: 27px 0 32px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px,1.1vw,14px) }
+.lyx-create button {
+  display: flex; align-items: center; padding: 13px 12px; gap: 10px; text-align: left;
+  border: 1px solid var(--x-line); border-radius: 15px; background: var(--x-base); transition: transform .17s, background .17s;
+}
+.lyx-create button:hover { transform: translateY(-2px); background: var(--x-panel) }
+.lyx-create button > span, .lyx-file > span {
+  display: grid; flex: none; place-items: center; width: 36px; height: 39px; border-radius: 10px;
+  color: var(--file); background: var(--file-bg)
+}
+.lyx-create button > svg { margin-left: auto; color: var(--x-muted); opacity: .7 }
+.lyx-create strong { font-size: 13px; font-weight: 600; white-space: nowrap }
+.lyx-library h2 { font-size: 17px; font-weight: 625; line-height: 1.35; letter-spacing: -.015em }
+.lyx-shelf-heading { margin-bottom: 8px }
+.lyx-shelf-heading .lyx-inline { gap: 0 }
+.lyx-shelf { display: grid; grid-auto-columns: minmax(144px,1fr); grid-auto-flow: column; gap: 14px; margin-inline: -3px; padding: 3px 3px 9px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin }
+.lyx-template { text-align: left; scroll-snap-align: start; align-self: start }
+.lyx-template > :is(strong,small) { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; padding-inline: 2px }
+.lyx-template strong { margin: 9px 0 2px; font-size: 14px; font-weight: 570 }
+.lyx-template small { font-size: 11.5px }
+.lyx-cover { height: clamp(103px,11.3vw,133px); border-radius: 13px; background: var(--file-bg); position: relative; overflow: hidden; display: grid; justify-items: center; align-items: end }
+.lyx-cover-meeting { background: #e8eaf0; --file: #51627d }
+.lyx-cover-notice { background: #e3f3f5; --file: #208292 }
+.lyx-cover-defense { background: #f7eae2 }
+.lyx-mini-page {
+  display: flex; flex-direction: column; position: absolute; top: 15%; align-items: flex-start;
+  background: white; color: var(--file); border-radius: 3px; height: 105%; aspect-ratio: .76;
+  padding: 12px; box-shadow: 0 4px 19px #252b4a16; transform-origin: bottom;
+  transition: transform .22s cubic-bezier(.17,.7,.25,1)
+}
+.lyx-template:hover .lyx-mini-page { transform: translateY(-6px) rotate(-2deg) }
+.lyx-mini-page b { font-family: 'Songti SC', 'SimSun', serif; font-size: 10px; margin-bottom: 4px }
+.lyx-mini-page > i, .lyx-checks i { height: 3px; width: 100%; background: #dfe3ec; margin-block: 2px; border-radius: 1px }
+.lyx-mini-page > i:nth-child(even) { width: 75% }
+.lyx-mini-page > em { background: var(--file); height: 4px; width: 42%; margin: 6px 0 3px }
+.lyx-checks { margin-top: 8px; width: 100% }
+.lyx-checks > div { display: flex; gap: 5px; margin: 4px 0; align-items: center }
+.lyx-mini-bars { display: flex; gap: 3px; height: 36%; width: 100%; align-items: flex-end; margin: 3px 0 6px }
+.lyx-mini-bars i { background: var(--file); flex: 1; border-radius: 2px 2px 0 0 }
+.lyx-mini-bars i:nth-child(even) { opacity: .55 }
+.lyx-label-tag { padding: 2px 5px; margin: 3px 0 8px; font: 10px var(--x-mono); background: var(--file-bg); border-radius: 4px }
+.lyx-cover-defense .lyx-mini-page { height: auto; width: 85%; aspect-ratio: 16/9; top: 24%; justify-content: center; overflow: hidden; background: #fffefb }
+.lyx-cover-defense .lyx-mini-page i { width: 36%; background: var(--file) }
+.lyx-cover-defense .lyx-mini-page em { position: absolute; right: -8%; top: 5%; width: 46%; height: auto; aspect-ratio: 1; border: 11px solid #d47649; border-radius: 100%; background: none }
+.lyx-cover-review .lyx-mini-page { color: var(--file); gap: 1px }
+.lyx-cover-review b { margin-top: 6px }
+.lyx-recent-head { margin-top: 25px; margin-bottom: 11px }
+.lyx-search { display: flex; align-items: center; gap: 7px; color: var(--x-muted); border: 1px solid var(--x-line); border-radius: 10px; background: var(--x-base); padding-inline: 10px 3px; min-width: 0; max-width: 100% }
+.lyx-search input { min-width: 0; width: 100%; padding: 7px 0; background: none; border: 0; font-size: 13px; color: var(--x-ink) }
+.lyx-search input::-webkit-search-cancel-button { display: none }
+.lyx-search input:focus-visible { outline: 0 }
+.lyx-search:focus-within { border-color: var(--x-accent) }
+.lyx-filter { display: flex; gap: 22px; border-bottom: 1px solid var(--x-line); overflow: auto; scrollbar-width: none }
+.lyx-filter button { flex: none; color: var(--x-muted); border-bottom: 2px solid transparent; padding: 6px 1px 10px; font-size: 13px }
+.lyx-filter button[aria-pressed=true] { color: var(--x-accent); font-weight: 620; border-bottom-color: currentColor }
+.lyx-files { list-style: none; padding: 0 }
+.lyx-files li { display: flex; align-items: center; gap: 3px; padding: 5px 3px; border-bottom: 1px solid var(--x-line) }
+.lyx-files .lyx-btn { color: var(--x-muted) }
+.lyx-files .lyx-btn:last-child:hover { color: var(--x-error) }
+.lyx-files .lyx-file { min-width: 0; flex: 1; display: flex; align-items: center; gap: 13px; text-align: left; padding-block: 8px; padding-right: 15px }
+.lyx-file:hover strong { color: var(--x-accent) }
+.lyx-file div { display: grid; min-width: 0; gap: 2px; flex: 1 }
+.lyx-file strong, .lyx-file small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lyx-file strong { font-weight: 580 }
+.lyx-file time { font-size: 12px; color: var(--x-muted); white-space: nowrap; font-variant-numeric: tabular-nums }
+.lyx-library-foot { font-size: 12px; color: var(--x-muted); margin-top: 22px; line-height: 1.8 }
+html[data-theme='dark'] .lyx-studio .lyx-cover { filter: brightness(.8) saturate(.75) }
+@container lyx (max-width: 910px) {
+  .lyx-create button { justify-content: center }
+  .lyx-create button > svg { display: none }
+}
+@container lyx (max-width: 720px) {
+  .lyx-create { gap: 4px; margin-block: 24px }
+  .lyx-create button { flex-direction: column; gap: 7px; border: none; padding: 2px 0 }
+  .lyx-create button > span { width: 43px; height: 45px; border-radius: 14px }
+  .lyx-create button strong { font-size: 12px; font-weight: 520 }
+  .lyx-shelf { grid-auto-columns: 141px; gap: 11px; scrollbar-width: none }
+  .lyx-home-title .lyx-btn { min-height: 36px; padding-inline: 10px; font-size: 12px }
+  .lyx-home-title h1 { font-size: 23px }
+  .lyx-home-title p { font-size: 12px }
+  .lyx-recent-head .lyx-search { width: 49% }
+  .lyx-filter { gap: 18px }
+  .lyx-files li { gap: 0; padding-inline: 0 }
+  .lyx-file { display: grid !important; grid-template-columns: auto 1fr; column-gap: 10px !important; row-gap: 1px !important; padding-right: 3px !important }
+  .lyx-file > span { grid-row: 1/3 }
+  .lyx-file time { font-size: 11px }
+}
+@container lyx (max-width: 360px) {
+  .lyx-create button strong { font-size: 11px }
+  .lyx-home-title p { display: none }
+}
+
+.lyx-library-picker { display:grid; grid-template-columns: minmax(172px, 33%) minmax(0,1fr); gap:15px; min-height:0 }
+.lyx-template-list { overflow:auto; max-height:47vh;display:flex;flex-direction:column;gap:4px;padding:2px }
+.lyx-template-list button { display:flex;align-items:center;gap:9px;padding:9px 10px;text-align:left;font-size:13px;border-radius:8px;flex:none }
+.lyx-template-list button:hover {background:var(--x-hover)}
+.lyx-template-list button[aria-pressed=true] { background:var(--x-tint);color:var(--x-accent);font-weight:600 }
+.lyx-template-info { padding:19px; background:var(--x-panel);border-radius:14px;overflow:auto;max-height:47vh }
+.lyx-template-info > p {margin:6px 0 16px}
+.lyx-mini-sheet { background:var(--x-base);padding:20px;border:1px solid var(--x-line);border-radius:7px;font-size:13px;line-height:1.6 }
+.lyx-mini-sheet > * { display:block;margin-bottom:10px }
+.lyx-mini-sheet .lyx-wrap span { display:inline-block;margin:3px;background:var(--x-panel);padding:4px 8px;border-radius:6px }
+.lyx-lectern small { white-space:normal }
+@media(max-width:600px) {
+  .lyx-library-picker {grid-template-columns:minmax(0,1fr)}
+  .lyx-template-list {flex-direction:row;overflow:auto}
+  .lyx-template-list button {white-space:nowrap}
+  .lyx-template-info {max-height:none}
+}

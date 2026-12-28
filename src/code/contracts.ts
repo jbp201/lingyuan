@@ -85,7 +85,7 @@ export interface CommandResult {
 }
 type Bound={lease:string}
 interface Calls {
-  choose:[{},WorkspaceProject|null]
+  choose:[{scope?:string},WorkspaceProject|null]
   close:[Bound,void]
   tree:[Bound,ProjectTree]
   read:[Bound & {path:string}, FileSnapshot]

@@ -213,6 +213,8 @@ export interface ToolPreview {
   summary: string
   detail?: string
   prepared?: unknown
+  /** Release an unused preview ticket after a denial, cancellation or completion. */
+  dispose?: () => void | Promise<void>
 }
 export interface ToolResult {
   text: string

@@ -1,0 +1,137 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { access, realpath, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import type { CommandPlan, CommandResult, WorkspaceCommand, WorkspaceOutput } from '../../src/code/contracts'
+import { relativeName } from '../../src/code/files'
+import { inside, readDisk, verifyRoot, type Root } from './disk'
+
+const windows=process.platform==='win32'
+const maxOutput=128_000
+const timeoutMs=120_000
+type Prepared = {plan:CommandPlan; binary:string; args:string[]; observed?:{path:string;version:string}}
+
+async function executable(name:string,root:Root):Promise<string> {
+  for(const folder of (process.env.PATH??'').split(delimiter)) {
+    if(!isAbsolute(folder)) continue
+    const location=join(folder,windows?name+'.exe':name)
+    try {
+      const full=await realpath(location)
+      if(inside(root,full)||!(await stat(full)).isFile()) continue
+      await access(full,constants.X_OK)
+      return full
+    } catch { /* Continue through PATH entries. */ }
+  }
+  throw new Error('本机未找到 '+name+'，可使用工作台内置的 JS 沙盒和语法检查。')
+}
+
+function childEnvironment(root:Root):NodeJS.ProcessEnv {
+  const env:NodeJS.ProcessEnv={}
+  const keep=/^(?:home|userprofile|path|pathext|systemroot|windir|comspec|temp|tmp|tmpdir|lang|lc_all|appdata|localappdata|programfiles|programfiles\(x86\)|number_of_processors)$/i
+  for(const [name,value] of Object.entries(process.env)) if(keep.test(name)&&value) env[name]=value
+  return {...env,NO_COLOR:'1',CI:'true',GIT_TERMINAL_PROMPT:'0',GIT_OPTIONAL_LOCKS:'0',GIT_CEILING_DIRECTORIES:dirname(root.base),
+    GIT_PAGER:'cat',npm_config_audit:'false',npm_config_fund:'false',npm_config_update_notifier:'false'}
+}
+
+function quoted(args:string[]) {
+  return args.map(arg=>/^[a-z0-9_./:@-]+$/i.test(arg)?arg:JSON.stringify(arg)).join(' ')
+}
+
+export async function planCommand(root:Root,input:WorkspaceCommand,runId?:string):Promise<Prepared> {
+  const {program,args}=input
+  if(!Array.isArray(args)||args.some(arg=>typeof arg!=='string'||/[\p{Cc}]/u.test(arg))) throw new Error('命令参数格式无效。')
+  const plan:CommandPlan={id:randomUUID(),lease:root.project.lease,command:structuredClone(input),runId,preview:''}
+  let prepared:Prepared
+  let detail=''
+  if(program==='git') {
+    const binary=await executable('git',root)
+    const [action,path]=args
+    let command:string[]
+    if(action==='status' && args.length===1) command=['status','--short','--branch']
+    else if(action==='diff' && args.length===1) command=['diff','--no-ext-diff','--no-textconv','--stat']
+    else if(action==='diff' && args.length===2 && path) command=['diff','--no-ext-diff','--no-textconv','--',relativeName(path)]
+    else if(action==='log' && args.length===1) command=['log','-10','--oneline','--no-decorate']
+    else throw new Error('仅支持 git status、git diff [文件] 和 git log。')
+    prepared={plan,binary,args:['--no-pager','--literal-pathspecs','-c','core.fsmonitor=false',...command]}
+  } else if(program==='node') {
+    const check=args.length===2&&args[0]==='--check'
+    if(!check && args.length!==1) throw new Error('请选择要运行或检查的单个 JavaScript 文件。')
+    const path=relativeName(args.at(-1)??'')
+    if(!/\.(?:js|mjs|cjs)$/i.test(path)) throw new Error('仅支持项目中的 JavaScript 文件。')
+    const file=await readDisk(root,path)
+    if(!file) throw new Error('脚本不存在。')
+    prepared={plan,binary:await executable('node',root),args:[...(check?['--check']:[]),'--','./'+path],observed:{path,version:file.document.version}}
+    if(!check) detail=file.document.text.slice(0,2400)
+  } else if(program==='npm') {
+    if(args.length!==2||args[0]!=='run'||!/^[\w][\w:.-]{0,96}$/.test(args[1])) throw new Error('仅可运行 package.json 内已声明的脚本。')
+    const file=await readDisk(root,'package.json')
+    if(!file) throw new Error('此项目中没有 package.json。')
+    const scripts=JSON.parse(file.document.text).scripts
+    if(typeof scripts?.[args[1]]!=='string') throw new Error('未定义脚本 '+args[1])
+    detail=['pre'+args[1],args[1],'post'+args[1]].filter(key=>typeof scripts[key]==='string').map(key=>key+' → '+scripts[key]).join('\n')
+    const binary=await executable(windows?'node':'npm',root)
+    const command=[...args]
+    if(windows) {
+      const cli=join(dirname(binary),'node_modules','npm','bin','npm-cli.js')
+      try {await access(cli)} catch {throw new Error('此 Node.js 安装中没有 npm 命令。')}
+      command.unshift(cli)
+    }
+    prepared={plan,binary,args:command,observed:{path:file.document.path,version:file.document.version}}
+  }else throw new Error('此命令不在项目工具支持的范围内。')
+  plan.preview=[root.base,quoted([prepared.binary,...prepared.args]),detail,
+    '在本机以当前用户权限运行。脚本可能访问文件及网络，其操作无法通过编辑器撤销。'].filter(Boolean).join('\n\n')
+  return prepared
+}
+
+function terminate(child:ChildProcess) {
+  if(!child.pid || child.exitCode!==null) return
+  if(windows && process.env.SystemRoot) {
+    const taskkill=spawn(join(process.env.SystemRoot,'System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{shell:false,windowsHide:true,stdio:'ignore'})
+    taskkill.on('error',()=>child.kill())
+    taskkill.on('exit',code=>{if(code!==0) child.kill()})
+    return
+  }
+  try {process.kill(-child.pid,'SIGKILL')} catch {child.kill()}
+}
+
+export async function executeCommand(
+  root:Root, prepared:Prepared, requestId:string, signal:AbortSignal,
+  emit:(event:WorkspaceOutput)=>void,
+):Promise<CommandResult> {
+  await verifyRoot(root)
+  const {observed,binary,args,plan}=prepared
+  if(observed && (await readDisk(root,observed.path))?.document.version!==observed.version) throw new Error('命令对应的脚本已改变，请重新审阅。')
+  signal.throwIfAborted()
+  const started=Date.now()
+  return new Promise((resolve,reject)=>{
+    const process=spawn(binary,args,{cwd:root.base,env:childEnvironment(root),shell:false,windowsHide:true,detached:!windows,stdio:['ignore','pipe','pipe']})
+    let output=''
+    let truncated=false
+    let timedOut=false
+    const stop=()=>terminate(process)
+    signal.addEventListener('abort',stop,{once:true})
+    const timer=setTimeout(()=>{timedOut=true;stop()},timeoutMs)
+    for(const channel of ['stdout','stderr'] as const) {
+      process[channel].setEncoding('utf8')
+      process[channel].on('data',(chunk:string)=>{
+        const value=chunk.replace(/\b(?:sk-|nap_)[\w-]{8,}/g,'[已隐藏]')
+        const text=value.slice(0,maxOutput-output.length)
+        if(text.length!==value.length) truncated=true
+        if(!text) return
+        output+=text
+        emit({requestId,runId:plan.runId,lease:plan.lease,channel,text})
+      })
+    }
+    function cleanup() {
+      clearTimeout(timer)
+      signal.removeEventListener('abort',stop)
+    }
+    process.once('error',error=>{cleanup();reject(error)})
+    process.once('close',exitCode=>{
+      cleanup()
+      resolve({requestId,exitCode,output,truncated,durationMs:Date.now()-started,
+        status:signal.aborted?'cancelled':timedOut?'timeout':exitCode===0?'finished':'failed'})
+    })
+  })
+}

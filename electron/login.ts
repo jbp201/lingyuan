@@ -17,8 +17,8 @@ export function openLogin(parent:BrowserWindow,hidden=false){
     })
     const safeAgent=jar.getUserAgent().replace(/ Electron\/\S+/g,'').replace(/ Lingyuan\S*\/\S+/gi,'')
     win.webContents.setUserAgent(safeAgent)
-    win.webContents.on('will-navigate',(event,value)=>{
-      if(!value.startsWith('https://')) event.preventDefault()
+    win.webContents.on('will-navigate',event=>{
+      if(!event.url.startsWith('https://')) event.preventDefault()
     })
     win.webContents.setWindowOpenHandler(({url})=>{
       if(url.startsWith('https://'))void win.loadURL(url).catch(()=>{})

@@ -1,0 +1,147 @@
+import {create} from 'zustand'
+import type {Mode} from '../engine'
+import type {Data,PageId,Thread,UiState} from './types'
+import type {StudioRequest} from '../studio/contract'
+import {deviceScope,readData,writeData,flushStorage} from './storage'
+
+export const id=()=>crypto.randomUUID()
+export const safeError=(e:unknown)=>(e instanceof Error?e.message:typeof e==='string'?e:'操作未完成，请重试。')
+  .replace(/(Bearer\s+|nap_|sk-)[\w._~-]{6,}/gi,'[已隐藏]').slice(0,480)
+export const newest=<T extends {updated:number}>(values:T[])=>[...values].sort((a,b)=>b.updated-a.updated)
+export const short=(text:string,n=24)=>{const s=text.replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n)+'…':s}
+export const when=(ts:number)=>{
+  const now=new Date(),date=new Date(ts)
+  if(date.toDateString()===now.toDateString())return date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})
+  if(new Date(Date.now()-86400000).toDateString()===date.toDateString())return '昨天'
+  return date.toLocaleDateString('zh-CN',{month:'short',day:'numeric',...(date.getFullYear()===now.getFullYear()?{}:{year:'numeric'})})
+}
+export const emptyData=():Data=>({
+  threads:[],notes:[],projects:[],favorites:[],skills:[],activeBinding:'',bindings:[],flows:[],workflowRuns:[],
+  defaultMode:'chat',thinking:'auto',instructions:'',budget:0,notify:true,sync:false,syncConversations:true,syncHistory:false,memories:[],autoTitle:true,
+})
+export const useData=create<Data>(()=>emptyData())
+export const data=useData.getState
+export const update=useData.setState
+const uiDefault=():UiState=>({
+  page:'home',sidebar:false,compact:localStorage.getItem('ly.slim')==='1',search:false,
+  draft:'',mode:'chat',attachments:[],
+})
+export const useUI=create<UiState>(uiDefault)
+export const ui=useUI.getState
+export const show=useUI.setState
+export const useStoreStatus=create<{scope:string;ready:boolean;error:string}>(()=>({scope:deviceScope(),ready:false,error:''}))
+export const scope=()=>useStoreStatus.getState().scope
+let noticeId=0
+let dismiss:ReturnType<typeof setTimeout>|undefined
+export function toast(text:string,type:'alert'|'ok'='ok'){
+  clearTimeout(dismiss)
+  show({notice:{id:++noticeId,text,type}})
+  dismiss=setTimeout(()=>show({notice:undefined}),type==='ok'?3100:5800)
+}
+export const warn=(e:unknown)=>toast(safeError(e),'alert')
+let flushTimer:ReturnType<typeof setTimeout>|null=null
+let needFlush=false
+let suspended=false
+let activeWrite:Promise<void>|undefined
+function dataKey(account=scope()){return 'work/'+account}
+export function saveLocal(){
+  if(flushTimer){clearTimeout(flushTimer);flushTimer=null}
+  if(!needFlush||!useStoreStatus.getState().ready)return activeWrite??Promise.resolve()
+  const key=dataKey(),value=data()
+  needFlush=false
+  activeWrite=writeData(key,value).catch(error=>{
+    needFlush=true;toast('保存遇到问题，请先导出重要内容。'+safeError(error),'alert');throw error
+  })
+  return activeWrite
+}
+function queueSave(){
+  if(suspended||!useStoreStatus.getState().ready)return
+  needFlush=true
+  if(!flushTimer)flushTimer=setTimeout(()=>void saveLocal().catch(()=>{}),300)
+}
+useData.subscribe(queueSave)
+addEventListener('visibilitychange',()=>{if(document.hidden)void saveLocal().catch(()=>{})})
+addEventListener('pagehide',()=>void saveLocal().catch(()=>{}))
+let serial=0
+export async function openScope(account:string){
+  const change=++serial
+  const prev=ui()
+  window.dispatchEvent(new CustomEvent('lingyuan:scope-leave'))
+  await saveLocal()
+  await flushStorage()
+  if(change!==serial)return
+  suspended=true
+  useStoreStatus.setState({ready:false,error:''})
+  try{
+    const saved=await readData<Partial<Data>>(dataKey(account),{})
+    if(change!==serial)return
+    const next={...emptyData(),...saved}
+    for(const thread of next.threads){
+      if(thread.origin)continue
+      for(const m of thread.entries){
+        if(m.state==='running'||m.state==='review'||m.state==='queued'){
+          m.state='stopped';delete m.approval;m.info='上次运行已中断，已保留收到的内容。'
+        }
+      }
+    }
+    localStorage.setItem('ly.dataScope',account)
+    update(next,true)
+    show({...uiDefault(),mode:next.defaultMode,...(prev.activeDialog==='login'&&prev.page==='home'?{draft:prev.draft,skillId:prev.skillId,mode:prev.mode}:{})},true)
+    useStoreStatus.setState({scope:account,ready:true,error:''})
+  }catch(e){
+    useStoreStatus.setState({ready:false,error:'无法打开本机加密资料。'+safeError(e)})
+    throw e
+  }finally{if(change===serial)suspended=false}
+}
+export function threadById(thread?:string){return data().threads.find(t=>t.id===thread)}
+export function replaceThread(thread:Thread){
+  update(s=>({threads:[thread,...s.threads.filter(t=>t.id!==thread.id)]}))
+}
+export function patchThread(threadId:string,fn:(value:Thread)=>Partial<Thread>){
+  update(s=>({threads:s.threads.map(t=>t.id===threadId?{...t,...fn(t)}:t)}))
+}
+const drafts=new Map<string,Pick<UiState,'draft'|'attachments'|'skillId'|'mode'>>()
+window.addEventListener('lingyuan:scope-leave',()=>drafts.clear())
+export function rememberDraft(){
+  const {page,thread,draft,attachments,skillId,mode}=ui()
+  if(page==='home'||page==='thread')drafts.set(thread||'new',{draft,attachments,skillId,mode})
+}
+export function discardDraft(thread?:string){drafts.delete(thread||'new')}
+const history:Pick<UiState,'page'|'thread'|'project'|'noteId'|'currentTool'>[]=[]
+window.addEventListener('lingyuan:scope-leave',()=>{history.length=0})
+export function go(page:PageId,extra:Partial<UiState>={},pop=false){
+  const prev=ui()
+  const same=prev.page===page&&prev.thread===extra.thread
+  if(!same&&!pop){
+    history.push({page:prev.page,thread:prev.thread,project:prev.project,noteId:prev.noteId,currentTool:prev.currentTool})
+    if(history.length>40)history.shift()
+  }
+  rememberDraft()
+  const base:Partial<UiState>={page,thread:undefined,sidebar:false,search:false,activeDialog:undefined,focusSkill:undefined,currentTool:undefined,noteId:undefined}
+  if(page==='thread'||page==='home'){
+    const item=threadById(extra.thread)
+    Object.assign(base,{draft:'',attachments:[],mode:item?.mode||data().defaultMode,skillId:item?.skill,project:item?.project},drafts.get(extra.thread||'new'))
+  }
+  show({...base,...extra,page})
+}
+export function openThread(thread:string){
+  const t=threadById(thread)
+  if(t)go('thread',{thread,project:t.project})
+}
+export function newChat(prompt='',extra:{skillId?:string;mode?:Mode;project?:string}={}){
+  go('home',{draft:prompt,attachments:[],mode:data().defaultMode,skillId:undefined,project:undefined,...extra})
+  requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())
+}
+export function openStudio(request?:Omit<StudioRequest,'id'>){
+  go('studio',{studioRequest:request?{id:id(),...request}:undefined})
+}
+export function back(){
+  const {sidebar,search,activeDialog,page}=ui()
+  const event=new CustomEvent('lingyuan:back',{cancelable:true})
+  if(!window.dispatchEvent(event))return true
+  if(search||sidebar||activeDialog){show({sidebar:false,search:false,activeDialog:undefined});return true}
+  const previous=history.pop()
+  if(previous){go(previous.page,previous,true);return true}
+  if(page!=='home'){go('home',{},true);return true}
+  return false
+}

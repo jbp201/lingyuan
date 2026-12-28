@@ -1,0 +1,236 @@
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { ArrowLeft, ArrowRight, ChartNoAxesCombined, Check, ClipboardPaste, Copy, Mail, PenLine, Plus, Search, Sigma, Sparkles, Trash2 } from 'lucide-react'
+import type { Workbook } from '../model'
+import { errorText, withoutFence } from '../model'
+import { Button, Assistant, Dialog, useCopy, useStudio, Toolstrip, type EditorProps } from '../shared'
+import { address, columnName, delimited, maxCols, maxRows, parseAddress, readDelimited, sheetName, widthOf, writeCells } from './delimited'
+import { calculator, display } from './formula'
+import { DataAnalysis } from './DataAnalysis'
+import { MailMerge } from './SheetTools'
+import './sheet.css'
+
+type Tool = 'analysis' | 'message' | 'rename' | 'delete' | 'paste' | 'formula' | 'assistant' | 'search'
+const pageSize = 50
+const formulaRows = [
+  ['合计','SUM(A2:A10)'],['平均','AVERAGE(A2:A10)'],['条件判断','IF(A2>=60,"通过","复核")'],
+  ['条件计数','COUNTIF(A2:A10,">=60")'],['条件求和','SUMIF(A2:A10,"已完成",B2:B10)'],
+  ['查找','VLOOKUP(A2,B2:C10,2,FALSE)'],['样本标准差','STDEV.S(A2:A10)'],
+  ['相关系数','CORREL(A2:A10,B2:B10)'],['中位数','MEDIAN(A2:A10)'],['处理错误','IFERROR(B2/A2,0)']
+] as const
+
+export default function SheetEditor({ value:book, change, title }: EditorProps<Workbook>) {
+  const { notify } = useStudio()
+  const copy = useCopy()
+  const { sheets,active } = book
+  const sheet = sheets[active]
+  const {rows} = sheet
+  const area = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLInputElement>(null)
+  const [row,setRow] = useState(0)
+  const [col,setColumn] = useState(0)
+  const [expanded,setExpanded] = useState(0)
+  const [tool,setTool] = useState<Tool>()
+  const [editing,setEditing] = useState(false)
+  const [field,setField] = useState('')
+  const [go,setGo] = useState('')
+  const [query,setQuery] = useState('')
+  const [problem,setProblem] = useState('')
+  const firstRow = Math.floor(row/pageSize)*pageSize
+  const lastRow = Math.min(maxRows,firstRow + pageSize)
+  const columns = Math.min(maxCols,Math.max(12, col+2, widthOf(rows)+1,expanded))
+  const cell = address(row,col)
+  const raw = rows[row]?.[col] ?? ''
+  const evaluate = useMemo(()=>calculator(book),[book])
+  const result = evaluate(row,col)
+  const open = (item:Tool) => { setTool(item); setField(item==='rename'?sheet.name:'');setProblem('');setEditing(false) }
+  const close = () => setTool(undefined)
+
+  function move(y:number,x:number,focus=true) {
+    const nextRow=Math.max(0,Math.min(maxRows-1,y))
+    const nextCol=Math.max(0,Math.min(maxCols-1,x))
+    setRow(nextRow);setColumn(nextCol);setEditing(false);setGo('')
+    requestAnimationFrame(()=>{
+      const target=area.current?.querySelector<HTMLTableCellElement>('[data-cell="'+address(nextRow,nextCol)+'"]')
+      if (focus) target?.focus({preventScroll:true})
+      target?.scrollIntoView({block:'nearest',inline:'nearest'})
+    })
+  }
+
+  function update(values:string[][],group?:string) {
+    const next=writeCells(sheet,row,col,values)
+    const size=sheets.reduce((total,sheet,i) => total+(i===active ? next : sheet).rows.reduce((n,line)=>n+line.length,0),0)
+    if (size>250000) throw new Error('工作簿超过 25 万格，请拆分后导入。')
+    change({...book,sheets:sheets.map((entry,i)=>i===active?next:entry)},group)
+  }
+  function edit(text:string) {
+    try { update([[text]],active+':'+cell) }
+    catch (e) { notify(errorText(e),true) }
+  }
+  function paste(text:string) {
+    try {
+      const values = text.includes('\t') ? readDelimited(text,'\t') :
+        text.includes('\n') ? readDelimited(text) : [[text]]
+      update(values); close()
+      notify('已粘贴 '+values.length+' 行，可撤销')
+    } catch (e) {
+      if (tool) setProblem(errorText(e))
+      else notify(errorText(e),true)
+    }
+  }
+  function onKey(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing) return
+    const delta = event.shiftKey ? -1 : 1
+    const key=event.key
+    if (key==='Tab' || key==='Enter') {
+      event.preventDefault()
+      if (key==='Tab') move(row,col+delta)
+      else move(row+delta,col)
+      return
+    }
+    if (key==='Escape') {event.preventDefault();move(row,col);return}
+    if (editing || event.target===bar.current || event.ctrlKey || event.metaKey || event.altKey) return
+    const offset:Record<string,[number,number]> = {ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}
+    if (offset[key]) {event.preventDefault();move(row+offset[key][0],col+offset[key][1]);return}
+    if (key==='Backspace' || key==='Delete') { event.preventDefault();edit('');return }
+    if (key==='F2' || key.length===1) {
+      event.preventDefault()
+      if (key!=='F2') edit(key)
+      setEditing(true)
+    }
+  }
+  function switchSheet(i:number) {
+    if (active!==i) change({...book,active:i},'active-sheet')
+    setExpanded(0);move(0,0,false)
+  }
+  function addSheet() {
+    const name=sheetName('工作表 '+(sheets.length+1),sheets)
+    change({...book,sheets:[...sheets,{name,rows:[]}],active:sheets.length})
+    move(0,0,false)
+  }
+  function rename() {
+    const name=field.trim()
+    if (!name || name!==sheetName(name,sheets.filter((_,i)=>i!==active))) {
+      setProblem('名称应唯一，不超过 31 字符，且不能包含 \\ / ? * : [ ]。');return
+    }
+    const next=sheets.map((page,i)=>({
+      ...page,
+      name:i===active ? name : page.name,
+      rows:page.rows.map(line=>line.map((raw)=>!raw.startsWith('=')?raw:raw.replace(
+        /"(?:[^"]|"")*"|'(?:[^']|'')*'!|[\p{L}_$][\p{L}\p{N}_.$]*!/gu,(part)=>{
+          if(!part.endsWith('!'))return part
+          const target=part.startsWith("'")?part.slice(1,-2).replaceAll("''","'"):part.slice(0,-1)
+          return target.toLowerCase()===sheet.name.toLowerCase()?"'"+name.replaceAll("'","''")+"'!":part
+        }
+      )))
+    }))
+    change({...book,sheets:next}); close()
+  }
+  function find() {
+    const term=query.trim().toLowerCase()
+    if(!term)return
+    const cursor=row*maxCols+col
+    let first=-1,next=-1
+    for (let y=0;y<rows.length && next===-1;y++) for(let x=0;x<rows[y].length;x++){
+      if(!rows[y][x].toLowerCase().includes(term) && !display(evaluate(y,x).value).toLowerCase().includes(term))continue
+      const place=y*maxCols+x
+      if(first===-1)first=place
+      if(place>cursor){next=place;break}
+    }
+    const hit=next===-1?first:next
+    if(hit<0){setProblem('当前工作表没有匹配项。');return}
+    close(); move(Math.floor(hit/maxCols),hit%maxCols)
+  }
+  const tools={book,evaluate,close,title}
+  return <div className="lyx-surface lyx-spreadsheet">
+    <Toolstrip>
+      <Button icon={ChartNoAxesCombined} onClick={()=>open('analysis')} tone="soft">分析</Button>
+      <Button icon={Mail} onClick={()=>open('message')}>批量通知</Button>
+      <Button icon={Sigma} onClick={()=>open('formula')}>公式</Button>
+      <Button icon={ClipboardPaste} onClick={()=>open('paste')}>粘贴数据</Button>
+      <Button label="查找" icon={Search} onClick={()=>open('search')} />
+      <Button label="复制当前值" icon={Copy} onClick={()=>void copy(display(result.value))} />
+      <Button label="清空当前单元格" icon={Trash2} onClick={()=>edit('')} />
+      <Button icon={Sparkles} className="lyx-tool-push" onClick={()=>open('assistant')}>表格助手</Button>
+    </Toolstrip>
+    <div className="lyx-formula">
+      <input aria-label="单元格地址" value={go||cell} onFocus={e=>e.target.select()} onChange={e=>setGo(e.target.value)}
+        onKeyDown={e=>{if(e.key==='Enter'){const point=parseAddress(go||cell);if(point)move(...point);else notify('请输入 A1 形式的地址。',true)}}} />
+      <span>ƒx</span>
+      <input ref={bar} aria-label="公式与单元格内容" value={raw} onChange={e=>edit(e.target.value)} onKeyDown={onKey}
+        placeholder="输入数值、文本或 =SUM(A2:A10)" onPaste={e=>{const text=e.clipboardData.getData('text/plain');if(/[\n\t]/.test(text)){e.preventDefault();paste(text)}}} />
+      <Button icon={Check} label="确认并下移" onClick={()=>move(row+1,col)} />
+    </div>
+    {result.error && <div role="status" className="lyx-grid-error">{cell}　{result.value}　{result.error}</div>}
+    <div className="lyx-grid-scroll" ref={area} onKeyDown={onKey}
+      onCopy={(e)=>{ if(!editing){ e.preventDefault();e.clipboardData.setData('text/plain',display(result.value)) } }}
+      onPaste={(e)=>{const text=e.clipboardData.getData('text/plain'); if(!editing||/[\n\t]/.test(text)){e.preventDefault();paste(text)}}}>
+      <table className="lyx-cells" aria-label={sheet.name}>
+        <thead><tr><th>行</th>{Array.from({length:columns},(_,x)=><th key={x} data-active={x===col}>{columnName(x)}</th>)}
+          <th><Button icon={Plus} disabled={columns>=maxCols} label="显示更多列" onClick={()=>setExpanded(columns+8)} /></th></tr></thead>
+        <tbody>{Array.from({length:lastRow-firstRow},(_,i)=>{
+          const y=firstRow+i
+          return <tr key={y}><th scope="row" data-active={row===y}>{y+1}</th>
+            {Array.from({length:columns},(_,x)=>{
+              const name=address(y,x),selected=row===y&&col===x
+              const computed=evaluate(y,x)
+              const label=display(computed.value)
+              return <td key={x} data-cell={name} tabIndex={selected?0:-1} data-selected={selected}
+                data-head={y===0 && rows[0]?.some(Boolean) ? 'true':undefined}
+                data-error={computed.error?'true':undefined} data-number={typeof computed.value==='number'}
+                title={computed.error||label} aria-label={name+' '+label}
+                onClick={()=>selected ? setEditing(true) : move(y,x)}
+                onDoubleClick={()=>{setRow(y);setColumn(x);setEditing(true)}}>
+                {selected&&editing ? <input autoFocus aria-label={'编辑 '+name} value={raw} onChange={e=>edit(e.target.value)}
+                  onBlur={()=>setEditing(false)} /> : label}
+              </td>
+            })}
+          </tr>
+        })}</tbody>
+      </table>
+    </div>
+    <div className="lyx-sheet-bottom">
+      <div className="lyx-sheet-tabs">
+        {sheets.map((page,index)=><button type="button" key={index} aria-pressed={index===active} onClick={()=>switchSheet(index)}
+          onDoubleClick={()=>open('rename')}>{page.name}</button>)}
+        <Button icon={Plus} label="添加工作表" disabled={sheets.length>=48} onClick={addSheet}/>
+        <Button icon={PenLine} label="重命名工作表" onClick={()=>open('rename')}/>
+        <Button icon={Trash2} label="删除工作表" disabled={sheets.length===1} onClick={()=>open('delete')}/>
+      </div>
+      <div className="lyx-inline">
+        <Button icon={ArrowLeft} label="上一组行" disabled={firstRow===0} onClick={()=>move(firstRow-50,col)} />
+        <small>{firstRow+1}–{lastRow}</small>
+        <Button icon={ArrowRight} label="下一组行" disabled={lastRow>=maxRows} onClick={()=>move(lastRow,col)} />
+      </div>
+    </div>
+    {tool==='analysis' && <DataAnalysis {...tools} col={col} append={(next)=>{change(next);move(0,0,false)}} />}
+    {tool==='message' && <MailMerge {...tools} onChange={(message)=>change({...book,sheets:sheets.map((page,i)=>i===active?{...page,message}:page)},'message')} />}
+    {tool==='delete' && <Dialog title="删除工作表" onClose={close} footer={<>
+      <Button onClick={close}>取消</Button><Button tone="danger" onClick={()=>{
+        change({...book,sheets:sheets.filter((_,i)=>i!==active),active:Math.max(0,active-1)})
+        close();move(0,0,false)
+      }}>删除</Button>
+    </>}><p>删除「{sheet.name}」会使其他表中引用它的公式失效。可以在当前编辑会话内撤销。</p></Dialog>}
+    {tool==='rename' && <Dialog title="重命名工作表" onClose={close} footer={<Button tone="primary" onClick={rename}>保存</Button>}>
+      <label className="lyx-field">名称<input autoFocus value={field} onChange={e=>setField(e.target.value)} /></label>
+      {problem && <p className="lyx-error">{problem}</p>}
+    </Dialog>}
+    {tool==='paste' && <Dialog title={'从 '+cell+' 开始粘贴'} onClose={close} footer={<Button disabled={!field} tone="primary" onClick={()=>paste(field)}>填入工作表</Button>}>
+      <label className="lyx-field">粘贴 Excel 区域或多行 CSV，会覆盖对应区域<textarea autoFocus rows={8} value={field} onChange={e=>setField(e.target.value)} /></label>
+      {problem && <p className="lyx-error">{problem}</p>}
+    </Dialog>}
+    {tool==='search' && <Dialog title="查找值或公式" onClose={close} footer={<Button tone="primary" disabled={!query.trim()} onClick={find}>下一处</Button>}>
+      <label className="lyx-field">当前工作表<input autoFocus value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')find()}} /></label>
+      {problem&&<p className="lyx-error">{problem}</p>}
+    </Dialog>}
+    {tool==='formula' && <Dialog title={'向 '+cell+' 插入公式'} onClose={close}>
+      <p className="lyx-muted">选择示例后可在公式栏修改参数。写入时请避免引用公式自身。</p>
+      <div className="lyx-formula-list">{formulaRows.map(([name,example])=>
+        <button key={name} onClick={()=>{edit('='+example);close();requestAnimationFrame(()=>bar.current?.focus())}}><strong>{name}</strong><code>={example}</code></button>)}</div>
+      <p className="lyx-muted">支持跨表引用、四则运算、幂、百分比和常用函数。无法识别的公式保留为文本，不会执行外部命令。</p>
+    </Dialog>}
+    {tool==='assistant' && <Assistant title={'工作表助手 · '+cell} onClose={close}
+      excerpt={'工作表 '+sheet.name+'，目标单元格 '+cell+'。首行与前 20 行样本：\n'+delimited(rows.slice(0,21),'\t')}
+      choices={['只输出目标单元格的 Excel 公式，以等号开头，无需解释','查找样本中可能的缺失值和异常值','制作一份简短的数据解读报告']}
+      applyLabel={'填入 '+cell} onApply={(reply)=>edit(withoutFence(reply))}/>}
+  </div>
+}

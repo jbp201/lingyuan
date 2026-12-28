@@ -1,0 +1,164 @@
+@import './shelf.css';
+
+.lyx-studio {
+  --x-ink: var(--text, #1b1d29);
+  --x-muted: var(--muted, #6f7285);
+  --x-line: var(--line, #e4e6f0);
+  --x-board: var(--panel, #f6f7fb);
+  --x-base: var(--surface, #fff);
+  --x-panel: var(--panel, #f9f9fd);
+  --x-hover: var(--hover, #f1f2fa);
+  --x-accent: var(--accent, #5d53cd);
+  --x-tint: var(--accent-soft, #eeecff);
+  --x-on: var(--on-accent, #fff);
+  --x-error: var(--danger, #c2404c);
+  --x-good: var(--success, #167b65);
+  --x-shadow: var(--shadow, 0 8px 30px #22204a10);
+  --x-mono: var(--mono, 'Cascadia Code', Consolas, monospace);
+  --x-pad: clamp(13px, 2.2vw, 26px);
+  container: lyx / inline-size;
+  width: 100%; height: 100%; min-height: 0; min-width: 0; flex: 1;
+  position: relative; isolation: isolate; overflow: hidden;
+  background: var(--x-base); color: var(--x-ink); font-size: 14px; line-height: 1.55;
+  text-align: left; user-select: text; -webkit-app-region: no-drag;
+}
+.lyx-studio *, .lyx-studio *::before, .lyx-studio *::after { box-sizing: border-box }
+.lyx-studio :where(h1,h2,h3,h4,p,ul,ol,dl) { margin: 0 }
+.lyx-studio :where(button, input, textarea, select) { font: inherit; color: inherit; margin: 0 }
+.lyx-studio :where(button) { border: 0; background: none; cursor: pointer; padding: 0; touch-action: manipulation }
+.lyx-studio button:disabled { opacity: .45; cursor: default }
+.lyx-studio :is(button, input, textarea, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--x-accent); outline-offset: 2px }
+.lyx-studio input[type='file'][hidden] { display: none }
+.lyx-studio :where(input,textarea,select) { border: 1px solid var(--x-line); border-radius: 9px; background: var(--x-base); min-width: 0; padding: 8px 10px }
+.lyx-studio :where(textarea) { resize: vertical; display: block; line-height: 1.75; width: 100%; user-select: text }
+.lyx-studio :where(select) { cursor: pointer; max-width: 100%; padding: 6px 9px; font-size: 13px }
+.lyx-studio :where(input, textarea)::placeholder { color: var(--x-muted); opacity: .86 }
+.lyx-studio :where(input,textarea,select):focus { border-color: var(--x-accent) }
+.lyx-studio :where(input[type=checkbox],input[type=radio]) { accent-color: var(--x-accent) }
+.lyx-studio :where(a) { color: var(--x-accent); text-decoration: underline; text-underline-offset: .18em; cursor: pointer }
+.lyx-studio svg { flex: none; vertical-align: middle }
+.lyx-studio summary { cursor: pointer; user-select: none }
+.lyx-studio small { color: var(--x-muted); font-size: 12px }
+.lyx-studio .lyx-btn {
+  display: inline-flex; justify-content: center; align-items: center; flex: none;
+  min-height: 34px; border-radius: 9px; padding: 6px 11px; gap: 6px; font-size: 13px;
+  font-weight: 510; white-space: nowrap; line-height: 1.25; color: var(--x-ink);
+  border: 1px solid transparent; user-select: none; transition: background .15s, transform .15s, color .15s;
+}
+.lyx-studio .lyx-btn:not(:disabled):hover { background: var(--x-hover) }
+.lyx-studio .lyx-btn:not(:disabled):active { transform: scale(.97) }
+.lyx-studio .lyx-icon-only { width: 34px; padding: 0 }
+.lyx-studio .lyx-btn.lyx-primary { background: var(--x-accent); color: var(--x-on) }
+.lyx-studio .lyx-primary:not(:disabled):hover { background: var(--x-accent); filter: brightness(1.08) }
+.lyx-studio .lyx-btn.lyx-outline { border-color: var(--x-line); background: var(--x-base) }
+.lyx-studio .lyx-btn.lyx-soft, .lyx-studio .lyx-btn[aria-pressed=true] { background: var(--x-tint); color: var(--x-accent) }
+.lyx-studio .lyx-btn.lyx-danger { color: var(--x-error); border-color: currentColor }
+.lyx-studio .lyx-error { color: var(--x-error); overflow-wrap: anywhere }
+.lyx-studio .lyx-muted { color: var(--x-muted); font-size: 12.5px }
+.lyx-flex { flex: 1; min-width: 0 }
+.lyx-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0 }
+.lyx-line, .lyx-inline, .lyx-wrap, .lyx-toolstrip { display: flex; align-items: center; gap: 7px; min-width: 0 }
+.lyx-line { justify-content: space-between }
+.lyx-wrap { flex-wrap: wrap }
+.lyx-end { justify-content: flex-end }
+.lyx-truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.lyx-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; font-weight: 550 }
+.lyx-field :is(input,select,textarea) { font-weight: 400; font-size: 14px }
+.lyx-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.lyx-full-field { grid-column: 1 / -1 }
+.lyx-check { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer }
+.lyx-notice { padding: 11px 14px; border-radius: 10px; background: var(--x-tint); color: var(--x-accent); font-size: 13px; line-height: 1.65 }
+.lyx-details { font-size: 13px; color: var(--x-muted) }
+.lyx-details[open] summary { margin-bottom: 8px }
+.lyx-details textarea { color: var(--x-ink) }
+.lyx-empty { display: flex; min-height: 170px; flex-direction: column; align-items: center; justify-content: center; gap: 9px; color: var(--x-muted); padding: 25px; text-align: center; margin: auto }
+.lyx-empty strong { color: var(--x-ink); font-size: 15px; font-weight: 580 }
+.lyx-empty p { max-width: 420px; font-size: 13px }
+.lyx-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--x-hover); flex: none }
+.lyx-tabs button { font-size: 13px; color: var(--x-muted); font-weight: 520; padding: 5px 10px; border-radius: 7px; line-height: 1.3; white-space: nowrap }
+.lyx-tabs button[aria-pressed=true] { color: var(--x-ink); background: var(--x-base); box-shadow: 0 1px 4px #171c3711 }
+.lyx-tabs button:not([aria-pressed=true]):hover { color: var(--x-accent) }
+.lyx-editor, .lyx-surface { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative }
+.lyx-surface { flex: 1; overflow: hidden; background: var(--x-board) }
+.lyx-editor-top, .lyx-toolstrip, .lyx-foot {
+  display: flex; align-items: center; flex: none; gap: 10px; padding: 9px var(--x-pad);
+  background: var(--x-base); border-bottom: 1px solid var(--x-line);
+}
+.lyx-identity { flex: 1; min-width: 0; line-height: 1.2 }
+.lyx-identity input { width: 100%; max-width: 50ch; font-size: 15px; font-weight: 600; background: transparent; border: 0; padding: 2px 0; border-radius: 3px }
+.lyx-identity small { display: block; margin-top: 2px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.lyx-history { gap: 0 }
+.lyx-toolstrip { gap: 4px; padding-block: 7px; overflow-x: auto; scrollbar-width: thin; white-space: nowrap }
+.lyx-toolstrip > * { flex: none }
+.lyx-toolstrip .lyx-tool-push { margin-left: auto }
+.lyx-toolstrip .lyx-vert { width: 1px; height: 18px; background: var(--x-line); margin-inline: 6px }
+.lyx-foot { border-top: 1px solid var(--x-line); border-bottom: 0; color: var(--x-muted); justify-content: space-between; font-size: 12px; padding-block: 7px; white-space: nowrap; overflow-x: auto; scrollbar-width: thin }
+.lyx-export { position: relative }
+.lyx-export summary { list-style: none }
+.lyx-export summary::-webkit-details-marker { display: none }
+.lyx-menu { position: absolute; top: calc(100% + 7px); right: 0; z-index: 9; min-width: 218px; padding: 5px; border-radius: 13px; border: 1px solid var(--x-line); background: var(--x-base); box-shadow: var(--x-shadow) }
+.lyx-menu button { display: flex; width: 100%; justify-content: space-between; gap: 12px; align-items: center; border-radius: 9px; padding: 9px 10px; font-size: 13px; white-space: nowrap }
+.lyx-menu button:hover { background: var(--x-hover) }
+.lyx-save-error { display: flex; align-items: center; background: var(--x-base); padding: 8px var(--x-pad); color: var(--x-error); gap: 12px; border-bottom: 1px solid var(--x-line) }
+.lyx-toast, .lyx-busy, .lyx-drop { position: absolute; z-index: 24; display: flex; align-items: center; justify-content: center }
+.lyx-busy, .lyx-drop { inset: 0; background: #171a2820; text-align: center }
+.lyx-busy span, .lyx-toast { display: flex; align-items: center; gap: 8px; padding: 9px 15px; border: 1px solid var(--x-line); background: var(--x-base); box-shadow: var(--x-shadow); border-radius: 14px; font-size: 13px; font-weight: 540 }
+.lyx-toast { bottom: 22px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); overflow-wrap: anywhere; padding: 5px 8px 5px 15px }
+.lyx-toast-error { color: var(--x-error) }
+.lyx-drop { inset: 12px; background: var(--x-tint); color: var(--x-accent); font-weight: 600; font-size: 17px; border-radius: 16px; border: 2px dashed var(--x-accent); pointer-events: none }
+.lyx-dialog { width: min(92vw,520px); max-width: none; max-height: none; padding: 0; border: 1px solid var(--x-line); border-radius: 19px; margin: auto; background: var(--x-base); color: var(--x-ink); overflow: hidden; box-shadow: 0 22px 84px #19163030 }
+.lyx-dialog.lyx-wide { width: min(94vw,760px) }
+.lyx-dialog::backdrop { background: #15163059; backdrop-filter: blur(3px) }
+.lyx-dialog-frame { display: flex; flex-direction: column; max-height: 88vh; max-height: 88dvh; min-height: 0; overflow: hidden }
+.lyx-dialog-frame > :is(header,footer) { display: flex; padding: 13px 20px; gap: 10px; align-items: center; flex: none }
+.lyx-dialog-frame > header { justify-content: space-between; border-bottom: 1px solid var(--x-line) }
+.lyx-dialog-frame h3 { font-size: 16px; font-weight: 640 }
+.lyx-dialog-frame > footer { border-top: 1px solid var(--x-line); justify-content: flex-end; flex-wrap: wrap }
+.lyx-dialog-frame > footer:empty { display: none }
+.lyx-dialog-content { overflow: auto; overscroll-behavior: contain; padding: 20px; min-height: 0 }
+.lyx-dialog-content p { overflow-wrap: anywhere }
+.lyx-spin { animation: lyx-turn 1s linear infinite }
+@keyframes lyx-turn { to { transform: rotate(360deg) } }
+@keyframes lyx-appear { from { opacity: 0; transform: translateY(5px) } to { opacity: 1; transform: none } }
+@container lyx (max-width: 600px) {
+  .lyx-identity input { font-size: 14px }
+  .lyx-history .lyx-btn:last-child { display: none }
+  .lyx-editor-top { gap: 4px; padding: 7px 8px }
+  .lyx-editor-top .lyx-btn { min-height: 35px }
+  .lyx-export .lyx-btn { padding: 7px 9px }
+  .lyx-toolstrip { padding: 6px 9px; scrollbar-width: none }
+  .lyx-toolstrip::-webkit-scrollbar { display: none }
+  .lyx-toolstrip .lyx-btn { min-height: 37px }
+  .lyx-toolstrip .lyx-btn.lyx-icon-only { width: 37px }
+  .lyx-foot { font-size: 11px }
+}
+@media (max-width: 550px) {
+  .lyx-fields { grid-template-columns: minmax(0,1fr) }
+  .lyx-dialog { width: 95vw }
+  .lyx-dialog-frame > :is(header,footer) { padding: 11px 14px }
+  .lyx-dialog-content { padding: 15px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyx-studio *, .lyx-studio *::before, .lyx-studio *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}
+
+.lyx-tools { display:flex; flex:none; min-width:0; align-items:center; background:var(--x-base); border-bottom:1px solid var(--x-line) }
+.lyx-tools .lyx-toolstrip { flex:1; border-bottom:0; scrollbar-width:none }
+.lyx-tools .lyx-toolstrip::-webkit-scrollbar { display:none }
+.lyx-tools .lyx-tool-disclosure { margin-right:6px; border:1px solid var(--x-line); min-height:34px; box-shadow:-6px 0 8px var(--x-base) }
+.lyx-tools[data-expanded=true] { align-items:flex-start }
+.lyx-tools[data-expanded=true] .lyx-toolstrip { flex-wrap:wrap; padding-right:4px; max-height:32vh; overflow-y:auto }
+.lyx-tools[data-expanded=true] .lyx-tool-disclosure { margin-top:8px; background:var(--x-tint); color:var(--x-accent) }
+.lyx-tools[data-expanded=true] .lyx-tool-push { margin-left:0 }
+.lyx-tools[data-expanded=true] .lyx-vert { display:none }
+@container lyx (max-width: 600px) {
+  .lyx-btn { touch-action:manipulation }
+  .lyx-studio .lyx-icon-only { min-width:36px }
+  .lyx-editor-top .lyx-identity input { font-size:15px }
+  .lyx-editor-top .lyx-identity small { font-size:11.5px }
+  .lyx-editor-top .lyx-btn { padding-inline:6px }
+  .lyx-tools .lyx-toolstrip .lyx-btn { padding-inline:8px }
+}
+
+.lyx-tools[data-expanded=false] .lyx-toolstrip { overflow:hidden }
+.lyx-tools[data-expanded=false] .lyx-toolstrip > [data-cutoff] { visibility:hidden;pointer-events:none }

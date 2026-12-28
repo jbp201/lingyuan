@@ -1,0 +1,389 @@
+import type { PlatformBridge } from '../platform/contracts'
+import { readData, writeData } from '../core/storage'
+import type { Tool } from '../engine/contracts'
+import type {
+  ChangePlan, Checkpoint, CommandPlan, CommandResult, FileChange, FileSnapshot, FindOptions,
+  ProjectFile, SourceFile, WorkspaceAction, WorkspaceCommand, WorkspaceContext, WorkspaceProject,
+  WorkspaceReply, WriteResult,
+} from './contracts'
+import { relativeName, normalized } from './files'
+import { Sandbox, type LocalCard } from './sandbox'
+import { projectTools } from './tools'
+
+export type { WorkspaceContext } from './contracts'
+export interface BufferTab extends SourceFile { base:FileSnapshot|null }
+interface Layout {active:string|null;tabs:{path:string;draft?:BufferTab}[]}
+export const dirty=(tab:BufferTab)=>!tab.base || tab.base.text!==tab.text
+
+export interface TerminalEntry {
+  id:string
+  title:string
+  runId?:string
+  at:number
+  output:string
+  result?:CommandResult
+}
+export type LocalCommand = { type:'native'; plan:CommandPlan } | {
+  type:'isolated';lease:string;source:SourceFile;runId?:string;preview:string
+}
+export interface CodeState {
+  project:WorkspaceProject|null
+  files:ProjectFile[]
+  truncated:boolean
+  tabs:BufferTab[]
+  active:string|null
+  target?:{path:string;line:number;column:number}
+  history:Checkpoint[]
+  runs:TerminalEntry[]
+  recent:LocalCard[]
+  running:boolean
+  writing:boolean
+  error:string
+}
+
+const empty=():CodeState=>({
+  project:null,files:[],truncated:false,tabs:[],active:null,history:[],runs:[],recent:[],running:false,writing:false,error:'',
+})
+const fallback=(files:ProjectFile[])=>files.find(file=>/^index\.html?$/i.test(file.path))??
+  files.find(file=>/^(?:readme\.md|main\.js|app\.js)$/i.test(file.path))??
+  files.find(file=>/\/index\.html?$/i.test(file.path))??files[0]
+
+export class CodeWorkspace {
+  readonly #host:PlatformBridge
+  readonly #sandbox:Sandbox
+  readonly #scope:string
+  readonly #listeners=new Set<()=>void>()
+  #state=empty()
+  #selection=''
+  #context:WorkspaceContext={open:false,projectId:null,projectName:'',kind:null,currentFile:null,selection:'',dirty:false}
+  #detach?:()=>void
+  #running?:AbortController
+  #opening=false
+  #focus=0
+  #timer?:ReturnType<typeof setTimeout>
+  #disposed=false
+
+  constructor(host:PlatformBridge,scope='guest') {
+    this.#host=host
+    this.#scope=scope
+    this.#sandbox=new Sandbox(scope)
+    if(typeof window!=='undefined') {
+      window.addEventListener('pagehide',this.#onHide)
+      document.addEventListener('visibilitychange',this.#onHide)
+    }
+    this.#detach=host.onWorkspaceOutput?.(e=>{
+      if(e.lease===this.#state.project?.lease) this.#output(e.requestId,e.text)
+    })
+  }
+
+  get desktop(){return this.#host.kind==='desktop'&&!!this.#host.workspace}
+  get active(){return this.#state.tabs.find(file=>file.path===this.#state.active)}
+  get project(){return this.#state.project}
+  get selection(){return this.#selection}
+  getContext=()=>this.#context
+  getState=()=>this.#state
+  subscribe=(listener:()=>void)=>{
+    this.#listeners.add(listener)
+    return ()=>{this.#listeners.delete(listener)}
+  }
+
+  #set(update:Partial<CodeState>) {
+    if(this.#disposed) return
+    if(update.active!==undefined && update.active!==this.#state.active) this.#selection=''
+    this.#state={...this.#state,...update}
+    const {project,active,tabs}=this.#state
+    const selection=this.#selection.slice(0,600)
+    const changed=tabs.some(dirty)
+    if(this.#context.projectId!==(project?.id??null)||this.#context.currentFile!==active||
+      this.#context.selection!==selection || this.#context.dirty!==changed) {
+      this.#context={open:!!project,projectId:project?.id??null,projectName:project?.name??'',
+        kind:project?.kind??null,currentFile:active,selection,dirty:changed}
+    }
+    if(this.project && !this.#opening && (update.tabs || update.active!==undefined)){
+      clearTimeout(this.#timer)
+      this.#timer=setTimeout(()=>this.#onHide(),350)
+    }
+    for(const listener of this.#listeners) listener()
+  }
+  #layoutKey(id:string){return 'code/'+encodeURIComponent(this.#scope)+'/layout/'+id}
+  #onHide=()=>{void this.flushDrafts().catch(error=>this.notice(error))}
+  async flushDrafts():Promise<void> {
+    clearTimeout(this.#timer)
+    if(!this.project || this.#disposed || this.#opening) return
+    const {active,tabs}=this.#state
+    const layout:Layout={active,tabs:tabs.map(tab=>dirty(tab)?{path:tab.path,draft:tab}:{path:tab.path})}
+    await writeData(this.#layoutKey(this.project.id),layout)
+  }
+  async #restoreTabs(project:WorkspaceProject):Promise<boolean> {
+    const layout=await readData<Layout|null>(this.#layoutKey(project.id),null)
+    if(!layout?.tabs.length) return false
+    const tabs:BufferTab[]=[]
+    const memory=project.kind==='sandbox'?await this.#sandbox.exportFiles(project.lease):undefined
+    for(const entry of layout.tabs) {
+      const path=relativeName(entry.path)
+      if(entry.draft) {
+        tabs.push({...entry.draft,path})
+        continue
+      }
+      const fresh=memory?memory.find(file=>file.path===path):await this.read(path,project.lease).catch(()=>null)
+      if(fresh) tabs.push({path,base:fresh,text:fresh.text})
+    }
+    this.assertCurrent(project.lease)
+    const active=tabs.find(file=>file.path===layout.active)?.path??tabs.at(0)?.path??null
+    this.#set({tabs,active})
+    return !!active
+  }
+
+  notice(reason:unknown):void {
+    this.#set({error:reason instanceof Error?reason.message:String(reason??'')})
+  }
+
+  assertCurrent(lease:string) {
+    const project=this.project
+    if(!project || lease!==project.lease) throw new Error('项目已更改，请重新选择文件。')
+    return project
+  }
+  #lease():string {
+    if(!this.project) throw new Error('请先选择项目。')
+    return this.project.lease
+  }
+  async #call<A extends Exclude<WorkspaceAction,{type:'choose'}>>(action:A):Promise<WorkspaceReply<A>> {
+    const project=this.assertCurrent(action.lease)
+    const result=project.kind==='sandbox'
+      ? await this.#sandbox.dispatch(action)
+      : await this.#host.workspace!(action)
+    this.assertCurrent(action.lease)
+    return result
+  }
+
+  async refreshRecent():Promise<void> {
+    this.#set({recent:await this.#sandbox.recent()})
+  }
+  async #switch(choose:()=>Promise<WorkspaceProject|null>,main?:string) {
+    if(this.#opening||this.#state.running||this.#state.writing) throw new Error('请先等待当前操作完成。')
+    await this.flushDrafts()
+    if(this.#disposed || this.#opening) throw new Error('工作区已切换。')
+    this.#opening=true
+    const prior=this.project
+    try {
+      const project=await choose()
+      if(!project) return
+      if(this.#disposed){
+        if(project.kind==='desktop') await this.#host.workspace?.({type:'close',lease:project.lease})
+        return
+      }
+      if(prior && prior.kind!==project.kind) {
+        if(prior.kind==='desktop') await this.#host.workspace?.({type:'close',lease:prior.lease})
+        else this.#sandbox.dispose()
+      }
+      this.#focus++
+      this.#selection=''
+      this.#set({...empty(),project,recent:this.#state.recent})
+      await this.refresh()
+      if(await this.#restoreTabs(project)) return
+      const file=this.#state.files.find(row=>row.path===main)??fallback(this.#state.files)
+      if(file) await this.openFile(file.path)
+    } finally {this.#opening=false}
+  }
+  choose(){return this.#switch(async()=>{
+    if(!this.#host.workspace) throw new Error('请在电脑端选择本机目录。')
+    return this.#host.workspace({type:'choose',scope:this.#scope})
+  })}
+  openLocal(id:string){return this.#switch(()=>this.#sandbox.open(id))}
+  fromFiles(name:string,files:Record<string,string>|SourceFile[],main?:string) {
+    const input=Array.isArray(files)?files:Object.entries(files).map(([path,text])=>({path,text}))
+    return this.#switch(()=>this.#sandbox.create(name,input),main)
+  }
+  async importZip(file:File) {
+    const {readZip}=await import('./archive')
+    const {files,skipped}=await readZip(file)
+    await this.fromFiles(file.name.replace(/\.zip$/i,''),files)
+    return skipped
+  }
+  async exportZip():Promise<void> {
+    const project=this.assertCurrent(this.#lease())
+    if(project.kind!=='sandbox') throw new Error('只有沙盒项目需要导出 ZIP。')
+    if(this.getContext().dirty) throw new Error('请先保存编辑器中的修改。')
+    const files=await this.#sandbox.exportFiles(project.lease)
+    const {makeZip}=await import('./archive')
+    const contents=await makeZip(files)
+    this.assertCurrent(project.lease)
+    await this.#host.saveFile(project.name.replace(/[\\/:*?"<>|]/g,'_')+'.zip','application/zip',contents)
+  }
+  async removeLocal(id:string) {
+    await this.#sandbox.remove(id)
+    await writeData(this.#layoutKey(id),null)
+    await this.refreshRecent()
+  }
+  async close() {
+    if(this.#state.running||this.#state.writing||this.#opening) throw new Error('请先结束当前操作。')
+    await this.flushDrafts()
+    const project=this.project
+    if(project) await this.#call({type:'close',lease:project.lease})
+    this.#focus++
+    this.#set(empty())
+    await this.refreshRecent()
+  }
+
+  async refresh() {
+    const lease=this.#lease()
+    const [tree,history]=await Promise.all([this.#call({type:'tree',lease}),this.#call({type:'history',lease})])
+    this.assertCurrent(lease)
+    this.#set({files:tree.files.sort((a,b)=>a.path.localeCompare(b.path)),truncated:tree.truncated,history})
+  }
+  read(path:string,lease=this.#lease()) {return this.#call({type:'read',lease,path:relativeName(path)})}
+  find(options:FindOptions,lease=this.#lease()) {return this.#call({...options,type:'search',lease})}
+  isDirty(path:string) {return this.#state.tabs.some(item=>item.path===path && dirty(item))}
+  async openFile(input:string,line=0,column=1,reload=false):Promise<void> {
+    const path=relativeName(input)
+    const focus=++this.#focus
+    const lease=this.#lease()
+    const tab=this.#state.tabs.find(entry=>entry.path===path)
+    if(!tab || reload) {
+      const loaded=await this.read(path,lease)
+      if(focus!==this.#focus) return
+      if(tab && this.#state.tabs.find(t=>t.path===path)!==tab) throw new Error('内容已更新，请重新打开。')
+      this.#set({tabs:[...this.#state.tabs.filter(entry=>entry.path!==path),{path,text:loaded.text,base:loaded}]})
+    }
+    this.#set({active:path,target:line>0?{path,line,column}:undefined,error:''})
+  }
+  newFile(input:string) {
+    const path=relativeName(input.trim())
+    this.#lease()
+    if([...this.#state.tabs,...this.#state.files].some(file=>file.path.toLowerCase()===path.toLowerCase())) throw new Error('同名文件已经存在。')
+    this.#focus++
+    this.#set({tabs:[...this.#state.tabs,{path,text:'',base:null}],active:path,target:undefined})
+  }
+  closeFile(path:string,discard=false):boolean {
+    if(!discard&&this.isDirty(path)) return false
+    this.#focus++
+    const tabs=this.#state.tabs.filter(file=>file.path!==path)
+    this.#set({tabs,active:this.#state.active===path?tabs.at(-1)?.path??null:this.#state.active})
+    return true
+  }
+  update(path:string,text:string,selection:string) {
+    if(path!==this.#state.active) return
+    const file=this.active
+    const different=file?.text!==text
+    if(!different && this.#selection===selection) return
+    this.#selection=selection
+    this.#set(different?{tabs:this.#state.tabs.map(row=>row.path===path?{...row,text}:row)}:{})
+  }
+  prepare(title:string,files:FileChange[],runId?:string,lease=this.#lease()) {
+    return this.#call({type:'prepare',lease,files,title,runId})
+  }
+  async prepareOpen(all=false):Promise<ChangePlan> {
+    const tabs=this.#state.tabs.filter(tab=>dirty(tab)&&(all||tab.path===this.#state.active))
+    if(!tabs.length) throw new Error('没有未保存的修改。')
+    return this.prepare('保存编辑器内容',tabs.map(tab=>({path:tab.path,text:tab.text,previous:tab.base?.version??null})))
+  }
+  async discard(plan:Pick<ChangePlan,'lease'|'id'>):Promise<void> {
+    if(this.project?.lease===plan.lease) await this.#call({type:'discard',lease:plan.lease,planId:plan.id})
+  }
+  private async commit(action: Extract<WorkspaceAction,{type:'apply'|'undo'}>):Promise<WriteResult> {
+    if(this.#state.writing || this.#state.running || this.#opening) throw new Error('请先等待正在执行的操作。')
+    const initial=this.#state.tabs
+    this.#set({writing:true,error:''})
+    try {
+      const result=await this.#call(action)
+      const tabs:BufferTab[]=this.#state.tabs.flatMap(tab=>{
+        const changed=initial.find(item=>item.path===tab.path)?.text!==tab.text
+        if(result.removed.includes(tab.path)) return changed?[{...tab,base:null}]:[]
+        const after=result.files.find(file=>file.path===tab.path)
+        return after?[{path:tab.path,text:changed?tab.text:after.text,base:after}]:[tab]
+      })
+      this.#set({tabs,active:tabs.some(tab=>tab.path===this.#state.active)?this.#state.active:tabs.at(-1)?.path??null})
+      await this.refresh().catch(error=>this.notice(error))
+      return result
+    } finally {this.#set({writing:false})}
+  }
+  apply(plan:ChangePlan,paths?:string[],editor=false) {
+    this.assertCurrent(plan.lease)
+    for(const file of plan.files) {
+      if(paths&&!paths.includes(file.path)) continue
+      const tab=this.#state.tabs.find(row=>row.path===file.path)
+      if(editor && (!tab || tab.text!==file.text)) throw new Error('编辑器内容已改变，请重新审阅。')
+      if(!editor && tab&&dirty(tab)) throw new Error('请先保存或关闭 '+file.path+' 的未保存修改。')
+    }
+    return this.commit({type:'apply',lease:plan.lease,planId:plan.id,paths})
+  }
+  async save() {
+    const plan=await this.prepareOpen()
+    return this.apply(plan,undefined,true)
+  }
+  undo(id:string,lease=this.#lease()) {
+    this.assertCurrent(lease)
+    const row=this.#state.history.find(item=>item.id===id)
+    if(!row || row.undone) throw new Error('此撤销记录不可用。')
+    if(row.paths.some(path=>this.isDirty(path))) throw new Error('相关文件有未保存修改，无法撤销。')
+    return this.commit({type:'undo',lease,id})
+  }
+
+  async prepareCommand(command:WorkspaceCommand,runId?:string,lease=this.#lease()):Promise<LocalCommand> {
+    const project=this.assertCurrent(lease)
+    if(project.kind!=='desktop') throw new Error('此项目只支持内置运行器。')
+    const plan=await this.#call({type:'prepareCommand',lease,command,runId})
+    return {type:'native',plan}
+  }
+  prepareScript(source:SourceFile,runId?:string,lease=this.#lease()):LocalCommand {
+    this.assertCurrent(lease)
+    return {type:'isolated',lease,source:{path:source.path,text:source.text},runId,
+      preview:'在隔离的 JavaScript 运行器执行 '+source.path+'\n\n'+source.text}
+  }
+  #output(id:string,text:string) {
+    this.#set({runs:this.#state.runs.map(row=>row.id===id?{...row,output:(row.output+text).slice(-128_000)}:row)})
+  }
+  stop(){this.#running?.abort()}
+  async run(action:LocalCommand,external?:AbortSignal) {
+    const lease=action.type==='native'?action.plan.lease:action.lease
+    this.assertCurrent(lease)
+    if(this.#state.running || this.#state.writing || this.#opening) throw new Error('请先等待当前操作完成。')
+    external?.throwIfAborted()
+    const id=crypto.randomUUID()
+    const ctrl=new AbortController()
+    this.#running=ctrl
+    const stop=()=>ctrl.abort()
+    external?.addEventListener('abort',stop,{once:true})
+    const abort=()=>{if(action.type==='native')void this.#call({type:'stop',lease,requestId:id}).catch(()=>undefined)}
+    ctrl.signal.addEventListener('abort',abort,{once:true})
+    const title=action.type==='native'?[action.plan.command.program,...action.plan.command.args].join(' '):'JS · '+action.source.path
+    const runId=action.type==='native'?action.plan.runId:action.runId
+    const row:TerminalEntry={id,title,runId,at:Date.now(),output:''}
+    this.#set({running:true,runs:[row,...this.#state.runs].slice(0,12)})
+    try {
+      const result=action.type==='native'
+        ?await this.#call({type:'run',lease,planId:action.plan.id,requestId:id})
+        :await (await import('./preview')).runJavaScript(action.source.text,id,ctrl.signal,text=>this.#output(id,text))
+      this.#set({runs:this.#state.runs.map(item=>item.id===id?{...item,result,output:result.output}:item)})
+      return result
+    }catch(error) {
+      this.#output(id,error instanceof Error?error.message:'命令执行失败。')
+      throw error
+    }finally{
+      external?.removeEventListener('abort',stop)
+      ctrl.signal.removeEventListener('abort',abort)
+      this.#running=undefined
+      this.#set({running:false})
+      if(action.type==='native') await this.refresh().catch(error=>this.notice(error))
+    }
+  }
+  tools():Tool[] {return this.project?projectTools(this,this.project):[]}
+  dispose() {
+    this.#onHide()
+    this.#disposed=true
+    if(typeof window!=='undefined') {
+      window.removeEventListener('pagehide',this.#onHide)
+      document.removeEventListener('visibilitychange',this.#onHide)
+    }
+    this.stop()
+    this.#detach?.()
+    if(this.project?.kind==='desktop') void this.#host.workspace?.({type:'close',lease:this.project.lease}).catch(()=>undefined)
+    this.#sandbox.dispose()
+    this.#listeners.clear()
+    this.#selection=''
+    this.#context={open:false,projectId:null,projectName:'',kind:null,currentFile:null,selection:'',dirty:false}
+    this.#state=empty()
+  }
+}
+
+export function createCodeWorkspace(platform:PlatformBridge,scope='guest') {return new CodeWorkspace(platform,scope)}

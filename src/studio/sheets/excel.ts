@@ -1,0 +1,93 @@
+import ExcelJS from 'exceljs'
+import type { Workbook, Worksheet } from '../model'
+import { exactBuffer } from '../ingest'
+import { calculator, portableFormula, rawAtom } from './formula'
+import { checkDimensions, sheetName, widthOf } from './delimited'
+
+function importedValue(cell: ExcelJS.Cell): string {
+  const value = cell.value
+  if (cell.isMerged && cell.master.address !== cell.address) return ''
+  if (cell.formula) return '=' + cell.formula
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string') return value.startsWith('=') || value.startsWith("'") ? "'" + value : value
+  if (value instanceof Date) return value.toISOString().replace(/T00:00:00\.000Z$/, '').replace('T', ' ').replace(/\.000Z$/, '')
+  if (typeof value === 'number' && value >= 0 && value < 1 && /%/.test(cell.numFmt)) return Number((value * 100).toPrecision(12)) + '%'
+  if (typeof value === 'object') {
+    if ('richText' in value) return value.richText.map((r) => r.text).join('')
+    if ('text' in value) return value.text
+    if ('error' in value) return value.error
+  }
+  return String(value)
+}
+
+export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
+  const excel = new ExcelJS.Workbook()
+  await excel.xlsx.load(exactBuffer(bytes))
+  if (excel.worksheets.length > 48) throw new Error('工作表超过 48 张，请拆分后导入。')
+  const sheets: Worksheet[] = []
+  let total = 0
+  for (const source of excel.worksheets) {
+    if (source.state === 'veryHidden' || source.state === 'hidden') continue
+    checkDimensions(source.rowCount, source.columnCount, total)
+    const rows: string[][] = []
+    source.eachRow((row, at) => {
+      while (rows.length < at) rows.push([])
+      const line = rows[at - 1]
+      row.eachCell((cell, column) => {
+        checkDimensions(at, column, total + column)
+        while (line.length < column - 1) line.push('')
+        line[column - 1] = importedValue(cell)
+      })
+      total += line.length
+    })
+    sheets.push({ name: sheetName(source.name, sheets), rows })
+  }
+  if (!sheets.length) throw new Error('没有找到可读取的可见工作表。')
+  return { kind: 'sheet', sheets, active: 0 }
+}
+
+export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
+  const excel = new ExcelJS.Workbook()
+  excel.creator = '灵元'
+  excel.calcProperties.fullCalcOnLoad = true
+  const calculate = calculator(book)
+  book.sheets.forEach((input, index) => {
+    const sheet = excel.addWorksheet(input.name, {
+      views: [{ state: 'frozen', ySplit: 1 }],
+      pageSetup: { fitToPage: true, fitToWidth: 1, fitToHeight: 0, orientation: 'landscape' }
+    })
+    const columns = widthOf(input.rows)
+    if (columns > 0) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns } }
+    const widths: number[] = Array(columns).fill(12)
+    input.rows.forEach((line, rowIndex) => {
+      const row = sheet.getRow(rowIndex + 1)
+      const header = rowIndex === 0
+      row.height = header ? 28 : 22
+      line.forEach((raw, column) => {
+        if (!raw) return
+        const cell = row.getCell(column + 1)
+        const result = calculate(rowIndex, column, index)
+        const formula = raw.startsWith('=') && !result.error ? portableFormula(raw, book) : null
+        if (formula) {
+          cell.value = { formula, result: result.value ?? 0 }
+        } else {
+          // Unsupported functions and externally linked formulas stay inert and visible.
+          cell.value = raw.startsWith('=') ? raw : rawAtom(raw)
+        }
+        const width = Array.from(String(result.value ?? '')).reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1), 2)
+        widths[column] = Math.max(widths[column], Math.min(54, width))
+        if (raw.endsWith('%') && typeof result.value === 'number') cell.numFmt = '0.00%'
+        cell.font = {
+          name: 'Microsoft YaHei', size: 11, bold: header,
+          color: { argb: header ? 'FFFFFFFF' : result.error ? 'FFAF3737' : 'FF222534' }
+        }
+        if (header || rowIndex % 2 === 0) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: header ? 'FF554AC0' : 'FFF3F5FA' } }
+        }
+        cell.alignment = { vertical: 'middle', wrapText: true }
+      })
+    })
+    widths.forEach((width, i) => { sheet.getColumn(i + 1).width = width })
+  })
+  return new Uint8Array(await excel.xlsx.writeBuffer())
+}

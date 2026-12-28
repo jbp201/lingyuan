@@ -1,0 +1,106 @@
+import { previewOf, saveWork } from './library'
+import { defaultNames, errorText, type StudioContent, type Work } from './model'
+
+type Snapshot = Pick<Work, 'title' | 'content'>
+type DraftView = { work: Work; status: 'ready' | 'dirty' | 'writing' | 'error'; error: string; undo: boolean; redo: boolean }
+export class Draft {
+  private view: DraftView
+  private listeners = new Set<() => void>()
+  private past: Snapshot[] = []
+  private future: Snapshot[] = []
+  private saved: number
+  private timer?: ReturnType<typeof setTimeout>
+  private writing?: Promise<void>
+  private lastGroup = ''
+  private lastEdit = 0
+
+  constructor(work: Work, readonly scope: string) {
+    this.saved = work.revision
+    this.view = { work, status: 'ready', error: '', undo: false, redo: false }
+  }
+
+  subscribe = (notify: () => void) => {
+    this.listeners.add(notify)
+    return () => { this.listeners.delete(notify) }
+  }
+  read = () => this.view
+
+  private notify(patch: Partial<DraftView>) {
+    this.view = { ...this.view, ...patch, undo: !!this.past.length, redo: !!this.future.length }
+    for (const notify of this.listeners) notify()
+  }
+
+  private snapshot(): Snapshot {
+    const { title, content } = this.view.work
+    return { title, content }
+  }
+
+  change = (content: StudioContent, group?: string) => {
+    if (content.kind !== this.view.work.kind || content === this.view.work.content) return
+    this.record({ ...this.snapshot(), content }, group)
+  }
+
+  rename = (title: string) => {
+    if (title !== this.view.work.title) this.record({ ...this.snapshot(), title }, 'rename')
+  }
+
+  private record(next: Snapshot, group?: string) {
+    const now = Date.now()
+    if (!group || group !== this.lastGroup || now - this.lastEdit > 850) {
+      this.past = [...this.past.slice(-34), this.snapshot()]
+    }
+    this.lastGroup = group || ''
+    this.lastEdit = now
+    this.future = []
+    this.apply(next)
+  }
+
+  private apply(next: Snapshot) {
+    const work = {
+      ...this.view.work, ...next, updatedAt: Date.now(), revision: this.view.work.revision + 1,
+      preview: previewOf(next.content)
+    }
+    this.notify({ work, status: 'dirty', error: '' })
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => { void this.flush().catch(() => undefined) }, 450)
+  }
+
+  undo = () => {
+    const next = this.past.pop()
+    if (!next) return
+    this.future.push(this.snapshot())
+    this.lastGroup = ''
+    this.apply(next)
+  }
+
+  redo = () => {
+    const next = this.future.pop()
+    if (!next) return
+    this.past.push(this.snapshot())
+    this.lastGroup = ''
+    this.apply(next)
+  }
+
+  private async write() {
+    while (this.saved < this.view.work.revision) {
+      const work = this.view.work
+      this.notify({ status: 'writing' })
+      await saveWork({ ...work, title: work.title.trim() || defaultNames[work.kind] }, this.saved, this.scope)
+      this.saved = work.revision
+    }
+    this.notify({ status: 'ready', error: '' })
+  }
+
+  flush = async () => {
+    clearTimeout(this.timer)
+    if (this.saved >= this.view.work.revision) return
+    if (!this.writing) {
+      this.writing = this.write().catch((reason) => {
+        this.notify({ status: 'error', error: errorText(reason) })
+        throw reason
+      }).finally(() => { this.writing = undefined })
+    }
+    await this.writing
+    if (this.saved < this.view.work.revision) await this.flush()
+  }
+}

@@ -31,6 +31,8 @@ export interface PlatformBridge {
   shareFile?(name:string,mime:string,bytes:Uint8Array):Promise<void>
   onShared?(callback:(data:{text?:string;file?:{name:string;bytes:Uint8Array}})=>void):()=>void
   notify?(title:string,body:string):Promise<void>
+  recognizeText?(bytes:Uint8Array):Promise<string>
+  dictate?():Promise<string>
   workspace?<A extends WorkspaceAction>(action:A):Promise<WorkspaceReply<A>>
   onWorkspaceOutput?(listener:(event:WorkspaceOutput)=>void):()=>void
 }

@@ -1,5 +1,5 @@
 import type {
-  Approve, AuditEntry, Mode, Tool, ToolArgs, ToolContext, ToolRisk,
+  Approve, AuditEntry, Mode, Tool, ToolArgs, ToolContext, ToolPreview, ToolRisk,
 } from './contracts'
 import { check, EngineError, errorText, interruptible, object, redact, str, strings } from './common'
 import { clip } from './context'
@@ -83,6 +83,10 @@ export async function invoke(call:FunctionCall,env:Invocation):Promise<Feedback>
   const {signal,round,mode,runId,publish,secret}=env
   const tool=env.tools.get(call.name)
   const risk:ToolRisk=tool?.risk??'external'
+  let proposal:ToolPreview|undefined
+  const dispose=(value?:ToolPreview)=>{
+    if(value?.dispose) void Promise.resolve().then(value.dispose).catch(()=>undefined)
+  }
   const entry:AuditEntry={
     round,id:call.id,name:call.name,args:{},risk,startedAt:Date.now(),
     status:'pending',summary:call.name,
@@ -103,7 +107,13 @@ export async function invoke(call:FunctionCall,env:Invocation):Promise<Feedback>
     entry.args=auditArguments(args,secret)
     validate(args,tool.parameters,'input')
     const context:ToolContext={signal,runId,mode,round,callId:call.id}
-    const proposal=tool.prepare ? await interruptible(tool.prepare(structuredClone(args),context),signal) : undefined
+    if(tool.prepare) {
+      const pending=tool.prepare(structuredClone(args),context)
+      proposal=await interruptible(pending,signal).catch(error=>{
+        if(signal.aborted) void pending.then(dispose,()=>undefined)
+        throw error
+      })
+    }
     check(signal)
     entry.summary=clip(safe(proposal?.summary || call.name),512)
     if (risk!=='read') {
@@ -133,5 +143,5 @@ export async function invoke(call:FunctionCall,env:Invocation):Promise<Feedback>
       check(signal)
     }
     return finish('error',errorText(error,[secret]))
-  }
+  } finally {dispose(proposal)}
 }

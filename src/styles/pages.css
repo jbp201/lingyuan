@@ -1,0 +1,37 @@
+.page-wrap.link-page,.page-wrap.settings-page{max-width:850px}
+.link-page .hero-banner{min-height:242px}
+.link-page .switch-tabs{margin-bottom:18px}
+.pair-board{display:flex;align-items:center;gap:22px;flex-wrap:wrap;border-radius:18px;background:var(--panel);padding:23px;margin-bottom:16px}
+.pair-board>img{width:195px;height:195px;border-radius:14px;box-shadow:var(--shadow)}
+.pair-board>div{flex:1;min-width:205px;overflow-wrap:anywhere}
+.pair-board p,.pair-board small{color:var(--muted);font-size:13px}
+.pin{font:650 26px var(--mono);letter-spacing:.08em;color:var(--accent)}
+.settings-page .user-pill{height:83px;padding:20px}
+.settings-page .user-head{width:48px;height:48px;font-size:20px}
+.settings-page .user-pill strong{font-size:16px}
+.settings-page .user-pill small{font-size:13px}
+.settings-page .user-pill:hover{background:var(--panel)}
+.tool-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.tool-grid button{display:flex;align-items:center;gap:13px;text-align:left;font-size:14px;font-weight:600;padding:18px 13px;border:1px solid var(--line);border-radius:14px}
+.tool-grid button:hover{background:var(--panel)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-bottom:18px}
+.metrics>div{display:flex;flex-direction:column;padding:16px;background:var(--panel);border-radius:15px;gap:8px;min-width:0}
+.metrics small{font-size:12px;color:var(--muted)}
+.metrics strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:clamp(16px,1.65vw,23px)}
+.usage-filter{display:grid;grid-template-columns:145px 136px 1fr auto;gap:9px}
+.splash span{font-size:18px;font-weight:650;letter-spacing:.08em}
+@media(max-width:900px){
+ .tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .usage-filter{grid-template-columns:1fr 1fr}
+}
+@media(max-width:760px){
+ .pair-board{justify-content:center;padding:16px}
+ .pair-board>div{width:100%;flex:auto}
+ .link-page .hero-banner{min-height:162px}
+ .metrics{gap:7px;grid-template-columns:1fr 1fr}
+ .metrics>div:first-child{grid-column:span 2}
+ .metrics>div{padding:13px}
+ .tool-grid button{flex-direction:column;align-items:flex-start}
+ .settings-page .link-row:has(.switch-tabs){flex-wrap:wrap;gap:8px}
+ .settings-page .row-icon:has(+.row-data+.switch-tabs){display:none}
+}

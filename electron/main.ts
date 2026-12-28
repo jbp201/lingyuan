@@ -7,6 +7,9 @@ import { Requests } from './requests'
 import { createVault } from './vault'
 import { openLogin } from './login'
 import { LinkHost } from './link/host'
+import { createWorkspaceService } from './workspace'
+import type { WorkspaceAction } from '../src/code/contracts'
+import { FRAME_HASH } from '../src/code/frame'
 import type { NativeCalls, NativeTopic } from '../src/platform/desktop-contract'
 
 const hidden=process.env.LY_BACKGROUND==='1'
@@ -16,7 +19,7 @@ const startPage=development?'http://127.0.0.1:5248/':root+'/index.html'
 const allowed=(addr:string)=>addr===startPage||addr.startsWith(startPage+'#')
 const policy=[
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval' blob:",
+  "script-src 'self' 'wasm-unsafe-eval' blob: '"+FRAME_HASH+"'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' blob: data:",
@@ -74,6 +77,13 @@ function mount(win:BrowserWindow){
   const vault=createVault(join(user,'keystore'))
   const requests=new Requests()
   const link=new LinkHost(vault,()=>emit('host.changed'),hidden)
+  const workspace=createWorkspaceService({
+    vault,emit:data=>emit('workspace.event',data),
+    chooseDirectory:async()=>{
+      const result=await dialog.showOpenDialog(win,{title:'打开本机项目',properties:['openDirectory','createDirectory']})
+      return result.canceled?null:result.filePaths[0]??null
+    },
+  })
   const expose=(name:string)=>{
     if(!/^[A-Za-z0-9._~-]{1,196}$/.test(name))throw new Error('密钥名称无效')
     return 'client/'+name
@@ -113,7 +123,7 @@ function mount(win:BrowserWindow){
     },
     'host.command':command=>link.action(command),
     'host.file':({deviceId,id})=>link.readFile(deviceId,id),
-    'workspace':()=>{throw new Error('尚未打开工作目录')},
+    'workspace':action=>workspace.dispatch(action as WorkspaceAction),
   }
   const invoke=<K extends NativeTopic>(event:IpcMainInvokeEvent,topic:K,payload:NativeCalls[K][0])=>{
     if(!Object.hasOwn(calls,topic)||win.isDestroyed()||event.sender!==win.webContents||
@@ -122,11 +132,14 @@ function mount(win:BrowserWindow){
   }
   ipcMain.handle('lingyuan',invoke)
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
-  win.webContents.on('will-navigate',(event,url)=>{if(!allowed(url))event.preventDefault()})
+  win.webContents.on('will-navigate',event=>{if(!allowed(event.url))event.preventDefault()})
+  win.webContents.on('will-frame-navigate',event=>{
+    if(!event.isMainFrame&&!['about:blank','about:srcdoc'].includes(event.url))event.preventDefault()
+  })
   win.webContents.on('will-attach-webview',e=>e.preventDefault())
   win.webContents.on('render-process-gone',()=>{requests.stop();link.stop()})
   win.on('closed',()=>{
-    requests.stop();link.stop()
+    requests.stop();link.stop();workspace.dispose()
     ipcMain.removeHandler('lingyuan')
     if(main===win)main=undefined
   })

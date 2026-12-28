@@ -1,0 +1,152 @@
+import type { StudioKind, StudioSummary } from './contract'
+
+export type CitationStyle = 'gb' | 'apa' | 'ieee'
+export type PaperStyle = 'paper' | 'report' | 'memo'
+export type SourceType = 'journal' | 'book' | 'conference' | 'thesis' | 'online' | 'other'
+export type ReadingLink = { documentId: string; title: string; page: number }
+export type Source = {
+  key: string
+  type: SourceType
+  title: string
+  authors: string[]
+  year?: string
+  publication?: string
+  publisher?: string
+  place?: string
+  volume?: string
+  issue?: string
+  pages?: string
+  doi?: string
+  url?: string
+  abstract?: string
+  provenance: 'local' | 'Crossref' | 'OpenAlex' | 'Europe PMC'
+  flag?: 'withdrawn' | 'correction'
+  notes?: string
+  tags?: string
+  readings?: ReadingLink[]
+}
+
+export type Figure = { data:string; width:number; height:number; format:'png'|'jpg' }
+
+export type PaperLayout = {
+  font: '宋体' | '仿宋' | '楷体' | '微软雅黑'
+  points: number
+  margins: 'normal' | 'binding' | 'compact'
+  contents: boolean
+  cover: boolean
+  school: string
+  category: string
+  major: string
+  student: string
+  supervisor: string
+  date: string
+}
+
+export type Paper = {
+  kind: 'document'
+  text: string
+  style: PaperStyle
+  author: string
+  references: Source[]
+  citationStyle: CitationStyle
+  indent: boolean
+  lineSpacing: number
+  pageNumbers: boolean
+  layout?: PaperLayout
+  figures?: Record<string,Figure>
+}
+
+export type Worksheet = { name: string; rows: string[][]; message?: string }
+export type Workbook = {
+  kind: 'sheet'
+  sheets: Worksheet[]
+  active: number
+  message?: string
+}
+export type SlideTheme = 'iris' | 'ocean' | 'forest' | 'night'
+export type SlideLayout = 'cover' | 'bullets' | 'compare' | 'quote' | 'bars' | 'image'
+export type Slide = { title: string; body: string; layout: SlideLayout; notes: string; image?: Figure }
+export type Rehearsal = {
+  at: number
+  goalSeconds: number
+  totalMs: number
+  pages: { title: string; ms: number; visits: number }[]
+}
+export type Deck = {
+  kind: 'slides'; slides: Slide[]; active: number; theme: SlideTheme
+  rehearsals?: Rehearsal[]; goalSeconds?: number
+}
+export type PageRect = { x: number; y: number; w: number; h: number }
+export type PdfMark = {
+  id: string; page: number; quote: string; comment: string
+  color: 'amber' | 'mint' | 'violet'
+  rect?: PageRect
+  crop?: Figure
+}
+export type PdfNotes = {
+  kind: 'pdf'
+  filename: string
+  page: number
+  bookmarks: number[]
+  marks?: PdfMark[]
+  ocr?: Record<number,string>
+  notes: Record<number, string>
+}
+export type Collection = { kind: 'research'; sources: Source[]; style: CitationStyle }
+export type StudioContent = Paper | Workbook | Deck | PdfNotes | Collection
+export type Work<T extends StudioContent = StudioContent> = StudioSummary & {
+  content: T
+  revision: number
+}
+export type WorkPatch = (item: Work) => Work
+export type AuthoringKind = Exclude<StudioKind, 'pdf'>
+
+export const kindNames: Record<StudioKind, string> = {
+  document: '文档',
+  sheet: '工作簿',
+  slides: '演示',
+  pdf: 'PDF',
+  research: '文献库'
+}
+
+export const defaultNames: Record<StudioKind, string> = {
+  document: '未命名文档',
+  sheet: '未命名工作簿',
+  slides: '未命名演示',
+  pdf: 'PDF 阅读',
+  research: '我的文献库'
+}
+
+export function uid(): string {
+  return crypto.randomUUID()
+}
+
+export function titleFromText(value: string): string {
+  const line = value.match(/^\s*#\s+(.+)/m)?.[1] ?? value.trim().split(/\r?\n/, 1)[0] ?? ''
+  return line.replace(/[*_`]/g, '').trim().slice(0, 60)
+}
+
+export function blankPaper(text = '', style: PaperStyle = 'report'): Paper {
+  return {
+    kind: 'document', text, style, author: '', citationStyle: 'gb', references: [],
+    lineSpacing: style === 'paper' ? 1.5 : 1.4, indent: style === 'paper', pageNumbers: true
+  }
+}
+
+export function withoutFence(text: string): string {
+  const block = text.trim().match(/^```(?:[a-z0-9_+-]+)?\s*\n([\s\S]*?)\n```$/i)
+  return block?.[1] ?? text
+}
+
+export function summaryOf(work: Work): StudioSummary {
+  const { id, kind, title, preview, createdAt, updatedAt } = work
+  return { id, kind, title, preview, createdAt, updatedAt }
+}
+
+export function fileStem(value: string): string {
+  return value.replace(/[\/\\<>:"|?*\u0000-\u001f]/g, '-').trim().replace(/[. ]+$/g, '').slice(0, 110) || '灵元作品'
+}
+
+export function errorText(reason: unknown): string {
+  return reason instanceof Error ? reason.message : '操作未完成，请重试。'
+}
