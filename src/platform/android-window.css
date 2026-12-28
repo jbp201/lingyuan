@@ -1,0 +1,75 @@
+/* Insets are already supplied by Capacitor and the shared viewport-fit=cover shell. */
+:root[data-ly-android] :is(input, textarea, [contenteditable='true']) {
+  scroll-margin-block: 10px;
+}
+:root[data-ly-android][data-ly-ime] .workspace.android .bottom-nav,
+:root[data-ly-android][data-ly-ime] .workspace.android .compose-dock .hint {
+  display: none;
+}
+:root[data-ly-android][data-ly-split] .workspace.android .page-content {
+  min-width: 0;
+}
+@media (min-width: 761px) {
+  :root[data-ly-android] dialog.sheet-modal[open] {
+    left: var(--left);
+    right: var(--right);
+    max-width: calc(var(--safe-width) - 18px);
+  }
+}
+@media (max-height: 510px) {
+  .workspace.android :is(.topbar, .side-brand) {
+    height: 40px;
+  }
+  .workspace.android .home-inner {
+    padding-top: 10px;
+  }
+  .workspace.android .home-hero {
+    display: none;
+  }
+  .workspace.android .compose-dock {
+    padding-block: 4px;
+  }
+  .workspace.android .compose-shell {
+    padding: 7px 10px;
+    border-radius: 15px;
+  }
+  .workspace.android .compose-shell textarea {
+    min-height: 34px;
+    max-height: clamp(40px, 24dvh, 112px);
+  }
+  .workspace.android .compose-actions {
+    margin-top: 4px;
+  }
+  .workspace.android .compose-chips {
+    max-height: 24dvh;
+    overflow-y: auto;
+    margin-bottom: 4px;
+  }
+  :root[data-ly-android] dialog.sheet-modal[open] {
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 6px);
+  }
+  :root[data-ly-android] .sheet-modal .modal-title {
+    padding: 8px 16px 5px;
+  }
+  :root[data-ly-android] .sheet-modal .modal-scroll {
+    padding-block: 6px 10px;
+  }
+  :root[data-ly-android] .sheet-modal .modal-foot {
+    padding: 6px 14px max(8px, var(--bottom));
+  }
+}
+@media (max-height: 320px) {
+  /* When even the header and footer fill the pane, scroll the whole dialog as a unit. */
+  :root[data-ly-android] dialog.sheet-modal[open] {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  :root[data-ly-android] dialog.sheet-modal[open] > .modal-scroll {
+    flex: none;
+    overflow: visible;
+  }
+  .workspace.android .compose-dock {
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 48px);
+    overflow-y: auto;
+  }
+}

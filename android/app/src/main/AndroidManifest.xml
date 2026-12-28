@@ -23,6 +23,7 @@
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
+        android:resizeableActivity="true"
         android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true">
         <activity

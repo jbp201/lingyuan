@@ -5,16 +5,20 @@ import {
   SystemBarsStyle,
   type PluginListenerHandle,
 } from '@capacitor/core'
+import { watchAndroidWindow, type AndroidWindowState } from './android-window'
 import type {
   NativeReply,
   NativeRequest,
   NearbyHost,
+  NoticeTarget,
   PlatformBridge,
   SharedFile,
   SharePayload,
 } from './contracts'
 
 type Transfer = { id: string }
+type NoticePermission = 'granted' | 'prompt' | 'denied'
+type NoticeKind = 'review' | 'request' | 'finished' | 'ended' | 'pair' | 'inbox' | 'budget' | 'update'
 type Shortcut = 'compose' | 'scan' | 'link'
 type SharedSource = Transfer & { name: string; size: number; mime?: string }
 type EventData = { text?: string; file?: SharedSource; files?: SharedSource[] }
@@ -41,11 +45,20 @@ type Native = {
   discardFile(options: Transfer): Promise<void>
   readShare(options: Transfer & { offset: number }): Promise<{ base64: string }>
   releaseShare(options: Transfer): Promise<void>
-  notify(options: { title: string; body: string }): Promise<void>
+  notify(options: { kind: NoticeKind; target?: NoticeTarget }): Promise<void>
+  notificationPermission(): Promise<{ state: NoticePermission }>
+  requestNotificationPermission(): Promise<{ granted: boolean }>
+  openNotificationSettings(): Promise<void>
   background(): Promise<void>
   surface(options: { dark: boolean }): Promise<void>
   addListener(name: 'shared', callback: (data: EventData) => void): Promise<PluginListenerHandle>
   addListener(name: 'back', callback: () => void): Promise<PluginListenerHandle>
+  addListener(name: 'resume', callback: () => void): Promise<PluginListenerHandle>
+  addListener(
+    name: 'windowState',
+    callback: (state: AndroidWindowState) => void,
+  ): Promise<PluginListenerHandle>
+  addListener(name: 'notice', callback: (target: NoticeTarget) => void): Promise<PluginListenerHandle>
   addListener(
     name: 'shortcut',
     callback: (data: { action: Shortcut }) => void,
@@ -57,6 +70,7 @@ const bridge = registerPlugin<Native>('Lingyuan')
 // WebView 140+ draws behind the bars. Older versions use native padding, so both
 // the icon style and the window behind that padding must follow the chosen theme.
 if (Capacitor.getPlatform() === 'android' && typeof document !== 'undefined') {
+  watchAndroidWindow((update) => bridge.addListener('windowState', update))
   const sync = () => {
     const dark = document.documentElement.dataset.theme === 'dark'
     void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
@@ -205,6 +219,48 @@ async function receiveBatch(data: EventData, active: () => boolean): Promise<Sha
   }
 }
 
+// The native bridge receives a category, never the notification body, financial figures or a chat title.
+function noticeKind(title: string, body: string, target?: NoticeTarget): NoticeKind {
+  if (target?.page === 'usage' || title.includes('预算')) return 'budget'
+  if (/待确认|待审核|待审批/.test(title) || /等待审核|需要你审核/.test(body)) return 'review'
+  if (title.includes('任务完成')) return 'finished'
+  if (title.includes('任务已结束') || body.includes('任务已结束')) return 'ended'
+  if (body.includes('配对请求') || title.includes('配对')) return 'pair'
+  if (body.includes('等待你接收') || title.includes('待接收')) return 'request'
+  if (target?.page === 'link' || title.includes('收件')) return 'inbox'
+  return 'update'
+}
+
+// Capacitor retains the initial cold-start event until this listener exists. Keep that subscription
+// through account transitions, forwarding to the active scope owner only once it has mounted.
+const noticeObservers = new Set<(target: NoticeTarget) => void>()
+let noticeAttached = false
+let pendingNotice: NoticeTarget | undefined
+function offerNotice() {
+  if (!pendingNotice || noticeObservers.size === 0) return
+  const target = pendingNotice
+  pendingNotice = undefined
+  for (const callback of noticeObservers) callback(target)
+}
+function observeNotices(callback: (target: NoticeTarget) => void) {
+  noticeObservers.add(callback)
+  if (!noticeAttached) {
+    noticeAttached = true
+    void bridge
+      .addListener('notice', (target) => {
+        pendingNotice = target
+        offerNotice()
+      })
+      .catch(() => {
+        noticeAttached = false
+      })
+  }
+  queueMicrotask(offerNotice)
+  return () => {
+    noticeObservers.delete(callback)
+  }
+}
+
 export const android: PlatformBridge = {
   kind: 'android',
   async readSecret(key) {
@@ -247,7 +303,25 @@ export const android: PlatformBridge = {
   async findHosts() {
     return (await bridge.findHosts()).hosts
   },
-  notify: (title, body) => bridge.notify({ title, body }),
+  notify: (title, body, target) => bridge.notify({ kind: noticeKind(title, body, target), target }),
+  async notificationPermission() {
+    return (await bridge.notificationPermission()).state
+  },
+  async requestNotificationPermission() {
+    return (await bridge.requestNotificationPermission()).granted
+  },
+  openNotificationSettings: () => bridge.openNotificationSettings(),
+  onNotice: observeNotices,
+  onResume(callback) {
+    let active = true
+    const listener = bridge.addListener('resume', () => {
+      if (active) callback()
+    })
+    return () => {
+      active = false
+      void listener.then((handle) => handle.remove()).catch(() => {})
+    }
+  },
   onBack(callback) {
     const listener = bridge.addListener('back', () => {
       if (!callback()) void bridge.background()

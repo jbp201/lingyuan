@@ -2,9 +2,6 @@ package com.lingyuan.workbench;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -14,9 +11,9 @@ import android.os.Build;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
-import androidx.core.app.NotificationCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
@@ -27,7 +24,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @CapacitorPlugin(name = "Lingyuan", permissions = {
     @Permission(alias = "lan", strings = {"android.permission.ACCESS_LOCAL_NETWORK"}),
@@ -36,8 +32,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 })
 public final class LingyuanPlugin extends Plugin {
     private static final String LAN = "android.permission.ACCESS_LOCAL_NETWORK";
-    private static final String CHANNEL = "lingyuan-jobs";
-    private final AtomicInteger notices = new AtomicInteger();
+    private NoticeCenter noticeCenter;
+    private final List<PluginCall> noticeRequests = new ArrayList<>();
+    private boolean paused;
+    private Boolean keyboardVisible;
+    private boolean splitWindow;
     // Save a rotated account token without waiting for a large document provider to finish.
     private final ExecutorService credentials = Executors.newSingleThreadExecutor();
     private final ExecutorService disk = Executors.newSingleThreadExecutor();
@@ -52,6 +51,7 @@ public final class LingyuanPlugin extends Plugin {
 
     @Override public void load() {
         vault = new DeviceVault(getContext());
+        noticeCenter = new NoticeCenter(getContext());
         files = new MobileFiles(getContext());
         network = new NativeTransport();
         getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), new OnBackPressedCallback(true) {
@@ -389,6 +389,11 @@ public final class LingyuanPlugin extends Plugin {
 
     @Override protected void handleOnNewIntent(Intent intent) {
         if (intent == null) return;
+        String ticket = noticeCenter.ticket(intent);
+        if (ticket != null) {
+            followNotification(ticket);
+            return;
+        }
         String shortcut = HomeShortcuts.destination(getContext(), intent);
         if (shortcut != null) {
             notifyListeners("shortcut", new JSObject().put("action", shortcut), true);
@@ -424,37 +429,100 @@ public final class LingyuanPlugin extends Plugin {
         call.resolve();
     }
 
-    @PluginMethod public void notify(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            getContext().checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            getActivity().runOnUiThread(() -> requestPermissionForAlias("notices", call, "postNotice"));
-        } else {
-            postNotice(call);
+    private String noticePermissionState() {
+        if (noticeCenter.enabled()) return "granted";
+        if (!noticeCenter.runtimeGranted() && getPermissionState("notices") != PermissionState.DENIED) {
+            return "prompt";
         }
+        return "denied";
     }
 
-    @PermissionCallback private void postNotice(PluginCall call) {
-        if (call == null) return;
-        NotificationManager manager = getContext().getSystemService(NotificationManager.class);
-        if (!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 33 &&
-            getContext().checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)) {
-            call.reject("请先在系统设置中允许灵元发送通知。", "NOTIFICATIONS_DENIED");
-            return;
+    @PluginMethod public void notificationPermission(PluginCall call) {
+        call.resolve(new JSObject().put("state", noticePermissionState()));
+    }
+
+    @PluginMethod public void requestNotificationPermission(PluginCall call) {
+        // Only an explicit press in settings reaches the system's permission dialog.
+        getActivity().runOnUiThread(() -> {
+            String state = noticePermissionState();
+            if (!"prompt".equals(state)) {
+                call.resolve(new JSObject().put("granted", "granted".equals(state)));
+                return;
+            }
+            noticeRequests.add(call);
+            if (noticeRequests.size() == 1) {
+                requestPermissionForAlias("notices", call, "permissionResult");
+            }
+        });
+    }
+
+    @PermissionCallback private void permissionResult(PluginCall ignored) {
+        boolean granted = noticeCenter.enabled();
+        for (PluginCall pending : noticeRequests) {
+            pending.resolve(new JSObject().put("granted", granted));
         }
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
-            getContext().getString(R.string.notifications), NotificationManager.IMPORTANCE_DEFAULT));
-        Intent open = new Intent(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent tap = PendingIntent.getActivity(getContext(), 0, open,
-            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        manager.notify(notices.incrementAndGet(), new NotificationCompat.Builder(getContext(), CHANNEL)
-            .setSmallIcon(R.drawable.lingyuan_symbol)
-            .setContentTitle(call.getString("title", "灵元"))
-            .setContentText(call.getString("body", ""))
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(tap)
-            .setAutoCancel(true)
-            .build());
-        call.resolve();
+        noticeRequests.clear();
+    }
+
+    @PluginMethod public void openNotificationSettings(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startActivity(noticeCenter.settings());
+                call.resolve();
+            } catch (RuntimeException unavailable) {
+                try {
+                    getActivity().startActivity(noticeCenter.appSettings());
+                    call.resolve();
+                } catch (RuntimeException blocked) {
+                    call.reject("请前往系统设置，在灵元应用信息中打开通知。", "SETTINGS");
+                }
+            }
+        });
+    }
+
+    @PluginMethod public void notify(PluginCall call) {
+        credentials.execute(() -> {
+            try {
+                noticeCenter.post(call.getString("kind", "update"), call.getObject("target"));
+                call.resolve();
+            } catch (SecurityException denied) {
+                // A runtime grant can be revoked between checking and posting.
+                call.resolve();
+            } catch (Exception error) {
+                call.reject("无法显示本机提醒，可在任务中心查看。", "NOTICE");
+            }
+        });
+    }
+
+    private void followNotification(String ticket) {
+        credentials.execute(() -> {
+            try {
+                JSObject target = noticeCenter.consume(ticket);
+                if (target == null) return;
+                getActivity().runOnUiThread(() -> {
+                    if (!getActivity().isDestroyed()) notifyListeners("notice", target, true);
+                });
+            } catch (Exception expired) {
+                // A key invalidated by an OS reset cannot authorize navigation.
+            }
+        });
+    }
+
+    @Override protected void handleOnPause() {
+        paused = true;
+    }
+
+    void windowChanged(boolean keyboard, boolean split) {
+        if (keyboardVisible != null && keyboardVisible == keyboard && splitWindow == split) return;
+        keyboardVisible = keyboard;
+        splitWindow = split;
+        notifyListeners("windowState", new JSObject().put("keyboard", keyboard).put("split", split), true);
+    }
+
+    @Override protected void handleOnResume() {
+        if (!paused) return; // Initial application loading is handled by the shared startup path.
+        paused = false;
+        notifyListeners("resume", new JSObject());
     }
 
     @Override protected void handleOnStart() {
@@ -472,6 +540,7 @@ public final class LingyuanPlugin extends Plugin {
     @Override protected void handleOnDestroy() {
         if (discovery != null) discovery.finish(true);
         waiting.clear();
+        noticeRequests.clear();
         network.close();
         credentials.shutdown();
         recognition.shutdown();

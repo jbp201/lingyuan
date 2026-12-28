@@ -18,22 +18,31 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /** One authenticated record per key. Neither credentials nor record names go into preferences. */
 final class DeviceVault {
-    private static final String ALIAS = "com.lingyuan.workbench.storage.v1";
+    private final String alias;
     private static final String PROVIDER = "AndroidKeyStore";
     private static final int IV_BYTES = 12;
     private final File directory;
 
     DeviceVault(Context context) {
-        directory = new File(context.getNoBackupFilesDir(), "vault");
+        this(context, "vault", "com.lingyuan.workbench.storage.v1");
+    }
+
+    static DeviceVault notificationRoutes(Context context) {
+        return new DeviceVault(context, "notice-routes", "com.lingyuan.workbench.notices.v1");
+    }
+
+    private DeviceVault(Context context, String folder, String alias) {
+        directory = new File(context.getNoBackupFilesDir(), folder);
+        this.alias = alias;
     }
 
     private SecretKey secretKey(boolean create) throws Exception {
         KeyStore keyStore = KeyStore.getInstance(PROVIDER);
         keyStore.load(null);
-        if (keyStore.containsAlias(ALIAS)) return (SecretKey) keyStore.getKey(ALIAS, null);
+        if (keyStore.containsAlias(alias)) return (SecretKey) keyStore.getKey(alias, null);
         if (!create) throw new IllegalStateException("Device key unavailable");
         KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER);
-        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+        generator.init(new KeyGenParameterSpec.Builder(alias,
                 KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
