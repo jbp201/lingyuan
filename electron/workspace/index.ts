@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import type { ChangePlan, WorkspaceAction, WorkspaceOutput, WorkspacePort, WorkspaceReply } from '../../src/code/contracts'
+import type {
+  ChangePlan,
+  WorkspaceAction,
+  WorkspaceOutput,
+  WorkspacePort,
+  WorkspaceReply,
+} from '../../src/code/contracts'
 import { findFiles, preparePlan, relativeName } from '../../src/code/files'
 import { enumerate, readDisk, selectRoot, verifyRoot, type Root } from './disk'
 import { Journal, type WorkspaceVault } from './journal'
@@ -8,119 +14,142 @@ import { executeCommand, planCommand } from './commands'
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
 export interface WorkspaceOptions {
-  chooseDirectory:()=>Promise<string|null>
-  emit:(event:WorkspaceOutput)=>void
-  vault:WorkspaceVault
-  storageRoot?:string
+  chooseDirectory: () => Promise<string | null>
+  emit: (event: WorkspaceOutput) => void
+  vault: WorkspaceVault
+  storageRoot?: string
 }
 
-export function createWorkspaceService(options:WorkspaceOptions):WorkspacePort {
-  let current:{root:Root; journal:Journal}|undefined
-  let closed=false
-  let tail=Promise.resolve()
-  const executions=new Map<string,AbortController>()
-  const edits=new Map<string,ChangePlan>()
-  const commands=new Map<string,Awaited<ReturnType<typeof planCommand>>>()
+export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort {
+  let current: { root: Root; journal: Journal } | undefined
+  let closed = false
+  let tail = Promise.resolve()
+  const executions = new Map<string, AbortController>()
+  const edits = new Map<string, ChangePlan>()
+  const commands = new Map<string, Awaited<ReturnType<typeof planCommand>>>()
   function clear() {
-    for(const control of executions.values()) control.abort()
-    current=undefined
+    for (const control of executions.values()) control.abort()
+    current = undefined
     edits.clear()
     commands.clear()
   }
-  function remember<T>(store:Map<string,T>,key:string,value:T) {
-    store.set(key,value)
-    if(store.size>12) store.delete(store.keys().next().value!)
+  function remember<T>(store: Map<string, T>, key: string, value: T) {
+    store.set(key, value)
+    if (store.size > 12) store.delete(store.keys().next().value!)
   }
-  function validate(lease:string) {
-    if(closed || !current || current.root.project.lease!==lease) throw new Error('当前项目已改变，请重新选择文件。')
+  function validate(lease: string) {
+    if (closed || !current || current.root.project.lease !== lease)
+      throw new Error('当前项目已改变，请重新选择文件。')
     return current
   }
 
-  async function perform(action:WorkspaceAction):Promise<WorkspaceReply<WorkspaceAction>> {
-    if(closed) throw new Error('工作区已关闭。')
-    if(action.type==='choose') {
-      const selected=await options.chooseDirectory()
-      if(!selected) return null
-      const root=await selectRoot(selected,action.scope)
-      if(closed) throw new Error('工作区已关闭。')
+  async function perform(action: WorkspaceAction): Promise<WorkspaceReply<WorkspaceAction>> {
+    if (closed) throw new Error('工作区已关闭。')
+    if (action.type === 'choose') {
+      const selected = await options.chooseDirectory()
+      if (!selected) return null
+      const root = await selectRoot(selected, action.scope)
+      if (closed) throw new Error('工作区已关闭。')
       clear()
-      current={root,journal:new Journal(options.vault,root)}
-      return {...root.project}
+      current = { root, journal: new Journal(options.vault, root) }
+      return { ...root.project }
     }
-    const {root,journal}=validate(action.lease)
-    if(action.type==='close') return clear()
+    const { root, journal } = validate(action.lease)
+    if (action.type === 'close') return clear()
     await verifyRoot(root)
     validate(action.lease)
-    const read=async(path:string)=>(await readDisk(root,relativeName(path)))?.document??null
-    switch(action.type) {
-      case 'tree': return enumerate(root)
+    const read = async (path: string) => (await readDisk(root, relativeName(path)))?.document ?? null
+    switch (action.type) {
+      case 'tree':
+        return enumerate(root)
       case 'read': {
-        const file=await read(action.path)
-        if(!file) throw new Error('文件已不存在，请刷新项目。')
+        const file = await read(action.path)
+        if (!file) throw new Error('文件已不存在，请刷新项目。')
         return file
       }
       case 'search': {
-        const tree=await enumerate(root)
-        const result=await findFiles(tree.files,action,read)
+        const tree = await enumerate(root)
+        const result = await findFiles(tree.files, action, read)
         result.truncated ||= tree.truncated
         return result
       }
-      case 'history':return journal.history()
+      case 'history':
+        return journal.history()
       case 'prepare': {
-        const plan=await preparePlan({id:randomUUID(),lease:action.lease,title:action.title,runId:action.runId},action.files,read)
-        remember(edits,plan.id,plan)
+        const plan = await preparePlan(
+          { id: randomUUID(), lease: action.lease, title: action.title, runId: action.runId },
+          action.files,
+          read,
+        )
+        remember(edits, plan.id, plan)
         return structuredClone(plan)
       }
       case 'apply': {
-        const plan=edits.get(action.planId)
-        if(!plan) throw new Error('请先审阅本次变更。')
+        const plan = edits.get(action.planId)
+        if (!plan) throw new Error('请先审阅本次变更。')
         edits.delete(plan.id)
-        return journal.apply(plan,action.paths)
+        return journal.apply(plan, action.paths)
       }
       case 'discard':
         edits.delete(action.planId)
         commands.delete(action.planId)
         return
-      case 'undo':return journal.undo(action.id)
+      case 'undo':
+        return journal.undo(action.id)
       case 'prepareCommand': {
-        const command=await planCommand(root,action.command,action.runId)
-        remember(commands,command.plan.id,command)
+        const command = await planCommand(root, action.command, action.runId)
+        remember(commands, command.plan.id, command)
         return structuredClone(command.plan)
       }
       case 'run': {
-        const prepared=commands.get(action.planId)
-        if(!prepared) throw new Error('请重新确认命令。')
+        const prepared = commands.get(action.planId)
+        if (!prepared) throw new Error('请重新确认命令。')
         commands.delete(action.planId)
-        const controller=executions.get(action.requestId)
-        if(!controller) throw new Error('命令请求已失效。')
+        const controller = executions.get(action.requestId)
+        if (!controller) throw new Error('命令请求已失效。')
         controller.signal.throwIfAborted()
-        return executeCommand(root,prepared,action.requestId,controller.signal,options.emit)
+        return executeCommand(root, prepared, action.requestId, controller.signal, options.emit)
       }
-      case 'stop':return
-      default: throw new Error('未知项目操作。')
+      case 'stop':
+        return
+      default:
+        throw new Error('未知项目操作。')
     }
   }
-  const dispatch:WorkspacePort['dispatch']=async <A extends WorkspaceAction>(action:A):Promise<WorkspaceReply<A>>=>{
-    if(action.type==='stop') {
+  const dispatch: WorkspacePort['dispatch'] = async <A extends WorkspaceAction>(
+    action: A,
+  ): Promise<WorkspaceReply<A>> => {
+    if (action.type === 'stop') {
       validate(action.lease)
       executions.get(action.requestId)?.abort()
       return undefined as WorkspaceReply<A>
     }
-    if(action.type==='close' && current?.root.project.lease===action.lease) {
-      for(const control of executions.values()) control.abort()
+    if (action.type === 'close' && current?.root.project.lease === action.lease) {
+      for (const control of executions.values()) control.abort()
     }
-    const request=structuredClone(action)
-    if(request.type==='run') {
+    const request = structuredClone(action)
+    if (request.type === 'run') {
       validate(request.lease)
-      if(executions.size) throw new Error('已有项目命令正在运行。')
+      if (executions.size) throw new Error('已有项目命令正在运行。')
       // Register before queueing so an immediate Stop can also cancel a pending launch.
-      executions.set(request.requestId,new AbortController())
+      executions.set(request.requestId, new AbortController())
     }
-    const operation=tail.then(()=>perform(request)).finally(()=>{
-      if(request.type==='run') executions.delete(request.requestId)
-    })
-    tail=operation.then(()=>undefined,()=>undefined)
+    const operation = tail
+      .then(() => perform(request))
+      .finally(() => {
+        if (request.type === 'run') executions.delete(request.requestId)
+      })
+    tail = operation.then(
+      () => undefined,
+      () => undefined,
+    )
     return operation as Promise<WorkspaceReply<A>>
   }
-  return {dispatch,dispose(){closed=true;clear()}}
+  return {
+    dispatch,
+    dispose() {
+      closed = true
+      clear()
+    },
+  }
 }

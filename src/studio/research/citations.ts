@@ -1,10 +1,17 @@
 import type { CitationStyle, Source, SourceType } from '../model'
 
 export const sourceLabels: Record<SourceType, string> = {
-  journal: '期刊论文', book: '图书', conference: '会议论文', thesis: '学位论文', online: '网页', other: '其他'
+  journal: '期刊论文',
+  book: '图书',
+  conference: '会议论文',
+  thesis: '学位论文',
+  online: '网页',
+  other: '其他',
 }
 export const citeLabels: Record<CitationStyle, string> = {
-  gb: 'GB/T 7714 顺序编码', apa: 'APA 作者年份', ieee: 'IEEE'
+  gb: 'GB/T 7714 顺序编码',
+  apa: 'APA 作者年份',
+  ieee: 'IEEE',
 }
 
 export function findDoi(text: string): string {
@@ -23,7 +30,11 @@ export function sourceUrl(item: Source): string | undefined {
   return undefined
 }
 
-const compact = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '')
+const compact = (text: string) =>
+  text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]/gu, '')
 
 export function mergeSources(current: Source[], additions: Source[]): { items: Source[]; skipped: number } {
   const items = current.slice()
@@ -38,17 +49,18 @@ export function mergeSources(current: Source[], additions: Source[]): { items: S
   let skipped = 0
   for (const entry of additions) {
     const byTitle = entry.title && entry.year ? titles.get(compact(entry.title) + entry.year) : undefined
-    const match = (entry.doi ? dois.get(entry.doi.toLowerCase()) : undefined) ??
+    const match =
+      (entry.doi ? dois.get(entry.doi.toLowerCase()) : undefined) ??
       (byTitle !== undefined && !(entry.doi && items[byTitle].doi) ? byTitle : undefined)
     if (match !== undefined) {
       const old = items[match]
       if (old.provenance === 'local' && entry.provenance !== 'local' && !old.title) {
-        items[match] = { ...entry, key: old.key, notes: old.notes, tags: old.tags, readings:old.readings }
+        items[match] = { ...entry, key: old.key, notes: old.notes, tags: old.tags, readings: old.readings }
         index(items[match], match)
       }
       // An overlapping catalog may be the only one carrying a withdrawal notice.
-      if(entry.flag && (!items[match].flag || entry.flag==='withdrawn')) {
-        items[match]={...items[match], flag:entry.flag}
+      if (entry.flag && (!items[match].flag || entry.flag === 'withdrawn')) {
+        items[match] = { ...items[match], flag: entry.flag }
       }
       skipped++
       continue
@@ -67,13 +79,18 @@ export function mergeSources(current: Source[], additions: Source[]): { items: S
 
 function western(author: string): { last: string; initials: string } | null {
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(author)) return null
-  if (/\b(university|inc\.?|association|committee|institute|organization|consortium|group)\b/i.test(author)) return null
+  if (/\b(university|inc\.?|association|committee|institute|organization|consortium|group)\b/i.test(author))
+    return null
   const [left, right] = author.split(',').map((part) => part.trim())
   const words = left.split(/\s+/g)
   if (!right && words.length < 2) return null
   const last = right ? left : words.pop() || left
   const given = right || words.join(' ')
-  const initials = given.match(/\p{L}+/gu)?.map((word) => word[0].toUpperCase() + '.').join(' ') || ''
+  const initials =
+    given
+      .match(/\p{L}+/gu)
+      ?.map((word) => word[0].toUpperCase() + '.')
+      .join(' ') || ''
   return { last, initials }
 }
 
@@ -101,11 +118,22 @@ function names(item: Source, style: CitationStyle) {
   if (style === 'ieee' && listed.length > 6) return listed[0] + ' et al.'
   if (style === 'gb' || listed.length < 2) return listed.join(', ')
   const last = listed.pop()
-  return listed.join(', ') + (listed.length > 1 || style === 'apa' ? ',' : '') +
-    (style === 'apa' ? ' & ' : ' and ') + last
+  return (
+    listed.join(', ') +
+    (listed.length > 1 || style === 'apa' ? ',' : '') +
+    (style === 'apa' ? ' & ' : ' and ') +
+    last
+  )
 }
 
-const recordTypes: Record<SourceType, string> = { journal: 'J', book: 'M', conference: 'C', thesis: 'D', online: 'EB/OL', other: 'Z' }
+const recordTypes: Record<SourceType, string> = {
+  journal: 'J',
+  book: 'M',
+  conference: 'C',
+  thesis: 'D',
+  online: 'EB/OL',
+  other: 'Z',
+}
 
 export function reference(item: Source, style: CitationStyle, order?: number): string {
   const authors = names(item, style)
@@ -115,29 +143,47 @@ export function reference(item: Source, style: CitationStyle, order?: number): s
   const vol = (volume ?? '') + (issue ? '(' + issue + ')' : '')
   if (!title) return index + (link ?? authors)
   if (style === 'apa') {
-    const lead = authors ? [sentence(authors), year && '(' + year + ').', sentence(title)] :
-      [sentence(title), year && '(' + year + ').']
-    const container = item.type === 'book' ? publisher :
-      item.type === 'conference' ? join([publication && 'In ' + publication, pages && '(pp. ' + pages + ')', publisher], ', ') :
-        join([publication || publisher, vol, pages], ', ')
+    const lead = authors
+      ? [sentence(authors), year && '(' + year + ').', sentence(title)]
+      : [sentence(title), year && '(' + year + ').']
+    const container =
+      item.type === 'book'
+        ? publisher
+        : item.type === 'conference'
+          ? join([publication && 'In ' + publication, pages && '(pp. ' + pages + ')', publisher], ', ')
+          : join([publication || publisher, vol, pages], ', ')
     return join([...lead, sentence(container ?? ''), link], ' ')
   }
   if (style === 'ieee') {
     const work = item.type === 'book' ? title : '“' + title + '”'
-    const details = join([authors, work, publication || publisher, volume && 'vol. ' + volume,
-      issue && 'no. ' + issue, pages && 'pp. ' + pages, year, doi ? 'doi: ' + doi : link], ', ')
+    const details = join(
+      [
+        authors,
+        work,
+        publication || publisher,
+        volume && 'vol. ' + volume,
+        issue && 'no. ' + issue,
+        pages && 'pp. ' + pages,
+        year,
+        doi ? 'doi: ' + doi : link,
+      ],
+      ', ',
+    )
     return index + sentence(details)
   }
   const lead = title + '[' + recordTypes[item.type] + ']'
   const imprint = join([place, publisher], ': ')
-  const medium = item.type === 'journal' ? join([publication, year, vol], ', ') :
-    item.type === 'conference' ? join([publication, imprint, year], ', ') :
-      join([imprint || publication, year], ', ')
+  const medium =
+    item.type === 'journal'
+      ? join([publication, year, vol], ', ')
+      : item.type === 'conference'
+        ? join([publication, imprint, year], ', ')
+        : join([imprint || publication, year], ', ')
   const body = join([lead, join([medium, pages], ': ')], item.type === 'conference' ? '//' : '. ')
   return index + join([sentence(authors), sentence(body), doi ? 'DOI: ' + doi : link], ' ')
 }
 
-function apaInText(source: Source, locator?:string): string {
+function apaInText(source: Source, locator?: string): string {
   const family = source.authors.map((name) => western(name)?.last ?? name)
   const text = family.length > 2 ? family[0] + ' et al.' : family.join(' & ')
   return '(' + join([text || source.title || source.doi, source.year, locator], ', ') + ')'
@@ -148,26 +194,33 @@ export function compileCitations(text: string, sources: Source[], style: Citatio
   const ordered: Source[] = []
   const unresolved = new Set<string>()
   const used = new Map<string, number>()
-  const body = text.replace(/```[\s\S]*?```|`[^`\n]*`|\[@([\w:.-]+)(?:,\s*([^\]\n]+))?\]/g, (token, key?: string, locator?: string) => {
-    if (!key) return token
-    const source = available.get(key)
-    if (!source) { unresolved.add(key); return token }
-    if (!used.has(key)) {
-      ordered.push(source)
-      used.set(key, ordered.length)
-    }
-    const at = locator?.trim()
-    if (style === 'apa') return apaInText(source, at)
-    const number = '[' + used.get(key) + ']'
-    if (!at) return number
-    return style === 'ieee' ? '[' + used.get(key) + ', ' + at + ']' : number + '（' + at + '）'
-  })
-  if (style === 'apa') ordered.sort((a, b) => (a.authors[0] ?? a.title).localeCompare(b.authors[0] ?? b.title))
+  const body = text.replace(
+    /```[\s\S]*?```|`[^`\n]*`|\[@([\w:.-]+)(?:,\s*([^\]\n]+))?\]/g,
+    (token, key?: string, locator?: string) => {
+      if (!key) return token
+      const source = available.get(key)
+      if (!source) {
+        unresolved.add(key)
+        return token
+      }
+      if (!used.has(key)) {
+        ordered.push(source)
+        used.set(key, ordered.length)
+      }
+      const at = locator?.trim()
+      if (style === 'apa') return apaInText(source, at)
+      const number = '[' + used.get(key) + ']'
+      if (!at) return number
+      return style === 'ieee' ? '[' + used.get(key) + ', ' + at + ']' : number + '（' + at + '）'
+    },
+  )
+  if (style === 'apa')
+    ordered.sort((a, b) => (a.authors[0] ?? a.title).localeCompare(b.authors[0] ?? b.title))
   const references = ordered.map((entry, i) => reference(entry, style, i + 1))
   const heading = [...body.matchAll(/^#{1,6}\\s+(.+)$/gm)].at(-1)?.[1].trim()
   const hasReferenceHeading = !!heading && /^(?:参考文献|references)$/i.test(heading)
   const markdown = references.length
-    ? body.trimEnd() + (hasReferenceHeading?'\n\n':'\n\n## 参考文献\n\n') + references.join('\n\n')
+    ? body.trimEnd() + (hasReferenceHeading ? '\n\n' : '\n\n## 参考文献\n\n') + references.join('\n\n')
     : body
   return { body, markdown, references, unresolved: [...unresolved], ordered, hasReferenceHeading }
 }

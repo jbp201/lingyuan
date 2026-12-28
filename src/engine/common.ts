@@ -2,7 +2,7 @@ import type { HttpReply, HttpRequest, Transport } from './contracts'
 
 export type JsonObject = Record<string, unknown>
 export function object(value: unknown): JsonObject {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonObject : {}
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as JsonObject) : {}
 }
 export function rows(value: unknown): JsonObject[] {
   return Array.isArray(value) ? value.map(object) : []
@@ -14,7 +14,8 @@ export function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
 export function finite(value: unknown): number | null {
-  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN
+  const n =
+    typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN
   return Number.isFinite(n) ? n : null
 }
 export function num(value: unknown, fallback = 0): number {
@@ -51,7 +52,12 @@ export function errorText(reason: unknown, secrets: readonly string[] = []): str
 }
 
 export class EngineError extends Error {
-  constructor(message: string, readonly code: string, readonly status?: number, readonly requestId?: string) {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly status?: number,
+    readonly requestId?: string,
+  ) {
     super(message)
     this.name = 'EngineError'
   }
@@ -62,21 +68,26 @@ export function remoteError(data: unknown, reply: HttpReply, privateValues: stri
   const nested = object(value.error)
   const status = reply.status
   const description = str(nested.message) || str(value.message) || str(value.error)
-  const message = description || ({
-    401: '登录或密钥已失效，请重新登录或更换密钥。',
-    402: '可用额度不足。',
-    403: '当前凭据没有访问权限。',
-    404: '服务未开放此模型或请求协议。',
-    429: '请求过于频繁或当前额度不足，请稍后再试。',
-    503: '暂无可用渠道，请稍后再试。',
-  } as Record<number,string>)[status] || `服务返回异常（HTTP ${status}）。`
-  return new EngineError(redact(message, privateValues).slice(0,640), 'provider', status, requestId(reply))
+  const message =
+    description ||
+    (
+      {
+        401: '登录或密钥已失效，请重新登录或更换密钥。',
+        402: '可用额度不足。',
+        403: '当前凭据没有访问权限。',
+        404: '服务未开放此模型或请求协议。',
+        429: '请求过于频繁或当前额度不足，请稍后再试。',
+        503: '暂无可用渠道，请稍后再试。',
+      } as Record<number, string>
+    )[status] ||
+    `服务返回异常（HTTP ${status}）。`
+  return new EngineError(redact(message, privateValues).slice(0, 640), 'provider', status, requestId(reply))
 }
 
 export function identifier(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') return crypto.randomUUID()
   const bytes = crypto.getRandomValues(new Uint8Array(16))
-  return Array.from(bytes, b => b.toString(16).padStart(2,'0')).join('')
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 export function check(signal?: AbortSignal): void {
@@ -88,66 +99,80 @@ export function interruptible<T>(operation: Promise<T>, signal: AbortSignal): Pr
   return new Promise((resolve, reject) => {
     const stop = () => reject(signal.reason ?? new EngineError('已停止。', 'cancelled'))
     if (signal.aborted) stop()
-    else signal.addEventListener('abort',stop,{once:true})
-    operation.then(resolve,reject).finally(()=>signal.removeEventListener('abort',stop))
+    else signal.addEventListener('abort', stop, { once: true })
+    operation.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
   })
 }
 
-export function linkSignals(controller: AbortController, ...sources: (AbortSignal | undefined)[]): () => void {
-  const detach: (()=>void)[]=[]
+export function linkSignals(
+  controller: AbortController,
+  ...sources: (AbortSignal | undefined)[]
+): () => void {
+  const detach: (() => void)[] = []
   for (const signal of sources) {
     if (!signal) continue
-    const forward=()=>controller.abort(signal.reason)
+    const forward = () => controller.abort(signal.reason)
     if (signal.aborted) forward()
     else {
-      signal.addEventListener('abort',forward,{once:true})
-      detach.push(()=>signal.removeEventListener('abort',forward))
+      signal.addEventListener('abort', forward, { once: true })
+      detach.push(() => signal.removeEventListener('abort', forward))
     }
   }
-  return ()=>{ for(const remove of detach) remove() }
+  return () => {
+    for (const remove of detach) remove()
+  }
 }
 
-export async function readBody(body: HttpReply['body'], signal: AbortSignal, maximum = 12_000_000): Promise<string> {
+export async function readBody(
+  body: HttpReply['body'],
+  signal: AbortSignal,
+  maximum = 12_000_000,
+): Promise<string> {
   check(signal)
   if (typeof body === 'string' && body.length <= maximum) return body
-  let text=''
+  let text = ''
   if (typeof body !== 'string') {
-    for await(const chunk of body) {
+    for await (const chunk of body) {
       check(signal)
       text += chunk
       if (text.length > maximum) break
     }
     if (text.length <= maximum) return text
   }
-  throw new EngineError('服务返回的内容过大。','size')
+  throw new EngineError('服务返回的内容过大。', 'size')
 }
 
 /** Management and discovery requests only. No retries or redirects are delegated to the bridge. */
 export async function jsonRequest(
-  transport: Transport, request: HttpRequest, caller?: AbortSignal, privateValues: string[] = [],
-): Promise<{reply: HttpReply; data: JsonObject}> {
+  transport: Transport,
+  request: HttpRequest,
+  caller?: AbortSignal,
+  privateValues: string[] = [],
+): Promise<{ reply: HttpReply; data: JsonObject }> {
   const controller = new AbortController()
-  const unlink = linkSignals(controller,caller)
-  const {signal} = controller
-  const timer = setTimeout(()=>controller.abort(new EngineError('连接服务超时。','timeout')),25_000)
+  const unlink = linkSignals(controller, caller)
+  const { signal } = controller
+  const timer = setTimeout(() => controller.abort(new EngineError('连接服务超时。', 'timeout')), 25_000)
   try {
     check(signal)
-    const reply = await interruptible(transport(request,signal),signal)
-    const text = await interruptible(readBody(reply.body,signal),signal)
+    const reply = await interruptible(transport(request, signal), signal)
+    const text = await interruptible(readBody(reply.body, signal), signal)
     let value: unknown
-    try { value=JSON.parse(text.replace(/^\uFEFF/,'').trim()) } catch {
-      if (reply.status < 200 || reply.status >= 300) throw remoteError(null,reply,privateValues)
-      throw new EngineError('服务返回的内容不是有效的 JSON。', 'format',reply.status,requestId(reply))
+    try {
+      value = JSON.parse(text.replace(/^\uFEFF/, '').trim())
+    } catch {
+      if (reply.status < 200 || reply.status >= 300) throw remoteError(null, reply, privateValues)
+      throw new EngineError('服务返回的内容不是有效的 JSON。', 'format', reply.status, requestId(reply))
     }
-    const data=object(value)
-    if (reply.status<200 || reply.status>=300 || data.success===false || data.error) {
-      throw remoteError(data,reply,privateValues)
+    const data = object(value)
+    if (reply.status < 200 || reply.status >= 300 || data.success === false || data.error) {
+      throw remoteError(data, reply, privateValues)
     }
-    return {reply,data}
-  } catch(error) {
+    return { reply, data }
+  } catch (error) {
     check(signal)
     if (error instanceof EngineError) throw error
-    throw new EngineError('无法连接服务，请检查网络和地址。','network')
+    throw new EngineError('无法连接服务，请检查网络和地址。', 'network')
   } finally {
     clearTimeout(timer)
     unlink()

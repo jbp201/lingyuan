@@ -1,0 +1,833 @@
+import { create } from 'zustand'
+import { CloudClient, CloudError, type CloudState } from './cloud'
+import {
+  allowDefault,
+  copyPeer,
+  linkFor,
+  parseWire,
+  peerKey,
+  redactShare,
+  remoteId,
+  snapshotFor,
+  type Peer,
+  type PeerRef,
+  type Wire,
+  type Message,
+  type HandOff,
+  type InboxItem,
+  type Permissions,
+  type Snapshot,
+  type DispatchRecord,
+  type DispatchStage,
+} from './wire'
+import { account, engine, getBinding, useAccount } from '../core/models'
+import {
+  data,
+  id,
+  scope,
+  saveLocal,
+  safeError,
+  toast,
+  update,
+  ui,
+  threadById,
+  replaceThread,
+  warn,
+  short,
+} from '../core/app'
+import { readData, writeData } from '../core/storage'
+import { busy, decide, registerRemoteHandler, stopEntry, submit, type RemoteInput } from '../core/runner'
+import type { Thread } from '../core/types'
+import { platform, isAndroid, isDesktop } from '../platform'
+import { local, localSend, hostCommand } from './local'
+import { base64Encode, base64Decode, MAX_TRANSFER } from '../shared/lan'
+
+type Out = { peer: PeerRef; wire: Wire; key?: string; failed?: string }
+type Saved = {
+  rules: Record<string, Permissions>
+  noticed: string[]
+  outgoing: Out[]
+  requests: HandOff[]
+  reports: DispatchRecord[]
+  inbox: InboxItem[]
+  known: string[]
+  name: string
+}
+export type HubState = Saved & {
+  cloud?: CloudState
+  online: boolean
+  busy: boolean
+  problem: string
+  peers: Peer[]
+  status?: string
+  lastSync?: number
+  loaded: boolean
+}
+const blank = (): Saved => ({
+  rules: {},
+  noticed: [],
+  outgoing: [],
+  requests: [],
+  reports: [],
+  inbox: [],
+  known: [],
+  name: '',
+})
+const initial = (): HubState => ({
+  ...blank(),
+  online: false,
+  loaded: false,
+  busy: false,
+  problem: '',
+  peers: [],
+})
+export const useHub = create<HubState>(initial)
+export const hub = useHub.getState
+const set = useHub.setState
+let generation = 0
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+let loop: Promise<void> | undefined
+let sending: Promise<void> | undefined
+let delivery: Promise<void> = Promise.resolve()
+let appName = ''
+const sentTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const client = new CloudClient({
+  transport: platform.transport,
+  readSecret: platform.readSecret,
+  writeSecret: platform.writeSecret,
+  linkSession: engine.station.linkSession,
+})
+const storeName = () => scope() + '.sync-work'
+const fileName = (key: string, n: number) => scope() + '.packet.' + key + '.' + n
+async function persist() {
+  if (!hub().loaded) return
+  const { rules, noticed, outgoing, requests, reports, inbox, known, name } = hub()
+  await writeData(storeName(), { rules, noticed, outgoing, requests, reports, inbox, known, name })
+}
+function patch(next: Partial<Saved>) {
+  set(next)
+  return persist()
+}
+function addr(peer: PeerRef) {
+  return hub().peers.find((p) => peerKey(p) === peerKey(peer))
+}
+function report(id: string, change: Partial<DispatchRecord>) {
+  if (!hub().reports.some((r) => r.id === id)) return
+  set((s) => ({ reports: s.reports.map((r) => (r.id === id ? { ...r, ...change } : r)) }))
+}
+export function clearReport(id: string) {
+  return patch({ reports: hub().reports.filter((r) => r.id !== id) })
+}
+function peersNow() {
+  const { host, pc, connected } = local()
+  const now = Date.now()
+  const list: Peer[] = []
+  const add = (peer: Peer) => {
+    const rule = hub().rules[peerKey(peer)]
+    if (rule) peer.permission = { ...peer.permission, ...rule }
+    if (peer.channel === 'lan' && isDesktop) {
+      const active = host?.devices.find((d) => d.id === peer.device)
+      if (active) peer.permission = { ...peer.permission, ...active.access }
+    }
+    list.push(peer)
+  }
+  if (host?.active) {
+    for (const device of host.devices)
+      add({
+        name: device.name,
+        channel: 'lan',
+        device: device.id,
+        platform: 'android',
+        linkId: device.id,
+        online: now - device.lastSeen < 30000,
+        lastSeen: device.lastSeen,
+        permission: { share: true, ...device.access },
+      })
+  }
+  if (pc)
+    add({
+      name: pc.name,
+      channel: 'lan',
+      device: pc.id,
+      linkId: pc.deviceId,
+      platform: 'desktop',
+      online: connected,
+      lastSeen: connected ? now : pc.paired,
+      permission: allowDefault(),
+    })
+  const cloud = hub().cloud
+  if (data().sync && cloud) {
+    for (const device of cloud.devices)
+      if (device.id !== cloud.selfId && device.trusted && device.linked && device.linkId) {
+        add({
+          channel: 'account',
+          device: device.id,
+          linkId: device.linkId,
+          name: device.name,
+          platform: device.platform,
+          lastSeen: device.lastSeen * 1000,
+          online: hub().online && now - device.lastSeen * 1000 < 50000,
+          permission: allowDefault(),
+        })
+      }
+  }
+  return list
+}
+function refreshPeers() {
+  if (!hub().loaded) return
+  const peers = peersNow()
+  const fresh = peers.filter((p) => !hub().known.includes(peerKey(p)))
+  set({ peers })
+  if (fresh.length) {
+    void patch({ known: [...hub().known, ...fresh.map(peerKey)].slice(-200) }).catch(warn)
+    for (const p of fresh) {
+      const threads = data().threads.filter((t) => !t.private && !t.origin && !t.archived)
+      for (const t of threads.filter((t) => !!busy(t))) scheduleThread(t.id, true)
+      if (data().syncHistory) void shareRecent(p).catch(warn)
+    }
+  }
+}
+export async function setPermission(peer: PeerRef, edit: Partial<Permissions>) {
+  const old = addr(peer)
+  if (!old) throw new Error('设备连接已更改')
+  const permission = { ...old.permission, ...edit }
+  if (old.channel === 'lan' && isDesktop) {
+    await hostCommand({
+      op: 'access',
+      id: old.device,
+      access: { autoStart: permission.autoStart, review: permission.review },
+    })
+  }
+  await patch({ rules: { ...hub().rules, [peerKey(peer)]: permission } })
+  refreshPeers()
+  if (edit.share === false)
+    await patch({
+      outgoing: hub().outgoing.filter(
+        (v) => !(peerKey(v.peer) === peerKey(peer) && v.wire.body.type === 'thread'),
+      ),
+    })
+  if (edit.review !== undefined)
+    for (const t of data().threads.filter((t) => !t.origin && busy(t)?.approval)) scheduleThread(t.id, true)
+}
+export function cloudDevices() {
+  return hub().cloud?.devices.filter((d) => d.id !== hub().cloud?.selfId) || []
+}
+const time = () => Date.now()
+const ttl = 7 * 86400000
+async function transmit(row: Out) {
+  const { peer, wire } = row
+  const text = JSON.stringify(wire)
+  if (peer.channel === 'account') {
+    if (!peer.linkId) throw new Error('请先连接设备。')
+    await client.send(peer.device, text, { expectedLinkId: peer.linkId, id: wire.id })
+  } else {
+    if (text.length > 196608) throw new Error('这段对话过长，请先导出后作为文件发送。')
+    await localSend(peer.device, {
+      id: wire.id,
+      kind: 'chat',
+      title: '灵元接力',
+      text,
+      ref: wire.body.type === 'thread' ? wire.body.thread : undefined,
+    })
+  }
+}
+function blocked(row: Out) {
+  const peer = addr(row.peer)
+  return (
+    !peer ||
+    row.failed ||
+    (peer.channel === 'account' && !hub().online) ||
+    (peer.channel === 'lan' && !isDesktop && !peer.online)
+  )
+}
+function drain() {
+  if (sending) return sending
+  const serial = generation
+  const failed = new Set<string>()
+  const cycle = async () => {
+    while (serial === generation && hub().loaded) {
+      const row = hub().outgoing.find((v) => !blocked(v) && !failed.has(peerKey(v.peer)))
+      if (!row) break
+      const { id: mid, body } = row.wire
+      try {
+        const target = addr(row.peer)
+        const drop =
+          body.type === 'thread' && (!target?.permission.share || threadById(body.thread)?.private)
+        if (!drop) await transmit(row)
+        if (serial !== generation) break
+        if (hub().reports.some((r) => r.id === mid && r.stage === 'sending')) report(mid, { stage: 'sent' })
+        await patch({ outgoing: hub().outgoing.filter((v) => v.wire.id !== mid) })
+      } catch (error) {
+        if (serial !== generation) break
+        const message = safeError(error)
+        failed.add(peerKey(row.peer))
+        if (error instanceof CloudError && !error.retryable) {
+          report(mid, { stage: 'failed', note: message })
+          await patch({
+            outgoing: hub().outgoing.map((v) => (v.wire.id === mid ? { ...v, failed: message } : v)),
+          })
+        }
+        set({ status: message })
+      }
+    }
+  }
+  sending = cycle().finally(() => {
+    if (serial === generation) sending = undefined
+  })
+  return sending
+}
+export async function retryPending() {
+  for (const item of hub().outgoing) report(item.wire.id, { stage: 'sending', note: undefined })
+  await patch({ outgoing: hub().outgoing.map(({ failed: _, ...v }) => v) })
+  set({ status: undefined })
+  await drain()
+}
+export async function clearPending(mid: string) {
+  report(mid, { stage: 'stopped', note: '已取消等待发送' })
+  await patch({ outgoing: hub().outgoing.filter((v) => v.wire.id !== mid) })
+}
+async function forward(peer: PeerRef, body: Message, key?: string) {
+  if (!addr(peer)) throw new Error('设备不在已配对列表中，请检查设备接力。')
+  const identity = body.type === 'command' && body.command.kind === 'reply' ? body.command.id : id()
+  const row: Out = { peer: copyPeer(peer), key, wire: { v: 1, id: identity, time: time(), body } }
+  const queue = hub().outgoing.filter(
+    (v) => v.wire.time > time() - ttl && (!key || v.key !== key || peerKey(v.peer) !== peerKey(peer)),
+  )
+  if (queue.length >= 150) throw new Error('待发送的内容已满，请先恢复设备连接。')
+  if (body.type === 'command' || body.type === 'launch') {
+    const action = body.type === 'command' ? body.command : null
+    const title =
+      action?.kind === 'stop'
+        ? '停止任务'
+        : action?.kind === 'decision'
+          ? '审核操作'
+          : action
+            ? '补充要求'
+            : '交办任务'
+    const text =
+      body.type === 'launch'
+        ? body.text
+        : action?.kind === 'reply'
+          ? action.text
+          : action?.kind === 'decision'
+            ? action.allow
+              ? '允许本次操作'
+              : '拒绝本次操作'
+            : '请求停止'
+    const tid = body.type === 'command' ? remoteId(peer, body.thread) : undefined
+    const record: DispatchRecord = {
+      id: identity,
+      peer: copyPeer(peer),
+      at: time(),
+      title,
+      text: short(text, 700),
+      thread: tid,
+      stage: 'sending',
+    }
+    set((s) => ({ reports: [record, ...s.reports].slice(0, 100) }))
+  }
+  queue.push(row)
+  await patch({ outgoing: queue })
+  void drain().catch(warn)
+  return row.wire.id
+}
+export async function shareThread(ref: PeerRef, t: Thread) {
+  const p = addr(ref)
+  if (!p || !p.permission.share || t.private || t.origin || !t.entries.length) return
+  const snapshot = snapshotFor(t, p)
+  await forward(p, snapshot, 'thread/' + t.id)
+}
+export async function shareRecent(ref: PeerRef) {
+  const peer = addr(ref)
+  if (!peer?.permission.share) throw new Error('请先允许共享本机的新对话。')
+  const list = data()
+    .threads.filter((t) => !t.private && !t.origin && !t.archived && t.entries.length)
+    .sort((a, b) => b.updated - a.updated)
+    .slice(0, 20)
+  if (!list.length) return 0
+  const key = peerKey(peer)
+  for (const t of list.reverse()) {
+    if (!hub().peers.find((p) => peerKey(p) === key)) break
+    await shareThread(peer, t)
+  }
+  return list.length
+}
+function scheduleThread(tid: string, force = false) {
+  if (!hub().loaded || !data().syncConversations) return
+  const old = sentTimers.get(tid)
+  if (old && !force) return
+  if (old) clearTimeout(old)
+  const serial = generation
+  sentTimers.set(
+    tid,
+    setTimeout(
+      () => {
+        sentTimers.delete(tid)
+        if (serial !== generation || !data().syncConversations) return
+        const t = threadById(tid)
+        if (!t || t.origin || t.private) return
+        for (const peer of hub().peers) {
+          if (!peer.permission.share) continue
+          void shareThread(peer, t).catch((e) => set({ status: safeError(e) }))
+        }
+      },
+      force ? 50 : 1350,
+    ),
+  )
+}
+window.addEventListener('lingyuan:thread', (event) => {
+  const { threadId, final } = (event as CustomEvent<{ threadId: string; final: boolean }>).detail
+  scheduleThread(threadId, final)
+})
+function rememberSnapshot(peer: Peer, body: Snapshot) {
+  const tid = remoteId(peer, body.thread)
+  const existing = threadById(tid)
+  if (existing?.originAt && existing.originAt > body.updated) return
+  const prior = existing?.entries || []
+  const first = body.items[0]
+  const older =
+    body.partial && first
+      ? prior.filter((m) => m.at < first.at && !body.items.some((r) => r.id === m.id))
+      : []
+  const entries = [...older, ...body.items]
+  for (const r of hub().reports.filter((r) => peerKey(r.peer) === peerKey(peer))) {
+    const i = entries.findIndex((m) => m.role === 'user' && m.id === r.id)
+    if (i < 0) continue
+    const reply = entries[i + 1]
+    const state: DispatchStage =
+      entries[i].state === 'queued'
+        ? 'waiting'
+        : reply?.role === 'assistant' && reply.state && reply.state !== 'queued'
+          ? reply.state
+          : 'running'
+    report(r.id, { stage: state, thread: tid, note: undefined })
+  }
+  const copy: Thread = {
+    id: tid,
+    created: body.created,
+    updated: Math.min(Date.now() + 60000, body.updated),
+    title: body.title,
+    originAt: body.updated,
+    entries,
+    origin: linkFor(peer, body.thread),
+    archived: existing?.archived,
+    pinned: existing?.pinned,
+    mode: body.mode,
+    skill: body.skill,
+  }
+  replaceThread(copy)
+  const pending = busy(copy)?.approval
+  if (pending && busy(existing)?.approval?.id !== pending.id) {
+    toast(peer.name + ' 正在等待确认')
+    if (data().notify) void platform.notify?.('灵元设备接力', '有新的操作等待审核。')
+  }
+}
+function findRequest(originId: string) {
+  return data().threads.find((t) => !t.origin && t.entries.some((e) => e.id === originId))
+}
+async function executeRequest(item: HandOff) {
+  const existing = findRequest(item.id)
+  if (existing) {
+    scheduleThread(existing.id, true)
+    return existing.id
+  }
+  const bound = getBinding()
+  if (!bound) throw new Error('请先在本机选择用于设备接力的模型')
+  const peer = addr(item.peer)
+  if (!peer || !peer.permission.share) throw new Error('该设备的同步已经关闭')
+  const original = item.thread ? threadById(item.thread) : undefined
+  if (item.thread && (!original || original.origin || original.private))
+    throw new Error('原始对话已删除或停止共享。')
+  const tid = await submit({
+    thread: original?.id,
+    text: item.text,
+    mode: original?.mode || item.mode,
+    binding: bound,
+    quiet: true,
+    project: original?.project,
+    origin: peer.name,
+    skill: original?.skill || item.skill,
+    refId: item.id,
+  })
+  await saveLocal()
+  if (tid) scheduleThread(tid, true)
+  return tid
+}
+function addInbox(item: InboxItem) {
+  set({ inbox: [item, ...hub().inbox.filter((v) => v.id !== item.id)].slice(0, 120) })
+}
+async function receipt(
+  peer: PeerRef,
+  ref: string,
+  text: string,
+  stage: Extract<Message, { type: 'notice' }>['stage'] = 'declined',
+) {
+  if (addr(peer)) await forward(peer, { type: 'notice', ref, text, stage })
+}
+export async function respond(item: HandOff, allow: boolean) {
+  const tid = allow ? await executeRequest(item) : undefined
+  await patch({ requests: hub().requests.filter((r) => r.id !== item.id) })
+  await receipt(
+    item.peer,
+    item.id,
+    allow ? '已接受，任务将在原设备运行。' : '对方没有接受这次请求。',
+    allow ? 'running' : 'declined',
+  )
+  return tid
+}
+async function takeTask(item: HandOff) {
+  const peer = addr(item.peer)
+  if (!peer) return
+  if (!peer.permission.share || !data().syncConversations) {
+    await receipt(peer, item.id, '该设备已关闭任务同步。')
+    return
+  }
+  if (findRequest(item.id) || hub().requests.some((i) => i.id === item.id)) return
+  if (peer.permission.autoStart && getBinding() && Math.abs(Date.now() - item.when) < 300000) {
+    try {
+      await executeRequest(item)
+      return
+    } catch (e) {
+      set({ status: safeError(e) })
+    }
+  }
+  set({ requests: [item, ...hub().requests].slice(0, 60) })
+  await receipt(peer, item.id, '等待对方确认是否执行。', 'waiting')
+  toast(peer.name + ' 请求在此设备处理任务')
+  if (data().notify) void platform.notify?.('灵元设备接力', '有新的任务等待你接收。')
+}
+async function processCommand(peer: Peer, wire: Wire, target: string, cmd: RemoteInput) {
+  const thread = threadById(target)
+  if (!thread || thread.origin || thread.private || !peer.permission.share || !data().syncConversations) {
+    await receipt(peer, wire.id, '当前对话已停止共享。')
+    return
+  }
+  const running = busy(thread)
+  if (cmd.kind === 'reply') {
+    return takeTask({
+      id: cmd.id,
+      thread: thread.id,
+      mode: thread.mode || 'chat',
+      peer: copyPeer(peer),
+      text: cmd.text,
+      when: wire.time,
+    })
+  }
+  if (!running || running.id !== cmd.run || Math.abs(wire.time - Date.now()) > 180000) {
+    await receipt(peer, wire.id, '操作已过期。请查看最新任务状态。')
+    scheduleThread(thread.id, true)
+    return
+  }
+  if (cmd.kind === 'stop') {
+    stopEntry(thread, cmd.run)
+    await receipt(peer, wire.id, '任务已停止。', 'stopped')
+  } else if (cmd.kind === 'decision') {
+    if (!peer.permission.review || running.approval?.id !== cmd.id) {
+      await receipt(peer, wire.id, '此设备没有审核权限或请求已结束。')
+      return
+    }
+    decide(thread, running.id, cmd.id, cmd.allow, cmd.note)
+    await receipt(peer, wire.id, cmd.allow ? '已向原设备确认。' : '已拒绝此次操作。', 'confirmed')
+  }
+}
+async function deliver(peer: Peer, wire: Wire) {
+  const body = wire.body
+  if (!addr(peer) || hub().noticed.includes(wire.id)) return
+  if (body.type === 'thread') rememberSnapshot(peer, body)
+  else if (body.type === 'command') await processCommand(peer, wire, body.thread, body.command)
+  else if (body.type === 'launch')
+    await takeTask({
+      id: wire.id,
+      text: body.text,
+      mode: body.mode,
+      skill: body.skill,
+      when: wire.time,
+      peer: copyPeer(peer),
+    })
+  else if (body.type === 'notice' || body.type === 'note') {
+    const title = body.type === 'note' ? body.title : '任务反馈'
+    if (body.type === 'notice') {
+      const record = hub().reports.find((r) => r.id === body.ref && peerKey(r.peer) === peerKey(peer))
+      if (
+        record &&
+        body.stage &&
+        ['waiting', 'running', 'stopped', 'declined', 'confirmed'].includes(body.stage)
+      ) {
+        if (!['done', 'failed', 'declined', 'confirmed', 'stopped'].includes(record.stage))
+          report(record.id, { stage: body.stage, note: short(body.text, 120) })
+      } else addInbox({ id: wire.id, peer: copyPeer(peer), when: wire.time, text: body.text, title })
+      toast(peer.name + ' · ' + short(body.text, 90))
+    } else addInbox({ id: wire.id, peer: copyPeer(peer), when: wire.time, text: body.text, title })
+  } else if (body.type === 'bundle') await receiveFile(peer, wire, body)
+  await saveLocal()
+  await patch({ noticed: [wire.id, ...hub().noticed].slice(0, 4096) })
+}
+function dispatch(peer: Peer, wire: Wire) {
+  const serial = generation
+  const op = delivery.then(async () => {
+    if (serial === generation) await deliver(peer, wire)
+  })
+  delivery = op.catch(() => {})
+  return op
+}
+async function onLocal() {
+  if (!hub().loaded) return
+  refreshPeers()
+  const { host, room, pc } = local()
+  if (isDesktop && host?.active) {
+    for (const m of host.packets) {
+      if (m.kind !== 'chat' || m.from !== 'phone' || hub().noticed.includes(m.id)) continue
+      const p = hub().peers.find((p) => p.channel === 'lan' && p.device === m.deviceId)
+      const wire = parseWire(m.text)
+      if (p && wire?.id === m.id) await dispatch(p, wire)
+    }
+  } else if (pc && room) {
+    const p = hub().peers.find((p) => p.channel === 'lan' && p.device === pc.id)
+    if (p)
+      for (const m of room.items) {
+        if (m.kind !== 'chat' || m.from !== 'desktop' || hub().noticed.includes(m.id)) continue
+        const wire = parseWire(m.text)
+        if (wire?.id === m.id) await dispatch(p, wire)
+      }
+  }
+  if (hub().outgoing.some((o) => o.peer.channel === 'lan')) void drain().catch(warn)
+}
+window.addEventListener('lingyuan:local-update', () => {
+  void onLocal().catch(warn)
+})
+registerRemoteHandler(async (origin, command) => {
+  const peer = addr(origin)
+  if (!peer) throw new Error('原设备未连接。请先恢复配对，或复制到本机继续。')
+  if (command.kind === 'reply' && command.text.length > 60000)
+    throw new Error('跨设备回复请控制在 6 万字以内。')
+  await forward(peer, { type: 'command', thread: origin.originalId, command })
+})
+export async function newRemoteTask(peer: Peer, text: string, mode: HandOff['mode'] = 'chat') {
+  if (!text.trim() || text.length > 60000) throw new Error('任务内容应为 1 到 60000 字')
+  return forward(peer, { type: 'launch', mode, text: text.trim() })
+}
+
+function schedulePoll(ms?: number) {
+  clearTimeout(pollTimer)
+  if (!data().sync || !hub().loaded || !account().snapshot?.profile) return
+  const delay = hub().online ? (document.hidden ? 9400 : ui().page === 'link' ? 2100 : 4900) : 17000
+  pollTimer = setTimeout(() => void pollCloud(), ms ?? delay)
+}
+export async function setCloudEnabled(enabled: boolean, newName?: string) {
+  const profile = account().snapshot?.profile
+  if (enabled && !profile) throw new Error('请先登录灵元账号')
+  if (newName?.trim()) await patch({ name: newName.trim().slice(0, 48) })
+  update({ sync: enabled })
+  await saveLocal()
+  if (enabled) await pollCloud()
+  else {
+    client.disconnect()
+    clearTimeout(pollTimer)
+    set({ cloud: undefined, online: false, busy: false, problem: '' })
+    refreshPeers()
+  }
+}
+export async function pollCloud() {
+  if (loop) return loop
+  const profile = account().snapshot?.profile
+  if (!hub().loaded || !profile || !data().sync || scope() !== 'account-' + profile.id) return
+  const serial = generation
+  const run = async () => {
+    try {
+      if (!client.state) {
+        set({ busy: true })
+        const state = await client.connect({
+          userId: profile.id,
+          platform: isAndroid ? 'android' : 'desktop',
+          name: hub().name || appName,
+        })
+        if (serial !== generation || !data().sync) return
+        set({ cloud: state, online: true })
+        refreshPeers()
+      }
+      const before = hub().cloud
+      const value = await client.poll(async (delivery) => {
+        if (serial !== generation || !data().sync) return
+        set({ cloud: client.state || undefined })
+        refreshPeers()
+        const peer = hub().peers.find(
+          (p) => p.channel === 'account' && p.device === delivery.from && p.linkId === delivery.linkId,
+        )
+        const wire = parseWire(delivery.text)
+        if (wire && peer && wire.id === delivery.id) await dispatch(peer, wire)
+      })
+      if (serial !== generation || !data().sync) return
+      set({ cloud: value, online: true, lastSync: Date.now(), problem: '' })
+      if (value.rejected.length)
+        set({ status: '有 ' + value.rejected.length + ' 条消息的配对身份无法核实，未导入。' })
+      refreshPeers()
+      const invitation = value.invites.find(
+        (i) => i.to === value.selfId && !before?.invites.some((p) => p.id === i.id),
+      )
+      if (invitation) {
+        toast('收到设备配对请求，请核对两端校验码。')
+        if (data().notify) void platform.notify?.('灵元设备接力', '收到新的配对请求。')
+      }
+      void drain().catch(warn)
+      schedulePoll(value.more ? 140 : undefined)
+    } catch (error) {
+      if (serial !== generation || !data().sync) return
+      set({ problem: safeError(error), online: false })
+      if (error instanceof CloudError && (error.code === 'identity' || error.code === 'access'))
+        client.disconnect()
+      schedulePoll()
+    } finally {
+      if (serial === generation) set({ busy: false })
+    }
+  }
+  loop = run().finally(() => {
+    if (serial === generation) loop = undefined
+  })
+  return loop
+}
+export async function inviteCloud(deviceId: string, pub: string) {
+  await client.invite(deviceId, undefined, pub)
+  set({ cloud: client.state || undefined })
+  schedulePoll(900)
+}
+export async function answerCloud(request: string, allow: boolean, pub: string) {
+  await client.answer(request, allow, undefined, pub)
+  set({ cloud: client.state || undefined })
+  await pollCloud()
+}
+export async function forgetDevice(deviceId: string) {
+  await client.forget(deviceId)
+  const keep = (p: PeerRef) => p.channel !== 'account' || p.device !== deviceId
+  await patch({
+    outgoing: hub().outgoing.filter((i) => keep(i.peer)),
+    requests: hub().requests.filter((i) => keep(i.peer)),
+  })
+  set({ cloud: client.state || undefined })
+  refreshPeers()
+}
+export async function removeDevice() {
+  await client.removeDevice()
+  await setCloudEnabled(false)
+  await patch({
+    outgoing: hub().outgoing.filter((i) => i.peer.channel !== 'account'),
+    requests: hub().requests.filter((i) => i.peer.channel !== 'account'),
+  })
+}
+export async function initHub() {
+  const serial = generation
+  const saved = await readData(storeName(), blank())
+  appName = (await platform.deviceName?.().catch(() => '')) || (isAndroid ? '灵元手机' : '灵元电脑')
+  if (serial !== generation) return
+  set({ ...blank(), ...saved, loaded: true, name: saved.name || appName })
+  await onLocal()
+  void pollCloud()
+}
+function reset() {
+  generation++
+  loop = undefined
+  sending = undefined
+  client.disconnect()
+  clearTimeout(pollTimer)
+  for (const timeout of sentTimers.values()) clearTimeout(timeout)
+  sentTimers.clear()
+  set(initial(), true)
+}
+window.addEventListener('lingyuan:scope-leave', reset)
+window.addEventListener('lingyuan:sign-out', reset)
+window.addEventListener('online', () => void pollCloud())
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void pollCloud()
+})
+useAccount.subscribe((s, p) => {
+  if (s.online && s.snapshot?.profile && (!p.online || p.snapshot?.profile?.id !== s.snapshot.profile.id))
+    void pollCloud()
+})
+
+async function receiveFile(peer: Peer, wire: Wire, part: Extract<Message, { type: 'bundle' }>) {
+  const key = peerKey(peer) + '/' + part.id
+  await writeData(fileName(key, part.part), part.body)
+  const current = await readData(fileName(key, -1), { seen: [] as number[] })
+  const seen = Array.from(new Set([...current.seen, part.part]))
+  await writeData(fileName(key, -1), { seen })
+  if (seen.length === part.total) {
+    await writeData(fileName(key, -2), part.total)
+    addInbox({
+      id: part.id,
+      peer: copyPeer(peer),
+      when: wire.time,
+      title: part.title.slice(0, 180),
+      text: '',
+      filename: part.title.slice(0, 180),
+      size: part.size,
+      mime: part.mime.slice(0, 140),
+    })
+    toast('收到文件 ' + short(part.title, 34))
+  }
+}
+export async function openReceivedFile(item: InboxItem) {
+  const key = peerKey(item.peer) + '/' + item.id
+  const total = await readData(fileName(key, -2), 0)
+  if (!total || !item.size) throw new Error('文件没有完整接收')
+  const bytes = new Uint8Array(item.size)
+  let cursor = 0
+  for (let i = 0; i < total; i++) {
+    const chunk = base64Decode(await readData(fileName(key, i), ''))
+    bytes.set(chunk, cursor)
+    cursor += chunk.length
+  }
+  if (cursor !== bytes.length) throw new Error('文件没有完整接收')
+  return bytes
+}
+export async function removeReceived(item: InboxItem) {
+  if (item.filename) {
+    const key = peerKey(item.peer) + '/' + item.id
+    const total = await readData(fileName(key, -2), 0)
+    for (let i = -2; i < total; i++) await writeData(fileName(key, i), null)
+  }
+  await patch({ inbox: hub().inbox.filter((v) => v.id !== item.id) })
+}
+export async function sendText(peer: PeerRef, text: string, title = '收到一段文字') {
+  if (!text.trim() || text.length > 60000) throw new Error('一次可发送 1 到 60000 字')
+  await forward(peer, { type: 'note', title, text: redactShare(text) })
+}
+export async function sendFile(
+  peer: PeerRef,
+  title: string,
+  mime: string,
+  bytes: Uint8Array,
+  progress?: (sent: number, total: number) => void,
+) {
+  if (!bytes.length || bytes.length > MAX_TRANSFER) throw new Error('当前单个文件需在 16 MB 以内。')
+  if (peer.channel === 'lan') {
+    await localSend(peer.device, {
+      id: id(),
+      kind: 'file',
+      filename: title,
+      title,
+      mime,
+      text: '',
+      base64: base64Encode(bytes),
+    })
+    return
+  }
+  const w = 345600,
+    total = Math.ceil(bytes.length / w),
+    fid = id()
+  if (!hub().online) throw new Error('请先连接账号设备服务。')
+  const serial = generation
+  for (let i = 0; i < total; i++) {
+    if (serial !== generation || !addr(peer)) throw new Error('配对已更改，停止发送')
+    const body: Message = {
+      type: 'bundle',
+      title,
+      mime,
+      id: fid,
+      part: i,
+      total,
+      size: bytes.length,
+      body: base64Encode(bytes.slice(i * w, (i + 1) * w)),
+    }
+    await transmit({ peer, wire: { v: 1, id: id(), time: time(), body } })
+    progress?.(i + 1, total)
+  }
+}

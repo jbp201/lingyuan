@@ -1,40 +1,161 @@
-import type {AuditEntry,ApprovalRequest,Mode,Round,Route,Thinking,Usage} from '../engine'
-import type {StudioKind,StudioRequest} from '../studio/contract'
-export type PageId='home'|'thread'|'tasks'|'spaces'|'studio'|'library'|'code'|'skills'|'workflow'|'tools'|'link'|'models'|'usage'|'settings'|'creative'
-export type Theme='system'|'dark'|'light'
-export type Project={id:string;title:string;goal:string;color:string;due?:string;updated:number;created:number;done?:boolean}
-export type Note={id:string;title:string;content:string;created:number;updated:number;project?:string;source?:string;tags:string[]}
-export type Attachment={id:string;name:string;size:number;text?:string;image?:string;kind?:'note'|'file'|'studio'|'image';source?:string}
-export type Artifact={id:string;kind:StudioKind;title:string}
-export type Approval=Omit<ApprovalRequest,'args'>&{at:number}
-export type WorkState='running'|'review'|'done'|'stopped'|'failed'|'queued'
-export type ChatEntry={
-  id:string;role:'user'|'assistant';text:string;at:number;state?:WorkState;model?:string;routeName?:string;
-  info?:string;error?:string;thinking?:string;usage?:Usage;rounds?:Round[];steps?:AuditEntry[];duration?:number;
-  approval?:Approval;attachments?:Attachment[];artifacts?:Artifact[];origin?:string;mode?:Mode;skill?:string
+import type { AuditEntry, ApprovalRequest, Mode, Round, Route, Thinking, Usage } from '../engine'
+import type { StudioKind, StudioRequest } from '../studio/contract'
+import type { CreativeRequest } from '../creative/scene'
+export type PageId =
+  | 'home'
+  | 'thread'
+  | 'tasks'
+  | 'spaces'
+  | 'studio'
+  | 'library'
+  | 'knowledge'
+  | 'code'
+  | 'skills'
+  | 'workflow'
+  | 'tools'
+  | 'link'
+  | 'models'
+  | 'usage'
+  | 'settings'
+  | 'creative'
+export type Theme = 'system' | 'dark' | 'light'
+export type Project = {
+  id: string
+  title: string
+  goal: string
+  color: string
+  due?: string
+  updated: number
+  created: number
+  done?: boolean
 }
-export type SourceLink={channel:'lan'|'account';device:string;linkId?:string;name:string;originalId:string}
-export type Thread={
-  id:string;title:string;created:number;updated:number;project?:string;entries:ChatEntry[]
-  pinned?:boolean;archived?:boolean;skill?:string;mode?:Mode;private?:boolean;origin?:SourceLink;originAt?:number
+export type Note = {
+  id: string
+  title: string
+  content: string
+  created: number
+  updated: number
+  project?: string
+  source?: string
+  tags: string[]
 }
-export type Binding={id:string;name:string;route:Route;created:number}
-export type Skill={
-  id:string;name:string;group:string;description:string;system:string;examples:string[]
-  icon:string;accent:string;source?:'local'|'catalog';version?:number
+export type Attachment = {
+  id: string
+  name: string
+  size: number
+  text?: string
+  image?: string
+  kind?: 'note' | 'file' | 'studio' | 'image'
+  source?: string
 }
-export type WorkflowStep={id:string;role:string;title:string;task:string;binding?:string}
-export type Flow={id:string;title:string;description:string;steps:WorkflowStep[]}
-export type FlowProgress={id:string;flow:Flow;input:string;outputs:string[];created:number;updated:number;project?:string}
-export type Data={
-  threads:Thread[];notes:Note[];projects:Project[];favorites:string[];skills:Skill[];activeBinding:string;
-  bindings:Binding[];flows:Flow[];workflowRuns:FlowProgress[];defaultMode:Mode;thinking:Thinking;
-  instructions:string;budget:number;notify:boolean;sync:boolean;syncConversations:boolean;syncHistory:boolean
-  memories:string[];autoTitle:boolean
+export type Artifact = { id: string; kind: StudioKind; title: string }
+export type Approval = Omit<ApprovalRequest, 'args'> & { at: number }
+export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | 'queued'
+export type ChatEntry = {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  at: number
+  state?: WorkState
+  model?: string
+  routeName?: string
+  info?: string
+  error?: string
+  thinking?: string
+  usage?: Usage
+  rounds?: Round[]
+  steps?: AuditEntry[]
+  duration?: number
+  approval?: Approval
+  attachments?: Attachment[]
+  artifacts?: Artifact[]
+  origin?: string
+  mode?: Mode
+  skill?: string
 }
-export type UiState={
-  page:PageId;thread?:string;project?:string;sidebar:boolean;compact:boolean;search:boolean;
-  activeDialog?:'login'|'route'|'account'|'skill'|'attach'|'help';
-  draft:string;skillId?:string;mode:Mode;attachments:Attachment[];studioRequest?:StudioRequest;
-  noteId?:string;focusSkill?:string;currentTool?:string;notice?:{id:number;text:string;type:'alert'|'ok'}
+export type SourceLink = {
+  channel: 'lan' | 'account'
+  device: string
+  linkId?: string
+  name: string
+  originalId: string
+}
+export type Thread = {
+  id: string
+  title: string
+  created: number
+  updated: number
+  project?: string
+  entries: ChatEntry[]
+  pinned?: boolean
+  archived?: boolean
+  skill?: string
+  mode?: Mode
+  private?: boolean
+  origin?: SourceLink
+  originAt?: number
+}
+export type Binding = { id: string; name: string; route: Route; created: number }
+export type Skill = {
+  id: string
+  name: string
+  group: string
+  description: string
+  system: string
+  examples: string[]
+  icon: string
+  accent: string
+  source?: 'local' | 'catalog'
+  version?: number
+}
+export type WorkflowStep = { id: string; role: string; title: string; task: string; binding?: string }
+export type Flow = { id: string; title: string; description: string; steps: WorkflowStep[] }
+export type FlowProgress = {
+  id: string
+  flow: Flow
+  input: string
+  outputs: string[]
+  created: number
+  updated: number
+  project?: string
+}
+export type Data = {
+  threads: Thread[]
+  notes: Note[]
+  projects: Project[]
+  favorites: string[]
+  skills: Skill[]
+  activeBinding: string
+  bindings: Binding[]
+  flows: Flow[]
+  workflowRuns: FlowProgress[]
+  defaultMode: Mode
+  thinking: Thinking
+  instructions: string
+  budget: number
+  notify: boolean
+  sync: boolean
+  syncConversations: boolean
+  syncHistory: boolean
+  memories: string[]
+  autoTitle: boolean
+}
+export type UiState = {
+  page: PageId
+  thread?: string
+  project?: string
+  sidebar: boolean
+  compact: boolean
+  search: boolean
+  activeDialog?: 'login' | 'route' | 'account' | 'skill' | 'attach' | 'help'
+  draft: string
+  skillId?: string
+  mode: Mode
+  attachments: Attachment[]
+  studioRequest?: StudioRequest
+  creativeRequest?: CreativeRequest
+  noteId?: string
+  focusSkill?: string
+  currentTool?: string
+  notice?: { id: number; text: string; type: 'alert' | 'ok' }
 }

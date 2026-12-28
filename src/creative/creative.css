@@ -1,0 +1,954 @@
+.lyg-root {
+  position: relative;
+  container: modeldesk / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 13px;
+  -webkit-app-region: no-drag;
+  user-select: none;
+}
+.lyg-root * {
+  box-sizing: border-box;
+}
+.lyg-root :is(input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  user-select: text;
+}
+.lyg-root button:not(:where(.sheet-modal *)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0;
+  line-height: 1.3;
+}
+.lyg-root button:not(:where(.sheet-modal *)):hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.lyg-root button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lyg-root button[aria-pressed='true'],
+.lyg-root .icon-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyg-root :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lyg-workbench,
+.lyg-studio,
+.lyg-navigator,
+.lyg-inspector,
+.lyg-scroll {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+}
+.lyg-workbench,
+.lyg-studio,
+.lyg-scroll {
+  flex: 1;
+}
+.lyg-loading {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.lyg-error {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  overflow-wrap: anywhere;
+}
+.lyg-error span {
+  flex: 1;
+  user-select: text;
+}
+.lyg-top,
+.lyg-action-group,
+.lyg-segments,
+.lyg-property-head,
+.lyg-layers-heading,
+.lyg-layers-heading > div,
+.lyg-layer,
+.lyg-vector > div,
+.lyg-vector label,
+.lyg-toggle,
+.lyg-tone,
+.lyg-slider,
+.lyg-parent,
+.lyg-tip,
+.lyg-quick-row,
+.lyg-exports button,
+.lyg-local-list > div,
+.lyg-local-list button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lyg-top {
+  min-height: 51px;
+  gap: 4px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.lyg-top .lyg-library-trigger {
+  padding: 7px 9px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-weight: 570;
+}
+.lyg-library-trigger svg:first-child {
+  color: var(--accent);
+}
+.lyg-title {
+  width: clamp(124px, 20cqw, 255px);
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  text-overflow: ellipsis;
+}
+.lyg-root .lyg-title {
+  font-weight: 650;
+}
+.lyg-title:is(:hover, :focus) {
+  background: var(--panel);
+  border-color: var(--line);
+}
+.lyg-top small {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.lyg-action-group {
+  margin-left: auto;
+  gap: 4px;
+}
+.lyg-action-group > i,
+.lyg-tool-shelf > i {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin-inline: 3px;
+}
+.lyg-top :is(.lyg-export, .lyg-generate) {
+  height: 33px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 9px;
+}
+.lyg-top .lyg-export {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.lyg-top .lyg-export:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--text));
+  color: var(--on-accent);
+}
+.lyg-top .lyg-generate {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lyg-studio {
+  position: relative;
+  flex-direction: row;
+  overflow: hidden;
+}
+.lyg-navigator,
+.lyg-inspector {
+  flex: none;
+  background: var(--surface);
+}
+.lyg-navigator {
+  width: clamp(197px, 19cqw, 255px);
+  border-right: 1px solid var(--line);
+}
+.lyg-inspector {
+  width: clamp(246px, 23cqw, 308px);
+  border-left: 1px solid var(--line);
+}
+.lyg-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: block;
+}
+.lyg-segments {
+  flex: none;
+  padding: 9px;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.lyg-segments button {
+  flex: 1;
+  font-size: 12px;
+  height: 30px;
+  border-radius: 8px;
+  font-weight: 570;
+}
+.lyg-segments button small {
+  font: 10px var(--mono);
+  opacity: 0.8;
+}
+.lyg-segments .lyg-dismiss,
+.lyg-bottom {
+  display: none;
+}
+.lyg-layers-heading {
+  padding: 11px 8px 5px 11px;
+  gap: 4px;
+}
+.lyg-layers-heading > div {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  height: 31px;
+  color: var(--muted);
+  padding: 0 8px;
+}
+.lyg-layers-heading input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+}
+.lyg-layers-heading > div:focus-within {
+  border-color: var(--accent);
+}
+.lyg-layers-heading input:focus-visible {
+  outline: 0;
+}
+.lyg-layers-heading svg {
+  flex: none;
+}
+.lyg-navigator ul {
+  margin: 0;
+  list-style: none;
+  min-width: 0;
+  padding: 0;
+}
+.lyg-navigator .lyg-layers {
+  padding: 4px 7px 14px;
+}
+.lyg-layer {
+  gap: 0;
+  padding-right: 4px;
+  min-height: 33px;
+  border-radius: 7px;
+}
+.lyg-layer[data-active='true'] {
+  background: var(--accent-soft);
+}
+.lyg-layer:hover:not([data-active='true']) {
+  background: var(--panel);
+}
+.lyg-layer > button {
+  height: 28px;
+  width: 23px;
+  flex: none;
+  border-radius: 6px;
+}
+.lyg-layer > .lyg-fold {
+  width: 15px;
+  flex: none;
+}
+.lyg-layer .lyg-pick {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text);
+  padding-inline: 2px;
+}
+.lyg-layer .lyg-pick:hover:not(:disabled) {
+  background: none;
+}
+.lyg-pick span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lyg-pick small {
+  font: 10px var(--mono);
+  color: var(--subtle);
+}
+.lyg-pick svg {
+  color: var(--muted);
+}
+.lyg-layer[data-active='true'] :is(.lyg-pick, .lyg-pick svg) {
+  color: var(--accent);
+}
+.lyg-layer[data-hidden='true'] .lyg-pick {
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  .lyg-layer:not(:hover):not(:focus-within) .lyg-lock[data-locked='false'] {
+    visibility: hidden;
+  }
+}
+.lyg-tip {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  padding: 13px 15px;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.lyg-palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 10px;
+  gap: 7px;
+}
+.lyg-palette button {
+  flex-direction: column;
+  padding: 10px 2px 7px;
+  font-size: 11px;
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 9px;
+  gap: 8px;
+}
+.lyg-palette button svg {
+  color: var(--text);
+}
+.lyg-palette .lyg-insert {
+  grid-column: 1/-1;
+  flex-direction: row;
+  min-height: 36px;
+  color: var(--accent);
+  font-size: 12px;
+  background: var(--accent-soft);
+  padding: 7px;
+}
+.lyg-palette .lyg-insert svg {
+  color: inherit;
+}
+.lyg-palette button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyg-palette button:hover svg {
+  color: var(--accent);
+}
+
+.lyg-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  isolation: isolate;
+  container: canvas-area / size;
+}
+.lyg-stage > canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+}
+.lyg-glass {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 89%, transparent);
+  box-shadow:
+    0 2px 8px #0f1b3509,
+    0 6px 24px #1820340a;
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  backdrop-filter: blur(12px);
+}
+.lyg-glass button {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-weight: 550;
+  font-size: 12px;
+}
+.lyg-views {
+  left: 14px;
+  top: 14px;
+}
+.lyg-view-tools {
+  right: 14px;
+  top: 14px;
+  flex-direction: column;
+}
+.lyg-glass .icon-btn {
+  padding: 0;
+  min-width: 30px;
+}
+.lyg-tool-shelf {
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 3px;
+  padding: 6px;
+}
+.lyg-tool-shelf button {
+  height: 33px;
+}
+.lyg-software {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 14px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.lyg-root .lyg-target {
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  max-width: 80%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  color: var(--text);
+  font-size: 12px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+.lyg-counts {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  left: 16px;
+  top: 64px;
+  font: 11px var(--mono);
+  color: #142137;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.lyg-counts span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.67;
+}
+.lyg-stage[data-dark='true'] .lyg-counts {
+  color: #f9fbff;
+  mix-blend-mode: normal;
+}
+.lyg-stage[data-dark='true'] .lyg-no-gpu {
+  color: #f9fbff;
+}
+.lyg-fields .lyg-arrange {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.lyg-arrange button {
+  min-height: 28px;
+  background: var(--panel);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.lyg-array-fields {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.lyg-no-gpu {
+  position: absolute;
+  inset: 20%;
+  display: grid;
+  align-items: center;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #253345;
+}
+.lyg-inspector fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.lyg-inspector fieldset:disabled {
+  opacity: 0.55;
+}
+.lyg-fields {
+  padding: 14px;
+  display: grid;
+  gap: 13px;
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.lyg-fields h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.lyg-fields h3 .icon-btn {
+  height: 23px;
+  min-width: 24px;
+}
+.lyg-fields > small {
+  font-size: 11px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.lyg-property-head {
+  gap: 0;
+}
+.lyg-property-head span {
+  margin-right: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.lyg-property-head .icon-btn {
+  min-width: 26px;
+  height: 27px;
+}
+.lyg-fields :is(input[type='number'], input:not([type]), select) {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 8px;
+  max-width: 100%;
+  background: var(--panel);
+  min-width: 0;
+}
+.lyg-fields :is(input[type='number'], .lyg-tone > input) {
+  font: 11.5px var(--mono);
+}
+.lyg-fields input[type='number'] {
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.lyg-fields input[type='number']::-webkit-inner-spin-button,
+.lyg-fields input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.lyg-root .lyg-name {
+  width: 100%;
+  font-size: 13px;
+}
+.lyg-parent,
+.lyg-tone,
+.lyg-slider,
+.lyg-toggle {
+  justify-content: space-between;
+}
+.lyg-toggle {
+  font-size: 12px;
+  min-height: 21px;
+}
+.lyg-toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+.lyg-parent span,
+.lyg-tone span,
+.lyg-slider span,
+.lyg-vector > span {
+  color: var(--muted);
+  flex: none;
+}
+.lyg-parent select {
+  width: 65%;
+  text-overflow: ellipsis;
+}
+.lyg-tone > input {
+  width: 87px;
+}
+.lyg-tone label {
+  position: relative;
+  flex: 1;
+  min-width: 30px;
+  border-radius: 7px;
+  height: 29px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #1d283c19;
+}
+.lyg-tone label input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.lyg-swatches {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.lyg-swatches button {
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #12213818;
+}
+.lyg-swatches button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lyg-slider {
+  display: grid;
+  grid-template-columns: minmax(53px, 26%) minmax(30px, 1fr) 53px;
+}
+.lyg-slider input[type='range'] {
+  width: 100%;
+  height: 4px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.lyg-slider input[type='number'] {
+  width: 53px;
+  padding: 6px 5px;
+  text-align: center;
+}
+.lyg-vector > div {
+  margin-top: 6px;
+  gap: 4px;
+}
+.lyg-vector label {
+  flex: 1;
+  position: relative;
+  gap: 0;
+}
+.lyg-vector label > b {
+  position: absolute;
+  left: 6px;
+  font: 600 10px var(--mono);
+  color: var(--danger);
+  pointer-events: none;
+}
+.lyg-vector label:nth-child(2) > b {
+  color: var(--success);
+}
+.lyg-vector label:nth-child(3) > b {
+  color: var(--accent);
+}
+.lyg-vector label input[type='number'] {
+  width: 100%;
+  padding: 7px 4px 7px 16px;
+}
+.lyg-modal .modal-scroll > h3 {
+  margin: 21px 0 11px;
+  font-size: 14px;
+}
+.lyg-modal h3 small {
+  font-weight: 400;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.lyg-quick-row {
+  flex-wrap: wrap;
+}
+.lyg-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+.lyg-presets button {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  text-align: left;
+  padding-bottom: 10px;
+}
+.lyg-presets button:hover,
+.lyg-exports button:hover,
+.lyg-local-list > div:hover {
+  background: var(--hover);
+}
+.lyg-presets img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 400/270;
+  object-fit: cover;
+}
+.lyg-presets strong,
+.lyg-presets small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding-inline: 10px;
+}
+.lyg-presets strong {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.lyg-presets small,
+.lyg-local-list small,
+.lyg-exports small,
+.lyg-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyg-exports,
+.lyg-local-list {
+  display: grid;
+  gap: 6px;
+}
+.lyg-exports button,
+.lyg-local-list > div {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  text-align: left;
+  gap: 14px;
+}
+.lyg-exports button > div,
+.lyg-local-list button > div,
+.lyg-local-list > div > button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.lyg-exports strong,
+.lyg-local-list strong,
+.lyg-exports small,
+.lyg-local-list small {
+  display: block;
+}
+.lyg-local-list strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyg-local-list img,
+.lyg-local-list button > span {
+  width: 64px;
+  height: 45px;
+  border-radius: 7px;
+  background: var(--panel);
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+}
+.lyg-modal textarea {
+  margin-top: 16px;
+  padding: 12px;
+  width: 100%;
+  resize: vertical;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  line-height: 1.7;
+}
+.lyg-modal .lyg-json {
+  font: 12px/1.65 var(--mono);
+}
+@container modeldesk (max-width:1030px) {
+  .lyg-tool-shelf button span,
+  .lyg-library-trigger span {
+    display: none;
+  }
+  .lyg-top small {
+    display: none;
+  }
+  .lyg-tool-shelf button {
+    width: 34px;
+    padding: 0;
+  }
+  .lyg-top .lyg-title {
+    width: 180px;
+  }
+}
+@container modeldesk (max-width:819px) {
+  .lyg-studio {
+    flex-direction: column;
+  }
+  .lyg-navigator,
+  .lyg-inspector {
+    display: none;
+  }
+  .lyg-navigator[data-open='true'],
+  .lyg-inspector[data-open='true'] {
+    display: flex;
+    width: 100%;
+    height: min(42%, 390px);
+    border: none;
+    border-top: 1px solid var(--line);
+    order: 2;
+  }
+  .lyg-segments {
+    padding: 5px 10px;
+  }
+  .lyg-segments .lyg-dismiss {
+    display: inline-flex;
+    max-width: 34px;
+  }
+  .lyg-stage {
+    order: 1;
+  }
+  .lyg-desktop {
+    display: none;
+  }
+  .lyg-palette {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 10px;
+    gap: 6px;
+  }
+  .lyg-inspector .lyg-scroll {
+    padding-bottom: 10px;
+  }
+  .lyg-vector label input[type='number'] {
+    font-size: 13px;
+    padding: 9px 9px 9px 23px;
+  }
+  .lyg-fields {
+    padding: 12px 16px;
+  }
+  .lyg-bottom {
+    display: flex;
+    flex: none;
+    border-top: 1px solid var(--line);
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .lyg-bottom button {
+    flex: 1;
+    flex-direction: column;
+    min-height: 44px;
+    border-radius: 8px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .lyg-root .lyg-target {
+    bottom: 60px;
+    max-width: 62%;
+  }
+  .lyg-views {
+    left: 9px;
+    top: 9px;
+  }
+  .lyg-view-tools {
+    right: 9px;
+    top: 9px;
+  }
+  .lyg-counts {
+    top: 56px;
+    left: 12px;
+  }
+  .lyg-tool-shelf {
+    bottom: 9px;
+    padding: 4px;
+  }
+  .lyg-top :is(.lyg-export, .lyg-generate) span {
+    display: none;
+  }
+  .lyg-top :is(.lyg-export, .lyg-generate) {
+    padding: 0;
+    width: 34px;
+  }
+  .lyg-top .lyg-title {
+    flex: 1;
+    width: 0;
+  }
+  .lyg-top {
+    padding-inline: 8px;
+  }
+}
+@container modeldesk (max-width:460px) {
+  .lyg-top {
+    gap: 1px;
+    min-height: 45px;
+    padding: 6px;
+  }
+  .lyg-top .lyg-action-group {
+    gap: 1px;
+  }
+  .lyg-action-group > i {
+    display: none;
+  }
+  .lyg-top .icon-btn {
+    min-width: 29px;
+  }
+  .lyg-top .lyg-library-trigger {
+    padding: 7px;
+    gap: 3px;
+  }
+  .lyg-top .lyg-title {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .lyg-palette {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .lyg-swatches {
+    display: flex;
+    gap: 10px;
+  }
+  .lyg-swatches button {
+    width: 27px;
+  }
+}
+@media (max-width: 600px) {
+  .lyg-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container canvas-area (height<300px) {
+  .lyg-counts,
+  .lyg-target,
+  .lyg-views {
+    display: none !important;
+  }
+  .lyg-view-tools {
+    flex-direction: row;
+  }
+}

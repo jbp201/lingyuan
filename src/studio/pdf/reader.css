@@ -1,34 +1,178 @@
-.lyx-pdf-frame, .lyx-pdf-text { flex:1; min-width:0; min-height:0; overflow:auto; padding:16px; overscroll-behavior:contain; scrollbar-gutter:stable }
-.lyx-pdf-canvas { width:max-content; min-width:100% }
-.lyx-pdf-canvas canvas { margin:0 auto; display:block; box-shadow:0 3px 24px #11172b1a }
-.lyx-pdf-loading { padding:18px; justify-content:center; color:var(--x-muted); font-size:13px }
-.lyx-pdf-text section { padding:clamp(22px,4vw,54px); max-width:780px; margin:0 auto; background:var(--x-base); border:1px solid var(--x-line); border-radius:12px }
-.lyx-pdf-text p { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.95; font-size:16px; margin-top:20px }
-.lyx-pdf-text label { margin-top:20px }
-.lyx-pdf-foot { flex:none; height:46px; display:flex; gap:8px; align-items:center; justify-content:center; background:var(--x-base); border-top:1px solid var(--x-line); font-size:13px }
-.lyx-pdf-foot input { width:60px; padding:4px;text-align:center;font-variant-numeric:tabular-nums }
-.lyx-pdf-hits { display:grid; gap:6px }
-.lyx-pdf-hits button { display:grid; grid-template-columns:minmax(70px,auto) 1fr; align-items:start; text-align:left; border-radius:8px; gap:10px; padding:10px; overflow-wrap:anywhere }
-.lyx-pdf-hits button:hover { background:var(--x-hover) }
-.lyx-pdf-hits strong { color:var(--x-accent); font-size:13px }
+.lyx-pdf-frame,
+.lyx-pdf-text {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.lyx-pdf-canvas {
+  width: max-content;
+  min-width: 100%;
+}
+.lyx-pdf-canvas canvas {
+  margin: 0 auto;
+  display: block;
+  box-shadow: 0 3px 24px #11172b1a;
+}
+.lyx-pdf-loading {
+  padding: 18px;
+  justify-content: center;
+  color: var(--x-muted);
+  font-size: 13px;
+}
+.lyx-pdf-text section {
+  padding: clamp(22px, 4vw, 54px);
+  max-width: 780px;
+  margin: 0 auto;
+  background: var(--x-base);
+  border: 1px solid var(--x-line);
+  border-radius: 12px;
+}
+.lyx-pdf-text p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.95;
+  font-size: 16px;
+  margin-top: 20px;
+}
+.lyx-pdf-text label {
+  margin-top: 20px;
+}
+.lyx-pdf-foot {
+  flex: none;
+  height: 46px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  background: var(--x-base);
+  border-top: 1px solid var(--x-line);
+  font-size: 13px;
+}
+.lyx-pdf-foot input {
+  width: 60px;
+  padding: 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.lyx-pdf-hits {
+  display: grid;
+  gap: 6px;
+}
+.lyx-pdf-hits button {
+  display: grid;
+  grid-template-columns: minmax(70px, auto) 1fr;
+  align-items: start;
+  text-align: left;
+  border-radius: 8px;
+  gap: 10px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.lyx-pdf-hits button:hover {
+  background: var(--x-hover);
+}
+.lyx-pdf-hits strong {
+  color: var(--x-accent);
+  font-size: 13px;
+}
 @container lyx (max-width:600px) {
-  .lyx-pdf-frame,.lyx-pdf-text { padding:6px }
-  .lyx-pdf-text section { padding:16px }
+  .lyx-pdf-frame,
+  .lyx-pdf-text {
+    padding: 6px;
+  }
+  .lyx-pdf-text section {
+    padding: 16px;
+  }
 }
 
-.lyx-pdf-page { position:relative; width:max-content; margin:0 auto }
-.lyx-annotation-layer { position:absolute; inset:0; pointer-events:none }
-.lyx-annotation-layer[data-drawing=true] { cursor:crosshair; touch-action:none; pointer-events:auto }
-.lyx-draw-guide { padding:6px 14px; background:var(--x-tint); color:var(--x-accent); font-size:13px; text-align:center }
-.lyx-color-amber { --mark-hue:#eebb2f }
-.lyx-color-mint { --mark-hue:#2eb88f }
-.lyx-color-violet { --mark-hue:#8d78ec }
-.lyx-annotation-layer .lyx-rect { position:absolute; display:block; padding:0; border:2px solid var(--mark-hue); background:color-mix(in srgb,var(--mark-hue) 21%,transparent); border-radius:3px; pointer-events:auto }
-.lyx-annotation-layer[data-drawing=true] .lyx-rect { pointer-events:none }
-.lyx-pdf-text mark { background:color-mix(in srgb,var(--mark-hue) 38%,var(--x-base)); color:inherit; cursor:pointer }
-.lyx-mark-list { display:grid; gap:8px; margin-top:15px }
-.lyx-mark-list button { display:grid; gap:4px; padding:9px 12px; border-left:4px solid var(--mark-hue); border-radius:7px; text-align:left; background:var(--x-panel); font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere }
-.lyx-mark-list button:hover { background:var(--x-hover) }
-.lyx-studio .lyx-swatch { width:28px; height:28px; border-radius:100%; display:grid; place-items:center; color:#171825; background:var(--mark-hue) }
+.lyx-pdf-page {
+  position: relative;
+  width: max-content;
+  margin: 0 auto;
+}
+.lyx-annotation-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lyx-annotation-layer[data-drawing='true'] {
+  cursor: crosshair;
+  touch-action: none;
+  pointer-events: auto;
+}
+.lyx-draw-guide {
+  padding: 6px 14px;
+  background: var(--x-tint);
+  color: var(--x-accent);
+  font-size: 13px;
+  text-align: center;
+}
+.lyx-color-amber {
+  --mark-hue: #eebb2f;
+}
+.lyx-color-mint {
+  --mark-hue: #2eb88f;
+}
+.lyx-color-violet {
+  --mark-hue: #8d78ec;
+}
+.lyx-annotation-layer .lyx-rect {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 2px solid var(--mark-hue);
+  background: color-mix(in srgb, var(--mark-hue) 21%, transparent);
+  border-radius: 3px;
+  pointer-events: auto;
+}
+.lyx-annotation-layer[data-drawing='true'] .lyx-rect {
+  pointer-events: none;
+}
+.lyx-pdf-text mark {
+  background: color-mix(in srgb, var(--mark-hue) 38%, var(--x-base));
+  color: inherit;
+  cursor: pointer;
+}
+.lyx-mark-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 15px;
+}
+.lyx-mark-list button {
+  display: grid;
+  gap: 4px;
+  padding: 9px 12px;
+  border-left: 4px solid var(--mark-hue);
+  border-radius: 7px;
+  text-align: left;
+  background: var(--x-panel);
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lyx-mark-list button:hover {
+  background: var(--x-hover);
+}
+.lyx-studio .lyx-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 100%;
+  display: grid;
+  place-items: center;
+  color: #171825;
+  background: var(--mark-hue);
+}
 
-.lyx-mark-image { display:block; max-height:220px; max-width:100%; object-fit:contain; margin:4px auto; border:1px solid var(--x-line); border-radius:4px }
+.lyx-mark-image {
+  display: block;
+  max-height: 220px;
+  max-width: 100%;
+  object-fit: contain;
+  margin: 4px auto;
+  border: 1px solid var(--x-line);
+  border-radius: 4px;
+}

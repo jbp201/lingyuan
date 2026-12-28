@@ -1,56 +1,333 @@
-.lyx-spreadsheet { background: var(--x-base) }
-.lyx-formula { flex:none; display:flex; gap:7px; align-items:center; border-bottom:1px solid var(--x-line); font-size:13px; padding:4px 10px }
-.lyx-formula input { font-family:var(--x-mono); border:0; padding:6px; border-radius:5px; flex:1; min-width:0 }
-.lyx-formula input:first-child { flex:0 0 75px; font-weight:600; text-align:center; color:var(--x-accent); background:var(--x-tint) }
-.lyx-formula > span { font:italic 17px Georgia,serif; color:var(--x-muted); padding:0 4px }
-.lyx-grid-error { padding:5px 14px; color:var(--x-error); font-size:12px; border-bottom:1px solid var(--x-line); overflow-wrap:anywhere }
-.lyx-grid-scroll { min-height:0; min-width:0; flex:1; overflow:auto; overscroll-behavior:contain; scroll-padding:38px 12px 10px 54px }
-.lyx-cells { border-spacing:0; margin:0; table-layout:fixed; min-width:100%; width:max-content; font-size:13px; font-variant-numeric:tabular-nums }
-.lyx-cells :is(th,td) { box-sizing:border-box; height:33px; border:solid var(--x-line); border-width:0 1px 1px 0; padding:4px 10px; min-width:128px; width:128px; max-width:128px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.lyx-cells th { background:var(--x-panel); font-family:var(--x-mono); font-size:12px; color:var(--x-muted); font-weight:510; text-align:center; user-select:none }
-.lyx-cells th:first-child,.lyx-cells thead th:last-child { position:sticky; left:0; z-index:2; width:48px; min-width:48px; max-width:48px; padding:0 }
-.lyx-cells thead th { position:sticky; top:0; z-index:3 }
-.lyx-cells thead th:first-child { z-index:4 }
-.lyx-cells th[data-active=true] { color:var(--x-accent); background:var(--x-tint); font-weight:650 }
-.lyx-cells td { position:relative; cursor:cell; user-select:none }
-.lyx-cells td[data-number=true] { text-align:right; font-family:var(--x-mono) }
-.lyx-cells td[data-head=true] { background:var(--x-panel); font-weight:630 }
-.lyx-cells td[data-error=true] { color:var(--x-error) }
-.lyx-cells td[data-selected=true] { outline:none; box-shadow:inset 0 0 0 2px var(--x-accent); background:var(--x-tint); z-index:1 }
-.lyx-cells td[data-selected=true]::after { position:absolute; bottom:0; right:0; content:''; width:5px; height:5px; background:var(--x-accent) }
-.lyx-cells td input { width:100%; height:100%; position:absolute; inset:0; background:var(--x-base); border-radius:0; border:2px solid var(--x-accent); padding:2px 7px; font:13px var(--x-mono); outline:none !important }
-.lyx-sheet-bottom { display:flex; min-width:0; align-items:center; justify-content:space-between; border-top:1px solid var(--x-line); flex:none; background:var(--x-panel); padding-inline:8px }
-.lyx-sheet-bottom .lyx-inline { flex:none; gap:1px }
-.lyx-sheet-tabs { display:flex; min-width:0; align-items:center; overflow-x:auto; scrollbar-width:thin; gap:2px }
-.lyx-sheet-tabs > button[aria-pressed] { white-space:nowrap; border-bottom:3px solid transparent; font-size:13px; padding:10px 14px; color:var(--x-muted) }
-.lyx-sheet-tabs > button[aria-pressed=true] { color:var(--x-accent); background:var(--x-base); border-bottom-color:var(--x-accent); font-weight:600 }
-.lyx-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
-.lyx-metrics div { background:var(--x-panel); border-radius:10px; padding:10px 12px }
-.lyx-metrics strong { display:block; font:600 16px var(--x-mono); margin-top:3px; overflow-wrap:anywhere }
-.lyx-series { margin:0; padding:15px; border:1px solid var(--x-line); border-radius:12px }
-.lyx-series svg { width:100%; height:123px; overflow:visible }
-.lyx-series figcaption { font-size:12px; color:var(--x-muted); margin-top:5px }
-.lyx-formula-list { display:grid; margin:13px 0; font-size:13px }
-.lyx-formula-list button { display:flex; gap:10px; justify-content:space-between; padding:10px; border-radius:7px; text-align:left }
-.lyx-formula-list button:hover { background:var(--x-hover) }
-.lyx-formula-list code { font-family:var(--x-mono); color:var(--x-accent); overflow-wrap:anywhere }
-.lyx-message-preview { padding:18px; border-radius:12px; white-space:pre-wrap; background:var(--x-panel); overflow-wrap:anywhere; color:var(--x-ink) }
+.lyx-spreadsheet {
+  background: var(--x-base);
+}
+.lyx-formula {
+  flex: none;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  border-bottom: 1px solid var(--x-line);
+  font-size: 13px;
+  padding: 4px 10px;
+}
+.lyx-formula input {
+  font-family: var(--x-mono);
+  border: 0;
+  padding: 6px;
+  border-radius: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.lyx-formula input:first-child {
+  flex: 0 0 75px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--x-accent);
+  background: var(--x-tint);
+}
+.lyx-formula > span {
+  font:
+    italic 17px Georgia,
+    serif;
+  color: var(--x-muted);
+  padding: 0 4px;
+}
+.lyx-grid-error {
+  padding: 5px 14px;
+  color: var(--x-error);
+  font-size: 12px;
+  border-bottom: 1px solid var(--x-line);
+  overflow-wrap: anywhere;
+}
+.lyx-grid-scroll {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 38px 12px 10px 54px;
+}
+.lyx-cells {
+  border-spacing: 0;
+  margin: 0;
+  table-layout: fixed;
+  min-width: 100%;
+  width: max-content;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lyx-cells :is(th, td) {
+  box-sizing: border-box;
+  height: 33px;
+  border: solid var(--x-line);
+  border-width: 0 1px 1px 0;
+  padding: 4px 10px;
+  min-width: 128px;
+  width: 128px;
+  max-width: 128px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyx-cells th {
+  background: var(--x-panel);
+  font-family: var(--x-mono);
+  font-size: 12px;
+  color: var(--x-muted);
+  font-weight: 510;
+  text-align: center;
+  user-select: none;
+}
+.lyx-cells th:first-child,
+.lyx-cells thead th:last-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  padding: 0;
+}
+.lyx-cells thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.lyx-cells thead th:first-child {
+  z-index: 4;
+}
+.lyx-cells th[data-active='true'] {
+  color: var(--x-accent);
+  background: var(--x-tint);
+  font-weight: 650;
+}
+.lyx-cells td {
+  position: relative;
+  cursor: cell;
+  user-select: none;
+}
+.lyx-cells td[data-number='true'] {
+  text-align: right;
+  font-family: var(--x-mono);
+}
+.lyx-cells td[data-head='true'] {
+  background: var(--x-panel);
+  font-weight: 630;
+}
+.lyx-cells td[data-error='true'] {
+  color: var(--x-error);
+}
+.lyx-cells td[data-selected='true'] {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--x-accent);
+  background: var(--x-tint);
+  z-index: 1;
+}
+.lyx-cells td[data-selected='true']::after {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: var(--x-accent);
+}
+.lyx-cells td input {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  background: var(--x-base);
+  border-radius: 0;
+  border: 2px solid var(--x-accent);
+  padding: 2px 7px;
+  font: 13px var(--x-mono);
+  outline: none !important;
+}
+.lyx-sheet-bottom {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--x-line);
+  flex: none;
+  background: var(--x-panel);
+  padding-inline: 8px;
+}
+.lyx-sheet-bottom .lyx-inline {
+  flex: none;
+  gap: 1px;
+}
+.lyx-sheet-tabs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 2px;
+}
+.lyx-sheet-tabs > button[aria-pressed] {
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  font-size: 13px;
+  padding: 10px 14px;
+  color: var(--x-muted);
+}
+.lyx-sheet-tabs > button[aria-pressed='true'] {
+  color: var(--x-accent);
+  background: var(--x-base);
+  border-bottom-color: var(--x-accent);
+  font-weight: 600;
+}
+.lyx-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.lyx-metrics div {
+  background: var(--x-panel);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.lyx-metrics strong {
+  display: block;
+  font: 600 16px var(--x-mono);
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.lyx-series {
+  margin: 0;
+  padding: 15px;
+  border: 1px solid var(--x-line);
+  border-radius: 12px;
+}
+.lyx-series svg {
+  width: 100%;
+  height: 123px;
+  overflow: visible;
+}
+.lyx-series figcaption {
+  font-size: 12px;
+  color: var(--x-muted);
+  margin-top: 5px;
+}
+.lyx-formula-list {
+  display: grid;
+  margin: 13px 0;
+  font-size: 13px;
+}
+.lyx-formula-list button {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 10px;
+  border-radius: 7px;
+  text-align: left;
+}
+.lyx-formula-list button:hover {
+  background: var(--x-hover);
+}
+.lyx-formula-list code {
+  font-family: var(--x-mono);
+  color: var(--x-accent);
+  overflow-wrap: anywhere;
+}
+.lyx-message-preview {
+  padding: 18px;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  background: var(--x-panel);
+  overflow-wrap: anywhere;
+  color: var(--x-ink);
+}
 @container lyx (max-width:600px) {
-  .lyx-cells :is(td,th) { height:38px; width:110px; min-width:110px; max-width:110px }
-  .lyx-sheet-tabs { scrollbar-width:none }
-  .lyx-sheet-tabs > button[aria-pressed] { padding:10px }
-  .lyx-metrics strong { font-size:14px }
-  .lyx-metrics div { padding:9px }
+  .lyx-cells :is(td, th) {
+    height: 38px;
+    width: 110px;
+    min-width: 110px;
+    max-width: 110px;
+  }
+  .lyx-sheet-tabs {
+    scrollbar-width: none;
+  }
+  .lyx-sheet-tabs > button[aria-pressed] {
+    padding: 10px;
+  }
+  .lyx-metrics strong {
+    font-size: 14px;
+  }
+  .lyx-metrics div {
+    padding: 9px;
+  }
 }
 
-.lyx-analysis-selects {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.lyx-analysis-scope {font-size:13px}
-.lyx-analysis-scope input[type=number] {width:72px;padding:4px 6px}
-.lyx-analysis-scope .lyx-check {margin-left:auto}
-.lyx-group-table {overflow:auto; max-height:210px; flex:none; border:1px solid var(--x-line);border-radius:11px}
-.lyx-group-table table {border-collapse:collapse;min-width:100%;font-variant-numeric:tabular-nums;font-size:13px}
-.lyx-group-table :is(td,th){text-align:right;padding:7px 12px;border-bottom:1px solid var(--x-line);white-space:nowrap}
-.lyx-group-table :is(td,th):first-child {text-align:left}
-.lyx-group-table th {position:sticky;top:0;background:var(--x-panel)}
-.lyx-series svg {overflow:hidden}
-@media(max-width:500px){.lyx-analysis-selects{gap:5px}.lyx-analysis-selects select{font-size:12px;padding:6px 3px}.lyx-analysis-scope .lyx-check{margin-left:0}.lyx-analysis-scope input[type=number]{width:52px}}
+.lyx-analysis-selects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.lyx-analysis-scope {
+  font-size: 13px;
+}
+.lyx-analysis-scope input[type='number'] {
+  width: 72px;
+  padding: 4px 6px;
+}
+.lyx-analysis-scope .lyx-check {
+  margin-left: auto;
+}
+.lyx-group-table {
+  overflow: auto;
+  max-height: 210px;
+  flex: none;
+  border: 1px solid var(--x-line);
+  border-radius: 11px;
+}
+.lyx-group-table table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.lyx-group-table :is(td, th) {
+  text-align: right;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--x-line);
+  white-space: nowrap;
+}
+.lyx-group-table :is(td, th):first-child {
+  text-align: left;
+}
+.lyx-group-table th {
+  position: sticky;
+  top: 0;
+  background: var(--x-panel);
+}
+.lyx-series svg {
+  overflow: hidden;
+}
+@media (max-width: 500px) {
+  .lyx-analysis-selects {
+    gap: 5px;
+  }
+  .lyx-analysis-selects select {
+    font-size: 12px;
+    padding: 6px 3px;
+  }
+  .lyx-analysis-scope .lyx-check {
+    margin-left: 0;
+  }
+  .lyx-analysis-scope input[type='number'] {
+    width: 52px;
+  }
+}
+
+.lyx-cells td[data-range='true'] {
+  background: var(--x-tint);
+}
+.lyx-formula input:first-child {
+  flex-basis: 94px;
+}
+.lyx-group-table table tr:last-child td {
+  border-bottom: 0;
+}

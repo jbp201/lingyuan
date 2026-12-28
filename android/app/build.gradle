@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+def releaseName = providers.environmentVariable('LINGYUAN_VERSION').orElse('3.0.0').get()
+def releaseCode = providers.environmentVariable('LINGYUAN_VERSION_CODE')
+    .map { it.toInteger() }.orElse(30000).get()
+
 def signingPath = providers.environmentVariable('LINGYUAN_ANDROID_SIGNING')
     .orElse(providers.gradleProperty('lingyuanSigningFile')).orNull
 def signingFile = signingPath ? rootProject.file(signingPath) : null
@@ -15,8 +19,8 @@ android {
         applicationId = "com.lingyuan.workbench"
         minSdk = rootProject.ext.minSdkVersion
         targetSdk = rootProject.ext.targetSdkVersion
-        versionCode = 30000
-        versionName = "3.0.0"
+        versionCode = releaseCode
+        versionName = releaseName
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21

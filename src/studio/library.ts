@@ -1,7 +1,15 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { StudioRequest, StudioSummary } from './contract'
 import { requestContent } from './ingest'
-import { defaultNames, summaryOf, titleFromText, uid, type Source, type StudioContent, type Work } from './model'
+import {
+  defaultNames,
+  summaryOf,
+  titleFromText,
+  uid,
+  type Source,
+  type StudioContent,
+  type Work,
+} from './model'
 import { compileCitations, reference } from './research/citations'
 import { delimited } from './sheets/delimited'
 import { notebookText } from './pdf/notebook'
@@ -9,7 +17,7 @@ import { outlineText } from './slides/outline'
 
 type Key = [string, string]
 interface Library extends DBSchema {
-  summaries: { key: Key; value: StudioSummary }
+  summaries: { key: Key; value: StudioSummary & { revision?: number } }
   works: { key: Key; value: Work }
   files: { key: Key; value: Uint8Array }
 }
@@ -19,14 +27,16 @@ export const changeEvent = 'lingyuan:studio-changed'
 let database: Promise<IDBPDatabase<Library>> | undefined
 
 const flushers = new Map<string, () => Promise<void>>()
-export function registerSave(scope:string,id:string,save:()=>Promise<void>) {
-  const key=JSON.stringify([scope,id])
-  flushers.set(key,save)
-  return ()=>{if(flushers.get(key)===save)flushers.delete(key)}
+export function registerSave(scope: string, id: string, save: () => Promise<void>) {
+  const key = JSON.stringify([scope, id])
+  flushers.set(key, save)
+  return () => {
+    if (flushers.get(key) === save) flushers.delete(key)
+  }
 }
 
-export async function flushStudioItem(id:string,scope=defaultScope) {
-  await flushers.get(JSON.stringify([scope,id]))?.()
+export async function flushStudioItem(id: string, scope = defaultScope) {
+  await flushers.get(JSON.stringify([scope, id]))?.()
 }
 
 function db() {
@@ -37,23 +47,52 @@ function db() {
         store.createObjectStore('works')
         store.createObjectStore('files')
       },
-      terminated() { database = undefined }
-    }).catch((error) => { database = undefined; throw error })
+      terminated() {
+        database = undefined
+      },
+    }).catch((error) => {
+      database = undefined
+      throw error
+    })
   }
   return database
 }
 
 function broadcast(scope: string, id: string) {
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(changeEvent, { detail: { scope, id } }))
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent(changeEvent, { detail: { scope, id } }))
 }
 
 export function previewOf(content: StudioContent): string {
   switch (content.kind) {
-    case 'document': return content.text.slice(0, 320).replace(/[#*`|>_\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
-    case 'sheet': return content.sheets.length + ' 张工作表 · ' + content.sheets.reduce((n, s) => n + s.rows.length, 0) + ' 行'
-    case 'slides': return content.slides.length + ' 页 · ' + content.slides[0].title.slice(0, 70)
-    case 'research': return content.sources.length + ' 篇 · ' + (content.sources[0]?.title.slice(0, 70) || '等待添加文献')
-    case 'pdf': return '读至第 ' + content.page + ' 页 · ' + Object.values(content.notes).filter(Boolean).length + ' 页笔记 · ' + (content.marks?.length ?? 0) + ' 处批注'
+    case 'document':
+      return content.text
+        .slice(0, 320)
+        .replace(/[#*`|>_\n]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120)
+    case 'sheet':
+      return (
+        content.sheets.length +
+        ' 张工作表 · ' +
+        content.sheets.reduce((n, s) => n + s.rows.length, 0) +
+        ' 行'
+      )
+    case 'slides':
+      return content.slides.length + ' 页 · ' + content.slides[0].title.slice(0, 70)
+    case 'research':
+      return content.sources.length + ' 篇 · ' + (content.sources[0]?.title.slice(0, 70) || '等待添加文献')
+    case 'pdf':
+      return (
+        '读至第 ' +
+        content.page +
+        ' 页 · ' +
+        Object.values(content.notes).filter(Boolean).length +
+        ' 页笔记 · ' +
+        (content.marks?.length ?? 0) +
+        ' 处批注'
+      )
   }
 }
 
@@ -79,13 +118,23 @@ export async function createWork(
   content: StudioContent,
   scope = defaultScope,
   options: {
-    id?: string; bytes?: Uint8Array; duplicateOnConflict?: boolean; createdAt?: number; updatedAt?: number
-  } = {}
+    id?: string
+    bytes?: Uint8Array
+    duplicateOnConflict?: boolean
+    createdAt?: number
+    updatedAt?: number
+  } = {},
 ): Promise<Work> {
   const now = Date.now()
   const work: Work = {
-    id: options.id || uid(), title: title.trim() || defaultNames[content.kind],
-    revision: 1, kind: content.kind, createdAt: options.createdAt ?? now, updatedAt: options.updatedAt ?? now, content, preview: previewOf(content)
+    id: options.id || uid(),
+    title: title.trim() || defaultNames[content.kind],
+    revision: 1,
+    kind: content.kind,
+    createdAt: options.createdAt ?? now,
+    updatedAt: options.updatedAt ?? now,
+    content,
+    preview: previewOf(content),
   }
   let key: Key = [scope, work.id]
   const tx = (await db()).transaction(['works', 'summaries', 'files'], 'readwrite')
@@ -102,25 +151,38 @@ export async function createWork(
     key = [scope, work.id]
   }
   await Promise.all([
-    tx.objectStore('works').add(work, key), tx.objectStore('summaries').add(summaryOf(work), key),
-    options.bytes && tx.objectStore('files').add(options.bytes, key), tx.done
+    tx.objectStore('works').add(work, key),
+    tx.objectStore('summaries').add({ ...summaryOf(work), revision: work.revision }, key),
+    options.bytes && tx.objectStore('files').add(options.bytes, key),
+    tx.done,
   ])
   broadcast(scope, work.id)
   return work
 }
 
-export async function createStudioItem(request: StudioRequest, scope = defaultScope): Promise<StudioSummary> {
+export async function createStudioItem(
+  request: StudioRequest,
+  scope = defaultScope,
+): Promise<StudioSummary> {
   if (request.itemId) return summaryOf(await loadWork(request.itemId, scope))
+  if (request.file && /\.lywork$/i.test(request.file.name)) {
+    return (await import('./transfer')).restoreStudioItem(request.file.bytes, scope)
+  }
   if (request.id) {
     const existing = await (await db()).get('summaries', [scope, request.id])
     if (existing) return existing
   }
   const content = await requestContent(request)
-  const inferred = request.file?.name.replace(/\.[^.]+$/, '') ??
-    (content.kind === 'document' ? titleFromText(content.text) :
-      content.kind === 'slides' ? content.slides[0].title : '')
+  const inferred =
+    request.file?.name.replace(/\.[^.]+$/, '') ??
+    (content.kind === 'document'
+      ? titleFromText(content.text)
+      : content.kind === 'slides'
+        ? content.slides[0].title
+        : '')
   const work = await createWork(request.title?.trim() || inferred, content, scope, {
-    id: request.id, bytes: content.kind === 'pdf' ? request.file?.bytes : undefined
+    id: request.id,
+    bytes: content.kind === 'pdf' ? request.file?.bytes : undefined,
   })
   return summaryOf(work)
 }
@@ -130,45 +192,65 @@ export async function saveWork(work: Work, previous: number, scope = defaultScop
   const key: Key = [scope, work.id]
   const before = await tx.objectStore('summaries').get(key)
   if (!before) throw new Error('文件已删除。当前内容仍可导出。')
-  const current = await tx.objectStore('works').get(key)
-  if (current?.revision !== previous) throw new Error('这份作品在另一处已更新，请先导出当前版本再重新打开。')
-  await Promise.all([tx.objectStore('works').put(work, key), tx.objectStore('summaries').put(summaryOf(work), key), tx.done])
+  // Newer summary rows already carry the revision. No need to read every embedded image
+  // a second time while saving text or moving a cursor in a large PDF notebook.
+  const revision = before.revision ?? (await tx.objectStore('works').get(key))?.revision
+  if (revision !== previous) throw new Error('这份作品在另一处已更新，请先导出当前版本再重新打开。')
+  await Promise.all([
+    tx.objectStore('works').put(work, key),
+    tx.objectStore('summaries').put({ ...summaryOf(work), revision: work.revision }, key),
+    tx.done,
+  ])
   broadcast(scope, work.id)
 }
 
 export async function removeWork(id: string, scope = defaultScope): Promise<void> {
   const tx = (await db()).transaction(['works', 'summaries', 'files'], 'readwrite')
   const key: Key = [scope, id]
-  await Promise.all([tx.objectStore('works').delete(key), tx.objectStore('summaries').delete(key), tx.objectStore('files').delete(key), tx.done])
+  await Promise.all([
+    tx.objectStore('works').delete(key),
+    tx.objectStore('summaries').delete(key),
+    tx.objectStore('files').delete(key),
+    tx.done,
+  ])
   broadcast(scope, id)
 }
 
 export async function copyWork(work: Work, scope = defaultScope): Promise<Work> {
   return createWork(work.title + ' · 副本', work.content, scope, {
-    bytes: work.kind === 'pdf' ? await loadAttachment(work.id, scope) : undefined
+    bytes: work.kind === 'pdf' ? await loadAttachment(work.id, scope) : undefined,
   })
 }
 
 export async function citationLibrary(scope: string): Promise<Source[]> {
   const entries = (await listStudioItems(scope)).filter((entry) => entry.kind === 'research')
   const all = await Promise.all(entries.map((entry) => loadWork(entry.id, scope)))
-  return all.flatMap((item) => item.content.kind === 'research' ? item.content.sources : [])
+  return all.flatMap((item) => (item.content.kind === 'research' ? item.content.sources : []))
 }
 
 export function contentText(content: StudioContent): string {
   switch (content.kind) {
-    case 'document': return compileCitations(content.text, content.references, content.citationStyle).markdown
-    case 'sheet': return content.sheets.map((s) => '# ' + s.name + '\n' + delimited(s.rows, '\t')).join('\n\n')
-    case 'slides': return outlineText(content)
-    case 'research': return content.sources.map((s, i) =>
-      [reference(s, content.style, i + 1), s.abstract, s.notes].filter(Boolean).join('\n')
-    ).join('\n\n')
-    case 'pdf': return notebookText(content)
+    case 'document':
+      return compileCitations(content.text, content.references, content.citationStyle).markdown
+    case 'sheet':
+      return content.sheets.map((s) => '# ' + s.name + '\n' + delimited(s.rows, '\t')).join('\n\n')
+    case 'slides':
+      return outlineText(content)
+    case 'research':
+      return content.sources
+        .map((s, i) => [reference(s, content.style, i + 1), s.abstract, s.notes].filter(Boolean).join('\n'))
+        .join('\n\n')
+    case 'pdf':
+      return notebookText(content)
   }
 }
 
-export async function readStudioText(itemId: string, scope = defaultScope, maxChars = 100000): Promise<string> {
-  await flushStudioItem(itemId,scope)
+export async function readStudioText(
+  itemId: string,
+  scope = defaultScope,
+  maxChars = 100000,
+): Promise<string> {
+  await flushStudioItem(itemId, scope)
   const { content } = await loadWork(itemId, scope)
   const limit = Math.max(0, Math.floor(maxChars))
   const text = contentText(content).slice(0, limit)

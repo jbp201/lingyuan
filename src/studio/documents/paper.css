@@ -1,58 +1,266 @@
-.lyx-paper-work { display: grid; grid-template-columns: minmax(0,1fr); min-height: 0; flex: 1; overflow: hidden }
-.lyx-paper-both { grid-template-columns: minmax(0,1fr) minmax(0,1fr) }
+.lyx-paper-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.lyx-paper-both {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
 .lyx-paper-work .lyx-manuscript {
-  height: 100%; min-height: 0; padding: clamp(20px,3.4vw,47px); display: block; resize: none;
-  background: var(--x-base); color: var(--x-ink); font: 15px/1.9 var(--x-mono);
-  border: none; border-radius: 0; outline: none; scrollbar-gutter: stable; tab-size: 2;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(20px, 3.4vw, 47px);
+  display: block;
+  resize: none;
+  background: var(--x-base);
+  color: var(--x-ink);
+  font: 15px/1.9 var(--x-mono);
+  border: none;
+  border-radius: 0;
+  outline: none;
+  scrollbar-gutter: stable;
+  tab-size: 2;
 }
-.lyx-paper-work .lyx-manuscript:focus-visible { outline: none; box-shadow: inset 0 2px var(--x-accent) }
-.lyx-paper-source .lyx-manuscript { max-width: 920px; margin: 0 auto }
-.lyx-paper-both .lyx-manuscript { border-right: 1px solid var(--x-line) }
-.lyx-reading { min-height: 0; overflow: auto; padding: clamp(12px,2.4vw,32px); overscroll-behavior: contain }
-.lyx-paper { --x-ink: #1e2132; --x-muted:#67687a; --x-accent:#5141ac; --x-line:#dee0ea; color-scheme: light; padding: clamp(24px,7.5%,71px); min-height: 100%; margin: 0 auto; width: min(100%,794px); border-radius: 4px; background: #fff; color: var(--x-ink); box-shadow: 0 1px 14px #1e204610; overflow-wrap: anywhere; font-size: 15px }
-.lyx-paper header { padding-bottom: 11px; font-size: 12px; text-align: center; color: var(--x-muted); border-bottom: 1px solid var(--x-line); margin-bottom: 20px }
-.lyx-paper :is(h1,h2,h3,h4) { font-family: system-ui, 'Microsoft YaHei', sans-serif; font-weight: 680; margin: 1.35em 0 .7em; line-height: 1.45 }
-.lyx-paper h1 { font-size: 1.72em; text-align: center; color: #282052; margin: .35em 0 1.25em }
-.lyx-paper h2 { font-size: 1.38em; color: #332967 }
-.lyx-paper h3 { font-size: 1.15em }
-.lyx-paper :is(p,ol,ul,table) { margin: .9em 0 }
-.lyx-paper :is(ol,ul) { padding-left: 1.65em }
-.lyx-paper li { margin: .4em 0 }
-.lyx-paper th,.lyx-paper td { padding: 8px; border: 1px solid var(--x-line); text-align: left; min-width: 4.5em }
-.lyx-paper th { background: #f2f2fc }
-.lyx-paper table { border-collapse: collapse; font-size: .9em; display: block; max-width: 100%; overflow-x: auto }
-.lyx-paper blockquote { margin: 1em 0; padding-left: 16px; color: var(--x-muted); border-left: 3px solid #b7b3ed }
-.lyx-paper :is(code,pre) { padding: 2px 5px; font: .9em/1.6 var(--x-mono); background: #f2f3f7; border-radius: 5px }
-.lyx-paper pre, .lyx-paper .katex-display { max-width: 100%; overflow-x: auto; padding: 12px }
-.lyx-paper pre code { font-size: inherit; padding: 0 }
-.lyx-paper hr { border: 0; height: 1px; background: var(--x-line); margin: 20px 0 }
-.lyx-type-paper { font-family: 'Times New Roman','Songti SC','SimSun',serif; font-size: 16px; text-align: justify; color: #15151c }
-.lyx-type-paper :is(h1,h2,h3,h4) { color: #15151c }
-.lyx-type-paper p { margin: .5em 0 }
-.lyx-type-memo { font-size: 14px }
-.lyx-type-memo h1 { text-align: left }
-.lyx-indented > p { text-indent: 2em }
-.lyx-outline { display: flex; flex-direction: column; gap: 3px; min-width: 0 }
-.lyx-outline button { text-align: left; display: block; padding: 9px; line-height: 1.65; border-radius: 7px; overflow-wrap: anywhere }
-.lyx-outline button:hover { background: var(--x-hover); color: var(--x-accent) }
-.lyx-outline small { display: block; margin-top: 3px }
+.lyx-paper-work .lyx-manuscript:focus-visible {
+  outline: none;
+  box-shadow: inset 0 2px var(--x-accent);
+}
+.lyx-paper-source .lyx-manuscript {
+  max-width: 920px;
+  margin: 0 auto;
+}
+.lyx-paper-both .lyx-manuscript {
+  border-right: 1px solid var(--x-line);
+}
+.lyx-reading {
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(12px, 2.4vw, 32px);
+  overscroll-behavior: contain;
+}
+.lyx-paper {
+  --x-ink: #1e2132;
+  --x-muted: #67687a;
+  --x-accent: #5141ac;
+  --x-line: #dee0ea;
+  color-scheme: light;
+  padding: clamp(24px, 7.5%, 71px);
+  min-height: 100%;
+  margin: 0 auto;
+  width: min(100%, 794px);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--x-ink);
+  box-shadow: 0 1px 14px #1e204610;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.lyx-paper header {
+  padding-bottom: 11px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--x-muted);
+  border-bottom: 1px solid var(--x-line);
+  margin-bottom: 20px;
+}
+.lyx-paper :is(h1, h2, h3, h4) {
+  font-family: system-ui, 'Microsoft YaHei', sans-serif;
+  font-weight: 680;
+  margin: 1.35em 0 0.7em;
+  line-height: 1.45;
+}
+.lyx-paper h1 {
+  font-size: 1.72em;
+  text-align: center;
+  color: #282052;
+  margin: 0.35em 0 1.25em;
+}
+.lyx-paper h2 {
+  font-size: 1.38em;
+  color: #332967;
+}
+.lyx-paper h3 {
+  font-size: 1.15em;
+}
+.lyx-paper :is(p, ol, ul, table) {
+  margin: 0.9em 0;
+}
+.lyx-paper :is(ol, ul) {
+  padding-left: 1.65em;
+}
+.lyx-paper li {
+  margin: 0.4em 0;
+}
+.lyx-paper th,
+.lyx-paper td {
+  padding: 8px;
+  border: 1px solid var(--x-line);
+  text-align: left;
+  min-width: 4.5em;
+}
+.lyx-paper th {
+  background: #f2f2fc;
+}
+.lyx-paper table {
+  border-collapse: collapse;
+  font-size: 0.9em;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.lyx-paper blockquote {
+  margin: 1em 0;
+  padding-left: 16px;
+  color: var(--x-muted);
+  border-left: 3px solid #b7b3ed;
+}
+.lyx-paper :is(code, pre) {
+  padding: 2px 5px;
+  font: 0.9em/1.6 var(--x-mono);
+  background: #f2f3f7;
+  border-radius: 5px;
+}
+.lyx-paper pre,
+.lyx-paper .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 12px;
+}
+.lyx-paper pre code {
+  font-size: inherit;
+  padding: 0;
+}
+.lyx-paper hr {
+  border: 0;
+  height: 1px;
+  background: var(--x-line);
+  margin: 20px 0;
+}
+.lyx-type-paper {
+  font-family: 'Times New Roman', 'Songti SC', 'SimSun', serif;
+  font-size: 16px;
+  text-align: justify;
+  color: #15151c;
+}
+.lyx-type-paper :is(h1, h2, h3, h4) {
+  color: #15151c;
+}
+.lyx-type-paper p {
+  margin: 0.5em 0;
+}
+.lyx-type-memo {
+  font-size: 14px;
+}
+.lyx-type-memo h1 {
+  text-align: left;
+}
+.lyx-indented > p {
+  text-indent: 2em;
+}
+.lyx-outline {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.lyx-outline button {
+  text-align: left;
+  display: block;
+  padding: 9px;
+  line-height: 1.65;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.lyx-outline button:hover {
+  background: var(--x-hover);
+  color: var(--x-accent);
+}
+.lyx-outline small {
+  display: block;
+  margin-top: 3px;
+}
 @container lyx (max-width: 600px) {
-  .lyx-paper-work .lyx-manuscript { padding: 18px 16px; font-family: inherit; font-size: 16px }
-  .lyx-reading { padding: 9px }
-  .lyx-paper { padding: 25px 18px; font-size: 15px }
+  .lyx-paper-work .lyx-manuscript {
+    padding: 18px 16px;
+    font-family: inherit;
+    font-size: 16px;
+  }
+  .lyx-reading {
+    padding: 9px;
+  }
+  .lyx-paper {
+    padding: 25px 18px;
+    font-size: 15px;
+  }
 }
 
-.lyx-paper + .lyx-paper { margin-top:20px }
-.lyx-doc-cover { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; aspect-ratio:210/297; gap:10px; max-height:1150px; min-height:450px }
-.lyx-doc-cover strong {font-size:1.25em}
-.lyx-doc-cover h1 {margin:55px 0; max-width:100%; color:var(--x-ink)}
-.lyx-doc-cover p {margin:0; display:flex; gap:22px; width:min(100%,275px); text-align:left}
-.lyx-doc-cover p span {color:#555b6c; min-width:5em}
-.lyx-doc-cover footer {margin-top:36px}
-.lyx-toc { min-height:280px }
-.lyx-toc button { display:block; width:100%; padding-block:7px; text-align:left; color:var(--x-ink) }
-.lyx-toc button:hover { color:var(--x-accent) }
+.lyx-paper + .lyx-paper {
+  margin-top: 20px;
+}
+.lyx-doc-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  aspect-ratio: 210/297;
+  gap: 10px;
+  max-height: 1150px;
+  min-height: 450px;
+}
+.lyx-doc-cover strong {
+  font-size: 1.25em;
+}
+.lyx-doc-cover h1 {
+  margin: 55px 0;
+  max-width: 100%;
+  color: var(--x-ink);
+}
+.lyx-doc-cover p {
+  margin: 0;
+  display: flex;
+  gap: 22px;
+  width: min(100%, 275px);
+  text-align: left;
+}
+.lyx-doc-cover p span {
+  color: #555b6c;
+  min-width: 5em;
+}
+.lyx-doc-cover footer {
+  margin-top: 36px;
+}
+.lyx-toc {
+  min-height: 280px;
+}
+.lyx-toc button {
+  display: block;
+  width: 100%;
+  padding-block: 7px;
+  text-align: left;
+  color: var(--x-ink);
+}
+.lyx-toc button:hover {
+  color: var(--x-accent);
+}
 
-.lyx-paper-image { display:block; text-indent:0; text-align:center; margin:1.35em 0 }
-.lyx-paper-image img { max-width:100%; max-height:65vh; border-radius:3px; object-fit:contain }
-.lyx-paper-image small { display:block; text-align:center; margin-top:6px; color:#5f6575 }
+.lyx-paper-image {
+  display: block;
+  text-indent: 0;
+  text-align: center;
+  margin: 1.35em 0;
+}
+.lyx-paper-image img {
+  max-width: 100%;
+  max-height: 65vh;
+  border-radius: 3px;
+  object-fit: contain;
+}
+.lyx-paper-image small {
+  display: block;
+  text-align: center;
+  margin-top: 6px;
+  color: #5f6575;
+}

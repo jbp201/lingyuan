@@ -125,7 +125,10 @@ export interface Page<T> {
   pageSize: number
   total: number
 }
-export interface TimeRange { from: number; to: number }
+export interface TimeRange {
+  from: number
+  to: number
+}
 export interface UsageQuery extends Partial<TimeRange> {
   page?: number
   pageSize?: number
@@ -164,7 +167,11 @@ export interface TrendPoint {
 }
 
 /** Short-lived device-link credential, consumed in platform memory only. */
-export interface LinkSession { token:string; expires:number; userId:number }
+export interface LinkSession {
+  token: string
+  expires: number
+  userId: number
+}
 
 export interface StationClient {
   login(login: StationLogin, signal?: AbortSignal): Promise<StationSnapshot>
@@ -237,8 +244,10 @@ export interface ApprovalRequest extends ToolCall {
   summary: string
   detail?: string
 }
-export type Approve = (request: ApprovalRequest, signal: AbortSignal) =>
-  Promise<boolean | { allow: boolean; note?: string }>
+export type Approve = (
+  request: ApprovalRequest,
+  signal: AbortSignal,
+) => Promise<boolean | { allow: boolean; note?: string }>
 
 export interface Usage {
   input: number

@@ -1,111 +1,489 @@
-import {useMemo,useRef,useState} from 'react'
-import {ArrowRight,BookMarked,Check,ChevronRight,CloudDownload,Copy,Download,FilePlus,FolderOpen,Heart,Import,LayoutGrid,MoreHorizontal,PenLine,Plus,Search,Sparkles,Star,Trash2,Upload,Workflow} from 'lucide-react'
-import {id,data,go,show,toast,update,useData,useUI,warn} from '../core/app'
-import {allSkills,builtin,skillById,skillSearch} from '../core/skills'
-import type {Skill} from '../core/types'
-import {platform} from '../platform'
-import {SkillIcon,invokeSkill} from './Composer'
-import {Confirm,Empty,Field,IconButton,Modal,Spinner,Row,errorCaption} from './primitives'
-import {icons} from './navigation'
+import { useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ChevronRight,
+  CloudDownload,
+  Download,
+  Plus,
+  Search,
+  Sparkles,
+  Star,
+  Trash2,
+  Upload,
+  Workflow,
+} from 'lucide-react'
+import { id, go, toast, update, useData, useUI, warn } from '../core/app'
+import { builtin, skillById, skillSearch } from '../core/skills'
+import type { Skill } from '../core/types'
+import { platform } from '../platform'
+import { SkillIcon, invokeSkill } from './Composer'
+import { Confirm, Empty, Field, IconButton, Modal, Spinner, Row, errorCaption } from './primitives'
+import { icons } from './navigation'
+import { useMarket, install, loadCatalog } from '../catalog/market'
 
-export function serializeSkill(s:Skill){
-  return ['---','name: '+s.id,'description: '+JSON.stringify(s.description),'metadata:',
-    '  lingyuan-title: '+JSON.stringify(s.name),'  lingyuan-prompts: '+JSON.stringify(s.examples),
-    '  lingyuan-group: '+JSON.stringify(s.group),'---','','# '+s.name,'',s.system].join('\n')
+export function serializeSkill(s: Skill) {
+  return [
+    '---',
+    'name: ' + s.id,
+    'description: ' + JSON.stringify(s.description),
+    'metadata:',
+    '  lingyuan-title: ' + JSON.stringify(s.name),
+    '  lingyuan-prompts: ' + JSON.stringify(s.examples),
+    '  lingyuan-group: ' + JSON.stringify(s.group),
+    '---',
+    '',
+    '# ' + s.name,
+    '',
+    s.system,
+  ].join('\n')
 }
-async function parseSkill(file:File):Promise<Skill>{
-  if(file.size>400000)throw new Error('请选择小于 400 KB 的 Markdown 技能文件。')
-  const {parse}=await import('yaml')
-  const raw=(await file.text()).replace(/^\uFEFF/,'').replaceAll('\r','').trim()
-  const head=raw.match(/^---\s*\n([\s\S]*?)\n---[ \t]*\n/)
-  const parsed=head?parse(head[1],{maxAliasCount:0,schema:'core'}):{}
-  const meta=parsed?.metadata??{}
-  const body=raw.slice(head?.[0].length??0).trim()
-  const title=body.match(/^#\s+([^\n]+)/)?.[1]
-  const examples=Array.isArray(meta['lingyuan-prompts'])?meta['lingyuan-prompts'].filter((s:unknown)=>typeof s==='string'): []
-  const command=/^[a-z0-9_-]{1,60}$/.test(parsed?.name)?String(parsed.name):'local-'+id().slice(0,7)
-  return {id:command,name:String(meta['lingyuan-title']||title||parsed?.name||file.name.replace(/\.md$/i,'')),
-    icon:'star',accent:'indigo',description:String(parsed?.description||''),source:'local',
-    system:body.replace(/^#\s+[^\n]+\n/,'').trim(),group:String(meta['lingyuan-group']||'个人'),examples}
-}
-export function SkillEditor({initial,previous,close,done}:{initial:Skill;previous?:string;close:()=>void;done:(item:Skill)=>void}){
-  const [draft,setDraft]=useState(initial)
-  const [examples,setExamples]=useState(initial.examples.join('\n'))
-  const [problem,setProblem]=useState('')
-  const patch=(v:Partial<Skill>)=>setDraft({...draft,...v})
-  const save=()=>{
-    const item={...draft,name:draft.name.trim(),description:draft.description.trim(),group:draft.group.trim()||'个人',examples:examples.split('\n').map(v=>v.trim()).filter(Boolean).slice(0,8),source:'local' as const,system:draft.system.trim()}
-    if(!item.name||!item.system)return setProblem('请填写技能名称和工作说明。')
-    if(!/^[a-z0-9][a-z0-9-_]{0,59}$/.test(item.id))return setProblem('指令仅使用小写英文字母、数字、连字符或下划线。')
-    if(item.id!==previous&&skillById(item.id))return setProblem('这个指令已有技能在使用，请换一个指令。')
-    if(item.system.length>32000)return setProblem('请将工作说明精简到 32000 字以内。')
-    update(s=>({skills:[item,...s.skills.filter(v=>v.id!==previous)],favorites:s.favorites.map(v=>v===previous?item.id:v)}))
-    done(item);toast('技能已保存，输入 /'+item.id+' 即可使用')
+async function parseSkill(file: File): Promise<Skill> {
+  if (file.size > 400000) throw new Error('请选择小于 400 KB 的 Markdown 技能文件。')
+  const { parse } = await import('yaml')
+  const raw = (await file.text())
+    .replace(/^\uFEFF/, '')
+    .replaceAll('\r', '')
+    .trim()
+  const head = raw.match(/^---\s*\n([\s\S]*?)\n---[ \t]*\n/)
+  const parsed = head ? parse(head[1], { maxAliasCount: 0, schema: 'core' }) : {}
+  const meta = parsed?.metadata ?? {}
+  const body = raw.slice(head?.[0].length ?? 0).trim()
+  const title = body.match(/^#\s+([^\n]+)/)?.[1]
+  const examples = Array.isArray(meta['lingyuan-prompts'])
+    ? meta['lingyuan-prompts'].filter((s: unknown) => typeof s === 'string')
+    : []
+  const command = /^[a-z0-9_-]{1,60}$/.test(parsed?.name)
+    ? String(parsed.name)
+    : 'local-' + id().slice(0, 7)
+  return {
+    id: command,
+    name: String(meta['lingyuan-title'] || title || parsed?.name || file.name.replace(/\.md$/i, '')),
+    icon: 'star',
+    accent: 'indigo',
+    description: String(parsed?.description || ''),
+    source: 'local',
+    system: body.replace(/^#\s+[^\n]+\n/, '').trim(),
+    group: String(meta['lingyuan-group'] || '个人'),
+    examples,
   }
-  return <Modal title={previous?'编辑技能':'添加个人技能'} close={close} foot={<><button className="btn" onClick={close}>取消</button><button className="btn primary" onClick={save}>保存技能</button></>}>
-    <div className="form-stack">
-      <div className="field-pair">
-        <Field label="技能名称"><input value={draft.name} onChange={e=>patch({name:e.target.value})} placeholder="例如，报告校对员" maxLength={48}/></Field>
-        <Field label="快捷指令"><input value={draft.id} onChange={e=>patch({id:e.target.value.toLowerCase().replace(/^\//,'')})} maxLength={60}/></Field>
+}
+export function SkillEditor({
+  initial,
+  previous,
+  close,
+  done,
+}: {
+  initial: Skill
+  previous?: string
+  close: () => void
+  done: (item: Skill) => void
+}) {
+  const [draft, setDraft] = useState(initial)
+  const [examples, setExamples] = useState(initial.examples.join('\n'))
+  const [problem, setProblem] = useState('')
+  const patch = (v: Partial<Skill>) => setDraft({ ...draft, ...v })
+  const save = () => {
+    const item = {
+      ...draft,
+      name: draft.name.trim(),
+      description: draft.description.trim(),
+      group: draft.group.trim() || '个人',
+      examples: examples
+        .split('\n')
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .slice(0, 8),
+      source: 'local' as const,
+      system: draft.system.trim(),
+    }
+    if (!item.name || !item.system) return setProblem('请填写技能名称和工作说明。')
+    if (!/^[a-z0-9][a-z0-9-_]{0,59}$/.test(item.id))
+      return setProblem('指令仅使用小写英文字母、数字、连字符或下划线。')
+    if (item.id !== previous && skillById(item.id))
+      return setProblem('这个指令已有技能在使用，请换一个指令。')
+    if (item.system.length > 32000) return setProblem('请将工作说明精简到 32000 字以内。')
+    update((s) => ({
+      skills: [item, ...s.skills.filter((v) => v.id !== previous)],
+      favorites: s.favorites.map((v) => (v === previous ? item.id : v)),
+    }))
+    done(item)
+    toast('技能已保存，输入 /' + item.id + ' 即可使用')
+  }
+  return (
+    <Modal
+      title={previous ? '编辑技能' : '添加个人技能'}
+      close={close}
+      foot={
+        <>
+          <button className="btn" onClick={close}>
+            取消
+          </button>
+          <button className="btn primary" onClick={save}>
+            保存技能
+          </button>
+        </>
+      }
+    >
+      <div className="form-stack">
+        <div className="field-pair">
+          <Field label="技能名称">
+            <input
+              value={draft.name}
+              onChange={(e) => patch({ name: e.target.value })}
+              placeholder="例如，报告校对员"
+              maxLength={48}
+            />
+          </Field>
+          <Field label="快捷指令">
+            <input
+              value={draft.id}
+              onChange={(e) => patch({ id: e.target.value.toLowerCase().replace(/^\//, '') })}
+              maxLength={60}
+            />
+          </Field>
+        </div>
+        <Field label="介绍">
+          <input
+            value={draft.description}
+            onChange={(e) => patch({ description: e.target.value })}
+            maxLength={200}
+            placeholder="适合做什么？"
+          />
+        </Field>
+        <Field label="工作说明" hint="导入后请核对内容。技能只提供指令，不会自行执行脚本。">
+          <textarea
+            rows={7}
+            value={draft.system}
+            onChange={(e) => patch({ system: e.target.value })}
+            placeholder="写明目标、处理方法、交付格式和需要保留的信息。"
+          />
+        </Field>
+        <Field label="常用提问，每行一条">
+          <textarea
+            rows={3}
+            value={examples}
+            onChange={(e) => setExamples(e.target.value)}
+            placeholder="基于我的资料，检查所有数字是否前后一致。"
+          />
+        </Field>
+        {errorCaption(problem)}
       </div>
-      <Field label="介绍"><input value={draft.description} onChange={e=>patch({description:e.target.value})} maxLength={200} placeholder="适合做什么？"/></Field>
-      <Field label="工作说明" hint="导入后请核对内容。技能只提供指令，不会自行执行脚本。"><textarea rows={7} value={draft.system} onChange={e=>patch({system:e.target.value})} placeholder="写明目标、处理方法、交付格式和需要保留的信息。"/></Field>
-      <Field label="常用提问，每行一条"><textarea rows={3} value={examples} onChange={e=>setExamples(e.target.value)} placeholder="基于我的资料，检查所有数字是否前后一致。"/></Field>
-      {errorCaption(problem)}
-    </div>
-  </Modal>
+    </Modal>
+  )
 }
-const newSkill=():Skill=>({id:'my-'+id().slice(0,6),name:'',group:'个人',system:'',examples:[],icon:'star',description:'',accent:'indigo',source:'local'})
-export default function Skills(){
-  const [query,setQuery]=useState('')
-  const [group,setGroup]=useState('全部')
-  const [tab,setTab]=useState('发现')
-  const [pick,setPick]=useState<Skill|undefined>(()=>skillById(useUI.getState().focusSkill))
-  const [editing,setEditing]=useState<{skill:Skill;previous?:string}>()
-  const [confirm,setConfirm]=useState(false)
-  const favorite=useData(s=>s.favorites)
-  const personal=useData(s=>s.skills)
-  const total=[...builtin,...personal]
-  const tags=['全部',...new Set(total.map(s=>s.group))]
-  const list=skillSearch(total,query).filter(v=>(group==='全部'||v.group===group)&&(tab==='发现'||(tab==='我的技能'?v.source==='local'||v.source==='catalog':favorite.includes(v.id))))
-  const file=useRef<HTMLInputElement>(null)
-  const toggle=(skill:Skill)=>update(s=>({favorites:s.favorites.includes(skill.id)?s.favorites.filter(i=>i!==skill.id):[skill.id,...s.favorites]}))
-  const upload=async(f?:File)=>{
-    if(!f)return
-    const incoming=await parseSkill(f)
-    if(skillById(incoming.id))incoming.id=incoming.id.slice(0,50)+'-'+id().slice(0,5)
-    setEditing({skill:incoming})
+const newSkill = (): Skill => ({
+  id: 'my-' + id().slice(0, 6),
+  name: '',
+  group: '个人',
+  system: '',
+  examples: [],
+  icon: 'star',
+  description: '',
+  accent: 'indigo',
+  source: 'local',
+})
+export default function Skills() {
+  const [query, setQuery] = useState('')
+  const [group, setGroup] = useState('全部')
+  const [tab, setTab] = useState('发现')
+  const [pick, setPick] = useState<Skill | undefined>(() => skillById(useUI.getState().focusSkill))
+  const [editing, setEditing] = useState<{ skill: Skill; previous?: string }>()
+  const [confirm, setConfirm] = useState(false)
+  const favorite = useData((s) => s.favorites)
+  const personal = useData((s) => s.skills)
+  const { catalog, busy, error } = useMarket()
+  const online = tab === '灵元精选'
+  const total = online ? catalog?.skills || [] : [...builtin, ...personal]
+  const installable = (s: Skill) =>
+    s.source === 'catalog' && (!skillById(s.id) || (skillById(s.id)?.version ?? 0) < (s.version ?? 0))
+  const actionText = (s: Skill) => (installable(s) ? (skillById(s.id) ? '更新' : '安装') : '使用')
+  const handleSkill = (s: Skill, q?: string) => {
+    try {
+      if (installable(s)) {
+        const added = install(s)
+        setPick(undefined)
+        if (q) invokeSkill(added, q)
+      } else invokeSkill(s, q)
+    } catch (e) {
+      warn(e)
+    }
   }
-  return <div className="page-scroll"><div className="page-wrap skill-hall">
-    <div className="hero-banner skills-art"><div><small>LINGYUAN SKILLS</small><h1>技能市场</h1>
-      <p>为手头的事找一位专业搭档</p>
-      <button onClick={()=>go('workflow')}><Workflow size={16}/>组合为工作流<ChevronRight size={15}/></button>
-    </div></div>
-    <div className="row spread wrap"><div className="switch-tabs">{['发现','已收藏','我的技能'].map(v=><button key={v} data-active={v===tab} onClick={()=>{setTab(v);setGroup('全部')}}>{v}</button>)}</div>
-    <div className="row"><input type="file" hidden accept=".md,.markdown" ref={file} onChange={e=>{void upload(e.target.files?.[0]).catch(warn);e.target.value=''}}/>
-      <button className="btn sm" onClick={()=>file.current?.click()}><Upload size={15}/>导入技能</button>
-      <button className="btn primary sm" onClick={()=>setEditing({skill:newSkill()})}><Plus size={15}/>新建</button>
-    </div></div>
-    <div className="row spread wrap skill-filters"><div className="categories">{tags.map(t=><button data-active={group===t} key={t} onClick={()=>setGroup(t)}>{t}</button>)}</div>
-      <div className="search-box"><Search size={16}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={'搜索 '+total.length+' 个技能'}/></div>
+  const tags = ['全部', ...new Set(total.map((s) => s.group))]
+  const list = skillSearch(total, query).filter(
+    (v) =>
+      (group === '全部' || v.group === group) &&
+      (tab === '发现' ||
+        online ||
+        (tab === '我的技能' ? v.source === 'local' || v.source === 'catalog' : favorite.includes(v.id))),
+  )
+  const file = useRef<HTMLInputElement>(null)
+  const toggle = (skill: Skill) =>
+    update((s) => ({
+      favorites: s.favorites.includes(skill.id)
+        ? s.favorites.filter((i) => i !== skill.id)
+        : [skill.id, ...s.favorites],
+    }))
+  const upload = async (f?: File) => {
+    if (!f) return
+    const incoming = await parseSkill(f)
+    if (skillById(incoming.id)) incoming.id = incoming.id.slice(0, 50) + '-' + id().slice(0, 5)
+    setEditing({ skill: incoming })
+  }
+  return (
+    <div className="page-scroll">
+      <div className="page-wrap skill-hall">
+        <div className="hero-banner skills-art">
+          <div>
+            <small>LINGYUAN SKILLS</small>
+            <h1>技能市场</h1>
+            <p>为手头的事找一位专业搭档</p>
+            <button onClick={() => go('workflow')}>
+              <Workflow size={16} />
+              组合为工作流
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+        <div className="row spread wrap">
+          <div className="switch-tabs">
+            {['发现', '灵元精选', '已收藏', '我的技能'].map((v) => (
+              <button
+                key={v}
+                data-active={v === tab}
+                onClick={() => {
+                  setTab(v)
+                  setGroup('全部')
+                  setQuery('')
+                  if (v === '灵元精选') void loadCatalog()
+                }}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="row">
+            <input
+              type="file"
+              hidden
+              accept=".md,.markdown"
+              ref={file}
+              onChange={(e) => {
+                void upload(e.target.files?.[0]).catch(warn)
+                e.target.value = ''
+              }}
+            />
+            <button className="btn sm" onClick={() => file.current?.click()}>
+              <Upload size={15} />
+              导入技能
+            </button>
+            <button className="btn primary sm" onClick={() => setEditing({ skill: newSkill() })}>
+              <Plus size={15} />
+              新建
+            </button>
+          </div>
+        </div>
+        <div className="row spread wrap skill-filters">
+          <div className="categories">
+            {tags.map((t) => (
+              <button data-active={group === t} key={t} onClick={() => setGroup(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="search-box">
+            <Search size={16} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={'搜索 ' + total.length + ' 个技能'}
+            />
+          </div>
+        </div>
+        {online && (
+          <>
+            <div className="section-line">
+              <span>
+                {catalog ? '已验证来源 · ' + catalog.skills.length + ' 个扩展技能' : '按需安装额外技能'}
+                {busy && <Spinner />}
+              </span>
+              <button className="text-btn" disabled={busy} onClick={() => void loadCatalog(true)}>
+                <CloudDownload size={16} />
+                检查更新
+              </button>
+            </div>
+            {errorCaption(error)}
+          </>
+        )}
+        <div className="skill-grid">
+          {list.map((s) => (
+            <article key={s.id} className="skill-card">
+              <button className="skill-main" onClick={() => setPick(s)}>
+                <SkillIcon skill={s} size={23} />
+                <strong>{s.name}</strong>
+                <small>{s.description}</small>
+              </button>
+              {!installable(s) && (
+                <IconButton
+                  icon={Star}
+                  size={17}
+                  active={favorite.includes(s.id)}
+                  extra="favorite"
+                  label={favorite.includes(s.id) ? '取消收藏' : '收藏'}
+                  onClick={() => toggle(s)}
+                />
+              )}
+              <div className="row spread">
+                <span className="muted">
+                  {s.group} ·{' '}
+                  {s.source === 'local'
+                    ? '个人'
+                    : s.source === 'catalog'
+                      ? installable(s)
+                        ? '精选 v' + s.version
+                        : '已安装'
+                      : '内置'}
+                </span>
+                <button className="text-btn" onClick={() => handleSkill(s)}>
+                  {actionText(s)}
+                  {installable(s) ? <CloudDownload size={15} /> : <ArrowRight size={14} />}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+        {!list.length && (!online || !busy) && (
+          <Empty
+            icon={Sparkles}
+            title={tab === '已收藏' ? '点击星号收藏常用技能' : '没有匹配的技能'}
+            action={
+              <button
+                className="btn"
+                onClick={() => {
+                  setQuery('')
+                  setGroup('全部')
+                  setTab('发现')
+                }}
+              >
+                查看全部
+              </button>
+            }
+          />
+        )}
+        {pick && !editing && (
+          <Modal
+            title={pick.name}
+            hint={'/' + pick.id + ' · ' + pick.group}
+            close={() => setPick(undefined)}
+            foot={
+              <>
+                {!installable(pick) && (
+                  <IconButton
+                    icon={Star}
+                    label="收藏"
+                    active={favorite.includes(pick.id)}
+                    onClick={() => toggle(pick)}
+                  />
+                )}
+                <IconButton
+                  icon={Download}
+                  label="导出技能"
+                  onClick={() =>
+                    void platform
+                      .saveFile(
+                        pick.id + '-SKILL.md',
+                        'text/markdown',
+                        new TextEncoder().encode(serializeSkill(pick)),
+                      )
+                      .catch(warn)
+                  }
+                />
+                {pick.source && !installable(pick) && (
+                  <IconButton label="移除" icon={Trash2} onClick={() => setConfirm(true)} />
+                )}
+                <button
+                  className="btn"
+                  onClick={() =>
+                    setEditing(
+                      pick.source === 'local'
+                        ? { skill: pick, previous: pick.id }
+                        : {
+                            skill: {
+                              ...pick,
+                              id: pick.id + '-' + id().slice(0, 4),
+                              name: pick.name + ' 副本',
+                            },
+                          },
+                    )
+                  }
+                >
+                  {pick.source === 'local' ? '编辑' : '创建副本'}
+                </button>
+                <button className="btn primary" onClick={() => handleSkill(pick)}>
+                  {actionText(pick)}技能
+                </button>
+              </>
+            }
+          >
+            <div className="row">
+              <SkillIcon skill={pick} size={23} />
+              <p>{pick.description}</p>
+            </div>
+            {pick.id === 'game-modeler' && (
+              <div className="group-list">
+                <Row
+                  title="打开 3D 创作工坊"
+                  icon={icons.box}
+                  note="调整部件、颜色与灯光，导出模型"
+                  onClick={() => go('creative')}
+                />
+              </div>
+            )}
+            {pick.examples.length > 0 && (
+              <>
+                <h3 className="section-title">{installable(pick) ? '安装并体验' : '试试这样问'}</h3>
+                <div className="group-list">
+                  {pick.examples.map((ex, i) => (
+                    <Row key={i} title={ex} onClick={() => handleSkill(pick, ex)} />
+                  ))}
+                </div>
+              </>
+            )}
+            <details className="fold">
+              <summary>查看完整指令</summary>
+              <div>{pick.system}</div>
+            </details>
+            {confirm && (
+              <Confirm
+                title="移除此技能？"
+                action="移除"
+                danger
+                close={() => setConfirm(false)}
+                confirm={() => {
+                  update((s) => ({
+                    skills: s.skills.filter((v) => v.id !== pick.id),
+                    favorites: s.favorites.filter((v) => v !== pick.id),
+                  }))
+                  setPick(undefined)
+                }}
+              >
+                原有对话保留在本机。
+              </Confirm>
+            )}
+          </Modal>
+        )}
+        {editing && (
+          <SkillEditor
+            initial={editing.skill}
+            previous={editing.previous}
+            close={() => setEditing(undefined)}
+            done={(item) => {
+              setEditing(undefined)
+              setPick(item)
+            }}
+          />
+        )}
+      </div>
     </div>
-    <div className="skill-grid">{list.map(s=><article key={s.id} className="skill-card">
-      <button className="skill-main" onClick={()=>setPick(s)}><SkillIcon skill={s} size={23}/><strong>{s.name}</strong><small>{s.description}</small></button>
-      <IconButton icon={Star} size={17} active={favorite.includes(s.id)} extra="favorite" label={favorite.includes(s.id)?'取消收藏':'收藏'} onClick={()=>toggle(s)}/>
-      <div className="row spread"><span className="muted">{s.group} · {s.source==='local'?'个人':s.source==='catalog'?'已安装':'内置'}</span><button className="text-btn" onClick={()=>invokeSkill(s)}>使用<ArrowRight size={14}/></button></div>
-    </article>)}</div>
-    {!list.length&&<Empty icon={Sparkles} title={tab==='已收藏'?'点击星号收藏常用技能':'没有匹配的技能'} action={<button className="btn" onClick={()=>{setQuery('');setGroup('全部');setTab('发现')}}>查看全部</button>}/>}
-    {pick&&!editing&&<Modal title={pick.name} hint={'/'+pick.id+' · '+pick.group} close={()=>setPick(undefined)} foot={<>
-      <IconButton icon={Star} label="收藏" active={favorite.includes(pick.id)} onClick={()=>toggle(pick)}/>
-      <IconButton icon={Download} label="导出技能" onClick={()=>void platform.saveFile(pick.id+'-SKILL.md','text/markdown',new TextEncoder().encode(serializeSkill(pick))).catch(warn)}/>
-      {pick.source&&<IconButton label="移除" icon={Trash2} onClick={()=>setConfirm(true)}/>}
-      <button className="btn" onClick={()=>setEditing(pick.source==='local'?{skill:pick,previous:pick.id}:{skill:{...pick,id:pick.id+'-'+id().slice(0,4),name:pick.name+' 副本'}})}>{pick.source==='local'?'编辑':'创建副本'}</button>
-      <button className="btn primary" onClick={()=>invokeSkill(pick)}>使用技能</button></>}>
-      <div className="row"><SkillIcon skill={pick} size={23}/><p>{pick.description}</p></div>
-      {pick.examples.length>0&&<><h3 className="section-title">试试这样问</h3><div className="group-list">{pick.examples.map((ex,i)=><Row key={i} title={ex} onClick={()=>invokeSkill(pick,ex)}/>)}</div></>}
-      <details className="fold"><summary>查看完整指令</summary><div>{pick.system}</div></details>
-      {confirm&&<Confirm title="移除此技能？" action="移除" danger close={()=>setConfirm(false)} confirm={()=>{update(s=>({skills:s.skills.filter(v=>v.id!==pick.id),favorites:s.favorites.filter(v=>v!==pick.id)}));setPick(undefined)}}>原有对话保留在本机。</Confirm>}
-    </Modal>}
-    {editing&&<SkillEditor initial={editing.skill} previous={editing.previous} close={()=>setEditing(undefined)} done={item=>{setEditing(undefined);setPick(item)}}/>}
-  </div></div>
+  )
 }

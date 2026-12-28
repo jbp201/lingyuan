@@ -1,130 +1,184 @@
-import {create} from 'zustand'
-import {platform,isAndroid,isDesktop} from '../platform'
-import {call} from '../platform/desktop'
-import {id,safeError,scope,toast,warn} from '../core/app'
-import {base64Decode,base64Encode,MAX_TRANSFER,type Channel,type HostAction,type HostStatus,type Invite,type MobileConnection,type PacketBody} from '../shared/lan'
-import {forgetPC,getFile,hello,pair,readChannel,sendPacket,type PendingPair} from './lan-client'
+import { create } from 'zustand'
+import { platform, isAndroid, isDesktop } from '../platform'
+import { call } from '../platform/desktop'
+import { id, safeError, scope, toast, warn } from '../core/app'
+import {
+  base64Decode,
+  base64Encode,
+  MAX_TRANSFER,
+  type Channel,
+  type HostAction,
+  type HostStatus,
+  type Invite,
+  type MobileConnection,
+  type PacketBody,
+} from '../shared/lan'
+import { forgetPC, getFile, hello, pair, readChannel, sendPacket, type PendingPair } from './lan-client'
 
-export type LocalState={
-  host?:HostStatus;pc?:Omit<MobileConnection,'key'>;connected:boolean;problem:string;
-  room?:Channel;pending?:PendingPair
+export type LocalState = {
+  host?: HostStatus
+  pc?: Omit<MobileConnection, 'key'>
+  connected: boolean
+  problem: string
+  room?: Channel
+  pending?: PendingPair
 }
-let pc:MobileConnection|undefined
-let pairCtrl:AbortController|undefined
-let roomRevision:string|undefined
-let lastGeneration=0
-let unsubscribe:(()=>void)|undefined
-let timer:ReturnType<typeof setTimeout>|undefined
-let fetching=false
-const idle:LocalState={connected:false,problem:''}
-export const useLocal=create<LocalState>(()=>idle)
-const set=useLocal.setState
-export const local=useLocal.getState
-const slot=()=>scope()+'.ly.lan'
-function updatePC(item:MobileConnection){
-  pc=item
-  const {key:_,...summary}=item
-  roomRevision=undefined
-  set({pc:summary,room:undefined,problem:''})
+let pc: MobileConnection | undefined
+let pairCtrl: AbortController | undefined
+let roomRevision: string | undefined
+let lastGeneration = 0
+let unsubscribe: (() => void) | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+let fetching = false
+const idle: LocalState = { connected: false, problem: '' }
+export const useLocal = create<LocalState>(() => idle)
+const set = useLocal.setState
+export const local = useLocal.getState
+const slot = () => scope() + '.ly.lan'
+function updatePC(item: MobileConnection) {
+  pc = item
+  const { key: _, ...summary } = item
+  roomRevision = undefined
+  set({ pc: summary, room: undefined, problem: '' })
 }
-function changed(){window.dispatchEvent(new CustomEvent('lingyuan:local-update'))}
-export async function hostCommand(command:HostAction){
-  const v=lastGeneration
-  const result=await call('host.command',command)
-  if(v===lastGeneration){set({host:result,connected:result.active,problem:''});changed()}
+function changed() {
+  window.dispatchEvent(new CustomEvent('lingyuan:local-update'))
+}
+export async function hostCommand(command: HostAction) {
+  const v = lastGeneration
+  const result = await call('host.command', command)
+  if (v === lastGeneration) {
+    set({ host: result, connected: result.active, problem: '' })
+    changed()
+  }
   return result
 }
-export async function updateRoom(){
-  const current=pc
-  if(!current)return
-  if(fetching)return
-  fetching=true
-  try{
-    const room=await readChannel(current,roomRevision)
-    if(current!==pc)return
-    roomRevision=room.revision
-    set({room:{...room,items:room.items||local().room?.items||[]},connected:true,problem:''})
-    if(room.items)changed()
-  }catch(e){
-    if(current===pc)set({connected:false,problem:'暂时无法连接电脑，请检查两端的网络和配对状态。'})
-  }finally{fetching=false}
+export async function updateRoom() {
+  const current = pc
+  if (!current) return
+  if (fetching) return
+  fetching = true
+  try {
+    const room = await readChannel(current, roomRevision)
+    if (current !== pc) return
+    roomRevision = room.revision
+    set({ room: { ...room, items: room.items || local().room?.items || [] }, connected: true, problem: '' })
+    if (room.items) changed()
+  } catch (e) {
+    if (current === pc) set({ connected: false, problem: '暂时无法连接电脑，请检查两端的网络和配对状态。' })
+  } finally {
+    fetching = false
+  }
 }
-async function refresh(){
-  const mine=lastGeneration
-  try{
-    if(isDesktop&&local().host?.active)await hostCommand({op:'status'})
-    if(isAndroid&&pc)await updateRoom()
-  }catch(e){set({problem:safeError(e)})}
-  if(mine===lastGeneration)timer=setTimeout(()=>void refresh(),isDesktop?8000:pc&&!document.hidden?2300:8200)
+async function refresh() {
+  const mine = lastGeneration
+  try {
+    if (isDesktop && local().host?.active) await hostCommand({ op: 'status' })
+    if (isAndroid && pc) await updateRoom()
+  } catch (e) {
+    set({ problem: safeError(e) })
+  }
+  if (mine === lastGeneration)
+    timer = setTimeout(() => void refresh(), isDesktop ? 8000 : pc && !document.hidden ? 2300 : 8200)
 }
-export async function initLocal(){
-  if(unsubscribe)unsubscribe()
+export async function initLocal() {
+  const v = lastGeneration
+  if (unsubscribe) unsubscribe()
   clearTimeout(timer)
-  if(isDesktop){
-    unsubscribe=window.lingyuan?.listen('host.changed',()=>void hostCommand({op:'status'}).catch(warn))
-    await hostCommand({op:'status'})
+  if (isDesktop) {
+    await call('host.profile', scope())
+    if (v !== lastGeneration) return
+    unsubscribe = window.lingyuan?.listen(
+      'host.changed',
+      () => void hostCommand({ op: 'status' }).catch(warn),
+    )
+    await hostCommand({ op: 'status' })
   }
-  if(isAndroid){
-    const saved=await platform.readSecret(slot())
-    if(saved)updatePC(JSON.parse(saved))
+  if (isAndroid) {
+    const saved = await platform.readSecret(slot())
+    if (v !== lastGeneration) return
+    if (saved) updatePC(JSON.parse(saved))
   }
-  void refresh()
+  if (v === lastGeneration) void refresh()
 }
-export function cancelPair(){
+export function cancelPair() {
   pairCtrl?.abort()
-  set({pending:undefined})
+  set({ pending: undefined })
 }
-export async function joinPC(invite:Invite){
+export async function joinPC(invite: Invite) {
   cancelPair()
-  const ctrl=pairCtrl=new AbortController()
-  try{
-    const item=await pair(invite,pending=>set({pending}),ctrl.signal)
+  const ctrl = (pairCtrl = new AbortController())
+  try {
+    const item = await pair(invite, (pending) => set({ pending }), ctrl.signal)
     ctrl.signal.throwIfAborted()
-    await platform.writeSecret(slot(),JSON.stringify(item))
+    await platform.writeSecret(slot(), JSON.stringify(item))
     updatePC(item)
     await updateRoom()
-    toast('已连接 '+item.name)
-  }catch(e){if(!ctrl.signal.aborted)throw e}
-  finally{if(pairCtrl===ctrl)set({pending:undefined})}
+    toast('已连接 ' + item.name)
+  } catch (e) {
+    if (!ctrl.signal.aborted) throw e
+  } finally {
+    if (pairCtrl === ctrl) set({ pending: undefined })
+  }
 }
-export async function reconnectTo(host:string,port:number){
-  if(!pc)return
-  const candidate={...pc,host,port}
-  const next=await hello(candidate)
-  if(next.id!==pc.id)throw new Error('电脑身份不一致，请核对设备。')
-  await platform.writeSecret(slot(),JSON.stringify(candidate))
-  updatePC(candidate);await updateRoom()
+export async function reconnectTo(host: string, port: number) {
+  if (!pc) return
+  const candidate = { ...pc, host, port }
+  const next = await hello(candidate)
+  if (next.id !== pc.id) throw new Error('电脑身份不一致，请核对设备。')
+  await platform.writeSecret(slot(), JSON.stringify(candidate))
+  updatePC(candidate)
+  await updateRoom()
 }
-export async function disconnectPC(){
-  const old=pc
-  pc=undefined;roomRevision=undefined;lastGeneration++
-  await platform.writeSecret(slot(),null)
-  set({room:undefined,pc:undefined,connected:false,problem:''})
-  if(old)void forgetPC(old).catch(()=>{})
-  clearTimeout(timer);void refresh()
+export async function disconnectPC() {
+  const old = pc
+  pc = undefined
+  roomRevision = undefined
+  lastGeneration++
+  await platform.writeSecret(slot(), null)
+  set({ room: undefined, pc: undefined, connected: false, problem: '' })
+  if (old) void forgetPC(old).catch(() => {})
+  clearTimeout(timer)
+  void refresh()
 }
-export async function localSend(deviceId:string,packet:PacketBody){
-  if(isDesktop)await hostCommand({op:'send',id:deviceId,packet})
+export async function localSend(deviceId: string, packet: PacketBody) {
+  if (isDesktop) await hostCommand({ op: 'send', id: deviceId, packet })
   else {
-    if(!pc||pc.id!==deviceId)throw new Error('请先配对电脑')
-    await sendPacket(pc,packet)
+    if (!pc || pc.id !== deviceId) throw new Error('请先配对电脑')
+    await sendPacket(pc, packet)
     void updateRoom()
   }
 }
-export async function localFile(deviceId:string,file:File){
-  if(file.size>MAX_TRANSFER||!file.size)throw new Error('单个文件大小需在 1 字节至 16 MB 之间')
-  const content=base64Encode(new Uint8Array(await file.arrayBuffer()))
-  await localSend(deviceId,{id:id(),kind:'file',filename:file.name,title:file.name,mime:file.type,text:'',base64:content})
+export async function localFile(deviceId: string, file: File) {
+  if (file.size > MAX_TRANSFER || !file.size) throw new Error('单个文件大小需在 1 字节至 16 MB 之间')
+  const content = base64Encode(new Uint8Array(await file.arrayBuffer()))
+  await localSend(deviceId, {
+    id: id(),
+    kind: 'file',
+    filename: file.name,
+    title: file.name,
+    mime: file.type,
+    text: '',
+    base64: content,
+  })
 }
-export async function downloadLocal(deviceId:string,packetId:string){
-  const body=isDesktop?await call('host.file',{deviceId,id:packetId}):pc?(await getFile(pc,packetId)).base64:undefined
-  if(!body)throw new Error('设备上的这个文件已失效')
+export async function downloadLocal(deviceId: string, packetId: string) {
+  const body = isDesktop
+    ? await call('host.file', { deviceId, id: packetId })
+    : pc
+      ? (await getFile(pc, packetId)).base64
+      : undefined
+  if (!body) throw new Error('设备上的这个文件已失效')
   return base64Decode(body)
 }
-window.addEventListener('lingyuan:scope-leave',()=>{
+window.addEventListener('lingyuan:scope-leave', () => {
   lastGeneration++
-  unsubscribe?.();unsubscribe=undefined;clearTimeout(timer);cancelPair()
-  if(isDesktop&&local().host?.active)void call('host.command',{op:'stop'}).catch(()=>{})
-  pc=undefined;roomRevision=undefined
-  set(idle,true)
+  unsubscribe?.()
+  unsubscribe = undefined
+  clearTimeout(timer)
+  cancelPair()
+  if (isDesktop && local().host?.active) void call('host.command', { op: 'stop' }).catch(() => {})
+  pc = undefined
+  roomRevision = undefined
+  set(idle, true)
 })

@@ -26,7 +26,7 @@ export type Source = {
   readings?: ReadingLink[]
 }
 
-export type Figure = { data:string; width:number; height:number; format:'png'|'jpg' }
+export type Figure = { data: string; width: number; height: number; format: 'png' | 'jpg' }
 
 export type PaperLayout = {
   font: '宋体' | '仿宋' | '楷体' | '微软雅黑'
@@ -53,7 +53,7 @@ export type Paper = {
   lineSpacing: number
   pageNumbers: boolean
   layout?: PaperLayout
-  figures?: Record<string,Figure>
+  figures?: Record<string, Figure>
 }
 
 export type Worksheet = { name: string; rows: string[][]; message?: string }
@@ -73,12 +73,19 @@ export type Rehearsal = {
   pages: { title: string; ms: number; visits: number }[]
 }
 export type Deck = {
-  kind: 'slides'; slides: Slide[]; active: number; theme: SlideTheme
-  rehearsals?: Rehearsal[]; goalSeconds?: number
+  kind: 'slides'
+  slides: Slide[]
+  active: number
+  theme: SlideTheme
+  rehearsals?: Rehearsal[]
+  goalSeconds?: number
 }
 export type PageRect = { x: number; y: number; w: number; h: number }
 export type PdfMark = {
-  id: string; page: number; quote: string; comment: string
+  id: string
+  page: number
+  quote: string
+  comment: string
   color: 'amber' | 'mint' | 'violet'
   rect?: PageRect
   crop?: Figure
@@ -89,7 +96,7 @@ export type PdfNotes = {
   page: number
   bookmarks: number[]
   marks?: PdfMark[]
-  ocr?: Record<number,string>
+  ocr?: Record<number, string>
   notes: Record<number, string>
 }
 export type Collection = { kind: 'research'; sources: Source[]; style: CitationStyle }
@@ -106,7 +113,7 @@ export const kindNames: Record<StudioKind, string> = {
   sheet: '工作簿',
   slides: '演示',
   pdf: 'PDF',
-  research: '文献库'
+  research: '文献库',
 }
 
 export const defaultNames: Record<StudioKind, string> = {
@@ -114,7 +121,7 @@ export const defaultNames: Record<StudioKind, string> = {
   sheet: '未命名工作簿',
   slides: '未命名演示',
   pdf: 'PDF 阅读',
-  research: '我的文献库'
+  research: '我的文献库',
 }
 
 export function uid(): string {
@@ -128,8 +135,15 @@ export function titleFromText(value: string): string {
 
 export function blankPaper(text = '', style: PaperStyle = 'report'): Paper {
   return {
-    kind: 'document', text, style, author: '', citationStyle: 'gb', references: [],
-    lineSpacing: style === 'paper' ? 1.5 : 1.4, indent: style === 'paper', pageNumbers: true
+    kind: 'document',
+    text,
+    style,
+    author: '',
+    citationStyle: 'gb',
+    references: [],
+    lineSpacing: style === 'paper' ? 1.5 : 1.4,
+    indent: style === 'paper',
+    pageNumbers: true,
   }
 }
 
@@ -144,7 +158,13 @@ export function summaryOf(work: Work): StudioSummary {
 }
 
 export function fileStem(value: string): string {
-  return value.replace(/[\/\\<>:"|?*\u0000-\u001f]/g, '-').trim().replace(/[. ]+$/g, '').slice(0, 110) || '灵元作品'
+  return (
+    value
+      .replace(/[\/\\<>:"|?*\u0000-\u001f]/g, '-')
+      .trim()
+      .replace(/[. ]+$/g, '')
+      .slice(0, 110) || '灵元作品'
+  )
 }
 
 export function errorText(reason: unknown): string {

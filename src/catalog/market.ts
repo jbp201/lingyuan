@@ -1,0 +1,95 @@
+import { create } from 'zustand'
+import { unpackSignature } from './signed'
+import { allSkills, builtin } from '../core/skills'
+import { readPublic } from '../platform'
+import { readData, writeData } from '../core/storage'
+import { safeError, update, toast } from '../core/app'
+import type { Skill } from '../core/types'
+
+const location = 'https://tonkenbyg.com/lingyuan/skills/catalog.json'
+const cache = 'market/verified.v1'
+export type Listing = Required<Skill>
+type Catalog = { version: 1; revision: number; skills: Listing[] }
+type Panel = { catalog?: Catalog; busy: boolean; error?: string; lastFetched?: number }
+export const useMarket = create<Panel>(() => ({ busy: false }))
+const set = useMarket.setState
+async function verify(raw: string): Promise<Catalog> {
+  const { version, revision, skills } = await unpackSignature(raw)
+  if (version !== 1 || !Number.isSafeInteger(revision) || !Array.isArray(skills) || skills.length > 500)
+    throw new Error('请更新灵元后再获取此版本目录。')
+  const ids = new Set(builtin.map((b) => b.id))
+  const list = skills.map((s: Listing) => {
+    if (
+      !s ||
+      typeof s.id !== 'string' ||
+      !/^[a-z][a-z0-9-]{1,60}$/.test(s.id) ||
+      ids.has(s.id) ||
+      !Number.isInteger(s.version) ||
+      s.version <= 0 ||
+      !Array.isArray(s.examples) ||
+      !s.examples.every((v) => typeof v === 'string') ||
+      ![s.name, s.description, s.group, s.system, s.accent, s.icon].every(
+        (v) => typeof v === 'string' && v.length > 0,
+      )
+    )
+      throw new Error('目录中有不兼容的技能。')
+    ids.add(s.id)
+    return {
+      id: s.id,
+      version: s.version,
+      source: 'catalog' as const,
+      name: s.name,
+      description: s.description,
+      group: s.group,
+      icon: s.icon,
+      accent: s.accent,
+      examples: s.examples.slice(0, 8),
+      system: s.system,
+    }
+  })
+  return { version, revision, skills: list }
+}
+export async function loadCatalog(force = false) {
+  const current = useMarket.getState()
+  if (current.busy || (!force && current.catalog && Date.now() - (current.lastFetched || 0) < 900000))
+    return
+  set({ busy: true, error: undefined })
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 16000)
+  try {
+    const saved = await readData<{ raw: string; at: number } | undefined>(cache, undefined).catch(
+      () => undefined,
+    )
+    if (saved?.raw && !current.catalog) {
+      const previous = await verify(saved.raw).catch(() => undefined)
+      if (previous) {
+        set({ catalog: previous, lastFetched: saved.at })
+        if (!force && Date.now() - saved.at < 900000) return
+      }
+    }
+    const raw = await readPublic(location, ctrl.signal)
+    const next = await verify(raw)
+    if (next.revision < (useMarket.getState().catalog?.revision || 0))
+      throw new Error('站点目录较旧，继续使用本机版本。')
+    const at = Date.now()
+    await writeData(cache, { raw, at })
+    set({ catalog: next, lastFetched: at })
+  } catch (e) {
+    set({ error: ctrl.signal.aborted ? '获取技能目录超时。' : safeError(e) })
+  } finally {
+    clearTimeout(timer)
+    set({ busy: false })
+  }
+}
+export function install(item: Skill) {
+  const fresh = useMarket
+    .getState()
+    .catalog?.skills.find((v) => v.id === item.id && v.version === item.version)
+  if (!fresh) throw new Error('此技能已更新，请刷新后再安装。')
+  const old = allSkills().find((s) => s.id === item.id)
+  if (old && old.source !== 'catalog') throw new Error('本机已有同名指令，请先修改个人指令名称。')
+  if (old && (old.version ?? 0) >= fresh.version) return old
+  update((s) => ({ skills: [fresh, ...s.skills.filter((v) => v.id !== fresh.id)] }))
+  toast((old ? '已更新 ' : '已安装 ') + fresh.name)
+  return fresh
+}

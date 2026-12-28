@@ -1,17 +1,19 @@
 export interface Template {
-  id:'focus'|'report'|'blank'
-  name:string
-  description:string
-  files:Record<string,string>
-  main:string
+  id: 'focus' | 'report' | 'blank'
+  name: string
+  description: string
+  files: Record<string, string>
+  main: string
 }
 
-export const templates:Template[]=[
+export const templates: Template[] = [
   {
-    id:'focus',name:'专注时钟',description:'HTML · CSS · JavaScript',
-    main:'index.html',
-    files:{
-      'index.html':`<!doctype html>
+    id: 'focus',
+    name: '专注时钟',
+    description: 'HTML · CSS · JavaScript',
+    main: 'index.html',
+    files: {
+      'index.html': `<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8">
@@ -32,7 +34,7 @@ export const templates:Template[]=[
   </body>
 </html>
 `,
-      'style.css':`* { box-sizing: border-box }
+      'style.css': `* { box-sizing: border-box }
 body {
   --ink: #242042;
   --primary: #6952d9;
@@ -71,7 +73,7 @@ section { display: flex; gap: 10px; margin-top: 18px }
 button { cursor: pointer; background: #e5e1ff; color: var(--ink); padding-inline: 20px }
 #run { flex: 1; background: var(--primary); color: white }
 `,
-      'timer.js':`const total = 25 * 60
+      'timer.js': `const total = 25 * 60
 const run = document.querySelector('#run')
 const dial = document.querySelector('.dial')
 const time = document.querySelector('time')
@@ -101,10 +103,12 @@ setInterval(paint, 250)
     },
   },
   {
-    id:'report',name:'数据小实验',description:'JavaScript · 内置运行',
-    main:'summary.js',
-    files:{
-      'summary.js':`// 替换为自己的测量结果，再点“运行”。
+    id: 'report',
+    name: '数据小实验',
+    description: 'JavaScript · 内置运行',
+    main: 'summary.js',
+    files: {
+      'summary.js': `// 替换为自己的测量结果，再点“运行”。
 const samples = [14.2, 13.9, 15.0, 14.3, 14.4, 14.1, 14.5]
 const sorted = [...samples].sort((a, b) => a - b)
 const mean = samples.reduce((s, value) => s + value, 0) / samples.length
@@ -119,7 +123,13 @@ console.log('中位数', median)
 console.log('极差', (sorted.at(-1) - sorted[0]).toFixed(3))
 console.log('高于均值', samples.filter(value => value > mean))
 `,
-    }
+    },
   },
-  {id:'blank',name:'空白项目',description:'按需添加源码文件',main:'main.js',files:{'main.js':''}},
+  {
+    id: 'blank',
+    name: '空白项目',
+    description: '按需添加源码文件',
+    main: 'main.js',
+    files: { 'main.js': '' },
+  },
 ]

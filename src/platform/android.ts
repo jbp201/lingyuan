@@ -1,4 +1,10 @@
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import {
+  Capacitor,
+  registerPlugin,
+  SystemBars,
+  SystemBarsStyle,
+  type PluginListenerHandle,
+} from '@capacitor/core'
 import type { NativeReply, NativeRequest, NearbyHost, PlatformBridge } from './contracts'
 
 type Transfer = { id: string }
@@ -27,11 +33,28 @@ type Native = {
   releaseShare(options: Transfer): Promise<void>
   notify(options: { title: string; body: string }): Promise<void>
   background(): Promise<void>
+  surface(options: { dark: boolean }): Promise<void>
   addListener(name: 'shared', callback: (data: EventData) => void): Promise<PluginListenerHandle>
   addListener(name: 'back', callback: () => void): Promise<PluginListenerHandle>
 }
 
 const bridge = registerPlugin<Native>('Lingyuan')
+
+// WebView 140+ draws behind the bars. Older versions use native padding, so both
+// the icon style and the window behind that padding must follow the chosen theme.
+if (Capacitor.getPlatform() === 'android' && typeof document !== 'undefined') {
+  const sync = () => {
+    const dark = document.documentElement.dataset.theme === 'dark'
+    void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
+      .then(() => bridge.surface({ dark }))
+      .catch(() => {})
+  }
+  new MutationObserver(sync).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+  sync()
+}
 type FileMode = 'share' | 'save' | 'recognize'
 const block = 96 * 1024
 const cancelled = () => new DOMException('已取消请求。', 'AbortError')

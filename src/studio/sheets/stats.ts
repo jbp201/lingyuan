@@ -20,15 +20,28 @@ export function describe(numbers: number[]) {
   const q3 = quantile(0.75)
   const fence = 1.5 * (q3 - q1)
   return {
-    count: n, sum, mean, median: quantile(0.5), min: sorted[0], max: sorted[n - 1],
-    q1, q3, variance: n >= 2 ? squares / (n - 1) : null,
-    sd: n >= 2 ? Math.sqrt(squares / (n - 1)) : null, populationSd: Math.sqrt(squares / n),
-    outliers: sorted.filter((x) => x < q1 - fence || x > q3 + fence)
+    count: n,
+    sum,
+    mean,
+    median: quantile(0.5),
+    min: sorted[0],
+    max: sorted[n - 1],
+    q1,
+    q3,
+    variance: n >= 2 ? squares / (n - 1) : null,
+    sd: n >= 2 ? Math.sqrt(squares / (n - 1)) : null,
+    populationSd: Math.sqrt(squares / n),
+    outliers: sorted.filter((x) => x < q1 - fence || x > q3 + fence),
   }
 }
 
 export function association(points: [number, number][]) {
-  let mx = 0, my = 0, xx = 0, yy = 0, xy = 0, count = 0
+  let mx = 0,
+    my = 0,
+    xx = 0,
+    yy = 0,
+    xy = 0,
+    count = 0
   for (const [x, y] of points) {
     const dx = x - mx
     const dy = y - my
@@ -41,5 +54,5 @@ export function association(points: [number, number][]) {
   }
   if (count < 2 || xx <= 0 || yy <= 0) return null
   const correlation = Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy)))
-  return { count, correlation, r2: correlation ** 2, slope: xy / xx, intercept: my - xy / xx * mx }
+  return { count, correlation, r2: correlation ** 2, slope: xy / xx, intercept: my - (xy / xx) * mx }
 }

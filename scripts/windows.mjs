@@ -1,0 +1,98 @@
+import { readFile, writeFile, mkdir, cp, mkdtemp, stat, unlink } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import builder from 'electron-builder'
+
+const { Platform, Arch, build } = builder
+const root = resolve('.')
+const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+const version = process.env.LINGYUAN_VERSION || manifest.version
+if (!/^\d+\.\d+\.\d+(?:-(?:beta|rc|preview)\.\d+)?$/.test(version))
+  throw Error('Use a semantic release version')
+const electronVersion = manifest.devDependencies.electron
+const runtime = resolve(root, 'node_modules/electron/dist')
+const runtimeVersion = (await readFile(join(runtime, 'version'), 'utf8')).replace(/^v/, '').trim()
+if (runtimeVersion !== electronVersion) throw Error('Check the installed Electron version')
+for (const path of [
+  'build/app.cjs',
+  'build/preload.cjs',
+  'dist/index.html',
+  'dist/licenses/components.txt',
+  'resources/lingyuan.ico',
+]) {
+  await stat(path)
+}
+const staging = join(root, 'build', 'pack')
+await mkdir(staging, { recursive: true })
+const stage = await mkdtemp(join(staging, 'app-'))
+for (const file of [
+  'build/app.cjs',
+  'build/preload.cjs',
+  'build/ocr',
+  'dist',
+  'resources/lingyuan.png',
+  'resources/lingyuan.ico',
+  'LICENSE',
+]) {
+  await cp(resolve(root, file), resolve(stage, file), { recursive: true })
+}
+const { name, description, author, license, main } = manifest
+await writeFile(
+  join(stage, 'package.json'),
+  JSON.stringify({ name, version, description, author, license, main, private: true }, null, 2),
+)
+const output = resolve(root, 'release', version)
+const unpack = process.argv.includes('--dir')
+const files = await build({
+  projectDir: stage,
+  publish: 'never',
+  targets: Platform.WINDOWS.createTarget(unpack ? 'dir' : 'nsis', Arch.x64),
+  config: {
+    appId: 'com.lingyuan.workbench',
+    productName: '灵元',
+    executableName: 'Lingyuan',
+    copyright: 'Copyright © 2026 Lingyuan contributors',
+    asar: true,
+    compression: 'normal',
+    directories: { output, buildResources: join(stage, 'resources') },
+    files: [
+      'build/**',
+      'dist/**',
+      'resources/lingyuan.png',
+      'resources/lingyuan.ico',
+      'LICENSE',
+      'package.json',
+    ],
+    npmRebuild: false,
+    afterPack: async ({ appOutDir }) => {
+      const handoff = join(appOutDir, 'resources', 'default_app.asar')
+      await unlink(handoff).catch((e) => {
+        if (e.code !== 'ENOENT') throw e
+      })
+    },
+    electronVersion,
+    electronDist: runtime,
+    electronLanguages: ['zh-CN', 'zh-TW', 'en-US'],
+    win: {
+      icon: 'resources/lingyuan.ico',
+      artifactName: 'Lingyuan-' + version + '-Windows-x64.exe',
+      requestedExecutionLevel: 'asInvoker',
+      target: 'nsis',
+    },
+    nsis: {
+      oneClick: false,
+      perMachine: false,
+      allowToChangeInstallationDirectory: true,
+      createDesktopShortcut: true,
+      shortcutName: '灵元',
+      createStartMenuShortcut: true,
+      differentialPackage: true,
+      deleteAppDataOnUninstall: false,
+      runAfterFinish: true,
+      installerIcon: 'resources/lingyuan.ico',
+      uninstallerIcon: 'resources/lingyuan.ico',
+      installerLanguages: ['zh_CN', 'en_US'],
+      language: '2052',
+    },
+  },
+})
+console.log('Prepared Windows ' + version, files.length, 'outputs')

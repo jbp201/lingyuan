@@ -1,28 +1,35 @@
 import type { NativeRequest, NativeReply } from './contracts'
-import type { HostAction,HostStatus } from '../shared/lan'
+import type { HostAction, HostStatus } from '../shared/lan'
 
 export type NativeCalls = {
-  'secret.read': [string,string|null]
-  'secret.write': [{key:string;value:string|null},void]
-  'session.login': [undefined,{refresh:string}]
-  'net.open': [{id:string;options:NativeRequest},Omit<NativeReply,'body'>&{text?:string}]
-  'net.read': [string,{done:boolean;text?:string}]
-  'net.abort': [string,void]
-  'file.save': [{name:string;bytes:Uint8Array},boolean]
-  'external.open': [string,void]
-  'host.command': [HostAction,HostStatus]
-  'host.file': [{deviceId:string;id:string},string|undefined]
-  'desktop.name': [undefined,string]
-  'desktop.theme': ['light'|'dark',void]
-  'desktop.notify': [{title:string;body:string},void]
-  'desktop.version': [undefined,string]
-  'workspace': [unknown,unknown]
+  'secret.read': [string, string | null]
+  'secret.write': [{ key: string; value: string | null }, void]
+  'session.login': [undefined, { refresh: string }]
+  'net.open': [{ id: string; options: NativeRequest }, Omit<NativeReply, 'body'> & { text?: string }]
+  'net.read': [string, { done: boolean; text?: string }]
+  'net.abort': [string, void]
+  'file.save': [{ name: string; bytes: Uint8Array }, boolean]
+  'external.open': [string, void]
+  'host.command': [HostAction, HostStatus]
+  'host.profile': [string, void]
+  'host.file': [{ deviceId: string; id: string }, string | undefined]
+  'desktop.name': [undefined, string]
+  'desktop.theme': ['light' | 'dark', void]
+  'desktop.notify': [{ title: string; body: string }, void]
+  'desktop.version': [undefined, string]
+  'desktop.closeReady': [string, void]
+  workspace: [unknown, unknown]
 }
-export type NativeTopic=keyof NativeCalls
+export type NativeTopic = keyof NativeCalls
 export interface DesktopAPI {
-  request<T extends NativeTopic>(topic:T,args:NativeCalls[T][0]):Promise<NativeCalls[T][1]>
-  listen(topic:'host.changed'|'desktop.command'|'workspace.event',callback:(value:unknown)=>void):()=>void
+  request<T extends NativeTopic>(topic: T, args: NativeCalls[T][0]): Promise<NativeCalls[T][1]>
+  listen(
+    topic: 'host.changed' | 'desktop.command' | 'workspace.event',
+    callback: (value: unknown) => void,
+  ): () => void
 }
 declare global {
-  interface Window { lingyuan?: DesktopAPI }
+  interface Window {
+    lingyuan?: DesktopAPI
+  }
 }

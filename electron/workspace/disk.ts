@@ -3,179 +3,233 @@ import { constants } from 'node:fs'
 import { copyFile, link, lstat, mkdir, open, readdir, realpath, rename, unlink } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, relative } from 'node:path'
 import type { FileSnapshot, ProjectFile, ProjectTree, WorkspaceProject } from '../../src/code/contracts'
-import { conflict, decodeFile, FILE_BYTES, MAX_FILES, relativeName, safeSegment } from '../../src/code/files'
+import {
+  conflict,
+  decodeFile,
+  FILE_BYTES,
+  MAX_FILES,
+  relativeName,
+  safeSegment,
+} from '../../src/code/files'
 
-export type Root = { base:string; node:string; project:WorkspaceProject }
-export type DiskFile = { document:FileSnapshot; bytes:Buffer; mode:number }
-export const digest=(data:Uint8Array|string)=>createHash('sha256').update(data).digest('hex')
+export type Root = { base: string; node: string; project: WorkspaceProject }
+export type DiskFile = { document: FileSnapshot; bytes: Buffer; mode: number }
+export const digest = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
 
-function missing(error:unknown):boolean {
-  return (error as NodeJS.ErrnoException)?.code==='ENOENT'
+function missing(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException)?.code === 'ENOENT'
 }
 
-function info(path:string) {
-  return lstat(path,{bigint:true}).catch(error=>{
+function info(path: string) {
+  return lstat(path, { bigint: true }).catch((error) => {
     if (missing(error)) return null
     throw error
   })
 }
 
-export async function selectRoot(input:string,scope='guest'):Promise<Root> {
-  if(!isAbsolute(input)) throw new Error('请选择本机项目目录。')
-  const base=await realpath(input)
-  const dir=await info(base)
-  if(!dir?.isDirectory()||dir.isSymbolicLink() || base===parse(base).root || /^\\\\/.test(base)) {
+export async function selectRoot(input: string, scope = 'guest'): Promise<Root> {
+  if (!isAbsolute(input)) throw new Error('请选择本机项目目录。')
+  const base = await realpath(input)
+  const dir = await info(base)
+  if (!dir?.isDirectory() || dir.isSymbolicLink() || base === parse(base).root || /^\\\\/.test(base)) {
     throw new Error('请选择具体的本机项目目录，不能使用磁盘根目录或网络共享。')
   }
-  const node=`${dir.dev}:${dir.ino}`
-  const project={id:digest(JSON.stringify([scope,base,node])),name:basename(base),location:base,kind:'desktop' as const,lease:randomUUID()}
-  return {base,node,project}
+  const node = `${dir.dev}:${dir.ino}`
+  const project = {
+    id: digest(JSON.stringify([scope, base, node])),
+    name: basename(base),
+    location: base,
+    kind: 'desktop' as const,
+    lease: randomUUID(),
+  }
+  return { base, node, project }
 }
 
-export async function verifyRoot(root:Root):Promise<void> {
-  const stat=await info(root.base)
-  if(!stat?.isDirectory() || stat.isSymbolicLink() || `${stat.dev}:${stat.ino}`!==root.node ||
-      (await realpath(root.base))!==root.base) throw new Error('项目目录已移动或被替换，请重新打开。')
+export async function verifyRoot(root: Root): Promise<void> {
+  const stat = await info(root.base)
+  if (
+    !stat?.isDirectory() ||
+    stat.isSymbolicLink() ||
+    `${stat.dev}:${stat.ino}` !== root.node ||
+    (await realpath(root.base)) !== root.base
+  )
+    throw new Error('项目目录已移动或被替换，请重新打开。')
 }
 
-export function inside(root:Root,path:string):boolean {
-  const rel=relative(root.base,path)
+export function inside(root: Root, path: string): boolean {
+  const rel = relative(root.base, path)
   return !isAbsolute(rel) && !/^\.\.(?:[\\/]|$)/.test(rel)
 }
 
 // Resolve each existing segment. Refuse symlinks, junctions and linked files even when they look local.
-async function directory(root:Root,parts:string[],create=false):Promise<string|null> {
-  let dir=root.base
-  for(const part of parts) {
-    dir=join(dir,part)
-    let item=await info(dir)
-    if(!item && create) {
-      await mkdir(dir,{mode:0o755})
-      item=await info(dir)
+async function directory(root: Root, parts: string[], create = false): Promise<string | null> {
+  let dir = root.base
+  for (const part of parts) {
+    dir = join(dir, part)
+    let item = await info(dir)
+    if (!item && create) {
+      await mkdir(dir, { mode: 0o755 })
+      item = await info(dir)
     }
-    if(!item) return null
-    if(!item.isDirectory() || item.isSymbolicLink() || !inside(root,await realpath(dir))) {
-      throw new Error(parts.join('/')+' 包含符号链接或不可用目录。')
+    if (!item) return null
+    if (!item.isDirectory() || item.isSymbolicLink() || !inside(root, await realpath(dir))) {
+      throw new Error(parts.join('/') + ' 包含符号链接或不可用目录。')
     }
   }
   return dir
 }
-async function targetPath(root:Root,path:string,create=false):Promise<string|null> {
-  const parts=relativeName(path).split('/')
-  const file=parts.pop()!
-  const dir=await directory(root,parts,create)
-  if(!dir) return null
-  const absolute=join(dir,file)
-  if(!inside(root,absolute)) throw new Error('路径超出项目范围。')
+async function targetPath(root: Root, path: string, create = false): Promise<string | null> {
+  const parts = relativeName(path).split('/')
+  const file = parts.pop()!
+  const dir = await directory(root, parts, create)
+  if (!dir) return null
+  const absolute = join(dir, file)
+  if (!inside(root, absolute)) throw new Error('路径超出项目范围。')
   return absolute
 }
 
-export async function readDisk(root:Root,path:string):Promise<DiskFile|null> {
-  const absolute=await targetPath(root,path)
-  if(!absolute) return null
-  const current=await info(absolute)
-  if(!current) return null
-  if(!current.isFile()||current.isSymbolicLink()||current.nlink!==1n||!inside(root,await realpath(absolute))) {
+export async function readDisk(root: Root, path: string): Promise<DiskFile | null> {
+  const absolute = await targetPath(root, path)
+  if (!absolute) return null
+  const current = await info(absolute)
+  if (!current) return null
+  if (
+    !current.isFile() ||
+    current.isSymbolicLink() ||
+    current.nlink !== 1n ||
+    !inside(root, await realpath(absolute))
+  ) {
     throw new Error('不能打开目录、链接或特殊文件。')
   }
-  if(current.size>FILE_BYTES) throw new Error('单个文本文件不能超过 2 MiB。')
-  const handle=await open(absolute,constants.O_RDONLY|(constants.O_NOFOLLOW??0))
+  if (current.size > FILE_BYTES) throw new Error('单个文本文件不能超过 2 MiB。')
+  const handle = await open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
-    const opened=await handle.stat({bigint:true})
-    if(current.dev!==opened.dev || current.ino!==opened.ino || !opened.isFile() || opened.nlink!==1n ||
-        opened.size!==current.size || !inside(root,await realpath(absolute))) throw conflict(path)
-    const bytes=Buffer.alloc(Number(opened.size))
-    let offset=0
-    while(offset<bytes.length) {
-      const part=await handle.read(bytes,offset,bytes.length-offset,offset)
-      if(!part.bytesRead) throw conflict(path)
-      offset+=part.bytesRead
+    const opened = await handle.stat({ bigint: true })
+    if (
+      current.dev !== opened.dev ||
+      current.ino !== opened.ino ||
+      !opened.isFile() ||
+      opened.nlink !== 1n ||
+      opened.size !== current.size ||
+      !inside(root, await realpath(absolute))
+    )
+      throw conflict(path)
+    const bytes = Buffer.alloc(Number(opened.size))
+    let offset = 0
+    while (offset < bytes.length) {
+      const part = await handle.read(bytes, offset, bytes.length - offset, offset)
+      if (!part.bytesRead) throw conflict(path)
+      offset += part.bytesRead
     }
-    const end=await handle.stat({bigint:true})
-    if(opened.size!==end.size||opened.mtimeNs!==end.mtimeNs) throw conflict(path)
-    return {bytes,mode:Number(opened.mode&0o777n),document:{
-      ...decodeFile(bytes),path,size:bytes.length,version:digest(bytes),modified:Number(end.mtimeMs),
-    }}
-  } finally {await handle.close()}
+    const end = await handle.stat({ bigint: true })
+    if (opened.size !== end.size || opened.mtimeNs !== end.mtimeNs) throw conflict(path)
+    return {
+      bytes,
+      mode: Number(opened.mode & 0o777n),
+      document: {
+        ...decodeFile(bytes),
+        path,
+        size: bytes.length,
+        version: digest(bytes),
+        modified: Number(end.mtimeMs),
+      },
+    }
+  } finally {
+    await handle.close()
+  }
 }
 
-export async function enumerate(root:Root):Promise<ProjectTree> {
-  const files:ProjectFile[]=[]
-  const folders=['']
-  let visited=0
-  while(folders.length) {
-    const dir=folders.pop()!
-    const absolute=dir?await directory(root,dir.split('/')):root.base
-    if(!absolute) continue
-    const entries=await readdir(absolute,{withFileTypes:true})
-    for(const entry of entries) {
-      if(!safeSegment(entry.name)||entry.isSymbolicLink()) continue
-      if(++visited>MAX_FILES*2 || files.length>=MAX_FILES) return {files,truncated:true}
-      const path=dir?dir+'/'+entry.name:entry.name
-      if(path.length>600||path.split('/').length>32) continue
-      if(entry.isDirectory()) {
-        if(path.split('/').length<32) folders.push(path)
-      }else if(entry.isFile()) {
-        const metadata=await info(join(root.base,path))
-        if(metadata?.isFile() && metadata.nlink===1n && metadata.size<=FILE_BYTES) {
-          files.push({path,size:Number(metadata.size),modified:Number(metadata.mtimeMs)})
+export async function enumerate(root: Root): Promise<ProjectTree> {
+  const files: ProjectFile[] = []
+  const folders = ['']
+  let visited = 0
+  while (folders.length) {
+    const dir = folders.pop()!
+    const absolute = dir ? await directory(root, dir.split('/')) : root.base
+    if (!absolute) continue
+    const entries = await readdir(absolute, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!safeSegment(entry.name) || entry.isSymbolicLink()) continue
+      if (++visited > MAX_FILES * 2 || files.length >= MAX_FILES) return { files, truncated: true }
+      const path = dir ? dir + '/' + entry.name : entry.name
+      if (path.length > 600 || path.split('/').length > 32) continue
+      if (entry.isDirectory()) {
+        if (path.split('/').length < 32) folders.push(path)
+      } else if (entry.isFile()) {
+        const metadata = await info(join(root.base, path))
+        if (metadata?.isFile() && metadata.nlink === 1n && metadata.size <= FILE_BYTES) {
+          files.push({ path, size: Number(metadata.size), modified: Number(metadata.mtimeMs) })
         }
       }
     }
   }
-  return {files,truncated:false}
+  return { files, truncated: false }
 }
 
-async function installExclusive(from:string,to:string) {
-  try {await link(from,to)}
-  catch(error) {
-    if(!['ENOTSUP','EOPNOTSUPP','EXDEV','EPERM'].includes((error as NodeJS.ErrnoException).code??'')) throw error
-    await copyFile(from,to,constants.COPYFILE_EXCL)
+async function installExclusive(from: string, to: string) {
+  try {
+    await link(from, to)
+  } catch (error) {
+    if (!['ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? ''))
+      throw error
+    await copyFile(from, to, constants.COPYFILE_EXCL)
   }
 }
 
 export async function replaceDisk(
-  root:Root, path:string, expected:string|null, next:Uint8Array|null, mode:number,
-):Promise<void> {
+  root: Root,
+  path: string,
+  expected: string | null,
+  next: Uint8Array | null,
+  mode: number,
+): Promise<void> {
   await verifyRoot(root)
-  const destination=await targetPath(root,path,next!==null)
-  if(!destination) throw conflict(path)
-  const temp=join(dirname(destination),'.ly-write-'+randomUUID())
-  const original=temp+'.before'
-  let ownsTemp=false
-  let moved=false
-  let published=false
+  const destination = await targetPath(root, path, next !== null)
+  if (!destination) throw conflict(path)
+  const temp = join(dirname(destination), '.ly-write-' + randomUUID())
+  const original = temp + '.before'
+  let ownsTemp = false
+  let moved = false
+  let published = false
   try {
-    if(next!==null) {
-      const file=await open(temp,'wx',mode)
-      ownsTemp=true
+    if (next !== null) {
+      const file = await open(temp, 'wx', mode)
+      ownsTemp = true
       try {
         await file.writeFile(next)
         await file.sync()
-      } finally {await file.close()}
-    }
-    const prior=await readDisk(root,path)
-    if((prior?.document.version??null)!==expected) throw conflict(path)
-    if(prior) {
-      await rename(destination,original)
-      moved=true
-      const captured=await info(original)
-      if(!captured?.isFile() || captured.isSymbolicLink() || captured.size!==BigInt(prior.bytes.length)) throw conflict(path)
-      const handle=await open(original,constants.O_RDONLY|(constants.O_NOFOLLOW??0))
-      try {
-        if(digest(await handle.readFile())!==expected) throw conflict(path)
-      } finally {await handle.close()}
-    }
-    if(next!==null) await installExclusive(temp,destination)
-    published=true
-  } finally {
-    if(ownsTemp) await unlink(temp).catch(()=>undefined)
-    if(moved) {
-      if(!published) {
-        try { await installExclusive(original,destination) }
-        catch {throw new Error(`${path} 已被外部程序改动，未覆盖。原文件保留在同目录 ${basename(original)}。`)}
+      } finally {
+        await file.close()
       }
-      await unlink(original).catch(()=>undefined)
+    }
+    const prior = await readDisk(root, path)
+    if ((prior?.document.version ?? null) !== expected) throw conflict(path)
+    if (prior) {
+      await rename(destination, original)
+      moved = true
+      const captured = await info(original)
+      if (!captured?.isFile() || captured.isSymbolicLink() || captured.size !== BigInt(prior.bytes.length))
+        throw conflict(path)
+      const handle = await open(original, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+      try {
+        if (digest(await handle.readFile()) !== expected) throw conflict(path)
+      } finally {
+        await handle.close()
+      }
+    }
+    if (next !== null) await installExclusive(temp, destination)
+    published = true
+  } finally {
+    if (ownsTemp) await unlink(temp).catch(() => undefined)
+    if (moved) {
+      if (!published) {
+        try {
+          await installExclusive(original, destination)
+        } catch {
+          throw new Error(`${path} 已被外部程序改动，未覆盖。原文件保留在同目录 ${basename(original)}。`)
+        }
+      }
+      await unlink(original).catch(() => undefined)
     }
   }
 }

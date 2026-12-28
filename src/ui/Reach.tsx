@@ -1,0 +1,706 @@
+import { useRef, useState } from 'react'
+import {
+  Cloud,
+  CloudOff,
+  Download,
+  FileText,
+  History,
+  Inbox,
+  Laptop,
+  MessageSquare,
+  Paperclip,
+  RefreshCw,
+  Send,
+  Smartphone,
+  Trash2,
+  Unlink,
+  X,
+} from 'lucide-react'
+import { create } from 'zustand'
+import {
+  go,
+  newChat,
+  openStudio,
+  openThread,
+  safeError,
+  scope,
+  short,
+  show,
+  toast,
+  useData,
+  warn,
+  when,
+} from '../core/app'
+import { useAccount } from '../core/models'
+import { modeLabels } from '../core/runner'
+import type { Mode } from '../engine'
+import type { StudioSummary } from '../studio/contract'
+import { platform } from '../platform'
+import {
+  answerCloud,
+  clearPending,
+  forgetDevice,
+  inviteCloud,
+  newRemoteTask,
+  openReceivedFile,
+  pollCloud,
+  removeDevice,
+  removeReceived,
+  respond,
+  retryPending,
+  sendFile,
+  sendText,
+  setCloudEnabled,
+  setPermission,
+  shareRecent,
+  useHub,
+} from '../sync/coordinator'
+import { peerKey, type HandOff, type InboxItem, type Peer } from '../sync/wire'
+import { formatBytes } from '../shared/lan'
+import type { CloudDevice } from '../sync/cloud'
+import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption } from './primitives'
+import { copyText } from '../core/clipboard'
+
+interface ShareRequest {
+  item?: StudioSummary
+  note?: { title: string; text: string }
+  peer?: string
+}
+const useSend = create<{ request?: ShareRequest }>(() => ({}))
+export const beginSend = (request: ShareRequest = {}) => useSend.setState({ request })
+const closeSend = () => useSend.setState({ request: undefined })
+window.addEventListener('lingyuan:scope-leave', closeSend)
+export function SendDialog() {
+  const request = useSend((s) => s.request)
+  return request ? <SendContent request={request} /> : null
+}
+function SendContent({ request }: { request: ShareRequest }) {
+  const peers = useHub((s) => s.peers)
+  const [key, setKey] = useState(request.peer || '')
+  const peer = peers.find((p) => peerKey(p) === key) || (!key ? peers[0] : undefined)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [progress, showProgress] = useState('')
+  const [text, setText] = useState(request.note?.text || '')
+  const [file, setFile] = useState<File>()
+  const [tab, setTab] = useState<'text' | 'task' | 'file'>('text')
+  const [mode, setMode] = useState<Mode>('chat')
+  const picker = useRef<HTMLInputElement>(null)
+  const { item } = request
+  const send = async () => {
+    if (!peer) return
+    setBusy(true)
+    setError('')
+    try {
+      const progress = (sent: number, n: number) => showProgress('正在传输 ' + sent + ' / ' + n)
+      if (item) {
+        showProgress('正在打包作品')
+        const { exportStudioItem } = await import('../studio/transfer')
+        const bytes = await exportStudioItem(item.id, scope())
+        await sendFile(peer, item.title + '.lywork', 'application/zip', bytes, progress)
+      } else if (tab === 'file' && file) {
+        await sendFile(
+          peer,
+          file.name,
+          file.type || 'application/octet-stream',
+          new Uint8Array(await file.arrayBuffer()),
+          progress,
+        )
+      } else if (tab === 'task') await newRemoteTask(peer, text, mode)
+      else await sendText(peer, text, request.note?.title)
+      toast(item || tab === 'file' ? '已发送给 ' + peer.name : '已加入发送队列 · ' + peer.name)
+      closeSend()
+    } catch (e) {
+      setError(safeError(e))
+    } finally {
+      setBusy(false)
+      showProgress('')
+    }
+  }
+  return (
+    <Modal
+      title={item ? '发送作品' : '发送到其他设备'}
+      hint="可在同一局域网或已配对的账号设备间传递。"
+      close={closeSend}
+      foot={
+        peer ? (
+          <button
+            className="btn primary"
+            disabled={busy || (!item && (tab === 'file' ? !file : !text.trim()))}
+            onClick={() => void send()}
+          >
+            {busy ? <Spinner /> : <Send size={16} />}
+            {progress || '发送'}
+          </button>
+        ) : undefined
+      }
+    >
+      {!peers.length ? (
+        <div className="soft-box stack">
+          <p>请先在两端打开「设备接力」并完成配对。</p>
+          <button
+            className="btn primary"
+            onClick={() => {
+              closeSend()
+              go('link')
+            }}
+          >
+            配对设备
+          </button>
+        </div>
+      ) : (
+        <div className="form-stack">
+          <Field label="接收设备">
+            <select value={peer ? peerKey(peer) : ''} onChange={(e) => setKey(e.target.value)}>
+              {!peer && <option value="">请重新选择</option>}
+              {peers.map((p) => (
+                <option key={peerKey(p)} value={peerKey(p)}>
+                  {p.name} · {p.channel === 'account' ? '账号' : '局域网'}
+                  {p.online ? '' : ' · 离线'}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {item ? (
+            <div className="soft-box">
+              <strong>{item.title}</strong>
+              <p>发送可编辑的灵元作品副本。原件会留在本机。</p>
+            </div>
+          ) : (
+            <>
+              <div className="switch-tabs">
+                {(['text', 'task', 'file'] as const).map((t, i) => (
+                  <button key={t} data-active={t === tab} onClick={() => setTab(t)}>
+                    {['发文字', '交办任务', '发文件'][i]}
+                  </button>
+                ))}
+              </div>
+              {tab === 'file' ? (
+                <>
+                  <input type="file" hidden ref={picker} onChange={(e) => setFile(e.target.files?.[0])} />
+                  <button className="btn" onClick={() => picker.current?.click()}>
+                    <Paperclip size={15} />
+                    {file ? short(file.name, 26) : '选择 16 MB 内的文件'}
+                  </button>
+                </>
+              ) : (
+                <textarea
+                  className="input"
+                  rows={6}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder={tab === 'task' ? '希望另一台设备完成什么？' : '输入要发送的内容'}
+                />
+              )}
+              {tab === 'task' && (
+                <Field
+                  label="在对方设备上执行"
+                  hint="使用对方设备选择的模型，产生的费用归该模型所属账号。对方可先审阅再接受。对方需保持灵元运行。"
+                >
+                  <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+                    {Object.entries(modeLabels).map(([k, v]) => (
+                      <option value={k} key={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </>
+          )}
+          {errorCaption(error)}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+export function RequestInbox() {
+  const requests = useHub((s) => s.requests)
+  const [current, select] = useState<HandOff>()
+  const [busy, wait] = useState(false)
+  const [issue, problem] = useState('')
+  if (!requests.length && !current) return null
+  const send = async (allow: boolean) => {
+    if (!current) return
+    wait(true)
+    problem('')
+    try {
+      const tid = await respond(current, allow)
+      select(undefined)
+      if (tid) openThread(tid)
+    } catch (e) {
+      problem(safeError(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <section className="group-list request-list">
+      {requests.map((r) => (
+        <Row
+          key={r.id}
+          icon={Inbox}
+          title={r.peer.name + ' · ' + (r.thread ? '继续对话' : '新任务')}
+          note={short(r.text, 72)}
+          onClick={() => {
+            problem('')
+            select(r)
+          }}
+        >
+          <span className="tag">待接收</span>
+        </Row>
+      ))}
+      {current && (
+        <Modal
+          title={'来自 ' + current.peer.name}
+          hint={when(current.when) + ' · ' + modeLabels[current.mode]}
+          close={() => select(undefined)}
+          foot={
+            <>
+              <button className="btn" disabled={busy} onClick={() => void send(false)}>
+                拒绝
+              </button>
+              <button className="btn primary" disabled={busy} onClick={() => void send(true)}>
+                {busy && <Spinner />}在本机执行
+              </button>
+            </>
+          }
+        >
+          <p className="share-message">{current.text}</p>
+          <p className="footnote">将使用本机已启用的模型方案。请确认请求来自你信任的设备。</p>
+          {errorCaption(issue)}
+        </Modal>
+      )}
+    </section>
+  )
+}
+async function saveOrOpen(item: InboxItem, open = false) {
+  const bytes = await openReceivedFile(item)
+  if (open) {
+    const { restoreStudioItem } = await import('../studio/transfer')
+    const result = await restoreStudioItem(bytes, scope())
+    openStudio({ kind: result.kind, itemId: result.id })
+  } else
+    await platform.saveFile(item.filename || '灵元文件', item.mime || 'application/octet-stream', bytes)
+}
+export function InboxPanel() {
+  const { inbox, outgoing, status } = useHub()
+  const [selected, select] = useState<InboxItem>()
+  return (
+    <>
+      {!!outgoing.length && (
+        <details className="fold">
+          <summary>
+            待发送 {outgoing.length} 条 {status && ' · ' + status}
+          </summary>
+          <div>
+            <button className="btn sm" onClick={() => void retryPending().catch(warn)}>
+              重试发送
+            </button>
+            {outgoing.map((v) => (
+              <Row key={v.wire.id} title={v.peer.name} note={v.failed || when(v.wire.time)}>
+                <IconButton
+                  icon={X}
+                  label="取消发送"
+                  onClick={() => void clearPending(v.wire.id).catch(warn)}
+                />
+              </Row>
+            ))}
+          </div>
+        </details>
+      )}
+      {inbox.length > 0 && (
+        <>
+          <h2 className="section-title">接收记录</h2>
+          <section className="group-list">
+            {inbox.map((m) => (
+              <Row
+                key={m.id}
+                icon={m.filename ? FileText : MessageSquare}
+                title={m.title}
+                note={
+                  m.peer.name +
+                  ' · ' +
+                  when(m.when) +
+                  ' · ' +
+                  (m.size ? formatBytes(m.size) : short(m.text))
+                }
+                onClick={() => select(m)}
+              />
+            ))}
+          </section>
+        </>
+      )}
+      {selected && (
+        <Modal
+          title={selected.title}
+          hint={'来自 ' + selected.peer.name}
+          close={() => select(undefined)}
+          foot={
+            <>
+              <IconButton
+                label="删除本机记录"
+                icon={Trash2}
+                onClick={() =>
+                  void removeReceived(selected)
+                    .then(() => select(undefined))
+                    .catch(warn)
+                }
+              />
+              {selected.filename ? (
+                <>
+                  <button className="btn" onClick={() => void saveOrOpen(selected).catch(warn)}>
+                    <Download size={15} />
+                    另存为
+                  </button>
+                  {selected.filename.toLowerCase().endsWith('.lywork') && (
+                    <button
+                      className="btn primary"
+                      onClick={() => void saveOrOpen(selected, true).catch(warn)}
+                    >
+                      导入作品
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      void copyText(selected.text)
+                        .then(() => toast('已复制'))
+                        .catch(warn)
+                    }
+                  >
+                    复制
+                  </button>
+                  <button className="btn primary" onClick={() => newChat(selected.text)}>
+                    带入对话
+                  </button>
+                </>
+              )}
+            </>
+          }
+        >
+          <div className="share-message">
+            {selected.filename ? formatBytes(selected.size || 0) : selected.text}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?: boolean }) {
+  const [access, setAccess] = useState<'autoStart' | 'review'>()
+  const [askHistory, setHistory] = useState(false)
+  const toggle = (key: 'autoStart' | 'review', value: boolean) => {
+    if (value) setAccess(key)
+    else void setPermission(peer, { [key]: false }).catch(warn)
+  }
+  return (
+    <>
+      <Row title="同步本机对话和进度" note="仅分享新对话与后续更新，不含原始附件。">
+        <Toggle
+          value={peer.permission.share}
+          onChange={(share) => void setPermission(peer, { share }).catch(warn)}
+          label="共享本机任务"
+        />
+      </Row>
+      {!shareOnly && (
+        <>
+          <Row title="自动接收执行请求" note="对方可以使用此设备选中的模型，可能产生费用。">
+            <Toggle
+              value={peer.permission.autoStart}
+              onChange={(value) => toggle('autoStart', value)}
+              label="允许自动执行"
+            />
+          </Row>
+          <Row title="允许对方审核操作" note="发送待批准的文件差异或命令，并接受确认。">
+            <Toggle
+              value={peer.permission.review}
+              onChange={(value) => toggle('review', value)}
+              label="允许审核操作"
+            />
+          </Row>
+        </>
+      )}
+      <div className="link-row wrap">
+        <button className="btn sm" onClick={() => beginSend({ peer: peerKey(peer) })}>
+          <Send size={14} />
+          发送或交办
+        </button>
+        <button className="text-btn" disabled={!peer.permission.share} onClick={() => setHistory(true)}>
+          <History size={15} />
+          同步最近任务
+        </button>
+      </div>
+      {access && (
+        <Confirm
+          title={access === 'review' ? '允许在另一台设备上审核操作？' : '允许在本机自动执行远端请求？'}
+          action="允许"
+          close={() => setAccess(undefined)}
+          confirm={() => setPermission(peer, { [access]: true })}
+        >
+          仅对「{peer.name}」的这一次设备配对生效。
+          {access === 'review'
+            ? '这台设备可以代你同意文件写入或命令，确认前请核对设备身份。'
+            : '新请求可能立即使用模型额度。需要写入或执行命令时仍须单独确认。'}
+        </Confirm>
+      )}
+      {askHistory && (
+        <Confirm
+          title="发送最近 20 个任务？"
+          action="同步"
+          close={() => setHistory(false)}
+          confirm={async () => {
+            const count = await shareRecent(peer)
+            toast(count ? '已加入队列，共 ' + count + ' 个任务' : '没有可同步的任务')
+          }}
+        >
+          将在「{peer.name}
+          」上保存本机最近对话的副本，仅同步每条的近期消息。已归档、仅本机和来自其他设备的任务不会发送。
+        </Confirm>
+      )}
+    </>
+  )
+}
+
+export function CloudLink() {
+  const { snapshot } = useAccount(),
+    profile = snapshot?.profile
+  const { busy, cloud, online, problem, name, lastSync, peers } = useHub()
+  const enabled = useData((s) => s.sync)
+  const [label, edit] = useState<string>()
+  const [action, setAction] = useState<{
+    device: CloudDevice
+    type: 'invite' | 'answer' | 'remove'
+    inviteId?: string
+  }>()
+  const [confirm, ask] = useState(false)
+  const [error, setError] = useState('')
+  const [waiting, setWaiting] = useState(false)
+  const run = async (fn: () => Promise<unknown>) => {
+    setError('')
+    setWaiting(true)
+    try {
+      await fn()
+      setAction(undefined)
+      ask(false)
+    } catch (e) {
+      setError(safeError(e))
+    } finally {
+      setWaiting(false)
+    }
+  }
+  const pairAction = async (allow: boolean) => {
+    if (!action) return
+    const { type, device: d, inviteId } = action
+    if (type === 'remove') await forgetDevice(d.id)
+    else if (type === 'invite') await inviteCloud(d.id, d.publicKey)
+    else await answerCloud(inviteId!, allow, d.publicKey)
+  }
+  return (
+    <>
+      {!profile ? (
+        <div className="soft-box stack">
+          <strong>不在同一 Wi-Fi，也能接续工作</strong>
+          <p>
+            在两台设备上登录同一灵元账号，开启账号连接，确认校验码一致。手机可以跟进电脑任务，电脑也能收到手机对话。
+          </p>
+          <button className="btn primary" onClick={() => show({ activeDialog: 'login' })}>
+            登录灵元
+          </button>
+        </div>
+      ) : !enabled ? (
+        <div className="soft-box stack">
+          <strong>登录同一账号，跨网络继续对话</strong>
+          <p>
+            设备配对后新对话与任务进度会在两端同步，可从另一台设备回复或停止。首次接收任务会在本机等待确认。
+          </p>
+          <Field label="本机名称">
+            <input value={label ?? name} maxLength={48} onChange={(e) => edit(e.target.value)} />
+          </Field>
+          <button
+            className="btn primary"
+            disabled={waiting || !(label ?? name).trim()}
+            onClick={() => void run(() => setCloudEnabled(true, label ?? name))}
+          >
+            开启账号连接
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="group-list">
+            <Row
+              icon={online ? Cloud : CloudOff}
+              title={name || '当前设备'}
+              note={
+                busy
+                  ? '连接中…'
+                  : online
+                    ? '已连接 · ' + profile.username + ' · ' + when(lastSync || Date.now())
+                    : '等待网络连接'
+              }
+            >
+              <IconButton
+                icon={RefreshCw}
+                label="刷新设备"
+                disabled={waiting || busy}
+                onClick={() => void run(() => pollCloud())}
+              />
+              <Toggle
+                value={enabled}
+                label="账号连接"
+                onChange={(v) => void run(() => setCloudEnabled(v))}
+              />
+            </Row>
+          </div>
+          {errorCaption(problem)}
+          {cloud && (
+            <>
+              <h2 className="section-title">同一账号下的设备</h2>
+              {cloud.devices.filter((d) => d.id !== cloud.selfId).length === 0 && (
+                <div className="soft-box">
+                  <p>
+                    在另一台设备上用「{profile.username}」登录，进入「设备接力 →
+                    灵元账号」，开启账号连接。这里会自动显示该设备。
+                  </p>
+                </div>
+              )}
+              {cloud.devices
+                .filter((d) => d.id !== cloud.selfId)
+                .map((d) => {
+                  const invitation = cloud.invites.find((i) => i.from === d.id || i.to === d.id)
+                  const incoming = invitation?.to === cloud.selfId
+                  const peer = peers.find((p) => p.channel === 'account' && p.device === d.id)
+                  return (
+                    <div key={d.id} className="group-list">
+                      <Row
+                        icon={d.platform === 'android' ? Smartphone : Laptop}
+                        title={d.name}
+                        note={
+                          (peer?.online || Date.now() - d.lastSeen * 1000 < 50000
+                            ? '在线'
+                            : '上次在线 ' + when(d.lastSeen * 1000)) +
+                          ' · ' +
+                          (d.trusted ? '已配对' : d.linked ? '身份需要重新核对' : '未配对')
+                        }
+                      >
+                        {d.linked ? (
+                          <IconButton
+                            icon={Unlink}
+                            label="解除配对"
+                            onClick={() => setAction({ type: 'remove', device: d })}
+                          />
+                        ) : incoming ? (
+                          <button
+                            className="btn primary sm"
+                            onClick={() =>
+                              setAction({ device: d, type: 'answer', inviteId: invitation?.id })
+                            }
+                          >
+                            核对邀请
+                          </button>
+                        ) : invitation ? (
+                          <span className="tag">等待确认</span>
+                        ) : (
+                          <button
+                            className="btn sm"
+                            onClick={() => setAction({ device: d, type: 'invite' })}
+                          >
+                            配对
+                          </button>
+                        )}
+                      </Row>
+                      {(inviteActive(invitation) || peer) && (
+                        <div className="link-row">
+                          <small className="muted">双端校验码</small>
+                          <code>{d.code}</code>
+                        </div>
+                      )}
+                      {peer && <AccessRows peer={peer} />}
+                    </div>
+                  )
+                })}
+              <button className="text-btn" onClick={() => ask(true)}>
+                从账号中移除此设备
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {!action && !confirm && errorCaption(error)}
+      <p className="footnote">
+        两端均需运行灵元才能实时同步。对话及文件由设备加密后转发，未接收消息最多暂存 7
+        天。服务器可以看到设备名、配对关系和传输时间。关闭账号连接会暂停同步，解除配对会清理待转发的内容。已接收的本机副本保留。
+      </p>
+      {action && (
+        <Modal
+          title={
+            action.type === 'remove'
+              ? '解除配对'
+              : action.type === 'answer'
+                ? '确认配对请求'
+                : '连接另一台设备'
+          }
+          small
+          close={() => setAction(undefined)}
+          foot={
+            <>
+              {action.type === 'answer' && (
+                <button
+                  className="btn"
+                  disabled={waiting}
+                  onClick={() => void run(() => pairAction(false))}
+                >
+                  拒绝
+                </button>
+              )}
+              <button
+                className="btn primary"
+                disabled={waiting}
+                onClick={() => void run(() => pairAction(true))}
+              >
+                {waiting && <Spinner />}
+                {action.type === 'remove'
+                  ? '解除配对'
+                  : action.type === 'answer'
+                    ? '数字一致，确认'
+                    : '发出邀请'}
+              </button>
+            </>
+          }
+        >
+          <div className="stack">
+            <strong>{action.device.name}</strong>
+            {action.type === 'remove' ? (
+              <p>停止与此设备的接力。待转发消息一并删除。</p>
+            ) : (
+              <>
+                <p>
+                  请在两端核对下方校验码。配对成功后会同步新对话、任务状态，允许回复或停止。文件修改与命令审核需另行开启。
+                </p>
+                <code className="pair-code">{action.device.code}</code>
+                <details className="fold">
+                  <summary>完整指纹</summary>
+                  <div>{action.device.fingerprint}</div>
+                </details>
+              </>
+            )}
+            {errorCaption(error)}
+          </div>
+        </Modal>
+      )}
+      {confirm && (
+        <Confirm title="移除此设备？" action="移除" danger close={() => ask(false)} confirm={removeDevice}>
+          断开账号下本机所有配对并删除本机设备凭据。原有对话和文稿仍可查看。{error}
+        </Confirm>
+      )}
+    </>
+  )
+}
+function inviteActive(invite?: unknown) {
+  return !!invite
+}

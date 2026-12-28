@@ -2,112 +2,134 @@
  * Each selected root gets a fresh, non-persistent lease. All paths below are relative. */
 export type ProjectKind = 'desktop' | 'sandbox'
 export interface WorkspaceProject {
-  id:string
-  lease:string
-  name:string
-  kind:ProjectKind
-  location?:string
+  id: string
+  lease: string
+  name: string
+  kind: ProjectKind
+  location?: string
 }
 export interface WorkspaceContext {
-  open:boolean
-  projectId:string|null
-  projectName:string
-  kind:ProjectKind|null
-  currentFile:string|null
-  selection:string
-  dirty:boolean
+  open: boolean
+  projectId: string | null
+  projectName: string
+  kind: ProjectKind | null
+  currentFile: string | null
+  selection: string
+  dirty: boolean
 }
 export interface ProjectFile {
-  path:string
-  size:number
-  modified:number
+  path: string
+  size: number
+  modified: number
 }
-export interface SourceFile { path:string; text:string }
-export interface FileSnapshot extends SourceFile,ProjectFile {
-  version:string
-  eol:'lf'|'crlf'
-  bom:boolean
+export interface SourceFile {
+  path: string
+  text: string
+}
+export interface FileSnapshot extends SourceFile, ProjectFile {
+  version: string
+  eol: 'lf' | 'crlf'
+  bom: boolean
 }
 export interface FileChange extends SourceFile {
   /** Null authorizes creation only. A different or missing version never overwrites a file. */
-  previous:string|null
+  previous: string | null
 }
-export interface FilePatch extends FileChange { before:string|null }
+export interface FilePatch extends FileChange {
+  before: string | null
+}
 export interface ChangePlan {
-  id:string
-  lease:string
-  title:string
-  runId?:string
-  files:FilePatch[]
+  id: string
+  lease: string
+  title: string
+  runId?: string
+  files: FilePatch[]
 }
 export interface Checkpoint {
-  id:string
-  title:string
-  runId?:string
-  at:number
-  paths:string[]
-  undone?:number
+  id: string
+  title: string
+  runId?: string
+  at: number
+  paths: string[]
+  undone?: number
 }
 export interface WriteResult {
-  checkpoint:Checkpoint
-  files:FileSnapshot[]
-  removed:string[]
+  checkpoint: Checkpoint
+  files: FileSnapshot[]
+  removed: string[]
 }
-export interface ProjectTree { files:ProjectFile[]; truncated:boolean }
-export interface FileHit { path:string; line:number; column:number; snippet:string }
-export interface FindOptions { query:string; path?:string; matchCase?:boolean; limit?:number }
-export interface FindResult { hits:FileHit[]; truncated:boolean; scanned:number }
+export interface ProjectTree {
+  files: ProjectFile[]
+  truncated: boolean
+}
+export interface FileHit {
+  path: string
+  line: number
+  column: number
+  snippet: string
+}
+export interface FindOptions {
+  query: string
+  path?: string
+  matchCase?: boolean
+  limit?: number
+}
+export interface FindResult {
+  hits: FileHit[]
+  truncated: boolean
+  scanned: number
+}
 export interface WorkspaceCommand {
-  program:'git'|'npm'|'node'
-  args:string[]
+  program: 'git' | 'npm' | 'node'
+  args: string[]
 }
 export interface CommandPlan {
-  id:string
-  lease:string
-  command:WorkspaceCommand
-  preview:string
-  runId?:string
+  id: string
+  lease: string
+  command: WorkspaceCommand
+  preview: string
+  runId?: string
 }
 export interface WorkspaceOutput {
-  requestId:string
-  lease:string
-  runId?:string
-  channel:'stdout'|'stderr'
-  text:string
+  requestId: string
+  lease: string
+  runId?: string
+  channel: 'stdout' | 'stderr'
+  text: string
 }
 export interface CommandResult {
-  requestId:string
-  status:'finished'|'failed'|'cancelled'|'timeout'
-  exitCode:number|null
-  output:string
-  truncated:boolean
-  durationMs:number
+  requestId: string
+  status: 'finished' | 'failed' | 'cancelled' | 'timeout'
+  exitCode: number | null
+  output: string
+  truncated: boolean
+  durationMs: number
 }
-type Bound={lease:string}
+type Bound = { lease: string }
 interface Calls {
-  choose:[{scope?:string},WorkspaceProject|null]
-  close:[Bound,void]
-  tree:[Bound,ProjectTree]
-  read:[Bound & {path:string}, FileSnapshot]
-  search:[Bound & FindOptions, FindResult]
-  prepare:[Bound & {title:string;files:FileChange[];runId?:string},ChangePlan]
-  apply:[Bound & {planId:string;paths?:string[]},WriteResult]
-  discard:[Bound & {planId:string},void]
-  history:[Bound,Checkpoint[]]
-  undo:[Bound & {id:string},WriteResult]
-  prepareCommand:[Bound & {command:WorkspaceCommand;runId?:string},CommandPlan]
-  run:[Bound & {planId:string;requestId:string},CommandResult]
-  stop:[Bound & {requestId:string},void]
+  choose: [{ scope?: string }, WorkspaceProject | null]
+  close: [Bound, void]
+  tree: [Bound, ProjectTree]
+  read: [Bound & { path: string }, FileSnapshot]
+  search: [Bound & FindOptions, FindResult]
+  prepare: [Bound & { title: string; files: FileChange[]; runId?: string }, ChangePlan]
+  apply: [Bound & { planId: string; paths?: string[] }, WriteResult]
+  discard: [Bound & { planId: string }, void]
+  history: [Bound, Checkpoint[]]
+  undo: [Bound & { id: string }, WriteResult]
+  prepareCommand: [Bound & { command: WorkspaceCommand; runId?: string }, CommandPlan]
+  run: [Bound & { planId: string; requestId: string }, CommandResult]
+  stop: [Bound & { requestId: string }, void]
 }
 
 export type WorkspaceAction = {
-  [K in keyof Calls]: {type:K}&Calls[K][0]
+  [K in keyof Calls]: { type: K } & Calls[K][0]
 }[keyof Calls]
 
 export type WorkspaceReply<A extends WorkspaceAction> = Calls[A['type']][1]
 
-export type Dispatch = <A extends WorkspaceAction>(action:A)=>Promise<WorkspaceReply<A>>
+export type Dispatch = <A extends WorkspaceAction>(action: A) => Promise<WorkspaceReply<A>>
 export interface WorkspacePort {
-  dispatch:Dispatch
-  dispose():void
+  dispatch: Dispatch
+  dispose(): void
 }

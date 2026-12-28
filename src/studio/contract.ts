@@ -1,5 +1,16 @@
 export type StudioKind = 'document' | 'sheet' | 'slides' | 'pdf' | 'research'
 
+/** Pages, slides, sheets and rows are 1-based. Text offsets use UTF-16 indices from 0. */
+export interface StudioLocator {
+  page?: number
+  row?: number
+  sheet?: number
+  slide?: number
+  offset?: number
+  length?: number
+  sourceKey?: string
+}
+
 export interface StudioFile {
   name: string
   bytes: Uint8Array
@@ -12,6 +23,7 @@ export interface StudioRequest {
   title?: string
   text?: string
   itemId?: string
+  locator?: StudioLocator
   file?: StudioFile
 }
 

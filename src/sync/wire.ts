@@ -1,0 +1,340 @@
+import type { ChatEntry, SourceLink, Thread } from '../core/types'
+import type { Mode } from '../engine'
+import { validId } from '../shared/lan'
+import type { RemoteInput } from '../core/runner'
+
+export type PeerRef = Omit<SourceLink, 'originalId'>
+export type Permissions = { share: boolean; autoStart: boolean; review: boolean }
+export type Peer = PeerRef & {
+  platform: 'android' | 'desktop'
+  online: boolean
+  permission: Permissions
+  lastSeen: number
+}
+export type Snapshot = {
+  type: 'thread'
+  title: string
+  updated: number
+  created: number
+  items: ChatEntry[]
+  thread: string
+  mode?: Mode
+  skill?: string
+  partial: boolean
+}
+export type Message =
+  | Snapshot
+  | { type: 'command'; thread: string; command: RemoteInput }
+  | { type: 'launch'; mode: Mode; text: string; skill?: string }
+  | {
+      type: 'notice'
+      text: string
+      ref: string
+      stage?: 'waiting' | 'running' | 'stopped' | 'declined' | 'confirmed'
+    }
+  | { type: 'note'; title: string; text: string }
+  | {
+      type: 'bundle'
+      id: string
+      title: string
+      mime: string
+      total: number
+      part: number
+      size: number
+      body: string
+    }
+export type Wire = { v: 1; id: string; time: number; body: Message }
+export type HandOff = {
+  peer: PeerRef
+  id: string
+  when: number
+  thread?: string
+  text: string
+  mode: Mode
+  skill?: string
+}
+export type DispatchStage =
+  | 'sending'
+  | 'sent'
+  | 'waiting'
+  | 'running'
+  | 'done'
+  | 'stopped'
+  | 'failed'
+  | 'declined'
+  | 'confirmed'
+  | 'review'
+export type DispatchRecord = {
+  id: string
+  peer: PeerRef
+  at: number
+  title: string
+  text: string
+  thread?: string
+  stage: DispatchStage
+  note?: string
+}
+export type InboxItem = {
+  peer: PeerRef
+  id: string
+  when: number
+  title: string
+  text: string
+  filename?: string
+  size?: number
+  mime?: string
+  read?: boolean
+}
+export const peerKey = (peer: PeerRef) => [peer.channel, peer.device, peer.linkId].join('/')
+export const copyPeer = ({ channel, device, name, linkId }: PeerRef): PeerRef => ({
+  channel,
+  device,
+  name,
+  linkId,
+})
+export const linkFor = (peer: PeerRef, thread: string): SourceLink => ({
+  ...copyPeer(peer),
+  originalId: thread,
+})
+export const remoteId = (peer: PeerRef, thread: string) => 'paired:' + peerKey(peer) + ':' + thread
+export const allowDefault = (): Permissions => ({ share: true, autoStart: false, review: false })
+export function redactShare(text: string) {
+  return text
+    .replace(/\b(?:sk-|nap_|ghp_|gho_|github_pat_)[a-zA-Z0-9_-]{14,}/g, '[已隐藏令牌]')
+    .replace(/Bearer\s+[a-z0-9._~+=/-]{16,}/gi, '[已隐藏授权]')
+}
+function syncEntry(m: ChatEntry, approval: boolean): ChatEntry {
+  const item: ChatEntry = {
+    id: m.id,
+    role: m.role,
+    at: m.at,
+    text: redactShare(m.text),
+    mode: m.mode,
+    model: m.model,
+    duration: m.duration,
+    usage: m.usage,
+    skill: m.skill,
+    state: m.state,
+    error: m.error && redactShare(m.error),
+    info: m.info,
+    origin: m.origin,
+  }
+  if (m.attachments?.length)
+    item.info = [item.info, '含 ' + m.attachments.length + ' 个本机附件，原件未同步。']
+      .filter(Boolean)
+      .join(' ')
+  if (m.artifacts?.length)
+    item.info = [item.info, '可在原设备打开 ' + m.artifacts.length + ' 份作品。'].filter(Boolean).join(' ')
+  if (m.steps?.length)
+    item.steps = m.steps
+      .slice(-20)
+      .map(({ round, id, name, risk, status, summary, startedAt, endedAt }) => ({
+        round,
+        id,
+        name,
+        risk,
+        status,
+        summary: redactShare(summary.slice(0, 280)),
+        args: {},
+        startedAt,
+        endedAt,
+      }))
+  if (m.approval) {
+    const detail = m.approval.detail || ''
+    if (approval && detail.length <= 32000 && redactShare(detail) === detail)
+      item.approval = { ...m.approval, summary: redactShare(m.approval.summary) }
+    else item.info = '需要在原设备上查看并确认操作。'
+  }
+  if (item.text.length > 78000) {
+    item.text = item.text.slice(0, 78000) + '\n\n[当前设备仅显示部分内容，请在原设备查看全文。]'
+  }
+  return item
+}
+
+export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
+  let chars = 0
+  const items: ChatEntry[] = []
+  for (let i = thread.entries.length - 1; i >= 0; i--) {
+    const raw = thread.entries[i]
+    if (raw.state === 'queued' && items.length > 5) continue
+    const item = syncEntry(raw, peer.permission.review)
+    const estimate = JSON.stringify(item).length
+    if (items.length && (chars + estimate > 145000 || items.length >= 70)) break
+    chars += estimate
+    items.unshift(item)
+  }
+  return {
+    type: 'thread',
+    title: redactShare(thread.title.slice(0, 150)),
+    thread: thread.id,
+    mode: thread.mode,
+    skill: thread.skill,
+    updated: thread.updated,
+    created: thread.created,
+    items,
+    partial: items.length < thread.entries.length,
+  }
+}
+function readText(s: unknown, len = 196608) {
+  return typeof s === 'string' ? s.slice(0, len) : ''
+}
+function isMode(s: unknown): s is Mode {
+  return s === 'chat' || s === 'execute' || s === 'plan'
+}
+export function parseWire(text: string): Wire | undefined {
+  let v: Wire
+  try {
+    v = JSON.parse(text)
+  } catch {
+    return
+  }
+  if (!v || v.v !== 1 || !validId(v.id) || !Number.isSafeInteger(v.time) || !v.body) return
+  const body = v.body
+  switch (body.type) {
+    case 'thread': {
+      if (
+        !validId(body.thread) ||
+        !Array.isArray(body.items) ||
+        body.items.length > 80 ||
+        typeof body.title !== 'string' ||
+        !Number.isSafeInteger(body.updated) ||
+        !Number.isSafeInteger(body.created)
+      )
+        return
+      const items: ChatEntry[] = []
+      for (const m of body.items) {
+        if (
+          !m ||
+          !validId(m.id) ||
+          !['assistant', 'user'].includes(m.role) ||
+          typeof m.text !== 'string' ||
+          !Number.isFinite(m.at)
+        )
+          return
+        const item: ChatEntry = {
+          id: m.id,
+          role: m.role,
+          at: m.at,
+          text: m.text,
+          state: ['done', 'stopped', 'running', 'failed', 'review', 'queued'].includes(m.state || '')
+            ? m.state
+            : undefined,
+          mode: isMode(m.mode) ? m.mode : 'chat',
+          error: readText(m.error),
+          info: readText(m.info, 1000),
+          origin: readText(m.origin, 60),
+          model: readText(m.model, 200),
+          skill: readText(m.skill, 80),
+        }
+        if (
+          m.usage &&
+          [m.usage.input, m.usage.output, m.usage.total, m.usage.cached, m.usage.reasoning].every(
+            Number.isFinite,
+          )
+        )
+          item.usage = m.usage
+        if (Number.isFinite(m.duration)) item.duration = m.duration
+        if (Array.isArray(m.steps))
+          item.steps = m.steps
+            .filter((s) => s && typeof s.id === 'string' && typeof s.summary === 'string')
+            .slice(-20)
+            .map((s) => ({
+              id: s.id,
+              summary: s.summary.slice(0, 300),
+              status: s.status,
+              name: readText(s.name),
+              risk: s.risk,
+              round: s.round,
+              startedAt: s.startedAt,
+              args: {},
+            }))
+        const a = m.approval
+        if (
+          item.state === 'review' &&
+          a &&
+          a.runId === m.id &&
+          typeof a.id === 'string' &&
+          typeof a.summary === 'string' &&
+          (a.detail?.length || 0) <= 32000
+        )
+          item.approval = {
+            runId: m.id,
+            name: readText(a.name),
+            id: a.id,
+            summary: a.summary.slice(0, 580),
+            detail: readText(a.detail),
+            round: a.round,
+            risk: a.risk,
+            at: a.at,
+          }
+        items.push(item)
+      }
+      v.body = {
+        type: 'thread',
+        thread: body.thread,
+        updated: body.updated,
+        created: body.created,
+        title: body.title.slice(0, 160),
+        items,
+        skill: readText(body.skill, 80),
+        mode: isMode(body.mode) ? body.mode : 'chat',
+        partial: !!body.partial,
+      }
+      return v
+    }
+    case 'launch':
+      if (
+        typeof body.text === 'string' &&
+        body.text.trim() &&
+        body.text.length <= 60000 &&
+        isMode(body.mode)
+      )
+        return { ...v, body: { ...body, skill: readText(body.skill, 80) } }
+      return
+    case 'command': {
+      const c = body.command
+      if (!validId(body.thread) || !c) return
+      if (
+        c.kind === 'reply' &&
+        validId(c.id) &&
+        typeof c.text === 'string' &&
+        c.text.trim() &&
+        c.text.length <= 60000
+      )
+        return v
+      if (c.kind === 'stop' && validId(c.run)) return v
+      if (
+        c.kind === 'decision' &&
+        validId(c.run) &&
+        typeof c.id === 'string' &&
+        typeof c.allow === 'boolean' &&
+        (!c.note || typeof c.note === 'string')
+      )
+        return v
+      return
+    }
+    case 'notice':
+      if (typeof body.text === 'string' && validId(body.ref)) return v
+      return
+    case 'note':
+      if (typeof body.text === 'string' && typeof body.title === 'string') return v
+      return
+    case 'bundle':
+      if (
+        validId(body.id) &&
+        Number.isSafeInteger(body.part) &&
+        Number.isSafeInteger(body.total) &&
+        body.part >= 0 &&
+        body.part < body.total &&
+        body.total <= 64 &&
+        typeof body.title === 'string' &&
+        typeof body.mime === 'string' &&
+        typeof body.body === 'string' &&
+        body.body.length <= 490000 &&
+        typeof body.size === 'number' &&
+        body.size <= 16 * 1024 * 1024 &&
+        body.size > 0
+      )
+        return v
+  }
+}

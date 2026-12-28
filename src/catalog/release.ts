@@ -1,0 +1,60 @@
+import { unpackSignature } from './signed'
+import { readPublic } from '../platform'
+export const clientVersion = import.meta.env.VITE_LINGYUAN_VERSION || '3.0.0'
+export const site = 'https://tonkenbyg.com/lingyuan/'
+export const repo = 'https://github.com/jbp201/lingyuan'
+export type ReleaseFile = {
+  name: string
+  bytes: number
+  sha256: string
+  type: 'apk' | 'exe' | 'zip' | 'guide'
+  local: boolean
+}
+export interface Release {
+  app: 'lingyuan'
+  version: string
+  versionCode: number
+  date: string
+  notes: string[]
+  files: ReleaseFile[]
+}
+export const fileURL = (release: Release, file: ReleaseFile, github = false) =>
+  github || !file.local
+    ? repo + '/releases/download/v' + release.version + '/' + file.name
+    : site + 'downloads/' + file.name
+const validVersion = /^\d+\.\d+\.\d+(?:-(?:preview|rc|beta)\.\d+)?$/
+export function versionGreater(incoming: string, current = clientVersion) {
+  const keys = (value: string) => {
+    const [stable, pre] = value.split('-')
+    const [kind, index] = pre?.split('.') || []
+    return [
+      ...stable.split('.').map(Number),
+      kind ? ['preview', 'beta', 'rc'].indexOf(kind) : 3,
+      Number(index) || 0,
+    ]
+  }
+  const a = keys(incoming),
+    b = keys(current)
+  const i = a.findIndex((value, i) => value !== b[i])
+  return i >= 0 && a[i] > b[i]
+}
+export async function latestRelease(signal: AbortSignal): Promise<Release> {
+  const raw = await readPublic(site + 'release.json', signal)
+  const release: Release = await unpackSignature(raw)
+  if (
+    release.app !== 'lingyuan' ||
+    !validVersion.test(release.version) ||
+    !Array.isArray(release.files) ||
+    !Array.isArray(release.notes) ||
+    !release.files.every(
+      (f) =>
+        f &&
+        /^[A-Za-z0-9][A-Za-z0-9._-]+\.(apk|exe|zip|html)$/.test(f.name) &&
+        typeof f.bytes === 'number' &&
+        f.bytes > 0 &&
+        /^[a-f0-9]{64}$/.test(f.sha256),
+    )
+  )
+    throw new Error('无法读取新版本说明。')
+  return release
+}

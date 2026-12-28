@@ -4,11 +4,15 @@ import { workbookFromText } from './sheets/delimited'
 import { deckFromText } from './slides/outline'
 import type { StudioTemplate } from './templates'
 
-export const moreTemplates:StudioTemplate[] = [
+export const moreTemplates: StudioTemplate[] = [
   {
-    id:'proposal',kind:'document',title:'研究生开题报告',hint:'带独立封面与自动目录',
-    create:()=>{
-      const paper=blankPaper(`# 课题名称
+    id: 'proposal',
+    kind: 'document',
+    title: '研究生开题报告',
+    hint: '带独立封面与自动目录',
+    create: () => {
+      const paper = blankPaper(
+        `# 课题名称
 
 ## 1 研究背景与问题
 
@@ -46,14 +50,20 @@ export const moreTemplates:StudioTemplate[] = [
 | 文献与方案 | | |
 | 实施与分析 | | |
 | 论文与答辩 | | |
-`,'paper')
-      paper.layout={...layoutOf(paper),cover:true,contents:true,category:'研究生开题报告'}
+`,
+        'paper',
+      )
+      paper.layout = { ...layoutOf(paper), cover: true, contents: true, category: '研究生开题报告' }
       return paper
-    }
+    },
   },
   {
-    id:'response',kind:'document',title:'审稿意见逐条回复',hint:'对应评审编号与修改位置',
-    create:()=>blankPaper(`# 审稿意见回复
+    id: 'response',
+    kind: 'document',
+    title: '审稿意见逐条回复',
+    hint: '对应评审编号与修改位置',
+    create: () =>
+      blankPaper(`# 审稿意见回复
 
 **稿件编号**　　
 
@@ -89,11 +99,15 @@ export const moreTemplates:StudioTemplate[] = [
 | --- | --- | --- | --- |
 | 1.1 | 待处理 | | |
 | 1.2 | 待处理 | | |
-`)
+`),
   },
   {
-    id:'reading',kind:'document',title:'文献精读笔记',hint:'分离作者结论和个人判断',
-    create:()=>blankPaper(`# 题名
+    id: 'reading',
+    kind: 'document',
+    title: '文献精读笔记',
+    hint: '分离作者结论和个人判断',
+    create: () =>
+      blankPaper(`# 题名
 
 ## 研究问题
 
@@ -112,11 +126,16 @@ export const moreTemplates:StudioTemplate[] = [
 ## 可以复用的内容
 
 ## 需要进一步核查的资料
-`)
+`),
   },
   {
-    id:'notice-doc',kind:'document',title:'分组汇报通知书',hint:'与名单批量通知模板配套',
-    create:()=>blankPaper(`# 分组汇报通知书
+    id: 'notice-doc',
+    kind: 'document',
+    title: '分组汇报通知书',
+    hint: '与名单批量通知模板配套',
+    create: () =>
+      blankPaper(
+        `# 分组汇报通知书
 
 {{姓名}} 同学：
 
@@ -133,27 +152,51 @@ export const moreTemplates:StudioTemplate[] = [
 ## 签收回执
 
 姓名：{{姓名}}　　　　　　　签收日期：
-`,'memo')
+`,
+        'memo',
+      ),
   },
   {
-    id:'review-grid',kind:'sheet',title:'研究证据矩阵',hint:'研究方法、证据及局限',
-    create:()=>workbookFromText('题名\t作者与年份\t研究问题\t研究设计\t样本\t条件与变量\t主要发现\t局限\t原文位置\tDOI\t阅读状态')
+    id: 'review-grid',
+    kind: 'sheet',
+    title: '研究证据矩阵',
+    hint: '研究方法、证据及局限',
+    create: () =>
+      workbookFromText(
+        '题名\t作者与年份\t研究问题\t研究设计\t样本\t条件与变量\t主要发现\t局限\t原文位置\tDOI\t阅读状态',
+      ),
   },
   {
-    id:'grades',kind:'sheet',title:'课程成绩与通知',hint:'示例数据 · 加权成绩与通知',
-    create:()=>{
-      const book=workbookFromText('姓名\t平时成绩\t期末成绩\t综合成绩\t结果\n同学甲\t88\t91\t=ROUND(B2*0.4+C2*0.6,1)\t=IF(D2>=60,"通过","待复核")\n同学乙\t72\t79\t=ROUND(B3*0.4+C3*0.6,1)\t=IF(D3>=60,"通过","待复核")')
-      book.sheets[0].message='{{姓名}}，你好！本次课程的综合成绩为 {{综合成绩}}，结果为 {{结果}}。如需复核，请联系课程负责人。'
+    id: 'grades',
+    kind: 'sheet',
+    title: '课程成绩与通知',
+    hint: '示例数据 · 加权成绩与通知',
+    create: () => {
+      const book = workbookFromText(
+        '姓名\t平时成绩\t期末成绩\t综合成绩\t结果\n同学甲\t88\t91\t=ROUND(B2*0.4+C2*0.6,1)\t=IF(D2>=60,"通过","待复核")\n同学乙\t72\t79\t=ROUND(B3*0.4+C3*0.6,1)\t=IF(D3>=60,"通过","待复核")',
+      )
+      book.sheets[0].message =
+        '{{姓名}}，你好！本次课程的综合成绩为 {{综合成绩}}，结果为 {{结果}}。如需复核，请联系课程负责人。'
       return book
-    }
+    },
   },
   {
-    id:'plan',kind:'sheet',title:'项目进度台账',hint:'任务分工、交期与完成情况',
-    create:()=>workbookFromText('任务\t负责人\t阶段\t开始日期\t交付日期\t计划工时\t实际工时\t剩余工时\t交付物\t状态\n需求确认\t\t计划\t\t\t8\t4\t=F2-G2\t记录表\t进行中\n方案提交\t\t实施\t\t\t16\t0\t=F3-G3\t初稿\t待开始\n总计\t\t\t\t\t=SUM(F2:F3)\t=SUM(G2:G3)\t=SUM(H2:H3)')
+    id: 'plan',
+    kind: 'sheet',
+    title: '项目进度台账',
+    hint: '任务分工、交期与完成情况',
+    create: () =>
+      workbookFromText(
+        '任务\t负责人\t阶段\t开始日期\t交付日期\t计划工时\t实际工时\t剩余工时\t交付物\t状态\n需求确认\t\t计划\t\t\t8\t4\t=F2-G2\t记录表\t进行中\n方案提交\t\t实施\t\t\t16\t0\t=F3-G3\t初稿\t待开始\n总计\t\t\t\t\t=SUM(F2:F3)\t=SUM(G2:G3)\t=SUM(H2:H3)',
+      ),
   },
   {
-    id:'lab-meeting',kind:'slides',title:'课题组周报',hint:'本周证据、阻塞项与下周计划',
-    create:()=>deckFromText(`# 课题组周报
+    id: 'lab-meeting',
+    kind: 'slides',
+    title: '课题组周报',
+    hint: '本周证据、阻塞项与下周计划',
+    create: () =>
+      deckFromText(`# 课题组周报
 阶段进度与待讨论问题
 
 ## 本周目标
@@ -173,12 +216,15 @@ export const moreTemplates:StudioTemplate[] = [
 
 ## 下周安排
 优先级最高的任务
-可交付成果与时间点`)
+可交付成果与时间点`),
   },
   {
-    id:'retrospective',kind:'slides',title:'项目复盘汇报',hint:'目标、差距、反思与行动',
-    create:()=>{
-      const deck=deckFromText(`# 项目复盘
+    id: 'retrospective',
+    kind: 'slides',
+    title: '项目复盘汇报',
+    hint: '目标、差距、反思与行动',
+    create: () => {
+      const deck = deckFromText(`# 项目复盘
 回顾关键决策与实际效果
 
 ## 预期与实际
@@ -196,9 +242,9 @@ export const moreTemplates:StudioTemplate[] = [
 明确后续行动
 确定责任人与完成日期
 约定复查方式`)
-      deck.theme='ocean'
-      deck.slides[1].layout='compare'
+      deck.theme = 'ocean'
+      deck.slides[1].layout = 'compare'
       return deck
-    }
-  }
+    },
+  },
 ]

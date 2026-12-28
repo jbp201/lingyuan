@@ -7,6 +7,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.widget.Toast;
@@ -43,6 +45,7 @@ public final class LingyuanPlugin extends Plugin {
     private NativeTransport network;
     private DesktopDiscovery discovery;
     private boolean activityOpen;
+    private Integer surfaceColor;
 
     @Override public void load() {
         vault = new DeviceVault(getContext());
@@ -254,6 +257,23 @@ public final class LingyuanPlugin extends Plugin {
             getActivity().moveTaskToBack(true);
             call.resolve();
         });
+    }
+
+    @PluginMethod public void surface(PluginCall call) {
+        boolean dark = call.getBoolean("dark", false);
+        getActivity().runOnUiThread(() -> {
+            surfaceColor = dark ? Color.rgb(23, 25, 31) : Color.WHITE;
+            getActivity().getWindow().getDecorView().setBackgroundColor(surfaceColor);
+            call.resolve();
+        });
+    }
+
+    @Override protected void handleOnConfigurationChanged(Configuration config) {
+        super.handleOnConfigurationChanged(config);
+        if (surfaceColor != null) {
+            var decor = getActivity().getWindow().getDecorView();
+            decor.post(() -> decor.setBackgroundColor(surfaceColor));
+        }
     }
 
     @PluginMethod public void beginFile(PluginCall call) {

@@ -2,7 +2,13 @@ import { previewOf, saveWork } from './library'
 import { defaultNames, errorText, type StudioContent, type Work } from './model'
 
 type Snapshot = Pick<Work, 'title' | 'content'>
-type DraftView = { work: Work; status: 'ready' | 'dirty' | 'writing' | 'error'; error: string; undo: boolean; redo: boolean }
+type DraftView = {
+  work: Work
+  status: 'ready' | 'dirty' | 'writing' | 'error'
+  error: string
+  undo: boolean
+  redo: boolean
+}
 export class Draft {
   private view: DraftView
   private listeners = new Set<() => void>()
@@ -14,14 +20,19 @@ export class Draft {
   private lastGroup = ''
   private lastEdit = 0
 
-  constructor(work: Work, readonly scope: string) {
+  constructor(
+    work: Work,
+    readonly scope: string,
+  ) {
     this.saved = work.revision
     this.view = { work, status: 'ready', error: '', undo: false, redo: false }
   }
 
   subscribe = (notify: () => void) => {
     this.listeners.add(notify)
-    return () => { this.listeners.delete(notify) }
+    return () => {
+      this.listeners.delete(notify)
+    }
   }
   read = () => this.view
 
@@ -55,14 +66,26 @@ export class Draft {
     this.apply(next)
   }
 
+  // Keep the close barrier attached to a dirty draft even if the editor has just unmounted.
+  private closeBarrier = (event: Event) => {
+    const { waitUntil } = (event as CustomEvent<{ waitUntil: (job: Promise<unknown>) => void }>).detail
+    waitUntil(this.flush())
+  }
+
   private apply(next: Snapshot) {
     const work = {
-      ...this.view.work, ...next, updatedAt: Date.now(), revision: this.view.work.revision + 1,
-      preview: previewOf(next.content)
+      ...this.view.work,
+      ...next,
+      updatedAt: Date.now(),
+      revision: this.view.work.revision + 1,
+      preview: previewOf(next.content),
     }
+    if (typeof window !== 'undefined') window.addEventListener('lingyuan:flush', this.closeBarrier)
     this.notify({ work, status: 'dirty', error: '' })
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => { void this.flush().catch(() => undefined) }, 450)
+    this.timer = setTimeout(() => {
+      void this.flush().catch(() => undefined)
+    }, 450)
   }
 
   undo = () => {
@@ -85,9 +108,14 @@ export class Draft {
     while (this.saved < this.view.work.revision) {
       const work = this.view.work
       this.notify({ status: 'writing' })
-      await saveWork({ ...work, title: work.title.trim() || defaultNames[work.kind] }, this.saved, this.scope)
+      await saveWork(
+        { ...work, title: work.title.trim() || defaultNames[work.kind] },
+        this.saved,
+        this.scope,
+      )
       this.saved = work.revision
     }
+    if (typeof window !== 'undefined') window.removeEventListener('lingyuan:flush', this.closeBarrier)
     this.notify({ status: 'ready', error: '' })
   }
 
@@ -95,10 +123,15 @@ export class Draft {
     clearTimeout(this.timer)
     if (this.saved >= this.view.work.revision) return
     if (!this.writing) {
-      this.writing = this.write().catch((reason) => {
-        this.notify({ status: 'error', error: errorText(reason) })
-        throw reason
-      }).finally(() => { this.writing = undefined })
+      this.writing = this.write()
+        .catch((reason) => {
+          if (typeof window !== 'undefined') window.removeEventListener('lingyuan:flush', this.closeBarrier)
+          this.notify({ status: 'error', error: errorText(reason) })
+          throw reason
+        })
+        .finally(() => {
+          this.writing = undefined
+        })
     }
     await this.writing
     if (this.saved < this.view.work.revision) await this.flush()

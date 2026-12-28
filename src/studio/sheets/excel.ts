@@ -10,8 +10,14 @@ function importedValue(cell: ExcelJS.Cell): string {
   if (cell.formula) return '=' + cell.formula
   if (value === null || value === undefined) return ''
   if (typeof value === 'string') return value.startsWith('=') || value.startsWith("'") ? "'" + value : value
-  if (value instanceof Date) return value.toISOString().replace(/T00:00:00\.000Z$/, '').replace('T', ' ').replace(/\.000Z$/, '')
-  if (typeof value === 'number' && value >= 0 && value < 1 && /%/.test(cell.numFmt)) return Number((value * 100).toPrecision(12)) + '%'
+  if (value instanceof Date)
+    return value
+      .toISOString()
+      .replace(/T00:00:00\.000Z$/, '')
+      .replace('T', ' ')
+      .replace(/\.000Z$/, '')
+  if (typeof value === 'number' && value >= 0 && value < 1 && /%/.test(cell.numFmt))
+    return Number((value * 100).toPrecision(12)) + '%'
   if (typeof value === 'object') {
     if ('richText' in value) return value.richText.map((r) => r.text).join('')
     if ('text' in value) return value.text
@@ -54,7 +60,7 @@ export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
   book.sheets.forEach((input, index) => {
     const sheet = excel.addWorksheet(input.name, {
       views: [{ state: 'frozen', ySplit: 1 }],
-      pageSetup: { fitToPage: true, fitToWidth: 1, fitToHeight: 0, orientation: 'landscape' }
+      pageSetup: { fitToPage: true, fitToWidth: 1, fitToHeight: 0, orientation: 'landscape' },
     })
     const columns = widthOf(input.rows)
     if (columns > 0) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns } }
@@ -74,20 +80,31 @@ export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
           // Unsupported functions and externally linked formulas stay inert and visible.
           cell.value = raw.startsWith('=') ? raw : rawAtom(raw)
         }
-        const width = Array.from(String(result.value ?? '')).reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1), 2)
+        const width = Array.from(String(result.value ?? '')).reduce(
+          (n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1),
+          2,
+        )
         widths[column] = Math.max(widths[column], Math.min(54, width))
         if (raw.endsWith('%') && typeof result.value === 'number') cell.numFmt = '0.00%'
         cell.font = {
-          name: 'Microsoft YaHei', size: 11, bold: header,
-          color: { argb: header ? 'FFFFFFFF' : result.error ? 'FFAF3737' : 'FF222534' }
+          name: 'Microsoft YaHei',
+          size: 11,
+          bold: header,
+          color: { argb: header ? 'FFFFFFFF' : result.error ? 'FFAF3737' : 'FF222534' },
         }
         if (header || rowIndex % 2 === 0) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: header ? 'FF554AC0' : 'FFF3F5FA' } }
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: header ? 'FF554AC0' : 'FFF3F5FA' },
+          }
         }
         cell.alignment = { vertical: 'middle', wrapText: true }
       })
     })
-    widths.forEach((width, i) => { sheet.getColumn(i + 1).width = width })
+    widths.forEach((width, i) => {
+      sheet.getColumn(i + 1).width = width
+    })
   })
   return new Uint8Array(await excel.xlsx.writeBuffer())
 }

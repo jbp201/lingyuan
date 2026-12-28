@@ -1,0 +1,397 @@
+@import './sources.css';
+@import './welcome.css';
+@import './reading.css';
+@import './dialogs.css';
+
+.lyk-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  width: min(100%, 1420px);
+  margin: 0 auto;
+  container: knowledge / inline-size;
+  --pad: clamp(20px, 3.2vw, 44px);
+}
+.lyk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 25px var(--pad) 20px;
+}
+.lyk-head h1 {
+  font-size: clamp(24px, 2vw, 28px);
+}
+.lyk-shell > .alert-panel {
+  margin: 0 var(--pad) 12px;
+}
+.lyk-work {
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(235px, 24%, 292px) minmax(0, 1fr);
+  gap: clamp(22px, 3vw, 44px);
+  min-height: 0;
+  margin: 0 var(--pad) 22px;
+}
+.lyk-rail {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--panel) 63%, var(--surface));
+  overflow: hidden;
+}
+.lyk-stale,
+.lyk-caption {
+  font-size: 12.5px;
+  line-height: 1.68;
+  overflow-wrap: anywhere;
+}
+.lyk-caption {
+  color: var(--muted);
+}
+.lyk-progress,
+.lyk-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 13px;
+  text-align: center;
+  line-height: 1.8;
+  color: var(--muted);
+  font-size: 14px;
+  padding: 45px 18px;
+  overflow-wrap: anywhere;
+}
+.lyk-progress {
+  min-height: 180px;
+  white-space: pre-line;
+}
+.lyk-placeholder p {
+  max-width: 345px;
+}
+.lyk-progress svg,
+.lyk-placeholder > svg {
+  color: var(--accent);
+}
+.lyk-desk {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.lyk-controls {
+  padding: 0 3px 5px;
+}
+.lyk-tabs {
+  display: flex;
+  gap: 20px;
+}
+.lyk-tabs > button {
+  font-weight: 590;
+  color: var(--muted);
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  gap: 6px;
+  padding-bottom: 9px;
+}
+.lyk-tabs > button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.lyk-tabs > button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.lyk-tabs > button > span {
+  font-size: 11.5px;
+  line-height: 1.6;
+  border-radius: 6px;
+  background: var(--panel);
+  min-width: 18px;
+  padding-inline: 4px;
+}
+.lyk-count {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lyk-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 7px 6px 16px;
+  margin-top: 14px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--line));
+  border-radius: 15px;
+  box-shadow: 0 3px 12px #33298a08;
+  transition:
+    box-shadow 0.18s ease,
+    border-color 0.18s;
+}
+.lyk-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.lyk-search > input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  flex: 1;
+  font-size: 15px;
+  min-height: 38px;
+}
+.lyk-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-height: 36px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lyk-subhead > span,
+.lyk-subhead button span,
+.lyk-narrow-topic > strong {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyk-subhead button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  font-size: 12.5px;
+}
+.lyk-subhead button[aria-pressed] {
+  flex: none;
+}
+.lyk-subhead button[aria-pressed='true'],
+.lyk-subhead button:hover {
+  color: var(--accent);
+}
+.lyk-filter.btn,
+.lyk-narrow-topic {
+  display: none;
+}
+
+@container knowledge (max-width:760px) {
+  .lyk-head {
+    padding: 16px 17px 15px;
+  }
+  .lyk-head .btn {
+    padding-inline: 12px;
+    min-height: 38px;
+    font-size: 13.5px;
+  }
+  .lyk-head h1 {
+    font-size: 23px;
+  }
+  .lyk-work {
+    display: flex;
+    margin: 0 14px 10px;
+  }
+  .lyk-rail,
+  .lyk-count {
+    display: none;
+  }
+  .lyk-desk {
+    width: 100%;
+  }
+  .lyk-filter.btn {
+    display: inline-flex;
+    min-height: 33px;
+    font-size: 12.5px;
+  }
+  .lyk-tabs {
+    gap: 17px;
+  }
+  .lyk-tabs > button {
+    min-height: 33px;
+    padding-bottom: 6px;
+    font-size: 14px;
+  }
+  .lyk-search {
+    margin-top: 12px;
+    gap: 7px;
+    padding: 5px 5px 5px 11px;
+    border-radius: 13px;
+  }
+  .lyk-search > input {
+    font-size: 15px;
+  }
+  .lyk-search > .btn {
+    padding: 7px 14px;
+    min-height: 37px;
+  }
+  .lyk-search > .btn svg {
+    display: none;
+  }
+  .lyk-narrow-topic {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .lyk-narrow-topic > strong {
+    font-weight: 540;
+  }
+  .lyk-subhead {
+    font-size: 12px;
+    min-height: 31px;
+  }
+  .lyk-subhead button {
+    font-size: 12px;
+  }
+  .lyk-controls {
+    padding-bottom: 3px;
+  }
+  .lyk-intro > p {
+    font-size: 14px;
+  }
+  .lyk-intro h2 {
+    font-size: 25px;
+  }
+  .lyk-intro-actions .btn {
+    font-size: 14px;
+    padding-inline: 14px;
+  }
+  .lyk-intro > .lyk-formats {
+    font-size: 12px;
+  }
+}
+@container knowledge (max-width:420px) {
+  .lyk-head .btn {
+    padding-inline: 9px;
+  }
+  .lyk-head .row {
+    gap: 7px;
+  }
+  .lyk-intro-actions {
+    flex-direction: column;
+    width: min(275px, 100%);
+  }
+  .lyk-intro-actions .btn {
+    width: 100%;
+  }
+  .lyk-start {
+    padding: 12px 17px 40px;
+  }
+  .lyk-intro > p {
+    font-size: 13.5px;
+  }
+  .lyk-intro > .lyk-formats {
+    font-size: 11.6px;
+  }
+  .lyk-intro > .lyk-privacy {
+    margin-top: 24px;
+    font-size: 12px;
+  }
+  .lyk-art {
+    scale: 0.88;
+    margin-bottom: 11px;
+  }
+  .lyk-intro h2 {
+    font-size: 23px;
+  }
+}
+@container knowledge (max-width:355px) {
+  .lyk-head .btn svg,
+  .lyk-tabs button > svg {
+    display: none;
+  }
+  .lyk-tabs {
+    gap: 13px;
+  }
+}
+@media (max-height: 510px) {
+  .lyk-head {
+    padding-block: 10px;
+  }
+  .lyk-start {
+    padding-block: 12px;
+  }
+  .lyk-intro-actions {
+    margin-top: 14px;
+  }
+  .lyk-art,
+  .lyk-intro > .lyk-formats,
+  .lyk-rail-note {
+    display: none;
+  }
+  .lyk-intro > .lyk-privacy {
+    margin-top: 12px;
+  }
+  .lyk-search {
+    margin-top: 6px;
+  }
+  .lyk-subhead {
+    min-height: 27px;
+    margin: 0;
+  }
+  .lyk-topic > p {
+    display: none;
+  }
+}
+
+/* Older embedded Android browsers may not implement container queries yet. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 920px) {
+    .lyk-work {
+      display: flex;
+      margin: 0 14px 10px;
+    }
+    .lyk-desk {
+      width: 100%;
+    }
+    .lyk-rail,
+    .lyk-count {
+      display: none;
+    }
+    .lyk-filter.btn {
+      display: inline-flex;
+    }
+    .lyk-head {
+      padding: 15px;
+    }
+    .lyk-head .btn {
+      padding-inline: 9px;
+      font-size: 13px;
+    }
+    .lyk-head h1 {
+      font-size: 22px;
+    }
+    .lyk-search {
+      padding: 6px 8px;
+    }
+    .lyk-search > .btn svg,
+    .lyk-tabs svg {
+      display: none;
+    }
+    .lyk-intro-actions,
+    .lyk-result-tools {
+      flex-wrap: wrap;
+    }
+    .lyk-result {
+      padding: 12px;
+    }
+    .lyk-tabs {
+      gap: 12px;
+    }
+  }
+}

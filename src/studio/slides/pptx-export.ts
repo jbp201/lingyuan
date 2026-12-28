@@ -16,15 +16,26 @@ export async function writeDeck(title: string, deck: Deck): Promise<Uint8Array> 
       const pos = { x: piece.x / 96, y: piece.y / 96, w: piece.w / 96, h: piece.h / 96 }
       const objectName = ['Lingyuan', piece.role ?? 'art', slide.layout, deck.theme, item].join('|')
       if (piece.shape === 'image') {
-        page.addImage({ ...pos,objectName,data:piece.value })
+        page.addImage({ ...pos, objectName, data: piece.value })
       } else if (piece.shape === 'text') {
         page.addText(piece.value ?? '', {
-          ...pos, objectName, bold: !!piece.bold, fontFace: 'Microsoft YaHei',
-          color, fontSize: (piece.size ?? 28) * 0.75, margin: 0, valign: 'middle', fit: 'shrink', paraSpaceAfter: 0
+          ...pos,
+          objectName,
+          bold: !!piece.bold,
+          fontFace: 'Microsoft YaHei',
+          color,
+          fontSize: (piece.size ?? 28) * 0.75,
+          margin: 0,
+          valign: 'middle',
+          fit: 'shrink',
+          paraSpaceAfter: 0,
         })
       } else {
         page.addShape(piece.shape === 'ellipse' ? ppt.ShapeType.ellipse : ppt.ShapeType.rect, {
-          ...pos, objectName, line: { transparency: 100 }, fill: { color }
+          ...pos,
+          objectName,
+          line: { transparency: 100 },
+          fill: { color },
         })
       }
     })

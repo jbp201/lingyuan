@@ -16,20 +16,39 @@ interface Token {
 }
 
 export class FormulaError extends Error {
-  constructor(readonly code: string, detail: string) { super(detail) }
+  constructor(
+    readonly code: string,
+    detail: string,
+  ) {
+    super(detail)
+  }
 }
 
-export function fail(code: string, detail: string): never { throw new FormulaError(code, detail) }
+export function fail(code: string, detail: string): never {
+  throw new FormulaError(code, detail)
+}
 
 const precedence: Record<string, number> = {
-  '=': 1, '<>': 1, '<': 1, '<=': 1, '>': 1, '>=': 1,
-  '&': 2, '+': 3, '-': 3, '*': 4, '/': 4, '^': 5, '%': 7
+  '=': 1,
+  '<>': 1,
+  '<': 1,
+  '<=': 1,
+  '>': 1,
+  '>=': 1,
+  '&': 2,
+  '+': 3,
+  '-': 3,
+  '*': 4,
+  '/': 4,
+  '^': 5,
+  '%': 7,
 }
 
 function tokens(text: string): Token[] {
   if (text.length > 8192) fail('#LIMIT!', '公式超过 8192 个字符')
   const result: Token[] = []
-  const pattern = /\s+|"(?:[^"]|"")*"|'(?:[^']|'')*'|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[\p{L}_$][\p{L}\p{N}_.$]*|<=|>=|<>|[+\-*\/^&%=<>,;():!]/uy
+  const pattern =
+    /\s+|"(?:[^"]|"")*"|'(?:[^']|'')*'|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[\p{L}_$][\p{L}\p{N}_.$]*|<=|>=|<>|[+\-*\/^&%=<>,;():!]/uy
   let offset = 0
   while (offset < text.length) {
     pattern.lastIndex = offset
@@ -55,7 +74,10 @@ export function parseFormula(expression: string): Formula {
   const peek = () => input[cursor]
   const take = () => input[cursor++]
   const match = (symbol: string) => {
-    if (peek().type === 'op' && peek().text === symbol) { cursor++; return true }
+    if (peek().type === 'op' && peek().text === symbol) {
+      cursor++
+      return true
+    }
     return false
   }
   const expect = (symbol: string) => {
@@ -88,12 +110,15 @@ export function parseFormula(expression: string): Formula {
     if (match('(')) {
       const args: Formula[] = []
       if (!match(')')) {
-        do { args.push(parse(0)) } while (match(',') || match(';'))
+        do {
+          args.push(parse(0))
+        } while (match(',') || match(';'))
         expect(')')
       }
       return { kind: 'call', fn: word, args }
     }
-    if ((word === 'TRUE' || word === 'FALSE') && peek().text !== '!') return { kind: 'literal', value: word === 'TRUE' }
+    if ((word === 'TRUE' || word === 'FALSE') && peek().text !== '!')
+      return { kind: 'literal', value: word === 'TRUE' }
     const from = ref(token)
     if (!match(':')) return from
     if (peek().type !== 'word') fail('#REF!', '范围缺少终点')

@@ -37,5 +37,11 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.map
+public/licenses/components.txt
+public/python/
+public/ocr/
+site/dist/
+site/downloads/
+site/releases/
 **/.vite/
 **/.history/

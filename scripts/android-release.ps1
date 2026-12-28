@@ -25,9 +25,9 @@ if (-not $verifier) { throw 'Install stable Android SDK build tools with apksign
 $previous = $env:LINGYUAN_ANDROID_SIGNING
 Push-Location -LiteralPath $project
 try {
-    $env:LINGYUAN_ANDROID_SIGNING = $signing
     & npm.cmd run android:sync
     if ($LASTEXITCODE) { throw 'Android web bundle synchronization failed.' }
+    $env:LINGYUAN_ANDROID_SIGNING = $signing
     $targets = @(':app:assembleRelease')
     if ($Bundle) { $targets += ':app:bundleRelease' }
     & .\android\gradlew.bat -p android --console=plain @targets

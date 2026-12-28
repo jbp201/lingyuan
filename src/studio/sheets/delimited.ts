@@ -13,7 +13,7 @@ export function checkDimensions(rows: number, cols: number, cells: number): void
 export function columnName(index: number): string {
   let result = ''
   for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    result = String.fromCharCode(65 + (n - 1) % 26) + result
+    result = String.fromCharCode(65 + ((n - 1) % 26)) + result
   }
   return result
 }
@@ -42,7 +42,8 @@ export function readDelimited(raw: string, delimiter?: string): string[][] {
   const input = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
   if (!input) return []
   const first = input.split('\n', 1)[0].replace(/"(?:[^"]|"")*"/g, '')
-  const separator = delimiter ?? (first.includes('\t') ? '\t' : !first.includes(',') && first.includes(';') ? ';' : ',')
+  const separator =
+    delimiter ?? (first.includes('\t') ? '\t' : !first.includes(',') && first.includes(';') ? ';' : ',')
   const rows: string[][] = []
   let row: string[] = []
   let quoted = false
@@ -77,38 +78,66 @@ export function readDelimited(raw: string, delimiter?: string): string[][] {
 }
 
 export function splitTableRow(raw: string): string[] {
-  return raw.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/g)
-    .map((cell) => cell.trim().replace(/\\\|/g, '|').replace(/<br\s*\/?>/gi, '\n'))
+  return raw
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/(?<!\\)\|$/, '')
+    .split(/(?<!\\)\|/g)
+    .map((cell) =>
+      cell
+        .trim()
+        .replace(/\\\|/g, '|')
+        .replace(/<br\s*\/?>/gi, '\n'),
+    )
 }
 
 export function parseTable(text: string): string[][] {
   const input = withoutFence(text)
   const lines = input.split(/\r?\n/)
-  const headerAt = lines.findIndex((line, index) => index > 0 && line.includes('|') &&
-    splitTableRow(line).every((cell) => /^:?-{3,}:?$/.test(cell)))
+  const headerAt = lines.findIndex(
+    (line, index) =>
+      index > 0 && line.includes('|') && splitTableRow(line).every((cell) => /^:?-{3,}:?$/.test(cell)),
+  )
   if (headerAt > 0) {
     const rows = [splitTableRow(lines[headerAt - 1])]
     for (let i = headerAt + 1; i < lines.length && lines[i].includes('|'); i++) {
       rows.push(splitTableRow(lines[i]))
     }
-    checkDimensions(rows.length, widthOf(rows), rows.reduce((n, row) => n + row.length, 0))
+    checkDimensions(
+      rows.length,
+      widthOf(rows),
+      rows.reduce((n, row) => n + row.length, 0),
+    )
     return rows
   }
   return readDelimited(input.trimEnd())
 }
 
 export function delimited(rows: string[][], sep = ',', spreadsheetSafe = false): string {
-  return rows.map((row) => row.map((cell) => {
-    const value = spreadsheetSafe && /^[\s]*[=+\-@]/.test(cell) && !Number.isFinite(Number(cell))
-      ? "'" + cell : cell
-    return value.includes(sep) || /["\r\n]/.test(value)
-      ? '"' + value.replace(/"/g, '""') + '"'
-      : value
-  }).join(sep)).join('\r\n')
+  return rows
+    .map((row) =>
+      row
+        .map((cell) => {
+          const value =
+            spreadsheetSafe && /^[\s]*[=+\-@]/.test(cell) && !Number.isFinite(Number(cell))
+              ? "'" + cell
+              : cell
+          return value.includes(sep) || /["\r\n]/.test(value)
+            ? '"' + value.replace(/"/g, '""') + '"'
+            : value
+        })
+        .join(sep),
+    )
+    .join('\r\n')
 }
 
 export function sheetName(name: string, used: readonly Worksheet[] = []): string {
-  const clean = name.replace(/[\\/?*:[\]]/g, ' ').replace(/^'+|'+$/g, '').trim().slice(0, 31) || '工作表'
+  const clean =
+    name
+      .replace(/[\\/?*:[\]]/g, ' ')
+      .replace(/^'+|'+$/g, '')
+      .trim()
+      .slice(0, 31) || '工作表'
   let candidate = clean
   for (let n = 2; used.some((sheet) => sheet.name.toLowerCase() === candidate.toLowerCase()); n++) {
     const suffix = ' ' + n
@@ -121,7 +150,12 @@ export function workbookFromText(text: string): Workbook {
   return { kind: 'sheet', active: 0, sheets: [{ name: '工作表 1', rows: parseTable(text) }] }
 }
 
-export function writeCells(sheet: Worksheet, startRow: number, startCol: number, cells: string[][]): Worksheet {
+export function writeCells(
+  sheet: Worksheet,
+  startRow: number,
+  startCol: number,
+  cells: string[][],
+): Worksheet {
   checkDimensions(startRow + cells.length, startCol + widthOf(cells), 0)
   const rows = sheet.rows.slice()
   for (let y = 0; y < cells.length; y++) {
@@ -132,6 +166,10 @@ export function writeCells(sheet: Worksheet, startRow: number, startCol: number,
     for (let x = 0; x < cells[y].length; x++) line[startCol + x] = cells[y][x]
     rows[target] = line
   }
-  checkDimensions(rows.length, widthOf(rows), rows.reduce((sum, line) => sum + line.length, 0))
+  checkDimensions(
+    rows.length,
+    widthOf(rows),
+    rows.reduce((sum, line) => sum + line.length, 0),
+  )
   return { ...sheet, rows }
 }

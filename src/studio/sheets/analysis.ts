@@ -28,22 +28,43 @@ export function defaultMetric(book: Workbook, evaluate: Calculate, current: numb
   const sample = rows.slice(0, 30)
   const numeric = (col: number) => sample.some((_, i) => typeof evaluate(i, col).value === 'number')
   if (current < widthOf(sample) && numeric(current)) return current
-  return Math.max(0, headers(book).findIndex((_, col) => numeric(col)))
+  return Math.max(
+    0,
+    headers(book).findIndex((_, col) => numeric(col)),
+  )
 }
 
 type Group = { label: string; n: number; sum: number; min: number; max: number }
-export function analyze(book: Workbook, evaluate: Calculate, scope: Scope, column: number, second: number, key: number) {
+export function analyze(
+  book: Workbook,
+  evaluate: Calculate,
+  scope: Scope,
+  column: number,
+  second: number,
+  key: number,
+) {
   const rows = book.sheets[book.active].rows
   const numbers: number[] = []
   const pairs: [number, number][] = []
   const labels: string[] = []
   const groups = new Map<string, Group>()
-  let blanks = 0, others = 0, summaries = 0
+  let blanks = 0,
+    others = 0,
+    summaries = 0
   for (let row = Math.max(1, Math.floor(scope.first)) - 1; row < Math.min(scope.last, rows.length); row++) {
-    if (scope.excludeSummaries && summaryRow(rows[row])) { summaries++; continue }
+    if (scope.excludeSummaries && summaryRow(rows[row])) {
+      summaries++
+      continue
+    }
     const value = evaluate(row, column).value
-    if (value === null || value === '') { blanks++; continue }
-    if (typeof value !== 'number') { others++; continue }
+    if (value === null || value === '') {
+      blanks++
+      continue
+    }
+    if (typeof value !== 'number') {
+      others++
+      continue
+    }
     numbers.push(value)
     labels.push(display(evaluate(row, 0).value) || String(row + 1))
     if (second !== -1) {
@@ -61,8 +82,15 @@ export function analyze(book: Workbook, evaluate: Calculate, scope: Scope, colum
     }
   }
   return {
-    stats: describe(numbers), correlation: association(pairs), pairs, numbers, labels, blanks, others,
-    summaries, groups: [...groups.values()]
+    stats: describe(numbers),
+    correlation: association(pairs),
+    pairs,
+    numbers,
+    labels,
+    blanks,
+    others,
+    summaries,
+    groups: [...groups.values()],
   }
 }
 
@@ -70,8 +98,12 @@ export function groupedRows(label: string, groups: Group[]): string[][] {
   return [
     [label, '样本数', '合计', '平均值', '最小值', '最大值'],
     ...groups.map((group) => [
-      group.label.startsWith('=') ? "'" + group.label : group.label, String(group.n), String(group.sum),
-      String(Number((group.sum / group.n).toPrecision(13))), String(group.min), String(group.max)
-    ])
+      group.label.startsWith('=') ? "'" + group.label : group.label,
+      String(group.n),
+      String(group.sum),
+      String(Number((group.sum / group.n).toPrecision(13))),
+      String(group.min),
+      String(group.max),
+    ]),
   ]
 }

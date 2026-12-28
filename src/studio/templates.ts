@@ -12,8 +12,13 @@ export interface StudioTemplate {
 
 export const templates: StudioTemplate[] = [
   {
-    id: 'thesis', title: '学位论文初稿', kind: 'document', hint: '摘要、正文与参考文献',
-    create: () => blankPaper(`# 论文题目
+    id: 'thesis',
+    title: '学位论文初稿',
+    kind: 'document',
+    hint: '摘要、正文与参考文献',
+    create: () =>
+      blankPaper(
+        `# 论文题目
 
 ## 摘要
 
@@ -42,11 +47,18 @@ export const templates: StudioTemplate[] = [
 ## 5 讨论与结论
 
 ## 致谢
-`, 'paper')
+`,
+        'paper',
+      ),
   },
   {
-    id: 'meeting', title: '会议纪要', kind: 'document', hint: '议题、决议与责任分工',
-    create: () => blankPaper(`# 会议纪要
+    id: 'meeting',
+    title: '会议纪要',
+    kind: 'document',
+    hint: '议题、决议与责任分工',
+    create: () =>
+      blankPaper(
+        `# 会议纪要
 
 **日期**　　**参会人**　　**记录人**
 
@@ -64,23 +76,41 @@ export const templates: StudioTemplate[] = [
 | | | | 待开始 |
 
 ## 待确认问题
-`, 'memo')
+`,
+        'memo',
+      ),
   },
   {
-    id: 'budget', title: '项目预算跟踪', kind: 'sheet', hint: '自动计算余额与执行率',
-    create: () => workbookFromText('科目\t预算\t已用\t可用余额\t执行率 (%)\n资料费\t5000\t1250\t=B2-C2\t=IFERROR(ROUND(C2/B2*100,1),0)\n差旅费\t12000\t3600\t=B3-C3\t=IFERROR(ROUND(C3/B3*100,1),0)\n材料费\t3000\t2180\t=B4-C4\t=IFERROR(ROUND(C4/B4*100,1),0)\n总计\t=SUM(B2:B4)\t=SUM(C2:C4)\t=SUM(D2:D4)\t=IFERROR(ROUND(C5/B5*100,1),0)')
+    id: 'budget',
+    title: '项目预算跟踪',
+    kind: 'sheet',
+    hint: '自动计算余额与执行率',
+    create: () =>
+      workbookFromText(
+        '科目\t预算\t已用\t可用余额\t执行率 (%)\n资料费\t5000\t1250\t=B2-C2\t=IFERROR(ROUND(C2/B2*100,1),0)\n差旅费\t12000\t3600\t=B3-C3\t=IFERROR(ROUND(C3/B3*100,1),0)\n材料费\t3000\t2180\t=B4-C4\t=IFERROR(ROUND(C4/B4*100,1),0)\n总计\t=SUM(B2:B4)\t=SUM(C2:C4)\t=SUM(D2:D4)\t=IFERROR(ROUND(C5/B5*100,1),0)',
+      ),
   },
   {
-    id: 'notice', title: '名单批量通知', kind: 'sheet', hint: '逐行生成个性化通知',
+    id: 'notice',
+    title: '名单批量通知',
+    kind: 'sheet',
+    hint: '逐行生成个性化通知',
     create: () => {
-      const book = workbookFromText('姓名\t组别\t时间\t地点\n同学甲\t第一组\t周一 09:00\t研讨室 A\n同学乙\t第二组\t周二 14:00\t研讨室 B')
-      book.sheets[0].message = '{{姓名}}，你好！\n{{组别}}的汇报将于{{时间}}在{{地点}}举行。请提前 10 分钟到场。'
+      const book = workbookFromText(
+        '姓名\t组别\t时间\t地点\n同学甲\t第一组\t周一 09:00\t研讨室 A\n同学乙\t第二组\t周二 14:00\t研讨室 B',
+      )
+      book.sheets[0].message =
+        '{{姓名}}，你好！\n{{组别}}的汇报将于{{时间}}在{{地点}}举行。请提前 10 分钟到场。'
       return book
-    }
+    },
   },
   {
-    id: 'defense', title: '论文答辩', kind: 'slides', hint: '研究动机、方法和贡献',
-    create: () => deckFromText(`# 论文题目
+    id: 'defense',
+    title: '论文答辩',
+    kind: 'slides',
+    hint: '研究动机、方法和贡献',
+    create: () =>
+      deckFromText(`# 论文题目
 学位论文答辩
 答辩人 · 指导教师
 
@@ -106,10 +136,13 @@ export const templates: StudioTemplate[] = [
 后续工作
 
 ## 感谢聆听
-敬请批评指正`)
+敬请批评指正`),
   },
   {
-    id: 'review', title: '文献综述矩阵', kind: 'research', hint: '检索、筛选、精读与比较',
-    create: () => ({ kind: 'research', sources: [], style: 'gb' })
-  }
+    id: 'review',
+    title: '文献综述矩阵',
+    kind: 'research',
+    hint: '检索、筛选、精读与比较',
+    create: () => ({ kind: 'research', sources: [], style: 'gb' }),
+  },
 ]

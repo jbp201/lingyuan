@@ -1,23 +1,106 @@
-.lyx-research { flex: 1; min-height: 0; background: var(--x-base); overflow: auto }
-.lyx-cite-main { margin: 0 auto; width: min(100%,990px); padding: 20px var(--x-pad) 110px }
-.lyx-cite-actions { display:flex; align-items:center; gap:6px; border-bottom: 1px solid var(--x-line); padding: 13px 0; overflow-x:auto; white-space:nowrap; scrollbar-width:thin }
-.lyx-cite-actions > span { margin-right:auto }
-.lyx-cite-list article { display:flex; align-items:flex-start; gap:15px; padding: 20px 10px 14px; border-bottom: 1px solid var(--x-line); overflow-wrap:anywhere }
-.lyx-cite-list article[data-selected='true'] { background:var(--x-tint) }
-.lyx-cite-list article input { margin-top:5px }
-.lyx-cite-list .lyx-cite-title { font-size:16px; font-weight:625; text-align:left; line-height:1.5; color:var(--x-ink); overflow-wrap:anywhere }
-.lyx-cite-title:hover { text-decoration:underline; text-underline-offset:3px }
-.lyx-cite-list p { font-size:13px; color:var(--x-muted); margin:5px 0 }
-.lyx-cite-list .lyx-wrap { gap:1px; margin-left:-7px; margin-top:4px }
-.lyx-cite-list .lyx-btn { font-size:12px; padding:5px 8px; color:var(--x-muted); min-height:30px }
-.lyx-cite-status { color:var(--x-accent); font-weight:550; font-size:12px }
-.lyx-cite-status b { color:var(--x-error); margin-left:9px }
-.lyx-query-result { padding: 13px 0; border-top: 1px solid var(--x-line) }
-.lyx-query-result label { display:flex; align-items:baseline; gap:12px; overflow-wrap:anywhere; cursor:pointer; line-height:1.7 }
-.lyx-query-result .lyx-details { line-height:1.8 }
+.lyx-research {
+  flex: 1;
+  min-height: 0;
+  background: var(--x-base);
+  overflow: auto;
+}
+.lyx-cite-main {
+  margin: 0 auto;
+  width: min(100%, 990px);
+  padding: 20px var(--x-pad) 110px;
+}
+.lyx-cite-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--x-line);
+  padding: 13px 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+.lyx-cite-actions > span {
+  margin-right: auto;
+}
+.lyx-cite-list article {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 20px 10px 14px;
+  border-bottom: 1px solid var(--x-line);
+  overflow-wrap: anywhere;
+}
+.lyx-cite-list article[data-selected='true'] {
+  background: var(--x-tint);
+}
+.lyx-cite-list article input {
+  margin-top: 5px;
+}
+.lyx-cite-list .lyx-cite-title {
+  font-size: 16px;
+  font-weight: 625;
+  text-align: left;
+  line-height: 1.5;
+  color: var(--x-ink);
+  overflow-wrap: anywhere;
+}
+.lyx-cite-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lyx-cite-list p {
+  font-size: 13px;
+  color: var(--x-muted);
+  margin: 5px 0;
+}
+.lyx-cite-list .lyx-wrap {
+  gap: 1px;
+  margin-left: -7px;
+  margin-top: 4px;
+}
+.lyx-cite-list .lyx-btn {
+  font-size: 12px;
+  padding: 5px 8px;
+  color: var(--x-muted);
+  min-height: 30px;
+}
+.lyx-cite-status {
+  color: var(--x-accent);
+  font-weight: 550;
+  font-size: 12px;
+}
+.lyx-cite-status b {
+  color: var(--x-error);
+  margin-left: 9px;
+}
+.lyx-query-result {
+  padding: 13px 0;
+  border-top: 1px solid var(--x-line);
+}
+.lyx-query-result label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  line-height: 1.7;
+}
+.lyx-query-result .lyx-details {
+  line-height: 1.8;
+}
 @container lyx (max-width: 640px) {
-  .lyx-cite-main { padding: 12px 12px 70px }
-  .lyx-cite-list article { padding-inline: 3px;gap: 10px }
-  .lyx-cite-actions { gap:4px; scrollbar-width:none }
-  .lyx-cite-actions .lyx-btn { padding-inline:7px }
+  .lyx-cite-main {
+    padding: 12px 12px 70px;
+  }
+  .lyx-cite-list article {
+    padding-inline: 3px;
+    gap: 10px;
+  }
+  .lyx-cite-actions {
+    gap: 4px;
+    scrollbar-width: none;
+  }
+  .lyx-cite-actions .lyx-btn {
+    padding-inline: 7px;
+  }
 }

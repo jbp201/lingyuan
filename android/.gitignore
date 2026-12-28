@@ -11,6 +11,9 @@ local.properties
 **/*.jks
 **/*.keystore
 **/*.p12
+**/*.pfx
+**/*.dpapi
+**/signing/
 **/*.aab
 **/*.apk
 captures/

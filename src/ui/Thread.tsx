@@ -1,138 +1,580 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {ArrowDown,ArrowRight,Bookmark,Check,CheckCircle2,ChevronDown,Copy,CornerUpLeft,FileText,FolderOpen,
-  GitBranch,History,LoaderCircle,MoreHorizontal,PenLine,Pin,Play,Presentation,RotateCcw,ShieldCheck,Square,Table2,Trash2,X} from 'lucide-react'
-import {data,go,id,openStudio,patchThread,scope,show,toast,update,useData,useUI,warn,when} from '../core/app'
-import {busy,decide,dequeue,forkThread,isWaiting,modeLabels,removeThread,renameThread,stopEntry,submit} from '../core/runner'
-import {skillById} from '../core/skills'
-import type {ChatEntry,Thread as ChatThread} from '../core/types'
-import type {StudioKind} from '../studio/contract'
-import {Composer} from './Composer'
-import {Markdown,copyText} from './Markdown'
-import {Confirm,Field,IconButton,Mark,Modal,Row,Spinner} from './primitives'
-import {kindLabels} from '../core/tools'
-import {platform} from '../platform'
+import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowRight,
+  Bookmark,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  FileText,
+  FolderOpen,
+  GitBranch,
+  History,
+  PenLine,
+  Pin,
+  Presentation,
+  RotateCcw,
+  ShieldCheck,
+  Table2,
+  Trash2,
+  X,
+} from 'lucide-react'
+import {
+  go,
+  id,
+  openStudio,
+  patchThread,
+  scope,
+  show,
+  toast,
+  update,
+  useData,
+  useUI,
+  warn,
+} from '../core/app'
+import {
+  busy,
+  decide,
+  dequeue,
+  forkThread,
+  isWaiting,
+  removeThread,
+  renameThread,
+  submit,
+} from '../core/runner'
+import { skillById } from '../core/skills'
+import type { ChatEntry, Thread as ChatThread } from '../core/types'
+import type { StudioKind } from '../studio/contract'
+import { Composer } from './Composer'
+import { copyText } from '../core/clipboard'
+import { lazy, Suspense } from 'react'
+const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })))
+import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
+import { kindLabels } from '../core/tools'
+import { DispatchHistory } from './DispatchHistory'
+import { platform } from '../platform'
 
-export function MessageActions({entry,thread}:{entry:ChatEntry;thread:ChatThread}){
-  const [open,setOpen]=useState(false)
-  const [saving,setSaving]=useState(false)
-  const create=async(kind:StudioKind)=>{
+export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
+  const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const create = async (kind: StudioKind) => {
     setSaving(true)
-    try{
-      const {createStudioItem}=await import('../studio/library')
-      const item=await createStudioItem({id:id(),title:thread.title,kind,text:entry.text},scope())
-      patchThread(thread.id,t=>({entries:t.entries.map(m=>m.id===entry.id?{...m,artifacts:[...m.artifacts||[],{id:item.id,title:item.title,kind:item.kind}]}:m)}))
-      setOpen(false);openStudio({kind,itemId:item.id})
-    }catch(e){warn(e)}finally{setSaving(false)}
+    try {
+      const { createStudioItem } = await import('../studio/library')
+      const item = await createStudioItem(
+        { id: id(), title: thread.title, kind, text: entry.text },
+        scope(),
+      )
+      patchThread(thread.id, (t) => ({
+        entries: t.entries.map((m) =>
+          m.id === entry.id
+            ? {
+                ...m,
+                artifacts: [...(m.artifacts || []), { id: item.id, title: item.title, kind: item.kind }],
+              }
+            : m,
+        ),
+      }))
+      setOpen(false)
+      openStudio({ kind, itemId: item.id })
+    } catch (e) {
+      warn(e)
+    } finally {
+      setSaving(false)
+    }
   }
-  const note=()=>{
-    const item={id:id(),title:thread.title,content:entry.text,project:thread.project,tags:['对话摘录'],created:Date.now(),updated:Date.now()}
-    update(s=>({notes:[item,...s.notes]}));toast('已保存至资料库')
+  const note = () => {
+    const item = {
+      id: id(),
+      title: thread.title,
+      content: entry.text,
+      project: thread.project,
+      tags: ['对话摘录'],
+      created: Date.now(),
+      updated: Date.now(),
+    }
+    update((s) => ({ notes: [item, ...s.notes] }))
+    toast('已保存至资料库')
   }
-  const retry=()=>{
-    const source=thread.entries.slice(0,thread.entries.findIndex(e=>e.id===entry.id)).reverse().find(e=>e.role==='user')
-    if(source)void submit({thread:thread.id,text:source.text,files:source.attachments,mode:source.mode||'chat',skill:source.skill}).catch(warn)
+  const retry = () => {
+    const source = thread.entries
+      .slice(
+        0,
+        thread.entries.findIndex((e) => e.id === entry.id),
+      )
+      .reverse()
+      .find((e) => e.role === 'user')
+    if (source)
+      void submit({
+        thread: thread.id,
+        text: source.text,
+        files: source.attachments,
+        mode: source.mode || 'chat',
+        skill: source.skill,
+      }).catch(warn)
   }
-  return <div className="msg-actions">
-    {entry.text&&<><IconButton icon={Copy} size={15} label="复制回复" onClick={()=>void copyText(entry.text).then(()=>toast('已复制')).catch(warn)}/>
-    <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note}/>
-    <IconButton icon={GitBranch} size={15} label="在本机新建分支" onClick={()=>forkThread(thread,entry.id)}/></>}
-    {!thread.origin&&!busy(thread)&&<IconButton icon={RotateCcw} size={15} label="重新生成" onClick={retry}/>}
-    {entry.text&&<button className="text-btn" onClick={()=>setOpen(true)}><FileText size={14}/>转为作品</button>}
-    {entry.usage&&<details className="run-meta"><summary>{entry.usage.total.toLocaleString()} tokens</summary><div>
-      输入 {entry.usage.input}　输出 {entry.usage.output}　缓存 {entry.usage.cached}　思考 {entry.usage.reasoning}
-      {entry.rounds?.map(r=><div key={r.round}>第 {r.round} 轮 · {(r.elapsedMs/1000).toFixed(1)} 秒 {r.requestId&&<button onClick={()=>void copyText(r.requestId!).then(()=>toast('已复制请求 ID')).catch(warn)} title={r.requestId}>复制回执</button>}</div>)}
-    </div></details>}
-    {open&&<Modal title="转为可编辑作品" small close={()=>setOpen(false)} hint="原回复会保留在对话中。">
-      {saving?<Spinner/>:<div className="group-list">
-        <Row icon={FileText} title="Word 文稿" note="保留标题、表格和分段" onClick={()=>void create('document')}/>
-        <Row icon={Table2} title="Excel 工作簿" note="适合 Markdown 表格或制表符数据" onClick={()=>void create('sheet')}/>
-        <Row icon={Presentation} title="演示文稿" note="按章节或标题分页" onClick={()=>void create('slides')}/>
-      </div>}
-    </Modal>}
-  </div>
-}
-export function ApprovalBox({entry,thread}:{entry:ChatEntry;thread:ChatThread}){
-  const [note,setNote]=useState('')
-  const a=entry.approval
-  if(!a)return null
-  return <section className="approval">
-    <div className="row"><ShieldCheck size={17}/><strong>{a.risk==='command'?'确认运行命令':a.risk==='external'?'确认访问外部服务':'确认修改'}</strong></div>
-    <p>{a.summary}</p>{a.detail&&<pre>{a.detail}</pre>}
-    {thread.origin&&<p>此操作将在 {thread.origin.name} 上执行。</p>}
-    <input className="input" placeholder="附加反馈（可选）" maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/>
-    <div className="row end"><button className="btn" onClick={()=>decide(thread,entry.id,a.id,false,note)}>拒绝</button>
-      <button className="btn primary" onClick={()=>decide(thread,entry.id,a.id,true,note)}>允许本次操作</button></div>
-  </section>
-}
-function Message({entry:m,thread:t}:{entry:ChatEntry;thread:ChatThread}){
-  if(m.role==='user')return <div className="user-msg">
-    {m.attachments?.length?<div className="msg-attachments">{m.attachments.map(a=>a.image?<img key={a.id} src={a.image} alt={a.name}/>:<span className="chip" key={a.id}><FileText size={14}/>{a.name}</span>)}</div>:null}
-    <div className="bubble">{m.text}</div>
-    <div className="msg-aux">
-      {m.state==='queued'?<><span>已排队</span><button className="text-btn" onClick={()=>{dequeue(t.id,m.id);show({draft:m.text,attachments:m.attachments||[]})}}>取回</button></>:<>
-      {m.origin&&<span>{m.origin}</span>}
-      <IconButton icon={Copy} size={14} label="复制消息" onClick={()=>void copyText(m.text).then(()=>toast('已复制')).catch(warn)}/>
-      <IconButton icon={PenLine} size={14} label="重新编辑" onClick={()=>show({draft:m.text,attachments:m.attachments||[]})}/></>}
+  return (
+    <div className="msg-actions">
+      {entry.text && (
+        <>
+          <IconButton
+            icon={Copy}
+            size={15}
+            label="复制回复"
+            onClick={() =>
+              void copyText(entry.text)
+                .then(() => toast('已复制'))
+                .catch(warn)
+            }
+          />
+          <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note} />
+          <IconButton
+            icon={GitBranch}
+            size={15}
+            label="在本机新建分支"
+            onClick={() => forkThread(thread, entry.id)}
+          />
+        </>
+      )}
+      {!thread.origin && !busy(thread) && (
+        <IconButton icon={RotateCcw} size={15} label="重新生成" onClick={retry} />
+      )}
+      {entry.text && (
+        <button className="text-btn" onClick={() => setOpen(true)}>
+          <FileText size={14} />
+          转为作品
+        </button>
+      )}
+      {entry.usage && (
+        <details className="run-meta">
+          <summary>{entry.usage.total.toLocaleString()} tokens</summary>
+          <div>
+            输入 {entry.usage.input}　输出 {entry.usage.output}　缓存 {entry.usage.cached}　思考{' '}
+            {entry.usage.reasoning}
+            {entry.rounds?.map((r) => (
+              <div key={r.round}>
+                第 {r.round} 轮 · {(r.elapsedMs / 1000).toFixed(1)} 秒{' '}
+                {r.requestId && (
+                  <button
+                    onClick={() =>
+                      void copyText(r.requestId!)
+                        .then(() => toast('已复制请求 ID'))
+                        .catch(warn)
+                    }
+                    title={r.requestId}
+                  >
+                    复制回执
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      {open && (
+        <Modal title="转为可编辑作品" small close={() => setOpen(false)} hint="原回复会保留在对话中。">
+          {saving ? (
+            <Spinner />
+          ) : (
+            <div className="group-list">
+              <Row
+                icon={FileText}
+                title="Word 文稿"
+                note="保留标题、表格和分段"
+                onClick={() => void create('document')}
+              />
+              <Row
+                icon={Table2}
+                title="Excel 工作簿"
+                note="适合 Markdown 表格或制表符数据"
+                onClick={() => void create('sheet')}
+              />
+              <Row
+                icon={Presentation}
+                title="演示文稿"
+                note="按章节或标题分页"
+                onClick={() => void create('slides')}
+              />
+            </div>
+          )}
+        </Modal>
+      )}
     </div>
-  </div>
-  return <section className="agent-msg"><div className="msg-name"><Mark size={25}/><b>{skillById(m.skill)?.name||'灵元'}</b><span>{m.model}</span>{m.duration!=null&&<small>{(m.duration/1000).toFixed(1)} 秒</small>}</div>
-    {m.thinking&&<details className="fold"><summary><ChevronDown size={14}/>模型思考过程</summary><div>{m.thinking}</div></details>}
-    {m.steps?.map(step=><details className="tool-call" key={step.id}><summary>
-      {step.status==='success'?<CheckCircle2 size={15} className="success"/>:step.status==='running'||step.status==='pending'?<Spinner/>:<X size={15}/>}<span>{step.summary}</span><ChevronDown size={14}/></summary>
-      {step.note&&<p>{step.note}</p>}<pre>{step.result||JSON.stringify(step.args,null,2)}</pre></details>)}
-    {m.text&&<Markdown text={m.text}/>}
-    {m.state==='running'&&!m.text&&<div className="stream-pulse"><i/><i/><i/><span>{m.thinking?'正在思考':'正在处理'}</span></div>}
-    {m.approval&&<ApprovalBox entry={m} thread={t}/>}
-    {m.error&&<div role="status" className={m.state==='stopped'?'footnote':'alert-panel'}>{m.error}</div>}
-    {m.info&&<p className="footnote">{m.info}</p>}
-    {m.artifacts?.map(item=><button className="artifact-link" key={item.id} onClick={()=>openStudio({kind:item.kind,itemId:item.id})}><FileText size={22}/><span className="row-data"><strong>{item.title}</strong><small>{kindLabels[item.kind]} · 打开编辑</small></span><ArrowRight size={16}/></button>)}
-    {!isWaiting(m)&&<MessageActions entry={m} thread={t}/>}
-  </section>
+  )
 }
-export function ThreadMenu({t,close}:{t:ChatThread;close:()=>void}){
-  const [title,setTitle]=useState(t.title)
-  const [ask,setAsk]=useState(false)
-  const save=()=>{renameThread(t.id,title);close()}
-  return <Modal title="对话选项" small close={close}>
-    <div className="inline-options"><input className="input" value={title} onChange={e=>setTitle(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')save()}} maxLength={160}/><button className="btn" onClick={save}>重命名</button></div>
-    <div className="group-list">
-      <Row icon={Pin} title={t.pinned?'取消置顶':'置顶对话'} onClick={()=>{patchThread(t.id,()=>({pinned:!t.pinned}));close()}}/>
-      <Row icon={GitBranch} title="复制到本机继续" onClick={()=>{close();forkThread(t)}}/>
-      <Row icon={History} title={t.archived?'移回最近对话':'归档'} onClick={()=>{patchThread(t.id,()=>({archived:!t.archived}));close()}}/>
-      {!t.origin&&<Row icon={ShieldCheck} title={t.private?'允许后续消息同步':'设为仅本机'} note="不影响其他设备已有副本" onClick={()=>{patchThread(t.id,()=>({private:!t.private}));close()}}/>}
-      <Row icon={FileText} title="导出 Markdown" onClick={()=>void platform.saveFile(t.title+'.md','text/markdown',new TextEncoder().encode('# '+t.title+'\n\n'+t.entries.map(e=>'## '+(e.role==='user'?'我':'灵元')+'\n\n'+e.text).join('\n\n'))).then(close).catch(warn)}/>
-      <Row icon={Trash2} title="删除本机对话" onClick={()=>setAsk(true)}/>
-    </div>
-    {ask&&<Confirm title="删除这条本机记录？" danger action="删除" close={()=>setAsk(false)} confirm={()=>{removeThread(t.id);close()}}>此操作无法撤销。已导出的本地文件不受影响。</Confirm>}
-  </Modal>
+export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
+  const [note, setNote] = useState('')
+  const a = entry.approval
+  if (!a) return null
+  return (
+    <section className="approval">
+      <div className="row">
+        <ShieldCheck size={17} />
+        <strong>
+          {a.risk === 'command' ? '确认运行命令' : a.risk === 'external' ? '确认访问外部服务' : '确认修改'}
+        </strong>
+      </div>
+      <p>{a.summary}</p>
+      {a.detail && <pre>{a.detail}</pre>}
+      {thread.origin && <p>此操作将在 {thread.origin.name} 上执行。</p>}
+      <input
+        className="input"
+        placeholder="附加反馈（可选）"
+        maxLength={500}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <div className="row end">
+        <button className="btn" onClick={() => decide(thread, entry.id, a.id, false, note)}>
+          拒绝
+        </button>
+        <button className="btn primary" onClick={() => decide(thread, entry.id, a.id, true, note)}>
+          允许本次操作
+        </button>
+      </div>
+    </section>
+  )
 }
-export default function ThreadView(){
-  const tid=useUI(s=>s.thread)
-  const thread=useData(s=>s.threads.find(t=>t.id===tid))
-  const scroller=useRef<HTMLDivElement>(null)
-  const following=useRef(true)
-  const [below,setBelow]=useState(false)
-  const [limit,setLimit]=useState(32)
-  const [menu,setMenu]=useState(false)
-  const [jump,setJump]=useState<number>()
-  const goBottom=()=>{const p=scroller.current;if(p){p.scrollTop=p.scrollHeight;following.current=true;setBelow(false)}}
-  useLayoutEffect(()=>{following.current=true;goBottom()},[tid])
-  useLayoutEffect(()=>{if(following.current)goBottom()},[thread?.updated])
-  if(!thread)return <div className="blank">对话已移除<button className="btn" onClick={()=>go('home')}>返回工作台</button></div>
-  return <div className="thread-view">
-    {thread.origin&&<div className="remote-strip">来自 {thread.origin.name} · 回复会发回原设备<button className="text-btn" onClick={()=>forkThread(thread)}>在本机继续</button></div>}
-    <div className="message-scroll" ref={scroller} onScroll={e=>{
-      const p=e.currentTarget;following.current=p.scrollHeight-p.scrollTop-p.clientHeight<110;setBelow(!following.current)
-    }}>
-      <div className="message-inner">
-        {thread.entries.length>limit&&<button className="btn" onClick={()=>{const p=scroller.current!;const old=p.scrollHeight;following.current=false;setLimit(limit+40);requestAnimationFrame(()=>p.scrollTop+=p.scrollHeight-old)}}>查看更早消息</button>}
-        {thread.entries.slice(-limit).map(m=><Message entry={m} key={m.id} thread={thread}/>)}
+function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread }) {
+  if (m.role === 'user')
+    return (
+      <div className="user-msg">
+        {m.attachments?.length ? (
+          <div className="msg-attachments">
+            {m.attachments.map((a) =>
+              a.image ? (
+                <img key={a.id} src={a.image} alt={a.name} />
+              ) : (
+                <span className="chip" key={a.id}>
+                  <FileText size={14} />
+                  {a.name}
+                </span>
+              ),
+            )}
+          </div>
+        ) : null}
+        <div className="bubble">{m.text}</div>
+        <div className="msg-aux">
+          {m.state === 'queued' ? (
+            <>
+              <span>已排队</span>
+              <button
+                className="text-btn"
+                onClick={() => {
+                  dequeue(t.id, m.id)
+                  show({ draft: m.text, attachments: m.attachments || [] })
+                }}
+              >
+                取回
+              </button>
+            </>
+          ) : (
+            <>
+              {m.origin && <span>{m.origin}</span>}
+              <IconButton
+                icon={Copy}
+                size={14}
+                label="复制消息"
+                onClick={() =>
+                  void copyText(m.text)
+                    .then(() => toast('已复制'))
+                    .catch(warn)
+                }
+              />
+              <IconButton
+                icon={PenLine}
+                size={14}
+                label="重新编辑"
+                onClick={() => show({ draft: m.text, attachments: m.attachments || [] })}
+              />
+            </>
+          )}
+        </div>
+      </div>
+    )
+  return (
+    <section className="agent-msg">
+      <div className="msg-name">
+        <Mark size={25} />
+        <b>{skillById(m.skill)?.name || '灵元'}</b>
+        <span>{m.model}</span>
+        {m.duration != null && <small>{(m.duration / 1000).toFixed(1)} 秒</small>}
+      </div>
+      {m.thinking && (
+        <details className="fold">
+          <summary>
+            <ChevronDown size={14} />
+            模型思考过程
+          </summary>
+          <div>{m.thinking}</div>
+        </details>
+      )}
+      {m.steps?.map((step) => (
+        <details className="tool-call" key={step.id}>
+          <summary>
+            {step.status === 'success' ? (
+              <CheckCircle2 size={15} className="success" />
+            ) : step.status === 'running' || step.status === 'pending' ? (
+              <Spinner />
+            ) : (
+              <X size={15} />
+            )}
+            <span>{step.summary}</span>
+            <ChevronDown size={14} />
+          </summary>
+          {step.note && <p>{step.note}</p>}
+          <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
+        </details>
+      ))}
+      {m.text && (
+        <Suspense fallback={<div className="markdown">{m.text}</div>}>
+          <Markdown text={m.text} />
+        </Suspense>
+      )}
+      {m.state === 'running' && !m.text && (
+        <div className="stream-pulse">
+          <i />
+          <i />
+          <i />
+          <span>{m.thinking ? '正在思考' : '正在处理'}</span>
+        </div>
+      )}
+      {m.approval && <ApprovalBox entry={m} thread={t} />}
+      {m.error && (
+        <div role="status" className={m.state === 'stopped' ? 'footnote' : 'alert-panel'}>
+          {m.error}
+        </div>
+      )}
+      {m.info && <p className="footnote">{m.info}</p>}
+      {m.steps
+        ?.filter((s) => s.status === 'success' && s.reference?.startsWith('creative:'))
+        .map((s) => (
+          <button
+            className="artifact-link"
+            key={s.id}
+            onClick={() =>
+              go('creative', {
+                creativeRequest: { id: id(), projectId: s.reference!.slice('creative:'.length) },
+              })
+            }
+          >
+            <FolderOpen size={21} />
+            <span className="row-data">
+              <strong>{s.summary}</strong>
+              <small>打开创作工坊</small>
+            </span>
+            <ArrowRight size={16} />
+          </button>
+        ))}
+      {m.steps
+        ?.filter((s) => s.status === 'success' && s.reference?.startsWith('note:'))
+        .map((s) => (
+          <button
+            className="artifact-link"
+            key={s.id}
+            onClick={() => go('library', { noteId: s.reference!.slice(5) })}
+          >
+            <FileText size={21} />
+            <span className="row-data">
+              <strong>{s.summary}</strong>
+              <small>打开资料笔记</small>
+            </span>
+            <ArrowRight size={16} />
+          </button>
+        ))}
+      {m.artifacts?.map((item) => (
+        <button
+          className="artifact-link"
+          key={item.id}
+          onClick={() => openStudio({ kind: item.kind, itemId: item.id })}
+        >
+          <FileText size={22} />
+          <span className="row-data">
+            <strong>{item.title}</strong>
+            <small>{kindLabels[item.kind]} · 打开编辑</small>
+          </span>
+          <ArrowRight size={16} />
+        </button>
+      ))}
+      {!isWaiting(m) && <MessageActions entry={m} thread={t} />}
+    </section>
+  )
+}
+export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
+  const [title, setTitle] = useState(t.title)
+  const [ask, setAsk] = useState(false)
+  const save = () => {
+    renameThread(t.id, title)
+    close()
+  }
+  return (
+    <Modal title="对话选项" small close={close}>
+      <div className="inline-options">
+        <input
+          className="input"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') save()
+          }}
+          maxLength={160}
+        />
+        <button className="btn" onClick={save}>
+          重命名
+        </button>
+      </div>
+      <div className="group-list">
+        <Row
+          icon={Pin}
+          title={t.pinned ? '取消置顶' : '置顶对话'}
+          onClick={() => {
+            patchThread(t.id, () => ({ pinned: !t.pinned }))
+            close()
+          }}
+        />
+        <Row
+          icon={GitBranch}
+          title="复制到本机继续"
+          onClick={() => {
+            close()
+            forkThread(t)
+          }}
+        />
+        <Row
+          icon={History}
+          title={t.archived ? '移回最近对话' : '归档'}
+          onClick={() => {
+            patchThread(t.id, () => ({ archived: !t.archived }))
+            close()
+          }}
+        />
+        {!t.origin && (
+          <Row
+            icon={ShieldCheck}
+            title={t.private ? '允许后续消息同步' : '设为仅本机'}
+            note="不影响其他设备已有副本"
+            onClick={() => {
+              patchThread(t.id, () => ({ private: !t.private }))
+              close()
+            }}
+          />
+        )}
+        <Row
+          icon={FileText}
+          title="导出 Markdown"
+          onClick={() =>
+            void platform
+              .saveFile(
+                t.title + '.md',
+                'text/markdown',
+                new TextEncoder().encode(
+                  '# ' +
+                    t.title +
+                    '\n\n' +
+                    t.entries
+                      .map((e) => '## ' + (e.role === 'user' ? '我' : '灵元') + '\n\n' + e.text)
+                      .join('\n\n'),
+                ),
+              )
+              .then(close)
+              .catch(warn)
+          }
+        />
+        <Row icon={Trash2} title="删除本机对话" onClick={() => setAsk(true)} />
+      </div>
+      {ask && (
+        <Confirm
+          title="删除这条本机记录？"
+          danger
+          action="删除"
+          close={() => setAsk(false)}
+          confirm={() => {
+            removeThread(t.id)
+            close()
+          }}
+        >
+          此操作无法撤销。已导出的本地文件不受影响。
+        </Confirm>
+      )}
+    </Modal>
+  )
+}
+export default function ThreadView() {
+  const tid = useUI((s) => s.thread)
+  const thread = useData((s) => s.threads.find((t) => t.id === tid))
+  const scroller = useRef<HTMLDivElement>(null)
+  const following = useRef(true)
+  const [below, setBelow] = useState(false)
+  const [limit, setLimit] = useState(32)
+  const goBottom = () => {
+    const p = scroller.current
+    if (p) {
+      p.scrollTop = p.scrollHeight
+      following.current = true
+      setBelow(false)
+    }
+  }
+  useLayoutEffect(() => {
+    following.current = true
+    goBottom()
+  }, [tid])
+  useLayoutEffect(() => {
+    if (following.current) goBottom()
+  }, [thread?.updated])
+  if (!thread)
+    return (
+      <div className="blank">
+        对话已移除
+        <button className="btn" onClick={() => go('home')}>
+          返回工作台
+        </button>
+      </div>
+    )
+  return (
+    <div className="thread-view">
+      {thread.origin && (
+        <div className="remote-strip">
+          来自 {thread.origin.name} · 回复会发回原设备
+          <button className="text-btn" onClick={() => forkThread(thread)}>
+            在本机继续
+          </button>
+        </div>
+      )}
+      <div
+        className="message-scroll"
+        ref={scroller}
+        onScroll={(e) => {
+          const p = e.currentTarget
+          following.current = p.scrollHeight - p.scrollTop - p.clientHeight < 110
+          setBelow(!following.current)
+        }}
+      >
+        <div className="message-inner">
+          {thread.entries.length > limit && (
+            <button
+              className="btn"
+              onClick={() => {
+                const p = scroller.current!
+                const old = p.scrollHeight
+                following.current = false
+                setLimit(limit + 40)
+                requestAnimationFrame(() => (p.scrollTop += p.scrollHeight - old))
+              }}
+            >
+              查看更早消息
+            </button>
+          )}
+          {thread.entries.slice(-limit).map((m) => (
+            <Message entry={m} key={m.id} thread={thread} />
+          ))}
+        </div>
+      </div>
+      <div className="compose-dock">
+        {thread.origin && <DispatchHistory thread={thread.id} compact />}
+        {below && <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />}
+        <Composer thread={thread} />
+        <div className="hint">重要内容请对照原始材料核实</div>
       </div>
     </div>
-    <div className="compose-dock">
-      {below&&<IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom}/>}
-      <Composer thread={thread}/>
-      <div className="hint">重要内容请对照原始材料核实</div>
-    </div>
-  </div>
+  )
 }
