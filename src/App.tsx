@@ -60,6 +60,7 @@ const Workflows = lazy(() => import('./ui/Workflows'))
 const Tools = lazy(() => import('./ui/Tools'))
 const Usage = lazy(() => import('./ui/Usage'))
 const Creative = lazy(() => import('./creative'))
+const PythonStudio = lazy(() => import('./python'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   state = { problem: '' }
@@ -266,7 +267,7 @@ function Top() {
 }
 function MobileNav() {
   const page = useUI((s) => s.page)
-  if (page === 'thread' || page === 'code' || page === 'creative') return null
+  if (['thread','code','creative','python'].includes(page)) return null
   return (
     <nav className="bottom-nav">
       {mobileIds.map((item, i) => {
@@ -332,6 +333,7 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
   const page = useUI((s) => s.page),
     request = useUI((s) => s.studioRequest)
   const creative = useUI((s) => s.creativeRequest)
+  const python = useUI((s) => s.pythonRequest)
   switch (page) {
     case 'home':
       return <Home />
@@ -359,6 +361,10 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       return <Workflows />
     case 'tools':
       return <Tools />
+    case 'python':
+      return <PythonStudio scope={scope()} request={python} saveFile={platform.saveFile}
+        onConsumed={()=>show({pythonRequest:undefined})} ask={prompt=>newChat(prompt,{skillId:'statistics',mode:'chat'})}
+        openTable={file=>openStudio({kind:'sheet',file})}/>
     case 'creative':
       return (
         <Creative

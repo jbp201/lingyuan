@@ -1,0 +1,176 @@
+.lyp-root {
+  --py-code-size: 13px;
+  position:relative; height:100%;width:100%;min-width:0;min-height:0;overflow:hidden;container:python / size;
+  display:flex;flex-direction:column;background:var(--surface);color:var(--text);
+}
+.lyp-root :is(.lyp-head,.lyp-strip,.lyp-result-heading,.lyp-runtime,.lyp-foot,.lyp-status,.lyp-side-head,.lyp-dataset,.lyp-commands,.lyp-page-nav,.lyp-preview-note,.lyp-side-help,.lyp-warning),
+.lyp-modal .lyp-page-nav {display:flex;align-items:center;min-width:0;gap:7px}
+.lyp-workbench,.lyp-sidebar,.lyp-code,.lyp-output {display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
+.lyp-layout {
+  display:grid;grid-template-columns:clamp(176px,18cqw,242px) minmax(0,1fr) clamp(298px,36cqw,590px);grid-template-rows:minmax(0,1fr);
+  min-height:0;min-width:0;flex:1;
+}
+.lyp-head {padding:9px 13px;min-height:53px;border-bottom:1px solid var(--line)}
+.lyp-root .lyp-commands {gap:3px;margin-left:auto}
+.lyp-head .lyp-projects,.lyp-open,.lyp-code-settings,.lyp-tabs button,.lyp-example,.lyp-file-add,.lyp-foot button,.lyp-console-link,.lyp-preview-note span {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:550;min-width:0;
+}
+.lyp-projects {padding:6px 9px;border:1px solid var(--line);border-radius:9px;flex-shrink:0;color:var(--accent)}
+.lyp-title {width:clamp(145px,20cqw,310px);min-width:0;font-weight:610;font-size:13px;background:transparent;border:1px solid transparent;padding:6px 9px;border-radius:8px;text-overflow:ellipsis}
+.lyp-title:hover,.lyp-projects:hover,.lyp-open:hover,.lyp-code-settings:hover {background:var(--panel)}
+.lyp-title:focus {border-color:var(--accent)}
+.lyp-head small,.lyp-side-head>span {font-size:11px;color:var(--muted);white-space:nowrap}
+.lyp-head .icon-btn {min-width:31px}
+.lyp-commands>i {width:1px;height:17px;background:var(--line);margin:0 7px}
+.lyp-head .btn.sm {font-size:12px;gap:6px;}
+.lyp-commands .btn.lyp-ask {color:var(--accent);background:var(--accent-soft);border-color:transparent;margin-right:3px}
+.lyp-commands .btn.lyp-stop {border-color:transparent;background:color-mix(in srgb,var(--danger) 12%,var(--surface));color:var(--danger)}
+.lyp-strip {min-height:44px;flex:none;padding:6px 12px;color:var(--muted);border-bottom:1px solid var(--line)}
+.lyp-strip>strong,.lyp-dataset strong,.lyp-result-heading strong,.lyp-console-link span {flex:1;min-width:0;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;font-weight:590;color:var(--text)}
+.lyp-strip .icon-btn,.lyp-side-head .icon-btn,.lyp-result-heading .icon-btn{min-width:26px;height:27px;border-radius:7px}
+.lyp-code-settings,.lyp-open {padding:5px 6px;border-radius:7px}
+.lyp-sidebar {border-right:1px solid var(--line);background:color-mix(in srgb,var(--panel) 48%,var(--surface))}
+.lyp-sidebar .lyp-strip {justify-content:space-between;padding-inline:8px;color:var(--text)}
+.lyp-sources {flex:1;min-height:0;overflow:auto;padding:0 10px 14px;overscroll-behavior:contain}
+.lyp-side-head {padding:0 4px;height:35px;margin:9px 0 5px;font-size:12px}
+.lyp-side-head .icon-btn {margin-left:auto}
+.lyp-side-head span {font-family:var(--mono)}
+.lyp-sidebar .lyp-dataset {gap:2px;border-radius:9px;padding:0 3px;margin-bottom:3px}
+.lyp-dataset>button:first-child {display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:9px 2px 9px 6px;text-align:left}
+.lyp-dataset>button>div {min-width:0}
+.lyp-dataset small {display:block;color:var(--muted);font-size:11px;white-space:nowrap;margin-top:2px}
+.lyp-dataset .icon-btn {min-width:25px;height:29px}
+.lyp-dataset:hover,.lyp-example:not(:disabled):hover,.lyp-side-help:hover {background:var(--hover)}
+.lyp-dataset[data-primary=true] {background:var(--accent-soft)}
+.lyp-dataset[data-primary=true] :is(strong,button:first-child) {color:var(--accent)}
+@media(hover:hover){.lyp-dataset:not(:hover):not(:focus-within) .icon-btn {visibility:hidden}}
+.lyp-sidebar .lyp-view-table {font-size:11px;padding-left:7px}
+.lyp-file-add {width:100%;height:35px;border:1px dashed color-mix(in srgb,var(--subtle) 58%,var(--line));border-radius:9px;margin:7px 0 11px;font-size:11px;color:var(--muted)}
+.lyp-file-add:hover {background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.lyp-file-add+.lyp-side-head {border-top:1px solid var(--line);height:44px;padding-top:8px}
+.lyp-example {width:100%;padding:9px;justify-content:flex-start;border-radius:8px;gap:9px;font-weight:520}
+.lyp-example svg,.lyp-side-help {color:var(--muted)}
+.lyp-side-help {padding:14px 16px;font-size:12px;border-top:1px solid var(--line)}
+.lyp-editor {min-height:0;min-width:0;flex:1;overflow:hidden}
+.lyp-root .lyp-status,.lyp-root .lyp-foot {flex:none;font-size:11px;color:var(--muted);padding:6px 14px;border-top:1px solid var(--line);gap:13px}
+.lyp-status>*:last-child,.lyp-foot>button {margin-left:auto}
+.lyp-status button {color:var(--accent);font-size:11px}
+.lyp-foot button {font-size:11px;font-weight:500}
+.lyp-foot button i,.lyp-runtime i,.lyp-tabs button i {display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--success)}
+.lyp-root .lyp-foot {background:var(--panel);gap:11px;font-family:var(--mono);padding-block:5px}
+.lyp-root .lyp-foot>strong {font-weight:560;margin-left:-5px}
+.lyp-foot button {font-family:var(--sans)}
+.lyp-output {border-left:1px solid var(--line)}
+.lyp-output .lyp-tabs {flex:none;padding:0 10px;gap:2px;overflow:auto;scrollbar-width:none}
+.lyp-tabs button {height:43px;gap:4px;padding:2px 9px 0;border-bottom:2px solid transparent;flex:none;color:var(--muted)}
+.lyp-tabs button:hover {color:var(--text)}
+.lyp-tabs small {font:10px var(--mono)}
+.lyp-tabs button[data-active=true] {color:var(--accent);border-color:var(--accent)}
+.lyp-tabs button i {background:var(--accent)}
+.lyp-runtime {flex:none;padding:9px 15px;color:var(--success);font-size:11px;background:color-mix(in srgb,var(--success) 6%,var(--surface))}
+.lyp-runtime .spin {width:13px;height:13px}
+.lyp-runtime.failed {color:var(--danger);background:color-mix(in srgb,var(--danger) 6%,var(--surface))}
+.lyp-runtime.cancelled {color:var(--muted);background:var(--panel)}
+.lyp-runtime.working {color:var(--accent);background:var(--accent-soft)}
+.lyp-runtime i {background:currentColor}
+.lyp-runtime small {font:10.5px var(--mono);color:var(--muted)}
+.lyp-runtime small:first-of-type {margin-left:auto}
+.lyp-output-body {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:15px;scrollbar-gutter:stable}
+.lyp-root .lyp-result-heading {padding-bottom:10px;justify-content:space-between}
+.lyp-result-heading .text-btn {font-size:11.5px}
+.lyp-result-heading strong {font-size:13px}
+.lyp-overview {display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel);border-radius:11px;padding:14px 0;margin:3px 0 14px}
+.lyp-overview>div {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px}
+.lyp-overview>div+div {border-left:1px solid var(--line)}
+.lyp-overview strong {font-size:21px;line-height:1.24;font-weight:630;font-variant-numeric:tabular-nums}
+.lyp-overview span,.lyp-preview-note,.lyp-point,.lyp-file small {font-size:11px;color:var(--muted)}
+.lyp-preview-note {justify-content:space-between;padding-top:10px}
+.lyp-preview-note>span:first-child {color:var(--success);font-weight:480;font-size:11px}
+.lyp-preview>p {border-top:1px solid var(--line);padding-top:13px;margin-top:16px;font-size:12px}
+.lyp-grid {max-width:100%;max-height:335px;overflow:auto;border-radius:10px;border:1px solid var(--line);overscroll-behavior:contain}
+.lyp-grid table {border-spacing:0;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.lyp-grid :is(th,td) {max-width:210px;padding:8px 10px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lyp-grid th {font-weight:560;position:sticky;top:0;background:var(--panel);color:var(--muted)}
+.lyp-grid td {border-top:1px solid var(--line)}
+.lyp-grid tbody tr:hover {background:var(--panel)}
+.lyp-figure svg[data-python-figure] {display:block;width:100%;height:auto;border-radius:8px;outline-offset:1px;border:1px solid var(--line);touch-action:pan-y}
+[data-theme=dark] .lyp-figure svg[data-python-figure] rect[fill="#fff"] {fill:var(--panel)}
+[data-theme=dark] .lyp-figure svg[data-python-figure] text {fill:var(--muted)}
+[data-theme=dark] .lyp-figure svg[data-python-figure] text[font-weight] {fill:var(--text)}
+[data-theme=dark] .lyp-figure svg[data-python-figure] line[stroke="#e5e8ef"] {stroke:var(--line)}
+[data-theme=dark] .lyp-figure svg[data-python-figure] circle {stroke:var(--panel)}
+[data-theme=dark] .lyp-figure svg[data-python-figure] g[fill] {filter:brightness(1.36)}
+.lyp-point {padding:7px 1px 0;overflow-wrap:anywhere}
+.lyp-output-body article+article {margin-top:16px;border-top:1px solid var(--line);padding-top:15px}
+.lyp-console-link {width:100%;border-radius:8px;padding:10px 12px;background:var(--panel);color:var(--muted);margin-top:14px;text-align:left;gap:8px}
+.lyp-console-link span {font:11px/1.6 var(--mono)}
+.lyp-console {display:flex;flex-direction:column;align-items:flex-start;max-height:100%;gap:10px}
+.lyp-console pre {width:100%;min-height:0;overflow:auto;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.78 var(--mono)}
+.lyp-file {margin-bottom:12px;border-bottom:1px solid var(--line)}
+.lyp-file>div {flex:1;min-width:0}
+.lyp-empty {font-size:12px;color:var(--muted);line-height:1.85}
+.lyp-empty svg {margin-right:7px}
+.lyp-welcome {display:flex;align-items:flex-start;flex-direction:column;gap:10px;max-width:350px;padding:18px 6px}
+.lyp-welcome p,.lyp-help p {font-size:13px;line-height:1.75;color:var(--muted)}
+.lyp-modal .lyp-grid {max-height:51dvh}
+.lyp-modal .lyp-grid :is(th,td) {max-width:360px}
+.lyp-modal .lyp-page-nav {margin-bottom:14px;font-size:12px}
+.lyp-page-nav .search-box {flex:1}
+.lyp-modal textarea {font:13px/1.7 var(--mono)}
+.lyp-modal .lyp-map-fields {display:flex;gap:10px;flex-wrap:wrap}
+.lyp-map-fields label {flex:1;min-width:118px}
+.lyp-modal .lyp-code-sample {border-radius:10px;margin:0;overflow:auto;max-height:35dvh;background:var(--panel);padding:13px;font:12px/1.72 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.lyp-modal .lyp-scripts {margin-top:14px}
+.lyp-scripts>div,.lyp-scripts>div>button:first-child,.lyp-choice {display:flex;align-items:center;gap:12px;border-radius:10px;min-width:0}
+.lyp-scripts>div {padding:0 8px}
+.lyp-scripts>div>button:first-child {padding:13px 4px;flex:1;text-align:left}
+.lyp-scripts>div[data-current=true] {background:var(--accent-soft);color:var(--accent)}
+.lyp-choice {padding:15px;background:var(--panel);text-align:left}
+.lyp-choice small {display:block;color:var(--muted);line-height:1.8;margin-top:4px}
+.lyp-choice:hover,.lyp-scripts>div:not([data-current=true]):hover {background:var(--hover)}
+.lyp-help {display:flex;flex-direction:column;gap:9px}
+.lyp-help h3 {margin-top:5px;font-size:14px}
+.lyp-modal details summary {cursor:pointer;font-size:13px;font-weight:550;color:var(--accent)}
+.lyp-modal details[open] summary {margin-bottom:8px}
+.lyp-warning {padding:4px 13px;background:color-mix(in srgb,var(--danger) 8%,var(--surface));color:var(--danger);font-size:12px;flex:none}
+.lyp-warning span {flex:1;overflow-wrap:anywhere}
+.lyp-loading {position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--muted);font-size:13px;gap:9px;z-index:8}
+.lyp-shortcuts,.lyp-bottom {display:none}
+@container python (max-width:1040px) {
+  .lyp-root .lyp-commands>i,.lyp-root .lyp-head small,.lyp-root .lyp-ask span {display:none}
+  .lyp-tabs button {padding-inline:6px}
+  .lyp-output-body {padding:12px}
+}
+@container python (max-width:810px) {
+  .lyp-layout {display:flex}
+  .lyp-workbench:not([data-tab=code]) .lyp-code,.lyp-workbench:not([data-tab=data]) .lyp-sidebar,.lyp-workbench:not([data-tab=result]) .lyp-output,
+  .lyp-root .lyp-foot,.lyp-key-tip,.lyp-root .lyp-hide-phone,.lyp-projects span {display:none}
+  .lyp-sidebar,.lyp-output {border:0}
+  .lyp-sidebar {background:var(--surface)}
+  .lyp-example {width:50%;padding:12px 9px;font-size:13px}
+  .lyp-sources {padding-inline:14px}
+  .lyp-file-add {min-height:42px;font-size:13px}
+  .lyp-sidebar .lyp-view-table {margin-top:4px}
+  .lyp-head {padding:6px;min-height:46px}
+  .lyp-root .lyp-head,.lyp-root .lyp-commands {gap:2px}
+  .lyp-head .icon-btn {min-width:29px}
+  .lyp-head .btn.sm {padding-inline:9px}
+  .lyp-head .lyp-projects {padding-inline:7px;gap:4px}
+  .lyp-head .lyp-title {flex:1;width:0;padding-inline:6px;font-size:12px}
+  .lyp-bottom {display:flex;border-top:1px solid var(--line);padding:4px 9px;gap:5px}
+  .lyp-bottom button {flex:1;display:flex;align-items:center;justify-content:center;gap:3px;flex-direction:column;padding:4px 0;min-height:45px;border-radius:9px;color:var(--muted);font-size:11px}
+  .lyp-bottom button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
+  .lyp-shortcuts {display:flex;align-items:center;gap:3px;padding:4px 7px;overflow:auto;scrollbar-width:none;border-top:1px solid var(--line)}
+  .lyp-shortcuts button {flex:1;min-width:29px;height:32px;padding-inline:5px;border-radius:6px;font:13px var(--mono);background:var(--panel);color:var(--text)}
+  .lyp-shortcuts button:first-child {min-width:42px;font:11px var(--sans)}
+  .lyp-root .lyp-status {padding-block:4px}
+  .lyp-code .lyp-strip,.lyp-sidebar .lyp-strip {min-height:39px;padding:4px 9px}
+  .lyp-tabs button {padding-inline:10px}
+  .lyp-dataset>button:first-child {padding:12px}
+  .lyp-editor .cm-content {padding-block:10px 64px}
+}
+@container python (max-height:400px) {
+  .lyp-root .lyp-status,.lyp-root .lyp-foot,.lyp-shortcuts {display:none}
+  .lyp-bottom button {flex-direction:row;min-height:30px;gap:7px}
+  .lyp-editor .cm-content {padding-bottom:30px}
+}

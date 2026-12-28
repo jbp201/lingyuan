@@ -20,6 +20,7 @@ export default function Tools() {
     'library',
     'knowledge',
     'code',
+    'python',
     'workflow',
     'creative',
     'link',

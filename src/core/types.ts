@@ -1,6 +1,7 @@
 import type { AuditEntry, ApprovalRequest, Mode, Round, Route, Thinking, Usage } from '../engine'
 import type { StudioKind, StudioRequest } from '../studio/contract'
 import type { CreativeRequest } from '../creative/scene'
+import type { PythonRequest } from '../python/contracts'
 export type PageId =
   | 'home'
   | 'thread'
@@ -18,6 +19,7 @@ export type PageId =
   | 'usage'
   | 'settings'
   | 'creative'
+  | 'python'
 export type Theme = 'system' | 'dark' | 'light'
 export type Project = {
   id: string
@@ -154,6 +156,7 @@ export type UiState = {
   attachments: Attachment[]
   studioRequest?: StudioRequest
   creativeRequest?: CreativeRequest
+  pythonRequest?: PythonRequest
   noteId?: string
   focusSkill?: string
   currentTool?: string

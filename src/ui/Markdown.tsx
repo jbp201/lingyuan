@@ -7,13 +7,21 @@ import rehypeHighlight from 'rehype-highlight'
 import { Copy, Check, Code2 } from 'lucide-react'
 import 'katex/dist/katex.min.css'
 import { platform } from '../platform'
-import { go, warn } from '../core/app'
+import { go, id, warn } from '../core/app'
 import { getWorkspace } from '../core/workspace'
 
 import { copyText } from '../core/clipboard'
 function Code({ language, text, children }: { language: string; text: string; children: ReactNode }) {
   const [copied, set] = useState(false)
   const open = async () => {
+    if(['python','py','python3'].includes(language.toLowerCase())){
+      go('python',{pythonRequest:{id:id(),code:text,title:'对话里的脚本'}})
+      return
+    }
+    if(language==='json'&&/["']parts["']\s*:/.test(text)){
+      go('creative',{creativeRequest:{id:id(),json:text}})
+      return
+    }
     const extension: Record<string, string> = {
       html: 'index.html',
       css: 'style.css',
@@ -37,7 +45,7 @@ function Code({ language, text, children }: { language: string; text: string; ch
         <span>{language || '文本'}</span>
         <button onClick={() => void open().catch(warn)}>
           <Code2 size={14} />
-          打开
+          {['python','py','python3'].includes(language.toLowerCase())?'带入 Python':'打开'}
         </button>
         <button
           onClick={() =>
