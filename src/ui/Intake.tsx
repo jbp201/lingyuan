@@ -7,6 +7,7 @@ import {
   ChartScatter,
   FileBox,
   FileStack,
+  LockKeyhole,
   MessageCircle,
   Network,
   PackageOpen,
@@ -69,7 +70,10 @@ function Intake({ files, text }: Omit<Payload, 'key'>) {
     /\.(c|h|cpp|cs|java|py|js|mjs|cjs|jsx|ts|tsx|rs|html?|svg|css|json|yaml|yml|xml|kt|swift|md|go|rb|php|vue|sql|toml)$/i,
   )
   const chat =
-    active.length > 0 && active.length <= 10 && !zip && !match(/\.(lywork|ly3d|obj|glb|lyboard)$/i)
+    active.length > 0 &&
+    active.length <= 10 &&
+    !zip &&
+    !active.some((f) => /\.(lywork|ly3d|obj|glb|lyboard|lyvault)$/i.test(f.name))
   const execute = async (fn: () => void | Promise<void>) => {
     wait(true)
     error('')
@@ -165,6 +169,11 @@ function Intake({ files, text }: Omit<Payload, 'key'>) {
       )}
       {first && (
         <div className="group-list">
+          {single &&
+            match(/\.lyvault$/i) &&
+            entry(LockKeyhole, '打开加密备份', '在本机输入口令，预览后再导入', () =>
+              go('vault', { vaultFile: first }),
+            )}
           {single &&
             (match(/\.(ics|ical)$/i) || first.type === 'text/calendar') &&
             entry(CalendarDays, '日程与待办', '预览日历文件，选中需要的事项再导入', async () => {

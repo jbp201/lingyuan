@@ -199,7 +199,7 @@ function mount(win: BrowserWindow) {
         throw new Error('此链接无法打开')
       if (!hidden) await shell.openExternal(url.href)
     },
-    'file.save': async ({ name, bytes }) => {
+    'file.save': async ({ name, bytes, exclusive }) => {
       const file = basename(name)
         .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
         .slice(0, 195)
@@ -210,7 +210,13 @@ function mount(win: BrowserWindow) {
         defaultPath: file,
       })
       if (save.canceled || !save.filePath) return false
-      await writeFile(save.filePath, bytes)
+      try {
+        await writeFile(save.filePath, bytes, { flag: exclusive ? 'wx' : 'w' })
+      } catch (e) {
+        if (exclusive && (e as NodeJS.ErrnoException).code === 'EEXIST')
+          throw new Error('这个文件名已存在，请另选保存位置或使用新文件名。')
+        throw e
+      }
       return true
     },
     'host.command': (command) => link.action(command),

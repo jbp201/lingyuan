@@ -1,0 +1,283 @@
+import type { Attachment, ChatEntry, Data, Flow, Note, Project, Skill, Thread } from '../core/types'
+import { redactShare } from '../sync/wire'
+
+export type Choices = {
+  chats: boolean
+  notes: boolean
+  roles: boolean
+  flows: boolean
+  attachments: boolean
+  preferences: boolean
+  project?: string
+  after?: number
+}
+export const defaultChoices = (): Choices => ({
+  chats: true,
+  notes: true,
+  roles: true,
+  flows: true,
+  attachments: false,
+  preferences: false,
+})
+export type Contents = {
+  format: 'lingyuan.portable'
+  v: 1
+  uid: string
+  created: number
+  threads: Thread[]
+  projects: Project[]
+  notes: Note[]
+  skills: Skill[]
+  favorites: string[]
+  flows: Flow[]
+  preferences: string | undefined
+}
+
+type Bag = Record<string, unknown>
+const uid = () => crypto.randomUUID()
+function invalid(): never {
+  throw new Error('备份格式不完整或字段超出限制。请用原设备重新备份。')
+}
+function read(value: unknown): Bag {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Bag) : invalid()
+}
+function list<T>(value: unknown, limit: number, decode: (item: Bag) => T): T[] {
+  if (!Array.isArray(value) || value.length > limit) return invalid()
+  return value.map((v) => decode(read(v)))
+}
+function plain(value: unknown, max: number, optional = false): string {
+  if (optional && value === undefined) return ''
+  if (typeof value !== 'string' || value.length > max) return invalid()
+  return redactShare(value)
+}
+function tags(value: unknown, max: number, len: number): string[] {
+  if (!Array.isArray(value) || value.length > max) return invalid()
+  return value.map((v) => plain(v, len))
+}
+const stamp = (v: unknown) =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v < 8640000000000000 ? v : invalid()
+const ref = (v: unknown) => (v === undefined ? undefined : plain(v, 165))
+const tag = (v: unknown) => (typeof v === 'string' && /^[a-z0-9][a-z0-9_-]{0,59}$/.test(v) ? v : invalid())
+const header = (r: Bag) => ({
+  id: plain(r.id, 165),
+  title: plain(r.title, 2048),
+  created: stamp(r.created),
+  updated: stamp(r.updated),
+})
+function project(r: Bag): Project {
+  const color =
+    typeof r.color === 'string' &&
+    ['indigo', 'teal', 'rose', 'blue', 'amber', 'violet', 'green'].includes(r.color)
+      ? r.color
+      : 'indigo'
+  return {
+    ...header(r),
+    color,
+    goal: plain(r.goal, 100000),
+    done: r.done === true,
+    due: typeof r.due === 'string' && /^\d\d\d\d-\d\d-\d\d$/.test(r.due) ? r.due : undefined,
+  }
+}
+function note(r: Bag): Note {
+  return {
+    ...header(r),
+    project: ref(r.project),
+    tags: tags(r.tags, 100, 300),
+    content: plain(r.content, 16000000),
+  }
+}
+function role(r: Bag): Skill {
+  return {
+    id: tag(r.id),
+    name: plain(r.name, 240),
+    description: plain(r.description, 4096),
+    group: plain(r.group, 100),
+    system: plain(r.system, 32000),
+    examples: tags(r.examples, 16, 8000),
+    icon: 'star',
+    accent: 'indigo',
+    source: 'local',
+  }
+}
+function flow(r: Bag): Flow {
+  return {
+    id: plain(r.id, 165),
+    title: plain(r.title, 240),
+    description: plain(r.description, 8192, true),
+    steps: list(r.steps, 100, (s) => ({
+      id: uid(),
+      role: tag(s.role),
+      title: plain(s.title, 240),
+      task: plain(s.task, 60000),
+    })),
+  }
+}
+function attachment(r: Bag): Attachment {
+  const body = plain(r.text, 8000000, true)
+  const image = r.image
+  if (
+    image !== undefined &&
+    (typeof image !== 'string' ||
+      image.length > 11200000 ||
+      !/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/]+={0,2}$/i.test(image))
+  )
+    return invalid()
+  if (!body && !image) return invalid()
+  return {
+    id: uid(),
+    name: plain(r.name, 512),
+    kind: image ? 'image' : 'file',
+    size: image ? Math.floor(image.length * 0.75) : new Blob([body]).size,
+    text: body || undefined,
+    image: typeof image === 'string' ? image : undefined,
+  }
+}
+function message(r: Bag, attachments: boolean): ChatEntry {
+  if (r.role !== 'user' && r.role !== 'assistant') return invalid()
+  return {
+    id: uid(),
+    role: r.role,
+    at: stamp(r.at),
+    text: plain(r.text, 8000000),
+    mode: 'chat',
+    state: r.role === 'assistant' ? (r.state === 'done' ? 'done' : 'stopped') : undefined,
+    attachments:
+      attachments && r.role === 'user' && r.attachments !== undefined
+        ? list(r.attachments, 10, attachment)
+        : undefined,
+  }
+}
+function thread(r: Bag, attachments: boolean): Thread {
+  return {
+    ...header(r),
+    entries: list(r.entries, 50000, (m) => message(m, attachments)),
+    project: ref(r.project),
+    pinned: r.pinned === true,
+    archived: r.archived === true,
+    private: true,
+    mode: 'chat',
+  }
+}
+export function readContents(raw: unknown, attachments = true): Contents {
+  const r = read(raw)
+  if (
+    r.format !== 'lingyuan.portable' ||
+    r.v !== 1 ||
+    typeof r.uid !== 'string' ||
+    !/^[a-f0-9-]{36}$/.test(r.uid)
+  )
+    return invalid()
+  return {
+    format: r.format,
+    v: 1,
+    uid: r.uid,
+    created: stamp(r.created),
+    projects: list(r.projects, 15000, project),
+    notes: list(r.notes, 30000, note),
+    threads: list(r.threads, 30000, (t) => thread(t, attachments)),
+    skills: list(r.skills, 10000, role),
+    flows: list(r.flows, 10000, flow),
+    favorites: tags(r.favorites, 10000, 100),
+    preferences: plain(r.preferences, 400000, true) || undefined,
+  }
+}
+export function selected(data: Data, choose: Choices) {
+  const eligible = (t: { project?: string; updated: number }) =>
+    (!choose.project || t.project === choose.project) && (!choose.after || t.updated >= choose.after)
+  const threads = choose.chats ? data.threads.filter((t) => !t.origin && eligible(t)) : []
+  const notes = choose.notes ? data.notes.filter(eligible) : []
+  const projects =
+    choose.chats || choose.notes
+      ? data.projects.filter((p) => !choose.project || p.id === choose.project)
+      : []
+  const skills = choose.roles ? data.skills : []
+  const flows = choose.flows ? data.flows : []
+  const favorites = choose.roles ? data.favorites : []
+  const preferences = choose.preferences
+    ? [data.instructions, ...data.memories].filter(Boolean).join('\n\n')
+    : undefined
+  return { threads, notes, projects, skills, flows, favorites, preferences }
+}
+export function makeContents(data: Data, choices: Choices) {
+  const raw = {
+    format: 'lingyuan.portable',
+    v: 1,
+    uid: uid(),
+    created: Date.now(),
+    ...selected(data, choices),
+  }
+  return readContents(raw, choices.attachments)
+}
+
+export type Additions = Pick<
+  Data,
+  'projects' | 'notes' | 'threads' | 'flows' | 'skills' | 'favorites' | 'imports'
+>
+export function mergeContent(data: Data, c: Contents, builtins: Skill[], choices: Choices): Additions {
+  if (data.imports.includes(c.uid)) throw new Error('这份备份已经导入过，未重复添加。')
+  const known = new Set([...builtins, ...data.skills].map((s) => s.id))
+  const official = new Set(builtins.map((s) => s.id))
+  const skillMap = new Map<string, string>()
+  const skills: Skill[] = []
+  for (const skill of choices.roles ? c.skills : []) {
+    if (skillMap.has(skill.id) || official.has(skill.id)) continue
+    const same = data.skills.find((s) => s.id === skill.id && s.system === skill.system)
+    const id = same?.id ?? (known.has(skill.id) ? 'restored-' + uid().slice(0, 10) : skill.id)
+    known.add(id)
+    skillMap.set(skill.id, id)
+    if (!same) skills.push({ ...skill, id, source: 'local' })
+  }
+  const role = (id: string) => (official.has(id) ? id : skillMap.get(id))
+  const favorites = choices.roles ? c.favorites.flatMap((id) => (role(id) ? [role(id)!] : [])) : []
+  const projectMap = new Map<string, string>()
+  const projects: Project[] = []
+  for (const p of choices.notes || choices.chats ? c.projects : []) {
+    const id = uid()
+    projects.push({ ...p, id })
+    projectMap.set(p.id, id)
+  }
+  const map = (old?: string) => (old ? projectMap.get(old) : undefined)
+  const threads = choices.chats
+    ? c.threads.map((t) => ({
+        ...t,
+        id: uid(),
+        project: map(t.project),
+        entries: t.entries.map((m) => ({
+          ...m,
+          id: uid(),
+          attachments: choices.attachments ? m.attachments : undefined,
+        })),
+      }))
+    : []
+  const notes = choices.notes ? c.notes.map((n) => ({ ...n, id: uid(), project: map(n.project) })) : []
+  if (choices.preferences && c.preferences)
+    notes.push({
+      id: uid(),
+      title: '从备份导入的工作偏好',
+      project: undefined,
+      content: c.preferences,
+      tags: ['迁移'],
+      created: Date.now(),
+      updated: Date.now(),
+    })
+  const flows = choices.flows
+    ? c.flows.map((f) => ({
+        ...f,
+        id: uid(),
+        steps: f.steps.map((s) => ({
+          ...s,
+          id: uid(),
+          role: role(s.role) || 'unlinked-' + uid().slice(0, 8),
+        })),
+      }))
+    : []
+  return {
+    projects: [...projects, ...data.projects],
+    notes: [...notes, ...data.notes],
+    threads: [...threads, ...data.threads],
+    skills: [...skills, ...data.skills],
+    flows: [...flows, ...data.flows],
+    favorites: Array.from(new Set([...data.favorites, ...favorites])),
+    imports: [c.uid, ...data.imports].slice(0, 500),
+  }
+}

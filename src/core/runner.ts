@@ -39,6 +39,7 @@ export const defaultSystem =
 const active = new Map<string, AbortController>()
 const gates = new Map<string, { id: string; resolve: (value: { allow: boolean; note?: string }) => void }>()
 export function busy(thread?: Thread) {
+  if (thread?.sourceUnavailable) return
   return thread?.entries.find(
     (m) => m.role === 'assistant' && (m.state === 'running' || m.state === 'review'),
   )
@@ -95,6 +96,7 @@ export function renameThread(threadId: string, title: string) {
   if (title.trim()) {
     patchThread(threadId, (t) => ({
       title: title.trim().slice(0, 160),
+      localAlias: t.origin ? title.trim().slice(0, 160) : undefined,
       updated: Math.max(t.updated + 1, Date.now()),
     }))
     notifyThread(threadId, true)
@@ -165,6 +167,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const prompt = input.text.trim()
   if (!prompt && !input.files?.length) throw new Error('先输入问题或添加资料。')
   if (existing?.origin) {
+    if (existing.sourceUnavailable) throw new Error('原设备已停止共享，请刷新或复制到本机继续。')
     if (input.files?.length) throw new Error('跨设备回复暂时只支持文字，可从「设备接力」发送文件。')
     if (!remote) throw new Error('原设备未连接，请先连接或将此会话复制到本机。')
     const owner = scope()
@@ -248,7 +251,7 @@ export function sendDraft() {
     project: s.project,
   }).catch(warn)
 }
-export function dequeue(tid: string, entry: string) {
+export function dequeue(tid: string, entry: string, notifySender = true) {
   const thread = threadById(tid)
   if (!thread || thread.origin || !thread.entries.some((m) => m.id === entry && m.state === 'queued'))
     return false
@@ -257,6 +260,9 @@ export function dequeue(tid: string, entry: string) {
     entries: t.entries.filter((e) => e.id !== entry || e.state !== 'queued'),
   }))
   notifyThread(tid, true)
+  const sender = thread.entries.find((e) => e.id === entry)?.sentBy
+  if (sender && notifySender)
+    window.dispatchEvent(new CustomEvent('lingyuan:unqueue', { detail: { entry, sender } }))
   return true
 }
 function system(thread: Thread, user: ChatEntry) {

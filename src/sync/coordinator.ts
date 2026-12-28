@@ -32,6 +32,7 @@ import {
   ui,
   threadById,
   replaceThread,
+  patchThread,
   warn,
   show,
   short,
@@ -190,8 +191,16 @@ function refreshPeers() {
   if (!hub().loaded) return
   const peers = peersNow()
   const fresh = peers.filter((p) => !hub().known.includes(peerKey(p)))
+  const reconnected = peers.filter((p) => p.online && !addr(p)?.online)
   set({ peers })
   refreshPlanLinks(peers)
+  for (const peer of reconnected) {
+    const needs = data().threads.filter(
+      (t) =>
+        t.origin && peerKey(t.origin) === peerKey(peer) && !t.archived && (busy(t) || t.id === ui().thread),
+    )
+    for (const thread of needs.slice(0, 24)) void refreshThread(thread).catch(warn)
+  }
   if (fresh.length) {
     void patch({ known: [...hub().known, ...fresh.map(peerKey)].slice(-200) }).catch(warn)
     for (const p of fresh) {
@@ -416,7 +425,8 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     id: tid,
     created: body.created,
     updated: Math.min(Date.now() + 60000, body.updated),
-    title: body.title,
+    title: existing?.localAlias || body.title,
+    localAlias: existing?.localAlias,
     originAt: body.updated,
     entries,
     origin: linkFor(peer, body.thread),
@@ -476,6 +486,19 @@ async function receipt(
   stage: Extract<Message, { type: 'notice' }>['stage'] = 'declined',
 ) {
   if (addr(peer)) await forward(peer, { type: 'notice', ref, text, stage })
+}
+window.addEventListener('lingyuan:unqueue', (event) => {
+  const { entry, sender } = (event as CustomEvent<{ entry: string; sender: string }>).detail
+  const p = hub().peers.find((peer) => peerKey(peer) === sender)
+  if (p) void receipt(p, entry, '原设备已将这项要求从队列移除。', 'stopped').catch(warn)
+})
+export async function refreshThread(t: Thread) {
+  if (!t.origin) return
+  await forward(
+    t.origin,
+    { type: 'refresh', thread: t.origin.originalId },
+    'refresh/' + t.origin.originalId,
+  )
 }
 export async function respond(item: HandOff, allow: boolean) {
   const serial = generation
@@ -605,7 +628,7 @@ async function takeBack(peer: Peer, wire: Wire, ref: string) {
     const user = t?.entries.find(
       (m) => m.id === ref && m.role === 'user' && m.state === 'queued' && m.sentBy === peerKey(peer),
     )
-    if (!t || !user || !dequeue(t.id, ref))
+    if (!t || !user || !dequeue(t.id, ref, false))
       return receipt(peer, wire.id, '消息已开始处理或不在队列，未撤回。')
   }
   await receipt(peer, wire.id, '已从原设备取回。', 'confirmed')
@@ -631,7 +654,15 @@ async function deliver(peer: Peer, wire: Wire) {
   const body = wire.body
   if (!addr(peer) || hub().noticed.includes(wire.id)) return
   if (body.type === 'thread') rememberSnapshot(peer, body)
-  else if (body.type === 'schedule') await receivePlan(peer, body)
+  else if (body.type === 'refresh') {
+    const t = threadById(body.thread)
+    if (!t || t.origin || t.private || !data().syncConversations || !peer.permission.share)
+      await forward(peer, { type: 'unavailable', thread: body.thread }, 'thread/' + body.thread)
+    else await shareThread(peer, t)
+  } else if (body.type === 'unavailable') {
+    const tid = remoteId(peer, body.thread)
+    if (threadById(tid)?.origin) patchThread(tid, () => ({ sourceUnavailable: true }))
+  } else if (body.type === 'schedule') await receivePlan(peer, body)
   else if (body.type === 'request-work') {
     const work = ownedResult(body.thread, body.entry, body.work)
     if (!work) await receipt(peer, wire.id, '该作品已移除或不再共享。')

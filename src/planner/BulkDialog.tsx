@@ -191,7 +191,7 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
               </label>
             </div>
             <div className="lyd-milestones">
-              {milestones[preset].items.map(([offset, title]) => (
+              {milestones[preset].items.map(([, title]) => (
                 <span key={title}>{title}</span>
               ))}
             </div>

@@ -30,6 +30,7 @@ export type PageId =
   | 'scan'
   | 'team'
   | 'transfer'
+  | 'vault'
 export type Theme = 'system' | 'dark' | 'light'
 export type Project = {
   id: string
@@ -114,6 +115,8 @@ export type Thread = {
   private?: boolean
   origin?: SourceLink
   originAt?: number
+  localAlias?: string
+  sourceUnavailable?: boolean
 }
 export type Binding = { id: string; name: string; route: Route; created: number }
 export type Skill = {
@@ -140,6 +143,7 @@ export type FlowProgress = {
   project?: string
 }
 export type Data = {
+  imports: string[]
   threads: Thread[]
   notes: Note[]
   projects: Project[]
@@ -184,6 +188,7 @@ export type UiState = {
   teamRequest?: TeamRequest
   plannerRequest?: PlannerRequest
   archive?: File
+  vaultFile?: File
   noteId?: string
   focusSkill?: string
   currentTool?: string

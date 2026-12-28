@@ -12,12 +12,12 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { go, openStudio, ui, useData, warn } from '../core/app'
+import { go, openStudio, ui, useData, warn, toast } from '../core/app'
 import type { Artifact, Thread } from '../core/types'
 import { busy, forkThread } from '../core/runner'
 import { builtin } from '../core/skills'
 import { kindLabels } from '../core/tools'
-import { openSharedWork, requestWork, useHub } from '../sync/coordinator'
+import { openSharedWork, requestWork, useHub, refreshThread } from '../sync/coordinator'
 import { peerKey, type Peer } from '../sync/wire'
 import { terminal } from '../sync/dispatch'
 import { beginSend } from './Reach'
@@ -84,15 +84,17 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
   const peer = useHub((s) => s.peers.find((p) => peerKey(p) === peerKey(origin)))
   const working = busy(thread)
   const Icon = peer?.online ? Wifi : WifiOff
-  const status = !peer
-    ? '未连接，点此恢复配对'
-    : !peer.online
-      ? '离线，回复将排队'
-      : working?.state === 'review'
-        ? '等待审核'
-        : working
-          ? '正在执行'
-          : '在线，回复发回原设备'
+  const status = thread.sourceUnavailable
+    ? '共享已停止'
+    : !peer
+      ? '未连接，点此恢复配对'
+      : !peer.online
+        ? '离线，回复将排队'
+        : working?.state === 'review'
+          ? '等待审核'
+          : working
+            ? '正在执行'
+            : '在线，回复发回原设备'
   return (
     <div className="remote-strip ly-peer-strip">
       <button className="ly-peer-status" onClick={() => go('link')} title={status}>
@@ -100,6 +102,18 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
         <strong>{origin.name}</strong>
         <span>{status}</span>
       </button>
+      {peer && (
+        <IconButton
+          icon={RefreshCw}
+          label="刷新原设备任务"
+          size={14}
+          onClick={() =>
+            void refreshThread(thread)
+              .then(() => toast('已请求原设备的最新进度'))
+              .catch(warn)
+          }
+        />
+      )}
       <button className="text-btn" onClick={() => forkThread(thread)}>
         在本机继续
       </button>

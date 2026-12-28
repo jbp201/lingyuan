@@ -8,6 +8,7 @@ import {
   Inbox,
   Layers3,
   Link2,
+  LockKeyhole,
   MessageSquare,
   Monitor,
   MonitorSmartphone,
@@ -667,6 +668,12 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       </div>
       <h2 className="section-title">帮助与数据</h2>
       <div className="group-list">
+        <Row
+          icon={LockKeyhole}
+          title="资料加密备份"
+          note="换机恢复对话、项目、笔记、技能和工作流"
+          onClick={() => go('vault')}
+        />
         <Row
           icon={FolderOpen}
           title="成果打包与恢复"

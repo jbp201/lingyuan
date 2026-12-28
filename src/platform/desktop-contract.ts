@@ -8,7 +8,7 @@ export type NativeCalls = {
   'net.open': [{ id: string; options: NativeRequest }, Omit<NativeReply, 'body'> & { text?: string }]
   'net.read': [string, { done: boolean; text?: string }]
   'net.abort': [string, void]
-  'file.save': [{ name: string; bytes: Uint8Array }, boolean]
+  'file.save': [{ name: string; bytes: Uint8Array; exclusive?: boolean }, boolean]
   'external.open': [string, void]
   'host.command': [HostAction, HostStatus]
   'host.profile': [string, void]

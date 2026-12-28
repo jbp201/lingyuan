@@ -28,6 +28,8 @@ export type Message =
   | PlanPacket
   | { type: 'command'; thread: string; command: RemoteInput }
   | { type: 'withdraw'; ref: string }
+  | { type: 'refresh'; thread: string }
+  | { type: 'unavailable'; thread: string }
   | { type: 'request-work'; thread: string; entry: string; work: string }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
   | {
@@ -415,6 +417,11 @@ export function parseWire(text: string): Wire | undefined {
       }
       return v
     }
+    case 'refresh':
+    case 'unavailable':
+      if (validId(body.thread))
+        return { v: 1, id: v.id, time: v.time, body: { type: body.type, thread: body.thread } }
+      return
     case 'withdraw':
       if (validId(body.ref)) return v
       return

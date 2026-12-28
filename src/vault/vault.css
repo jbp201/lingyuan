@@ -1,0 +1,172 @@
+.lyv-page .page-wrap {
+  max-width: 880px;
+}
+.lyv-page .switch-tabs {
+  margin-bottom: 21px;
+}
+.lyv-page .switch-tabs button {
+  min-width: 117px;
+}
+.lyv-card {
+  display: flex;
+  gap: 16px;
+  flex-direction: column;
+  margin-bottom: 18px;
+  padding: 21px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.lyv-card h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.015em;
+}
+.lyv-card .group-list {
+  margin: 0;
+  border-radius: 12px;
+}
+.lyv-card .footnote {
+  margin: 0;
+}
+.lyv-card .row-data small {
+  white-space: normal;
+}
+.lyv-card .lyv-filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr 1fr;
+}
+.lyv-card .lyv-filters .field {
+  min-width: 0;
+  margin: 0;
+}
+.lyv-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-radius: 13px;
+  background: linear-gradient(130deg, var(--accent-soft), var(--panel));
+  padding: 17px 4px;
+}
+.lyv-summary span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+.lyv-summary span + span {
+  border-left: 1px solid color-mix(in srgb, var(--accent) 11%, var(--line));
+}
+.lyv-summary span strong {
+  font-size: 20px;
+  font-weight: 660;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.lyv-summary small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyv-saved {
+  color: var(--success);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.lyv-help,
+.lyv-open {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  padding: 15px;
+  background: var(--panel);
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.65;
+  margin-bottom: 14px;
+}
+.lyv-help > svg,
+.lyv-open > svg {
+  color: var(--accent);
+  flex: none;
+}
+.lyv-help p {
+  margin: 3px 0 9px;
+  color: var(--muted);
+}
+.lyv-open {
+  border: 1px dashed color-mix(in srgb, var(--accent) 32%, var(--line));
+  text-align: left;
+  align-items: center;
+  margin-bottom: 0;
+  padding: 20px;
+  background: color-mix(in srgb, var(--accent-soft) 65%, var(--surface));
+}
+.lyv-open:hover {
+  border-color: var(--accent);
+}
+.lyv-open span {
+  font-size: 14px;
+  font-weight: 600;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.lyv-open small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.lyv-inspect {
+  border: 1px solid var(--line);
+  padding: 10px 13px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.lyv-inspect summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.lyv-inspect p,
+.lyv-inspect ul {
+  max-height: min(40vh, 320px);
+  overflow: auto;
+  white-space: pre-wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 670px) {
+  .lyv-card {
+    padding: 14px;
+    gap: 12px;
+    margin-bottom: 14px;
+    box-shadow: none;
+  }
+  .lyv-card .lyv-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyv-card .group-list {
+    border: 0;
+  }
+  .lyv-card .link-row {
+    padding-inline: 0;
+  }
+  .lyv-card .link-row > .row-icon {
+    display: none;
+  }
+  .lyv-summary span strong {
+    font-size: 16px;
+  }
+  .lyv-summary span small {
+    font-size: 11px;
+  }
+  .lyv-page .switch-tabs {
+    margin-bottom: 14px;
+  }
+  .lyv-open {
+    padding: 14px;
+  }
+}

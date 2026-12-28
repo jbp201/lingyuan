@@ -51,6 +51,9 @@ async function transport(options: NativeRequest, signal: AbortSignal): Promise<N
     throw e
   }
 }
+export async function saveNewDesktopFile(name: string, _mime: string, bytes: Uint8Array) {
+  if (!(await call('file.save', { name, bytes, exclusive: true }))) throw new Error('已取消保存')
+}
 export const desktop: PlatformBridge = {
   kind: 'desktop',
   recognizeText: async (bytes) => (await import('./ocr')).recognizeText(bytes),

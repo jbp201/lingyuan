@@ -79,6 +79,7 @@ const ScanStudio = lazy(() => import('./scan'))
 const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
+const Vault = lazy(() => import('./vault'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   state = { problem: '' }
@@ -438,6 +439,8 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       )
     case 'transfer':
       return <DeliveryView />
+    case 'vault':
+      return <Vault key={scope()} />
     case 'thread':
       return <Thread />
     case 'spaces':

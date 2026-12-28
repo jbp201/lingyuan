@@ -3,7 +3,8 @@ import type { Mode } from '../engine'
 import type { Data, PageId, Thread, UiState } from './types'
 import type { StudioRequest } from '../studio/contract'
 import type { PlannerRequest } from '../planner/contracts'
-import { deviceScope, readData, writeData, flushStorage } from './storage'
+import { deviceScope, flushStorage } from './storage'
+import { Profile } from './profile'
 
 export const id = () => crypto.randomUUID()
 export const safeError = (e: unknown) =>
@@ -29,6 +30,7 @@ export const when = (ts: number) => {
   })
 }
 export const emptyData = (): Data => ({
+  imports: [],
   threads: [],
   notes: [],
   projects: [],
@@ -85,20 +87,19 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null
 let needFlush = false
 let suspended = false
 let activeWrite: Promise<void> | undefined
-function dataKey(account = scope()) {
-  return 'work/' + account
-}
+let currentProfile = new Profile(deviceScope())
+export const profile = () => currentProfile
 export function saveLocal() {
   if (flushTimer) {
     clearTimeout(flushTimer)
     flushTimer = null
   }
   if (!needFlush || !useStoreStatus.getState().ready) return activeWrite ?? Promise.resolve()
-  const key = dataKey(),
-    value = data()
+  const selected = currentProfile
+  const value = data()
   needFlush = false
-  activeWrite = writeData(key, value).catch((error) => {
-    needFlush = true
+  activeWrite = selected.save(value).catch((error) => {
+    if (selected === currentProfile) needFlush = true
     toast('保存遇到问题，请先导出重要内容。' + safeError(error), 'alert')
     throw error
   })
@@ -125,19 +126,31 @@ export async function openScope(account: string) {
   suspended = true
   useStoreStatus.setState({ ready: false, error: '' })
   try {
-    const saved = await readData<Partial<Data>>(dataKey(account), {})
+    const profile = new Profile(account)
+    const saved = await profile.load()
     if (change !== serial) return
+    currentProfile = profile
+    activeWrite = undefined
+    needFlush = false
     const next = { ...emptyData(), ...saved }
-    for (const thread of next.threads) {
-      if (thread.origin) continue
-      for (const m of thread.entries) {
-        if (m.state === 'running' || m.state === 'review' || m.state === 'queued') {
-          m.state = 'stopped'
-          delete m.approval
-          m.info = '上次运行已中断，已保留收到的内容。'
+    let recovered = false
+    next.threads = next.threads.map((thread) => {
+      if (thread.origin) return thread
+      let interrupted = false
+      const entries = thread.entries.map((m) => {
+        if (m.state !== 'running' && m.state !== 'review' && m.state !== 'queued') return m
+        recovered = interrupted = true
+        return {
+          ...m,
+          state: 'stopped' as const,
+          approval: undefined,
+          info: '上次运行已中断，已保留收到的内容。',
         }
-      }
-    }
+      })
+      return interrupted
+        ? { ...thread, updated: Math.max(Date.now(), thread.updated + 1), entries }
+        : thread
+    })
     localStorage.setItem('ly.dataScope', account)
     update(next, true)
     show(
@@ -151,6 +164,7 @@ export async function openScope(account: string) {
       true,
     )
     useStoreStatus.setState({ scope: account, ready: true, error: '' })
+    if (recovered || profile.upgrade) queueMicrotask(queueSave)
   } catch (e) {
     useStoreStatus.setState({ ready: false, error: '无法打开本机加密资料。' + safeError(e) })
     throw e
@@ -197,6 +211,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   rememberDraft()
   const base: Partial<UiState> = {
     page,
+    vaultFile: undefined,
     thread: undefined,
     sidebar: false,
     search: false,

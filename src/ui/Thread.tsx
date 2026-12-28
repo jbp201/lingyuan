@@ -416,7 +416,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <span>{m.thinking ? '正在思考' : '正在处理'}</span>
         </div>
       )}
-      {m.approval && <ApprovalBox entry={m} thread={t} />}
+      {m.approval && !t.sourceUnavailable && <ApprovalBox key={m.approval.id} entry={m} thread={t} />}
       {m.error && (
         <div role="status" className={m.state === 'stopped' ? 'footnote' : 'alert-panel'}>
           {m.error}
@@ -688,8 +688,14 @@ export default function ThreadView() {
       <div className="compose-dock">
         {thread.origin && <DispatchHistory thread={thread.id} compact />}
         {below && <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />}
-        <Composer thread={thread} />
-        <div className="hint">重要内容请对照原始材料核实</div>
+        {thread.sourceUnavailable ? (
+          <p className="hint">原设备已停止共享，当前显示最后一次同步的记录。</p>
+        ) : (
+          <>
+            <Composer thread={thread} />
+            <div className="hint">重要内容请对照原始材料核实</div>
+          </>
+        )}
       </div>
     </div>
   )
