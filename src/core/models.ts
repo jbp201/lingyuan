@@ -56,12 +56,32 @@ export async function inspectModels(route: DirectRoute, value: string, signal?: 
     temporary = null
   }
 }
-type AccountState = { snapshot?: StationSnapshot; busy: boolean; error: string; online: boolean }
+type AccountState = {
+  snapshot?: StationSnapshot
+  busy: boolean
+  authBusy?: boolean
+  error: string
+  online: boolean
+}
 export const useAccount = create<AccountState>(() => ({ busy: false, error: '', online: false }))
 export const account = useAccount.getState
 const change = useAccount.setState
+export function bindingProblem(binding: Binding, s = account().snapshot) {
+  const route = binding.route
+  if (route.kind !== 'station') return ''
+  if (!s?.profile || route.accountId !== s.profile.id) return '请重新登录原账号'
+  const token = s.tokens.find((t) => t.id === route.tokenId && t.group === route.group)
+  if (!token) return '令牌或分组已变更'
+  return (
+    tokenIssue(token) ||
+    (availableModels(s, token, route.protocol).some((m) => m.name === route.model)
+      ? ''
+      : '令牌不支持此模型')
+  )
+}
 export function getBinding(id = data().activeBinding) {
-  return data().bindings.find((item) => item.id === id)
+  const binding = data().bindings.find((item) => item.id === id)
+  return binding && !bindingProblem(binding) ? binding : undefined
 }
 export function useBinding() {
   return useData((s) => s.bindings.find((b) => b.id === s.activeBinding))
@@ -141,7 +161,7 @@ async function apply(snapshot: StationSnapshot) {
 let revision = 0
 let refreshing: AbortController | undefined
 export async function refreshAccount(quiet = false) {
-  if (account().busy && quiet) return
+  if (account().authBusy || (account().busy && quiet)) return
   const now = ++revision
   refreshing?.abort()
   const ctl = (refreshing = new AbortController())
@@ -169,15 +189,19 @@ export async function init() {
   if (cached) change({ snapshot: cached })
   if (platform.kind !== 'browser') void refreshAccount(true)
 }
-export async function login(value: StationLogin | 'web') {
+export async function login(value: StationLogin | 'web', signal?: AbortSignal) {
   refreshing?.abort()
-  ++revision
-  change({ busy: true, error: '' })
+  const attempt = ++revision
+  change({ busy: true, authBusy: true, error: '' })
   const original = ui()
   try {
     const args = value === 'web' ? { kind: 'web' as const, ...(await platform.login()) } : value
-    const snapshot = await engine.station.login(args)
+    signal?.throwIfAborted()
+    if (attempt !== revision) return false
+    const snapshot = await engine.station.login(args, signal)
+    if (attempt !== revision) return false
     await apply(snapshot)
+    if (attempt !== revision) return false
     show({ activeDialog: undefined })
     if (!getBinding()) {
       if (original.draft || original.page === 'link') {
@@ -187,31 +211,31 @@ export async function login(value: StationLogin | 'web') {
     toast('已登录 ' + (snapshot.profile?.displayName || snapshot.profile?.username || '灵元'))
     return true
   } catch (e) {
+    if (signal?.aborted || attempt !== revision) return false
     change({ error: safeError(e) })
     warn(e)
     return false
   } finally {
-    change({ busy: false })
+    if (attempt === revision) change({ busy: false, authBusy: false })
   }
 }
 export async function logout() {
   refreshing?.abort()
   ++revision
-  change({ busy: true })
+  change({ busy: true, authBusy: true, snapshot: undefined, online: false, error: '' })
   try {
     window.dispatchEvent(new Event('lingyuan:sign-out'))
-    await engine.station.logout()
-    await openScope('guest')
-    change({ snapshot: undefined, online: false, error: '' })
+    await Promise.all([engine.station.logout(), openScope('guest')])
     toast('已退出账号。本机资料在重新登录后可用。')
-    void refreshAccount()
   } catch (e) {
     warn(e)
   } finally {
-    change({ busy: false })
+    change({ busy: false, authBusy: false })
+    if (scope() === 'guest') void refreshAccount(true)
   }
 }
 export async function removeBinding(binding: Binding) {
+  const owner = scope()
   const rest = data().bindings.filter((v) => v.id !== binding.id)
   const { route } = binding
   if (route.kind === 'deepseek' && !rest.some((v) => v.route.kind === 'deepseek'))
@@ -221,7 +245,11 @@ export async function removeBinding(binding: Binding) {
     !rest.some((v) => v.route.kind === 'custom' && v.route.secretId === route.secretId)
   )
     await engine.setApiKey(route, null)
-  update((s) => ({ bindings: rest, activeBinding: s.activeBinding === binding.id ? '' : s.activeBinding }))
+  if (scope() === owner)
+    update((s) => ({
+      bindings: s.bindings.filter((v) => v.id !== binding.id),
+      activeBinding: s.activeBinding === binding.id ? '' : s.activeBinding,
+    }))
 }
 export async function generate(prompt: string, signal: AbortSignal) {
   const binding = chooseRoute()

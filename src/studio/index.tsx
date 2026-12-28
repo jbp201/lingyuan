@@ -16,6 +16,7 @@ import {
 import { saveBytes } from './files'
 import { kindFromName, readLocalFile } from './ingest'
 import { Draft } from './session'
+import { recoveries, trackDeparture, waitForDeparture, type Recovery } from './recovery'
 import { Button, Dialog, ServicesContext, type Services } from './shared'
 import { LibraryHome } from './LibraryHome'
 import './studio.css'
@@ -44,6 +45,7 @@ function StudioRoot(props: StudioProps) {
   const [items, setItems] = useState<StudioSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [draft, setDraft] = useState<Draft>()
+  const [backups, setBackups] = useState<Recovery[]>([])
   const [arrival, setArrival] = useState<{ key: string; locator?: StudioLocator }>({ key: '' })
   const current = useRef<Draft | undefined>(undefined)
   const [busy, setBusy] = useState('')
@@ -54,6 +56,14 @@ function StudioRoot(props: StudioProps) {
   const latest = useRef(props)
   const active = useRef(true)
   latest.current = props
+
+  function loadBackups() {
+    void recoveries(scope)
+      .then((rows) => {
+        if (active.current) setBackups(rows)
+      })
+      .catch((e) => notify('无法读取恢复草稿。' + errorText(e), true))
+  }
 
   useEffect(() => {
     active.current = true
@@ -76,16 +86,29 @@ function StudioRoot(props: StudioProps) {
     const hide = () => {
       if (document.visibilityState === 'hidden') flush()
     }
-    reload()
+    loadBackups()
+    void waitForDeparture(scope).then(() => {
+      if (active.current) reload()
+    })
     window.addEventListener(changeEvent, changed)
     window.addEventListener('pagehide', flush)
+    window.addEventListener('lingyuan:scope-leave', flush)
     document.addEventListener('visibilitychange', hide)
     return () => {
       active.current = false
       window.removeEventListener(changeEvent, changed)
       window.removeEventListener('pagehide', flush)
+      window.removeEventListener('lingyuan:scope-leave', flush)
       document.removeEventListener('visibilitychange', hide)
-      flush()
+      const leaving = current.current
+      if (!leaving) return
+      const job = leaving.flush()
+      trackDeparture(scope, job)
+      void job.catch(async () => {
+        const app = await import('../core/app')
+        if (app.scope() === scope && app.useStoreStatus.getState().ready && app.ui().page !== 'studio')
+          app.toast('作品未能保存。请回到文稿与研究恢复草稿，并在退出前导出。', 'alert')
+      })
     }
   }, [scope])
 
@@ -113,7 +136,7 @@ function StudioRoot(props: StudioProps) {
     })
   }
 
-  function mount(work: Work, locator?: StudioLocator) {
+  function mount(work: Work, locator?: StudioLocator, backup?: Recovery) {
     if (!active.current) return
     const content = work.content
     const index = (value: number, size: number) => Math.max(0, Math.min(size - 1, Math.floor(value) - 1))
@@ -123,10 +146,11 @@ function StudioRoot(props: StudioProps) {
       work = { ...work, content: { ...content, active: index(locator.slide, content.slides.length) } }
     if (locator?.sheet && content.kind === 'sheet')
       work = { ...work, content: { ...content, active: index(locator.sheet, content.sheets.length) } }
-    const next = new Draft(work, scope)
+    const next = new Draft(work, scope, backup)
     setArrival({ key: uid(), locator })
     current.current = next
     setDraft(next)
+    setRecover(!!backup)
     setMessage(undefined)
   }
   const open = (id: string, page?: number) =>
@@ -141,11 +165,22 @@ function StudioRoot(props: StudioProps) {
       mount(await createWork(title, content, scope))
     })
   const goHome = async () => {
-    setItems(await listStudioItems(scope))
+    const closing = current.current
+    // A confirmed discard or successful copy must not trigger a late save
+    // of the discarded revision if the page unmounts during cleanup.
     current.current = undefined
+    try {
+      if (closing?.read().status === 'error') await closing.discard()
+    } catch (error) {
+      current.current = closing
+      throw error
+    }
+    setBackups([])
     setDraft(undefined)
     setRecover(false)
     setMessage(undefined)
+    loadBackups()
+    setItems(await listStudioItems(scope))
   }
   const close = () =>
     run('正在保存', async () => {
@@ -195,6 +230,8 @@ function StudioRoot(props: StudioProps) {
     handled.current = request.id
     run('正在接收作品', async () => {
       try {
+        await waitForDeparture(scope)
+        if (!active.current) return
         await current.current?.flush()
         const recent =
           request.kind === 'research' && !request.text && !request.itemId && !request.file
@@ -243,6 +280,8 @@ function StudioRoot(props: StudioProps) {
         ) : (
           <LibraryHome
             items={items}
+            backups={backups}
+            restore={(backup) => mount(backup.work, undefined, backup)}
             loading={loading}
             onOpen={open}
             onImport={importFile}

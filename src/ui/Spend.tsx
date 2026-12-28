@@ -393,7 +393,7 @@ export function LocalLedger({
   )
   const thread = detail && data().threads.find((t) => t.entries.some((e) => e.id === detail.runId))
   const columns = [
-    '时间',
+    '本轮开始时间（本机）',
     '来源',
     '模型',
     '分组',
@@ -485,6 +485,15 @@ export function LocalLedger({
         <Modal small title="本机回执" close={() => select(undefined)}>
           <div className="group-list">
             <Row title={detail.model} note={new Date(detail.at).toLocaleString('zh-CN')} />
+            {(detail.group || detail.token) && (
+              <Row title="分组与令牌" note={[detail.group, detail.token].filter(Boolean).join(' · ')} />
+            )}
+            {detail.tokens == null && (
+              <p className="footnote">
+                本轮未收到用量数据，无法判断实际扣费。请先核对
+                {detail.provider === 'station' ? '站点明细' : '服务商账单'}再重试。
+              </p>
+            )}
             <Row title="输入与输出">
               {detail.input ?? '—'} / {detail.output ?? '—'}
             </Row>
@@ -514,6 +523,7 @@ export function LocalLedger({
             {detail.provider === 'station' && anyAccount && detail.request && (
               <Row
                 title="查找站点明细"
+                note="按本轮请求的时间和 ID 定位"
                 onClick={() => {
                   lookup(detail.request!, detail.at)
                   select(undefined)

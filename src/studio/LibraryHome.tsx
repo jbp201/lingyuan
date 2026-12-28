@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import type { StudioKind, StudioSummary } from './contract'
+import type { Recovery } from './recovery'
 import { blankPaper, defaultNames, kindNames } from './model'
 import { fileAccept } from './ingest'
 import { workbookFromText } from './sheets/delimited'
@@ -125,6 +126,8 @@ function relativeDate(time: number): string {
 
 export function LibraryHome({
   items,
+  backups,
+  restore,
   loading,
   onImport,
   onOpen,
@@ -132,6 +135,8 @@ export function LibraryHome({
   onDelete,
 }: {
   items: StudioSummary[]
+  backups: Recovery[]
+  restore: (backup: Recovery) => void
   loading: boolean
   onImport: (file: File) => void
   onOpen: (id: string) => void
@@ -230,6 +235,20 @@ export function LibraryHome({
             导入文件
           </Button>
         </header>
+        {backups.map((backup) => (
+          <div key={backup.ticket} className="lyx-recovery-row">
+            <div>
+              <strong>{backup.work.title || defaultNames[backup.work.kind]}</strong>
+              <small>
+                {relativeDate(backup.work.updatedAt)}
+                {backup.temporary ? ' · 仅本次运行可恢复，请及时导出' : ' · 上次修改未写入原件'}
+              </small>
+            </div>
+            <Button tone="outline" onClick={() => restore(backup)}>
+              恢复草稿
+            </Button>
+          </div>
+        ))}
         <div className="lyx-create">
           {kinds.map((kind) => {
             const Icon = icons[kind]

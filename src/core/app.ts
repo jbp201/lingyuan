@@ -131,6 +131,7 @@ let serial = 0
 export async function openScope(account: string) {
   const change = ++serial
   const prev = ui()
+  const previousOwner = scope()
   window.dispatchEvent(new CustomEvent('lingyuan:scope-leave'))
   await Promise.all([saveLocal(), drafts.flush()])
   await flushStorage()
@@ -167,8 +168,13 @@ export async function openScope(account: string) {
     })
     localStorage.setItem('ly.dataScope', account)
     update(next, true)
-    const pendingLogin = prev.activeDialog === 'login' && prev.page === 'home' && !!prev.draft
-    if (pendingLogin && drafts.get()?.draft !== prev.draft) drafts.stashHome()
+    const pendingLogin =
+      previousOwner === 'guest' &&
+      account !== 'guest' &&
+      prev.activeDialog === 'login' &&
+      prev.page === 'home' &&
+      (!!prev.draft || prev.attachments.length > 0)
+    if (pendingLogin && drafts.get()) drafts.stashHome()
     show(
       {
         ...uiDefault(),
@@ -177,6 +183,7 @@ export async function openScope(account: string) {
         ...(pendingLogin
           ? {
               draft: prev.draft,
+              attachments: prev.attachments,
               skillId: prev.skillId,
               mode: prev.mode,
               localOnly: prev.localOnly || next.privateByDefault,

@@ -8,6 +8,8 @@ import {
   type StationClient,
   type StationSnapshot,
   type TimeRange,
+  type Usage,
+  type UsageCoverage,
 } from '../engine'
 import { data, scope, toast } from './app'
 import { readData, writeData } from './storage'
@@ -40,6 +42,27 @@ type Status = {
   issue?: string
 }
 export const useReceipts = create<Status>(() => ({ items: [], ready: false }))
+
+/** Local conversations have per-round receipts. A paired device may only have a summary. */
+export function usageCoverage(usage?: Usage, rounds?: readonly Round[]): UsageCoverage {
+  if (rounds?.length) {
+    const reported = rounds.filter((round) => round.usage != null).length
+    if (reported) return reported === rounds.length ? 'complete' : 'partial'
+  }
+  if (usage?.coverage === 'unknown' || usage?.coverage === 'partial' || usage?.coverage === 'complete')
+    return usage.coverage
+  return usage?.total ? 'complete' : 'unknown'
+}
+
+/** A duration limit on a bill query does not imply only recent receipts may be looked up.
+ * Center on the actual request, allowing for clock differences and a cross-midnight response. */
+export function receiptWindow(at: number, maxDays: number, now = Date.now()): TimeRange {
+  const half = Math.floor(Math.min(1, maxDays) * 43_200)
+  const second = Math.floor(at / 1000)
+  const from = Math.max(0, second - half)
+  return { from, to: Math.max(from, Math.min(Math.floor(now / 1000), second + half - 1)) }
+}
+
 export function localStart(days: number, at = Date.now()) {
   const now = new Date(at)
   now.setHours(0, 0, 0, 0)
@@ -75,7 +98,9 @@ export async function restoreReceipts() {
   const result = await readData<Receipt[]>(storage(), [])
   if (revision !== generation) return
   const recent = useReceipts.getState().items
-  useReceipts.setState({ ready: true, items: [...recent, ...result].slice(0, 1600) })
+  const items = [...recent, ...result].slice(0, 1600)
+  useReceipts.setState({ ready: true, items })
+  if (recent.length) await writeData(storage(), items)
 }
 export async function clearReceipts() {
   if (owner !== scope()) return
@@ -86,7 +111,7 @@ function toReceipt(r: Round, result: RunResult, at: number, route: Route, s?: St
   const entry: Receipt = {
     id: result.id + '-' + r.round,
     runId: result.id,
-    at,
+    at: r.startedAt ?? at,
     provider: route.kind,
     model: r.model || route.model,
     request: r.requestId,
@@ -112,7 +137,9 @@ export async function capture(result: RunResult, at: number, route: Route, s?: S
   if (owner !== scope() || !result.rounds.length) return
   const newer = result.rounds.map((round) => toReceipt(round, result, at, route, s)).reverse()
   const ids = new Set(newer.map((r) => r.id))
-  const items = [...newer, ...useReceipts.getState().items.filter((v) => !ids.has(v.id))].slice(0, 1600)
+  const items = [...newer, ...useReceipts.getState().items.filter((v) => !ids.has(v.id))]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 1600)
   useReceipts.setState({ items })
   if (useReceipts.getState().ready) await writeData(storage(), items)
 }

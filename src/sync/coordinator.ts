@@ -58,7 +58,7 @@ import { ownedResult, packResult, importResult } from './works'
 import { refreshPlanLinks, startPlanLinks, stopPlanLinks, receivePlan } from './plan-bridge'
 import { base64Encode, base64Decode, MAX_TRANSFER } from '../shared/lan'
 
-type Out = { peer: PeerRef; wire: Wire; key?: string; failed?: string }
+type Out = { peer: PeerRef; wire: Wire; key?: string; failed?: string; uncertain?: boolean }
 type Saved = {
   nodeId: string
   rules: Record<string, Permissions>
@@ -71,6 +71,7 @@ type Saved = {
   name: string
 }
 export type HubState = Saved & {
+  inFlight?: string
   cloud?: CloudState
   online: boolean
   busy: boolean
@@ -306,6 +307,7 @@ function drain() {
       const row = hub().outgoing.find((v) => !blocked(v) && !failed.has(peerKey(v.peer)))
       if (!row) break
       const { id: mid, body } = row.wire
+      set({ inFlight: mid })
       try {
         const target = addr(row.peer)
         const drop =
@@ -327,8 +329,15 @@ function drain() {
           await patch({
             outgoing: hub().outgoing.map((v) => (v.wire.id === mid ? { ...v, failed: message } : v)),
           })
+        } else {
+          report(mid, { stage: 'sent', note: '上次发送结果待确认，恢复后重试。' })
+          await patch({
+            outgoing: hub().outgoing.map((v) => (v.wire.id === mid ? { ...v, uncertain: true } : v)),
+          })
         }
         set({ status: message })
+      } finally {
+        if (serial === generation && hub().inFlight === mid) set({ inFlight: undefined })
       }
     }
   }
@@ -344,7 +353,15 @@ export async function retryPending() {
   await drain()
 }
 export async function clearPending(mid: string) {
-  report(mid, { stage: 'stopped', note: '已取消等待发送' })
+  if (hub().inFlight === mid) throw new Error('正在传输，等待送达后可以申请取回。')
+  const row = hub().outgoing.find((i) => i.wire.id === mid)
+  if (!row) return
+  report(
+    mid,
+    row.uncertain
+      ? { stage: 'sent', note: '已停止重试，原请求可能已经送达。' }
+      : { stage: 'stopped', note: '已取消等待发送' },
+  )
   await patch({ outgoing: hub().outgoing.filter((v) => v.wire.id !== mid) })
 }
 async function forward(peer: PeerRef, body: Message, key?: string) {
@@ -902,6 +919,7 @@ export async function pollCloud() {
     } catch (error) {
       if (serial !== generation || !data().sync) return
       set({ problem: safeError(error), online: false })
+      refreshPeers()
       if (error instanceof CloudError && (error.code === 'identity' || error.code === 'access'))
         client.disconnect()
       schedulePoll()

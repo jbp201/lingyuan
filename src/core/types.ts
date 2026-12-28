@@ -147,6 +147,7 @@ export type Skill = {
 export type WorkflowStep = { id: string; role: string; title: string; task: string; binding?: string }
 export type Flow = { id: string; title: string; description: string; steps: WorkflowStep[] }
 export type FlowProgress = {
+  executed?: { step: number; model: string; label: string }[]
   id: string
   flow: Flow
   input: string

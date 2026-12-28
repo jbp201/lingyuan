@@ -1,6 +1,7 @@
 import { previewOf, saveWork } from './library'
 import { shiftReview } from './documents/review/notes'
-import { defaultNames, errorText, type StudioContent, type Work } from './model'
+import { defaultNames, errorText, uid, type StudioContent, type Work } from './model'
+import { forgetRecovery, keepRecovery, type Recovery } from './recovery'
 
 type Snapshot = Pick<Work, 'title' | 'content'>
 type DraftView = {
@@ -18,15 +19,26 @@ export class Draft {
   private saved: number
   private timer?: ReturnType<typeof setTimeout>
   private writing?: Promise<void>
+  private ticket?: string
   private lastGroup = ''
   private lastEdit = 0
 
   constructor(
     work: Work,
     readonly scope: string,
+    recovery?: Recovery,
   ) {
-    this.saved = work.revision
-    this.view = { work, status: 'ready', error: '', undo: false, redo: false }
+    this.saved = recovery?.previous ?? work.revision
+    this.ticket = recovery?.ticket
+    this.view = {
+      work,
+      status: recovery ? 'error' : 'ready',
+      error: recovery
+        ? recovery.reason + (recovery.temporary ? ' 草稿仅在本次运行中保留，请在退出前导出。' : '')
+        : '',
+      undo: false,
+      redo: false,
+    }
   }
 
   subscribe = (notify: () => void) => {
@@ -125,18 +137,61 @@ export class Draft {
       )
       this.saved = work.revision
     }
+    let warning = ''
+    if (this.ticket) {
+      try {
+        await this.clearRecovery()
+      } catch {
+        // The original transaction has already committed. A failed backup
+        // cleanup is not a failed save and must not offer to discard it.
+        warning = '正文已保存，暂时无法清理恢复草稿。'
+      }
+    }
+    if (this.saved < this.view.work.revision) return
     if (typeof window !== 'undefined') window.removeEventListener('lingyuan:flush', this.closeBarrier)
-    this.notify({ status: 'ready', error: '' })
+    this.notify({ status: 'ready', error: warning })
+  }
+
+  private async clearRecovery() {
+    if (!this.ticket) return
+    await forgetRecovery(this.scope, this.ticket)
+    this.ticket = undefined
+  }
+
+  discard = async () => {
+    clearTimeout(this.timer)
+    await this.clearRecovery()
+    if (typeof window !== 'undefined') window.removeEventListener('lingyuan:flush', this.closeBarrier)
+  }
+
+  private async retain(reason: unknown) {
+    const error = errorText(reason)
+    this.ticket ??= uid()
+    let work: Work, durable: boolean
+    // Another edit can arrive while the recovery copy is being encrypted.
+    do {
+      work = this.view.work
+      durable = await keepRecovery(this.scope, {
+        ticket: this.ticket,
+        previous: this.saved,
+        work,
+        reason: error,
+      })
+    } while (work !== this.view.work)
+    this.notify({
+      status: 'error',
+      error: error + (durable ? ' 已保留恢复草稿。' : ' 草稿仅在本次运行中保留，请在退出前导出。'),
+    })
   }
 
   flush = async () => {
     clearTimeout(this.timer)
-    if (this.saved >= this.view.work.revision) return
+    if (this.saved >= this.view.work.revision && !this.ticket && !this.writing) return
     if (!this.writing) {
       this.writing = this.write()
-        .catch((reason) => {
+        .catch(async (reason) => {
+          await this.retain(reason)
           if (typeof window !== 'undefined') window.removeEventListener('lingyuan:flush', this.closeBarrier)
-          this.notify({ status: 'error', error: errorText(reason) })
           throw reason
         })
         .finally(() => {

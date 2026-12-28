@@ -321,7 +321,7 @@ async function saveOrOpen(item: InboxItem, open = false) {
     await platform.saveFile(item.filename || '灵元文件', item.mime || 'application/octet-stream', bytes)
 }
 export function InboxPanel() {
-  const { inbox, outgoing, status } = useHub()
+  const { inbox, outgoing, status, inFlight } = useHub()
   const [selected, select] = useState<InboxItem>()
   return (
     <>
@@ -335,12 +335,24 @@ export function InboxPanel() {
               重试发送
             </button>
             {outgoing.map((v) => (
-              <Row key={v.wire.id} title={v.peer.name} note={v.failed || when(v.wire.time)}>
-                <IconButton
-                  icon={X}
-                  label="取消发送"
-                  onClick={() => void clearPending(v.wire.id).catch(warn)}
-                />
+              <Row
+                key={v.wire.id}
+                title={v.peer.name}
+                note={
+                  inFlight === v.wire.id
+                    ? '正在发送，等待送达'
+                    : v.failed || (v.uncertain ? '暂未确认送达' : when(v.wire.time))
+                }
+              >
+                {inFlight === v.wire.id ? (
+                  <Spinner />
+                ) : (
+                  <IconButton
+                    icon={X}
+                    label={v.uncertain ? '停止重试' : '取消发送'}
+                    onClick={() => void clearPending(v.wire.id).catch(warn)}
+                  />
+                )}
               </Row>
             ))}
           </div>
@@ -625,7 +637,7 @@ export function CloudLink() {
                         icon={d.platform === 'android' ? Smartphone : Laptop}
                         title={d.name}
                         note={
-                          (peer?.online || Date.now() - d.lastSeen * 1000 < 50000
+                          (online && (peer?.online || Date.now() - d.lastSeen * 1000 < 50000)
                             ? '在线'
                             : '上次在线 ' + when(d.lastSeen * 1000)) +
                           ' · ' +

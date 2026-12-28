@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react'
 import {
   ArrowRight,
   Calculator,
@@ -32,9 +32,10 @@ import {
   type StationSnapshot,
   type Token,
 } from '../engine'
-import { go, id, safeError, show, toast, update, useData, useUI, warn } from '../core/app'
+import { go, id, safeError, show, toast, update, useData, useUI, warn, scope } from '../core/app'
 import {
   account,
+  bindingProblem,
   activate,
   directFlash,
   inspectModels,
@@ -101,7 +102,7 @@ function Secret({
   )
 }
 function Login() {
-  const { busy, error } = useAccount()
+  const { authBusy: busy, error } = useAccount()
   const [view, setView] = useState<'web' | 'pat' | 'deepseek' | 'custom'>('web')
   const [pat, setPat] = useState('')
   const [working, setWorking] = useState(false)
@@ -112,13 +113,29 @@ function Login() {
   const [protocol, setProtocol] = useState<Protocol>('chat')
   const [secretId] = useState(id)
   const [title, setTitle] = useState('')
+  const operation = useRef<AbortController | undefined>(undefined)
+  const cancel = () => {
+    operation.current?.abort()
+    operation.current = undefined
+  }
+  useEffect(() => {
+    window.addEventListener('lingyuan:scope-leave', cancel)
+    return () => {
+      window.removeEventListener('lingyuan:scope-leave', cancel)
+      cancel()
+    }
+  }, [])
   const connect = async (query = false) => {
+    cancel()
+    const ctrl = (operation.current = new AbortController())
+    const owner = scope()
+    const current = () => !ctrl.signal.aborted && operation.current === ctrl && owner === scope()
     if (view === 'web') {
-      await login('web')
+      await login('web', ctrl.signal)
       return
     }
     if (view === 'pat') {
-      await login({ kind: 'pat', pat })
+      await login({ kind: 'pat', pat }, ctrl.signal)
       return
     }
     const route =
@@ -131,24 +148,32 @@ function Login() {
       if (!pat.trim()) throw new Error('输入个人 API 密钥。')
       if (!query && !route.model) throw new Error('输入或选择模型名称。')
       if (query) {
-        const list = await inspectModels(route, pat.trim())
+        const list = await inspectModels(route, pat.trim(), ctrl.signal)
+        if (!current()) return
         if (!list.length) throw new Error('服务未返回模型列表，可手动输入。')
         setNames(list)
         setModel((v) => v || list[0])
         toast('读取到 ' + list.length + ' 个模型')
       } else {
-        if (view === 'deepseek' && !(await inspectModels(route, pat.trim())).includes(route.model))
+        if (
+          view === 'deepseek' &&
+          !(await inspectModels(route, pat.trim(), ctrl.signal)).includes(route.model)
+        )
           throw new Error('密钥未开通该模型。')
+        if (!current()) return
         await engine.setApiKey(route, pat.trim())
+        if (!current()) return
         activate(title, route)
       }
     } catch (e) {
-      setMessage(safeError(e))
+      if (current()) setMessage(safeError(e))
     } finally {
-      setWorking(false)
+      if (current()) setWorking(false)
     }
   }
   const change = (mode: typeof view) => {
+    cancel()
+    setWorking(false)
     setPat('')
     setMessage('')
     setView(mode)
@@ -164,7 +189,10 @@ function Login() {
               ? '使用个人访问令牌'
               : '登录灵元'
       }
-      close={closeDialog}
+      close={() => {
+        cancel()
+        closeDialog()
+      }}
       small
     >
       {view === 'web' ? (
@@ -232,7 +260,15 @@ function Login() {
             label={view === 'pat' ? '灵元个人访问令牌' : 'API 密钥'}
             hint={view === 'pat' ? '在灵元网站的个人设置中获取。模型令牌不能用于账号登录。' : undefined}
           >
-            <Secret value={pat} change={setPat} placeholder={view === 'pat' ? 'nap_…' : '输入自己的密钥'} />
+            <Secret
+              value={pat}
+              change={(v) => {
+                cancel()
+                setWorking(false)
+                setPat(v)
+              }}
+              placeholder={view === 'pat' ? 'nap_…' : '输入自己的密钥'}
+            />
           </Field>
           {view === 'custom' && (
             <>
@@ -286,36 +322,46 @@ function Login() {
   )
 }
 function BindingRows({ close }: { close?: () => void }) {
+  const snapshot = useAccount((s) => s.snapshot)
   const bindings = useData((s) => s.bindings)
   const active = useData((s) => s.activeBinding)
   const [remove, setRemove] = useState<Binding>()
   return (
     <>
-      {bindings.map((b) => (
-        <div className="binding-row" key={b.id}>
-          <button
-            className="choose-binding"
-            data-active={active === b.id}
-            onClick={() => {
-              update({ activeBinding: b.id })
-              close?.()
-              toast('已启用 ' + b.route.model)
-            }}
-          >
-            <span className="model-symbol">
-              {b.route.kind === 'station' ? <Mark size={28} /> : <Server size={21} />}
-            </span>
-            <span className="row-data">
-              <strong>{b.name}</strong>
-              <small>
-                {providerName(b.route)} · {b.route.model}
-              </small>
-            </span>
-            {active === b.id && <Check size={18} className="accent" />}
-          </button>
-          <IconButton label="删除方案" icon={Trash2} size={15} onClick={() => setRemove(b)} />
-        </div>
-      ))}
+      {bindings.map((b) => {
+        const r = b.route
+        const source = r.kind === 'station' ? snapshot?.tokens.find((t) => t.id === r.tokenId) : undefined
+        const reason = bindingProblem(b, snapshot)
+        return (
+          <div className="binding-row" key={b.id}>
+            <button
+              className="choose-binding"
+              data-active={active === b.id}
+              disabled={!!reason}
+              onClick={() => {
+                const problem = bindingProblem(b)
+                if (problem) return toast(problem, 'alert')
+                update({ activeBinding: b.id })
+                close?.()
+                toast('已启用 ' + b.route.model)
+              }}
+            >
+              <span className="model-symbol">
+                {b.route.kind === 'station' ? <Mark size={28} /> : <Server size={21} />}
+              </span>
+              <span className="row-data">
+                <strong>{b.name}</strong>
+                <small title={reason || source?.name}>
+                  {reason && <b className="danger">{reason} · </b>}
+                  {[providerName(r), r.model, source?.suffix, r.protocol].filter(Boolean).join(' · ')}
+                </small>
+              </span>
+              {active === b.id && <Check size={18} className="accent" />}
+            </button>
+            <IconButton label="删除方案" icon={Trash2} size={15} onClick={() => setRemove(b)} />
+          </div>
+        )
+      })}
       {remove && (
         <Confirm
           title="删除模型方案？"
@@ -549,7 +595,7 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
         })
         .catch(() => {})
     return () => ctrl.abort()
-  }, [group, s.profile?.id])
+  }, [group, s])
   const models = useMemo(() => {
     const all = token
       ? availableModels(s, token)

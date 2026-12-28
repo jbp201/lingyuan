@@ -1,4 +1,5 @@
-import type { ApprovalRequest, Mode, Tool, RunEvent, Message, WebMode } from '../engine'
+import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
+import { inputForTurn } from './history'
 import { webCapability } from '../engine/web-sources'
 import {
   data,
@@ -68,11 +69,13 @@ export function stopEntry(thread: Thread, run: string) {
   active.get(run)?.abort()
   engine.stop(run)
 }
-window.addEventListener('lingyuan:scope-leave', () => {
+function cancelCurrentRuns() {
   for (const task of active.values()) task.abort()
   active.clear()
   gates.clear()
-})
+}
+window.addEventListener('lingyuan:scope-leave', cancelCurrentRuns)
+window.addEventListener('lingyuan:sign-out', cancelCurrentRuns)
 export function decide(thread: Thread, run: string, gate: string, allow: boolean, note?: string) {
   if (thread.origin) {
     if (remote)
@@ -332,22 +335,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     ],
   }))
   notifyThread(tid)
-  const files = user.attachments ?? []
-  const messages: Message[] = thread.entries
-    .filter((m) => m.id === user.id || (!isWaiting(m) && m.text && m.state !== 'failed'))
-    .map((m) => ({
-      role: m.role,
-      content: m.text,
-      reasoning: m.role === 'assistant' && m.model === binding.route.model ? m.thinking : undefined,
-      images: m.id === user.id ? files.flatMap((f) => (f.image ? [f.image] : [])) : undefined,
-    }))
-  const materials = files.filter((f) => f.text).map((f) => ({ id: f.id, name: f.name, text: f.text! }))
-  for (const m of thread.entries.slice(-10)) {
-    if (m.id === user.id) continue
-    for (const f of m.attachments ?? [])
-      if (f.text && materials.length < 10 && !materials.some((i) => i.id === f.id))
-        materials.push({ id: f.id, name: f.name, text: f.text })
-  }
+  const { messages, materials } = inputForTurn(thread.entries, user, binding.route.model)
   const currentWorkspace = useCode.getState().workspace
   const work =
     !thread.workspace || thread.workspace.id === currentWorkspace?.project?.id
@@ -474,6 +462,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       if (next && queuedBinding && !control.signal.aborted) void run(tid, next, queuedBinding).catch(warn)
       else if (next)
         patchThread(tid, (t) => ({
+          updated: Math.max(t.updated + 1, Date.now()),
           entries: t.entries.map((e) =>
             e.state === 'queued'
               ? {

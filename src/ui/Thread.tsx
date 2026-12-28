@@ -49,6 +49,7 @@ import {
 } from '../core/runner'
 import { skillById } from '../core/skills'
 import { openPdfExport } from '../core/pdf'
+import { usageCoverage } from '../core/receipts'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
 import { Composer } from './Composer'
@@ -68,6 +69,7 @@ import { platform } from '../platform'
 type EditorAction = (entry: ChatEntry) => void
 type MessageProps = { entry: ChatEntry; thread: ChatThread; edit?: EditorAction }
 export function MessageActions({ entry, thread, edit }: MessageProps) {
+  const coverage = usageCoverage(entry.usage, entry.rounds)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const create = async (kind: StudioKind) => {
@@ -192,10 +194,23 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
       )}
       {entry.usage && (
         <details className="run-meta">
-          <summary>{entry.usage.total.toLocaleString()} tokens</summary>
+          <summary>
+            {coverage === 'unknown'
+              ? '用量未知'
+              : (coverage === 'partial' ? '已知合计 ' : '') +
+                entry.usage.total.toLocaleString() +
+                ' tokens' +
+                (coverage === 'partial' ? '（部分轮次未返回用量）' : '')}
+          </summary>
           <div>
-            输入 {entry.usage.input}　输出 {entry.usage.output}　缓存 {entry.usage.cached}　思考{' '}
-            {entry.usage.reasoning}
+            {coverage !== 'unknown' ? (
+              <>
+                输入 {entry.usage.input}　输出 {entry.usage.output}　缓存 {entry.usage.cached}　思考{' '}
+                {entry.usage.reasoning}
+              </>
+            ) : (
+              '服务未返回用量，请对照站点使用记录。'
+            )}
             {entry.rounds?.map((r) => (
               <div key={r.round}>
                 第 {r.round} 轮 · {(r.elapsedMs / 1000).toFixed(1)} 秒{' '}
@@ -349,6 +364,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           </div>
         ) : null}
         <div className="bubble">{m.text}</div>
+        {m.state === 'stopped' && <p className="footnote">{m.info || '排队已停止，本条未发送给模型。'}</p>}
         <div className="msg-aux">
           {m.state === 'queued' ? (
             <QueuedAction entry={m} thread={t} edit={edit} />

@@ -1,6 +1,11 @@
 import { data, go, openPlan, openThread, scope, threadById, toast, update } from './app'
 import { platform } from '../platform'
 import type { NoticeTarget } from '../platform/contracts'
+import { create } from 'zustand'
+
+export const useDeferredNotice = create<{ target?: NoticeTarget }>(() => ({}))
+export const dismissNotice = () => useDeferredNotice.setState({ target: undefined })
+window.addEventListener('lingyuan:scope-leave', dismissNotice)
 
 export function remind(title: string, body: string, page: NoticeTarget['page'], thread?: string) {
   if (!data().notify || !platform.notify) return
@@ -11,6 +16,11 @@ export function followNotice(target: NoticeTarget) {
     toast('这条提醒来自另一个账号。请切换到原账号后查看。', 'alert')
     return
   }
+  if (document.querySelector('dialog[open]')) {
+    useDeferredNotice.setState({ target })
+    return
+  }
+  dismissNotice()
   if (target.page === 'planner') openPlan({ taskId: target.taskId })
   else if (target.page === 'thread') {
     if (target.thread && threadById(target.thread)) openThread(target.thread)

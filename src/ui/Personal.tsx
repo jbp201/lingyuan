@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import {
   ArrowUpRight,
   CalendarDays,
@@ -35,6 +35,7 @@ import {
   openPlan,
   newest,
   openThread,
+  scope,
   short,
   show,
   toast,
@@ -371,6 +372,13 @@ export function Library() {
   const [q, setQ] = useState('')
   const [project, setProject] = useState(ui().project || '')
   const [draft, setDraft] = useState<Note | undefined>(notes.find((n) => n.id === ui().noteId))
+  const selectedNote = useUI((s) => s.noteId)
+  useEffect(() => {
+    if (selectedNote && selectedNote !== draft?.id) {
+      const entry = notes.find((n) => n.id === selectedNote)
+      if (entry) setDraft(entry)
+    }
+  }, [selectedNote])
   const [confirm, setConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
   const file = useRef<HTMLInputElement>(null)
@@ -391,15 +399,19 @@ export function Library() {
     return item
   }
   const ingest = async (files: File[]) => {
+    const owner = scope()
     setLoading(true)
     try {
       for (const f of files) {
+        if (owner !== scope()) return
         const mat = await asMaterial(f)
+        if (owner !== scope()) return
         const content =
           mat.text ||
           (mat.image && platform.recognizeText
             ? await platform.recognizeText(new Uint8Array(await f.arrayBuffer()))
             : '')
+        if (owner !== scope()) return
         if (!content) throw new Error('没有可读的文字')
         update((s) => ({ notes: [{ ...fresh(), title: f.name, content, source: f.name }, ...s.notes] }))
       }

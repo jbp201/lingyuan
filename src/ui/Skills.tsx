@@ -103,9 +103,25 @@ export function SkillEditor({
     if (item.id !== previous && skillById(item.id))
       return setProblem('这个指令已有技能在使用，请换一个指令。')
     if (item.system.length > 32000) return setProblem('请将工作说明精简到 32000 字以内。')
+    const changed = previous && previous !== item.id
+    const rename = (steps: import('../core/types').WorkflowStep[], from = 0) =>
+      steps.map((step, i) =>
+        i >= from && step.role === previous ? { ...step, role: item.id, title: item.name } : step,
+      )
     update((s) => ({
       skills: [item, ...s.skills.filter((v) => v.id !== previous)],
       favorites: s.favorites.map((v) => (v === previous ? item.id : v)),
+      flows: changed ? s.flows.map((f) => ({ ...f, steps: rename(f.steps) })) : s.flows,
+      workflowRuns: changed
+        ? s.workflowRuns.map((r) =>
+            r.flow.steps.some((step, i) => i >= r.outputs.length && step.role === previous)
+              ? { ...r, flow: { ...r.flow, steps: rename(r.flow.steps, r.outputs.length) } }
+              : r,
+          )
+        : s.workflowRuns,
+      threads: changed
+        ? s.threads.map((t) => (!t.origin && t.skill === previous ? { ...t, skill: item.id } : t))
+        : s.threads,
     }))
     done(item)
     toast('技能已保存，输入 /' + item.id + ' 即可使用')

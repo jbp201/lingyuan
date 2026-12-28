@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { ChevronRight, Plus, Workflow } from 'lucide-react'
-import { data, id, newest, openStudio, scope, update, useData, warn, ui } from '../core/app'
-import { chooseRoute, engine, getBinding } from '../core/models'
+import { id, newest, openStudio, update, useData, warn, ui } from '../core/app'
+import { getBinding } from '../core/models'
 import { allSkills, skillById } from '../core/skills'
-import { defaultSystem } from '../core/runner'
-import type { Flow, FlowProgress, WorkflowStep } from '../core/types'
+import { runWorkflow, saveProgress, stopWorkflow, useJobs } from '../core/workflow'
+import type { Flow, WorkflowStep } from '../core/types'
 import { Field, Modal, Page, Row, Spinner } from './primitives'
 import { Markdown } from './Markdown'
 const presets: Flow[] = (
@@ -46,16 +46,11 @@ export default function Workflows() {
   const { workflowRuns, flows, bindings } = useData()
   const [current, set] = useState<string>()
   const [draft, edit] = useState<Flow | undefined>(() => ui().flowDraft)
-  const [busy, setBusy] = useState<AbortController>()
+  const { active, errors } = useJobs()
+  const busy = current ? active[current] : undefined
+  const issue = current ? errors[current] : undefined
   const item = workflowRuns.find((r) => r.id === current)
-  const change = (progress: FlowProgress) => {
-    update((s) => ({
-      workflowRuns: [
-        { ...progress, updated: Date.now() },
-        ...s.workflowRuns.filter((r) => r.id !== progress.id),
-      ],
-    }))
-  }
+  const change = saveProgress
   const start = (flow: Flow) => {
     const run = {
       id: id(),
@@ -68,55 +63,8 @@ export default function Workflows() {
     change(run)
     set(run.id)
   }
-  const run = async (all = false) => {
-    if (!item || busy || !item.input.trim()) return
-    let current = item
-    const owner = scope(),
-      ctrl = new AbortController()
-    const quit = () => ctrl.abort()
-    window.addEventListener('lingyuan:scope-leave', quit)
-    setBusy(ctrl)
-    try {
-      for (let i = current.outputs.length; i < current.flow.steps.length; i++) {
-        const step = current.flow.steps[i]
-        const binding = step.binding ? getBinding(step.binding) : chooseRoute()
-        if (!binding) {
-          if (step.binding) throw new Error('该步骤指定的模型已移除')
-          break
-        }
-        const role = skillById(step.role)
-        if (!role) throw new Error('该步骤的技能已移除，请编辑流程。')
-        const task =
-          '总目标：' +
-          current.flow.title +
-          '\n本步要求：' +
-          step.task +
-          '\n原始材料：\n' +
-          current.input +
-          '\n此前各步的结果：\n' +
-          current.outputs.map((v, j) => '第' + (j + 1) + '步\n' + v).join('\n')
-        const answer = await engine.run(
-          {
-            mode: 'chat',
-            route: binding.route,
-            thinking: data().thinking,
-            instructions: defaultSystem + '\n' + role.system,
-            messages: [{ role: 'user', content: task }],
-          },
-          { signal: ctrl.signal },
-        )
-        if (scope() !== owner || ctrl.signal.aborted) break
-        if (answer.status !== 'completed') throw new Error(answer.error || '本步骤未完成')
-        current = { ...current, outputs: [...current.outputs, answer.text] }
-        change(current)
-        if (!all) break
-      }
-    } catch (e) {
-      warn(e)
-    } finally {
-      setBusy(undefined)
-      window.removeEventListener('lingyuan:scope-leave', quit)
-    }
+  const run = (all = false) => {
+    if (item) void runWorkflow(item.id, all).catch(warn)
   }
   const selected = item?.flow.steps[item.outputs.length]
   const patch = (num: number, value: Partial<WorkflowStep>) =>
@@ -142,7 +90,19 @@ export default function Workflows() {
         </Field>
         <div className="group-list">
           {item.flow.steps.map((step, i) => (
-            <Row title={step.title} key={step.id} note={step.task}>
+            <Row
+              title={step.title}
+              key={step.id}
+              note={[
+                item.executed?.find((s) => s.step === i)?.label ||
+                  busy?.plan.find((v) => v.index === i)?.binding.name ||
+                  getBinding(step.binding)?.name ||
+                  '未选方案',
+                step.task,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            >
               <span className="tag">
                 {i < item.outputs.length
                   ? '已完成'
@@ -157,7 +117,7 @@ export default function Workflows() {
         </div>
         <div className="row wrap">
           {busy ? (
-            <button className="btn" onClick={() => busy.abort()}>
+            <button className="btn" onClick={() => stopWorkflow(item.id)}>
               <Spinner />
               停止
             </button>
@@ -193,8 +153,13 @@ export default function Workflows() {
             </button>
           )}
         </div>
+        {issue && (
+          <p className="alert-panel" role="status">
+            {issue}
+          </p>
+        )}
         <p className="footnote">
-          每个步骤独立调用一次模型，包含原始材料和前面步骤的结果。关闭应用后可从上次完成处继续。
+          每一步会发送原始材料和此前结果。开始时锁定本轮方案和技能，切换页面后仍会继续。回到运行记录可停止当前流程。重新打开应用后可从上次完成处继续。
         </p>
         {item.outputs.map((text, i) => (
           <details key={i} className="fold" open={i === item.outputs.length - 1}>
@@ -222,6 +187,23 @@ export default function Workflows() {
         </button>
       }
     >
+      {Object.keys(active).length > 0 && (
+        <section className="group-list">
+          {workflowRuns
+            .filter((r) => !!active[r.id])
+            .map((r) => (
+              <Row
+                title={r.flow.title}
+                key={r.id}
+                icon={Workflow}
+                note={'正在处理第 ' + Math.min(r.flow.steps.length, r.outputs.length + 1) + ' 步'}
+                onClick={() => set(r.id)}
+              >
+                <Spinner />
+              </Row>
+            ))}
+        </section>
+      )}
       <div className="skill-grid">
         {[...flows, ...presets].map((flow) => (
           <article key={flow.id} className="skill-card">
@@ -257,7 +239,12 @@ export default function Workflows() {
               <Row
                 key={r.id}
                 title={r.flow.title}
-                note={r.outputs.length + ' / ' + r.flow.steps.length + ' 步'}
+                note={[
+                  active[r.id] ? '进行中' : errors[r.id] ? '已暂停' : '',
+                  r.outputs.length + ' / ' + r.flow.steps.length + ' 步',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 onClick={() => set(r.id)}
               />
             ))}

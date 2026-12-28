@@ -31,6 +31,31 @@
   min-height: 39px;
   padding-inline: 16px;
 }
+.lyx-recovery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: var(--x-tint);
+  border-radius: 12px;
+}
+.lyx-recovery-row > div {
+  min-width: 0;
+}
+.lyx-recovery-row strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyx-recovery-row small {
+  color: var(--x-muted);
+}
+.lyx-recovery-row button {
+  flex: none;
+}
 .lyx-kind-document {
   --file: #346bc3;
   --file-bg: #e7efff;

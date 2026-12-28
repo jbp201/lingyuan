@@ -3,7 +3,7 @@ import { Copy, Download, RefreshCw, Search, WalletCards } from 'lucide-react'
 import { formatQuota, type LogRow, type UsagePage, type UsageQuery } from '../engine'
 import { engine, refreshAccount, useAccount } from '../core/models'
 import { show, toast, warn, safeError } from '../core/app'
-import { localStart } from '../core/receipts'
+import { localStart, receiptWindow } from '../core/receipts'
 import { Empty, Field, IconButton, Modal, Page, Row, Spinner, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
 import { BudgetBox, LocalLedger, UsageTrend, saveRows, usageRows } from './Spend'
@@ -40,6 +40,7 @@ export default function Usage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [to, setTo] = useState(now)
+  const [receiptAt, locate] = useState<number>()
   const [exporting, open] = useState(false)
   const [all, includeAll] = useState(false)
   const [format, saveAs] = useState<'xlsx' | 'csv'>('xlsx')
@@ -47,9 +48,16 @@ export default function Usage() {
   const [count, progress] = useState<number>()
   const running = useRef<AbortController | undefined>(undefined)
   const span = Math.min(days, s?.maxLogDays || days)
+  const period = useMemo(
+    () =>
+      receiptAt == null
+        ? { from: localStart(span, to * 1000), to }
+        : receiptWindow(receiptAt, s?.maxLogDays || 1, to * 1000),
+    [span, to, receiptAt, s?.maxLogDays],
+  )
   const query = useMemo<UsageQuery>(
-    () => ({ from: localStart(span, to * 1000), to, page, pageSize: 20, ...selected }),
-    [span, to, page, selected],
+    () => ({ ...period, page, pageSize: 20, ...selected }),
+    [period, page, selected],
   )
 
   useEffect(() => {
@@ -76,21 +84,22 @@ export default function Usage() {
     const value = { ...none, ...next }
     const first = tabKeys.find(([k]) => value[k])?.[0]
     if (first) setKey(first)
+    if (!value.requestId) locate(undefined)
     apply(value)
     edit(value)
     setPage(1)
   }
   const refresh = () => {
     setTo(now())
+    apply({ ...selected })
     setPage(1)
     if (tab === 'site') void refreshAccount(true)
   }
   const lookup = (requestId: string, at: number) => {
     pick('site')
     take({ requestId })
-    const targetDays = Math.ceil((Date.now() - at) / 86400000) + 1
+    locate(at)
     setTo(now())
-    setDays([1, 7, 30, 90, s?.maxLogDays || 365].find((d) => d >= targetDays) ?? targetDays)
   }
   const exportRows = async () => {
     if (!log || !s || running.current) return
@@ -167,24 +176,39 @@ export default function Usage() {
           </div>
           <BudgetBox s={s} />
           <div className="row spread wrap usage-range">
-            <div className="switch-tabs">
-              {Array.from(new Set([1, 7, 30, 90, span]))
-                .sort((a, b) => a - b)
-                .filter((n) => n <= s.maxLogDays)
-                .map((n) => (
-                  <button
-                    data-active={n === span}
-                    key={n}
-                    onClick={() => {
-                      setDays(n)
-                      setTo(now())
-                      setPage(1)
-                    }}
-                  >
-                    {n === 1 ? '今天' : n + ' 天'}
-                  </button>
-                ))}
-            </div>
+            {receiptAt != null ? (
+              <div className="row wrap">
+                <strong>按本机回执定位</strong>
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    take({})
+                    setTo(now())
+                  }}
+                >
+                  返回近期账单
+                </button>
+              </div>
+            ) : (
+              <div className="switch-tabs">
+                {Array.from(new Set([1, 7, 30, 90, span]))
+                  .sort((a, b) => a - b)
+                  .filter((n) => n <= s.maxLogDays)
+                  .map((n) => (
+                    <button
+                      data-active={n === span}
+                      key={n}
+                      onClick={() => {
+                        setDays(n)
+                        setTo(now())
+                        setPage(1)
+                      }}
+                    >
+                      {n === 1 ? '今天' : n + ' 天'}
+                    </button>
+                  ))}
+              </div>
+            )}
             <div className="row">
               <IconButton icon={RefreshCw} label="刷新记录" disabled={busy} onClick={refresh} />
               <button
@@ -200,14 +224,21 @@ export default function Usage() {
               </button>
             </div>
           </div>
-          <UsageTrend s={s} days={span} to={to} take={(model) => take({ model })} />
+          {receiptAt != null ? (
+            <p className="footnote">
+              查询范围（本机时间）{dateText(period.from)} 至 {dateText(period.to)}
+            </p>
+          ) : (
+            <UsageTrend s={s} days={span} to={to} take={(model) => take({ model })} />
+          )}
           <h2 className="section-title">使用明细</h2>
           <form
             className="log-filter"
             onSubmit={(e) => {
               e.preventDefault()
               setPage(1)
-              apply(draft)
+              if (selected.requestId !== draft.requestId) locate(undefined)
+              apply({ ...draft })
             }}
           >
             <select className="input" value={key} onChange={(e) => setKey(e.target.value as keyof Filter)}>
@@ -247,6 +278,10 @@ export default function Usage() {
               <Spinner />
               正在读取站点记录
             </div>
+          ) : error ? (
+            <button className="btn" onClick={refresh}>
+              重新查询
+            </button>
           ) : log?.rows.length ? (
             <div className="group-list">
               {log.rows.map((r) => (
@@ -266,7 +301,15 @@ export default function Usage() {
               ))}
             </div>
           ) : (
-            <Empty icon={Search} title="这段时间暂无记录" />
+            <Empty
+              icon={Search}
+              title={receiptAt != null ? '没有找到这笔请求的站点记录' : '这段时间暂无记录'}
+              hint={
+                receiptAt != null
+                  ? '记录可能尚未入账、超出站点保留期，或还有其他筛选条件。请稍后再查。'
+                  : undefined
+              }
+            />
           )}
           <div className="row spread">
             <button className="btn" disabled={page <= 1 || busy} onClick={() => setPage((v) => v - 1)}>

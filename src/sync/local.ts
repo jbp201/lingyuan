@@ -152,6 +152,7 @@ export async function disconnectPC() {
   lastGeneration++
   await platform.writeSecret(slot(), null)
   set({ room: undefined, pc: undefined, connected: false, problem: '' })
+  changed()
   if (old) void forgetPC(old).catch(() => {})
   clearTimeout(timer)
   void refresh()

@@ -7,8 +7,25 @@ import { useHub } from '../sync/coordinator'
 import { useLocal } from '../sync/local'
 import { useTasks } from './useTasks'
 import { busy } from '../core/runner'
+import { useDeferredNotice, followNotice, dismissNotice } from '../core/notifications'
 import { Row, Toggle } from './primitives'
 
+export function NoticeBanner() {
+  const pending = useDeferredNotice((s) => s.target)
+  if (!pending) return null
+  return (
+    <div className="ly-notice-banner" role="status">
+      <Bell size={15} />
+      <span>有一条待查看的提醒</span>
+      <button className="text-btn" onClick={() => followNotice(pending)}>
+        继续查看
+      </button>
+      <button className="text-btn subtle" onClick={dismissNotice}>
+        忽略
+      </button>
+    </div>
+  )
+}
 export function TrayActivity() {
   const enabled = useData((s) => s.keepTray)
   const asks = useHub(

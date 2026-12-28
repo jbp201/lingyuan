@@ -56,7 +56,8 @@ import { useTasks } from './ui/useTasks'
 import { usePlanLinks } from './sync/plan-bridge'
 import { PlanSharing } from './ui/PlanLinks'
 import { startPlannerReminders } from './planner/reminders'
-import { TrayActivity } from './ui/Presence'
+import { TrayActivity, NoticeBanner } from './ui/Presence'
+import { useJobs } from './core/workflow'
 import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
@@ -134,6 +135,7 @@ function Nav() {
     .slice(0, 16)
   const count = threads.filter((t) => busy(t)).length
   const teamCount = useTeamStatus((s) => s.running)
+  const workflows = useJobs((s) => Object.keys(s.active).length)
   const due = usePlannerStatus((s) => s.today + s.overdue)
   const pending =
     useLocal((s) => s.host?.pending.length ?? 0) +
@@ -143,7 +145,17 @@ function Nav() {
   const showLink = (k: PageId) => {
     const [title, Icon] = pages[k]
     const n =
-      k === 'tasks' ? count : k === 'link' ? pending : k === 'team' ? teamCount : k === 'planner' ? due : 0
+      k === 'tasks'
+        ? count
+        : k === 'link'
+          ? pending
+          : k === 'team'
+            ? teamCount
+            : k === 'planner'
+              ? due
+              : k === 'workflow'
+                ? workflows
+                : 0
     return (
       <button
         key={k}
@@ -727,6 +739,7 @@ export function App() {
       {isDesktop && <TrayActivity />}
       <div className="workspace-body">
         <Top />
+        <NoticeBanner />
         <main className="page-content">
           <Boundary key={page}>
             <Suspense fallback={<Loading />}>

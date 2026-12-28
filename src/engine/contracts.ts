@@ -251,7 +251,10 @@ export type Approve = (
   signal: AbortSignal,
 ) => Promise<boolean | { allow: boolean; note?: string }>
 
+export type UsageCoverage = 'complete' | 'partial' | 'unknown'
 export interface Usage {
+  /** For a run summary, totals include only the rounds which returned counters. */
+  coverage?: UsageCoverage
   input: number
   output: number
   cached: number
@@ -274,6 +277,8 @@ export interface WebReport {
 }
 export interface Round {
   web?: WebReport
+  /** Start of this model request in Unix milliseconds. Missing on older receipts. */
+  startedAt?: number
   round: number
   model: string
   requestId?: string

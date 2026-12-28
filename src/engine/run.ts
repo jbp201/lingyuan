@@ -132,7 +132,15 @@ function incomplete(turn: Turn): string | undefined {
 }
 
 export function emptyRun(id: string): RunResult {
-  return { id, status: 'error', text: '', reasoning: '', usage: zeroUsage(), rounds: [], steps: [] }
+  return {
+    id,
+    status: 'error',
+    text: '',
+    reasoning: '',
+    usage: { ...zeroUsage(), coverage: 'unknown' },
+    rounds: [],
+    steps: [],
+  }
 }
 
 export async function runAgent(
@@ -154,6 +162,7 @@ export async function runAgent(
   }
   const history: Exchange[] = []
   const seen = new Set<string>()
+  let reported = 0
   let detach: (() => void) | undefined
   let secret = ''
   try {
@@ -188,7 +197,7 @@ export async function runAgent(
       notify({ type: 'start', round, runId: id, model, protocol })
       check(signal)
       const started = Date.now()
-      const receipt: Round = { round, model, elapsedMs: 0, finish: '' }
+      const receipt: Round = { round, model, startedAt: started, elapsedMs: 0, finish: '' }
       const fresh = new Set<string>()
       const reader = new TurnReader(protocol, (type, fragment) => {
         const separator = !fresh.has(type) && result[type] ? '\n\n' : ''
@@ -208,8 +217,16 @@ export async function runAgent(
         receipt.usage = state.usage
         const web = reader.web.report()
         if (web) receipt.web = web
-        if (state.usage) result.usage = combineUsage(result.usage, state.usage)
+        if (state.usage) {
+          result.usage = combineUsage(result.usage, state.usage)
+          reported++
+        }
         result.rounds.push(receipt)
+        result.usage.coverage = !reported
+          ? 'unknown'
+          : reported === result.rounds.length
+            ? 'complete'
+            : 'partial'
         notify({ type: 'usage', round, runId: id, receipt })
       }
       check(signal)

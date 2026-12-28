@@ -1,3 +1,17 @@
+.ly-notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  flex: none;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-notice-banner .text-btn {
+  font-size: 12px;
+}
 .workspace {
   height: 100%;
   padding: var(--top) var(--right) var(--bottom) var(--left);
