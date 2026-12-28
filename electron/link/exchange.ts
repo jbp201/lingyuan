@@ -39,6 +39,9 @@ export class Exchange {
   cursor(deviceId: string) {
     return String(this.cursors.get(deviceId) ?? 0)
   }
+  signal(deviceId: string) {
+    this.cursors.set(deviceId, (this.cursors.get(deviceId) ?? 0) + 1)
+  }
   private used = 0
   list() {
     return this.packets.slice()
@@ -113,8 +116,8 @@ export class Exchange {
         (p) => p.deviceId !== deviceId || p.kind !== kind || p.from !== side || p.ref !== ref,
       )
     this.packets.push(packet)
-    if (side === 'desktop' && ['chat', 'review', 'progress', 'result', 'text'].includes(kind))
-      this.cursors.set(deviceId, (this.cursors.get(deviceId) ?? 0) + 1)
+    if (side === 'desktop' && ['chat', 'review', 'progress', 'result', 'text', 'file'].includes(kind))
+      this.signal(deviceId)
     let total = 0
     for (let i = this.packets.length - 1; i >= 0; i--) {
       const p = this.packets[i]
@@ -131,6 +134,7 @@ export class Exchange {
     if (p.size && this.blobs.delete(p.deviceId + '/' + p.id)) this.used -= p.size
   }
   remove(deviceId: string, id?: string) {
+    if (!id) this.cursors.delete(deviceId)
     this.packets = this.packets.filter((p) => {
       if (p.deviceId !== deviceId || (id && p.id !== id)) return true
       this.dropBlob(p)

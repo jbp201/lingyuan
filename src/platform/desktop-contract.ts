@@ -11,6 +11,7 @@ export type NativeCalls = {
   'file.save': [{ name: string; bytes: Uint8Array; exclusive?: boolean }, boolean]
   'external.open': [string, void]
   'host.command': [HostAction, HostStatus]
+  'host.queued': [string, void]
   'host.profile': [string, void]
   'host.file': [{ deviceId: string; id: string }, string | undefined]
   'desktop.name': [undefined, string]

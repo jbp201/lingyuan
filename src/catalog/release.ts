@@ -1,6 +1,6 @@
 import { unpackSignature } from './signed'
 import { readPublic } from '../platform'
-export const clientVersion = import.meta.env.VITE_LINGYUAN_VERSION || '3.0.0'
+export const clientVersion = import.meta.env.VITE_LINGYUAN_VERSION || '3.0.1'
 export const site = 'https://tonkenbyg.com/lingyuan/'
 export const repo = 'https://github.com/jbp201/lingyuan'
 export type ReleaseFile = {

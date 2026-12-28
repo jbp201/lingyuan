@@ -87,7 +87,7 @@ export class LinkHost {
   private identity?: HostIdentity
   private invite?: { code: string; expires: number; attempts: number }
   private requests = new Map<string, Decision>()
-  private watches = new Map<string, { device: string; expires: number }>()
+  private watches = new Map<string, { device: string; expires: number; pending?: boolean }>()
   private clearWatch(device: string) {
     for (const [key, watch] of this.watches) if (watch.device === device) this.watches.delete(key)
   }
@@ -132,6 +132,15 @@ export class LinkHost {
   }
   readFile(deviceId: string, id: string) {
     return this.exchange.body(deviceId, id)
+  }
+  signalQueued(deviceId: string) {
+    this.prune()
+    if (!this.server?.listening || !this.book.get(deviceId)) return
+    for (const watch of this.watches.values()) {
+      if (watch.device !== deviceId || watch.pending) continue
+      watch.pending = true
+      this.exchange.signal(deviceId)
+    }
   }
   async action(a: HostAction): Promise<HostStatus> {
     this.prune()
@@ -378,6 +387,9 @@ export class LinkHost {
       return send(res, { ticket, expires, cursor: this.exchange.cursor(current.id) })
     }
     if (path === '/v1/channel' && method === 'GET') {
+      // Only an authenticated channel poll resumes message delivery. Status
+      // tickets must never refresh presence, expose packets or confirm reads.
+      for (const watch of this.watches.values()) if (watch.device === client.id) watch.pending = false
       const revision = this.run + '-' + this.revision
       const value = {
         revision,

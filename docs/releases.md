@@ -10,7 +10,7 @@
 2. 在源码根目录运行下面的命令。最后一个参数为预期版本，用于防止拿错批次。
 
 ```powershell
-node scripts/check-release.mjs "D:\Downloads\Lingyuan" 3.0.0
+node scripts/check-release.mjs "D:\Downloads\Lingyuan" 3.0.1
 ```
 
 工具先用源码随附的公钥核对发布清单签名，再核对版本、四个文件的名称、长度、SHA-256 和摘要列表。签名或摘要不符时应停止安装，重新从可信渠道下载。只从同一来源取得文件和一份未签名的摘要列表，无法独立确认发布者。
@@ -27,19 +27,19 @@ npm run types
 npm run build:win
 ```
 
-默认产物在 `release/3.0.0/`。安装版为 EXE，免安装版 ZIP 内有整个运行目录和中文使用指南。解压全部文件后启动 `Lingyuan.exe`，请勿只复制主程序。若已经生成了 `win-unpacked`，单独运行 `npm run build:portable` 可以重新打包 ZIP 和离线指南。
+默认产物在 `release/3.0.1/`。安装版为 EXE，免安装版 ZIP 内有整个运行目录和中文使用指南。解压全部文件后启动 `Lingyuan.exe`，请勿只复制主程序。若已经生成了 `win-unpacked`，单独运行 `npm run build:portable` 可以重新打包 ZIP 和离线指南。
 
 Android 签名、SDK 和构建见 [Android 文档](android.md)。发布新版时，两端使用相同的 `LINGYUAN_VERSION`，Android 使用新的 `LINGYUAN_VERSION_CODE`。保留原应用 ID 和发行密钥，方可覆盖更新。个人开发时可以在本机生成调试包。
 
 ## 发布端准备清单
 
-将验签通过的正式 APK 命名为 `Lingyuan-3.0.0-Android.apk`，与另外三个交付文件放在同一版本目录。清单脚本使用仓库外的发行私钥，公钥需与 `src/catalog/signers.json` 匹配。已有版本的清单和安装包应按原版本号保留，以便核对旧文件。
+将验签通过的正式 APK 命名为 `Lingyuan-3.0.1-Android.apk`，与另外三个交付文件放在同一版本目录。清单脚本使用仓库外的发行私钥，公钥需与 `src/catalog/signers.json` 匹配。已有版本的清单和安装包应按原版本号保留，以便核对旧文件。
 
 ```powershell
 $env:LINGYUAN_MARKET_SIGNING_KEY = 'D:\Signing\catalog.pem'
 $env:LINGYUAN_MIRRORED = 'apk,exe,zip,guide'
-node scripts/release-index.mjs 3.0.0 30000 2026-12-29 '灵元工作台正式版'
-npm run release:check -- release/3.0.0 3.0.0
+node scripts/release-index.mjs 3.0.1 30001 2026-12-29 '灵元工作台正式版'
+npm run release:check -- release/3.0.1 3.0.1
 ```
 
 只有准备好站点镜像的类型才应出现在 `LINGYUAN_MIRRORED` 中。其他类型从 GitHub 版本页获取。将六个文件上传到同一版本，并将站点要提供的交付文件放入 `downloads/`。核对公开下载后，最后更新站点的 `release.json`。这样用户收到更新提示时，安装包已经可以下载。

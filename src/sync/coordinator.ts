@@ -54,6 +54,7 @@ import {
 } from '../core/runner'
 import type { Thread } from '../core/types'
 import { platform, isAndroid, isDesktop } from '../platform'
+import { call } from '../platform/desktop'
 import { local, localSend, hostCommand, resumeLocal } from './local'
 import { remind } from '../core/notifications'
 import { sameTask } from './paths'
@@ -522,6 +523,18 @@ async function forward(peer: PeerRef, body: Message, key?: string, fromThread?: 
   queue.push(row)
   await patch({ outgoing: queue })
   if (serial !== generation) return row.wire.id
+  // A locked phone can keep its native status ticket while its WebView is
+  // paused. Announce the waiting message, keeping the actual packet in the
+  // persistent outbox until the authenticated client resumes.
+  if (
+    isDesktop &&
+    peer.channel === 'lan' &&
+    addr(peer)?.online === false &&
+    body.type !== 'refresh' &&
+    body.type !== 'earlier' &&
+    hub().outgoing.some((entry) => entry.wire.id === row.wire.id)
+  )
+    void call('host.queued', peer.device).catch(warn)
   void drain().catch(warn)
   return row.wire.id
 }

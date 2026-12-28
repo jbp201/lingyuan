@@ -231,6 +231,7 @@ function mount(win: BrowserWindow) {
       return true
     },
     'host.command': (command) => link.action(command),
+    'host.queued': (device) => link.signalQueued(device),
     'host.profile': async (name) => {
       if (!/^(guest|account-[0-9]+)$/.test(name)) throw new Error('设备配置不可用')
       if (profileName !== name) {

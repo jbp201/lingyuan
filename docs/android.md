@@ -42,7 +42,7 @@ $env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
 
 脚本会校验产物签名并输出 SHA-256 校验值。APK 位于 `android/app/build/outputs/apk/release/app-release.apk`，AAB 位于 `android/app/build/outputs/bundle/release/app-release.aab`。调试签名无法直接覆盖正式版，卸载前请先备份本机数据。
 
-候选版本可以在构建进程中设置 `LINGYUAN_VERSION=3.0.0-rc.1` 和 `LINGYUAN_VERSION_CODE=29901`。两个变量未设置时默认构建 `3.0.0`、`30000`。发布更新要保持包名和签名一致，并使用递增的整数版本号，确保候选版可直接升级到正式版。
+可以在构建进程中设置 `LINGYUAN_VERSION` 和 `LINGYUAN_VERSION_CODE`。两个变量未设置时默认构建 `3.0.1`、`30001`。发布更新要保持包名和签名一致，并使用递增的整数版本号，确保候选版可直接升级到正式版。
 
 ## 设备行为
 
