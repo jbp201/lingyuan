@@ -248,7 +248,10 @@ function Nav() {
                     {t.pinned ? (
                       <Pin size={12} />
                     ) : (
-                      <span className="small-dot" data-state={busy(t)?.state || t.entries.at(-1)?.state} />
+                      <span
+                        className="small-dot"
+                        data-state={t.sourceUnavailable ? 'unavailable' : busy(t)?.state || t.entries.at(-1)?.state}
+                      />
                     )}
                     <button title={t.title} onClick={() => openThread(t.id)}>
                       {t.title}

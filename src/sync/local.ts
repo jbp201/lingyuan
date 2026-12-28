@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { platform, isAndroid, isDesktop } from '../platform'
 import { call } from '../platform/desktop'
 import { inBackground, stopStandby, didReceive } from './standby'
-import { issueWatch } from './lan-client'
+import { issueWatch, PairError } from './lan-client'
 import { data, id, safeError, scope, toast, warn } from '../core/app'
 import {
   base64Decode,
@@ -18,6 +18,7 @@ import {
 import { forgetPC, getFile, hello, pair, readChannel, sendPacket, type PendingPair } from './lan-client'
 
 export type LocalState = {
+  phoneLoaded?: boolean
   host?: HostStatus
   pc?: Omit<MobileConnection, 'key'>
   connected: boolean
@@ -41,7 +42,8 @@ function updatePC(item: MobileConnection) {
   pc = item
   const { key: _, ...summary } = item
   roomRevision = undefined
-  set({ pc: summary, room: undefined, problem: '' })
+  set({ pc: summary, phoneLoaded: true, room: undefined, connected: false, problem: '' })
+  changed()
 }
 function changed() {
   window.dispatchEvent(new CustomEvent('lingyuan:local-update'))
@@ -85,6 +87,16 @@ export async function updateRoom() {
     else if (room.cursor) didReceive('lan', room.cursor)
   } catch (e) {
     if (current === pc) {
+      // Only the pinned host rejecting the actual pairing can retire it. A
+      // timeout, a sleeping PC or an expired notification ticket cannot.
+      if (e instanceof PairError && e.code === 401) {
+        pc = undefined
+        roomRevision = undefined
+        set({ room: undefined, pc: undefined, connected: false, problem: '电脑已解除配对，请重新连接。' })
+        changed()
+        await platform.writeSecret(slot(), null).catch(warn)
+        return
+      }
       const wasOnline = local().connected
       set({ connected: false, problem: '暂时无法连接电脑，请检查两端的网络和配对状态。' })
       if (wasOnline) changed()
@@ -131,6 +143,10 @@ export async function initLocal() {
     const saved = await platform.readSecret(slot())
     if (v !== lastGeneration) return
     if (saved) updatePC(JSON.parse(saved))
+    else {
+      set({ phoneLoaded: true })
+      changed()
+    }
   }
   if (v === lastGeneration) void refresh()
 }

@@ -380,7 +380,7 @@ export default function TaskCenter() {
                 state = stateOf(t)
               const src = t.origin
               const peer = src ? peers.find((p) => peerKey(p) === peerKey(src)) : undefined
-              const queued = t.entries.filter((e) => e.state === 'queued').length
+              const queued = t.sourceUnavailable ? 0 : t.entries.filter((e) => e.state === 'queued').length
               const Icon = !src
                 ? undefined
                 : !peer?.online
@@ -389,7 +389,7 @@ export default function TaskCenter() {
                     ? Laptop
                     : Smartphone
               const preview =
-                last?.approval?.summary ||
+                (!t.sourceUnavailable && last?.approval?.summary) ||
                 last?.error ||
                 last?.text ||
                 last?.info ||

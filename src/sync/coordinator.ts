@@ -208,12 +208,52 @@ function peersNow() {
   }
   return list
 }
+// Reconcile only a confirmed roster. An empty list during startup, a paused
+// host or a connection error does not mean that a pairing has been revoked.
+const rosters = new Map<PeerRef['channel'], string>()
+function reconcilePairings(channel: PeerRef['channel'], peers: Peer[]) {
+  const keys = new Set(peers.filter((p) => p.channel === channel).map(peerKey))
+  const signature = [...keys].sort().join(',')
+  if (rosters.get(channel) === signature) return
+  rosters.set(channel, signature)
+  const retiredKey = (key: string) => key.startsWith(channel + '/') && !keys.has(key)
+  const retired = (p: PeerRef) => p.channel === channel && !keys.has(peerKey(p))
+  const stale = (t: Thread) => !!t.origin && !t.sourceUnavailable && retired(t.origin)
+  if (data().threads.some(stale)) {
+    update((s) => ({
+      threads: s.threads.map((t) =>
+        stale(t) ? { ...t, sourceUnavailable: true, historyWait: undefined } : t,
+      ),
+    }))
+  }
+  const { outgoing, requests, reports, rules, known } = hub()
+  const interrupted = (r: DispatchRecord) => !terminal(r.stage) && retired(r.peer)
+  if (
+    !known.some(retiredKey) &&
+    !Object.keys(rules).some(retiredKey) &&
+    !outgoing.some((i) => retired(i.peer)) &&
+    !requests.some((i) => retired(i.peer)) &&
+    !reports.some(interrupted)
+  )
+    return
+  void patch({
+    known: known.filter((k) => !retiredKey(k)),
+    rules: Object.fromEntries(Object.entries(rules).filter(([k]) => !retiredKey(k))),
+    requests: requests.filter((r) => !retired(r.peer)),
+    outgoing: outgoing.filter((r) => !retired(r.peer)),
+    reports: reports.map((r) =>
+      interrupted(r) ? { ...r, stage: 'unpaired', note: '配对已解除。如已发出，请在原设备核对进度。' } : r,
+    ),
+  }).catch(warn)
+}
 function refreshPeers() {
   if (!hub().loaded) return
   const peers = peersNow()
   const fresh = peers.filter((p) => !hub().known.includes(peerKey(p)))
   const reconnected = peers.filter((p) => p.online && !addr(p)?.online)
   set({ peers })
+  if (local().host?.active || local().phoneLoaded) reconcilePairings('lan', peers)
+  if (data().sync && hub().cloud && hub().online) reconcilePairings('account', peers)
   // Replace any old in-flight approval with a stopped snapshot for known peers.
   // A new pairing still uses the user's explicit history selection.
   if (repairedTasks().length)
@@ -378,6 +418,7 @@ function drain() {
       } catch (error) {
         if (serial !== generation) break
         const message = safeError(error)
+        if (!hub().outgoing.some((v) => v.wire.id === mid)) continue
         failed.add(peerKey(row.peer))
         if (error instanceof CloudError && !error.retryable) {
           report(mid, { stage: 'failed', note: message })
@@ -1208,21 +1249,14 @@ export async function answerCloud(request: string, allow: boolean, pub: string) 
 export async function forgetDevice(deviceId: string) {
   await client.forget(deviceId)
   stopStandby()
-  const keep = (p: PeerRef) => p.channel !== 'account' || p.device !== deviceId
-  await patch({
-    outgoing: hub().outgoing.filter((i) => keep(i.peer)),
-    requests: hub().requests.filter((i) => keep(i.peer)),
-  })
   set({ cloud: client.state || undefined })
   refreshPeers()
+  if (hub().cloud) reconcilePairings('account', hub().peers)
 }
 export async function removeDevice() {
   await client.removeDevice()
   await setCloudEnabled(false)
-  await patch({
-    outgoing: hub().outgoing.filter((i) => i.peer.channel !== 'account'),
-    requests: hub().requests.filter((i) => i.peer.channel !== 'account'),
-  })
+  reconcilePairings('account', [])
 }
 export async function initHub() {
   const serial = generation
@@ -1270,6 +1304,7 @@ function reset() {
   for (const timeout of sentTimers.values()) clearTimeout(timeout)
   sentTimers.clear()
   restoreSent.clear()
+  rosters.clear()
   set(initial(), true)
 }
 window.addEventListener('lingyuan:scope-leave', reset)

@@ -17,6 +17,7 @@ const stages: Record<DispatchStage, string> = {
   review: '待审核',
   declined: '已拒绝',
   confirmed: '已确认',
+  unpaired: '配对已解除',
 }
 function ReportAction({ item }: { item: DispatchRecord }) {
   const active = useHub((s) => s.reports.some((r) => waitingFor(r, 'withdraw/' + item.id)))
@@ -31,7 +32,12 @@ function ReportAction({ item }: { item: DispatchRecord }) {
         onClick={() => void withdrawRequest(item.peer, item.id).catch(warn)}
       />
     )
-  if (item.stage === 'stopped' || item.stage === 'declined' || item.stage === 'failed')
+  if (
+    item.stage === 'stopped' ||
+    item.stage === 'declined' ||
+    item.stage === 'failed' ||
+    item.stage === 'unpaired'
+  )
     return (
       <IconButton
         label="复制原消息"

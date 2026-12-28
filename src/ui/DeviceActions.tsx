@@ -313,7 +313,9 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
   const working = busy(thread)
   const Icon = peer?.online ? Wifi : WifiOff
   const status = thread.sourceUnavailable
-    ? '共享已停止'
+    ? peer
+      ? '共享已停止'
+      : '配对已解除'
     : !peer
       ? '未连接，点此恢复配对'
       : !peer.online
@@ -365,15 +367,19 @@ export function WorkTile({ work, thread, entry }: { work: Artifact; thread: Thre
   const [loading, setLoading] = useState(false)
   const hasFile = !!record?.file && record.stage === 'confirmed'
   const waiting = !!record && !terminal(record.stage)
-  const label = hasFile
-    ? record.imported
-      ? '打开本机副本'
-      : '接收并打开'
-    : waiting
-      ? '等待原设备发送'
-      : record?.stage === 'declined'
-        ? '已拒绝，可重新申请'
-        : '申请可编辑副本'
+  const unavailable = !!thread.sourceUnavailable
+  const label =
+    unavailable && !hasFile
+      ? '原设备已停止共享'
+      : hasFile
+        ? record.imported
+          ? '打开本机副本'
+          : '接收并打开'
+        : waiting
+          ? '等待原设备发送'
+          : record?.stage === 'declined'
+            ? '已拒绝，可重新申请'
+            : '申请可编辑副本'
   const transfer = async (force = false) => {
     if (loading || waiting) return
     setLoading(true)
@@ -390,7 +396,11 @@ export function WorkTile({ work, thread, entry }: { work: Artifact; thread: Thre
   }
   return (
     <div className="ly-transfer-work">
-      <button className="artifact-link" disabled={waiting || loading} onClick={() => void transfer()}>
+      <button
+        className="artifact-link"
+        disabled={waiting || loading || (unavailable && !hasFile)}
+        onClick={() => void transfer()}
+      >
         <FileText size={22} />
         <span className="row-data">
           <strong>{work.title}</strong>
@@ -408,7 +418,7 @@ export function WorkTile({ work, thread, entry }: { work: Artifact; thread: Thre
           <FileDown size={18} />
         )}
       </button>
-      {hasFile && (
+      {hasFile && !unavailable && (
         <IconButton
           icon={RefreshCw}
           label="申请最新版本"

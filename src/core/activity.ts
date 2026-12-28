@@ -30,7 +30,8 @@ export function activityFor(
   const unchanged = [original, other].some((t) => !!t && eventOf(t.entries) === id)
   return { id, at, read: !!(old || unchanged || original?.archived || other?.archived) }
 }
-export const unread = (t?: Thread) => !!(t?.activity && !t.activity.read)
+export const unread = (t?: Thread) =>
+  !!(t?.activity && !t.activity.read && !(t.sourceUnavailable && t.activity.id.split('/')[1] === 'review'))
 export const activityKey = (t: Thread) => sourceKey(t) || 'self/' + t.id
 export function markTasks(
   ids: ReadonlySet<string>,

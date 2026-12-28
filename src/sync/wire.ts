@@ -80,6 +80,7 @@ export type DispatchStage =
   | 'declined'
   | 'confirmed'
   | 'review'
+  | 'unpaired'
 export type DispatchRecord = {
   id: string
   fromThread?: string

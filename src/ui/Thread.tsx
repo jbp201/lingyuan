@@ -397,7 +397,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         {t.origin && m.info && m.state !== 'stopped' && <small className="footnote">{m.info}</small>}
         {m.state === 'stopped' && <p className="footnote">{m.info || '排队已停止，本条未发送给模型。'}</p>}
         <div className="msg-aux">
-          {m.state === 'queued' ? (
+          {m.state === 'queued' && !t.sourceUnavailable ? (
             <QueuedAction entry={m} thread={t} edit={edit} />
           ) : (
             <>
@@ -446,7 +446,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             {step.status === 'success' ? (
               <CheckCircle2 size={15} className="success" />
             ) : step.status === 'running' || step.status === 'pending' ? (
-              <Spinner />
+              t.sourceUnavailable ? (
+                <History size={15} />
+              ) : (
+                <Spinner />
+              )
             ) : (
               <X size={15} />
             )}
@@ -901,7 +905,7 @@ export default function ThreadView() {
           <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
         )}
         {thread.sourceUnavailable ? (
-          <p className="hint">原设备已停止共享，当前显示最后一次同步的记录。</p>
+          <p className="hint">共享已停止或配对已解除，当前显示最后一次同步的记录。</p>
         ) : (
           <>
             <Composer thread={thread} />

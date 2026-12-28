@@ -11,7 +11,7 @@ import {
 import type { RemoteInput } from '../core/runner'
 
 export const terminal = (stage: DispatchStage) =>
-  ['done', 'failed', 'declined', 'confirmed', 'stopped'].includes(stage)
+  ['done', 'failed', 'declined', 'confirmed', 'stopped', 'unpaired'].includes(stage)
 export const mutableKey = (c: RemoteInput) =>
   c.kind === 'reply'
     ? undefined
