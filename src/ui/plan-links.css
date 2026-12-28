@@ -1,0 +1,98 @@
+.lys-plan-list {
+  margin: 0 0 16px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lys-plan-list > .section-title {
+  margin-bottom: 3px;
+}
+.lys-plan-share {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
+  min-width: 0;
+  container: ly-plan-share / inline-size;
+}
+.lys-plan-share > summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  padding: 12px 14px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  gap: 10px;
+  cursor: pointer;
+}
+.lys-plan-share > summary span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lys-plan-share > summary small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 3px;
+}
+.lys-plan-share[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.lys-plan-share[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.lys-plan-share > summary::-webkit-details-marker {
+  display: none;
+}
+.lys-plan-actions {
+  padding: 12px 14px;
+  display: grid;
+  gap: 11px;
+  font-size: 13px;
+}
+.lys-plan-actions > p {
+  font-size: 12px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.75;
+}
+.lys-plan-actions .danger {
+  color: var(--danger);
+}
+.lys-plan-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lys-plan-outline {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: min(48vh, 380px);
+  overflow: auto;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  padding: 12px;
+  border-radius: 9px;
+}
+.lys-plan-outline b {
+  color: var(--accent);
+  font-size: 12px;
+}
+.lys-plan-outline small {
+  color: var(--muted);
+}
+.lys-plan-outline p {
+  white-space: pre-wrap;
+  margin: 0;
+}
+@container ly-plan-share (max-width:480px) {
+  .lys-plan-choice {
+    grid-template-columns: 1fr;
+  }
+  .lys-plan-actions .text-btn {
+    min-height: 34px;
+  }
+}

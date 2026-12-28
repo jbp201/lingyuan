@@ -52,6 +52,7 @@ import { local, localSend, hostCommand, resumeLocal } from './local'
 import { remind } from '../core/notifications'
 import { builtin } from '../core/skills'
 import { ownedResult, packResult, importResult } from './works'
+import { refreshPlanLinks, startPlanLinks, stopPlanLinks, receivePlan } from './plan-bridge'
 import { base64Encode, base64Decode, MAX_TRANSFER } from '../shared/lan'
 
 type Out = { peer: PeerRef; wire: Wire; key?: string; failed?: string }
@@ -190,6 +191,7 @@ function refreshPeers() {
   const peers = peersNow()
   const fresh = peers.filter((p) => !hub().known.includes(peerKey(p)))
   set({ peers })
+  refreshPlanLinks(peers)
   if (fresh.length) {
     void patch({ known: [...hub().known, ...fresh.map(peerKey)].slice(-200) }).catch(warn)
     for (const p of fresh) {
@@ -401,7 +403,9 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
   const first = body.items[0]
   const older =
     body.partial && first
-      ? prior.filter((m) => m.at < first.at && !body.items.some((r) => r.id === m.id))
+      ? prior.filter(
+          (m) => m.at < first.at && m.state !== 'queued' && !body.items.some((r) => r.id === m.id),
+        )
       : []
   const entries = [...older, ...body.items]
   for (const r of hub().reports.filter((r) => peerKey(r.peer) === peerKey(peer))) {
@@ -627,6 +631,7 @@ async function deliver(peer: Peer, wire: Wire) {
   const body = wire.body
   if (!addr(peer) || hub().noticed.includes(wire.id)) return
   if (body.type === 'thread') rememberSnapshot(peer, body)
+  else if (body.type === 'schedule') await receivePlan(peer, body)
   else if (body.type === 'request-work') {
     const work = ownedResult(body.thread, body.entry, body.work)
     if (!work) await receipt(peer, wire.id, '该作品已移除或不再共享。')
@@ -872,6 +877,14 @@ export async function initHub() {
   const saved = await readData(storeName(), blank())
   appName = (await platform.deviceName?.().catch(() => '')) || (isAndroid ? '灵元手机' : '灵元电脑')
   if (serial !== generation) return
+  await startPlanLinks({
+    canSend: (p) => !!addr(p),
+    emit: async (p, msg) => {
+      if (serial !== generation) throw new Error('账号已切换')
+      await forward(p, msg, 'schedule/' + msg.link)
+    },
+  }).catch(warn)
+  if (serial !== generation) return
   set({ ...blank(), ...saved, loaded: true, name: saved.name || appName })
   await expireQueue()
   await onLocal()
@@ -879,6 +892,7 @@ export async function initHub() {
 }
 function reset() {
   generation++
+  stopPlanLinks()
   loop = undefined
   sending = undefined
   client.disconnect()

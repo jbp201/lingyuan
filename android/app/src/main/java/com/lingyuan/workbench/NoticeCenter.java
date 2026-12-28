@@ -51,18 +51,21 @@ final class NoticeCenter {
             String scope = data.optString("scope", "");
             String page = data.optString("page", "");
             String thread = data.optString("thread", "");
+            String task = data.optString("taskId", "");
             if (scope.isEmpty() || scope.length() > 256) return null;
             return switch (page) {
                 case "thread" -> thread.isEmpty() || thread.length() > 2048 ? null :
                     new Target(scope, page, thread);
                 case "tasks", "link", "usage" -> new Target(scope, page, "");
+                case "planner" -> task.isEmpty() || task.length() > 160 ? null :
+                    new Target(scope, page, task);
                 default -> null;
             };
         }
 
         JSObject json() {
             JSObject data = new JSObject().put("scope", scope).put("page", page);
-            if (!thread.isEmpty()) data.put("thread", thread);
+            if (!thread.isEmpty()) data.put("planner".equals(page) ? "taskId" : "thread", thread);
             return data;
         }
     }
@@ -86,6 +89,7 @@ final class NoticeCenter {
             case "pair" -> new Text("收到配对请求", "打开设备接力，核对设备后再确认。");
             case "inbox" -> new Text("设备接力有新内容", "打开收件箱查看。");
             case "budget" -> new Text("预算提醒", "打开灵元查看用量。");
+            case "planner" -> new Text("日程提醒", "点击查看待办和日程安排。");
             default -> new Text("有新的动态", "打开灵元查看。");
         };
     }

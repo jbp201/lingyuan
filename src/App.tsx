@@ -29,6 +29,7 @@ import {
   saveLocal,
   scope,
   show,
+  toast,
   ui,
   update,
   useData,
@@ -47,7 +48,11 @@ import { initLocal, useLocal } from './sync/local'
 import { initHub, useHub } from './sync/coordinator'
 import { useTeamStatus } from './team/status'
 import { restoreReceipts } from './core/receipts'
-import { followNotice } from './core/notifications'
+import { enableNotifications, followNotice } from './core/notifications'
+import { usePlannerStatus } from './planner/status'
+import { usePlanLinks } from './sync/plan-bridge'
+import { PlanSharing } from './ui/PlanLinks'
+import { startPlannerReminders } from './planner/reminders'
 import { TrayActivity } from './ui/Presence'
 import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
@@ -72,6 +77,7 @@ const PythonStudio = lazy(() => import('./python'))
 const Board = lazy(() => import('./board'))
 const ScanStudio = lazy(() => import('./scan'))
 const Team = lazy(() => import('./team'))
+const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
@@ -112,13 +118,16 @@ function Nav() {
     .slice(0, 16)
   const count = threads.filter((t) => busy(t)).length
   const teamCount = useTeamStatus((s) => s.running)
+  const due = usePlannerStatus((s) => s.today + s.overdue)
   const pending =
     useLocal((s) => s.host?.pending.length ?? 0) +
     useHub((s) => s.cloud?.invites.filter((i) => i.to === s.cloud?.selfId).length || 0) +
-    useHub((s) => s.requests.length)
+    useHub((s) => s.requests.length) +
+    usePlanLinks((s) => s.links.filter((l) => l.phase === 'invite' || l.conflict).length)
   const showLink = (k: PageId) => {
     const [title, Icon] = pages[k]
-    const n = k === 'tasks' ? count : k === 'link' ? pending : k === 'team' ? teamCount : 0
+    const n =
+      k === 'tasks' ? count : k === 'link' ? pending : k === 'team' ? teamCount : k === 'planner' ? due : 0
     return (
       <button
         key={k}
@@ -229,7 +238,8 @@ function Top() {
   const pending =
     useLocal((s) => s.host?.pending.length ?? 0) +
     useHub((s) => s.cloud?.invites.filter((i) => i.to === s.cloud?.selfId).length || 0) +
-    useHub((s) => s.requests.length)
+    useHub((s) => s.requests.length) +
+    usePlanLinks((s) => s.links.filter((l) => l.phase === 'invite' || l.conflict).length)
   return (
     <div className="topbar">
       <IconButton
@@ -393,11 +403,28 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
   const board = useUI((s) => s.boardRequest)
   const scan = useUI((s) => s.scanRequest)
   const teamRequest = useUI((s) => s.teamRequest)
+  const plannerRequest = useUI((s) => s.plannerRequest)
   switch (page) {
     case 'home':
       return <Home />
     case 'tasks':
       return <Tasks />
+    case 'planner':
+      return (
+        <Planner
+          scope={scope()}
+          saveFile={platform.saveFile}
+          shareFile={platform.shareFile}
+          request={plannerRequest}
+          enableNotifications={enableNotifications}
+          renderSharing={(task) => <PlanSharing task={task} />}
+          onConsumed={() => show({ plannerRequest: undefined })}
+          openThread={openThread}
+          openProject={(project) => go('spaces', { project })}
+          openNote={(noteId) => go('library', { noteId })}
+          ask={(prompt) => newChat(prompt, { skillId: 'planner', mode: 'execute' })}
+        />
+      )
     case 'team':
       return (
         <Team
@@ -588,6 +615,11 @@ export function App() {
     if (!ready) return
     void Promise.all([initLocal(), initHub(), restoreReceipts()]).catch(warn)
     const notice = platform.onNotice?.(followNotice)
+    const reminders = startPlannerReminders(owner, async (n) => {
+      if (scope() !== n.scope || !data().notify) return
+      if (!document.hidden && document.hasFocus()) toast(n.body)
+      await platform.notify?.(n.title, n.body, { scope: n.scope, page: 'planner', taskId: n.taskId })
+    })
     const shortcuts = platform.onShortcut?.((target) => (target === 'compose' ? newChat() : go(target)))
     const shared = platform.onShared?.(receiveShared)
     const drop = (event: DragEvent) => {
@@ -599,6 +631,7 @@ export function App() {
     window.addEventListener('drop', drop)
     return () => {
       notice?.()
+      reminders()
       shortcuts?.()
       shared?.()
       window.removeEventListener('dragover', drop)

@@ -1,7 +1,8 @@
 import type { Artifact, ChatEntry, SourceLink, Thread } from '../core/types'
-import type { Mode } from '../engine'
+import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
 import type { RemoteInput } from '../core/runner'
+import { readPlanPacket, type PlanPacket } from './plan-wire'
 
 export type PeerRef = Omit<SourceLink, 'originalId'>
 export type Permissions = { share: boolean; autoStart: boolean; review: boolean }
@@ -24,6 +25,7 @@ export type Snapshot = {
 }
 export type Message =
   | Snapshot
+  | PlanPacket
   | { type: 'command'; thread: string; command: RemoteInput }
   | { type: 'withdraw'; ref: string }
   | { type: 'request-work'; thread: string; entry: string; work: string }
@@ -113,6 +115,64 @@ export function redactShare(text: string) {
     .replace(/\b(?:sk-|nap_|ghp_|gho_|github_pat_)[a-zA-Z0-9_-]{14,}/g, '[已隐藏令牌]')
     .replace(/Bearer\s+[a-z0-9._~+=/-]{16,}/gi, '[已隐藏授权]')
 }
+function references(values: WebSource[], length: number) {
+  const result: WebSource[] = []
+  const urls = new Set<string>()
+  let budget = 16000
+  for (const item of values) {
+    if (
+      !item ||
+      typeof item.url !== 'string' ||
+      item.url.length > 3072 ||
+      urls.has(item.url) ||
+      redactShare(item.url) !== item.url
+    )
+      continue
+    let url: URL
+    try {
+      url = new URL(item.url)
+    } catch {
+      continue
+    }
+    if (
+      !['https:', 'http:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      Array.from(url.searchParams.keys()).some((k) =>
+        /(?:token|passcode|password|access_key|api[_-]?key|signature|^sig$|^auth$)/i.test(k),
+      )
+    )
+      continue
+    const at = Array.isArray(item.at)
+      ? item.at
+          .filter(
+            (p) =>
+              p &&
+              Number.isInteger(p.from) &&
+              Number.isInteger(p.to) &&
+              p.from >= 0 &&
+              p.from < p.to &&
+              p.to <= length,
+          )
+          .slice(0, 6)
+          .map((p) => ({ from: p.from, to: p.to }))
+      : []
+    const source: WebSource = {
+      url: url.href,
+      title: redactShare(readText(item.title, 200) || url.hostname),
+      date: readText(item.date, 30),
+      at,
+      snippet: '',
+      cited: item.cited === true,
+    }
+    budget -= JSON.stringify(source).length
+    if (budget < 0) break
+    result.push(source)
+    urls.add(item.url)
+    if (result.length === 16) break
+  }
+  return result
+}
 function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
   const item: ChatEntry = {
     id: m.id,
@@ -138,6 +198,14 @@ function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
     item.sharedWorks = m.artifacts
       .slice(-12)
       .map((a) => ({ id: a.id, kind: a.kind, title: redactShare(a.title.slice(0, 110)) }))
+  if (m.role === 'assistant') {
+    const sources = m.rounds?.flatMap((r) => r.web?.sources || []) || m.sharedSources || []
+    if (sources.length)
+      item.sharedSources = references(
+        [...sources].sort((a, b) => Number(b.cited) - Number(a.cited)),
+        item.text.length,
+      )
+  }
   if (m.steps?.length)
     item.steps = m.steps
       .slice(-20)
@@ -158,10 +226,28 @@ function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
       item.approval = { ...m.approval, summary: redactShare(m.approval.summary) }
     else item.info = '需要在原设备上查看并确认操作。'
   }
-  if (item.text.length > 78000) {
-    item.text = item.text.slice(0, 78000) + '\n\n[当前设备仅显示部分内容，请在原设备查看全文。]'
-  }
   return item
+}
+function fitEntry(item: ChatEntry, limit: number) {
+  if (item.text.length <= 78000 && JSON.stringify(item).length <= limit) return item
+  const suffix = '\n\n[请在原设备查看全文。]'
+  let compact = { ...item, text: suffix }
+  if (JSON.stringify(compact).length > limit)
+    compact = { ...compact, sharedSources: undefined, steps: undefined }
+  if (JSON.stringify(compact).length > limit && item.approval)
+    compact = { ...compact, approval: undefined, info: '操作详情较长，请在原设备审批。' }
+  const room = limit - JSON.stringify(compact).length
+  if (room < 0)
+    return { ...compact, text: '', info: '请在原设备查看。', error: undefined, sharedWorks: undefined }
+  let low = 0,
+    high = Math.min(item.text.length, 78000, room)
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2)
+    if (JSON.stringify(item.text.slice(0, mid)).length - 2 <= room) low = mid
+    else high = mid - 1
+  }
+  compact.text = item.text.slice(0, low) + (low < item.text.length ? suffix : '')
+  return compact
 }
 
 export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
@@ -170,7 +256,22 @@ export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
   for (let i = thread.entries.length - 1; i >= 0; i--) {
     const raw = thread.entries[i]
     if (raw.state === 'queued' && items.length > 5) continue
-    const item = syncEntry(raw, peer)
+    const cap =
+      raw.state === 'queued'
+        ? 3500
+        : items.length && items.some((r) => r.state !== 'queued')
+          ? 145000 - chars
+          : 117000
+    if (cap < 1000) break
+    const incoming = syncEntry(raw, peer)
+    if (
+      raw.state !== 'queued' &&
+      items.some((r) => r.state !== 'queued') &&
+      JSON.stringify(incoming).length > cap &&
+      items.length > 1
+    )
+      break
+    const item = fitEntry(incoming, cap)
     const estimate = JSON.stringify(item).length
     if (items.length && (chars + estimate > 145000 || items.length >= 70)) break
     chars += estimate
@@ -204,6 +305,11 @@ export function parseWire(text: string): Wire | undefined {
   if (!v || v.v !== 1 || !validId(v.id) || !Number.isSafeInteger(v.time) || !v.body) return
   const body = v.body
   switch (body.type) {
+    case 'schedule': {
+      const packet = readPlanPacket(body)
+      if (packet) return { v: 1, time: v.time, id: v.id, body: packet }
+      return
+    }
     case 'thread': {
       if (
         !validId(body.thread) ||
@@ -258,6 +364,8 @@ export function parseWire(text: string): Wire | undefined {
                 typeof a.title === 'string',
             )
             .map((a) => ({ id: a.id, title: a.title.slice(0, 140), kind: a.kind }))
+        if (Array.isArray(m.sharedSources) && m.role === 'assistant')
+          item.sharedSources = references(m.sharedSources.slice(0, 16), m.text.length)
         if (Number.isFinite(m.duration)) item.duration = m.duration
         if (Array.isArray(m.steps))
           item.steps = m.steps

@@ -40,6 +40,7 @@ import { CloudLink, AccessRows, InboxPanel, RequestInbox, beginSend } from './Re
 import { useHub } from '../sync/coordinator'
 import { peerKey } from '../sync/wire'
 import { DispatchHistory } from './DispatchHistory'
+import { PlanLinks } from './PlanLinks'
 import { DownloadBox } from './Download'
 
 function DesktopLink() {
@@ -586,6 +587,7 @@ export default function Link() {
           <CloudLink />
         )}
         <InboxPanel />
+        <PlanLinks all />
         <DispatchHistory />
         <h2 className="section-title">本机同步偏好</h2>
         <div className="group-list">

@@ -20,8 +20,9 @@ export type SharedFile = { name: string; bytes: Uint8Array; mime?: string }
 export type SharePayload = { text?: string; file?: SharedFile; files?: SharedFile[] }
 export type NoticeTarget = {
   scope: string
-  page: 'thread' | 'tasks' | 'link' | 'usage'
+  page: 'thread' | 'tasks' | 'link' | 'usage' | 'planner'
   thread?: string
+  taskId?: string
 }
 export interface PlatformBridge {
   kind: 'android' | 'desktop' | 'browser'

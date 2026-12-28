@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowRight,
   Bookmark,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   Copy,
@@ -23,6 +24,7 @@ import {
   go,
   id,
   openStudio,
+  openPlan,
   patchThread,
   scope,
   show,
@@ -147,6 +149,19 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             }
           />
           <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note} />
+          <IconButton
+            icon={CalendarDays}
+            size={15}
+            label="从回复创建待办"
+            onClick={() =>
+              openPlan({
+                thread: thread.id,
+                title: thread.title,
+                text: entry.text,
+                project: thread.project,
+              })
+            }
+          />
           <IconButton
             icon={GitBranch}
             size={15}
@@ -381,7 +396,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             <ChevronDown size={14} />
           </summary>
           {step.note && <p>{step.note}</p>}
-          <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
+          {t.origin ? (
+            <p className="footnote">操作参数和详细结果仅在原设备上显示。</p>
+          ) : (
+            <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
+          )}
         </details>
       ))}
       {m.text && (
@@ -405,6 +424,22 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       )}
       {m.info && <p className="footnote">{m.info}</p>}
       <Sources entry={m} />
+      {m.steps
+        ?.filter((step) => step.status === 'success' && step.reference?.startsWith('planner:'))
+        .map((step) => (
+          <button
+            key={step.id}
+            className="artifact-link"
+            onClick={() => openPlan({ taskId: step.reference!.slice(8) })}
+          >
+            <CalendarDays size={21} />
+            <span className="row-data">
+              <strong>{step.summary}</strong>
+              <small>打开日程与待办</small>
+            </span>
+            <ArrowRight size={16} />
+          </button>
+        ))}
       {m.steps
         ?.filter((s) => s.status === 'success' && s.reference?.startsWith('board:'))
         .map((s) => (
@@ -523,6 +558,14 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           onClick={() => {
             patchThread(t.id, () => ({ archived: !t.archived }))
             close()
+          }}
+        />
+        <Row
+          icon={CalendarDays}
+          title="关联待办"
+          onClick={() => {
+            close()
+            openPlan({ thread: t.id, project: t.project, title: t.title })
           }}
         />
         {!t.origin && (

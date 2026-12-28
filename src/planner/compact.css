@@ -1,0 +1,71 @@
+.lyd-compact {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  gap: 5px;
+}
+.lyd-compact header,
+.lyd-compact > div,
+.lyd-compact button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lyd-compact header {
+  font-size: 13px;
+}
+.lyd-compact header > button {
+  margin-left: auto;
+  color: var(--muted);
+  padding: 6px;
+}
+.lyd-compact small {
+  margin-left: auto;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.lyd-compact small.danger {
+  color: var(--danger);
+}
+.lyd-compact header > small {
+  font: 11px var(--mono);
+  margin-left: 0;
+}
+.lyd-compact > div {
+  min-height: 31px;
+}
+.lyd-compact > div > button:first-child {
+  height: 19px;
+  min-width: 19px;
+  border: 1.5px solid var(--subtle);
+  border-radius: 7px;
+  justify-content: center;
+}
+.lyd-compact > div > button:first-child svg {
+  opacity: 0;
+}
+.lyd-compact > div > button:first-child:hover svg {
+  opacity: 1;
+}
+.lyd-compact > div > button:last-child {
+  flex: 1;
+  font-size: 13px;
+  text-align: left;
+}
+.lyd-compact span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyd-compact > button {
+  padding-block: 7px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.lyd-compact button:hover {
+  color: var(--accent);
+}

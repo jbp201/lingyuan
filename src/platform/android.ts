@@ -18,7 +18,8 @@ import type {
 
 type Transfer = { id: string }
 type NoticePermission = 'granted' | 'prompt' | 'denied'
-type NoticeKind = 'review' | 'request' | 'finished' | 'ended' | 'pair' | 'inbox' | 'budget' | 'update'
+type NoticeKind =
+  'review' | 'request' | 'finished' | 'ended' | 'pair' | 'inbox' | 'budget' | 'update' | 'planner'
 type Shortcut = 'compose' | 'scan' | 'link'
 type SharedSource = Transfer & { name: string; size: number; mime?: string }
 type EventData = { text?: string; file?: SharedSource; files?: SharedSource[] }
@@ -221,6 +222,7 @@ async function receiveBatch(data: EventData, active: () => boolean): Promise<Sha
 
 // The native bridge receives a category, never the notification body, financial figures or a chat title.
 function noticeKind(title: string, body: string, target?: NoticeTarget): NoticeKind {
+  if (target?.page === 'planner') return 'planner'
   if (target?.page === 'usage' || title.includes('预算')) return 'budget'
   if (/待确认|待审核|待审批/.test(title) || /等待审核|需要你审核/.test(body)) return 'review'
   if (title.includes('任务完成')) return 'finished'

@@ -26,6 +26,7 @@ import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types
 import { useCode } from './workspace'
 import { createSceneTool } from '../creative/agent'
 import { createBoardTool } from '../board/agent'
+import { plannerTools } from '../planner/tools'
 
 export const modeLabels: Record<Mode, string> = { chat: '对话', plan: '规划', execute: '执行' }
 export const modeHelp: Record<Mode, string> = {
@@ -387,6 +388,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
         artifacts.push(a)
         flush()
       }),
+      ...plannerTools(account, { thread: tid, project: thread.project }),
       createSceneTool(account),
       createBoardTool(account),
       ...(work?.tools() ?? []),

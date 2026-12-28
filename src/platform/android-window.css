@@ -73,3 +73,78 @@
     overflow-y: auto;
   }
 }
+
+/* A landscape keyboard can leave as little as 115dp below the status bar.
+   Keep the draft, its destination and the action row together until the IME closes. */
+@media (max-height: 245px) {
+  :root[data-ly-ime] .workspace.android {
+    --ly-writing-height: calc(100dvh - var(--top) - var(--bottom));
+  }
+  :root[data-ly-ime]
+    .workspace.android:is([data-active-page='home'], [data-active-page='thread'], [data-active-page='code'])
+    .topbar,
+  :root[data-ly-ime] .workspace.android .lyc-project:has(.lyc-assistant:not([hidden])) > .lyc-top,
+  :root[data-ly-ime] .workspace.android .lyc-assistant .ly-pa-toolbar {
+    display: none;
+  }
+  :root[data-ly-ime] .workspace.android .home-inner {
+    padding-top: 3px;
+  }
+  :root[data-ly-ime] .workspace.android .compose-dock {
+    padding-block: 2px;
+    max-height: var(--ly-writing-height);
+  }
+  :root[data-ly-ime] .workspace.android .compose-shell {
+    padding: 4px 8px;
+  }
+  :root[data-ly-ime] .workspace.android .compose-shell textarea {
+    line-height: 1.4;
+    min-height: 24px;
+    max-height: clamp(24px, calc(var(--ly-writing-height) - 62px), 78px);
+  }
+  :root[data-ly-ime] .workspace.android .compose-actions {
+    margin-top: 2px;
+  }
+  :root[data-ly-ime] .workspace.android .compose-chips {
+    flex-wrap: nowrap;
+    max-height: 30px;
+    overflow: auto;
+    margin-bottom: 2px;
+  }
+  :root[data-ly-ime] .workspace.android .compose-chips ~ textarea {
+    max-height: clamp(24px, calc(var(--ly-writing-height) - 92px), 78px);
+  }
+
+  :root[data-ly-ime] .workspace.android .ly-pa-compose {
+    padding: 2px 8px;
+    max-height: var(--ly-writing-height);
+    overflow: auto;
+  }
+  :root[data-ly-ime] .workspace.android .ly-pa-relate {
+    margin-bottom: 2px;
+  }
+  :root[data-ly-ime] .workspace.android .ly-pa-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(44%, 230px);
+    grid-template-rows: auto auto;
+    column-gap: 5px;
+    padding: 4px 6px;
+    border-radius: 10px;
+  }
+  :root[data-ly-ime] .workspace.android .ly-pa-source {
+    grid-area: 1 / 1;
+    padding: 1px 5px;
+    margin-bottom: 2px;
+  }
+  :root[data-ly-ime] .workspace.android .ly-pa-box textarea {
+    grid-area: 2 / 1;
+    min-height: 24px;
+    max-height: clamp(24px, calc(var(--ly-writing-height) - 66px), 100px);
+    line-height: 1.4;
+  }
+  :root[data-ly-ime] .workspace.android .ly-pa-controls {
+    grid-area: 1 / 2 / -1;
+    align-self: center;
+    margin-top: 0;
+  }
+}

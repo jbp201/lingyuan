@@ -9,10 +9,13 @@ import {
   PenLine,
   Presentation,
 } from 'lucide-react'
-import { go, newest, openStudio, openThread, useData, useUI, when } from '../core/app'
+import { go, newest, openStudio, openThread, useData, useUI, when, scope, openPlan } from '../core/app'
+import { usePlannerStatus } from '../planner/status'
+import { PlannerCompact } from '../planner/PlannerCompact'
 import { skillById } from '../core/skills'
 import { useAccount } from '../core/models'
 import { Composer, invokeSkill } from './Composer'
+import { DeviceActions } from './DeviceActions'
 import type { Glyph } from './primitives'
 
 function Flight() {
@@ -80,11 +83,11 @@ const prompts = [
   ['full-stack', '开发应用', '帮我设计并实现一个能离线使用的网页应用。主要功能是'],
   ['slides', '制作演示', '根据下面的材料做一份可演练的演示稿，每页有讲者备注。'],
 ]
-import { DeviceActions } from './DeviceActions'
 export function Home() {
   const role = skillById(useUI((s) => s.skillId))
   const threads = useData((s) => s.threads)
   const recent = newest(threads.filter((t) => !t.archived)).slice(0, 3)
+  const due = usePlannerStatus((s) => s.overdue + s.today)
   const name = useAccount((s) => s.snapshot?.profile?.displayName)
   return (
     <div className="home-surface">
@@ -104,6 +107,7 @@ export function Home() {
         </div>
         <Composer />
         <DeviceActions home />
+        {due > 0 && <PlannerCompact scope={scope()} open={openPlan} />}
         <div className="prompt-row">
           {role
             ? role.examples.map((prompt) => (

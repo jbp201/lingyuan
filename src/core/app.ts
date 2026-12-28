@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Mode } from '../engine'
 import type { Data, PageId, Thread, UiState } from './types'
 import type { StudioRequest } from '../studio/contract'
+import type { PlannerRequest } from '../planner/contracts'
 import { deviceScope, readData, writeData, flushStorage } from './storage'
 
 export const id = () => crypto.randomUUID()
@@ -239,6 +240,9 @@ export function newChat(prompt = '', extra: { skillId?: string; mode?: Mode; pro
 }
 export function openStudio(request?: Omit<StudioRequest, 'id'>) {
   go('studio', { studioRequest: request ? { id: id(), ...request } : undefined })
+}
+export function openPlan(request?: Omit<PlannerRequest, 'id'>) {
+  go('planner', { plannerRequest: request ? { ...request, id: id() } : undefined })
 }
 export function back() {
   const { sidebar, search, activeDialog, page } = ui()

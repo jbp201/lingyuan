@@ -19,6 +19,7 @@ export default function Tools() {
   const receive = useRef<HTMLInputElement>(null)
   const tools: PageId[] = [
     'spaces',
+    'planner',
     'team',
     'transfer',
     'library',

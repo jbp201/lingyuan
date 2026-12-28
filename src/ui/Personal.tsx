@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   ArrowUpRight,
+  CalendarDays,
   FileText,
   Folder,
   FolderOpen,
@@ -27,6 +28,7 @@ import {
   go,
   id,
   newChat,
+  openPlan,
   newest,
   openThread,
   short,
@@ -51,6 +53,7 @@ import { invokeSkill } from './Composer'
 import { Confirm, Empty, Field, IconButton, Modal, Page, Row, Spinner } from './primitives'
 import { PresenceSettings } from './Presence'
 import { DeviceActions } from './DeviceActions'
+import { PlanLinks } from './PlanLinks'
 import { ThreadMenu } from './Thread'
 import { RequestInbox, beginSend } from './Reach'
 import { DownloadBox } from './Download'
@@ -91,13 +94,17 @@ export function Tasks() {
       title="任务中心"
       caption="查看本机和已配对设备上的任务。"
       action={
-        <button className="btn primary" onClick={() => newChat()}>
-          <Plus size={16} />
-          新对话
-        </button>
+        <div className="row wrap">
+          <IconButton icon={CalendarDays} label="日程待办" onClick={() => openPlan()} />
+          <button className="btn primary" onClick={() => newChat()}>
+            <Plus size={16} />
+            新对话
+          </button>
+        </div>
       }
     >
       <RequestInbox />
+      <PlanLinks />
       <DeviceActions />
       <div className="stack">
         <div className="search-box">
@@ -222,6 +229,20 @@ export function Projects() {
               </button>
               <button className="btn" onClick={() => go('library', { project: current.id })}>
                 添加资料
+              </button>
+              <button
+                className="btn"
+                onClick={() =>
+                  openPlan({
+                    project: current.id,
+                    title: current.title,
+                    text: current.goal,
+                    date: current.due,
+                  })
+                }
+              >
+                <CalendarDays size={15} />
+                安排日程
               </button>
             </div>
           </div>
@@ -487,6 +508,15 @@ export function Library() {
           foot={
             <>
               <IconButton icon={Trash2} label="删除笔记" onClick={() => setConfirm(true)} />
+              <IconButton
+                icon={CalendarDays}
+                label="把笔记加入日程"
+                disabled={!draft.content.trim()}
+                onClick={() => {
+                  const n = store()
+                  if (n) openPlan({ note: n.id, project: n.project, title: n.title, text: n.content })
+                }}
+              />
               <IconButton
                 icon={Share2}
                 label="发送到设备"

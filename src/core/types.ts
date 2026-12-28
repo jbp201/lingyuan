@@ -1,14 +1,17 @@
 import type { AuditEntry, ApprovalRequest, Mode, Round, Route, Thinking, Usage, WebMode } from '../engine'
+import type { WebSource } from '../engine'
 import type { StudioKind, StudioRequest } from '../studio/contract'
 import type { CreativeRequest } from '../creative/scene'
 import type { PythonRequest } from '../python/contracts'
 import type { BoardRequest } from '../board/contracts'
 import type { ScanRequest } from '../scan/contract'
 import type { TeamRequest } from '../team/contracts'
+import type { PlannerRequest } from '../planner/contracts'
 export type PageId =
   | 'home'
   | 'thread'
   | 'tasks'
+  | 'planner'
   | 'spaces'
   | 'studio'
   | 'library'
@@ -81,6 +84,7 @@ export type ChatEntry = {
   attachments?: Attachment[]
   artifacts?: Artifact[]
   sharedWorks?: Artifact[]
+  sharedSources?: WebSource[]
   origin?: string
   /** Local record of the device that queued this entry, never forwarded. */
   sentBy?: string
@@ -178,6 +182,7 @@ export type UiState = {
   boardRequest?: BoardRequest
   scanRequest?: ScanRequest
   teamRequest?: TeamRequest
+  plannerRequest?: PlannerRequest
   archive?: File
   noteId?: string
   focusSkill?: string

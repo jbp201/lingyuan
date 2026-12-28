@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import {
   BookOpen,
   Braces,
+  CalendarDays,
   ChartScatter,
   FileBox,
   FileStack,
@@ -12,7 +13,7 @@ import {
   ScanLine,
   UsersRound,
 } from 'lucide-react'
-import { go, id, newChat, openStudio, safeError, scope, show, toast, update } from '../core/app'
+import { go, id, newChat, openPlan, openStudio, safeError, scope, show, toast, update } from '../core/app'
 import { asMaterial } from '../core/material'
 import { getWorkspace } from '../core/workspace'
 import type { SharePayload } from '../platform/contracts'
@@ -164,6 +165,13 @@ function Intake({ files, text }: Omit<Payload, 'key'>) {
       )}
       {first && (
         <div className="group-list">
+          {single &&
+            (match(/\.(ics|ical)$/i) || first.type === 'text/calendar') &&
+            entry(CalendarDays, '日程与待办', '预览日历文件，选中需要的事项再导入', async () => {
+              const [file] = await source([first])
+              checkScope()
+              openPlan({ file })
+            })}
           {media &&
             entry(ScanLine, '随手扫描', '校正图片、选取 PDF 页面或提取文字', () =>
               go('scan', { scanRequest: { id: id(), files: active } }),

@@ -8,6 +8,7 @@ import { platform } from '../platform'
 import { IconButton, Modal } from './primitives'
 function uniqueSources(m: ChatEntry) {
   const map = new Map<string, WebSource>()
+  for (const item of m.sharedSources || []) map.set(item.url, item)
   for (const round of m.rounds || []) {
     for (const item of round.web?.sources || []) {
       const old = map.get(item.url)
@@ -43,7 +44,7 @@ function contextText(entry: ChatEntry, source: WebSource) {
 export function Sources({ entry }: { entry: ChatEntry }) {
   const [open, setOpen] = useState(false)
   const [full, all] = useState(false)
-  const sources = useMemo(() => uniqueSources(entry), [entry.rounds])
+  const sources = useMemo(() => uniqueSources(entry), [entry.rounds, entry.sharedSources])
   const chosen = sources.filter((s) => s.cited)
   const reads = entry.rounds?.reduce((count, r) => count + (r.web?.calls || 0), 0) || 0
   if (!sources.length) {

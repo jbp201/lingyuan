@@ -55,6 +55,7 @@ export const pages: Record<PageId, [string, Glyph]> = {
   home: ['工作台', House],
   thread: ['对话', MessageSquareText],
   tasks: ['任务中心', ClipboardList],
+  planner: ['日程待办', CalendarDays],
   spaces: ['项目空间', FolderKanban],
   studio: ['科研办公', PanelsTopLeft],
   code: ['编程', SquareTerminal],
@@ -86,6 +87,7 @@ export const sidebarIds: PageId[] = [
   'link',
 ]
 export const extras: PageId[] = [
+  'planner',
   'library',
   'workflow',
   'tools',
