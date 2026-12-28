@@ -58,8 +58,13 @@ const set = useTaskFilter.setState
 window.addEventListener('lingyuan:scope-leave', () => set(initial, true))
 const deviceId = (t: Thread) =>
   t.origin ? (t.originNode ? 'device/' + t.originNode : peerKey(t.origin)) : 'local'
+const states = new WeakMap<Thread, string>()
 function stateOf(t: Thread) {
-  return t.sourceUnavailable ? 'unavailable' : busy(t)?.state || t.entries.at(-1)?.state || 'done'
+  const existing = states.get(t)
+  if (existing) return existing
+  const state = t.sourceUnavailable ? 'unavailable' : busy(t)?.state || t.entries.at(-1)?.state || 'done'
+  states.set(t, state)
+  return state
 }
 function match(t: Thread, tab: Tab) {
   if (tab === '归档') return !!t.archived
@@ -164,6 +169,13 @@ export default function TaskCenter() {
     }
   }
   const reset = !!(tab !== '全部' || query || device || project)
+  const nextTab: Tab = totals['待确认']
+    ? '待确认'
+    : totals['未读']
+      ? '未读'
+      : totals['进行中']
+        ? '进行中'
+        : '全部'
   return (
     <Page
       extra="ly-tasks"
@@ -171,6 +183,13 @@ export default function TaskCenter() {
       caption="查看本机和已配对设备上的任务。"
       action={
         <div className="row wrap">
+          <button
+            className="ly-task-meter"
+            onClick={() => change({ tab: nextTab })}
+            aria-label={'查看' + nextTab + '任务'}
+          >
+            <b>{totals[nextTab]}</b> {nextTab === '全部' ? '项任务' : nextTab}
+          </button>
           {peers.length > 0 && (
             <IconButton
               icon={RefreshCw}

@@ -1,0 +1,68 @@
+.ly-task-price {
+  display: grid;
+  gap: 5px;
+  padding: 12px 15px;
+  background: var(--panel);
+  border-radius: 12px;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.ly-task-price small {
+  font-size: 12px;
+  color: var(--accent);
+}
+.ly-task-price strong {
+  font-size: 15px;
+  font-weight: 620;
+}
+.ly-task-price span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-route-scope {
+  margin-bottom: 16px;
+}
+.ly-route-scope [role='group'] {
+  display: flex;
+  gap: 4px;
+  background: var(--panel);
+  border-radius: 13px;
+  padding: 4px;
+  margin-bottom: 10px;
+}
+.ly-route-scope [role='group'] button {
+  flex: 1;
+  padding: 9px 4px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-route-scope [role='group'] [aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: 0 1px 6px #33355012;
+}
+.ly-route-scope small,
+.ly-route-scope p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ly-route-scope p {
+  color: var(--accent);
+  margin: 6px 0;
+}
+.ly-plan-warning {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 11px;
+  background: var(--panel);
+  color: var(--danger);
+  border-radius: 9px;
+  font-size: 13px;
+  margin-bottom: 8px;
+  line-height: 1.6;
+}

@@ -273,6 +273,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   }
   const base: Partial<UiState> = {
     page,
+    nextBinding: undefined,
     knowledgeIds: undefined,
     vaultFile: undefined,
     focusEntry: undefined,
@@ -312,6 +313,7 @@ export function openThread(thread: string, focusEntry?: string) {
 export function newChat(prompt = '', extra: { skillId?: string; mode?: Mode; project?: string } = {}) {
   go('home', {
     draft: prompt,
+    nextBinding: undefined,
     knowledgeIds: undefined,
     attachments: [],
     mode: data().defaultMode,

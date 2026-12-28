@@ -52,7 +52,7 @@ import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
 import { FollowUp, MaterialChip } from './Materials'
 import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../core/material'
-import { useBinding } from '../core/models'
+import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
 import { busy, modeHelp, modeLabels, sendDraft, stopEntry } from '../core/runner'
 import { allSkills, skillById, skillSearch } from '../core/skills'
@@ -183,7 +183,7 @@ function AttachPicker({ close }: { close: () => void }) {
   )
 }
 export function Composer({ thread }: { thread?: Thread }) {
-  const { draft, mode, attachments, skillId, project, web, localOnly, knowledgeIds } = useUI()
+  const { draft, mode, attachments, skillId, project, web, localOnly, knowledgeIds, nextBinding } = useUI()
   const localChat = thread ? !!thread.private : !!localOnly
   const flipPrivacy = () => {
     if (thread) {
@@ -197,7 +197,8 @@ export function Composer({ thread }: { thread?: Thread }) {
   }
   const projects = useData((s) => s.projects),
     thinking = useData((s) => s.thinking)
-  const binding = useBinding()
+  const plan = useConversationModel(thread, project, nextBinding)
+  const { binding } = plan
   const kind = webCapability(binding?.route)
   const [menu, setMenu] = useState<
     'add' | 'mode' | 'skills' | 'files' | 'options' | 'projects' | 'web' | 'evidence' | 'reviewEvidence'
@@ -648,6 +649,11 @@ export function Composer({ thread }: { thread?: Thread }) {
           )}
         </div>
       )}
+      {!isRemote && plan.problem && (
+        <button className="ly-plan-warning" onClick={() => show({ activeDialog: 'route' })}>
+          {applyLabels[plan.source]} · {plan.problem}，点击重新选择方案
+        </button>
+      )}
       {analysis && (
         <div className="ly-analysis-info">
           <ChartScatter size={14} />
@@ -770,8 +776,17 @@ export function Composer({ thread }: { thread?: Thread }) {
               className="tool-btn model-switch"
               onClick={() => show({ activeDialog: 'route' })}
               title="切换模型"
+              aria-description={binding ? applyLabels[plan.source] + ' · ' + binding.name : plan.problem}
             >
-              <span>{binding?.route.model || '连接模型'}</span>
+              <span>
+                {plan.problem
+                  ? '更换方案'
+                  : binding
+                    ? (plan.source === 'default' ? '' : plan.source === 'thread' ? '对话 · ' : '项目 · ') +
+                      (binding.route.kind === 'station' ? binding.route.group + ' · ' : '') +
+                      binding.route.model
+                    : '连接模型'}
+              </span>
               <ChevronDown size={14} />
             </button>
           </>

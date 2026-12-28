@@ -32,7 +32,8 @@ import {
   warn,
   when,
 } from '../core/app'
-import { useAccount } from '../core/models'
+import { useAccount, providerName } from '../core/models'
+import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { modeLabels } from '../core/runner'
 import { builtin, skillById } from '../core/skills'
 import type { Mode } from '../engine'
@@ -243,6 +244,11 @@ function SendContent({ request }: { request: ShareRequest }) {
 export function RequestInbox() {
   const requests = useHub((s) => s.requests)
   const [current, select] = useState<HandOff>()
+  const original = useData((s) =>
+    current?.thread ? s.threads.find((t) => t.id === current.thread) : undefined,
+  )
+  const plan = useConversationModel(original)
+  const needsModel = !!current && !current.recent && !current.work
   const [choosing, choose] = useState(false)
   const target = useHub((s) =>
     current ? s.peers.find((p) => peerKey(p) === peerKey(current.peer)) : undefined,
@@ -273,7 +279,15 @@ export function RequestInbox() {
           title={
             r.peer.name +
             ' · ' +
-            (r.recent ? '请求同步已有任务' : r.work ? '申请取回作品' : r.thread ? '继续对话' : '新任务')
+            (r.recent
+              ? '请求同步已有任务'
+              : r.work
+                ? '申请取回作品'
+                : r.thread
+                  ? '继续对话'
+                  : r.excerpt
+                    ? '交接对话'
+                    : '新任务')
           }
           note={short(r.text, 72)}
           onClick={() => {
@@ -315,7 +329,9 @@ export function RequestInbox() {
                 </button>
                 <button
                   className="btn primary"
-                  disabled={busy || !!(current.recent && !target?.permission.share)}
+                  disabled={
+                    busy || !!(current.recent && !target?.permission.share) || (needsModel && !plan.binding)
+                  }
                   onClick={() => (current.recent ? choose(true) : void send(true))}
                 >
                   {busy && <Spinner />}
@@ -325,6 +341,42 @@ export function RequestInbox() {
             }
           >
             <p className="share-message">{current.text}</p>
+            {current.excerpt && (
+              <details className="fold">
+                <summary>查看接力对话摘录 · {current.excerpt.length.toLocaleString()} 字符</summary>
+                <p className="share-message">{current.excerpt}</p>
+                <small className="footnote">
+                  批准后，摘录作为本轮文字材料提交给下面的模型。未附带原文件。
+                </small>
+              </details>
+            )}
+            {needsModel &&
+              (plan.binding ? (
+                <div className="ly-task-price">
+                  <small>执行方案 · {applyLabels[plan.source]}</small>
+                  <strong>{plan.binding.name}</strong>
+                  <span>
+                    {providerName(plan.binding.route)} · {plan.binding.route.model} ·{' '}
+                    {plan.binding.route.protocol}
+                  </span>
+                </div>
+              ) : (
+                <div className="ly-task-price">
+                  <strong>{plan.problem || '本机尚未选择模型方案'}</strong>
+                  <button
+                    className="text-btn"
+                    onClick={() => {
+                      select(undefined)
+                      if (original && !original.origin) {
+                        openThread(original.id)
+                        show({ activeDialog: 'route' })
+                      } else go('models')
+                    }}
+                  >
+                    选择可用方案
+                  </button>
+                </div>
+              ))}
             <p className="footnote">
               {current.recent
                 ? target?.permission.share
@@ -332,7 +384,7 @@ export function RequestInbox() {
                   : '这台设备没有共享权限或当前未连接。'
                 : current.work
                   ? '发送当前版本的完整作品，包括其中的批注和可编辑内容。接收端可独立保存，发送后不会自动更新。'
-                  : '将使用本机已启用的模型方案。请确认请求来自你信任的设备。'}
+                  : '本次任务按本机使用的方案计费。请确认请求来自你信任的设备。'}
             </p>
             {errorCaption(issue)}
           </Modal>

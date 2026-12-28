@@ -30,7 +30,11 @@ type EventData = { text?: string; file?: SharedSource; files?: SharedSource[]; i
 type FileChunk = Transfer & { base64: string }
 type NetworkHeader = Omit<NativeReply, 'body'>
 type Native = {
-  relaySession(options: { minutes: RelayDuration; sources?: RelaySource[] }): Promise<RelaySession>
+  relaySession(options: {
+    minutes: RelayDuration
+    sources?: RelaySource[]
+    allChannelsWatched?: boolean
+  }): Promise<RelaySession>
   relayAck(options: RelayAcknowledgement): Promise<void>
   relayStatus(): Promise<RelaySession>
   readSecret(options: { key: string }): Promise<{ value?: string }>
@@ -331,7 +335,8 @@ export const android: PlatformBridge = {
   },
   openNotificationSettings: () => bridge.openNotificationSettings(),
   onNotice: observeNotices,
-  relaySession: (minutes, sources) => bridge.relaySession({ minutes, sources }),
+  relaySession: (minutes, sources, allChannelsWatched) =>
+    bridge.relaySession({ minutes, sources, allChannelsWatched }),
   relayAck: (ack) => bridge.relayAck(ack),
   relayStatus: () => bridge.relayStatus(),
   onRelayTick(callback) {

@@ -1,0 +1,106 @@
+.ly-transcript,
+.ly-recap-list {
+  display: grid;
+  gap: 12px;
+}
+.ly-transcript select,
+.ly-transcript textarea {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  line-height: 1.65;
+}
+.ly-transfer-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
+  gap: 10px;
+}
+.ly-transfer-choices .field {
+  min-width: 0;
+}
+.ly-recap-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ly-recap-title strong {
+  flex: 1;
+  font-size: 14px;
+}
+.ly-recap-title button {
+  font-size: 13px;
+}
+.ly-recap-list {
+  gap: 7px;
+}
+.ly-recap-list label {
+  cursor: pointer;
+  border-radius: 13px;
+  padding: 12px;
+  display: flex;
+  position: relative;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+}
+.ly-recap-list label[data-active='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+.ly-recap-list input {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  opacity: 0;
+}
+.ly-recap-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid var(--line);
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.ly-recap-list label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ly-recap-list [data-active='true'] .ly-recap-mark {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.ly-recap-list label > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ly-recap-list b {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-recap-list label > span span {
+  font-size: 14px;
+  line-height: 1.65;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ly-recap-text {
+  max-height: 30dvh;
+}
+@media (max-width: 440px) {
+  .ly-transfer-chat .modal-foot .btn {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .ly-transfer-chat .modal-foot {
+    gap: 5px;
+  }
+  .ly-transcript textarea {
+    font-size: 15px !important;
+  }
+}

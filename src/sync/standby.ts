@@ -11,7 +11,10 @@ const read = useStandby.getState
 let requestedBy: string | undefined
 let sequence = 0
 let ready = () => false
-let watch: (minutes: number, signal: AbortSignal) => Promise<RelaySource[]> = async () => []
+let watch: (
+  minutes: number,
+  signal: AbortSignal,
+) => Promise<{ sources: RelaySource[]; expected: number }> = async () => ({ sources: [], expected: 0 })
 export const inBackground = () => isAndroid && document.hidden
 export const standbyActive = () => isAndroid && requestedBy === scope() && read().until > Date.now()
 export const waitingForApp = () => inBackground() && read().held
@@ -49,11 +52,14 @@ export async function startStandby(minutes: Exclude<RelayDuration, 0>) {
     const ctl = new AbortController()
     const timeout = setTimeout(() => ctl.abort(), 4200)
     let sources: RelaySource[]
+    let allChannelsWatched = false
     try {
-      sources = (await watch(minutes, ctl.signal)).filter(
+      const requested = await watch(minutes, ctl.signal)
+      sources = requested.sources.filter(
         (s) =>
           /^[A-Za-z0-9_-]{43}$/.test(s.ticket) && /^\d{1,16}$/.test(s.cursor) && s.expires > Date.now(),
       )
+      allChannelsWatched = sources.length > 0 && sources.length === requested.expected
     } finally {
       clearTimeout(timeout)
     }
@@ -61,7 +67,7 @@ export async function startStandby(minutes: Exclude<RelayDuration, 0>) {
       if (current === sequence) stopStandby()
       return
     }
-    const { until } = await platform.relaySession(minutes, sources)
+    const { until } = await platform.relaySession(minutes, sources, allChannelsWatched)
     if (current !== sequence || !eligible()) {
       if (current === sequence) stopStandby()
       else if (!requestedBy) void platform.relaySession(0).catch(() => {})

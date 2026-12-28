@@ -203,7 +203,40 @@
   display: flex;
   margin: 16px auto 0;
 }
+.ly-task-meter {
+  display: none;
+}
 @media (max-width: 760px) {
+  .ly-tasks .page-wrap {
+    padding-top: 10px;
+  }
+  .ly-tasks .page-title > div:first-child {
+    display: none;
+  }
+  .ly-tasks .page-title {
+    margin-bottom: 12px;
+  }
+  .ly-tasks .page-title > div:last-child,
+  .ly-tasks .page-title .row.wrap {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+  }
+  .ly-task-meter {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-right: auto;
+    min-height: 38px;
+    font-size: 13px;
+    color: var(--muted);
+    padding-inline: 1px;
+  }
+  .ly-task-meter b {
+    font-size: 20px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
   .ly-task-filters {
     flex-direction: column;
     align-items: stretch;

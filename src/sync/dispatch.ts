@@ -47,6 +47,13 @@ export function queuedReport(
       work: body.work,
       text: '请求原设备发送可编辑副本',
     }
+  if (body.type === 'handoff')
+    return {
+      ...base,
+      title: '交接对话',
+      text: body.text.replace(/\s+/g, ' ').slice(0, 700),
+      draft: body.text,
+    }
   if (body.type !== 'launch' && body.type !== 'command' && body.type !== 'withdraw') return
   if (body.type === 'withdraw')
     return {

@@ -1,0 +1,177 @@
+import type { LogRow, StationSnapshot, UsagePage } from '../engine'
+import type { Receipt } from './receipts'
+import type { Thread } from './types'
+
+export type ScopeKey = { thread: string } | { project: string }
+export type TurnCost = { r: Receipt; thread: string; title: string; eligible: boolean; duplicate: boolean }
+export type CheckedCharge =
+  | { state: 'missing' | 'ambiguous' }
+  | { state: 'matched'; row: Pick<LogRow, 'requestId' | 'quota' | 'model' | 'group' | 'at' | 'token'> }
+
+export function taskCharges(receipts: Receipt[], threads: Thread[], target: ScopeKey): TurnCost[] {
+  const mine = new Map<string, Thread>()
+  for (const t of threads) {
+    if (t.origin || ('thread' in target ? t.id !== target.thread : t.project !== target.project)) continue
+    for (const m of t.entries) if (m.role === 'assistant') mine.set(m.id, t)
+  }
+  const ids = new Map<string, number>()
+  for (const r of receipts)
+    if (r.request && r.provider === 'station') ids.set(r.request, (ids.get(r.request) || 0) + 1)
+  const list: TurnCost[] = []
+  for (const r of receipts) {
+    const t = mine.get(r.runId)
+    if (!t) continue
+    const duplicate = !!(r.request && r.provider === 'station' && (ids.get(r.request) || 0) > 1)
+    const eligible = !!(r.provider === 'station' && r.request?.trim() && !duplicate)
+    list.push({ r, thread: t.id, title: t.title, eligible, duplicate })
+  }
+  return list
+}
+
+// A local receipt cannot establish a settled charge. Never use approximate
+// timestamps or model names as a substitute for an exact account request ID.
+export function resolveCharge(request: string, page: UsagePage): CheckedCharge {
+  const exact = page.rows.filter((r) => r.requestId === request && r.type === 2)
+  if (!exact.length) return { state: 'missing' }
+  if (
+    exact.length !== 1 ||
+    page.total > page.rows.length ||
+    exact[0].quotaReported === false ||
+    !Number.isFinite(exact[0].quota)
+  )
+    return { state: 'ambiguous' }
+  const { requestId, quota, model, group, at, token } = exact[0]
+  return { state: 'matched', row: { requestId, quota, model, group, at, token } }
+}
+
+export function chargeSummary(rows: TurnCost[], checked: ReadonlyMap<string, CheckedCharge>) {
+  const groups = new Map<
+    string,
+    {
+      name: string
+      model: string
+      count: number
+      tokens: number
+      known: number
+      quota: number
+      matched: number
+    }
+  >()
+  let usage = 0,
+    known = 0,
+    quote = 0,
+    estimated = 0,
+    quota = 0,
+    matched = 0,
+    station = 0
+  for (const { r } of rows) {
+    const name =
+      r.provider === 'station' ? r.group || '灵元' : r.provider === 'deepseek' ? 'DeepSeek' : '自定义'
+    const key = JSON.stringify([r.provider, name, r.model])
+    const item = groups.get(key) || {
+      name,
+      model: r.model,
+      count: 0,
+      tokens: 0,
+      known: 0,
+      quota: 0,
+      matched: 0,
+    }
+    item.count++
+    if (r.tokens !== undefined) {
+      usage += r.tokens
+      known++
+      item.tokens += r.tokens
+      item.known++
+    }
+    if (r.provider === 'station') station++
+    if (r.estimate !== undefined && r.provider === 'station') {
+      quote += r.estimate
+      estimated++
+    }
+    const result = checked.get(r.id)
+    if (result?.state === 'matched') {
+      matched++
+      quota += result.row.quota
+      item.quota += result.row.quota
+      item.matched++
+    }
+    groups.set(key, item)
+  }
+  return {
+    usage,
+    known,
+    quota,
+    matched,
+    quote,
+    estimated,
+    station,
+    groups: [...groups.values()].sort((a, b) => b.count - a.count),
+  }
+}
+
+export function chargeStatus(line: TurnCost, found?: CheckedCharge) {
+  if (line.r.provider !== 'station') return '服务商结算'
+  if (line.duplicate) return '本机编号重复'
+  if (!line.eligible) return '缺少请求编号'
+  if (!found) return '未核对'
+  return found.state === 'matched' ? '已匹配' : found.state === 'missing' ? '未查到消费' : '需人工复核'
+}
+function units(s: StationSnapshot | undefined, n?: number) {
+  if (!s || n === undefined) return ''
+  return s.currency === 'TOKENS' ? n : Number(((n * s.exchangeRate) / s.quotaPerUnit).toFixed(8))
+}
+export function chargeTable(
+  rows: TurnCost[],
+  checked: ReadonlyMap<string, CheckedCharge>,
+  snapshot?: StationSnapshot,
+  detail = false,
+) {
+  const unit = snapshot?.currency || '未换算'
+  return [
+    [
+      '时间（本机）',
+      ...(detail ? ['任务标题', '令牌名称', '请求编号'] : []),
+      '本机方案来源',
+      '分组',
+      '模型',
+      '轮次',
+      '输入 Token',
+      '输出 Token',
+      '缓存 Token',
+      '总 Token',
+      '用时（毫秒）',
+      '核对状态',
+      '本机估算（' + unit + '）',
+      '站点消费（' + unit + '）',
+      '站点原始额度',
+      '站点分组',
+      '站点模型',
+    ],
+    ...rows.map((line) => {
+      const { r } = line
+      const found = checked.get(r.id)
+      const actual = found?.state === 'matched' ? found.row : undefined
+      const source = r.provider === 'station' ? '灵元' : r.provider === 'deepseek' ? 'DeepSeek' : '自定义'
+      return [
+        new Date(r.at).toLocaleString('zh-CN', { hour12: false }),
+        ...(detail ? [line.title, r.token || '', r.request || ''] : []),
+        source,
+        r.group || '',
+        r.model,
+        r.round,
+        r.input ?? '',
+        r.output ?? '',
+        r.cached ?? '',
+        r.tokens ?? '',
+        r.duration,
+        chargeStatus(line, found),
+        units(snapshot, r.estimate),
+        units(snapshot, actual?.quota),
+        actual?.quota ?? '',
+        actual?.group || '',
+        actual?.model || '',
+      ]
+    }),
+  ]
+}

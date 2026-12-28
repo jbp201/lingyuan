@@ -1,4 +1,4 @@
-import { Copy, Undo2, X } from 'lucide-react'
+import { ArrowUpRight, Copy, Undo2, X } from 'lucide-react'
 import { openThread, short, threadById, toast, warn, when } from '../core/app'
 import { copyText } from '../core/clipboard'
 import { clearReport, useHub, withdrawRequest } from '../sync/coordinator'
@@ -48,7 +48,7 @@ function ReportAction({ item }: { item: DispatchRecord }) {
 }
 export function DispatchHistory({ thread, compact = false }: { thread?: string; compact?: boolean }) {
   const reports = useHub((s) => s.reports)
-  const list = reports.filter((r) => (thread ? r.thread === thread : true))
+  const list = reports.filter((r) => (thread ? r.thread === thread || r.fromThread === thread : true))
   if (compact) {
     const item = list[0]
     if (!item) return null
@@ -57,6 +57,12 @@ export function DispatchHistory({ thread, compact = false }: { thread?: string; 
         <span className="small-dot" data-state={item.stage} />
         <b>{stages[item.stage]}</b>
         <span title={item.text}>{item.note || short(item.text, 44)}</span>
+        {item.fromThread && item.thread && item.thread !== thread && threadById(item.thread) && (
+          <button className="text-btn" onClick={() => openThread(item.thread!)}>
+            查看接力
+            <ArrowUpRight size={13} />
+          </button>
+        )}
         <ReportAction item={item} />
         <IconButton
           label="收起反馈"

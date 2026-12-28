@@ -64,6 +64,8 @@ function details(input: unknown): JsonObject {
 
 export function logRow(row: JsonObject): LogRow {
   const other = details(row.other)
+  const hasQuota =
+    typeof row.quota === 'number' || (typeof row.quota === 'string' && row.quota.trim() !== '')
   const actual = str(other.upstream_model_name) || str(other.actual_model_name) || str(other.response_model)
   return {
     id: num(row.id),
@@ -74,6 +76,7 @@ export function logRow(row: JsonObject): LogRow {
     model: str(row.model_name),
     actualModel: actual || undefined,
     requestId: str(row.request_id),
+    quotaReported: hasQuota && Number.isFinite(Number(row.quota)),
     input: num(row.prompt_tokens),
     output: num(row.completion_tokens),
     cached: num(other.cache_tokens ?? other.cache_read_input_tokens),

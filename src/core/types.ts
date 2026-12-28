@@ -52,6 +52,8 @@ export type Layout = {
 }
 export type Project = {
   id: string
+  /** Default for conversations in this project, local to this account and device. */
+  chatBinding?: string
   title: string
   goal: string
   color: string
@@ -138,6 +140,7 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  chatBinding?: string
   activity?: { id: string; at: number; read: boolean }
   usePriorMaterials?: boolean
   knowledgeIds?: string[]
@@ -216,6 +219,7 @@ export type Data = {
 }
 export type UiState = {
   page: PageId
+  nextBinding?: string
   knowledgeIds?: string[]
   thread?: string
   project?: string

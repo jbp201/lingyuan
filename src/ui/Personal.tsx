@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   CalendarDays,
   BookOpenText,
@@ -16,6 +16,7 @@ import {
   Palette,
   PenLine,
   Plus,
+  ReceiptText,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -36,7 +37,7 @@ import {
   useUI,
   when,
 } from '../core/app'
-import { useAccount, useBinding } from '../core/models'
+import { useAccount, useBinding, bindingProblem } from '../core/models'
 import type { Project, Theme } from '../core/types'
 import { modeLabels } from '../core/runner'
 import { IdentityRow, LogoutRow } from './Accounts'
@@ -44,10 +45,13 @@ import { Confirm, Empty, Field, IconButton, Modal, Page, Row } from './primitive
 import { PresenceSettings } from './Presence'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
+const TaskUsage = lazy(() => import('./TaskUsage'))
 
 export function Projects() {
-  const { projects, threads, notes } = useData()
+  const { projects, threads, notes, bindings } = useData()
+  const snapshot = useAccount((s) => s.snapshot)
   const [draft, setDraft] = useState<Project>()
+  const [costs, account] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [open, setOpen] = useState<string | undefined>(useUI.getState().project)
   const current = projects.find((i) => i.id === open)
@@ -68,7 +72,11 @@ export function Projects() {
     if (!current) return
     update((s) => ({
       projects: s.projects.filter((t) => t.id !== current.id),
-      threads: s.threads.map((t) => (t.project === current.id ? { ...t, project: undefined } : t)),
+      threads: s.threads.map((t) =>
+        t.project === current.id
+          ? { ...t, project: undefined, chatBinding: t.chatBinding || current.chatBinding }
+          : t,
+      ),
       notes: s.notes.map((t) => (t.project === current.id ? { ...t, project: undefined } : t)),
     }))
     setOpen(undefined)
@@ -103,10 +111,20 @@ export function Projects() {
             </div>
             <p style={{ whiteSpace: 'pre-wrap' }}>{current.goal || '编辑项目以填写目标和说明'}</p>
             {current.due && <small>截止 {current.due}</small>}
+            <small>
+              项目对话方案 ·{' '}
+              {current.chatBinding
+                ? bindings.find((b) => b.id === current.chatBinding)?.name || '原方案已移除，请编辑项目'
+                : '跟随全局默认'}
+            </small>
             <div className="row wrap">
               <button className="btn primary" onClick={() => newChat('', { project: current.id })}>
                 <Plus size={15} />
                 新建项目对话
+              </button>
+              <button className="btn" onClick={() => account(true)}>
+                <ReceiptText size={16} />
+                项目对话用量
               </button>
               <button className="btn" onClick={() => go('library', { project: current.id })}>
                 添加资料
@@ -190,6 +208,11 @@ export function Projects() {
           }
         />
       )}
+      {current && costs && (
+        <Suspense fallback={null}>
+          <TaskUsage target={{ project: current.id }} title={current.title} close={() => account(false)} />
+        </Suspense>
+      )}
       {draft && (
         <Modal
           small
@@ -217,6 +240,26 @@ export function Projects() {
                 placeholder="将作为本项目对话的额外说明。"
                 onChange={(e) => setDraft({ ...draft, goal: e.target.value })}
               />
+            </Field>
+            <Field label="项目对话默认方案" hint="单条对话可另行固定。模型、分组和令牌以本机方案为准。">
+              <select
+                aria-label="项目对话默认方案"
+                value={draft.chatBinding || ''}
+                onChange={(e) => setDraft({ ...draft, chatBinding: e.target.value || undefined })}
+              >
+                <option value="">跟随全局默认</option>
+                {draft.chatBinding && !bindings.some((b) => b.id === draft.chatBinding) && (
+                  <option disabled value={draft.chatBinding}>
+                    原方案已移除
+                  </option>
+                )}
+                {bindings.map((b) => (
+                  <option key={b.id} value={b.id} disabled={!!bindingProblem(b, snapshot)}>
+                    {b.name}
+                    {bindingProblem(b, snapshot) ? ' · 不可用' : ''}
+                  </option>
+                ))}
+              </select>
             </Field>
             <Field label="截止日期">
               <input

@@ -50,6 +50,9 @@ import {
   useBinding,
 } from '../core/models'
 import type { Binding } from '../core/types'
+import { useProjectChat } from '../core/project-chat'
+import { applyLabels, useConversationModel, type ApplyTo } from '../core/conversation-model'
+import './model-scope.css'
 import type { Quote } from '../engine/quotes'
 import {
   Confirm,
@@ -321,10 +324,19 @@ function Login() {
     </Modal>
   )
 }
-function BindingRows({ close }: { close?: () => void }) {
+function BindingRows({
+  close,
+  selected,
+  choose,
+}: {
+  close?: () => void
+  selected?: string
+  choose?: (id?: string) => void
+}) {
   const snapshot = useAccount((s) => s.snapshot)
   const bindings = useData((s) => s.bindings)
-  const active = useData((s) => s.activeBinding)
+  const global = useData((s) => s.activeBinding)
+  const active = choose ? selected : global
   const [remove, setRemove] = useState<Binding>()
   return (
     <>
@@ -341,6 +353,10 @@ function BindingRows({ close }: { close?: () => void }) {
               onClick={() => {
                 const problem = bindingProblem(b)
                 if (problem) return toast(problem, 'alert')
+                if (choose) {
+                  choose(b.id)
+                  return
+                }
                 update({ activeBinding: b.id })
                 close?.()
                 toast('已启用 ' + b.route.model)
@@ -370,7 +386,8 @@ function BindingRows({ close }: { close?: () => void }) {
           close={() => setRemove(undefined)}
           confirm={() => removeBinding(remove)}
         >
-          「{remove.name}」将从本机移除。不会删除灵元站点上的令牌。
+          「{remove.name}
+          」将从本机移除。使用该方案的固定对话和项目将暂停调用，重新选择后可继续。站点上的令牌将保留。
         </Confirm>
       )}
     </>
@@ -379,11 +396,84 @@ function BindingRows({ close }: { close?: () => void }) {
 function RoutePicker() {
   const bindings = useData((s) => s.bindings)
   const profile = useAccount((s) => s.snapshot?.profile)
+  const { page, thread: current, project: space, nextBinding } = useUI()
+  const code = useProjectChat((s) => s.session?.active)
+  const tid = page === 'thread' ? current : page === 'code' ? code : undefined
+  const t = useData((s) => (tid ? s.threads.find((item) => item.id === tid) : undefined))
+  const global = useData((s) => s.activeBinding)
+  const canPin = page === 'home' || (!!t && !t.origin)
+  const plan = useConversationModel(
+    t,
+    page === 'home' ? space : undefined,
+    page === 'home' ? nextBinding : undefined,
+  )
+  const project = canPin ? plan.project : undefined
+  const [target, setTarget] = useState<ApplyTo>(() =>
+    canPin ? (plan.fixed || t ? 'thread' : project ? 'project' : 'default') : 'default',
+  )
+  const modes: ApplyTo[] = ['thread', ...(project ? ['project' as const] : []), 'default']
+  const selected = target === 'thread' ? plan.fixed : target === 'project' ? project?.chatBinding : global
+  const choose = (id?: string) => {
+    if (target === 'thread') {
+      if (t && !t.origin)
+        update((s) => ({
+          threads: s.threads.map((item) => (item.id === t.id ? { ...item, chatBinding: id } : item)),
+        }))
+      else if (page === 'home') show({ nextBinding: id })
+      else return
+    } else if (target === 'project' && project) {
+      update((s) => ({
+        projects: s.projects.map((item) =>
+          item.id === project.id ? { ...item, chatBinding: id, updated: Date.now() } : item,
+        ),
+      }))
+    } else if (id) update({ activeBinding: id })
+    else return
+    closeDialog()
+    const name = bindings.find((item) => item.id === id)?.name
+    toast(applyLabels[target] + ' · ' + (name || '已恢复跟随上级方案'))
+  }
   return (
     <Modal title="切换模型" small close={closeDialog}>
+      {canPin && (
+        <section className="ly-route-scope">
+          <div role="group" aria-label="方案生效范围">
+            {modes.map((key) => (
+              <button key={key} aria-pressed={key === target} onClick={() => setTarget(key)}>
+                {applyLabels[key]}
+              </button>
+            ))}
+          </div>
+          <small>
+            {target === 'thread'
+              ? '固定此对话的模型、分组和令牌。来自配对设备的回复也按本机选择处理。'
+              : target === 'project'
+                ? '项目「' + project?.title + '」的对话共用此方案，单独固定过的对话保持原选择。'
+                : '用于未单独指定方案的对话与工具。'}
+          </small>
+          {plan.saved && (
+            <p>
+              本次使用 · {plan.saved.name} · {applyLabels[plan.source]}
+            </p>
+          )}
+          {plan.problem && errorCaption(plan.problem + '，请重新选择。')}
+        </section>
+      )}
+      {canPin && target !== 'default' && (
+        <div className="group-list">
+          <Row
+            icon={Layers3}
+            title={target === 'thread' && project?.chatBinding ? '跟随项目默认' : '跟随全局默认'}
+            note="使用上一级设置"
+            onClick={() => choose(undefined)}
+          >
+            {!selected && <Check size={16} className="accent" />}
+          </Row>
+        </div>
+      )}
       {bindings.length > 0 && (
         <section className="group-list">
-          <BindingRows close={closeDialog} />
+          <BindingRows selected={selected} choose={choose} close={closeDialog} />
         </section>
       )}
       <div className="group-list">

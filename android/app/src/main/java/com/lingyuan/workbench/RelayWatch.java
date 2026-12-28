@@ -23,14 +23,17 @@ final class RelayWatch {
     private final Context context;
     private final NativeTransport network;
     private final NoticeCenter notices;
+    private final Runnable allRevoked;
     private final List<Source> sources = new ArrayList<>(2);
+    private boolean completeCoverage;
     private long until;
     private long elapsedDeadline;
 
-    RelayWatch(Context context, NativeTransport network, NoticeCenter notices) {
+    RelayWatch(Context context, NativeTransport network, NoticeCenter notices, Runnable allRevoked) {
         this.context = context.getApplicationContext();
         this.network = network;
         this.notices = notices;
+        this.allRevoked = allRevoked;
     }
 
     private static BigInteger cursor(Object raw) {
@@ -46,7 +49,7 @@ final class RelayWatch {
         return cursor(result.opt("cursor"));
     }
 
-    void configure(Object raw) {
+    void configure(Object raw, boolean allChannelsWatched) {
         clear();
         if (raw == null || raw == JSONObject.NULL) return;
         if (!(raw instanceof JSONArray items) || items.length() > 2) throw new IllegalArgumentException();
@@ -57,6 +60,8 @@ final class RelayWatch {
             if (sources.stream().anyMatch(item -> item.channel.equals(channel))) throw new IllegalArgumentException();
             sources.add(new Source(channel, data));
         }
+        // A WebView-only channel may still be available even if every native grant is revoked.
+        completeCoverage = allChannelsWatched && !sources.isEmpty();
     }
 
     void activate(long until, long elapsedDeadline) {
@@ -94,6 +99,7 @@ final class RelayWatch {
     }
 
     void clear() {
+        completeCoverage = false;
         for (Source source : sources) source.close();
         sources.clear();
         until = elapsedDeadline = 0;
@@ -111,6 +117,7 @@ final class RelayWatch {
         long lastAck = SystemClock.elapsedRealtime();
         long lastReminder;
         boolean notified;
+        boolean revoked;
         int generation;
         Runnable abort;
 
@@ -152,7 +159,13 @@ final class RelayWatch {
         void finish(int request, int code, String data) {
             if (request != generation || ticket == null) return;
             abort = null;
-            if (remaining() <= 0 || code == 401 || code == 403 || code == 410) {
+            if (code == 401 || code == 403 || code == 410) {
+                revoked = true;
+                close();
+                if (completeCoverage && sources.stream().allMatch(item -> item.revoked)) allRevoked.run();
+                return;
+            }
+            if (remaining() <= 0) {
                 close();
                 return;
             }

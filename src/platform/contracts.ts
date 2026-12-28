@@ -47,7 +47,11 @@ export interface PlatformBridge {
   notify?(title: string, body: string, target?: NoticeTarget): Promise<void>
   onNotice?(callback: (target: NoticeTarget) => void): () => void
   onResume?(callback: () => void): () => void
-  relaySession?(minutes: RelayDuration, sources?: RelaySource[]): Promise<RelaySession>
+  relaySession?(
+    minutes: RelayDuration,
+    sources?: RelaySource[],
+    allChannelsWatched?: boolean,
+  ): Promise<RelaySession>
   relayAck?(options: RelayAcknowledgement): Promise<void>
   relayStatus?(): Promise<RelaySession>
   onRelayTick?(callback: (state: RelaySession) => void): () => void

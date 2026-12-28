@@ -16,6 +16,7 @@ import {
   PenLine,
   Pin,
   Presentation,
+  ReceiptText,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -63,6 +64,8 @@ import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
+const TaskUsage = lazy(() => import('./TaskUsage'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
@@ -566,6 +569,8 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
 }
 export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
   const [choosing, select] = useState(false)
+  const [delegating, delegate] = useState(false)
+  const [charges, account] = useState(false)
   const peers = useHub((s) => s.peers.some((p) => p.permission.share))
   const sharing = useData((s) => s.syncConversations)
   const [title, setTitle] = useState(t.title)
@@ -574,6 +579,18 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
     renameThread(t.id, title)
     close()
   }
+  if (delegating)
+    return (
+      <Suspense fallback={null}>
+        <ConversationTransfer thread={t} close={close} />
+      </Suspense>
+    )
+  if (charges)
+    return (
+      <Suspense fallback={null}>
+        <TaskUsage title={t.title} target={{ thread: t.id }} close={close} />
+      </Suspense>
+    )
   return (
     <Modal title="对话选项" small close={close}>
       {choosing && <ShareHistory task={t.id} close={close} />}
@@ -624,8 +641,29 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             openPlan({ thread: t.id, project: t.project, title: t.title })
           }}
         />
+        {!t.origin && (
+          <Row
+            icon={ReceiptText}
+            title="对话用量"
+            note="按请求核对模型消耗、分组和站点记录"
+            onClick={() => account(true)}
+          />
+        )}
         {peers && sharing && !t.origin && !t.private && !t.archived && (
-          <Row title="同步到配对设备" icon={MonitorSmartphone} onClick={() => select(true)} />
+          <>
+            <Row
+              title="同步到配对设备"
+              note="对方可以查看进度，回复仍由本机处理"
+              icon={MonitorSmartphone}
+              onClick={() => select(true)}
+            />
+            <Row
+              title="交给另一台设备继续"
+              note="选择几段正文，由对方开新任务并使用它的模型"
+              icon={GitBranch}
+              onClick={() => delegate(true)}
+            />
+          </>
         )}
         {!t.origin && (
           <Row
@@ -835,7 +873,7 @@ export default function ThreadView() {
         </div>
       </div>
       <div className="compose-dock">
-        {thread.origin && <DispatchHistory thread={thread.id} compact />}
+        <DispatchHistory thread={thread.id} compact />
         {below && !focus && (
           <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
         )}

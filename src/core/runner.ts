@@ -23,7 +23,8 @@ import {
   discardDraft,
 } from './app'
 import { remind } from './notifications'
-import { chooseRoute, engine, getBinding, refreshAccount } from './models'
+import { engine, getBinding, refreshAccount } from './models'
+import { selectConversation } from './conversation-model'
 import { skillById } from './skills'
 import { workTools } from './tools'
 import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types'
@@ -172,6 +173,7 @@ export type Submission = {
   files?: Attachment[]
   project?: string
   binding?: Binding
+  nextBinding?: string
   origin?: string
   sentBy?: string
   refId?: string
@@ -207,7 +209,9 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const target = existing?.workspace || input.workspace
   if (target && input.mode !== 'chat' && target.id !== useCode.getState().workspace?.project?.id)
     throw new Error('请先在编程台打开原项目「' + target.name + '」，再继续规划或执行。')
-  const route = input.binding ?? (input.quiet ? getBinding() : chooseRoute())
+  const route =
+    input.binding ??
+    selectConversation(existing, existing?.project ?? input.project, input.nextBinding, input.quiet)
   if (!route) {
     if (input.quiet) throw new Error('接收设备还没有选择模型')
     return
@@ -242,6 +246,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         project: input.project,
         workspace: input.workspace,
         knowledgeIds: input.knowledgeIds,
+        chatBinding: input.nextBinding,
         title: short(prompt || input.files?.[0]?.name || '新对话', 34),
         created: now,
         updated: now,
@@ -276,6 +281,7 @@ export function sendDraft() {
     skill: s.skillId,
     files: s.attachments,
     knowledgeIds: s.knowledgeIds,
+    nextBinding: s.thread ? undefined : s.nextBinding,
     project: s.project,
   }).catch(warn)
 }
@@ -545,6 +551,7 @@ export function forkThread(thread: Thread, entry?: string) {
     workspace: thread.workspace,
     usePriorMaterials: thread.usePriorMaterials,
     knowledgeIds: thread.knowledgeIds,
+    chatBinding: thread.origin ? undefined : thread.chatBinding,
     entries: parts.map((m) => ({
       ...m,
       id: ids.get(m.id)!,

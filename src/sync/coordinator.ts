@@ -20,7 +20,8 @@ import {
   type DispatchRecord,
 } from './wire'
 import { progressFor, queuedReport, terminal, timeLimit, waitingFor } from './dispatch'
-import { account, engine, getBinding, useAccount } from '../core/models'
+import { account, engine, useAccount } from '../core/models'
+import { selectConversation } from '../core/conversation-model'
 import {
   data,
   id,
@@ -64,7 +65,14 @@ import { ownedResult, packResult, importResult } from './works'
 import { refreshPlanLinks, startPlanLinks, stopPlanLinks, receivePlan } from './plan-bridge'
 import { base64Encode, base64Decode, MAX_TRANSFER } from '../shared/lan'
 
-type Out = { peer: PeerRef; wire: Wire; key?: string; failed?: string; uncertain?: boolean }
+type Out = {
+  peer: PeerRef
+  wire: Wire
+  key?: string
+  failed?: string
+  uncertain?: boolean
+  fromThread?: string
+}
 type Saved = {
   nodeId: string
   rules: Record<string, Permissions>
@@ -259,6 +267,17 @@ useData.subscribe((state, previous) => {
     return
   const next = hub().outgoing.filter((row) => {
     const packet = row.wire.body
+    if (packet.type === 'handoff') {
+      const source = threadById(row.fromThread)
+      if (state.syncConversations && source && !source.private && !source.origin) return true
+      if (hub().inFlight === row.wire.id) return true
+      report(row.wire.id, {
+        stage: 'stopped',
+        note: '原对话已停止共享，已移出待发队列。',
+        draft: undefined,
+      })
+      return false
+    }
     if (packet.type !== 'thread' && packet.type !== 'history') return true
     const item = threadById(packet.type === 'history' ? packet.snapshot.thread : packet.thread)
     return !!(state.syncConversations && item && !item.private)
@@ -324,7 +343,11 @@ function drain() {
       try {
         const target = addr(row.peer)
         const source =
-          body.type === 'thread' ? body.thread : body.type === 'history' ? body.snapshot.thread : undefined
+          body.type === 'thread'
+            ? body.thread
+            : body.type === 'history'
+              ? body.snapshot.thread
+              : row.fromThread
         const drop =
           source &&
           (!data().syncConversations ||
@@ -332,6 +355,8 @@ function drain() {
             !threadById(source) ||
             threadById(source)?.private)
         if (!drop) await transmit(row)
+        else if (body.type === 'handoff')
+          report(mid, { stage: 'stopped', note: '共享权限已移除，未发送。', draft: undefined })
         if (serial !== generation) break
         if (hub().reports.some((r) => r.id === mid && r.stage === 'sending')) report(mid, { stage: 'sent' })
         await patch({ outgoing: hub().outgoing.filter((v) => v.wire.id !== mid) })
@@ -379,11 +404,16 @@ export async function clearPending(mid: string) {
   )
   await patch({ outgoing: hub().outgoing.filter((v) => v.wire.id !== mid) })
 }
-async function forward(peer: PeerRef, body: Message, key?: string) {
+async function forward(peer: PeerRef, body: Message, key?: string, fromThread?: string) {
   const serial = generation
   if (!addr(peer)) throw new Error('设备不在已配对列表中，请检查设备接力。')
   const identity = body.type === 'command' && body.command.kind === 'reply' ? body.command.id : id()
-  const row: Out = { peer: copyPeer(peer), key, wire: { v: 1, id: identity, time: time(), body } }
+  const row: Out = {
+    peer: copyPeer(peer),
+    key,
+    fromThread,
+    wire: { v: 1, id: identity, time: time(), body },
+  }
   const queue = hub().outgoing.filter(
     (v) => v.wire.time > time() - ttl && (!key || v.key !== key || peerKey(v.peer) !== peerKey(peer)),
   )
@@ -394,6 +424,7 @@ async function forward(peer: PeerRef, body: Message, key?: string) {
       : undefined
   const record = queuedReport(peer, row.wire, original)
   if (record) {
+    if (fromThread) record.fromThread = fromThread
     const key = record.key
     if (key && hub().reports.some((r) => peerKey(r.peer) === peerKey(peer) && waitingFor(r, key)))
       throw new Error('已经发出请求，正在等待原设备回复。')
@@ -547,16 +578,28 @@ async function executeRequest(item: HandOff) {
     scheduleThread(existing.id, true)
     return existing.id
   }
-  const bound = getBinding()
-  if (!bound) throw new Error('请先在本机选择用于设备接力的模型')
   const peer = addr(item.peer)
   if (!peer || !peer.permission.share || !data().syncConversations) throw new Error('该设备的同步已经关闭')
   const original = item.thread ? threadById(item.thread) : undefined
   if (item.thread && (!original || original.origin || original.private))
     throw new Error('原始对话已删除或停止共享。')
+  const bound = selectConversation(original, original?.project, undefined, true)
+  if (!bound) throw new Error('原设备的对话方案不可用，请在本机检查模型、分组和令牌。')
   const tid = await submit({
     thread: original?.id,
     text: item.text,
+    files: item.excerpt
+      ? [
+          {
+            id: id(),
+            kind: 'file',
+            name: '接力对话摘录',
+            text: item.excerpt,
+            size: new Blob([item.excerpt]).size,
+            reuse: false,
+          },
+        ]
+      : undefined,
     mode: original?.mode || item.mode,
     binding: bound,
     quiet: true,
@@ -750,7 +793,7 @@ async function takeTask(item: HandOff) {
     !item.work &&
     !inBackground() &&
     peer.permission.autoStart &&
-    getBinding() &&
+    selectConversation(threadById(item.thread), undefined, undefined, true) &&
     Math.abs(Date.now() - item.when) < 300000
   ) {
     try {
@@ -897,10 +940,11 @@ async function deliver(peer: Peer, wire: Wire) {
       })
   } else if (body.type === 'withdraw') await takeBack(peer, wire, body.ref)
   else if (body.type === 'command') await processCommand(peer, wire, body.thread, body.command)
-  else if (body.type === 'launch')
+  else if (body.type === 'launch' || body.type === 'handoff')
     await takeTask({
       id: wire.id,
       text: body.text,
+      excerpt: body.type === 'handoff' ? body.excerpt : undefined,
       mode: body.mode,
       skill: body.skill,
       when: wire.time,
@@ -977,6 +1021,34 @@ registerRemoteHandler(async (origin, command) => {
     throw new Error('跨设备回复请控制在 6 万字以内。')
   await forward(peer, { type: 'command', thread: origin.originalId, command })
 })
+export async function handOver(
+  peer: Peer,
+  tid: string,
+  text: string,
+  excerpt: string,
+  mode: HandOff['mode'],
+  skill?: string,
+) {
+  const t = threadById(tid)
+  if (!t || t.origin || t.private || !data().syncConversations || !addr(peer)?.permission.share)
+    throw new Error('原对话或目标设备已停止共享。')
+  const body: Message = {
+    type: 'handoff',
+    mode,
+    text: redactShare(text.trim()),
+    excerpt: redactShare(excerpt.trim()),
+    skill: skill || undefined,
+  }
+  if (
+    !body.text ||
+    body.text.length > 14000 ||
+    !body.excerpt ||
+    body.excerpt.length > 36000 ||
+    JSON.stringify(body).length > 180000
+  )
+    throw new Error('请核对要求和对话摘录，过长的内容可以先精简。')
+  return forward(peer, body, undefined, tid)
+}
 export async function newRemoteTask(
   peer: Peer,
   text: string,
@@ -1193,7 +1265,15 @@ bindStandby(
     const pending: Promise<RelaySource>[] = []
     if (channels.has('lan')) pending.push(watchPC(minutes, signal))
     if (channels.has('account') && data().sync) pending.push(client.watch(minutes, signal))
-    return (await Promise.allSettled(pending)).flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+    const sources = (await Promise.allSettled(pending)).flatMap((r) =>
+      r.status === 'fulfilled' ? [r.value] : [],
+    )
+    const current = new Set(
+      hub()
+        .peers.filter((p) => p.permission.share)
+        .map((p) => p.channel),
+    )
+    return { sources: sources.filter((s) => current.has(s.channel)), expected: current.size }
   },
 )
 platform.onResume?.(resumeSync)

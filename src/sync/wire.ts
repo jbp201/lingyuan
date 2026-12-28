@@ -37,6 +37,7 @@ export type Message =
   | { type: 'request-recent'; limit: 5 | 10 | 20 }
   | { type: 'request-work'; thread: string; entry: string; work: string }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
+  | { type: 'handoff'; mode: Mode; text: string; excerpt: string; skill?: string }
   | {
       type: 'notice'
       text: string
@@ -65,6 +66,7 @@ export type HandOff = {
   mode: Mode
   skill?: string
   recent?: 5 | 10 | 20
+  excerpt?: string
   work?: Artifact & { entry: string }
 }
 export type DispatchStage =
@@ -80,6 +82,7 @@ export type DispatchStage =
   | 'review'
 export type DispatchRecord = {
   id: string
+  fromThread?: string
   peer: PeerRef
   at: number
   title: string
@@ -459,6 +462,29 @@ export function parseWire(text: string): Wire | undefined {
       return
     case 'request-work':
       if (validId(body.thread) && validId(body.entry) && validId(body.work)) return v
+      return
+    case 'handoff':
+      if (
+        typeof body.text === 'string' &&
+        body.text.trim() &&
+        body.text.length <= 14000 &&
+        typeof body.excerpt === 'string' &&
+        body.excerpt.trim() &&
+        body.excerpt.length <= 36000 &&
+        isMode(body.mode)
+      )
+        return {
+          v: 1,
+          id: v.id,
+          time: v.time,
+          body: {
+            type: 'handoff',
+            mode: body.mode,
+            text: body.text,
+            excerpt: body.excerpt,
+            skill: readText(body.skill, 80),
+          },
+        }
       return
     case 'launch':
       if (

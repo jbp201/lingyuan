@@ -51,7 +51,7 @@ public final class RelayService extends Service {
         Session(Context context, NativeTransport network, NoticeCenter notices, LongConsumer events) {
             this.app = context.getApplicationContext();
             this.events = events;
-            watch = new RelayWatch(app, network, notices);
+            watch = new RelayWatch(app, network, notices, this::stop);
         }
 
         void start(PluginCall call, int minutes) {
@@ -61,7 +61,8 @@ public final class RelayService extends Service {
             }
             try {
                 // Tickets never enter a service intent, saved state or notification.
-                watch.configure(call.getData().remove("sources"));
+                watch.configure(call.getData().remove("sources"),
+                    Boolean.TRUE.equals(call.getData().opt("allChannelsWatched")));
             } catch (IllegalArgumentException invalid) {
                 watch.clear();
                 call.reject("接力提醒信息无效，请刷新设备后重试。", "RELAY_SOURCE");

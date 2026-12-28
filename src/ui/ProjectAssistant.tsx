@@ -27,7 +27,7 @@ import {
 } from '../core/project-chat'
 import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
 import { busy, modeHelp, modeLabels, notifyThread, stopEntry, submit } from '../core/runner'
-import { chooseRoute, useBinding } from '../core/models'
+import { selectConversation, useConversationModel } from '../core/conversation-model'
 import { markSeen } from '../core/activity'
 import type { Mode } from '../engine'
 import type { CodeWorkspace } from '../code/workspace'
@@ -60,10 +60,10 @@ export function ProjectAssistant({
   const { session, focus } = useProjectChat()
   const s = projectReady(project) ? session : undefined
   const draft = activeDraft(s)
-  const binding = useBinding()
   const threads = useData((s) => s.threads)
   const list = newest(threads.filter((t) => t.workspace?.id === project?.id && !t.origin))
   const t = list.find((t) => t.id === s?.active)
+  const { binding, problem, source } = useConversationModel(t)
   const running = busy(t)
   const [menu, toggle] = useState(false)
   const [locked, setLocked] = useState(false)
@@ -131,7 +131,7 @@ export function ProjectAssistant({
   const isPrivate = t ? !!t.private : !!draft.local
   const send = async () => {
     if (locked || !draft.text.trim()) return
-    const selected = chooseRoute()
+    const selected = selectConversation(t)
     if (!selected) return
     setLocked(true)
     try {
@@ -343,7 +343,13 @@ export function ProjectAssistant({
               onClick={() => show({ activeDialog: 'route' })}
               title={binding?.name || '选择模型'}
             >
-              <span>{binding?.route.model || '连接模型'}</span>
+              <span>
+                {problem
+                  ? '更换方案'
+                  : binding
+                    ? (source === 'default' ? '' : '固定 · ') + binding.route.model
+                    : '连接模型'}
+              </span>
               <ChevronDown size={12} />
             </button>
             {running && t && (

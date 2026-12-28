@@ -140,6 +140,7 @@ export interface UsageQuery extends Partial<TimeRange> {
 }
 export interface LogRow {
   id: number
+  quotaReported?: boolean
   at: number
   type: number
   token: string

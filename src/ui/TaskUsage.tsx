@@ -1,0 +1,296 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, CheckCheck, Download, ReceiptText, Square } from 'lucide-react'
+import { data, openThread, safeError, scope, toast } from '../core/app'
+import { engine, useAccount } from '../core/models'
+import { formatQuota } from '../engine'
+import { receiptWindow, useReceipts } from '../core/receipts'
+import {
+  chargeStatus,
+  chargeSummary,
+  chargeTable,
+  resolveCharge,
+  taskCharges,
+  type CheckedCharge,
+  type ScopeKey,
+} from '../core/task-charges'
+import { Modal, Row, Toggle, Spinner, errorCaption } from './primitives'
+import './task-usage.css'
+
+interface Props {
+  target: ScopeKey
+  title: string
+  close: () => void
+}
+const count = (n: number) => n.toLocaleString('zh-CN')
+export default function TaskUsage({ target, title, close }: Props) {
+  const [owner] = useState(scope)
+  const records = useReceipts((s) => s.items)
+  const ready = useReceipts((s) => s.ready)
+  const site = useAccount((s) => s.snapshot)
+  const [costs, commit] = useState(new Map<string, CheckedCharge>())
+  const [limit, more] = useState(15)
+  const [include, detail] = useState(false)
+  const [progress, update] = useState('')
+  const [busy, working] = useState(false)
+  const [error, warning] = useState('')
+  const active = useRef<AbortController | null>(null)
+  const [focus, choose] = useState('')
+  const rows = useMemo(() => taskCharges(records, data().threads, target), [records])
+  const list = focus ? rows.filter((r) => r.thread === focus) : rows
+  const grouped = chargeSummary(list, costs)
+  const pending = list.filter((a) => a.eligible && !costs.has(a.r.id))
+  const names = new Map(rows.map((m) => [m.thread, m.title]))
+  const payable = !!site?.profile && scope() === owner && owner === 'account-' + site.profile.id
+  const matched = useMemo(
+    () => Array.from(costs.values()).filter((c) => c.state === 'matched').length,
+    [costs],
+  )
+  const amount = (value: number) => (site ? formatQuota(site, value) : '—')
+  const running = !!progress
+  useEffect(() => () => active.current?.abort(), [])
+  const check = async () => {
+    if (!site || !payable || !pending.length || active.current) return
+    warning('')
+    const take = pending.slice(0, 20)
+    const controller = (active.current = new AbortController())
+    const signal = controller.signal
+    try {
+      for (let i = 0; i < take.length; i++) {
+        const { r } = take[i]
+        if (!r.request || signal.aborted || scope() !== owner) break
+        update('正在核对 ' + (i + 1) + ' / ' + take.length)
+        const query = {
+          ...receiptWindow(r.at, site.maxLogDays),
+          page: 1,
+          pageSize: 20,
+          type: 2,
+          requestId: r.request,
+        }
+        const page = await engine.station.usage(query, signal)
+        if (signal.aborted || scope() !== owner) break
+        const match = resolveCharge(r.request, page)
+        commit((known) => new Map(known).set(r.id, match))
+        if (i + 1 < take.length) await new Promise<void>((ok) => setTimeout(ok, 300))
+      }
+    } catch (e) {
+      if (!signal.aborted) warning(safeError(e) + ' 已保留核对过的记录。')
+    } finally {
+      active.current = null
+      update('')
+    }
+  }
+  const exportFile = async (format: 'csv' | 'xlsx') => {
+    working(true)
+    warning('')
+    try {
+      const { saveRows } = await import('./Spend')
+      if (owner !== scope()) return
+      const table = chargeTable(list, costs, site, include)
+      await saveRows(table, '任务用量核对', format)
+      if (owner === scope()) toast('核对表已导出。')
+    } catch (e) {
+      warning(safeError(e))
+    } finally {
+      working(false)
+    }
+  }
+  return (
+    <Modal
+      title={'project' in target ? '项目对话用量' : '对话用量'}
+      hint={title}
+      close={close}
+      extra="ly-cost"
+    >
+      {!ready ? (
+        <div className="loading">
+          <Spinner />
+          读取本机回执
+        </div>
+      ) : !rows.length ? (
+        <div className="ly-cost-none">
+          <ReceiptText size={26} />
+          <strong>还没有关联的本机回执</strong>
+          <p>模型任务结束后再打开这里。已清理或超出本机保留范围的回执、其他设备运行的任务不会计入。</p>
+        </div>
+      ) : (
+        <>
+          {names.size > 1 && (
+            <select
+              className="input"
+              value={focus}
+              onChange={(e) => {
+                choose(e.target.value)
+                more(15)
+              }}
+              disabled={running}
+              aria-label="选择项目对话"
+            >
+              <option value="">全部 {names.size} 条对话</option>
+              {Array.from(names, ([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="ly-cost-numbers">
+            <div>
+              <small>已报告 Token</small>
+              <b>{grouped.known ? count(grouped.usage) : '—'}</b>
+              <small>
+                {grouped.known} / {list.length} 轮有记录
+              </small>
+            </div>
+            <div>
+              <small>灵元方案估算</small>
+              <b>{grouped.estimated ? amount(grouped.quote) : '—'}</b>
+              <small>
+                {grouped.estimated} / {grouped.station} 轮可估算
+              </small>
+            </div>
+            <div>
+              <small>已匹配站点消费</small>
+              <b>{grouped.matched ? amount(grouped.quota) : '—'}</b>
+              <small>
+                {grouped.matched} / {grouped.station} 轮已匹配
+              </small>
+            </div>
+          </div>
+          {grouped.station > 0 && (
+            <div className="ly-charge-lookup">
+              <div className="row wrap spread">
+                <strong>
+                  {running
+                    ? progress
+                    : pending.length
+                      ? '还有 ' + pending.length + ' 条可以核对'
+                      : '可查询请求已核对'}
+                </strong>
+                {running ? (
+                  <button className="btn sm" onClick={() => active.current?.abort()}>
+                    <Square size={12} />
+                    停止
+                  </button>
+                ) : pending.length ? (
+                  <button
+                    className="btn sm primary"
+                    onClick={() => void check()}
+                    disabled={!payable || busy}
+                  >
+                    <CheckCheck size={15} />
+                    核对站点 · {Math.min(20, pending.length)} 条
+                  </button>
+                ) : costs.size > 0 ? (
+                  <button
+                    className="text-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      commit(new Map())
+                      warning('')
+                    }}
+                  >
+                    重新核对
+                  </button>
+                ) : null}
+              </div>
+              <p>
+                {payable
+                  ? '点击后按请求编号查询当前账号的消费明细，每批最多 20 条。只统计唯一匹配的消费记录。未查到、退款和第三方结算均不计入站点合计，实际账单以站点为准。'
+                  : '切换回原灵元账号后可核对。'}
+              </p>
+            </div>
+          )}
+          {errorCaption(error)}
+          <h3>分组与模型</h3>
+          <div className="group-list">
+            {grouped.groups.map((g, i) => (
+              <Row key={i} title={g.model} note={g.name + ' · ' + g.count + ' 轮'}>
+                <span className="ly-charge-amount">
+                  <b>{g.known ? count(g.tokens) + ' Token' : '用量未知'}</b>
+                  <small>{g.matched ? '已匹配 ' + amount(g.quota) : '尚无站点金额'}</small>
+                </span>
+              </Row>
+            ))}
+          </div>
+          <div className="row spread">
+            <h3>逐轮回执</h3>
+            <small>{list.length} 条</small>
+          </div>
+          <div className="ly-charge-rows">
+            {list.slice(0, limit).map((line) => {
+              const { r } = line
+              const recorded = costs.get(r.id)
+              const actual = recorded?.state === 'matched' ? recorded.row : undefined
+              const label = chargeStatus(line, recorded)
+              return (
+                <details key={r.id}>
+                  <summary>
+                    <span>
+                      <b>{r.model}</b>
+                      <small>
+                        {new Date(r.at).toLocaleString('zh-CN', { hour12: false })} · 第 {r.round} 轮
+                      </small>
+                    </span>
+                    <span data-checked={!!actual}>{actual ? amount(actual.quota) : label}</span>
+                  </summary>
+                  <div>
+                    <button
+                      className="text-btn"
+                      onClick={() => {
+                        close()
+                        openThread(line.thread, r.runId)
+                      }}
+                    >
+                      {line.title}
+                      <ArrowUpRight size={14} />
+                    </button>
+                    <p>
+                      {[
+                        r.group,
+                        r.token,
+                        r.tokens === undefined ? 'Token 未提供' : count(r.tokens) + ' Token',
+                        r.duration + ' 毫秒',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    <p>
+                      {label}
+                      {actual
+                        ? ' · ' +
+                          [actual.group, actual.model, actual.quota + ' 原始额度']
+                            .filter(Boolean)
+                            .join(' · ')
+                        : ''}
+                    </p>
+                    {r.request && <code>{r.request}</code>}
+                  </div>
+                </details>
+              )
+            })}
+          </div>
+          {limit < list.length && (
+            <button className="text-btn" onClick={() => more(limit + 30)}>
+              继续查看 · 剩余 {list.length - limit} 条
+            </button>
+          )}
+          <Row title="导出时附明细标识" note="附上任务标题、令牌名称与请求编号。不会附上消息正文。">
+            <Toggle label="导出时附明细标识" value={include} onChange={detail} disabled={busy} />
+          </Row>
+          <div className="row wrap">
+            <button className="btn" onClick={() => void exportFile('xlsx')} disabled={running || busy}>
+              {busy ? <Spinner /> : <Download size={15} />}导出 Excel
+            </button>
+            <button className="btn" onClick={() => void exportFile('csv')} disabled={running || busy}>
+              导出 CSV
+            </button>
+          </div>
+          <p className="footnote">
+            仅使用本机当前账号保留的最近 1,600 轮请求中，可与本机对话关联的记录。
+            {matched ? '本次站点核对结果仅在窗口打开期间保留。' : ''}未匹配的金额留空。
+          </p>
+        </>
+      )}
+    </Modal>
+  )
+}
