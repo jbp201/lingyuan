@@ -5,7 +5,7 @@ export const maxFile = 50 * MB
 export const maxSources = 26
 export const maxParts = 300
 export function limits(mobile: boolean) {
-  return { bytes: (mobile ? 64 : 100) * MB, pages: mobile ? 1000 : 2000 }
+  return { bytes: (mobile ? 64 : 100) * MB, pages: mobile ? 1000 : 2000, sources: maxSources }
 }
 export type Limits = ReturnType<typeof limits>
 export type Inspection = {

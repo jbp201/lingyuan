@@ -211,9 +211,10 @@ export function ExportDialog({
         {review && (
           <div className="lyasm-review">
             {!!marked.length && (
-              <p className="lyasm-marked">
-                卷内第 {numbers(marked)} 页含批注。手写、印章或遮盖可能丢失，下方内容可能露出。
-              </p>
+              <>
+                <p>手写、印章或遮盖批注可能丢失，下方内容可能露出。</p>
+                <p className="lyasm-marked">涉及卷内第 {numbers(marked)} 页。</p>
+              </>
             )}
             {layers && <p>来源含可选图层。导出结果可能与预览不同，隐藏的内容可能显示。</p>}
             <label className="lyasm-check">

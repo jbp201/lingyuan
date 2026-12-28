@@ -474,6 +474,11 @@
 .lyasm-source strong {
   font-size: 13px;
   font-weight: 580;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
 }
 .lyasm-source small {
   font-size: 12px;
@@ -736,11 +741,7 @@
     height: 32px;
   }
   .lyasm-source strong {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    overflow-wrap: anywhere;
   }
   .lyasm-bar .lyasm-files-btn {
     display: none;

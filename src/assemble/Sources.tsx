@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, CircleHelp, Layers, Trash2, X } from 'lucide-react'
+import { formatBytes } from '../shared/lan'
 import { IconButton } from '../ui/primitives'
 import { byFile, keys, remove, type Deck, type Source } from './pages'
 import type { AssembleDesk } from './session'
@@ -59,7 +60,8 @@ export function Sources({
                   <small>
                     {from.length === source.count
                       ? `${from.length} 页`
-                      : `保留 ${from.length} / ${source.count} 页`}
+                      : `保留 ${from.length} / ${source.count} 页`}{' '}
+                    · {formatBytes(file.size)}
                   </small>
                   {(source.marked.length > 0 || source.layers) && (
                     <small className="lyasm-caution">

@@ -208,7 +208,8 @@ export function Guide({ capacity, close }: { capacity: Limits; close: () => void
             Shift 点第二页可连选。
           </p>
           <p>
-            调整文件顺序会按文件重新归组，各文件内的页序和旋转保留。最近 20 步可撤销，内存不足时会缩短记录。
+            调整文件顺序会按文件重新归组，各文件内的页序和旋转保留。最多可撤销 20
+            步，原件占用达到容量上限时会缩短记录。
           </p>
         </section>
         <section>

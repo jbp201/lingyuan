@@ -10,7 +10,16 @@ import {
   PDFNumber,
   type PDFPage,
 } from 'pdf-lib'
-import { MB, maxFile, partName, type Inspection, type Limits, type Sheet, type Source } from './pages'
+import {
+  MB,
+  maxFile,
+  maxSources,
+  partName,
+  type Inspection,
+  type Limits,
+  type Sheet,
+  type Source,
+} from './pages'
 
 export type ReadTask = { kind: 'read'; files: File[]; room: Limits }
 export type WriteTask = { kind: 'write'; sources: Source[]; parts: Sheet[][]; stem: string; limit: number }
@@ -31,7 +40,7 @@ const describe = (error: unknown) =>
       ? encrypted
       : damaged
 
-function inspect(doc: PDFDocument): Inspection {
+function inspect(doc: PDFDocument, available: number): Inspection {
   if (doc.isEncrypted || doc.context.trailerInfo.Encrypt) throw new PdfProblem(encrypted)
   const acro = doc.catalog.lookupMaybe(name('AcroForm'), PDFDict)
   if (doc.catalog.has(name('Perms')) || acro?.lookupMaybe(name('SigFlags'), PDFNumber)?.asNumber())
@@ -49,6 +58,8 @@ function inspect(doc: PDFDocument): Inspection {
     throw new PdfProblem(form)
   const count = doc.getPageCount()
   if (!count) throw new PdfProblem('文件没有可用页面。')
+  if (count > available)
+    throw new PdfProblem(`原件有 ${count} 页，剩余容量为 ${available} 页，请分批组卷。`)
   const marked: number[] = []
   for (const [i, page] of doc.getPages().entries()) {
     const { width, height } = page.getSize()
@@ -73,7 +84,7 @@ function inspect(doc: PDFDocument): Inspection {
   return { count, marked, layers: doc.catalog.has(name('OCProperties')) }
 }
 
-async function load(file: File) {
+async function load(file: File, available = Infinity) {
   if (!file.size || file.size > maxFile) throw new PdfProblem('单份文件不能为空且不能超过 50 MB。')
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (!new TextDecoder().decode(bytes.subarray(0, 1024)).includes('%PDF-'))
@@ -83,7 +94,7 @@ async function load(file: File) {
     throwOnInvalidObject: true,
     parseSpeed: ParseSpeeds.Fastest,
   })
-  return { doc, info: inspect(doc) }
+  return { doc, info: inspect(doc, available) }
 }
 
 export async function read(task: ReadTask, step: Step): Promise<ReadResult> {
@@ -93,12 +104,14 @@ export async function read(task: ReadTask, step: Step): Promise<ReadResult> {
   let bytes = room.bytes,
     pages = room.pages
   for (const [i, file] of files.entries()) {
+    if (added.length >= room.sources) {
+      errors.push(`一个组卷最多 ${maxSources} 份文件，已略过最后 ${files.length - i} 份。`)
+      break
+    }
     step({ current: i + 1, total: files.length, title: `正在检查 ${file.name}` })
     try {
       if (file.size > bytes) throw new PdfProblem('文件总大小超过本次容量，请分批组卷。')
-      const { info } = await load(file)
-      if (info.count > pages)
-        throw new PdfProblem(`原件有 ${info.count} 页，剩余容量为 ${pages} 页，请分批组卷。`)
+      const { info } = await load(file, pages)
       bytes -= file.size
       pages -= info.count
       added.push({ file, info })

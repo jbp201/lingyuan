@@ -100,10 +100,19 @@ export class AssembleDesk {
   add = (files: File[], requestId?: string) => {
     if (!this.live || !files.length || (requestId && requestId === this.#last)) return
     if (requestId) this.#last = requestId
-    const room = Math.max(0, maxSources - this.#pending.flat().length)
-    if (files.length > room) this.#errors([`等待添加的文件过多，已略过最后 ${files.length - room} 份。`])
-    if (!room) return
-    this.#pending.push(files.slice(0, room))
+    const waiting = this.#pending.flat()
+    let bytes = waiting.reduce((n, file) => n + file.size, 0)
+    const incoming: File[] = []
+    for (const file of files) {
+      if (waiting.length + incoming.length >= maxSources) break
+      if (this.#active && bytes + file.size > this.capacity.bytes) continue
+      incoming.push(file)
+      bytes += file.size
+    }
+    if (files.length > incoming.length)
+      this.#errors([`等待添加的文件过多或过大，已略过 ${files.length - incoming.length} 份。请分批添加。`])
+    if (!incoming.length) return
+    this.#pending.push(incoming)
     this.#drain()
   }
   #drain() {
@@ -117,6 +126,7 @@ export class AssembleDesk {
   async #read(batch: File[] | 'example') {
     const deck = this.#state.deck
     const room = {
+      sources: maxSources - deck.sources.length,
       bytes: this.capacity.bytes - sizeOf(deck),
       pages: this.capacity.pages - deck.sources.reduce((sum, s) => sum + s.count, 0),
     }
@@ -130,14 +140,8 @@ export class AssembleDesk {
       title: example ? '正在本机生成练习材料' : '正在添加 PDF',
     })
     try {
-      const incoming = example ? await (await import('./sample')).exampleFiles(controller.signal) : batch
+      const files = example ? await (await import('./sample')).exampleFiles(controller.signal) : batch
       controller.signal.throwIfAborted()
-      const files = incoming.slice(0, maxSources - deck.sources.length)
-      if (incoming.length > files.length)
-        this.#errors([
-          `一个组卷最多 ${maxSources} 份文件，已略过最后 ${incoming.length - files.length} 份。`,
-        ])
-      if (!files.length) return
       const { added, errors } = await run({ kind: 'read', files, room }, controller.signal, step)
       controller.signal.throwIfAborted()
       if (!this.live) return
