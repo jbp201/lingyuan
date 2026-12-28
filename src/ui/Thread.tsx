@@ -31,6 +31,7 @@ import {
   patchThread,
   scope,
   show,
+  ui,
   toast,
   update,
   useData,
@@ -59,7 +60,7 @@ import type { StudioKind } from '../studio/contract'
 import { Composer } from './Composer'
 import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
-const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })))
+import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
@@ -336,11 +337,26 @@ function QueuedAction({ entry: m, thread: t, edit }: MessageProps) {
               void withdrawRequest(t.origin, m.id).catch(warn)
               return
             }
+            const selected = ui().attachments
+            const returned = (m.attachments || []).filter((f) => !selected.some((item) => item.id === f.id))
+            const combined = [...selected, ...returned]
+            const tables = combined.filter((a) => a.analysis)
+            if (
+              !edit &&
+              ((tables.length && tables.length !== combined.length) ||
+                tables.length > 3 ||
+                combined.length > 10 ||
+                (m.attachments || []).some((f) => selected.some((i) => i.id === f.id && i !== f)))
+            ) {
+              toast('当前草稿的附件与这条消息冲突，请先移除或另存草稿。', 'alert')
+              return
+            }
             if (!dequeue(t.id, m.id)) return
             if (edit) return edit(m)
             show((state) => ({
               draft: [state.draft, m.text].filter(Boolean).join('\n'),
-              attachments: [...state.attachments, ...(m.attachments || [])],
+              attachments: combined,
+              mode: tables.length ? 'execute' : state.mode,
             }))
           }}
         >
@@ -354,21 +370,9 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
   if (m.role === 'user')
     return (
       <div className="user-msg">
-        {m.attachments?.length ? (
-          <div className="msg-attachments">
-            {m.attachments.map((a) =>
-              a.image ? (
-                <img key={a.id} src={a.image} alt={a.name} />
-              ) : (
-                <span className="chip" key={a.id}>
-                  <FileText size={14} />
-                  {a.name}
-                </span>
-              ),
-            )}
-          </div>
-        ) : null}
+        {!!m.attachments?.length && <SentFiles files={m.attachments} />}
         <div className="bubble">{m.text}</div>
+        {t.origin && m.info && m.state !== 'stopped' && <small className="footnote">{m.info}</small>}
         {m.state === 'stopped' && <p className="footnote">{m.info || '排队已停止，本条未发送给模型。'}</p>}
         <div className="msg-aux">
           {m.state === 'queued' ? (
@@ -435,11 +439,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           )}
         </details>
       ))}
-      {m.text && (
-        <Suspense fallback={<div className="markdown">{m.text}</div>}>
-          <Markdown text={m.text} />
-        </Suspense>
-      )}
+      {m.text && <AnswerText thread={t} entry={m} />}
       {!t.sourceUnavailable && m.state === 'running' && !m.text && (
         <div className="stream-pulse">
           <i />

@@ -30,6 +30,7 @@ export default function Tools() {
     'python',
     'board',
     'scan',
+    'assemble',
     'workflow',
     'creative',
     'link',

@@ -2,14 +2,15 @@ import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } fro
 import { ArrowLeft, Check, ChevronDown, Download, Redo2, Save, Send, Undo2 } from 'lucide-react'
 import type { StudioLocator, StudioProps } from './contract'
 import { defaultNames, kindNames, summaryOf } from './model'
-import { registerSave } from './library'
+import { registerSave, loadAttachment } from './library'
+import { go, id as newId, scope as activeScope } from '../core/app'
 import { exportsFor, formatNames, renderFile } from './files'
 import type { FileFormat } from './ingest'
 import type { Draft } from './session'
 import { Button, useStudio } from './shared'
 import { openPdfExport } from '../core/pdf'
 import { reviseInChat } from '../core/material'
-import { Sparkles } from 'lucide-react'
+import { FileStack, Sparkles } from 'lucide-react'
 import { selectAnalysis } from '../core/pick-data'
 
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
@@ -150,6 +151,25 @@ export function EditorHost({
             <ChevronDown size={14} />
           </summary>
           <div className="lyx-menu">
+            {kind === 'pdf' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (exportMenu.current) exportMenu.current.open = false
+                  run('正在打开 PDF 组卷', async () => {
+                    await draft.flush()
+                    const bytes = await loadAttachment(id, scope)
+                    if (scope !== activeScope()) return
+                    const name = draft.read().work.title.replace(/\.pdf$/i, '') + '.pdf'
+                    const file = new File([Uint8Array.from(bytes)], name, { type: 'application/pdf' })
+                    go('assemble', { assembleRequest: { id: newId(), files: [file] } })
+                  })
+                }}
+              >
+                <span>到 PDF 组卷编排原件</span>
+                <FileStack size={15} />
+              </button>
+            )}
             {kind === 'sheet' && (
               <button
                 type="button"

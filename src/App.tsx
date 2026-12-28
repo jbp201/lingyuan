@@ -93,6 +93,7 @@ const AnalysisPicker = lazy(() => import('./python/agent').then((m) => ({ defaul
 const LayoutPanel = lazy(() => import('./ui/LayoutPanel'))
 const AppearancePanel = lazy(() => import('./ui/Appearance'))
 const Organize = lazy(() => import('./organize'))
+const Assemble = lazy(() => import('./assemble'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   state = { problem: '' }
@@ -343,7 +344,7 @@ function MobileNav() {
   const page = useUI((s) => s.page)
   const tabs = useData((s) => s.layout?.tabs) ?? defaultLayout.tabs
   const mobileIds: PageId[] = ['home', 'tasks', ...tabs, 'settings']
-  if (['thread', 'code', 'creative', 'python', 'board', 'scan'].includes(page)) return null
+  if (['thread', 'code', 'creative', 'python', 'board', 'scan', 'assemble'].includes(page)) return null
   return (
     <nav className="bottom-nav">
       {mobileIds.map((item) => {
@@ -463,6 +464,7 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
   const teamRequest = useUI((s) => s.teamRequest)
   const plannerRequest = useUI((s) => s.plannerRequest)
   const organizeRequest = useUI((s) => s.organizeRequest)
+  const assembleRequest = useUI((s) => s.assembleRequest)
   switch (page) {
     case 'home':
       return <Home />
@@ -501,6 +503,19 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       return <Vault key={scope()} />
     case 'samples':
       return <Samples />
+    case 'assemble':
+      return (
+        <Assemble
+          key={scope()}
+          scope={scope()}
+          saveFile={isDesktop ? saveNewDesktopFile : platform.saveFile}
+          request={assembleRequest}
+          onConsumed={(requestId) => {
+            if (ui().assembleRequest?.id === requestId) show({ assembleRequest: undefined })
+          }}
+          openStudio={openStudio}
+        />
+      )
     case 'organize':
       return (
         <Organize

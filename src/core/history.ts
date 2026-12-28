@@ -1,16 +1,36 @@
-import type { ChatEntry } from './types'
+import type { Attachment, ChatEntry } from './types'
 
-// The newest queued turn is not necessarily the last item in a conversation.
-// Use the same boundary for text, images and text extracted from older attachments.
-export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string) {
+type EntryFile = { entry: string; file: Attachment }
+
+function eligible(m: ChatEntry) {
+  return !!m.text && (!m.state || m.state === 'done' || (m.role === 'assistant' && m.state === 'stopped'))
+}
+
+// The compose panel and the engine agree on which earlier texts are eligible.
+// A more recent "this turn only" copy also hides an earlier copy of the same source.
+export function earlierMaterials(log: ChatEntry[], current: Attachment[]): EntryFile[] {
+  if (current.some((f) => f.analysis)) return []
+  const seen = new Set(current.map((f) => f.id))
+  const count = current.filter((f) => f.text).length
+  const results: EntryFile[] = []
+  for (let i = log.length - 1, turns = 0; i >= 0 && turns < 10 && count + results.length < 10; i--) {
+    const m = log[i]
+    if (!eligible(m)) continue
+    turns++
+    for (const f of m.attachments ?? []) {
+      if (seen.has(f.id)) continue
+      seen.add(f.id)
+      if (!f.analysis && f.text && f.reuse !== false) results.push({ entry: m.id, file: f })
+      if (count + results.length >= 10) break
+    }
+  }
+  return results
+}
+
+// Queue entries after this turn have no access to its model input.
+export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string, carry = true) {
   const at = log.findIndex((m) => m.id === user.id)
-  const prior = log
-    .slice(0, Math.max(0, at))
-    .filter(
-      (m) =>
-        m.text && (!m.state || m.state === 'done' || (m.role === 'assistant' && m.state === 'stopped')),
-    )
-  const localAnalysis = !!user.attachments?.some((f) => !!f.analysis)
+  const prior = log.slice(0, Math.max(0, at)).filter(eligible)
   const files = (user.attachments ?? []).filter((f) => !f.analysis)
   const messages = [...prior, user].map((m) => ({
     role: m.role,
@@ -18,17 +38,17 @@ export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string) {
     reasoning: m.role === 'assistant' && m.model === model ? m.thinking : undefined,
     images: m.id === user.id ? files.flatMap((f) => (f.image ? [f.image] : [])) : undefined,
   }))
-  const materials = files
-    .filter((f) => f.text)
-    .map((f) => ({
-      id: f.id,
-      name: f.work ? 'W' + ((user.attachments?.indexOf(f) ?? 0) + 1) + ' · ' + f.name : f.name,
-      text: f.text!,
-    }))
-  if (localAnalysis) return { messages, materials }
-  for (const message of prior.slice(-10).reverse())
-    for (const f of message.attachments ?? [])
-      if (!f.analysis && f.text && materials.length < 10 && !materials.some((i) => i.id === f.id))
-        materials.push({ id: f.id, name: f.name, text: f.text })
-  return { messages, materials }
+  const attached = files.filter((f) => f.text).map((file) => ({ entry: user.id, file }))
+  if (carry && user.usePriorMaterials !== false)
+    attached.push(...earlierMaterials(prior, user.attachments || []))
+  const materials = attached.map(({ entry, file: f }) => ({
+    id: f.id,
+    name:
+      entry === user.id && f.work
+        ? 'W' + ((user.attachments?.indexOf(f) ?? 0) + 1) + ' · ' + f.name
+        : f.name,
+    text: f.text!,
+  }))
+  const references = attached.map(({ entry, file }) => ({ entry, file: file.id }))
+  return { messages, materials, references }
 }

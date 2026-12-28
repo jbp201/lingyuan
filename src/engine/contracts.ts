@@ -317,7 +317,7 @@ export interface RunRequest {
   temperature?: number
 }
 export type RunEvent = { runId: string; round: number } & (
-  | { type: 'start'; model: string; protocol: Protocol }
+  | { type: 'start'; model: string; protocol: Protocol; materialChars?: number[] }
   | { type: 'text' | 'reasoning'; delta: string }
   | { type: 'tool'; entry: AuditEntry }
   | { type: 'usage'; receipt: Round }

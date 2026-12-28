@@ -219,6 +219,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     origin: input.origin,
     sentBy: input.sentBy,
     attachments: input.files,
+    usePriorMaterials: existing?.usePriorMaterials !== false,
     bindingId: route.id,
     web: input.mode === 'chat' && webCapability(route.route) ? input.web : 'off',
   }
@@ -345,7 +346,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     ],
   }))
   notifyThread(tid)
-  const { messages, materials } = inputForTurn(thread.entries, user, binding.route.model)
+  const { messages, materials, references } = inputForTurn(
+    thread.entries,
+    user,
+    binding.route.model,
+    thread.usePriorMaterials !== false,
+  )
+  let materialRefs: ChatEntry['materialRefs']
   const currentWorkspace = useCode.getState().workspace
   const work =
     !thread.workspace || thread.workspace.id === currentWorkspace?.project?.id
@@ -372,10 +379,18 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       steps: [...steps],
       info,
       artifacts: [...artifacts],
+      materialRefs,
     })
     notifyThread(tid)
   }
   const onEvent = (event: RunEvent) => {
+    if (event.type === 'start' && references.length && event.materialChars) {
+      const lengths = event.materialChars
+      materialRefs = references.map((ref, i) => ({
+        ...ref,
+        lengths: [...(materialRefs?.[i]?.lengths ?? []), lengths[i] ?? 0],
+      }))
+    }
     if (event.type === 'text') text += event.delta
     if (event.type === 'reasoning') reasoning += event.delta
     if (event.type === 'usage') rounds.push(event.receipt)
@@ -459,6 +474,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       duration: Date.now() - at,
       approval: undefined,
       artifacts,
+      materialRefs,
     })
     if (document.hidden || !document.hasFocus())
       remind(
@@ -506,6 +522,8 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
 export function forkThread(thread: Thread, entry?: string) {
   const at = Date.now(),
     end = entry ? thread.entries.findIndex((m) => m.id === entry) + 1 : thread.entries.length
+  const parts = thread.entries.slice(0, end)
+  const ids = new Map(parts.map((m) => [m.id, id()]))
   const copy: Thread = {
     id: id(),
     title: short(thread.title, 40) + ' · 副本',
@@ -513,9 +531,11 @@ export function forkThread(thread: Thread, entry?: string) {
     updated: at,
     project: thread.project,
     workspace: thread.workspace,
-    entries: thread.entries.slice(0, end).map((m) => ({
+    usePriorMaterials: thread.usePriorMaterials,
+    entries: parts.map((m) => ({
       ...m,
-      id: id(),
+      id: ids.get(m.id)!,
+      materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),
       state: isWaiting(m) ? 'stopped' : m.state,
       approval: undefined,
       sentBy: undefined,

@@ -383,6 +383,10 @@ function Intake({ files: sources, text, shared, issue, after, close }: IntakePro
             entry(ScanLine, '随手扫描', '校正图片、选取 PDF 页面或提取文字', () =>
               go('scan', { scanRequest: { id: id(), files: active } }),
             )}
+          {match(/\.pdf$/i) &&
+            entry(FileStack, 'PDF 组卷', '合并、提取、旋转与重排原始页面', () =>
+              go('assemble', { assembleRequest: { id: id(), files: active } }),
+            )}
           {office &&
             entry(
               BookOpen,

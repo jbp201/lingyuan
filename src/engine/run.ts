@@ -194,7 +194,7 @@ export async function runAgent(
       }
       check(signal)
       const { model, protocol } = request.route
-      notify({ type: 'start', round, runId: id, model, protocol })
+      notify({ type: 'start', round, runId: id, model, protocol, materialChars: prompt.materialChars })
       check(signal)
       const started = Date.now()
       const receipt: Round = { round, model, startedAt: started, elapsedMs: 0, finish: '' }

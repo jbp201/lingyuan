@@ -1,0 +1,850 @@
+.lyasm-root {
+  position: relative;
+  container: lyasm / inline-size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  --lyasm-paper: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.lyasm-root .icon-btn,
+.lyasm-modal .icon-btn {
+  width: 40px;
+  height: 40px;
+}
+.lyasm-blank,
+.lyasm-work,
+.lyasm-main,
+.lyasm-grid,
+.lyasm-sources ol {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+/* The same A/B file tabs reappear on each page after import. */
+.lyasm-blank {
+  overflow: auto;
+  display: flex;
+}
+.lyasm-start {
+  margin: auto;
+  text-align: center;
+  padding: 34px 18px 10vh;
+}
+.lyasm-art {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 128px;
+  margin: 0 auto 30px;
+}
+.lyasm-art span {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  flex: none;
+  width: 87px;
+  height: 116px;
+  padding: 17px 13px;
+  gap: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  border-radius: 5px 10px 6px 5px;
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  rotate: -15deg;
+}
+.lyasm-art span:nth-child(2) {
+  margin-left: -23px;
+  align-items: end;
+  rotate: 13deg;
+  color: var(--success);
+}
+.lyasm-art span:last-child {
+  position: absolute;
+  rotate: -3deg;
+  translate: 0 -9px;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.lyasm-art b {
+  font: 700 16px/1 var(--mono);
+  margin-bottom: 12px;
+}
+.lyasm-art i {
+  width: 100%;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.55;
+  border-radius: 1px;
+}
+.lyasm-art i:last-child {
+  width: 62%;
+}
+.lyasm-start h1 {
+  font-size: clamp(22px, 3.2vw, 28px);
+  margin-bottom: 10px;
+}
+.lyasm-start p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.lyasm-start-ops,
+.lyasm-local {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lyasm-start-ops {
+  margin: 24px 0 13px;
+}
+.lyasm-local,
+.lyasm-start p.lyasm-desktop-tip {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lyasm-local {
+  margin-top: 26px;
+  gap: 6px;
+}
+.lyasm-local .text-btn {
+  margin-left: 10px;
+  min-height: 38px;
+}
+.lyasm-drop {
+  position: absolute;
+  inset: 10px;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--accent-soft) 90%, transparent);
+  color: var(--accent);
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  font-weight: 650;
+}
+.lyasm-bar,
+.lyasm-history,
+.lyasm-status,
+.lyasm-select,
+.lyasm-select button,
+.lyasm-idle,
+.lyasm-tools,
+.lyasm-tools button,
+.lyasm-pager {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.lyasm-bar,
+.lyasm-select {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 10px;
+  gap: 5px;
+}
+.lyasm-bar .btn {
+  gap: 4px;
+  padding-inline: 9px;
+  min-height: 39px;
+}
+.lyasm-history {
+  margin-left: auto;
+}
+.lyasm-add span,
+.lyasm-total,
+.lyasm-work > aside {
+  display: none;
+}
+.lyasm-status {
+  padding: 2px 12px;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lyasm-status span,
+.lyasm-caption,
+.lyasm-source strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.lyasm-status span {
+  flex: 1;
+}
+.lyasm-status[data-error='false'] {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  bottom: 78px;
+  max-width: calc(100% - 24px);
+  align-self: center;
+  box-shadow: var(--shadow-float);
+  background: var(--surface);
+  padding-right: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lyasm-status[data-error='false'] .icon-btn {
+  pointer-events: auto;
+}
+.lyasm-status[data-error='true'] {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+}
+.lyasm-work {
+  display: flex;
+}
+.lyasm-main {
+  display: flex;
+  flex-direction: column;
+}
+.lyasm-select {
+  font-size: 13px;
+  gap: 2px;
+  padding-block: 3px;
+}
+.lyasm-select button {
+  gap: 4px;
+  justify-content: center;
+  flex: none;
+  min-height: 39px;
+  min-width: 40px;
+  padding-inline: 7px;
+  color: var(--muted);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.lyasm-select > :first-child {
+  margin-right: auto;
+  font-weight: 650;
+  padding-inline: 3px;
+}
+.lyasm-select button:first-child,
+.lyasm-select .lyasm-range {
+  color: var(--accent);
+}
+.lyasm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(145px, 45%), 1fr));
+  align-content: start;
+  padding: 13px;
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+}
+.lyasm-tile {
+  position: relative;
+  min-width: 0;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.lyasm-tile[data-selected='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+.lyasm-tile[data-moving='true'] {
+  opacity: 0.55;
+}
+.lyasm-tile[data-drop='left']::before,
+.lyasm-tile[data-drop='right']::after {
+  content: '';
+  position: absolute;
+  border-radius: 4px;
+  inset: 0 auto 0 -9px;
+  width: 3px;
+  background: var(--accent);
+}
+.lyasm-tile[data-drop='right']::after {
+  left: auto;
+  right: -9px;
+}
+.lyasm-thumb {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+  padding: 14px 10px 0;
+  -webkit-touch-callout: none;
+}
+.lyasm-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  color: var(--muted);
+}
+.lyasm-thumb .lyasm-image {
+  aspect-ratio: 1;
+  width: 100%;
+}
+.lyasm-image img {
+  max-width: 100%;
+  max-height: 100%;
+  background: var(--lyasm-paper);
+  box-shadow:
+    0 0 0 1px #62667b25,
+    0 3px 10px #121c3d16;
+  pointer-events: none;
+}
+.lyasm-failed {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  font-size: 11px;
+  color: var(--warning);
+}
+.lyasm-tick,
+.lyasm-direction {
+  position: absolute;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--subtle);
+  border-radius: 6px;
+  left: 8px;
+  width: 21px;
+  height: 21px;
+}
+.lyasm-direction {
+  left: auto;
+  right: 8px;
+  width: auto;
+  padding: 0 5px;
+  border-color: var(--line);
+  font: 11px var(--mono);
+}
+.lyasm-tile[data-selected='true'] .lyasm-tick {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.lyasm-folio,
+.lyasm-folio > span,
+.lyasm-badge {
+  display: flex;
+  align-items: center;
+}
+.lyasm-folio {
+  min-height: 44px;
+  padding-right: 27px;
+  gap: 10px;
+}
+.lyasm-folio strong {
+  font-size: 15px;
+}
+.lyasm-folio > span {
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyasm-badge {
+  flex: none;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  font: 630 12px var(--mono);
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 12%, var(--surface));
+}
+.lyasm-badge[data-ink='1'] {
+  color: var(--success);
+}
+.lyasm-badge[data-ink='2'] {
+  color: var(--warning);
+}
+.lyasm-badge[data-ink='3'] {
+  color: var(--muted);
+}
+.lyasm-tile > .icon-btn {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+}
+.lyasm-pager {
+  justify-content: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.lyasm-pager .text-btn,
+.lyasm-modal .modal-foot .text-btn,
+.lyasm-status .text-btn {
+  min-height: 40px;
+  min-width: 40px;
+}
+.lyasm-modal .modal-foot .text-btn {
+  margin-right: auto;
+}
+.lyasm-tools,
+.lyasm-idle {
+  min-height: 60px;
+  padding: 4px 6px;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  justify-content: center;
+}
+.lyasm-tools button {
+  flex: 1;
+  align-self: stretch;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 86px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.lyasm-tools button:last-child {
+  color: var(--danger);
+}
+.lyasm-idle {
+  color: var(--muted);
+  font-size: 13px;
+  gap: 7px;
+}
+.lyasm-idle .icon-btn {
+  margin-left: 3px;
+}
+
+/* Source order and original page references stay visible together on wide screens. */
+.lyasm-sources {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 10px;
+}
+.lyasm-sources > header,
+.lyasm-sources li,
+.lyasm-source,
+.lyasm-file-ops,
+.lyasm-sources footer div {
+  display: flex;
+  align-items: center;
+}
+.lyasm-sources > header {
+  gap: 8px;
+}
+.lyasm-sources > header span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lyasm-sources ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lyasm-sources li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  gap: 3px;
+}
+.lyasm-sources .text-btn {
+  min-height: 36px;
+}
+.lyasm-source {
+  text-align: left;
+  flex: 1;
+  gap: 9px;
+  min-height: 48px;
+  padding: 5px;
+  border-radius: 8px;
+}
+.lyasm-source > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.lyasm-source strong {
+  font-size: 13px;
+  font-weight: 580;
+}
+.lyasm-source small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyasm-source .lyasm-badge {
+  width: 25px;
+  height: 29px;
+  border-radius: 4px 7px 7px 4px;
+}
+.lyasm-sources [data-picked='true'] .lyasm-source {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lyasm-sources footer div {
+  justify-content: space-between;
+  margin-top: 5px;
+}
+.lyasm-source-list .lyasm-sources header {
+  display: none;
+}
+
+.lyasm-modal .modal-scroll,
+.lyasm-hint,
+.lyasm-problem,
+.lyasm-caution {
+  overflow-wrap: anywhere;
+}
+.lyasm-modal .modal-foot .btn {
+  min-height: 42px;
+}
+.lyasm-hint,
+.lyasm-guide p,
+.lyasm-numbers,
+.lyasm-caption {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.lyasm-guide h3 {
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+.lyasm-guide p + p {
+  margin-top: 5px;
+}
+.lyasm-quick {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lyasm-quick button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 13px;
+  min-height: 40px;
+}
+.lyasm-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 38px;
+}
+.lyasm-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.lyasm-check input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lyasm-problem {
+  font-size: 13px;
+  color: var(--danger);
+}
+.lyasm-source .lyasm-caution,
+.lyasm-caution,
+.lyasm-review {
+  color: var(--warning);
+  font-size: 13px;
+}
+.lyasm-options {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.lyasm-options .switch-tabs {
+  width: 100%;
+  background: var(--panel);
+  flex-wrap: wrap;
+}
+.lyasm-options .switch-tabs button {
+  flex: 1;
+  min-height: 36px;
+}
+.lyasm-numbers,
+.lyasm-result ol {
+  max-height: 120px;
+  margin: 7px 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyasm-marked {
+  max-height: 108px;
+  overflow: auto;
+}
+.lyasm-result,
+.lyasm-review {
+  padding: 12px 14px;
+  background: var(--panel);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.lyasm-result strong {
+  font-weight: 600;
+}
+.lyasm-result svg {
+  margin-right: 7px;
+  color: var(--accent);
+}
+.lyasm-result p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.lyasm-result ol {
+  padding: 0;
+}
+.lyasm-result li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+  padding-block: 7px;
+}
+.lyasm-result li span:last-child {
+  text-align: right;
+  color: var(--muted);
+}
+.lyasm-review {
+  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+}
+.lyasm-review .lyasm-check {
+  margin-top: 4px;
+  color: var(--text);
+}
+.lyasm-export .modal-foot p {
+  flex-basis: 100%;
+}
+.lyasm-export [role='status'] {
+  flex: 1;
+  font-size: 13px;
+}
+.lyasm-enlarged .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lyasm-caption {
+  flex: none;
+}
+.lyasm-big {
+  height: min(60dvh, 720px);
+  min-height: 105px;
+  background: var(--panel);
+  border-radius: 10px;
+  overflow: auto;
+}
+.lyasm-big .lyasm-image {
+  height: 100%;
+  padding: 12px;
+}
+.lyasm-big[data-zoom='true'] .lyasm-image {
+  width: max-content;
+  height: max-content;
+  min-height: 100%;
+  min-width: 100%;
+}
+@media (hover: hover) {
+  .lyasm-tools button:not(:disabled):hover,
+  .lyasm-source:hover,
+  .lyasm-select button:not(:disabled):hover,
+  .lyasm-quick button:not(:disabled):hover {
+    background: var(--hover);
+  }
+  .lyasm-tile:hover {
+    border-color: var(--accent);
+  }
+}
+@media (pointer: coarse) {
+  .lyasm-desktop-tip {
+    display: none;
+  }
+}
+@container lyasm (min-width: 500px) {
+  .lyasm-add span,
+  .lyasm-total {
+    display: inline;
+  }
+  .lyasm-total {
+    margin-left: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .lyasm-bar,
+  .lyasm-select {
+    padding-inline: 17px;
+    gap: 8px;
+  }
+  .lyasm-tools button {
+    flex-direction: row;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .lyasm-grid {
+    padding: 18px;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  }
+}
+@container lyasm (min-width: 790px) {
+  .lyasm-work > aside {
+    display: block;
+    width: clamp(234px, 23%, 292px);
+    border-right: 1px solid var(--line);
+    padding: 18px 14px 10px;
+    overflow: auto;
+    flex: none;
+  }
+  .lyasm-sources {
+    height: 100%;
+  }
+  .lyasm-sources ol {
+    overflow: auto;
+    min-height: 94px;
+    padding-right: 2px;
+  }
+  .lyasm-sources li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .lyasm-file-ops {
+    justify-content: end;
+  }
+  .lyasm-file-ops .icon-btn {
+    width: 35px;
+    height: 32px;
+  }
+  .lyasm-source strong {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .lyasm-bar .lyasm-files-btn {
+    display: none;
+  }
+  .lyasm-bar .btn {
+    padding-inline: 14px;
+    min-height: 36px;
+  }
+  .lyasm-bar .lyasm-output {
+    padding-inline: 20px;
+  }
+  .lyasm-bar .icon-btn,
+  .lyasm-idle .icon-btn {
+    width: 35px;
+    height: 35px;
+  }
+  .lyasm-bar {
+    padding-block: 10px;
+  }
+  .lyasm-select {
+    padding-block: 5px;
+  }
+  .lyasm-select button {
+    min-height: 34px;
+    padding-inline: 10px;
+  }
+  .lyasm-tools,
+  .lyasm-idle {
+    min-height: 55px;
+    padding: 7px;
+    gap: 7px;
+  }
+}
+@container lyasm (max-width: 348px) {
+  .lyasm-bar,
+  .lyasm-select {
+    padding-inline: 5px;
+    gap: 1px;
+  }
+  .lyasm-select button {
+    min-width: 36px;
+    padding-inline: 4px;
+  }
+  .lyasm-bar .btn {
+    padding-inline: 7px;
+  }
+  .lyasm-bar .lyasm-files-btn svg,
+  .lyasm-select svg {
+    display: none;
+  }
+  .lyasm-grid {
+    padding: 9px;
+    gap: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .lyasm-modal .modal-foot .btn {
+    padding-inline: 9px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .lyasm-modal .modal-title h2 {
+    font-size: 17px;
+  }
+}
+@media (max-height: 440px) {
+  .lyasm-select,
+  .lyasm-bar,
+  .lyasm-tools,
+  .lyasm-idle {
+    min-height: 0;
+    padding-block: 2px;
+  }
+  .lyasm-tools button {
+    min-height: 40px;
+  }
+  .lyasm-start {
+    padding-block: 20px;
+  }
+  .lyasm-art,
+  .lyasm-desktop-tip {
+    display: none;
+  }
+  .lyasm-local {
+    margin-top: 8px;
+  }
+  .lyasm-grid {
+    padding: 7px 10px;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(min(130px, 45%), 1fr));
+  }
+  .lyasm-thumb {
+    padding-top: 7px;
+  }
+  .lyasm-thumb .lyasm-image {
+    aspect-ratio: auto;
+    height: clamp(56px, calc(100dvh - 296px), 114px);
+  }
+}
+@media (pointer: coarse) {
+  .lyasm-sources .lyasm-file-ops .icon-btn,
+  .lyasm-bar .icon-btn,
+  .lyasm-idle .icon-btn {
+    min-width: 42px;
+    min-height: 42px;
+  }
+}

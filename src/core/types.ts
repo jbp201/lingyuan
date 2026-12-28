@@ -9,6 +9,7 @@ import type { TeamRequest } from '../team/contracts'
 import type { PlannerRequest } from '../planner/contracts'
 import type { AnalysisTable } from '../python/agent/contracts'
 import type { OrganizeRequest } from '../organize/contracts'
+import type { AssembleRequest } from '../assemble/contract'
 export type PageId =
   | 'home'
   | 'thread'
@@ -35,6 +36,7 @@ export type PageId =
   | 'vault'
   | 'samples'
   | 'organize'
+  | 'assemble'
 export type Theme = 'system' | 'dark' | 'light'
 export type HomeMode = 'daily' | 'research' | 'office' | 'coding' | 'design'
 export type Layout = {
@@ -77,6 +79,9 @@ export type Note = {
 }
 export type Attachment = {
   analysis?: AnalysisTable
+  /** Text can be provided with later follow-up questions unless explicitly turned off. */
+  reuse?: boolean
+  excerpt?: boolean
   work?: { owner: string; kind: 'document' | 'sheet' | 'slides'; revision: number }
   id: string
   name: string
@@ -108,6 +113,8 @@ export type ChatEntry = {
   duration?: number
   approval?: Approval
   attachments?: Attachment[]
+  materialRefs?: { entry: string; file: string; lengths: number[] }[]
+  usePriorMaterials?: boolean
   artifacts?: Artifact[]
   sharedWorks?: Artifact[]
   sharedSources?: WebSource[]
@@ -127,6 +134,7 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  usePriorMaterials?: boolean
   workspace?: { id: string; name: string }
   title: string
   created: number
@@ -224,6 +232,7 @@ export type UiState = {
   teamRequest?: TeamRequest
   plannerRequest?: PlannerRequest
   organizeRequest?: OrganizeRequest
+  assembleRequest?: AssembleRequest
   archive?: File
   vaultFile?: File
   noteId?: string

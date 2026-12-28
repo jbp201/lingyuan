@@ -1,4 +1,4 @@
-import { memo, useState, type ReactNode } from 'react'
+import { Children, memo, useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -65,7 +65,32 @@ function Code({ language, text, children }: { language: string; text: string; ch
     </div>
   )
 }
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+type MarkdownProps = { text: string; sources?: number[]; openSource?: (index: number) => void }
+export const Markdown = memo(function Markdown({ text, sources, openSource }: MarkdownProps) {
+  const marks = (children: ReactNode) => {
+    if (!openSource || !sources?.length) return children
+    // Only decorate plain text in prose. Code examples, links and formulae are untouched.
+    return Children.map(children, (child) =>
+      typeof child !== 'string'
+        ? child
+        : child.split(/(\[D(?:10|[1-9])\])/g).map((part, i) => {
+            if (i % 2 === 0) return part
+            const n = Number(part.slice(2, -1))
+            return sources.includes(n) ? (
+              <button
+                key={i}
+                className="ly-source-jump"
+                title={'查看资料 D' + n}
+                onClick={() => openSource(n)}
+              >
+                {part}
+              </button>
+            ) : (
+              part
+            )
+          }),
+    )
+  }
   return (
     <div className="markdown">
       <ReactMarkdown
@@ -75,6 +100,11 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
           [rehypeHighlight, { detect: false, ignoreMissing: true }],
         ]}
         components={{
+          p: ({ children }) => <p>{marks(children)}</p>,
+          li: ({ children, className }) => <li className={className}>{marks(children)}</li>,
+          td: ({ children, style }) => <td style={style}>{marks(children)}</td>,
+          strong: ({ children }) => <strong>{marks(children)}</strong>,
+          em: ({ children }) => <em>{marks(children)}</em>,
           a: ({ href, children }) =>
             href && /^https?:\/\//i.test(href) ? (
               <a

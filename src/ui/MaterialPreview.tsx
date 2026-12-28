@@ -1,0 +1,367 @@
+import { useRef, useState } from 'react'
+import { ArrowDown, Check, Copy, FileText, RotateCcw, Scissors, Search, ShieldCheck } from 'lucide-react'
+import { copyText } from '../core/clipboard'
+import { go, id, short, update } from '../core/app'
+import type { Attachment, Note } from '../core/types'
+import { formatBytes } from '../shared/lan'
+import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
+
+type Props = {
+  file: Attachment
+  close: () => void
+  change?: (value: Attachment) => void
+  position?: number
+  lengths?: number[]
+}
+const range = { left: 0, right: 0 }
+
+function mask(text: string) {
+  return text
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-zA-Z]{2,}\b/g, '[邮箱]')
+    .replace(/(^|[^\d])(?:\+?86[ -]?)?1[3-9]\d[ -]?\d{4}[ -]?\d{4}(?=$|[^\d])/g, '$1[手机号]')
+    .replace(
+      /(^|[^\d])\d{6}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:[012]\d|3[01])\d{3}[\dXx](?=$|[^\d])/g,
+      '$1[证件号]',
+    )
+    .replace(/(?:Bearer\s+|sk-|nap_)[\w._~-]{8,}/gi, '[访问凭据]')
+}
+
+export default function MaterialPreview({ file, change, close, position, lengths }: Props) {
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [name, rename] = useState(file.name)
+  const [value, set] = useState(file.text || '')
+  const [needle, find] = useState('')
+  const [selection, select] = useState(range)
+  const [status, note] = useState('')
+  const [error, fail] = useState('')
+  const [reuse, later] = useState(file.reuse !== false)
+  const [summary, share] = useState(!!file.analysis?.shareSummary)
+  const [allowEdit, permission] = useState(true)
+  const [step, choose] = useState(Math.max(0, (lengths?.length ?? 0) - 1))
+  const [full, expand] = useState(false)
+  const read = lengths?.[step] ?? value.length
+  const cut = read < value.length
+  const text = cut && !full ? value.slice(0, read) : value
+  const changed = !!file.text && value !== file.text
+  const excerpt = changed || name.trim() !== file.name
+  const selected = selection.right - selection.left
+  const original = !!file.work
+  const valid = !!name.trim() && (!file.text || !!value.trim())
+  const table = file.analysis
+  const editable = !!change
+  const preview = position ? '资料 D' + position : editable ? '发送前检查' : '消息附件'
+  function replace(next: string) {
+    set(next)
+    select(range)
+    note('')
+    fail('')
+    const field = input.current
+    if (field) {
+      field.selectionStart = 0
+      field.selectionEnd = 0
+      field.scrollTop = 0
+    }
+  }
+  const search = () => {
+    const field = input.current
+    if (!field || !needle) return
+    let n = text.indexOf(needle, field.selectionEnd)
+    if (n < 0) n = text.indexOf(needle)
+    if (n < 0) {
+      note('没有匹配文字')
+      return
+    }
+    field.focus()
+    field.setSelectionRange(n, n + needle.length)
+    select({ left: n, right: n + needle.length })
+    if (text.length)
+      field.scrollTop = Math.max(0, (field.scrollHeight * n) / text.length - field.clientHeight / 2)
+    note('')
+  }
+  const apply = () => {
+    if (!change || !valid) return
+    if (table) change({ ...file, analysis: { ...table, shareSummary: summary } })
+    else if (file.image) change({ ...file, name: name.trim() })
+    else
+      change({
+        ...file,
+        name: name.trim(),
+        text: value,
+        reuse,
+        excerpt: changed || file.excerpt,
+        size: changed ? new Blob([value]).size : file.size,
+        work: !excerpt && allowEdit ? file.work : undefined,
+        kind: excerpt ? 'file' : file.kind,
+        source: excerpt ? undefined : file.source,
+      })
+    close()
+  }
+  const saveNote = () => {
+    const content = selected ? text.slice(selection.left, selection.right) : text
+    if (!content.trim()) return
+    const item: Note = {
+      id: id(),
+      title: short(name, 96),
+      source: name,
+      created: Date.now(),
+      updated: Date.now(),
+      tags: ['摘录'],
+      content,
+    }
+    update((s) => ({ notes: [item, ...s.notes] }))
+    close()
+    go('library', { noteId: item.id })
+  }
+  const scopeHint = table
+    ? '原始表格只在本机分析。'
+    : file.image
+      ? '图片只随当前问题提交。'
+      : editable
+        ? '这里只调整本次提交的副本，原始材料不变。'
+        : position
+          ? '这里显示的是该轮模型请求包含的材料范围。'
+          : '这里显示加入对话时的本机副本。'
+  return (
+    <Modal
+      extra="ly-material-view"
+      title={preview}
+      hint={scopeHint}
+      close={close}
+      foot={
+        <>
+          {editable ? (
+            <>
+              <button className="btn" onClick={close}>
+                取消
+              </button>
+              <button className="btn primary" disabled={!valid} onClick={apply}>
+                <Check size={16} />
+                应用到草稿
+              </button>
+            </>
+          ) : (
+            <>
+              {text.trim() && (
+                <>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      void copyText(selected ? text.slice(selection.left, selection.right) : text)
+                        .then(() => note('已复制'))
+                        .catch(() => fail('无法写入剪贴板，请手动复制。'))
+                    }
+                  >
+                    <Copy size={15} />
+                    {selected ? '复制选段' : '复制'}
+                  </button>
+                  <button className="btn" onClick={saveNote}>
+                    <FileText size={15} />
+                    存为笔记
+                  </button>
+                </>
+              )}
+              <button className="btn primary" onClick={close}>
+                完成
+              </button>
+            </>
+          )}
+        </>
+      }
+    >
+      <div className="ly-material-head">
+        {editable && !table && !file.image ? (
+          <input
+            className="input"
+            aria-label="提交时使用的材料名"
+            value={name}
+            maxLength={180}
+            onChange={(e) => rename(e.target.value)}
+          />
+        ) : (
+          <strong>{file.name}</strong>
+        )}
+        <small>{formatBytes(file.size)}</small>
+      </div>
+      {lengths && (
+        <div className="ly-material-round">
+          {lengths.length > 1 ? (
+            <select
+              aria-label="查看模型轮次"
+              value={step}
+              onChange={(e) => {
+                choose(Number(e.target.value))
+                expand(false)
+                select(range)
+              }}
+            >
+              {lengths.map((n, i) => (
+                <option key={i} value={i}>
+                  第 {i + 1} 轮 · {n} 字符
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <span>
+            {cut ? '取前 ' + read + ' / ' + value.length + ' 字符' : '完整带入 · ' + value.length + ' 字符'}
+          </span>
+          {cut && (
+            <button
+              className="text-btn"
+              onClick={() => {
+                expand(!full)
+                select(range)
+              }}
+            >
+              {full ? '只看带入部分' : '查看本机全文'}
+            </button>
+          )}
+        </div>
+      )}
+      {table ? (
+        <div className="ly-material-table">
+          <h3>
+            本机分析 · {table.rows} 行，{table.columns.length} 列
+          </h3>
+          <div>
+            {table.columns.map((s, i) => (
+              <span key={i} className="chip">
+                {s}
+              </span>
+            ))}
+          </div>
+          <p>
+            请求会包含列名、行数、分析权限和示例标记，以及对话中的问题和上下文。列名如有人名，请返回表格选择器改名。
+          </p>
+          <Row
+            title="允许返回汇总"
+            note={
+              summary
+                ? '获批后，可将统计结果和分组名称交给模型。'
+                : '只返回操作状态，模型无法读取结果数值。'
+            }
+          >
+            <Toggle label="允许向模型返回汇总" value={summary} disabled={!editable} onChange={share} />
+          </Row>
+        </div>
+      ) : file.image ? (
+        <img className="ly-material-image" src={file.image} alt={file.name} />
+      ) : (
+        <>
+          <div className="ly-material-find">
+            <Search size={15} />
+            <input
+              type="search"
+              placeholder="在这份材料里查找"
+              value={needle}
+              aria-label="查找材料中的文字"
+              onChange={(e) => find(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
+                  e.preventDefault()
+                  search()
+                }
+              }}
+            />
+            <IconButton icon={ArrowDown} label="查找下一处" size={16} disabled={!needle} onClick={search} />
+          </div>
+          <textarea
+            className="input ly-material-source"
+            ref={input}
+            aria-label="材料文字"
+            spellCheck={false}
+            value={text}
+            onChange={(e) => {
+              set(e.target.value)
+              note('')
+            }}
+            readOnly={!editable}
+            onSelect={(e) =>
+              select({ left: e.currentTarget.selectionStart, right: e.currentTarget.selectionEnd })
+            }
+            placeholder={position ? '该轮没有带入这份材料' : ''}
+          />
+          <div className="ly-material-actions">
+            <span>
+              {selected ? '选中 ' + selected + ' / ' : ''}
+              {text.length.toLocaleString()} 字符
+            </span>
+            {editable && (
+              <>
+                <button
+                  className="text-btn"
+                  disabled={!selected}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => replace(value.slice(selection.left, selection.right))}
+                >
+                  <Scissors size={14} />
+                  仅保留选段
+                </button>
+                <button
+                  className="text-btn"
+                  onClick={() => {
+                    const redacted = mask(value)
+                    if (redacted === value) note('未匹配常见手机号、邮箱、证件号或凭据，请人工检查。')
+                    else {
+                      replace(redacted)
+                      note('已替换部分常见标识。请检查姓名、编号、文件名和其他敏感内容。')
+                    }
+                  }}
+                >
+                  <ShieldCheck size={14} />
+                  遮去常见标识
+                </button>
+                <IconButton
+                  label="还原本次编辑"
+                  icon={RotateCcw}
+                  size={15}
+                  disabled={!excerpt}
+                  onClick={() => {
+                    replace(file.text || '')
+                    rename(file.name)
+                  }}
+                />
+              </>
+            )}
+          </div>
+          {editable && (
+            <div className="ly-material-options">
+              <Row title="追问时继续带入" note="关闭后不会再次自动附上这份文字。对话正文仍可包含相关内容。">
+                <Toggle label="追问时继续带入" value={reuse} onChange={later} />
+              </Row>
+              {original && (
+                <Row
+                  title="允许提出修订副本"
+                  note={
+                    excerpt
+                      ? '材料内容或名称已改动，仅作阅读参考。'
+                      : '仅执行模式可提出修订。每次写入需另行确认。'
+                  }
+                >
+                  <Toggle
+                    label="允许提出修订副本"
+                    disabled={excerpt}
+                    value={allowEdit && !excerpt}
+                    onChange={permission}
+                  />
+                </Row>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {status && (
+        <p className="ly-material-status" role="status">
+          {status}
+        </p>
+      )}
+      {errorCaption(error)}
+      {editable && !table && (
+        <small className="footnote">
+          {file.image
+            ? '请选用支持图片输入的模型，照片可能含有个人信息。'
+            : '材料名称和文字会随问题提交。超出模型容量时将缩短内容，回复下方可核对。'}
+        </small>
+      )}
+    </Modal>
+  )
+}

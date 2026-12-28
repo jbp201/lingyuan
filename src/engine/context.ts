@@ -12,6 +12,7 @@ export type Prompt = {
   blocks: JsonObject[]
   omittedMessages: number
   omittedChars: number
+  materialChars: number[]
 }
 
 export function clip(value: string, size: number, suffix = ' …[已截短]'): string {
@@ -48,22 +49,27 @@ export function contextLimit(request: RunRequest): number {
   return bounded(request.contextChars, 96_000, 4096, 2_000_000)
 }
 
-function balanceSources(request: RunRequest, budget: number): { value: string; omitted: number } {
+function balanceSources(request: RunRequest, budget: number) {
   const materials = request.materials ?? []
   const parts: string[] = []
+  const lengths: number[] = []
   let left = budget
   let omitted = 0
   for (const [i, material] of materials.entries()) {
     const header = `[D${i + 1}] ${material.name.replace(/[\p{Cc}[\]]+/gu, ' ').slice(0, 160)}\n`
     const max = Math.max(0, Math.floor(left / (materials.length - i)) - header.length - 3)
-    const content = max > 16 ? clip(material.text, max) : ''
+    const marker = ' …[已截短]'
+    const content = max > 16 ? clip(material.text, max, marker) : ''
+    const used =
+      content.length < material.text.length ? Math.max(0, content.length - marker.length) : content.length
+    lengths.push(used)
     if (content) {
       parts.push(header + content)
       left -= header.length + content.length + 2
     }
-    omitted += material.text.length - content.length
+    omitted += material.text.length - used
   }
-  return { value: parts.join('\n\n'), omitted }
+  return { value: parts.join('\n\n'), omitted, lengths }
 }
 
 /** Keep the active question and the most recent complete tool exchange together. Older
@@ -150,5 +156,6 @@ export function buildPrompt(
     blocks: history.slice(first).flatMap((entry) => entry.blocks),
     omittedMessages,
     omittedChars,
+    materialChars: sources.lengths,
   }
 }

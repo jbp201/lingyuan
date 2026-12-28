@@ -127,6 +127,8 @@ function attachment(r: Bag): Attachment {
     id: uid(),
     name: plain(r.name, 512),
     kind: image ? 'image' : 'file',
+    reuse: r.reuse !== false,
+    excerpt: r.excerpt === true,
     size: image ? Math.floor(image.length * 0.75) : new Blob([body]).size,
     text: body || undefined,
     image: typeof image === 'string' ? image : undefined,
@@ -155,6 +157,7 @@ function thread(r: Bag, attachments: boolean): Thread {
   return {
     ...header(r),
     entries: list(r.entries, 50000, (m) => message(m, attachments)),
+    usePriorMaterials: r.usePriorMaterials !== false,
     project: ref(r.project),
     pinned: r.pinned === true,
     archived: r.archived === true,

@@ -1,0 +1,287 @@
+.compose-chips {
+  max-height: min(23dvh, 158px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.compose-chips .ly-compose-file {
+  min-width: 0;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.ly-compose-file button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  min-width: 28px;
+  color: inherit;
+  border-radius: 8px;
+}
+.ly-compose-file button:first-child {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  padding: 4px 4px 4px 9px;
+  color: var(--text);
+}
+.ly-compose-file button:first-child svg {
+  flex: none;
+  color: var(--accent);
+}
+.ly-compose-file button:hover,
+.msg-attachments .chip:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ly-file-picture {
+  padding: 0;
+  display: block;
+  border-radius: 13px;
+  overflow: hidden;
+}
+.ly-file-picture img {
+  display: block;
+  object-fit: contain;
+  max-width: min(58vw, 248px);
+}
+.ly-material-view .modal-scroll,
+.ly-material-view .modal-title {
+  text-align: left;
+}
+.ly-material-view {
+  white-space: normal;
+  color: var(--text);
+}
+.ly-material-head,
+.ly-material-find,
+.ly-material-actions,
+.ly-material-round,
+.ly-material-table > div,
+.ly-input-sources {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ly-material-head {
+  margin-bottom: 12px;
+}
+.ly-material-head strong {
+  font-size: 15px;
+  flex: 1;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.ly-material-head small {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ly-material-head input {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel);
+}
+.ly-material-find {
+  border-radius: 11px 11px 0 0;
+  padding: 3px 6px 3px 12px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  color: var(--muted);
+}
+.ly-material-find input {
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  color: var(--text);
+  background: transparent;
+  border: none;
+}
+.ly-material-view .ly-material-source {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 115px;
+  height: min(32dvh, 290px);
+  border-radius: 0 0 11px 11px;
+  line-height: 1.75;
+  font-size: 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ly-material-view .ly-material-source[readonly] {
+  height: min(42dvh, 390px);
+}
+.ly-material-actions,
+.ly-material-round {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 6px 10px;
+  margin: 8px 0 12px;
+}
+.ly-material-actions span {
+  margin-right: auto;
+}
+.ly-material-actions .text-btn,
+.ly-material-round .text-btn {
+  font-size: 12px;
+}
+.ly-material-actions button:disabled {
+  opacity: 0.5;
+}
+.ly-material-options {
+  padding: 0 0 10px;
+}
+.ly-material-options .link-row,
+.ly-material-table .link-row {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ly-material-options .link-row:last-child {
+  border-bottom: 0;
+}
+.ly-material-options .row-data small,
+.ly-material-table .row-data small {
+  white-space: normal;
+  line-height: 1.6;
+}
+.ly-material-image {
+  display: block;
+  width: auto;
+  max-width: 100% !important;
+  height: auto;
+  max-height: 56dvh !important;
+  object-fit: contain;
+  margin: 14px auto;
+  border-radius: 12px;
+}
+.ly-material-table h3 {
+  font-size: 14px;
+}
+.ly-material-table > div {
+  flex-wrap: wrap;
+}
+.ly-material-table .chip {
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-all;
+}
+.ly-material-table p,
+.ly-material-status {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.ly-material-status {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.ly-material-round select {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  border-radius: 7px;
+  max-width: 100%;
+  color: var(--text);
+}
+.ly-earlier-files {
+  margin: 12px 0;
+}
+.ly-input-sources {
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.ly-input-sources > button,
+.markdown .ly-source-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 12px;
+}
+.ly-input-sources > button {
+  border: 1px solid var(--line);
+  max-width: 100%;
+  padding: 6px 9px;
+  color: var(--muted);
+  background: var(--surface);
+}
+.ly-input-sources > button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ly-input-sources > button b,
+.ly-input-sources > button small {
+  color: var(--accent);
+  flex: none;
+}
+.ly-input-sources > button small {
+  font-size: 11px;
+}
+.markdown .ly-source-jump {
+  padding: 1px 5px;
+  vertical-align: baseline;
+  font-weight: 600;
+  margin-inline: 2px;
+}
+.ly-input-sources > button:hover,
+.markdown .ly-source-jump:hover {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (max-width: 760px) {
+  .ly-compose-file button {
+    min-width: 34px;
+    min-height: 35px;
+  }
+  .ly-compose-file button:first-child {
+    min-width: 0;
+  }
+  .ly-material-actions .text-btn,
+  .ly-material-round .text-btn {
+    min-height: 32px;
+  }
+  .ly-material-view .modal-foot {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ly-material-view .modal-foot .btn {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .ly-material-view .ly-material-source {
+    height: 27dvh;
+  }
+  .ly-material-view .ly-material-source[readonly] {
+    height: 38dvh;
+  }
+  .ly-material-options .row-data strong {
+    white-space: normal;
+  }
+  .ly-material-round select {
+    padding-block: 9px;
+  }
+  .ly-input-sources > button {
+    min-height: 32px;
+  }
+}

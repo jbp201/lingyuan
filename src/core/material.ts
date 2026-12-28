@@ -9,11 +9,16 @@ export function selected(file: Attachment) {
   if (current.some((m) => !!m.analysis !== !!file.analysis))
     throw new Error('本机分析表不能与普通上传文件混合，请单独发起。')
   if (file.analysis && current.length >= 3) throw new Error('最多选择 3 张本机分析表。')
-  if (current.some((c) => c.id === file.id)) return
+  if (current.some((c) => c.id === file.id)) {
+    show({ attachments: current.map((c) => (c.id === file.id ? file : c)), activeDialog: undefined })
+    toast('已用本次选择更新草稿中的材料。')
+    return
+  }
   if (current.length >= 10) throw new Error('每次最多加入 10 份材料')
   show({ attachments: [...current, file], activeDialog: undefined })
 }
 export function attachNote(note: Note) {
+  if (!note.content.trim()) throw new Error('这条笔记还没有可引用的正文。')
   selected({
     id: note.id,
     name: note.title,
@@ -45,9 +50,9 @@ export async function studioMaterial(itemId: string, name: string): Promise<Atta
   return { id: itemId, name, text, work, size: new Blob([text]).size, kind: 'studio' }
 }
 export async function attachStudio(itemId: string, name: string) {
-  const target = ui().thread
+  const { thread, page } = ui()
   const file = await studioMaterial(itemId, name)
-  if (ui().thread !== target) throw new Error('对话已切换，请重新选择作品。')
+  if (ui().thread !== thread || ui().page !== page) throw new Error('对话已切换，请重新选择作品。')
   selected(file)
 }
 export async function reviseInChat(itemId: string, title: string) {
@@ -96,9 +101,11 @@ export async function asMaterial(file: File): Promise<Attachment> {
 }
 export async function loadAttachments(files: File[]) {
   const start = scope()
+  const { thread, page } = ui()
   for (const file of files) {
     const material = await asMaterial(file)
     if (start !== scope()) return
+    if (thread !== ui().thread || page !== ui().page) throw new Error('已切换对话，未加入余下材料。')
     selected(material)
   }
 }

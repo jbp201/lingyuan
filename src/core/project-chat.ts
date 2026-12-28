@@ -127,7 +127,10 @@ export async function askFromEditor(
     ? {
         path: selection.path,
         fromLine: selection.fromLine,
-        toLine: selection.toLine,
+        toLine:
+          selection.toColumn === 1 && selection.toLine > selection.fromLine
+            ? selection.toLine - 1
+            : selection.toLine,
         dirty: selection.dirty,
       }
     : undefined

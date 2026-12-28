@@ -33,6 +33,7 @@ import {
   go,
   id,
   newChat,
+  safeError,
   scope,
   short,
   show,
@@ -46,6 +47,8 @@ import {
 import { useHub } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
+import { earlierMaterials } from '../core/history'
+import { FollowUp, MaterialChip } from './Materials'
 import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../core/material'
 import { useBinding } from '../core/models'
 import { webCapability } from '../engine/web-sources'
@@ -55,9 +58,8 @@ import type { Skill, Thread } from '../core/types'
 import type { Mode, Thinking } from '../engine'
 import type { StudioSummary } from '../studio/contract'
 import { isAndroid, platform } from '../platform'
-import { formatBytes } from '../shared/lan'
 import { icons } from './navigation'
-import { Empty, IconButton, Modal, Row, Spinner } from './primitives'
+import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitives'
 
 export function SkillIcon({ skill, size = 20 }: { skill: Skill; size?: number }) {
   const Icon = icons[skill.icon] ?? Sparkles
@@ -82,6 +84,7 @@ function AttachPicker({ close }: { close: () => void }) {
   const [query, setQuery] = useState('')
   const notes = useData((s) => s.notes)
   const [items, setItems] = useState<StudioSummary[]>([])
+  const [problem, error] = useState('')
   const [pending, setPending] = useState<string>()
   useEffect(() => {
     let valid = true
@@ -90,24 +93,28 @@ function AttachPicker({ close }: { close: () => void }) {
       .then((r) => {
         if (valid) setItems(r)
       })
-      .catch(warn)
+      .catch((e) => {
+        if (valid) error(safeError(e))
+      })
     return () => {
       valid = false
     }
   }, [])
   const pick = async (it: StudioSummary) => {
+    if (pending) return
+    error('')
     setPending(it.id)
     try {
       await attachStudio(it.id, it.title)
       close()
     } catch (e) {
-      warn(e)
+      error(safeError(e))
     } finally {
       setPending(undefined)
     }
   }
   return (
-    <Modal title="引用本机资料" hint="所选材料的文字将随下一条消息发送。" close={close}>
+    <Modal title="引用本机资料" hint="选中后可在输入框里点开附件，检查文字与使用范围。" close={close}>
       <div className="search-box">
         <Search size={16} />
         <input
@@ -117,6 +124,7 @@ function AttachPicker({ close }: { close: () => void }) {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
+      {errorCaption(problem)}
       <div className="group-list">
         {notes
           .filter((n) => (n.title + n.content).includes(query))
@@ -130,8 +138,8 @@ function AttachPicker({ close }: { close: () => void }) {
                 try {
                   attachNote(n)
                   close()
-                } catch (error) {
-                  warn(error)
+                } catch (e) {
+                  error(safeError(e))
                 }
               }}
             />
@@ -202,6 +210,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     isRemote = !!thread?.origin
   const space = projects.find((p) => p.id === project)
   const analysis = attachments.some((a) => !!a.analysis)
+  const earlier = thread && !isRemote && !analysis ? earlierMaterials(thread.entries, attachments) : []
   const query = isRemote ? undefined : draft.match(/^\/([^\s]*)$/)?.[1]
   const pendingStop = useHub(
     (s) => isRemote && !!working && s.reports.some((r) => waitingFor(r, 'stop/' + working.id)),
@@ -270,6 +279,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const upload = async (files: FileList | null) => {
     if (!files?.length) return
     if (isRemote) return toast('请从设备接力发送文件，或在本机继续对话。', 'alert')
+    if (analysis) return toast('本机分析表需单独提交。请先移除表格，或新开对话添加普通文件。', 'alert')
     const items = [...files]
     close()
     setLoading(true)
@@ -366,15 +376,16 @@ export function Composer({ thread }: { thread?: Thread }) {
             {localChat ? <MonitorSmartphone size={17} /> : <LockKeyhole size={17} />}
             {localChat ? '允许此对话同步给配对设备' : '此对话仅保存在本机'}
           </button>
-          <button onClick={chooseFiles}>
+          <button disabled={analysis} onClick={chooseFiles}>
             <Paperclip size={17} />
             上传文件或图片
           </button>
-          <button onClick={() => setMenu('files')}>
+          <button disabled={analysis} onClick={() => setMenu('files')}>
             <FileText size={17} />
             引用本机资料
           </button>
           <button
+            disabled={attachments.length > 0 && !analysis}
             onClick={() => {
               close()
               selectAnalysis()
@@ -537,7 +548,13 @@ export function Composer({ thread }: { thread?: Thread }) {
           </button>
         </div>
       )}
-      {(localChat || role || space || loading || attachments.length > 0 || (web && web !== 'off')) && (
+      {(localChat ||
+        role ||
+        space ||
+        loading ||
+        attachments.length > 0 ||
+        earlier.length > 0 ||
+        (web && web !== 'off')) && (
         <div className="compose-chips">
           {localChat && (
             <span title="不自动同步给其他设备。发给模型时仍会提交相应内容。" className="chip">
@@ -566,20 +583,9 @@ export function Composer({ thread }: { thread?: Thread }) {
               <X size={13} />
             </button>
           )}
-          {attachments.map((f) => (
-            <button
-              className="chip"
-              key={f.id}
-              title={f.name + ' ' + formatBytes(f.size)}
-              onClick={() => show({ attachments: attachments.filter((a) => a.id !== f.id) })}
-            >
-              {f.image ? <img src={f.image} alt="" /> : <FileText size={14} />}
-              <span>
-                {f.analysis ? '本机分析 · ' : f.work && mode === 'execute' ? '可修订 · ' : ''}
-                {short(f.name, 23)}
-              </span>
-              <X size={13} />
-            </button>
+          {thread && earlier.length > 0 && <FollowUp key={thread.id} thread={thread} earlier={earlier} />}
+          {attachments.map((file) => (
+            <MaterialChip key={file.id} file={file} execute={mode === 'execute'} />
           ))}
           {loading && (
             <span className="chip">
@@ -594,7 +600,7 @@ export function Composer({ thread }: { thread?: Thread }) {
           <ChartScatter size={14} />
           {mode !== 'execute'
             ? '切回执行模式后才能提交本机分析。'
-            : '仅发送列名、行数与问题。分析前需确认，按所选权限返回汇总。'}
+            : '表格只提供列名、行数和权限标记。分析前需确认，按所选权限返回汇总。'}
         </div>
       )}
       <textarea
