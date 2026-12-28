@@ -43,6 +43,7 @@ export const emptyData = (): Data => ({
   budget: 0,
   budgetPeriod: 'month',
   notify: true,
+  keepTray: false,
   sync: false,
   syncConversations: true,
   syncHistory: false,

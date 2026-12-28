@@ -81,6 +81,9 @@ export type ChatEntry = {
   attachments?: Attachment[]
   artifacts?: Artifact[]
   origin?: string
+  /** Local record of the device that queued this entry, never forwarded. */
+  sentBy?: string
+  canWithdraw?: boolean
   mode?: Mode
   skill?: string
 }
@@ -146,6 +149,7 @@ export type Data = {
   budget: number
   budgetPeriod: 'day' | 'month'
   notify: boolean
+  keepTray: boolean
   sync: boolean
   syncConversations: boolean
   syncHistory: boolean

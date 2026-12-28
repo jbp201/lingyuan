@@ -1,4 +1,4 @@
-import type { PlatformBridge, NativeRequest, NativeReply } from './contracts'
+import type { PlatformBridge, NativeRequest, NativeReply, NoticeTarget } from './contracts'
 import type { NativeTopic, NativeCalls } from './desktop-contract'
 import type { WorkspaceAction, WorkspaceReply, WorkspaceOutput } from '../code/contracts'
 
@@ -63,7 +63,16 @@ export const desktop: PlatformBridge = {
     if (!(await call('file.save', { name, bytes }))) throw new Error('已取消保存')
   },
   deviceName: () => call('desktop.name', undefined),
-  notify: (title, body) => call('desktop.notify', { title, body }),
+  notify: (title, body, target) => call('desktop.notify', { title, body, target }),
+  onNotice: (callback) =>
+    window.lingyuan!.listen('desktop.command', (value) => {
+      const msg = value as { op: string; target?: NoticeTarget }
+      if (msg.op === 'notice' && msg.target) callback(msg.target)
+    }),
+  onResume: (callback) =>
+    window.lingyuan!.listen('desktop.command', (value) => {
+      if ((value as { op: string }).op === 'resume') callback()
+    }),
   workspace: <A extends WorkspaceAction>(action: A) =>
     call('workspace', action) as Promise<WorkspaceReply<A>>,
   onWorkspaceOutput: (listener) =>

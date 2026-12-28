@@ -53,6 +53,8 @@ import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
 import { Sources, sourceList } from './Sources'
 import { DispatchHistory } from './DispatchHistory'
+import { useHub, withdrawRequest } from '../sync/coordinator'
+import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 
 export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
@@ -212,6 +214,10 @@ export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: Ch
 export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
   const [note, setNote] = useState('')
   const a = entry.approval
+  const isSending = useHub(
+    (s) =>
+      !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
+  )
   if (!a) return null
   return (
     <section className="approval">
@@ -232,14 +238,52 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         onChange={(e) => setNote(e.target.value)}
       />
       <div className="row end">
-        <button className="btn" onClick={() => decide(thread, entry.id, a.id, false, note)}>
+        <button
+          className="btn"
+          disabled={isSending}
+          onClick={() => decide(thread, entry.id, a.id, false, note)}
+        >
           拒绝
         </button>
-        <button className="btn primary" onClick={() => decide(thread, entry.id, a.id, true, note)}>
-          允许本次操作
+        <button
+          className="btn primary"
+          disabled={isSending}
+          onClick={() => decide(thread, entry.id, a.id, true, note)}
+        >
+          {isSending ? '已提交，等待确认' : '允许本次操作'}
         </button>
       </div>
     </section>
+  )
+}
+function QueuedAction({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread }) {
+  const waiting = useHub((s) => s.reports.some((r) => waitingFor(r, 'withdraw/' + m.id)))
+  const canReturn = useHub((s) =>
+    s.reports.some((r) => r.id === m.id && !!r.draft && (r.stage === 'sent' || r.stage === 'waiting')),
+  )
+  return (
+    <>
+      <span>{t.origin ? '已在原设备排队' : '已排队'}</span>
+      {(!t.origin || (m.canWithdraw && canReturn)) && (
+        <button
+          className="text-btn"
+          disabled={waiting}
+          onClick={() => {
+            if (t.origin) {
+              void withdrawRequest(t.origin, m.id).catch(warn)
+              return
+            }
+            if (dequeue(t.id, m.id))
+              show((state) => ({
+                draft: [state.draft, m.text].filter(Boolean).join('\n'),
+                attachments: [...state.attachments, ...(m.attachments || [])],
+              }))
+          }}
+        >
+          {waiting ? '正在取回' : '取回'}
+        </button>
+      )}
+    </>
   )
 }
 function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread }) {
@@ -263,18 +307,7 @@ function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread
         <div className="bubble">{m.text}</div>
         <div className="msg-aux">
           {m.state === 'queued' ? (
-            <>
-              <span>已排队</span>
-              <button
-                className="text-btn"
-                onClick={() => {
-                  dequeue(t.id, m.id)
-                  show({ draft: m.text, attachments: m.attachments || [] })
-                }}
-              >
-                取回
-              </button>
-            </>
+            <QueuedAction entry={m} thread={t} />
           ) : (
             <>
               {m.origin && <span>{m.origin}</span>}

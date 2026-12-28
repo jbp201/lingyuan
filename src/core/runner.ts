@@ -18,7 +18,7 @@ import {
   short,
   discardDraft,
 } from './app'
-import { platform } from '../platform'
+import { remind } from './notifications'
 import { chooseRoute, engine, getBinding, refreshAccount } from './models'
 import { skillById } from './skills'
 import { workTools } from './tools'
@@ -86,13 +86,16 @@ export function notifyThread(threadId: string, final = false) {
 }
 function revise(threadId: string, entryId: string, patch: Partial<ChatEntry>) {
   patchThread(threadId, (t) => ({
-    updated: Date.now(),
+    updated: Math.max(Date.now(), t.updated + 1),
     entries: t.entries.map((m) => (m.id === entryId ? { ...m, ...patch } : m)),
   }))
 }
 export function renameThread(threadId: string, title: string) {
   if (title.trim()) {
-    patchThread(threadId, () => ({ title: title.trim().slice(0, 160) }))
+    patchThread(threadId, (t) => ({
+      title: title.trim().slice(0, 160),
+      updated: Math.max(t.updated + 1, Date.now()),
+    }))
     notifyThread(threadId, true)
   }
 }
@@ -136,7 +139,7 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
       approval: { runId, id, round, risk, summary, detail, name, at: Date.now() },
     })
     notifyThread(tid, true)
-    if (data().notify) void platform.notify?.('灵元 · 等待确认', '有一项操作需要你审核。')
+    remind('灵元 · 等待确认', '有一项操作需要你审核。', 'thread', tid)
   })
 }
 
@@ -150,6 +153,7 @@ export type Submission = {
   project?: string
   binding?: Binding
   origin?: string
+  sentBy?: string
   refId?: string
   quiet?: boolean
   private?: boolean
@@ -161,8 +165,13 @@ export async function submit(input: Submission): Promise<string | undefined> {
   if (existing?.origin) {
     if (input.files?.length) throw new Error('跨设备回复暂时只支持文字，可从「设备接力」发送文件。')
     if (!remote) throw new Error('原设备未连接，请先连接或将此会话复制到本机。')
+    const owner = scope()
     await remote(existing.origin, { kind: 'reply', text: prompt, id: id() })
-    show({ draft: '', attachments: [] })
+    if (scope() !== owner) return
+    if (ui().thread === existing.id && ui().draft.trim() === prompt) {
+      show({ draft: '', attachments: [] })
+      discardDraft(existing.id)
+    }
     toast('已加入发送队列 · ' + existing.origin.name)
     return existing.id
   }
@@ -179,6 +188,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     mode: input.mode,
     skill: input.skill,
     origin: input.origin,
+    sentBy: input.sentBy,
     attachments: input.files,
     bindingId: route.id,
     web: input.mode === 'chat' && webCapability(route.route) ? input.web : 'off',
@@ -188,7 +198,12 @@ export async function submit(input: Submission): Promise<string | undefined> {
   if (running) user.state = 'queued'
   const now = Date.now()
   const thread: Thread = existing
-    ? { ...existing, updated: now, archived: false, entries: [...existing.entries, user] }
+    ? {
+        ...existing,
+        updated: Math.max(now, existing.updated + 1),
+        archived: false,
+        entries: [...existing.entries, user],
+      }
     : {
         id: id(),
         project: input.project,
@@ -228,8 +243,15 @@ export function sendDraft() {
   }).catch(warn)
 }
 export function dequeue(tid: string, entry: string) {
-  patchThread(tid, (t) => ({ entries: t.entries.filter((e) => e.id !== entry || e.state !== 'queued') }))
+  const thread = threadById(tid)
+  if (!thread || thread.origin || !thread.entries.some((m) => m.id === entry && m.state === 'queued'))
+    return false
+  patchThread(tid, (t) => ({
+    updated: Math.max(t.updated + 1, Date.now()),
+    entries: t.entries.filter((e) => e.id !== entry || e.state !== 'queued'),
+  }))
   notifyThread(tid, true)
+  return true
 }
 function system(thread: Thread, user: ChatEntry) {
   const project = data().projects.find((s) => s.id === thread.project)
@@ -278,6 +300,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
   }
   active.set(runId, control)
   patchThread(tid, (t) => ({
+    updated: Math.max(t.updated + 1, Date.now()),
     entries: [
       ...t.entries.filter((e) => e.state !== 'queued' && e.id !== user.id),
       { ...user, state: undefined },
@@ -392,8 +415,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       approval: undefined,
       artifacts,
     })
-    if (data().notify && document.hidden)
-      void platform.notify?.('灵元 · 任务' + (r.status === 'completed' ? '完成' : '已结束'), thread.title)
+    if (document.hidden || !document.hasFocus())
+      remind(
+        '灵元 · 任务' + (r.status === 'completed' ? '完成' : '已结束'),
+        '点击查看本次任务的结果。',
+        'thread',
+        tid,
+      )
     if (binding.route.kind === 'station') void refreshAccount(true)
   } catch (error) {
     if (current())
@@ -440,9 +468,17 @@ export function forkThread(thread: Thread, entry?: string) {
     project: thread.project,
     entries: thread.entries
       .slice(0, end)
-      .map((m) => ({ ...m, id: id(), state: isWaiting(m) ? 'stopped' : m.state, approval: undefined })),
+      .map((m) => ({
+        ...m,
+        id: id(),
+        state: isWaiting(m) ? 'stopped' : m.state,
+        approval: undefined,
+        sentBy: undefined,
+        canWithdraw: undefined,
+      })),
     skill: thread.skill,
     mode: thread.mode,
+    private: thread.private || !!thread.origin,
   }
   replaceThread(copy)
   openThread(copy.id)

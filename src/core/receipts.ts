@@ -11,7 +11,7 @@ import {
 } from '../engine'
 import { data, scope, toast } from './app'
 import { readData, writeData } from './storage'
-import { platform } from '../platform'
+import { remind } from './notifications'
 
 export type Receipt = {
   id: string
@@ -150,7 +150,7 @@ export function updateBudget(client: StationClient, snapshot?: StationSnapshot, 
             '%，当前累计 ' +
             formatQuota(snapshot, amount)
           toast(text, threshold === 100 ? 'alert' : 'ok')
-          if (data().notify) void platform.notify?.('灵元 · 预算提醒', text)
+          remind('灵元 · 预算提醒', '站点消费已达提醒额度。点击查看用量。', 'usage')
         }
       })
       .catch(() => {

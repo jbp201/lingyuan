@@ -25,6 +25,7 @@ export type Snapshot = {
 export type Message =
   | Snapshot
   | { type: 'command'; thread: string; command: RemoteInput }
+  | { type: 'withdraw'; ref: string }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
   | {
       type: 'notice'
@@ -73,6 +74,9 @@ export type DispatchRecord = {
   thread?: string
   stage: DispatchStage
   note?: string
+  key?: string
+  withdraws?: string
+  draft?: string
 }
 export type InboxItem = {
   peer: PeerRef
@@ -103,7 +107,7 @@ export function redactShare(text: string) {
     .replace(/\b(?:sk-|nap_|ghp_|gho_|github_pat_)[a-zA-Z0-9_-]{14,}/g, '[已隐藏令牌]')
     .replace(/Bearer\s+[a-z0-9._~+=/-]{16,}/gi, '[已隐藏授权]')
 }
-function syncEntry(m: ChatEntry, approval: boolean): ChatEntry {
+function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
   const item: ChatEntry = {
     id: m.id,
     role: m.role,
@@ -118,6 +122,7 @@ function syncEntry(m: ChatEntry, approval: boolean): ChatEntry {
     error: m.error && redactShare(m.error),
     info: m.info,
     origin: m.origin,
+    canWithdraw: (m.state === 'queued' && m.sentBy === peerKey(peer)) || undefined,
   }
   if (m.attachments?.length)
     item.info = [item.info, '含 ' + m.attachments.length + ' 个本机附件，原件未同步。']
@@ -141,7 +146,7 @@ function syncEntry(m: ChatEntry, approval: boolean): ChatEntry {
       }))
   if (m.approval) {
     const detail = m.approval.detail || ''
-    if (approval && detail.length <= 32000 && redactShare(detail) === detail)
+    if (peer.permission.review && detail.length <= 32000 && redactShare(detail) === detail)
       item.approval = { ...m.approval, summary: redactShare(m.approval.summary) }
     else item.info = '需要在原设备上查看并确认操作。'
   }
@@ -157,7 +162,7 @@ export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
   for (let i = thread.entries.length - 1; i >= 0; i--) {
     const raw = thread.entries[i]
     if (raw.state === 'queued' && items.length > 5) continue
-    const item = syncEntry(raw, peer.permission.review)
+    const item = syncEntry(raw, peer)
     const estimate = JSON.stringify(item).length
     if (items.length && (chars + estimate > 145000 || items.length >= 70)) break
     chars += estimate
@@ -223,6 +228,7 @@ export function parseWire(text: string): Wire | undefined {
           error: readText(m.error),
           info: readText(m.info, 1000),
           origin: readText(m.origin, 60),
+          canWithdraw: (m.state === 'queued' && m.canWithdraw === true) || undefined,
           model: readText(m.model, 200),
           skill: readText(m.skill, 80),
         }
@@ -282,6 +288,9 @@ export function parseWire(text: string): Wire | undefined {
       }
       return v
     }
+    case 'withdraw':
+      if (validId(body.ref)) return v
+      return
     case 'launch':
       if (
         typeof body.text === 'string' &&
@@ -297,6 +306,7 @@ export function parseWire(text: string): Wire | undefined {
       if (
         c.kind === 'reply' &&
         validId(c.id) &&
+        c.id === v.id &&
         typeof c.text === 'string' &&
         c.text.trim() &&
         c.text.length <= 60000

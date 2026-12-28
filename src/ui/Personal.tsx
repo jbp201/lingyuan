@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import {
   ArrowUpRight,
-  Clock3,
   FileText,
   Folder,
   FolderOpen,
@@ -49,7 +48,8 @@ import { platform } from '../platform'
 import { pages } from './navigation'
 import { IdentityRow, LogoutRow } from './Accounts'
 import { invokeSkill } from './Composer'
-import { Confirm, Empty, Field, IconButton, Modal, Page, Row, Spinner, Toggle } from './primitives'
+import { Confirm, Empty, Field, IconButton, Modal, Page, Row, Spinner } from './primitives'
+import { PresenceSettings } from './Presence'
 import { ThreadMenu } from './Thread'
 import { RequestInbox, beginSend } from './Reach'
 import { DownloadBox } from './Download'
@@ -573,7 +573,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
   const [downloads, setDownloads] = useState(false)
   const { snapshot } = useAccount(),
     binding = useBinding()
-  const { instructions, notify, defaultMode } = useData()
+  const { instructions, defaultMode } = useData()
   const [expanded, setExpanded] = useState(false)
   return (
     <Page title="我的灵元" extra="settings-page">
@@ -625,9 +625,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
             ))}
           </div>
         </Row>
-        <Row title="任务提醒" icon={Clock3} note="需要确认或结束时显示系统通知">
-          <Toggle value={notify} onChange={(v) => update({ notify: v })} label="任务提醒" />
-        </Row>
+        <PresenceSettings />
         <Row
           title="个性化"
           icon={PenLine}

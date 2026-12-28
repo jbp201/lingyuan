@@ -61,20 +61,28 @@ export async function updateRoom() {
   try {
     const room = await readChannel(current, roomRevision)
     if (current !== pc) return
+    const wasOffline = !local().connected
     roomRevision = room.revision
     set({ room: { ...room, items: room.items || local().room?.items || [] }, connected: true, problem: '' })
-    if (room.items) changed()
+    if (room.items || wasOffline) changed()
   } catch (e) {
-    if (current === pc) set({ connected: false, problem: '暂时无法连接电脑，请检查两端的网络和配对状态。' })
+    if (current === pc) {
+      const wasOnline = local().connected
+      set({ connected: false, problem: '暂时无法连接电脑，请检查两端的网络和配对状态。' })
+      if (wasOnline) changed()
+    }
   } finally {
     fetching = false
   }
 }
+export async function resumeLocal() {
+  if (isAndroid && pc) await updateRoom()
+  if (isDesktop && local().host?.active) await hostCommand({ op: 'status' })
+}
 async function refresh() {
   const mine = lastGeneration
   try {
-    if (isDesktop && local().host?.active) await hostCommand({ op: 'status' })
-    if (isAndroid && pc) await updateRoom()
+    await resumeLocal()
   } catch (e) {
     set({ problem: safeError(e) })
   }

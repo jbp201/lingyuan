@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react'
+import { Bell, PanelBottomClose } from 'lucide-react'
+import { toast, update, useData, warn } from '../core/app'
+import { isDesktop, platform } from '../platform'
+import { call } from '../platform/desktop'
+import { useHub } from '../sync/coordinator'
+import { useLocal } from '../sync/local'
+import { Row, Toggle } from './primitives'
+
+export function TrayActivity() {
+  const enabled = useData((s) => s.keepTray)
+  const asks = useHub(
+    (s) => s.requests.length + (s.cloud?.invites.filter((i) => i.to === s.cloud?.selfId).length ?? 0),
+  )
+  const invites = useLocal((s) => s.host?.pending.length || 0)
+  const waiting = useData((s) =>
+    !s.keepTray
+      ? 0
+      : s.threads.filter((t) => t.entries.some((m) => m.state === 'review' && m.approval)).length,
+  )
+  const running = useData((s) =>
+    !s.keepTray ? 0 : s.threads.filter((t) => t.entries.some((m) => m.state === 'running')).length,
+  )
+  useEffect(() => {
+    if (!isDesktop) return
+    let active = true
+    void call('desktop.tray', { enabled, pending: asks + invites + waiting, running })
+      .then((visible) => {
+        if (active && enabled && !visible) {
+          update({ keepTray: false })
+          toast('系统托盘不可用，关闭窗口仍会退出灵元。', 'alert')
+        }
+      })
+      .catch(warn)
+    return () => {
+      active = false
+    }
+  }, [enabled, asks, invites, waiting, running])
+  return null
+}
+
+export function PresenceSettings() {
+  const notify = useData((s) => s.notify)
+  const tray = useData((s) => s.keepTray)
+  const [permission, setPermission] = useState<'granted' | 'prompt' | 'denied' | null>(() =>
+    platform.notificationPermission ? null : 'granted',
+  )
+  useEffect(() => {
+    let live = true
+    const check = () =>
+      void platform
+        .notificationPermission?.()
+        .then((v) => {
+          if (live) setPermission(v)
+        })
+        .catch(() => {
+          if (live) setPermission('denied')
+        })
+    check()
+    const off = platform.onResume?.(check)
+    return () => {
+      live = false
+      off?.()
+    }
+  }, [])
+  const switchNotice = async (enabled: boolean) => {
+    if (!enabled) {
+      update({ notify: false })
+      return
+    }
+    if (permission === 'denied' && platform.openNotificationSettings) {
+      update({ notify: true })
+      await platform.openNotificationSettings()
+      return
+    }
+    if (platform.requestNotificationPermission && permission !== 'granted') {
+      const granted = await platform.requestNotificationPermission()
+      setPermission(granted ? 'granted' : (await platform.notificationPermission?.()) || 'denied')
+      if (!granted) {
+        toast('系统通知尚未开启，仍可在任务中心查看进度。')
+        return
+      }
+    }
+    update({ notify: true })
+  }
+  return (
+    <>
+      <Row
+        title="任务提醒"
+        icon={Bell}
+        note={
+          permission === 'denied'
+            ? '系统已关闭通知，点开关前往系统设置。'
+            : permission === 'prompt'
+              ? '允许后提醒审批、完成和设备来信'
+              : '点击提醒直达任务。通知隐藏会话标题与正文。'
+        }
+      >
+        <Toggle
+          value={notify && permission === 'granted'}
+          onChange={(v) => void switchNotice(v).catch(warn)}
+          label="任务提醒"
+        />
+      </Row>
+      {isDesktop && (
+        <Row
+          title="关闭窗口后留在托盘"
+          icon={PanelBottomClose}
+          note="保持电脑唤醒时，可继续处理手机请求。右键托盘图标可退出。"
+        >
+          <Toggle value={tray} label="留在系统托盘" onChange={(keepTray) => update({ keepTray })} />
+        </Row>
+      )}
+    </>
+  )
+}

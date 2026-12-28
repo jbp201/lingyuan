@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto'
 import { Requests } from './requests'
 import { createVault } from './vault'
 import { openLogin } from './login'
+import { presence, reveal } from './presence'
 import { LinkHost } from './link/host'
 import { createWorkspaceService } from './workspace'
 import type { WorkspaceAction } from '../src/code/contracts'
@@ -64,10 +65,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 if (!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', () => {
-  if (!hidden && main) {
-    if (main.isMinimized()) main.restore()
-    main.focus()
-  }
+  if (!hidden && main) reveal(main)
 })
 
 function installAssets() {
@@ -119,6 +117,7 @@ function emit(topic: string, value?: unknown) {
   if (main && !main.isDestroyed() && !main.webContents.isDestroyed()) main.webContents.send(topic, value)
 }
 function mount(win: BrowserWindow) {
+  const tray = presence(win, hidden, (data) => emit('desktop.command', data))
   const user = app.getPath('userData')
   const vault = createVault(join(user, 'keystore'))
   const requests = new Requests()
@@ -143,6 +142,7 @@ function mount(win: BrowserWindow) {
     if (win.webContents.isDestroyed() || win.webContents.isCrashed()) return
     e.preventDefault()
     if (closing) return
+    if (tray.hideOnClose()) return
     closing = randomUUID()
     timer = setTimeout(finish, 5500)
     emit('desktop.command', { op: 'closing', token: closing })
@@ -180,13 +180,14 @@ function mount(win: BrowserWindow) {
       nativeTheme.themeSource = theme === 'dark' ? 'dark' : 'light'
       if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay(theme === 'dark'))
     },
-    'desktop.notify': ({ title, body }) => {
+    'desktop.tray': tray.configure,
+    'desktop.notify': ({ title, body, target }) => {
       if (!hidden && Notification.isSupported() && !win.isFocused()) {
         const n = new Notification({ title: title.slice(0, 80), body: body.slice(0, 210), silent: true })
         n.on('click', () => {
           if (!win.isDestroyed()) {
-            win.restore()
-            win.show()
+            reveal(win)
+            if (target) emit('desktop.command', { op: 'notice', target })
           }
         })
         n.show()

@@ -1,0 +1,91 @@
+import type { ChatEntry } from '../core/types'
+import {
+  copyPeer,
+  remoteId,
+  type DispatchRecord,
+  type DispatchStage,
+  type Message,
+  type PeerRef,
+  type Wire,
+} from './wire'
+import type { RemoteInput } from '../core/runner'
+
+export const terminal = (stage: DispatchStage) =>
+  ['done', 'failed', 'declined', 'confirmed', 'stopped'].includes(stage)
+export const mutableKey = (c: RemoteInput) =>
+  c.kind === 'reply'
+    ? undefined
+    : c.kind === 'decision'
+      ? 'decision/' + c.run + '/' + c.id
+      : 'stop/' + c.run
+export const waitingFor = (record: DispatchRecord, key: string) =>
+  record.key === key && !terminal(record.stage) && record.at > Date.now() - 180000
+export const timeLimit = (body: Message) =>
+  (body.type === 'command' && body.command.kind !== 'reply') || body.type === 'withdraw'
+    ? 180000
+    : 7 * 86400000
+
+export function queuedReport(
+  peer: PeerRef,
+  wire: Wire,
+  original?: DispatchRecord,
+): DispatchRecord | undefined {
+  const { body, id, time } = wire
+  if (body.type !== 'launch' && body.type !== 'command' && body.type !== 'withdraw') return
+  const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'withdraw')
+    return {
+      ...base,
+      title: '取回消息',
+      text: '请求撤回尚未执行的任务',
+      key: 'withdraw/' + body.ref,
+      withdraws: body.ref,
+      thread: original?.thread,
+    }
+  const request = body.type === 'command' ? body.command : null
+  const thread = body.type === 'command' ? remoteId(peer, body.thread) : undefined
+  const key = request ? mutableKey(request) : undefined
+  if (request?.kind === 'stop') return { ...base, thread, key, title: '停止任务', text: '请求停止' }
+  if (request?.kind === 'decision')
+    return {
+      ...base,
+      thread,
+      key,
+      title: '审核操作',
+      text: request.allow ? '允许本次操作' : '拒绝本次操作',
+    }
+  const draft = body.type === 'launch' ? body.text : request?.text || ''
+  return {
+    ...base,
+    thread,
+    title: request ? '补充要求' : '交办任务',
+    text: draft.replace(/\s+/g, ' ').slice(0, 700),
+    draft,
+  }
+}
+
+export function progressFor(
+  record: DispatchRecord,
+  entries: ChatEntry[],
+  thread: string,
+): Partial<DispatchRecord> | undefined {
+  if (terminal(record.stage)) return
+  const index = entries.findIndex((m) => m.role === 'user' && m.id === record.id)
+  if (index < 0) return
+  const user = entries[index]
+  const reply = entries[index + 1]
+  const stage: DispatchStage =
+    user.state === 'stopped'
+      ? 'stopped'
+      : user.state === 'queued'
+        ? 'waiting'
+        : reply?.role === 'assistant' && reply.state && reply.state !== 'queued'
+          ? reply.state
+          : 'running'
+  return {
+    stage,
+    thread,
+    note: user.state === 'queued' ? '原设备已接收，正在排队' : undefined,
+    draft: stage === 'waiting' ? record.draft : undefined,
+  }
+}

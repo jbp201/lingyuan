@@ -46,6 +46,8 @@ import { initLocal, useLocal } from './sync/local'
 import { initHub, useHub } from './sync/coordinator'
 import { useTeamStatus } from './team/status'
 import { restoreReceipts } from './core/receipts'
+import { followNotice } from './core/notifications'
+import { TrayActivity } from './ui/Presence'
 import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
@@ -536,7 +538,11 @@ export function App() {
     document.addEventListener('keydown', handle)
     const detach = platform.onBack?.(back)
     const native = window.lingyuan?.listen('desktop.command', async (payload) => {
-      const msg = payload as { op: string; token: string }
+      const msg = payload as { op: string; token: string; page?: string }
+      if (msg.op === 'navigate' && useStoreStatus.getState().ready) {
+        if (msg.page === 'home') newChat()
+        else if (msg.page === 'tasks' || msg.page === 'link') go(msg.page)
+      }
       if (msg.op !== 'closing') return
       const tasks: Promise<unknown>[] = []
       window.dispatchEvent(
@@ -558,6 +564,7 @@ export function App() {
   useEffect(() => {
     if (!ready) return
     void Promise.all([initLocal(), initHub(), restoreReceipts()]).catch(warn)
+    const notice = platform.onNotice?.(followNotice)
     const shortcuts = platform.onShortcut?.((target) => (target === 'compose' ? newChat() : go(target)))
     const shared = platform.onShared?.(receiveShared)
     const drop = (event: DragEvent) => {
@@ -568,6 +575,7 @@ export function App() {
     window.addEventListener('dragover', drop)
     window.addEventListener('drop', drop)
     return () => {
+      notice?.()
       shortcuts?.()
       shared?.()
       window.removeEventListener('dragover', drop)
@@ -597,6 +605,7 @@ export function App() {
   return (
     <div className={'workspace ' + platform.kind + (compact ? ' slim' : '')} data-active-page={page}>
       <Nav />
+      {isDesktop && <TrayActivity />}
       <div className="workspace-body">
         <Top />
         <main className="page-content">

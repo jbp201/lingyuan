@@ -18,6 +18,11 @@ export type NativeReply = {
 export type NearbyHost = { name: string; host: string; port: number; id?: string }
 export type SharedFile = { name: string; bytes: Uint8Array; mime?: string }
 export type SharePayload = { text?: string; file?: SharedFile; files?: SharedFile[] }
+export type NoticeTarget = {
+  scope: string
+  page: 'thread' | 'tasks' | 'link' | 'usage'
+  thread?: string
+}
 export interface PlatformBridge {
   kind: 'android' | 'desktop' | 'browser'
   readSecret(key: string): Promise<string | null>
@@ -32,7 +37,12 @@ export interface PlatformBridge {
   onBack?(callback: () => boolean): () => void
   shareFile?(name: string, mime: string, bytes: Uint8Array): Promise<void>
   onShared?(callback: (data: SharePayload) => void): () => void
-  notify?(title: string, body: string): Promise<void>
+  notify?(title: string, body: string, target?: NoticeTarget): Promise<void>
+  onNotice?(callback: (target: NoticeTarget) => void): () => void
+  onResume?(callback: () => void): () => void
+  notificationPermission?(): Promise<'granted' | 'prompt' | 'denied'>
+  requestNotificationPermission?(): Promise<boolean>
+  openNotificationSettings?(): Promise<void>
   recognizeText?(bytes: Uint8Array): Promise<string>
   dictate?(): Promise<string>
   capturePage?(): Promise<{ name: string; bytes: Uint8Array }>

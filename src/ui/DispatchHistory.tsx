@@ -1,13 +1,15 @@
-import { X } from 'lucide-react'
-import { openThread, short, threadById, warn, when } from '../core/app'
-import { clearReport, useHub } from '../sync/coordinator'
-import type { DispatchStage } from '../sync/wire'
+import { Copy, Undo2, X } from 'lucide-react'
+import { openThread, short, threadById, toast, warn, when } from '../core/app'
+import { copyText } from '../core/clipboard'
+import { clearReport, useHub, withdrawRequest } from '../sync/coordinator'
+import type { DispatchStage, DispatchRecord } from '../sync/wire'
+import { waitingFor } from '../sync/dispatch'
 import { IconButton } from './primitives'
 
 const stages: Record<DispatchStage, string> = {
   sending: '待发送',
   sent: '等待送达',
-  waiting: '等待接收',
+  waiting: '已送达',
   running: '正在执行',
   done: '已结束',
   stopped: '已停止',
@@ -15,6 +17,34 @@ const stages: Record<DispatchStage, string> = {
   review: '待审核',
   declined: '已拒绝',
   confirmed: '已确认',
+}
+function ReportAction({ item }: { item: DispatchRecord }) {
+  const active = useHub((s) => s.reports.some((r) => waitingFor(r, 'withdraw/' + item.id)))
+  if (!item.draft) return null
+  if (item.stage === 'sent' || item.stage === 'waiting')
+    return (
+      <IconButton
+        label={active ? '正在取回' : '取回消息'}
+        icon={Undo2}
+        disabled={active}
+        size={15}
+        onClick={() => void withdrawRequest(item.peer, item.id).catch(warn)}
+      />
+    )
+  if (item.stage === 'stopped' || item.stage === 'declined' || item.stage === 'failed')
+    return (
+      <IconButton
+        label="复制原消息"
+        icon={Copy}
+        size={15}
+        onClick={() =>
+          void copyText(item.draft!)
+            .then(() => toast('已复制原消息'))
+            .catch(warn)
+        }
+      />
+    )
+  return null
 }
 export function DispatchHistory({ thread, compact = false }: { thread?: string; compact?: boolean }) {
   const reports = useHub((s) => s.reports)
@@ -27,6 +57,7 @@ export function DispatchHistory({ thread, compact = false }: { thread?: string; 
         <span className="small-dot" data-state={item.stage} />
         <b>{stages[item.stage]}</b>
         <span title={item.text}>{item.note || short(item.text, 44)}</span>
+        <ReportAction item={item} />
         <IconButton
           label="收起反馈"
           icon={X}
@@ -63,6 +94,7 @@ export function DispatchHistory({ thread, compact = false }: { thread?: string; 
                 </span>
                 <span className="tag">{stages[r.stage]}</span>
               </button>
+              <ReportAction item={r} />
               <IconButton
                 label="删除回执"
                 icon={X}
