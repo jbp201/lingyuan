@@ -2,6 +2,10 @@ import { unzipSync, strFromU8 } from 'fflate'
 import type { Deck, Slide, SlideLayout, SlideTheme, Figure } from '../model'
 import { budget, readFigure } from '../media'
 import { themes, layouts } from './outline'
+import { chartGrid } from './read-chart'
+import { formulaSource } from '../documents/read-math'
+import { math } from '../documents/word-xml'
+import { gridText } from './data'
 
 const nodes = (element: Document | Element, name: string) =>
   Array.from(element.getElementsByTagNameNS('*', name))
@@ -32,10 +36,31 @@ function references(doc: Document | undefined) {
   return map
 }
 
+function restoreEquations(doc: Document) {
+  const native = 'http://schemas.microsoft.com/office/drawing/2010/main'
+  const drawing = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+  for (const alternate of nodes(doc, 'AlternateContent')) {
+    const active = nodes(alternate, 'Choice').find(
+      (part) => part.getElementsByTagNameNS(native, 'm').length,
+    )
+    if (active) alternate.replaceWith(...Array.from(active.childNodes))
+  }
+  for (const region of Array.from(doc.getElementsByTagNameNS(native, 'm'))) {
+    const display = region.getElementsByTagNameNS(math, 'oMathPara').length > 0
+    const delimiter = display ? '$$' : '$'
+    const raw = Array.from(region.getElementsByTagNameNS(math, 'oMath')).map(formulaSource).join(' ')
+    const run = doc.createElementNS(drawing, 'a:r')
+    const text = doc.createElementNS(drawing, 'a:t')
+    text.textContent = delimiter + raw + delimiter
+    run.append(text)
+    region.replaceWith(run)
+  }
+}
+
 export async function readDeck(bytes: Uint8Array): Promise<Deck> {
   const data = unzipSync(bytes, {
     filter: (entry) =>
-      /^ppt\/(?:media\/[^/]+\.(?:png|jpeg|jpg|gif|webp)|presentation\.xml|_rels\/presentation\.xml\.rels|slides\/(?:slide\d+\.xml|_rels\/slide\d+\.xml\.rels)|notesSlides\/notesSlide\d+\.xml)$/i.test(
+      /^ppt\/(?:charts\/chart\d+\.xml|media\/[^/]+\.(?:png|jpeg|jpg|gif|webp)|presentation\.xml|_rels\/presentation\.xml\.rels|slides\/(?:slide\d+\.xml|_rels\/slide\d+\.xml\.rels)|notesSlides\/notesSlide\d+\.xml)$/i.test(
         entry.name,
       ),
   })
@@ -51,21 +76,36 @@ export async function readDeck(bytes: Uint8Array): Promise<Deck> {
   for (const id of ids) {
     const slideDoc = xml(data['ppt/slides/slide' + id + '.xml'])
     if (!slideDoc) continue
+    restoreEquations(slideDoc)
     const shapes = nodes(slideDoc, 'sp')
     const lines: string[] = []
-    let title = ''
+    let title = '',
+      kicker = '',
+      source = '',
+      lastRole = ''
+    let pageTheme: SlideTheme | undefined, build: Slide['build']
+    let structured: string | undefined
     let layout: SlideLayout = slides.length === 0 ? 'cover' : 'bullets'
     for (const shape of shapes) {
       const name = nodes(shape, 'cNvPr')[0]?.getAttribute('name') ?? ''
-      const [brand, role, design, palette] = name.split('|')
+      const [brand, role, design, palette, , sequence, base] = name.split('|')
       const value = shapeText(shape)
       if (brand === 'Lingyuan') {
-        if (Object.hasOwn(themes, palette)) theme = palette as SlideTheme
+        if (Object.hasOwn(themes, base)) {
+          theme = base as SlideTheme
+          if (base !== palette && Object.hasOwn(themes, palette)) pageTheme = palette as SlideTheme
+        } else if (Object.hasOwn(themes, palette)) theme = palette as SlideTheme
+        if (sequence === 'each' || sequence === 'pairs') build = sequence
         if (Object.hasOwn(layouts, design)) layout = design as SlideLayout
         if (!value || role === 'art') continue
         if (role === 'title') title = value
-        else if (role === 'value' && lines.length) lines[lines.length - 1] += '：' + value
+        else if (role === 'kicker') kicker = value
+        else if (role === 'source') source = value
+        else if (role === 'value' && lastRole === 'metric' && lines.length)
+          lines[lines.length - 1] += '：' + value
+        else if (role === 'detail' && lines.length) lines[lines.length - 1] += '｜' + value
         else lines.push(value)
+        lastRole = role
       } else if (value) {
         const placeholder = nodes(shape, 'ph')[0]?.getAttribute('type')
         if (['dt', 'sldNum', 'ftr', 'hdr'].includes(placeholder ?? '')) continue
@@ -77,11 +117,43 @@ export async function readDeck(bytes: Uint8Array): Promise<Deck> {
       nodes(shape, 'cNvPr')[0]?.getAttribute('name')?.startsWith('Lingyuan|'),
     )
     if (!title && !original) title = lines.shift() ?? ''
-    for (const row of nodes(slideDoc, 'tr')) {
-      const parts = nodes(row, 'tc').map(shapeText)
-      if (parts.length) lines.push(parts.join(' · '))
-    }
     const rel = references(xml(data['ppt/slides/_rels/slide' + id + '.xml.rels']))
+    const frame = nodes(slideDoc, 'graphicFrame')
+    for (const group of frame) {
+      const grid = nodes(group, 'tbl')[0]
+      const chart = nodes(group, 'chart')[0]
+      if (grid) {
+        const rows = nodes(grid, 'tr')
+          .map((tr) => nodes(tr, 'tc').map(shapeText))
+          .filter((r) => r.length)
+        if (rows.length > 1 && rows[0].length > 1 && frame.length === 1 && !lines.length) {
+          structured = gridText({ header: rows[0], rows: rows.slice(1) })
+          layout = 'table'
+        } else lines.push(...rows.map((r) => r.join(' · ')))
+      } else if (chart) {
+        const rid =
+          chart.getAttribute('r:id') ||
+          Array.from(chart.attributes).find((a) => a.localName === 'id')?.value ||
+          ''
+        const name = rel.get(rid)?.match(/(?:^|\/)(chart\d+\.xml)$/i)?.[1]
+        const doc = name ? xml(data['ppt/charts/' + name]) : undefined
+        const objectName = nodes(group, 'cNvPr')[0]?.getAttribute('name') || ''
+        let label = ''
+        if (objectName.startsWith('Lingyuan|')) {
+          try {
+            label = decodeURIComponent(objectName.split('|')[7] || '')
+          } catch {
+            label = ''
+          }
+        }
+        const model = doc ? chartGrid(doc, label) : undefined
+        if (model && frame.length === 1 && !lines.length) {
+          structured = model.body
+          layout = model.layout
+        } else if (model) lines.push(model.body)
+        else lines.push('〔此图表没有可导入的标准数据缓存，请核对原件。〕')
+      }
+    }
     const noteId = [...rel.values()]
       .find((value) => /notesSlide\d+\.xml$/.test(value))
       ?.match(/notesSlide(\d+)\.xml$/)?.[1]
@@ -113,12 +185,22 @@ export async function readDeck(bytes: Uint8Array): Promise<Deck> {
           next,
         )
         image = next
-        layout = 'image'
+        if (!structured) layout = 'image'
       } catch {
         /* Unsupported image data must not discard the text of this slide. */
       }
     }
-    slides.push({ title, body: lines.join('\n'), layout, notes, image })
+    slides.push({
+      title,
+      body: structured ?? lines.join('\n'),
+      layout,
+      notes,
+      image,
+      theme: pageTheme,
+      build,
+      source: source || undefined,
+      kicker: kicker || undefined,
+    })
   }
   if (!slides.length) throw new Error('文件没有可编辑的幻灯片。')
   return { kind: 'slides', slides, theme, active: 0 }

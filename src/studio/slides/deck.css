@@ -265,3 +265,153 @@
     min-width: 29px;
   }
 }
+
+.lyx-slide-counter {
+  display: grid;
+  place-items: center;
+  min-width: 58px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.lyx-slide-counter small {
+  font-size: 10px;
+  color: #c4c6dd;
+}
+.lyx-present-inner[data-projection='true'] {
+  background: #000;
+}
+.lyx-present .lyx-end-projection {
+  position: absolute;
+  right: 16px;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  color: white;
+  background: #111727b3;
+  border-radius: 50%;
+  opacity: 0.15;
+  transition: opacity 0.2s;
+}
+.lyx-present .lyx-end-projection:hover,
+.lyx-present .lyx-end-projection:focus-visible {
+  opacity: 1;
+  color: white;
+  background: #111727;
+}
+.lyx-present .lyx-blank-presentation {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+@media (max-width: 540px) {
+  .lyx-present-bottom {
+    gap: 3px;
+    padding: 8px 4px;
+  }
+  .lyx-present-bottom .lyx-inline {
+    gap: 0;
+  }
+  .lyx-present-bottom .lyx-btn.lyx-icon-only {
+    min-width: 32px;
+    width: 32px;
+    height: 38px;
+    padding: 5px;
+  }
+  .lyx-present-bottom strong {
+    font-size: 11.5px;
+  }
+  .lyx-slide-counter {
+    min-width: 50px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 355px) {
+  .lyx-present-bottom button[aria-label='重置计时'] {
+    display: none;
+  }
+}
+
+.lyx-slide-math {
+  min-width: 0;
+  line-height: 1.3;
+}
+.lyx-slide-math .katex-display {
+  margin: 0;
+}
+.lyx-slide-math .katex {
+  font-size: 1.09em;
+}
+
+.lyx-present .lyx-slide-counter {
+  color: #ecf1fc;
+  font-size: 13px;
+  padding: 4px;
+  border-radius: 8px;
+}
+.lyx-present .lyx-slide-counter:hover {
+  background: #ffffff14;
+}
+.lyx-present .lyx-present-inner[data-projection='true'] .lyx-present-stage button:focus-visible {
+  outline: none;
+}
+.lyx-slide-overview {
+  position: absolute;
+  inset: 0;
+  background: #121725;
+  color: #f3f6ff;
+  overflow: auto;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 22px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.lyx-slide-overview > .lyx-line {
+  margin-bottom: 18px;
+}
+.lyx-studio .lyx-present .lyx-slide-overview .lyx-btn {
+  color: #f3f6ff;
+}
+.lyx-studio .lyx-present .lyx-slide-overview .lyx-btn:hover {
+  background: #ffffff19;
+  color: #fff;
+}
+@media (pointer: fine) {
+  .lyx-present .lyx-end-projection:not(:hover):not(:focus-visible) {
+    opacity: 0;
+  }
+}
+.lyx-overview-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(195px, 100%), 1fr));
+  gap: 16px;
+}
+.lyx-overview-list button {
+  display: flex;
+  gap: 8px;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+  color: #f3f6ff;
+  padding: 9px;
+  border: 1px solid #ffffff30;
+  border-radius: 12px;
+  overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: 130px;
+}
+.lyx-overview-list button[data-active='true'],
+.lyx-overview-list button:hover {
+  background: #8a86ef22;
+  border-color: #a39bff;
+}
+.lyx-overview-list span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  width: 100%;
+  font-size: 13px;
+}
+@media (max-width: 490px) {
+  .lyx-slide-overview {
+    padding-inline: 13px;
+  }
+  .lyx-overview-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

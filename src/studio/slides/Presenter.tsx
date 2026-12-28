@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Monitor,
+  Minimize,
   FileText,
   Pause,
   Play,
@@ -13,50 +15,11 @@ import {
 import type { Deck, Rehearsal } from '../model'
 import { Button, Dialog, useStudio } from '../shared'
 import { delimited } from '../sheets/delimited'
-import { slideLayout } from './layout'
 
-export function Canvas({ deck, page }: { deck: Deck; page: number }) {
-  const slide = deck.slides[page]
-  const parts = slideLayout(slide, deck.theme, page + 1, deck.slides.length)
-  return (
-    <svg
-      role="img"
-      aria-label={slide.title || '空白页'}
-      className="lyx-slide"
-      viewBox="0 0 1280 720"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      {parts.map((piece, i) => {
-        const { x, y, w, h, color, shape } = piece
-        if (shape === 'ellipse')
-          return <ellipse key={i} cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} fill={color} />
-        if (shape === 'image')
-          return (
-            <image
-              key={i}
-              href={piece.value}
-              x={x}
-              y={y}
-              width={w}
-              height={h}
-              preserveAspectRatio="xMidYMid meet"
-            />
-          )
-        if (shape === 'rect') return <rect key={i} x={x} y={y} width={w} height={h} fill={color} />
-        return (
-          <foreignObject key={i} x={x} y={y} width={w} height={h}>
-            <div
-              className="lyx-slide-text"
-              style={{ color, fontSize: piece.size, fontWeight: piece.bold ? 700 : 400 }}
-            >
-              {piece.value}
-            </div>
-          </foreignObject>
-        )
-      })}
-    </svg>
-  )
-}
+import { Canvas } from './Canvas'
+import { slideLayout } from './layout'
+import { revealCount } from './typography'
+export { Canvas } from './Canvas'
 
 function clock(seconds: number) {
   const whole = Math.max(0, Math.floor(seconds))
@@ -86,6 +49,28 @@ export function Presenter({
   const ref = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState(first)
   const [notes, setNotes] = useState(false)
+  const [projection, project] = useState(false)
+  const [black, blank] = useState(false)
+  const [step, reveal] = useState(1)
+  const counts = useMemo(
+    () =>
+      deck.slides.map((item, i) =>
+        item.build ? revealCount(item, slideLayout(item, deck.theme, i + 1, deck.slides.length)) : 1,
+      ),
+    [deck],
+  )
+  const steps = counts[page]
+  const [overview, showOverview] = useState(false)
+  const hidden = projection || black
+  const latest = useRef({ projection, black, overview })
+  latest.current = { projection, black, overview }
+  const blockUntil = useRef(0)
+  const exitStage = () => {
+    if (latest.current.overview) showOverview(false)
+    else if (latest.current.black) blank(false)
+    else if (latest.current.projection) project(false)
+    else finishNow()
+  }
   const [running, setRunning] = useState(true)
   const [times, setTimes] = useState({ now: 0, total: 0 })
   const state = useRef(init(deck, first))
@@ -130,7 +115,7 @@ export function Presenter({
     const back = (e: Event) => {
       if (!e.defaultPrevented) {
         e.preventDefault()
-        finishNow()
+        exitStage()
       }
     }
     const onHidden = () => {
@@ -150,8 +135,26 @@ export function Presenter({
     return () => window.clearInterval(timer)
   }, [running, settle])
 
-  function jump(target: number) {
-    if (target < 0 || target > last || target === page) return
+  function advance(direction: 1 | -1) {
+    if (black) {
+      blank(false)
+      return
+    }
+    if (direction > 0 && step < steps) {
+      reveal(step + 1)
+      return
+    }
+    if (direction < 0 && step > 1) {
+      reveal(step - 1)
+      return
+    }
+    const target = page + direction
+    jump(target, direction > 0 ? 1 : counts[target])
+  }
+  function jump(target: number, show = 1) {
+    if (target < 0 || target > last) return
+    reveal(show)
+    if (target === page) return
     const s = state.current
     settle()
     s.page = target
@@ -173,23 +176,33 @@ export function Presenter({
       ref={ref}
       onCancel={(e) => {
         e.preventDefault()
-        finishNow()
+        exitStage()
       }}
       onKeyDown={(e) => {
-        if (['ArrowRight', 'PageDown'].includes(e.key)) {
+        if (e.key.toLowerCase() === 'g' && !hidden) {
+          showOverview(!overview)
+          return
+        }
+        if (overview) return
+        if (['ArrowRight', 'PageDown', ' '].includes(e.key)) {
           e.preventDefault()
-          jump(page + 1)
+          advance(1)
         } else if (['ArrowLeft', 'PageUp'].includes(e.key)) {
           e.preventDefault()
-          jump(page - 1)
+          advance(-1)
         } else if (e.key === 'Home') jump(0)
-        else if (e.key === 'End') jump(last)
-        else if (e.key.toLowerCase() === 'n') setNotes(!notes)
+        else if (e.key === 'End') jump(last, counts[last])
+        else if (e.key.toLowerCase() === 'f') {
+          project(!projection)
+          blank(false)
+          setNotes(false)
+        } else if (e.key.toLowerCase() === 'b') blank(!black)
+        else if (e.key.toLowerCase() === 'n' && !hidden) setNotes(!notes)
         else if (e.key.toLowerCase() === 'p') pause(!running)
       }}
     >
-      <div className="lyx-present-inner">
-        {rehearsal && (
+      <div className="lyx-present-inner" data-projection={projection}>
+        {rehearsal && !hidden && (
           <div className="lyx-timing-header" data-over={over}>
             <span>
               {!running ? '已暂停' : over ? '已超时' : '剩余'}　
@@ -208,49 +221,123 @@ export function Presenter({
           }}
           onTouchEnd={(e) => {
             const dx = e.changedTouches[0].clientX - touch.current
-            if (Math.abs(dx) > 45) jump(page + (dx > 0 ? -1 : 1))
+            if (Math.abs(dx) > 45) {
+              blockUntil.current = performance.now() + 450
+              advance(dx > 0 ? -1 : 1)
+            }
           }}
         >
-          <button type="button" onClick={() => jump(page + 1)} aria-label="下一页">
-            <Canvas key={page} deck={deck} page={page} />
+          <button
+            type="button"
+            onClick={() => {
+              if (performance.now() > blockUntil.current) advance(1)
+            }}
+            aria-label="推进演示"
+          >
+            <Canvas key={page} deck={deck} page={page} step={step} />
           </button>
         </div>
-        {notes && (
+        {projection && !black && (
+          <Button
+            icon={Minimize}
+            label="退出投影预览"
+            className="lyx-end-projection"
+            onClick={() => project(false)}
+          />
+        )}
+        {black && (
+          <button className="lyx-blank-presentation" aria-label="恢复画面" onClick={() => blank(false)} />
+        )}
+        {notes && !hidden && (
           <div className="lyx-lectern">
             {deck.slides[page].notes || '此页没有演讲备注'}
             {page < last && <small>下一页　{deck.slides[page + 1].title}</small>}
           </div>
         )}
-        <div className="lyx-present-bottom">
-          <div className="lyx-inline">
-            <Button
-              label={running ? '暂停计时' : '继续计时'}
-              icon={running ? Pause : Play}
-              onClick={() => pause(!running)}
-            />
-            <strong>{clock(times.total / 1000)}</strong>
-            <Button label="重置计时" icon={RotateCcw} onClick={reset} />
+        {!hidden && (
+          <div className="lyx-present-bottom">
+            <div className="lyx-inline">
+              <Button
+                label={running ? '暂停计时' : '继续计时'}
+                icon={running ? Pause : Play}
+                onClick={() => pause(!running)}
+              />
+              <strong>{clock(times.total / 1000)}</strong>
+              <Button label="重置计时" icon={RotateCcw} onClick={reset} />
+            </div>
+            <div className="lyx-inline">
+              <Button
+                label="上一页"
+                icon={ChevronLeft}
+                disabled={!page && step === 1}
+                onClick={() => advance(-1)}
+              />
+              <button
+                type="button"
+                aria-label="选择放映页"
+                title="选择放映页 (G)"
+                onClick={() => showOverview(true)}
+                className="lyx-slide-counter"
+              >
+                {page + 1} / {last + 1}
+                {steps > 1 && (
+                  <small>
+                    第 {step} / {steps} 步
+                  </small>
+                )}
+              </button>
+              <Button
+                label="下一页"
+                icon={ChevronRight}
+                disabled={page === last && step === steps}
+                onClick={() => advance(1)}
+              />
+            </div>
+            <div className="lyx-inline">
+              <Button
+                icon={Monitor}
+                label="投影预览"
+                onClick={() => {
+                  setNotes(false)
+                  project(true)
+                }}
+              />
+              <Button
+                label="显示演讲备注"
+                icon={FileText}
+                aria-pressed={notes}
+                onClick={() => setNotes(!notes)}
+              />
+              <Button label={rehearsal ? '结束并记录' : '退出放映'} icon={X} onClick={finishNow} />
+            </div>
           </div>
-          <div className="lyx-inline">
-            <Button label="上一页" icon={ChevronLeft} disabled={!page} onClick={() => jump(page - 1)} />
-            {page + 1} / {last + 1}
-            <Button
-              label="下一页"
-              icon={ChevronRight}
-              disabled={page === last}
-              onClick={() => jump(page + 1)}
-            />
-          </div>
-          <div className="lyx-inline">
-            <Button
-              label="显示演讲备注"
-              icon={FileText}
-              aria-pressed={notes}
-              onClick={() => setNotes(!notes)}
-            />
-            <Button label={rehearsal ? '结束并记录' : '退出放映'} icon={X} onClick={finishNow} />
-          </div>
-        </div>
+        )}
+        {overview && (
+          <section className="lyx-slide-overview">
+            <div className="lyx-line">
+              <strong>选择放映页</strong>
+              <Button label="关闭选页" icon={X} onClick={() => showOverview(false)} />
+            </div>
+            <div className="lyx-overview-list">
+              {deck.slides.map((slide, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  data-active={page === i}
+                  onClick={() => {
+                    jump(i)
+                    showOverview(false)
+                  }}
+                >
+                  <Canvas deck={deck} page={i} />
+                  <span>
+                    {i + 1}　{slide.title || '未命名'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </dialog>
   )
@@ -337,7 +424,8 @@ export function RehearsalDialog({
         <p className="lyx-muted">
           共 {deck.slides.length} 页
           {valid ? '，每页平均 ' + Math.round((limit * 60) / deck.slides.length) + ' 秒。' : ''}
-          左右滑动翻页，P 暂停，N 切换备注。演练结束自动保留最近 15 次记录。
+          左右滑动翻页或推进步骤，P 暂停，N 切换备注，G 选页，F 投影预览，B 暂时黑屏。演练记录保留最近 15
+          次。
         </p>
         {active && (
           <>

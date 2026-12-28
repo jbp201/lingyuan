@@ -189,6 +189,7 @@ function convert(n: Element): string {
   }
 }
 
+export const formulaSource = (expression: Element) => body(expression).trim()
 export function mathToText(doc: Document) {
   let count = 0
   for (const equation of Array.from(doc.getElementsByTagNameNS(math, 'oMath'))) {

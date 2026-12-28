@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   ChartNoAxesCombined,
   Grid2X2,
+  Presentation,
   Check,
   ClipboardPaste,
   Copy,
@@ -35,9 +36,19 @@ import { MailMerge } from './SheetTools'
 import { RangeDialog } from './RangeDialog'
 import { parseRange, rangeData, rangeName, rectangle } from './ranges'
 import './sheet.css'
+const CreateDeck = lazy(() => import('../slides/CreateDeck'))
 
 type Tool =
-  'analysis' | 'message' | 'rename' | 'delete' | 'paste' | 'formula' | 'assistant' | 'search' | 'range'
+  | 'presentation'
+  | 'analysis'
+  | 'message'
+  | 'rename'
+  | 'delete'
+  | 'paste'
+  | 'formula'
+  | 'assistant'
+  | 'search'
+  | 'range'
 const pageSize = 50
 const formulaRows = [
   ['合计', 'SUM(A2:A10)'],
@@ -291,6 +302,9 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
         <Button icon={ChartNoAxesCombined} onClick={() => open('analysis')} tone="soft">
           分析
         </Button>
+        <Button icon={Presentation} onClick={() => open('presentation')}>
+          生成汇报
+        </Button>
         <Button icon={Mail} onClick={() => open('message')}>
           批量通知
         </Button>
@@ -492,6 +506,11 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
           />
         </div>
       </div>
+      {tool === 'presentation' && (
+        <Suspense fallback={null}>
+          <CreateDeck title={title} book={book} area={end ? rangeLabel : undefined} close={close} />
+        </Suspense>
+      )}
       {tool === 'range' && (
         <RangeDialog
           {...tools}

@@ -214,6 +214,10 @@ function contentFrom(raw: unknown): StudioContent {
       for (const rawSlide of slides) {
         const slide = object(rawSlide)
         if (slide.image !== undefined) requireShape(isFigure(slide.image))
+        if (slide.theme !== undefined) requireShape(text(slide.theme) && Object.hasOwn(themes, slide.theme))
+        if (slide.build !== undefined) requireShape(slide.build === 'each' || slide.build === 'pairs')
+        for (const name of ['kicker', 'source'])
+          requireShape(slide[name] === undefined || text(slide[name]))
         requireShape(
           text(slide.title) &&
             text(slide.notes) &&

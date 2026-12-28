@@ -12,6 +12,7 @@ const PaperEditor = lazy(() => import('./documents/PaperEditor'))
 const PaperExport = lazy(() => import('./documents/PaperExport'))
 const SheetEditor = lazy(() => import('./sheets/SheetEditor'))
 const DeckEditor = lazy(() => import('./slides/DeckEditor'))
+const SlideDelivery = lazy(() => import('./slides/Delivery'))
 const ResearchEditor = lazy(() => import('./research/ResearchEditor'))
 const PdfReader = lazy(() => import('./pdf/PdfReader'))
 
@@ -36,6 +37,7 @@ export function EditorHost({
   const exportMenu = useRef<HTMLDetailsElement>(null)
   const [exporting, setExporting] = useState<'word' | 'review' | 'latex'>()
   useEffect(() => registerSave(scope, id, draft.flush), [scope, id, draft])
+  const [slidesPreview, reviewDeck] = useState(false)
   const [issueLocation, locate] = useState<StudioLocator>()
   const editor = { title, id, locator: issueLocation || locator, change: draft.change }
   const frame = useRef<HTMLDivElement>(null)
@@ -66,6 +68,10 @@ export function EditorHost({
     })
   function exportNow(format: FileFormat, annotated = false) {
     if (exportMenu.current) exportMenu.current.open = false
+    if (content.kind === 'slides' && format === 'pptx') {
+      reviewDeck(true)
+      return
+    }
     if (content.kind === 'document' && format === 'zip') {
       setExporting('latex')
       return
@@ -185,6 +191,19 @@ export function EditorHost({
             重试
           </Button>
         </div>
+      )}
+      {slidesPreview && content.kind === 'slides' && (
+        <Suspense fallback={null}>
+          <SlideDelivery
+            title={title}
+            deck={content}
+            close={() => reviewDeck(false)}
+            goto={(index) => {
+              reviewDeck(false)
+              draft.change({ ...content, active: index }, 'slide-selection')
+            }}
+          />
+        </Suspense>
       )}
       {exporting && content.kind === 'document' && (
         <Suspense fallback={null}>

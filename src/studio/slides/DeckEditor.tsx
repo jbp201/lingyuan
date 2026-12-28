@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  PanelsTopLeft,
+  ChartColumn,
+  WandSparkles,
+  TriangleAlert,
   ArrowLeft,
   ArrowRight,
   Copy,
@@ -12,16 +16,23 @@ import {
 } from 'lucide-react'
 import { Button, Dialog, Assistant, Toolstrip, useStudio, type EditorProps } from '../shared'
 import type { Deck, Rehearsal, Slide, SlideLayout, SlideTheme } from '../model'
-import { emptySlide, layouts, themes, barSeries, bodyLines, deckFromText } from './outline'
+import { emptySlide, layouts, themes, deckFromText } from './outline'
 import { budget, readFigure } from '../media'
 import './deck.css'
+import './authoring.css'
+import { isData } from './data'
+import { inspectSlide } from './arrange'
+import { DataEditor } from './DataEditor'
+import { Design, Arrange } from './Design'
 
 import { Canvas, Presenter, RehearsalDialog } from './Presenter'
 
 export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
   const { run, notify } = useStudio()
   const file = useRef<HTMLInputElement>(null)
-  const [tool, setTool] = useState<'play' | 'ai' | 'remove' | 'rehearse' | 'timing'>()
+  const [tool, setTool] = useState<
+    'play' | 'ai' | 'remove' | 'rehearse' | 'timing' | 'design' | 'data' | 'arrange'
+  >()
   const [goal, setGoal] = useState(deck.goalSeconds ?? 600)
   const { active, slides } = deck
   const current = slides[active]
@@ -47,10 +58,11 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
       active: active + 1,
     })
   }
-  function move(to: number) {
+  function move(to: number, from = active) {
+    if (to === from || !slides[from]) return
     const next = slides.slice()
-    next.splice(active, 1)
-    next.splice(to, 0, current)
+    next.splice(from, 1)
+    next.splice(to, 0, slides[from])
     change({ ...deck, active: to, slides: next })
   }
   const finish = (session?: Rehearsal) => {
@@ -62,9 +74,24 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
       })
     close()
   }
-  const chartProblem =
-    current.layout === 'bars' &&
-    (!current.body.trim() || barSeries(current.body).length !== bodyLines(current.body).length)
+  const dataPage = isData(current.layout)
+  const audit = useMemo(() => slides.map((s) => inspectSlide(s, deck.theme)), [slides, deck.theme])
+  const totalIssues = audit.filter((row) => row.length).length
+  const save = (value: Deck) => {
+    change(value)
+    close()
+  }
+  const hint: Partial<Record<SlideLayout, string>> = {
+    bars: '类别与数值 · 支持制表符或名称加冒号',
+    columns: '柱状图数据 · 首行列名',
+    line: '折线图数据 · 首行列名',
+    table: '表格内容 · 首行列名',
+    compare: '左右两栏 · 按行数平分',
+    metrics: '每行一个指标，名称：数值｜说明',
+    equation: '第一行输入 $$公式$$，后续可加说明',
+    steps: '每行一个步骤，标题｜说明',
+    closing: '每行一个结论，标题｜说明',
+  }
   return (
     <div className="lyx-surface">
       <input
@@ -90,6 +117,12 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
       <Toolstrip>
         <Button icon={Presentation} tone="primary" onClick={() => setTool('play')}>
           放映
+        </Button>
+        <Button icon={PanelsTopLeft} onClick={() => setTool('design')}>
+          页面设计
+        </Button>
+        <Button icon={ChartColumn} onClick={() => setTool('data')}>
+          {dataPage ? '编辑数据' : '新增数据页'}
         </Button>
         <Button icon={Timer} onClick={() => setTool('timing')}>
           演练
@@ -158,6 +191,18 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
                 if (i !== active) change({ ...deck, active: i }, 'slide-selection')
               }}
               type="button"
+              draggable
+              data-problem={!!audit[i].length}
+              onDragStart={(event) => event.dataTransfer.setData('application/x-ly-page', String(i))}
+              onDragOver={(event) => {
+                if (event.dataTransfer.types.includes('application/x-ly-page')) event.preventDefault()
+              }}
+              onDrop={(event) => {
+                const raw = event.dataTransfer.getData('application/x-ly-page')
+                if (!raw) return
+                event.preventDefault()
+                move(i, Number(raw))
+              }}
               title={s.title}
               aria-current={i === active ? 'page' : undefined}
               aria-label={'第 ' + (i + 1) + ' 页 ' + s.title}
@@ -168,10 +213,33 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
           ))}
         </div>
         <section className="lyx-deck-page">
-          <div className="lyx-stage">
+          <div className="lyx-stage" onDoubleClick={() => setTool(dataPage ? 'data' : 'design')}>
             <Canvas deck={deck} page={active} />
           </div>
+          <div className="lyx-page-visuals">
+            <div className="lyx-inline lyx-flex">
+              <strong className="lyx-truncate">
+                {layouts[current.layout]} · {themes[current.theme || deck.theme].label}
+              </strong>
+              {dataPage && (
+                <Button icon={ChartColumn} tone="soft" onClick={() => setTool('data')}>
+                  数据表
+                </Button>
+              )}
+            </div>
+            <Button icon={WandSparkles} tone="outline" onClick={() => setTool('arrange')}>
+              自动排版
+            </Button>
+          </div>
           <div className="lyx-slide-edit">
+            {audit[active].length > 0 && (
+              <button className="lyx-deck-notice lyx-check-row" onClick={() => setTool('arrange')}>
+                <strong>
+                  <TriangleAlert size={15} /> 本页投影提示
+                </strong>
+                <span>{audit[active].map((i) => i.message).join(' ')}</span>
+              </button>
+            )}
             <label className="lyx-field">
               第 {active + 1} 页 · 标题
               <input
@@ -182,12 +250,9 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
             </label>
             <div className="lyx-fields">
               <label className="lyx-field">
-                {current.layout === 'bars'
-                  ? '数据 · 每行一组「名称：数值」'
-                  : current.layout === 'compare'
-                    ? '左右两栏 · 按行数平分'
-                    : '内容 · 每行一个要点'}
+                {hint[current.layout] || '内容 · 每行一个要点'}
                 <textarea
+                  aria-label="本页内容"
                   value={current.body}
                   rows={5}
                   onChange={(e) => patch({ body: e.target.value }, 'body')}
@@ -229,12 +294,6 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
                 )}
               </div>
             )}
-            {chartProblem && (
-              <p className="lyx-error">部分数据无法识别，暂按要点展示。请每行保留一个名称和一个数值。</p>
-            )}
-            {(current.body.length > 450 || bodyLines(current.body).length > 9) && (
-              <p className="lyx-muted">这一页文字较多，建议拆成多页后再放映。</p>
-            )}
           </div>
         </section>
       </div>
@@ -242,10 +301,30 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
         <span>
           第 {active + 1} / {slides.length} 页
         </span>
-        <span>
-          16 ∶ 9　{themes[deck.theme].label} · {layouts[current.layout]}
-        </span>
+        <span>16 ∶ 9</span>
+        <button className="lyx-deck-review" onClick={() => setTool('arrange')}>
+          投影检查{totalIssues ? ' · ' + totalIssues : ''}
+        </button>
       </div>
+      {tool === 'arrange' && (
+        <Arrange deck={deck} close={close} save={save} goto={(i) => save({ ...deck, active: i })} />
+      )}
+      {tool === 'design' && <Design deck={deck} close={close} save={save} />}
+      {tool === 'data' && (
+        <DataEditor
+          deck={deck}
+          slide={dataPage ? current : undefined}
+          close={close}
+          save={(pages) => {
+            if (dataPage)
+              save({ ...deck, slides: [...slides.slice(0, active), ...pages, ...slides.slice(active + 1)] })
+            else {
+              insert(pages)
+              close()
+            }
+          }}
+        />
+      )}
       {(tool === 'play' || tool === 'rehearse') && (
         <Presenter deck={deck} goalSeconds={tool === 'rehearse' ? goal : 0} finish={finish} />
       )}

@@ -1,0 +1,237 @@
+import type { Deck, Slide, SlideLayout, SlideTheme } from '../model'
+import { gridText, isData, pageData, parseData, readGrid, safeRowCount, toChart, type Grid } from './data'
+import { slideLayout } from './layout'
+import { barSeries, bodyLines } from './outline'
+import { builds, em, metric, wrapText } from './typography'
+
+export type Problem = { message: string; blocking?: boolean }
+const previous = new WeakMap<Slide, { theme: SlideTheme; issues: Problem[] }>()
+export function inspectSlide(slide: Slide, theme: SlideTheme): Problem[] {
+  const hit = previous.get(slide)
+  if (hit?.theme === theme) return hit.issues
+  const issues = inspectPage(slide, theme)
+  previous.set(slide, { theme, issues })
+  return issues
+}
+function inspectPage(slide: Slide, theme: SlideTheme): Problem[] {
+  const issues: Problem[] = []
+  const warn = (message: string, blocking = false) => issues.push({ message, blocking })
+  if (!slide.title.trim()) warn('标题为空。')
+  if (!slide.body.trim() && !slide.image && slide.layout !== 'cover' && slide.layout !== 'section')
+    warn('正文为空。')
+  if (slide.layout === 'equation' && !/^\s*\$\$[^\n]+\$\$/.test(slide.body))
+    warn('公式页第一行请用双美元符号包围完整表达式。')
+  if (slide.layout === 'image' && !slide.image) warn('缺少配图，暂按文字页显示。')
+  if (isData(slide.layout)) {
+    const parsed = parseData(slide.body, slide.layout)
+    if (parsed.error) warn(parsed.error + ' 当前按原文字段展示。')
+    if (parsed.grid) {
+      const { grid, chart } = parsed
+      if (grid.rows.length > 24 || grid.header.length > 10) warn('超出单页容量，请自动拆分后再导出。', true)
+      else if (grid.rows.length > safeRowCount(slide.layout, grid.header.length) || grid.header.length > 6)
+        warn('数据过于密集，建议拆成多页并保留列名。')
+      if (chart) {
+        const limit = chart.kind === 'bars' ? 8.8 : Math.max(1, (965 / chart.labels.length - 24) / 21)
+        if (chart.labels.some((v) => em(v) > limit))
+          warn('类别标签较长，预览会缩写。请改用条形图或缩短名称。')
+        if (chart.series.some((s) => em(s.name) > (1134 / chart.series.length - 62) / 18))
+          warn('图例较长，投影时可能显示不全。')
+      }
+    }
+  } else {
+    const lines = bodyLines(slide.body)
+    if ((slide.layout === 'steps' || slide.layout === 'metrics') && lines.length > 8)
+      warn('条目超出单页容量，请自动拆分。', true)
+    else if (slide.layout === 'compare' && lines.length < 2) warn('双栏对照至少需要两行。')
+    else if (slide.layout === 'metrics' && lines.some((line) => !metric(line).label))
+      warn('指标使用“名称：数值｜补充说明”。')
+    else if (lines.length > 6) warn('正文要点超过六条，建议拆成多页。')
+  }
+  if (issues.some((i) => i.blocking)) return issues
+  const parts = slideLayout(slide, theme, 1, 1)
+  if (parts.some((p) => p.clipped)) warn('有文字超出投影区域，预览末尾显示省略号。')
+  if (parts.some((p) => p.role === 'title' && p.size && p.size < 32)) warn('标题字号偏小，请缩短标题。')
+  if (
+    parts.some(
+      (p) => p.role && ['line', 'detail', 'value', 'metric'].includes(p.role) && p.size && p.size < 20,
+    )
+  )
+    warn('正文需要明显缩小才能放下，请减少每页文字。')
+  for (const { table } of parts) {
+    if (!table) continue
+    if (table.size < 18) warn('表格字号偏小。')
+    const rows = [table.grid.header, ...table.grid.rows]
+    if (
+      rows.some((row) =>
+        row.some(
+          (v, i) =>
+            wrapText(v, (table.widths[i] - 24) / table.size).length * table.size * 1.25 >
+            table.rowHeight - 8,
+        ),
+      )
+    )
+      warn('部分单元格过长，投影可能截断。请缩短内容或减少列。')
+  }
+  return issues
+}
+
+export function recommend(slide: Slide): SlideLayout {
+  const { body, layout } = slide
+  if (
+    (slide.image && layout === 'image') ||
+    ['cover', 'section', 'closing', 'quote', 'equation'].includes(layout)
+  )
+    return layout
+  if (isData(layout)) return layout
+  const lines = bodyLines(body)
+  if (lines.length < 2) return layout
+  if (body.includes('\t') || /\|\s*:?-{3,}/.test(body)) {
+    try {
+      const grid = readGrid(body)
+      toChart(grid, 'columns')
+      return chartType(grid)
+    } catch {
+      return 'table'
+    }
+  }
+  if (
+    lines.every((line) => !!metric(line).label) &&
+    lines.length <= 4 &&
+    lines.some((line) => line.includes('｜'))
+  )
+    return 'metrics'
+  if (barSeries(body).length === lines.length) {
+    try {
+      const grid = readGrid(body, true)
+      toChart(grid, 'bars')
+      return chartType(grid)
+    } catch {
+      return 'bullets'
+    }
+  }
+  if (layout === 'compare' && lines.length <= 6) return 'compare'
+  if (lines.length >= 2 && lines.every((l) => l.includes('｜') || l.includes('|'))) return 'steps'
+  return 'bullets'
+}
+
+export function chartType(grid: Grid): 'line' | 'columns' | 'bars' {
+  if (
+    grid.rows.length > 2 &&
+    grid.rows.every((row) =>
+      /^(?:20\d{2}|[Qq][1-4]|[一二三四]季度|\d+\s*月|第.+?[期周月天年])/.test(row[0]),
+    )
+  )
+    return 'line'
+  if (grid.rows.some((row) => em(row[0]) > 5) || grid.rows.length > 6) return 'bars'
+  return 'columns'
+}
+
+function cut(line: string, budget: number) {
+  if (em(line) <= budget) return [line]
+  const parts: string[] = []
+  let acc = ''
+  const sentences = line.match(/[^。！？!?；;]+[。！？!?；;]*|[。！？!?；;]+/gu) || []
+  for (const phrase of sentences) {
+    if (acc && em(acc + phrase) > budget) {
+      parts.push(acc)
+      acc = ''
+    }
+    if (em(phrase) > budget) {
+      const rows = wrapText(phrase, budget)
+      parts.push(...rows.slice(0, -1))
+      acc = rows.at(-1) || ''
+    } else acc += phrase
+  }
+  if (acc) parts.push(acc)
+  return parts
+}
+export function textGroups(text: string, items = 5, measure = 146) {
+  const groups: string[][] = []
+  let current: string[] = [],
+    used = 0
+  for (const line of text
+    .split(/\r?\n/)
+    .filter((s) => s.trim())
+    .flatMap((s) => cut(s, Math.min(92, measure)))) {
+    const width = em(line)
+    if (current.length && (current.length >= items || used + width > measure)) {
+      groups.push(current)
+      current = []
+      used = 0
+    }
+    current.push(line)
+    used += width
+  }
+  if (current.length) groups.push(current)
+  return groups.map((block) => block.join('\n'))
+}
+
+function continuation(slide: Slide, index: number, layout: SlideLayout, body: string): Slide {
+  return {
+    ...slide,
+    title: slide.title + (index ? '（续 ' + (index + 1) + '）' : ''),
+    body,
+    layout,
+    image: index ? undefined : slide.image,
+    notes: index ? '' : slide.notes,
+    build: builds.includes(layout) ? slide.build : undefined,
+  }
+}
+
+export function splitSlide(slide: Slide, smart = true): Slide[] {
+  let layout = smart ? recommend(slide) : slide.layout
+  if (isData(layout)) {
+    try {
+      const model = readGrid(slide.body, layout !== 'table')
+      const pages = pageData(model, layout)
+      if (layout !== 'table') for (const page of pages) toChart(page, layout)
+      if (!pages.length) return [slide]
+      if (pages.length === 1 && layout === slide.layout) return [slide]
+      return pages.map((page, i) => continuation(slide, i, layout, gridText(page)))
+    } catch {
+      if (!smart) return [slide]
+      try {
+        const grid = readGrid(slide.body, true)
+        return pageData(grid, 'table').map((page, i) => continuation(slide, i, 'table', gridText(page)))
+      } catch {
+        layout = 'bullets'
+      }
+    }
+  }
+  if (!slide.body.trim() || layout === 'equation') return [slide]
+  const original = slide.body.split('\n').filter((line) => line.trim())
+  if (layout === 'metrics' || layout === 'steps') {
+    const limit = layout === 'metrics' ? 3 : 4
+    const pages: Slide[] = []
+    for (let n = 0; n < original.length; n += limit)
+      pages.push(continuation(slide, pages.length, layout, original.slice(n, n + limit).join('\n')))
+    return pages
+  }
+  if (layout === 'compare' && (original.length > 6 || em(slide.body) > 190)) layout = 'bullets'
+  if (layout === 'compare') return [slide]
+  const chunks =
+    layout === 'image'
+      ? textGroups(slide.body, 4, 108)
+      : layout === 'closing'
+        ? textGroups(slide.body, 4, 130)
+        : layout === 'quote'
+          ? textGroups(slide.body, 3, 96)
+          : layout === 'cover' || layout === 'section'
+            ? textGroups(slide.body, 3, 72)
+            : textGroups(slide.body)
+  return chunks.map((chunk, i) =>
+    continuation(slide, i, i && ['cover', 'image', 'section'].includes(layout) ? 'bullets' : layout, chunk),
+  )
+}
+
+export function arrangeDeck(deck: Deck, all: boolean, smart: boolean) {
+  const slides: Slide[] = []
+  let active = 0
+  deck.slides.forEach((slide, i) => {
+    if (i === deck.active) active = slides.length
+    if (all || i === deck.active) slides.push(...splitSlide(slide, smart))
+    else slides.push(slide)
+  })
+  if (slides.length > 300) throw new Error('拆分后超过 300 页，请先减少数据量。')
+  return { ...deck, slides, active }
+}

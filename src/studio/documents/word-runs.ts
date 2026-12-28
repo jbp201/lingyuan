@@ -8,7 +8,7 @@ import {
   type NoteContent,
   type ParagraphChild,
 } from 'docx'
-import { typeset, type ExportNotice } from './typesetting'
+import { formulaMessage, typeset, type ExportNotice } from './typesetting'
 import { nativeFormula } from './word-math'
 
 export const textFont = { ascii: 'Times New Roman', hAnsi: 'Times New Roman', eastAsia: '宋体' }
@@ -21,17 +21,6 @@ export type Renderer = (
   font?: typeof textFont,
 ) => ParagraphChild[]
 
-function explanation(error: unknown) {
-  const text = error instanceof Error ? error.message : '暂不能转换该表达式。'
-  const command = text.match(/Undefined control sequence:\s*(\\[a-zA-Z]+)/)
-  if (command) return '未识别的命令 ' + command[1] + '。'
-  if (/KaTeX parse error/i.test(text)) {
-    const where = text.match(/at position (\d+)/)?.[1]
-    return (where ? '第 ' + where + ' 个字符附近' : '公式末尾') + '有语法错误或缺少参数。'
-  }
-  return text.slice(0, 140)
-}
-
 export async function prepareRuns(body: string) {
   const parsed = typeset(body)
   const warnings: ExportNotice[] = [...parsed.warnings]
@@ -42,7 +31,7 @@ export async function prepareRuns(body: string) {
       try {
         converted.set(key, nativeFormula(eq, renderToString))
       } catch (error) {
-        warnings.push({ line: eq.line, source: eq.raw, reason: explanation(error) })
+        warnings.push({ line: eq.line, source: eq.raw, reason: formulaMessage(error) })
       }
     }
   }

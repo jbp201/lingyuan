@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Superscript,
   MessagesSquare,
+  Presentation,
   Heading2,
   ImagePlus,
   Italic,
@@ -29,10 +30,21 @@ import { previewMath } from './typesetting'
 import { FormulaDialog, FootnoteDialog } from './FormulaDialog'
 import './paper.css'
 
+const CreateDeck = lazy(() => import('../slides/CreateDeck'))
 const ReviewDesk = lazy(() => import('./review/ReviewDesk'))
 
 type Pane = 'source' | 'both' | 'view'
-type Tool = 'format' | 'outline' | 'search' | 'cite' | 'ai' | 'check' | 'formula' | 'footnote' | 'review'
+type Tool =
+  | 'format'
+  | 'outline'
+  | 'search'
+  | 'cite'
+  | 'ai'
+  | 'check'
+  | 'formula'
+  | 'footnote'
+  | 'review'
+  | 'presentation'
 
 const pageStyles: Record<PaperStyle, string> = { paper: '论文', report: '报告', memo: '简报' }
 export default function PaperEditor({ value, title, change, locator }: EditorProps<Paper>) {
@@ -230,6 +242,9 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
         <Button label="插入文献" icon={Quote} onClick={() => show('cite')}>
           引文 {citations.ordered.length || ''}
         </Button>
+        <Button icon={Presentation} onClick={() => show('presentation')}>
+          转为演示
+        </Button>
         <Button icon={ClipboardCheck} onClick={() => show('check')}>
           自查
         </Button>
@@ -335,6 +350,11 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
             focus(result.caret)
           }}
         />
+      )}
+      {tool === 'presentation' && (
+        <Suspense fallback={null}>
+          <CreateDeck title={title} paper={value} close={close} />
+        </Suspense>
       )}
       {tool === 'review' && (
         <Suspense fallback={null}>

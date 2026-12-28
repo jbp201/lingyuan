@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Button, Dialog, icons, useStudio } from './shared'
 import { templates } from './templates'
 import { moreTemplates } from './more-templates'
 import { kindNames, type AuthoringKind } from './model'
 
+const Preview = lazy(() =>
+  import('./slides/CreateDeck').then((module) => ({ default: module.DeckPreview })),
+)
 const all = [...moreTemplates, ...templates]
 
 export function TemplateBrowser({ close }: { close: () => void }) {
@@ -102,14 +105,9 @@ export function TemplateBrowser({ close }: { close: () => void }) {
               </div>
             )}
             {content.kind === 'slides' && (
-              <div className="lyx-mini-sheet">
-                <strong>{content.slides.length} 页演示提纲</strong>
-                {content.slides.map((slide, i) => (
-                  <p key={i}>
-                    {i + 1}. {slide.title}
-                  </p>
-                ))}
-              </div>
+              <Suspense fallback={null}>
+                <Preview key={active.id} deck={content} />
+              </Suspense>
             )}
             {content.kind === 'research' && (
               <div className="lyx-mini-sheet">

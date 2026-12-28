@@ -4,6 +4,7 @@ import { layoutOf } from './documents/layout'
 import { workbookFromText } from './sheets/delimited'
 import { deckFromText } from './slides/outline'
 import type { StudioTemplate } from './templates'
+import { presentationTemplates } from './slides/samples'
 
 export const moreTemplates: StudioTemplate[] = [
   {
@@ -65,6 +66,7 @@ export const moreTemplates: StudioTemplate[] = [
     hint: '模拟课堂数据、数学公式、脚注、可采纳的批注与前一稿',
     create: reviewExample,
   },
+  ...presentationTemplates,
   {
     id: 'response',
     kind: 'document',

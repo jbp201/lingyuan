@@ -212,3 +212,14 @@ export function previewMath(input: string) {
   }
   return parts.join('') + input.slice(cursor)
 }
+
+export function formulaMessage(error: unknown) {
+  const text = error instanceof Error ? error.message : '暂不能转换该表达式。'
+  const command = text.match(/Undefined control sequence:\s*(\\[a-zA-Z]+)/)
+  if (command) return '未识别的命令 ' + command[1] + '。'
+  if (/KaTeX parse error/i.test(text)) {
+    const where = text.match(/at position (\d+)/)?.[1]
+    return (where ? '第 ' + where + ' 个字符附近' : '公式末尾') + '有语法错误或缺少参数。'
+  }
+  return text.slice(0, 140)
+}

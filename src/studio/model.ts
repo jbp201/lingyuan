@@ -89,9 +89,33 @@ export type Workbook = {
   active: number
   message?: string
 }
-export type SlideTheme = 'iris' | 'ocean' | 'forest' | 'night'
-export type SlideLayout = 'cover' | 'bullets' | 'compare' | 'quote' | 'bars' | 'image'
-export type Slide = { title: string; body: string; layout: SlideLayout; notes: string; image?: Figure }
+export type SlideTheme = 'iris' | 'ocean' | 'forest' | 'night' | 'campus' | 'business'
+export type SlideLayout =
+  | 'cover'
+  | 'bullets'
+  | 'compare'
+  | 'quote'
+  | 'bars'
+  | 'image'
+  | 'columns'
+  | 'line'
+  | 'table'
+  | 'steps'
+  | 'metrics'
+  | 'section'
+  | 'closing'
+  | 'equation'
+export type Slide = {
+  title: string
+  body: string
+  layout: SlideLayout
+  notes: string
+  image?: Figure
+  kicker?: string
+  source?: string
+  theme?: SlideTheme
+  build?: 'each' | 'pairs'
+}
 export type Rehearsal = {
   at: number
   goalSeconds: number
