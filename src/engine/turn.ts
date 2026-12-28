@@ -1,4 +1,5 @@
 import type { Protocol, Usage } from './contracts'
+import { WebSources } from './web-sources'
 import type { Frame } from './stream'
 import { EngineError, num, object, rows, str, type JsonObject } from './common'
 
@@ -58,6 +59,7 @@ function asText(value: unknown): string {
 }
 
 export class TurnReader {
+  readonly web = new WebSources()
   private readonly segments = new Map<string, string>()
   private readonly pending = new Map<number, FunctionCall>()
   private readonly items = new Map<number, JsonObject>()
@@ -126,6 +128,7 @@ export class TurnReader {
     const choice = rows(data.choices).find((row) => num(row.index) === 0)
     if (!choice) return
     const chunk = object(choice.delta ?? choice.message)
+    this.web.chat(chunk)
     const complete = !!choice.message
     this.push('reasoning', '0', asText(chunk.reasoning_content ?? chunk.reasoning), complete)
     this.push('text', '0', asText(chunk.content) || str(chunk.refusal), complete)
@@ -148,6 +151,7 @@ export class TurnReader {
 
   private outputItem(index: number, item: JsonObject) {
     if (!item.type) return
+    this.web.response(item)
     this.items.set(index, item)
     const slot = String(index)
     switch (item.type) {
@@ -168,6 +172,7 @@ export class TurnReader {
   }
 
   private responses(type: string, data: JsonObject) {
+    if (type === 'response.output_text.annotation.added') this.web.response(data)
     const n = num(data.output_index)
     const slot = String(n)
     switch (type) {

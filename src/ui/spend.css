@@ -1,0 +1,184 @@
+.budget,
+.trend {
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+.budget .row {
+  font-size: 13px;
+}
+.budget .meter {
+  height: 6px;
+  border-radius: 9px;
+  background: var(--hover);
+  margin-top: 13px;
+  overflow: hidden;
+}
+.budget .meter div {
+  height: 100%;
+  border-radius: 9px;
+  transition: width 0.4s;
+}
+.usage-range {
+  margin-bottom: 16px;
+}
+.trend .plot-grid {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 137px;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(
+    to top,
+    transparent,
+    transparent calc(33.333% - 1px),
+    var(--line) calc(33.333% - 1px),
+    var(--line) 33.333%
+  );
+}
+.plot-value {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.plot-value b {
+  font-size: 18px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.plot-column {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  position: relative;
+}
+.plot-column span {
+  width: 82%;
+  max-width: 48px;
+  display: block;
+  background: linear-gradient(#7872ee, #9b95fd);
+  border-radius: 5px 5px 0 0;
+  transition: height 0.25s;
+}
+.plot-column[data-active='true'] span {
+  background: linear-gradient(#395ed6, #5245ce);
+}
+.plot-column:disabled span {
+  visibility: hidden;
+}
+.plot-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.model-rank {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 9px;
+}
+.model-rank button {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  grid-template-columns: minmax(100px, 1.4fr) 2fr minmax(100px, auto);
+  gap: 15px;
+  min-height: 30px;
+  font-size: 13px;
+  border-radius: 7px;
+  color: var(--text);
+}
+.model-rank button:hover {
+  color: var(--accent);
+}
+.model-rank button span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.model-rank button small {
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+}
+.model-rank i {
+  background: var(--panel);
+  height: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.model-rank i b {
+  display: block;
+  background: #63bfb0;
+  height: 100%;
+  border-radius: 8px;
+}
+.log-amount {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  gap: 4px;
+}
+.log-amount small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.log-filter {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.log-pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 60px;
+  color: var(--muted);
+}
+.log-tags {
+  margin-top: 9px;
+}
+.log-value {
+  overflow-wrap: anywhere;
+  max-width: 62%;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .trend,
+  .budget {
+    padding: 14px;
+  }
+  .model-rank button {
+    gap: 8px;
+    grid-template-columns: minmax(100px, 1.8fr) minmax(15px, 0.8fr) minmax(70px, auto);
+  }
+  .trend .plot-grid {
+    gap: 1px;
+    height: 112px;
+  }
+  .log-filter {
+    grid-template-columns: 90px 1fr auto;
+    gap: 5px;
+  }
+  .log-filter .btn {
+    padding-inline: 9px;
+  }
+  .log-amount small {
+    font-size: 11px;
+  }
+  .log-amount strong {
+    font-size: 14px;
+  }
+  .usage-range .btn {
+    padding-inline: 9px;
+  }
+}

@@ -1,6 +1,9 @@
 import type { SourceFile } from './contracts'
 
 export interface Issue {
+  path?: string
+  code?: number
+  severity?: 'error' | 'dependency'
   line: number
   column: number
   message: string
@@ -8,7 +11,7 @@ export interface Issue {
 export function languageName(path: string) {
   const ext = path.split('.').at(-1)?.toLowerCase() ?? ''
   if (['js', 'mjs', 'cjs', 'jsx'].includes(ext)) return 'JavaScript'
-  if (['ts', 'tsx'].includes(ext)) return 'TypeScript'
+  if (['ts', 'tsx', 'cts', 'mts'].includes(ext)) return 'TypeScript'
   if (['html', 'htm'].includes(ext)) return 'HTML'
   if (['md', 'markdown'].includes(ext)) return 'Markdown'
   if (ext === 'py') return 'Python'
@@ -22,7 +25,7 @@ export async function syntaxFor(path: string) {
     case 'JavaScript':
     case 'TypeScript': {
       const { javascript } = await import('@codemirror/lang-javascript')
-      return javascript({ typescript: /\.tsx?$/i.test(path), jsx: /\.[jt]sx$/i.test(path) })
+      return javascript({ typescript: /\.[cm]?tsx?$/i.test(path), jsx: /\.[jt]sx$/i.test(path) })
     }
     case 'JSON':
       return (await import('@codemirror/lang-json')).json()

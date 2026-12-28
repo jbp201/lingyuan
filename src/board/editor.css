@@ -1,0 +1,364 @@
+.lyb-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+}
+.lyb-top,
+.lyb-top-actions,
+.lyb-tool,
+.lyb-ribbon,
+.lyb-hint,
+.lyb-modes,
+.lyb-zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lyb-top {
+  min-height: 63px;
+  padding: 9px 17px 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lyb-top-actions {
+  gap: 4px;
+}
+.lyb-top-actions > .btn {
+  margin-left: 6px;
+}
+.lyb-separator {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.lyb-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lyb-name > button {
+  text-align: left;
+  font-weight: 640;
+  font-size: 16px;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyb-name > button:hover {
+  color: var(--accent);
+}
+.lyb-name > span {
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  flex: none;
+}
+.lyb-name > span[data-status='saved'] svg {
+  color: var(--success);
+}
+.lyb-name > span[data-status='error'] {
+  color: var(--danger);
+}
+.lyb-tool {
+  flex: none;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.lyb-tool.lyb-labelled {
+  padding-inline: 10px;
+}
+.lyb-tool:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.lyb-tool.lyb-negative:hover {
+  color: var(--danger);
+}
+.lyb-tool[aria-pressed='true'],
+.lyb-tool[aria-pressed='true']:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyb-tool[aria-pressed='true'] svg {
+  stroke-width: 2.1;
+}
+.lyb-tool:disabled {
+  opacity: 0.4;
+}
+.lyb-editor-main {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.lyb-canvas,
+.lyb-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.lyb-surface {
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  cursor: grab;
+}
+.lyb-surface[data-grid='true'] {
+  background-image: radial-gradient(var(--lyb-dot) 1px, transparent 1.15px);
+}
+.lyb-surface > svg {
+  display: block;
+  contain: paint;
+}
+.lyb-surface [data-node],
+.lyb-surface [data-group] {
+  cursor: move;
+}
+.lyb-surface [data-edge] {
+  cursor: pointer;
+}
+.lyb-surface [data-handle='link'],
+.lyb-surface:is([data-mode='link'], [data-mode='add'], [data-mode='marquee']) * {
+  cursor: crosshair;
+}
+.lyb-surface[data-mode='pan'] * {
+  cursor: grab;
+}
+.lyb-surface [data-handle='duration'] {
+  cursor: ew-resize;
+}
+.lyb-surface[data-drag='true'] * {
+  cursor: grabbing;
+}
+.lyb-empty-stage {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+.lyb-modes,
+.lyb-zoom,
+.lyb-hint {
+  position: absolute;
+  z-index: 1;
+  padding: 5px;
+  background: var(--surface);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 6px 19px #20234b10,
+    0 2px 5px #22234608;
+}
+.lyb-modes {
+  left: 15px;
+  top: 15px;
+  flex-direction: column;
+  gap: 4px;
+}
+.lyb-modes .lyb-tool {
+  height: 36px;
+  width: 36px;
+  color: var(--text);
+}
+.lyb-modes .lyb-tool[aria-pressed='true'] {
+  color: var(--accent);
+}
+.lyb-zoom {
+  bottom: 15px;
+  right: 15px;
+  gap: 1px;
+  padding: 4px;
+}
+.lyb-percent {
+  font-size: 12px;
+  font-weight: 600;
+  width: 44px;
+  line-height: 32px;
+  border-radius: 8px;
+}
+.lyb-percent:hover {
+  background: var(--hover);
+}
+.lyb-hint {
+  left: 50%;
+  top: 15px;
+  translate: -50% 0;
+  padding: 4px 5px 4px 13px;
+  color: var(--text);
+  font-size: 13px;
+  max-width: calc(100% - 158px);
+}
+.lyb-hint .lyb-tool {
+  height: 27px;
+  min-width: 27px;
+  padding: 3px;
+}
+.lyb-ribbon {
+  min-height: 55px;
+  padding: 7px 16px;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lyb-ribbon > span {
+  color: var(--muted);
+  font-size: 13px;
+  margin-right: 8px;
+}
+.lyb-ribbon .lyb-tool.lyb-labelled {
+  color: var(--text);
+}
+.lyb-ribbon .lyb-tool:first-child {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyb-ribbon .lyb-tool[aria-label='AI 扩展'] {
+  color: var(--accent);
+}
+@container board (max-width:770px) {
+  .lyb-top {
+    padding: 7px 11px 7px 6px;
+    gap: 3px;
+    min-height: 55px;
+  }
+  .lyb-name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .lyb-name > button {
+    font-size: 14px;
+    max-width: 100%;
+  }
+  .lyb-name > span {
+    font-size: 10.5px;
+  }
+  .lyb-top-actions {
+    gap: 1px;
+  }
+  .lyb-top .lyb-tool,
+  .lyb-ribbon .lyb-tool {
+    height: 38px;
+    min-width: 35px;
+  }
+  .lyb-top-actions > .lyb-tool span,
+  .lyb-top-actions .lyb-separator,
+  .lyb-top-actions .lyb-tool[aria-label='操作帮助'] {
+    display: none;
+  }
+  .lyb-top-actions > .btn {
+    margin-left: 4px;
+    padding: 7px 10px;
+    min-height: 34px;
+  }
+  .lyb-modes {
+    flex-direction: row;
+    top: 11px;
+    left: 50%;
+    translate: -50% 0;
+    gap: 3px;
+    padding: 4px;
+  }
+  .lyb-modes .lyb-tool {
+    width: 39px;
+    height: 37px;
+  }
+  .lyb-zoom {
+    right: 10px;
+    bottom: 10px;
+  }
+  .lyb-hint {
+    top: 67px;
+    max-width: 90%;
+    width: max-content;
+  }
+  .lyb-ribbon {
+    padding: 6px 10px;
+    min-height: 51px;
+    gap: 3px;
+  }
+  .lyb-ribbon .lyb-tool.lyb-labelled {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .lyb-empty-stage {
+    font-size: 13.5px;
+  }
+}
+@container board (max-width:500px) {
+  .lyb-top-actions > .btn span {
+    display: none;
+  }
+  .lyb-top .lyb-tool {
+    min-width: 32px;
+    width: 32px;
+    padding-inline: 4px;
+  }
+  .lyb-top-actions > .btn {
+    padding: 7px 9px;
+  }
+  .lyb-ribbon .lyb-tool {
+    min-width: 31px;
+    padding: 0 6px;
+  }
+  .lyb-ribbon .lyb-tool.lyb-labelled {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .lyb-ribbon .lyb-tool svg {
+    width: 16px;
+  }
+}
+@container board (max-width:367px) {
+  .lyb-ribbon .lyb-labelled svg {
+    display: none;
+  }
+  .lyb-ribbon .lyb-tool.lyb-labelled {
+    padding: 0 4px;
+  }
+}
+
+.lyb-map {
+  position: absolute;
+  left: 15px;
+  bottom: 15px;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+@container board (max-width:580px) {
+  .lyb-map {
+    left: 10px;
+    bottom: 10px;
+  }
+}
+@media (max-height: 500px) {
+  .lyb-map {
+    display: none;
+  }
+}

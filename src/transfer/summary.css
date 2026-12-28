@@ -1,0 +1,116 @@
+.lypack-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 19px 18px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
+  background: linear-gradient(
+    112deg,
+    var(--accent-soft),
+    color-mix(in srgb, var(--surface) 68%, var(--accent-soft))
+  );
+  --pack-tone: var(--accent);
+  --pack-ink: var(--on-accent);
+}
+.lypack-hero[data-mode='migration'] {
+  --pack-tone: #116e68;
+  --pack-ink: #fff;
+  background: linear-gradient(112deg, color-mix(in srgb, #39bb9f 12%, var(--surface)), var(--surface));
+  border-color: color-mix(in srgb, #30a38d 20%, var(--line));
+}
+.lypack-hero[data-mode='restore'] {
+  --pack-tone: #3060ae;
+  --pack-ink: #fff;
+  background: linear-gradient(112deg, color-mix(in srgb, #4f93ef 14%, var(--surface)), var(--surface));
+  border-color: color-mix(in srgb, #4f93ef 20%, var(--line));
+}
+.lypack-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 13px;
+  color: var(--pack-ink);
+  background: var(--pack-tone);
+}
+.lypack-hero h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.lypack-hero p,
+.lypack-caption,
+.lypack-summary-kind small,
+.lypack-local,
+.lypack-current small,
+.lypack-result p,
+.lypack-toggle small {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lypack-hero p {
+  margin-top: 5px;
+}
+.lypack-summary-body {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  background: var(--surface);
+}
+.lypack-list-head,
+.lypack-summary-kind,
+.lypack-local {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.lypack-list-head {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.lypack-list-head > span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lypack-summary-kind {
+  font-size: 13.5px;
+}
+.lypack-summary-kind svg,
+.lypack-local svg {
+  color: var(--success);
+}
+.lypack-summary-kind span {
+  flex: 1;
+}
+.lypack-summary-kind > strong {
+  min-width: 19px;
+  text-align: right;
+}
+.lypack-summary-kind small {
+  font-size: 11.5px;
+}
+.lypack-local {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  align-items: flex-start;
+}
+.lypack-local svg {
+  margin-top: 2px;
+}
+.lypack-filename {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.lypack-filename > span {
+  font-size: 13px;
+  flex: none;
+}

@@ -1,0 +1,137 @@
+.lyb-dialog .form-stack {
+  gap: 16px;
+}
+.lyb-dialog .lyb-colors {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 3px;
+}
+.lyb-colors > button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.lyb-colors > button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.lyb-dialog .lyb-edge-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--panel);
+  border-radius: 13px;
+  padding: 12px 15px;
+}
+.lyb-edge-info span {
+  min-width: 0;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lyb-layouts,
+.lyb-themes,
+.lyb-formats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.lyb-layouts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.lyb-dialog :is(.lyb-layouts, .lyb-formats, .lyb-themes) > button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 41px;
+  padding: 9px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.42;
+}
+.lyb-dialog .lyb-layouts > button {
+  flex-direction: column;
+}
+.lyb-dialog .lyb-themes > button > span {
+  display: flex;
+  gap: 2px;
+}
+.lyb-themes i {
+  display: block;
+  width: 7px;
+  height: 17px;
+  border-radius: 4px;
+}
+.lyb-dialog :is(.lyb-layouts, .lyb-formats, .lyb-themes) > button:hover {
+  border-color: var(--accent);
+}
+.lyb-dialog :is(.lyb-layouts, .lyb-formats, .lyb-themes) > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.lyb-preview,
+.lyb-drop {
+  position: relative;
+  border-radius: 15px;
+  min-height: 154px;
+  height: clamp(158px, 24dvh, 235px);
+  border: 1px solid var(--line);
+}
+.lyb-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  background: var(--panel);
+}
+.lyb-drop:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lyb-drop svg {
+  color: var(--accent);
+}
+.lyb-drop span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lyb-drop strong {
+  overflow-wrap: anywhere;
+}
+.lyb-dialog .field input[type='range'] {
+  width: 100%;
+}
+@media (max-width: 540px) {
+  .lyb-dialog .lyb-layouts,
+  .lyb-dialog .lyb-themes,
+  .lyb-dialog .lyb-formats {
+    gap: 8px;
+  }
+  .lyb-dialog .lyb-formats,
+  .lyb-dialog .lyb-themes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lyb-dialog .lyb-layouts > button {
+    font-size: 12px;
+    padding: 8px 3px;
+  }
+  .lyb-dialog .switch-tabs button {
+    padding-inline: 9px;
+  }
+  .lyb-dialog .field input[type='date'] {
+    padding-inline: 6px;
+  }
+}

@@ -1,0 +1,226 @@
+import {
+  compilerOptions,
+  createProgram,
+  createSourceFile,
+  flattenDiagnosticMessageText,
+  getLineAndCharacterOfPosition,
+  libraryFiles,
+  parseConfigFileTextToJson,
+} from 'virtual:lingyuan-compiler'
+import type { CompilerHost, Diagnostic, Program, SourceFile as Ast } from 'typescript-browser'
+import type { Issue } from '../syntax'
+import { supported, type Reply, type Task } from './protocol'
+
+const base = '/workspace'
+const filename = (path: string) => base + '/' + path
+const builtins = new Map(Object.entries(libraryFiles).map(([path, text]) => ['/lib/' + path, text]))
+const sources = new Map<string, string>()
+const cache = new Map<string, Ast>()
+let previous: Program | undefined
+let inventory = ''
+
+function host(
+  input: Map<string, string>,
+  trees: Map<string, Ast>,
+  available = new Set<string>(),
+  missing = new Set<string>(),
+): CompilerHost {
+  const text = (name: string) => input.get(name) ?? builtins.get(name)
+  return {
+    fileExists: (name) => input.has(name) || builtins.has(name) || available.has(name),
+    readFile: text,
+    getSourceFile(name, level) {
+      const source = text(name)
+      if (source === undefined) {
+        if (available.has(name)) missing.add(name.slice(base.length + 1))
+        return
+      }
+      const retained = trees.get(name)
+      if (retained?.text === source) return retained
+      const tree = createSourceFile(name, source, level, true)
+      trees.set(name, tree)
+      return tree
+    },
+    getDefaultLibFileName: () => '/lib/lib.es2022.d.ts',
+    getCurrentDirectory: () => base,
+    getCanonicalFileName: (name) => name,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+    writeFile: () => {},
+  }
+}
+
+function diagnostic(issue: Diagnostic): Issue {
+  const file = issue.file
+  const at = issue.start ?? 0
+  const place = file ? getLineAndCharacterOfPosition(file, at) : undefined
+  const path = file?.fileName.slice(base.length + 1)
+  const term = file?.text.slice(at, at + (issue.length ?? 0)).replace(/^['"]|['"]$/g, '') ?? ''
+  const external =
+    ([2307, 2792, 7016].includes(issue.code) && !term.startsWith('.')) ||
+    [2580, 2591, 2875, 7026].includes(issue.code)
+  return {
+    line: (place?.line ?? 0) + 1,
+    column: (place?.character ?? 0) + 1,
+    path,
+    code: issue.code,
+    severity: external ? 'dependency' : 'error',
+    message:
+      (external ? '未载入外部类型 · ' : '') +
+      flattenDiagnosticMessageText(issue.messageText, '\n').slice(0, 750),
+  }
+}
+function settings(notes: string[]) {
+  const config = sources.get(filename('tsconfig.json')) ?? sources.get(filename('jsconfig.json'))
+  const values: Record<string, unknown> = {}
+  if (config) {
+    const info = parseConfigFileTextToJson('tsconfig.json', config)
+    if (info.error) notes.push('根目录编译配置不能解析，已按内置选项检查。')
+    const opts = info.config?.compilerOptions ?? {}
+    for (const option of [
+      'strict',
+      'strictNullChecks',
+      'noImplicitAny',
+      'noUncheckedIndexedAccess',
+      'exactOptionalPropertyTypes',
+      'noUnusedLocals',
+      'noUnusedParameters',
+    ]) {
+      if (typeof opts[option] === 'boolean') values[option] = opts[option]
+    }
+    if (opts.paths && typeof opts.paths === 'object') {
+      values.paths = opts.paths
+      values.baseUrl = typeof opts.baseUrl === 'string' ? opts.baseUrl : '.'
+    }
+    if (info.config?.extends || info.config?.references) notes.push('未展开继承配置或项目引用。')
+  }
+  const errors: Diagnostic[] = []
+  const options = compilerOptions(
+    {
+      target: 'es2022',
+      module: 'esnext',
+      moduleResolution: 'bundler',
+      allowJs: true,
+      checkJs: true,
+      jsx: 'preserve',
+      skipLibCheck: true,
+      noEmit: true,
+      allowImportingTsExtensions: true,
+      types: [],
+      lib: ['es2022', 'dom', 'dom.iterable'],
+      ...values,
+    },
+    base,
+    errors,
+  )
+  if (errors.length) notes.push('部分项目编译选项不兼容，已按可用设置检查。')
+  return options
+}
+function inspect(task: Extract<Task, { kind: 'inspect' }>): Reply {
+  const paths = task.available.join('\n')
+  if (paths !== inventory) previous = undefined
+  inventory = paths
+  for (const path of task.removed) {
+    previous = undefined
+    sources.delete(filename(path))
+    cache.delete(filename(path))
+  }
+  for (const file of task.changed) {
+    const path = filename(file.path)
+    if (!sources.has(path) || file.path.endsWith('config.json')) previous = undefined
+    sources.set(path, file.text)
+    cache.delete(path)
+  }
+  const active = filename(task.active)
+  const roots = task.scope === 'file' ? [active] : [...sources.keys()].filter(supported)
+  if (!roots.length || !sources.has(active)) throw new Error('检查范围中没有可用的 JS 或 TS 源文件。')
+  const notes: string[] = []
+  const options = settings(notes)
+  const missing = new Set<string>()
+  const available = new Set(task.available.map(filename))
+  const ambient =
+    task.scope === 'file'
+      ? [...sources.keys()].filter((name) => name !== active && /\.d\.[mc]?ts$/i.test(name))
+      : []
+  const program = createProgram(
+    [...roots, ...ambient],
+    options,
+    host(sources, cache, available, missing),
+    previous,
+  )
+  if (missing.size) {
+    previous = undefined
+    return { kind: 'imports', paths: [...missing] }
+  }
+  previous = program
+  const issues: Issue[] = []
+  let truncated = false
+  let count = 0
+  for (const name of roots) {
+    const file = program.getSourceFile(name)
+    if (!file) continue
+    count++
+    const syntax = program.getSyntacticDiagnostics(file)
+    const diagnostics = syntax.length ? syntax : program.getSemanticDiagnostics(file)
+    for (const value of diagnostics) {
+      if (issues.length >= 100) {
+        truncated = true
+        break
+      }
+      issues.push(diagnostic(value))
+    }
+    if (truncated) break
+  }
+  issues.sort((a, b) => Number(a.severity === 'dependency') - Number(b.severity === 'dependency'))
+  notes.push('内置 ES2022 与 DOM 类型，未加载 node_modules。')
+  return { kind: 'report', findings: { issues, count, notes, truncated } }
+}
+
+function transpile(task: Extract<Task, { kind: 'transpile' }>) {
+  const path = filename(task.source.path)
+  const options = compilerOptions(
+    {
+      target: 'es2022',
+      module: 'commonjs',
+      noLib: true,
+      noResolve: true,
+      types: [],
+      isolatedModules: true,
+      esModuleInterop: true,
+      sourceMap: false,
+      removeComments: false,
+    },
+    base,
+    [],
+  )
+  const files = new Map([[path, task.source.text]])
+  const program = createProgram([path], options, host(files, new Map()))
+  const problem = program.getSyntacticDiagnostics()[0]
+  if (problem) {
+    const issue = diagnostic(problem)
+    throw new Error('第 ' + issue.line + ' 行，第 ' + issue.column + ' 列 · ' + issue.message)
+  }
+  let output: string | undefined
+  const result = program.emit(undefined, (file, text) => {
+    if (/\.[cm]?js$/.test(file)) output = text
+  })
+  if (output === undefined || result.emitSkipped)
+    throw new Error('未能转译当前脚本。请检查语法，或改用项目构建。')
+  return [
+    'const __localModule = {exports:{}}',
+    'await (async function (exports, module, require) {',
+    output,
+    '})(__localModule.exports,__localModule,(name)=>{throw new Error("隔离脚本不能加载其他文件或包 "+name)})',
+  ].join('\n')
+}
+
+self.onmessage = (event: MessageEvent<Task>) => {
+  let reply: Reply
+  try {
+    const task = event.data
+    reply = task.kind === 'inspect' ? inspect(task) : { kind: 'script', source: transpile(task) }
+  } catch (error) {
+    reply = { kind: 'failure', reason: error instanceof Error ? error.message : '编译器运行失败。' }
+  }
+  self.postMessage(reply)
+}

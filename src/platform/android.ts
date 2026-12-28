@@ -5,10 +5,19 @@ import {
   SystemBarsStyle,
   type PluginListenerHandle,
 } from '@capacitor/core'
-import type { NativeReply, NativeRequest, NearbyHost, PlatformBridge } from './contracts'
+import type {
+  NativeReply,
+  NativeRequest,
+  NearbyHost,
+  PlatformBridge,
+  SharedFile,
+  SharePayload,
+} from './contracts'
 
 type Transfer = { id: string }
-type EventData = { text?: string; file?: { id: string; name: string; size: number } }
+type Shortcut = 'compose' | 'scan' | 'link'
+type SharedSource = Transfer & { name: string; size: number; mime?: string }
+type EventData = { text?: string; file?: SharedSource; files?: SharedSource[] }
 type FileChunk = Transfer & { base64: string }
 type NetworkHeader = Omit<NativeReply, 'body'>
 type Native = {
@@ -20,6 +29,7 @@ type Native = {
   abort(options: Transfer): Promise<void>
   login(): Promise<{ refresh: string }>
   scanPairing(): Promise<{ value: string }>
+  capturePage(): Promise<SharedSource>
   dictate(): Promise<{ value: string }>
   recognizeText(options: Transfer): Promise<{ text: string }>
   findHosts(): Promise<{ hosts: NearbyHost[] }>
@@ -36,6 +46,10 @@ type Native = {
   surface(options: { dark: boolean }): Promise<void>
   addListener(name: 'shared', callback: (data: EventData) => void): Promise<PluginListenerHandle>
   addListener(name: 'back', callback: () => void): Promise<PluginListenerHandle>
+  addListener(
+    name: 'shortcut',
+    callback: (data: { action: Shortcut }) => void,
+  ): Promise<PluginListenerHandle>
 }
 
 const bridge = registerPlugin<Native>('Lingyuan')
@@ -155,7 +169,7 @@ async function stageFile<T>(
   }
 }
 
-async function receiveFile(file: NonNullable<EventData['file']>): Promise<Uint8Array> {
+async function receiveFile(file: SharedSource): Promise<Uint8Array> {
   const { id, size } = file
   try {
     const bytes = new Uint8Array(size)
@@ -168,6 +182,26 @@ async function receiveFile(file: NonNullable<EventData['file']>): Promise<Uint8A
     return bytes
   } finally {
     await bridge.releaseShare({ id }).catch(() => {})
+  }
+}
+
+async function receiveBatch(data: EventData, active: () => boolean): Promise<SharePayload | undefined> {
+  const sources = data.files ?? (data.file ? [data.file] : [])
+  const files: SharedFile[] = []
+  let index = 0
+  try {
+    while (index < sources.length && active()) {
+      const source = sources[index++]
+      const bytes = await receiveFile(source)
+      files.push({ name: source.name, mime: source.mime, bytes })
+    }
+    if (!active()) return
+    if (files.length > 1) return { text: data.text, files }
+    if (files.length) return { text: data.text, file: files[0] }
+    if (data.text) return { text: data.text }
+  } finally {
+    // A cancelled listener or a failed read must release the rest of the native batch too.
+    for (const item of sources.slice(index)) await bridge.releaseShare({ id: item.id }).catch(() => {})
   }
 }
 
@@ -197,6 +231,16 @@ export const android: PlatformBridge = {
   async scanPairing() {
     return (await bridge.scanPairing()).value
   },
+  async capturePage() {
+    const file = await bridge.capturePage()
+    return { name: file.name, bytes: await receiveFile(file) }
+  },
+  onShortcut(callback) {
+    const listener = bridge.addListener('shortcut', ({ action }) => callback(action))
+    return () => {
+      void listener.then((handle) => handle.remove())
+    }
+  },
   async deviceName() {
     return (await bridge.deviceName()).value
   },
@@ -214,18 +258,14 @@ export const android: PlatformBridge = {
   },
   onShared(callback) {
     let active = true
-    const listener = bridge.addListener('shared', ({ text, file }) => {
-      if (!file) {
-        if (active && text) callback({ text })
-        return
-      }
-      void receiveFile(file)
-        .then((bytes) => {
-          if (active) callback({ text, file: { name: file.name, bytes } })
+    let queue = Promise.resolve()
+    const listener = bridge.addListener('shared', (event) => {
+      queue = queue
+        .then(async () => {
+          const payload = await receiveBatch(event, () => active)
+          if (active && payload) callback(payload)
         })
-        .catch(() => {
-          if (active && text) callback({ text })
-        })
+        .catch(() => {})
     })
     return () => {
       active = false

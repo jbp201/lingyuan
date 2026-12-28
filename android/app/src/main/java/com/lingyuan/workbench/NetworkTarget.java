@@ -55,6 +55,11 @@ final class NetworkTarget {
             throw new IllegalArgumentException("HTTPS required");
         }
         local = isLocal(url.host());
+        String route = url.uri().getPath();
+        if (route.matches("/(?:v1/tools/(?:search|fetch)|user/balance)/?") &&
+            (!"api.deepseek.com".equals(url.host()) || url.port() != 443)) {
+            throw new IllegalArgumentException("Official DeepSeek endpoint required");
+        }
         method = call.getString("method", "").toUpperCase(Locale.ROOT);
         if (!method.matches("GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS")) {
             throw new IllegalArgumentException("Unsupported method");

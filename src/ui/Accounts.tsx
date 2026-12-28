@@ -36,6 +36,7 @@ import {
   account,
   activate,
   directFlash,
+  inspectModels,
   engine,
   login,
   logout,
@@ -126,16 +127,16 @@ function Login() {
     try {
       if (!pat.trim()) throw new Error('输入个人 API 密钥。')
       if (!query && !route.model) throw new Error('输入或选择模型名称。')
-      await engine.setApiKey(route, pat.trim())
       if (query) {
-        const list = await engine.listModels(route)
+        const list = await inspectModels(route, pat.trim())
         if (!list.length) throw new Error('服务未返回模型列表，可手动输入。')
         setNames(list)
         setModel((v) => v || list[0])
         toast('读取到 ' + list.length + ' 个模型')
       } else {
-        if (view === 'deepseek' && !(await engine.listModels(route)).includes(route.model))
+        if (view === 'deepseek' && !(await inspectModels(route, pat.trim())).includes(route.model))
           throw new Error('密钥未开通该模型。')
+        await engine.setApiKey(route, pat.trim())
         activate(title, route)
       }
     } catch (e) {
@@ -410,7 +411,11 @@ function NewTokenDialog({ s, close }: { s: StationSnapshot; close: () => void })
     setPending(true)
     setError('')
     try {
-      const quota = value.trim() ? Math.round((Number(value) * s.quotaPerUnit) / s.exchangeRate) : null
+      const quota = value.trim()
+        ? s.currency === 'TOKENS'
+          ? Math.round(Number(value))
+          : Math.round((Number(value) * s.quotaPerUnit) / s.exchangeRate)
+        : null
       if (quota !== null && (!Number.isSafeInteger(quota) || quota <= 0))
         throw new Error('额度需为正数，留空表示不限。')
       if (!group || !name.trim()) throw new Error('请填写名称并选择分组')

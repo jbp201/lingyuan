@@ -225,12 +225,17 @@ final class NativeTransport implements AutoCloseable {
         }
     }
 
+    void releaseIdleConnections() {
+        // OkHttp only evicts unused sockets. Calls, readers and waiting uploads remain owned by the UI.
+        base.connectionPool().evictAll();
+    }
+
     @Override public void close() {
         expiry.shutdownNow();
         for (Exchange exchange : active.values()) exchange.finish(true);
         staged.clear();
         reads.shutdownNow();
-        base.connectionPool().evictAll();
+        releaseIdleConnections();
         base.dispatcher().executorService().shutdown();
     }
 }

@@ -206,7 +206,7 @@ function mount(win: BrowserWindow) {
         throw new Error('文件为空或过大')
       const save = await dialog.showSaveDialog(win, {
         title: '保存到电脑',
-        defaultPath: join(app.getPath('downloads'), file),
+        defaultPath: file,
       })
       if (save.canceled || !save.filePath) return false
       await writeFile(save.filePath, bytes)

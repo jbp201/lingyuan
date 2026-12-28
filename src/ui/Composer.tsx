@@ -19,11 +19,16 @@ import {
   Zap,
   MessagesSquare,
   BrainCircuit,
+  Globe2,
+  ScanLine,
+  UsersRound,
+  Columns2,
   ClipboardList,
 } from 'lucide-react'
-import { data, go, newChat, scope, short, show, ui, update, useData, useUI, warn } from '../core/app'
+import { data, go, id, newChat, scope, short, show, ui, update, useData, useUI, warn } from '../core/app'
 import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../core/material'
 import { useBinding } from '../core/models'
+import { webCapability } from '../engine/web-sources'
 import { busy, modeHelp, modeLabels, sendDraft, stopEntry } from '../core/runner'
 import { allSkills, skillById, skillSearch } from '../core/skills'
 import type { Skill, Thread } from '../core/types'
@@ -142,11 +147,16 @@ function AttachPicker({ close }: { close: () => void }) {
   )
 }
 export function Composer({ thread }: { thread?: Thread }) {
-  const { draft, mode, attachments, skillId, project } = useUI()
+  const { draft, mode, attachments, skillId, project, web } = useUI()
   const projects = useData((s) => s.projects),
     thinking = useData((s) => s.thinking)
   const binding = useBinding()
-  const [menu, setMenu] = useState<'add' | 'mode' | 'skills' | 'files' | 'options' | 'projects'>()
+  const kind = webCapability(binding?.route)
+  const [menu, setMenu] = useState<'add' | 'mode' | 'skills' | 'files' | 'options' | 'projects' | 'web'>()
+  useEffect(() => {
+    if (web && web !== 'off' && (mode !== 'chat' || !kind || (web === 'links' && kind !== 'deepseek')))
+      show({ web: 'off' })
+  }, [kind, mode, web])
   const [loading, setLoading] = useState(false)
   const [dragging, setDragging] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -315,6 +325,26 @@ export function Composer({ thread }: { thread?: Thread }) {
             <FileText size={17} />
             引用本机资料
           </button>
+          <button onClick={() => go('scan')}>
+            <ScanLine size={17} />
+            扫描与识字
+          </button>
+          <button
+            onClick={() =>
+              go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'roles' } })
+            }
+          >
+            <UsersRound size={17} />
+            邀请团队协作
+          </button>
+          <button
+            onClick={() =>
+              go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'models' } })
+            }
+          >
+            <Columns2 size={17} />
+            对比多个模型
+          </button>
           <button onClick={() => go('knowledge')}>
             <Search size={17} />
             从知识库找证据
@@ -331,9 +361,74 @@ export function Composer({ thread }: { thread?: Thread }) {
             <SlidersHorizontal size={17} />
             思考强度
           </button>
+          <button onClick={() => setMenu('web')}>
+            <Globe2 size={17} />
+            联网查证
+          </button>
         </div>
       )}
       {menu === 'files' && <AttachPicker close={close} />}
+      {menu === 'web' && (
+        <Modal
+          small
+          title="联网查证"
+          close={close}
+          hint="只对下一次对话生效。模型服务会决定是否搜索和阅读网页，可能增加费用。"
+        >
+          {kind ? (
+            <div className="group-list">
+              <Row
+                icon={Globe2}
+                title="搜索公开网页"
+                note={
+                  kind === 'deepseek'
+                    ? '使用 DeepSeek 搜索与网页阅读'
+                    : '使用 Responses 联网工具，需服务商支持'
+                }
+                onClick={() => {
+                  show({ mode: 'chat', web: 'search' })
+                  close()
+                }}
+              />
+              {kind === 'deepseek' && (
+                <Row
+                  icon={FileText}
+                  title="只读消息里的链接"
+                  note="不主动搜索其他网页"
+                  onClick={() => {
+                    show({ mode: 'chat', web: 'links' })
+                    close()
+                  }}
+                />
+              )}
+              <Row
+                icon={X}
+                title="关闭联网"
+                onClick={() => {
+                  show({ web: 'off' })
+                  close()
+                }}
+              />
+            </div>
+          ) : (
+            <div className="soft-box stack">
+              <p>可在 DeepSeek 官方直连或支持联网工具的 GPT Responses 方案中使用。</p>
+              <button
+                className="btn"
+                onClick={() => {
+                  close()
+                  show({ activeDialog: 'route' })
+                }}
+              >
+                选择模型
+              </button>
+            </div>
+          )}
+          <p className="footnote">
+            请避免发送私有链接和含口令的网址。联网查证使用对话模式，切换到执行或规划会关闭此功能。
+          </p>
+        </Modal>
+      )}
       {menu === 'options' && (
         <Modal
           small
@@ -382,8 +477,15 @@ export function Composer({ thread }: { thread?: Thread }) {
           </button>
         </div>
       )}
-      {(role || space || loading || attachments.length > 0) && (
+      {(role || space || loading || attachments.length > 0 || (web && web !== 'off')) && (
         <div className="compose-chips">
+          {web && web !== 'off' && (
+            <button className="chip selected" onClick={() => show({ web: 'off' })}>
+              <Globe2 size={14} />
+              {web === 'links' ? '阅读链接' : '联网查证'}
+              <X size={13} />
+            </button>
+          )}
           {space && (
             <button className="chip" onClick={() => setProject(undefined)}>
               <Folder size={14} />
@@ -499,6 +601,16 @@ export function Composer({ thread }: { thread?: Thread }) {
               技能
             </button>
             <div className="flex-1" />
+            {kind && mode === 'chat' && (
+              <IconButton
+                icon={Globe2}
+                active={!!web && web !== 'off'}
+                label="联网查证"
+                size={16}
+                extra="wide-tool"
+                onClick={() => setMenu('web')}
+              />
+            )}
             {platform.dictate && (
               <IconButton
                 icon={Mic}

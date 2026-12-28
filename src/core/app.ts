@@ -41,6 +41,7 @@ export const emptyData = (): Data => ({
   thinking: 'auto',
   instructions: '',
   budget: 0,
+  budgetPeriod: 'month',
   notify: true,
   sync: false,
   syncConversations: true,
@@ -163,12 +164,12 @@ export function replaceThread(thread: Thread) {
 export function patchThread(threadId: string, fn: (value: Thread) => Partial<Thread>) {
   update((s) => ({ threads: s.threads.map((t) => (t.id === threadId ? { ...t, ...fn(t) } : t)) }))
 }
-const drafts = new Map<string, Pick<UiState, 'draft' | 'attachments' | 'skillId' | 'mode'>>()
+const drafts = new Map<string, Pick<UiState, 'draft' | 'attachments' | 'skillId' | 'mode' | 'web'>>()
 window.addEventListener('lingyuan:scope-leave', () => drafts.clear())
 export function rememberDraft() {
-  const { page, thread, draft, attachments, skillId, mode } = ui()
+  const { page, thread, draft, attachments, skillId, mode, web } = ui()
   if (page === 'home' || page === 'thread')
-    drafts.set(thread || 'new', { draft, attachments, skillId, mode })
+    drafts.set(thread || 'new', { draft, attachments, skillId, mode, web })
 }
 export function discardDraft(thread?: string) {
   drafts.delete(thread || 'new')
@@ -209,6 +210,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
         draft: '',
         attachments: [],
         mode: item?.mode || data().defaultMode,
+        web: 'off',
         skillId: item?.skill,
         project: item?.project,
       },
@@ -226,6 +228,7 @@ export function newChat(prompt = '', extra: { skillId?: string; mode?: Mode; pro
     draft: prompt,
     attachments: [],
     mode: data().defaultMode,
+    web: 'off',
     skillId: undefined,
     project: undefined,
     ...extra,

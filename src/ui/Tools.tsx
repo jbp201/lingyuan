@@ -8,6 +8,7 @@ import type { PageId } from '../core/types'
 import { pages } from './navigation'
 import { Page, Row, Modal, Field, Spinner } from './primitives'
 import { copyText } from '../core/clipboard'
+import { intake } from './Intake'
 export default function Tools() {
   const current = useUI((s) => s.currentTool)
   const [source, setSource] = useState('')
@@ -15,12 +16,17 @@ export default function Tools() {
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
+  const receive = useRef<HTMLInputElement>(null)
   const tools: PageId[] = [
     'spaces',
+    'team',
+    'transfer',
     'library',
     'knowledge',
     'code',
     'python',
+    'board',
+    'scan',
     'workflow',
     'creative',
     'link',
@@ -73,6 +79,22 @@ export default function Tools() {
         ))}
       </div>
       <div className="group-list">
+        <input
+          type="file"
+          multiple
+          hidden
+          ref={receive}
+          onChange={(e) => {
+            if (e.target.files?.length) intake([...e.target.files])
+            e.target.value = ''
+          }}
+        />
+        <Row
+          icon={Folder}
+          title="智能打开文件"
+          note="识别格式，选择交给对话、阅读、扫描、三维或编程工具"
+          onClick={() => receive.current?.click()}
+        />
         <Row
           icon={Folder}
           title="打开本地文档"

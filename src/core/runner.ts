@@ -1,4 +1,5 @@
-import type { ApprovalRequest, Mode, Tool, RunEvent, Message } from '../engine'
+import type { ApprovalRequest, Mode, Tool, RunEvent, Message, WebMode } from '../engine'
+import { webCapability } from '../engine/web-sources'
 import {
   data,
   update,
@@ -24,6 +25,7 @@ import { workTools } from './tools'
 import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types'
 import { useCode } from './workspace'
 import { createSceneTool } from '../creative/agent'
+import { createBoardTool } from '../board/agent'
 
 export const modeLabels: Record<Mode, string> = { chat: '对话', plan: '规划', execute: '执行' }
 export const modeHelp: Record<Mode, string> = {
@@ -139,6 +141,7 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 }
 
 export type Submission = {
+  web?: WebMode
   text: string
   thread?: string
   mode: Mode
@@ -177,6 +180,8 @@ export async function submit(input: Submission): Promise<string | undefined> {
     skill: input.skill,
     origin: input.origin,
     attachments: input.files,
+    bindingId: route.id,
+    web: input.mode === 'chat' && webCapability(route.route) ? input.web : 'off',
   }
   if (existing?.entries.some((e) => e.id === user.id)) return existing.id
   const running = busy(existing)
@@ -197,7 +202,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   thread.mode = input.mode
   replaceThread(thread)
   if (!input.quiet) {
-    show({ draft: '', attachments: [] })
+    show({ draft: '', attachments: [], web: 'off' })
     discardDraft(existing?.id)
     if (ui().thread !== thread.id) openThread(thread.id)
     show({ skillId: input.skill, mode: input.mode, draft: '', attachments: [] })
@@ -213,6 +218,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
 export function sendDraft() {
   const s = ui()
   return submit({
+    web: s.web,
     text: s.draft,
     thread: s.thread,
     mode: s.mode,
@@ -264,6 +270,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     state: 'running',
     model: binding.route.model,
     routeName: binding.name,
+    web: user.web,
     skill: user.skill,
     mode: user.mode,
     rounds: [],
@@ -346,12 +353,14 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
         flush()
       }),
       createSceneTool(account),
+      createBoardTool(account),
       ...(work?.tools() ?? []),
     ]
     const r = await engine.run(
       {
         id: runId,
         route: binding.route,
+        web: user.web,
         mode: user.mode || 'chat',
         thinking: data().thinking,
         messages,
@@ -403,11 +412,18 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       notifyThread(tid, true)
       void saveLocal().catch(() => {})
       const next = threadById(tid)?.entries.find((entry) => entry.state === 'queued')
-      if (next && !control.signal.aborted) void run(tid, next, binding).catch(warn)
+      const queuedBinding = next?.bindingId ? getBinding(next.bindingId) : binding
+      if (next && queuedBinding && !control.signal.aborted) void run(tid, next, queuedBinding).catch(warn)
       else if (next)
         patchThread(tid, (t) => ({
           entries: t.entries.map((e) =>
-            e.state === 'queued' ? { ...e, state: 'stopped', info: '队列已停止' } : e,
+            e.state === 'queued'
+              ? {
+                  ...e,
+                  state: 'stopped',
+                  info: queuedBinding ? '队列已停止' : '排队时选择的模型方案已移除。',
+                }
+              : e,
           ),
         }))
     }

@@ -4,10 +4,15 @@ import { IconButton, Modal } from '../ui/primitives'
 import type { CodeWorkspace, CodeState, LocalCommand } from './workspace'
 import type { Issue } from './syntax'
 import type { WorkspaceCommand } from './contracts'
+import { supported, type Scope } from './compiler/protocol'
 
 export interface SyntaxResult {
   path: string
   issues: Issue[]
+  scope?: Scope
+  count?: number
+  truncated?: boolean
+  notes?: string[]
 }
 const states = { finished: '完成', failed: '失败', cancelled: '已停止', timeout: '超时' }
 type Props = {
@@ -17,6 +22,9 @@ type Props = {
   openTask?: (runId: string) => void
   approve: (plan: LocalCommand) => void
   analysis?: SyntaxResult
+  checking?: Scope
+  recheck: (scope: Scope) => void
+  stopInspection: () => void
   locate: (file: string, line: number, column: number) => void
 }
 function NativeTools({ workspace, approve, state }: Props) {
@@ -88,7 +96,7 @@ export function CommandApproval({
 }
 
 export function RunOutput(props: Props) {
-  const { workspace, state, close, openTask, analysis, locate } = props
+  const { workspace, state, close, openTask, analysis, locate, checking } = props
   const [selected, show] = useState('')
   const output = useRef<HTMLPreElement>(null)
   const run = (!state.running && state.runs.find((r) => r.id === selected)) || state.runs[0]
@@ -99,7 +107,33 @@ export function RunOutput(props: Props) {
     <section className="lyc-output">
       <div className="lyc-mini-bar">
         <TerminalSquare size={14} />
-        <span>{analysis ? '语法检查' : '运行输出'}</span>
+        <span>{analysis ? (analysis.scope ? '代码检查' : '语法检查') : '运行输出'}</span>
+        {analysis && state.active && (
+          <button
+            className="lyc-button"
+            disabled={!!checking}
+            onClick={() => props.recheck('file')}
+            aria-pressed={analysis.scope !== 'project'}
+          >
+            当前文件
+          </button>
+        )}
+        {analysis && state.active && supported(state.active) && (
+          <button
+            className="lyc-button"
+            disabled={!!checking}
+            onClick={() => props.recheck('project')}
+            aria-pressed={analysis.scope === 'project'}
+          >
+            项目
+          </button>
+        )}
+        {checking && (
+          <button className="lyc-button lyc-stop" onClick={props.stopInspection}>
+            <CircleStop size={14} />
+            停止
+          </button>
+        )}
         {!analysis && run && (
           <>
             <select
@@ -140,18 +174,45 @@ export function RunOutput(props: Props) {
       {!analysis && state.project?.kind === 'desktop' && <NativeTools {...props} />}
       {analysis ? (
         <div className="lyc-problems">
-          {analysis.issues.length === 0 ? (
-            <p>
-              <CheckCheck size={16} />
-              {analysis.path} 未发现语法问题。此检查不执行代码。
-            </p>
+          {checking ? (
+            <p role="status">正在检查{checking === 'project' ? '项目中的 JS / TS 文件' : analysis.path}…</p>
           ) : (
-            analysis.issues.map((issue, index) => (
-              <button key={index} onClick={() => locate(analysis.path, issue.line, issue.column)}>
-                <FileCode size={15} />
-                {analysis.path} · {issue.line}:{issue.column}　{issue.message}
-              </button>
-            ))
+            <>
+              {analysis.count != null && (
+                <div className="lyc-check-summary">
+                  {analysis.scope === 'project' ? '项目检查' : analysis.path} · {analysis.count} 个源文件 ·{' '}
+                  {analysis.issues.filter((row) => row.severity !== 'dependency').length} 个问题
+                </div>
+              )}
+              {analysis.issues.length === 0 ? (
+                <p>
+                  <CheckCheck size={16} />
+                  {analysis.count != null
+                    ? '在已加载的项目文件与内置类型范围内未发现问题。'
+                    : analysis.path + ' 未发现语法问题。'}
+                  此检查不执行代码。
+                </p>
+              ) : (
+                analysis.issues.map((issue, index) => (
+                  <button
+                    key={index}
+                    data-category={issue.severity}
+                    onClick={() => locate(issue.path ?? analysis.path, issue.line, issue.column)}
+                  >
+                    <FileCode size={15} />
+                    <span>
+                      {issue.path ?? analysis.path} · {issue.line}:{issue.column}　
+                      {issue.code ? 'TS' + issue.code + ' · ' : ''}
+                      {issue.message}
+                    </span>
+                  </button>
+                ))
+              )}
+              {analysis.truncated && <small>问题较多，已截取前一部分。请修复后重新检查。</small>}
+              {analysis.notes?.map((note) => (
+                <small key={note}>{note}</small>
+              ))}
+            </>
           )}
         </div>
       ) : (
@@ -163,7 +224,7 @@ export function RunOutput(props: Props) {
                 ? '没有控制台输出。'
                 : state.project?.kind === 'desktop'
                   ? '可选用已安装的 Git、Node.js 和 npm。执行前会显示完整命令。'
-                  : '打开 JS 文件并选择“运行”，在隔离环境中执行。')}
+                  : '打开 JS、TS 或 Python 文件，选择“运行”即可在隔离环境执行。')}
           {run?.result?.truncated && '\n[输出已截短]'}
         </pre>
       )}

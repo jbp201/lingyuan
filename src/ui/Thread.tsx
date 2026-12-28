@@ -51,6 +51,7 @@ import { lazy, Suspense } from 'react'
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
+import { Sources, sourceList } from './Sources'
 import { DispatchHistory } from './DispatchHistory'
 import { platform } from '../platform'
 
@@ -62,7 +63,12 @@ export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: Ch
     try {
       const { createStudioItem } = await import('../studio/library')
       const item = await createStudioItem(
-        { id: id(), title: thread.title, kind, text: entry.text },
+        {
+          id: id(),
+          title: thread.title,
+          kind,
+          text: entry.text + (kind === 'document' ? sourceList(entry) : ''),
+        },
         scope(),
       )
       patchThread(thread.id, (t) => ({
@@ -87,7 +93,7 @@ export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: Ch
     const item = {
       id: id(),
       title: thread.title,
-      content: entry.text,
+      content: entry.text + sourceList(entry),
       project: thread.project,
       tags: ['对话摘录'],
       created: Date.now(),
@@ -110,6 +116,7 @@ export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: Ch
         text: source.text,
         files: source.attachments,
         mode: source.mode || 'chat',
+        web: source.web,
         skill: source.skill,
       }).catch(warn)
   }
@@ -346,6 +353,23 @@ function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread
         </div>
       )}
       {m.info && <p className="footnote">{m.info}</p>}
+      <Sources entry={m} />
+      {m.steps
+        ?.filter((s) => s.status === 'success' && s.reference?.startsWith('board:'))
+        .map((s) => (
+          <button
+            className="artifact-link"
+            key={s.id}
+            onClick={() => go('board', { boardRequest: { id: id(), itemId: s.reference!.slice(6) } })}
+          >
+            <FolderOpen size={21} />
+            <span className="row-data">
+              <strong>{s.summary}</strong>
+              <small>打开图解白板</small>
+            </span>
+            <ArrowRight size={16} />
+          </button>
+        ))}
       {m.steps
         ?.filter((s) => s.status === 'success' && s.reference?.startsWith('creative:'))
         .map((s) => (
@@ -472,7 +496,10 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
                     t.title +
                     '\n\n' +
                     t.entries
-                      .map((e) => '## ' + (e.role === 'user' ? '我' : '灵元') + '\n\n' + e.text)
+                      .map(
+                        (e) =>
+                          '## ' + (e.role === 'user' ? '我' : '灵元') + '\n\n' + e.text + sourceList(e),
+                      )
                       .join('\n\n'),
                 ),
               )

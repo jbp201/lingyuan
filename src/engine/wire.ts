@@ -2,6 +2,7 @@ import type { Message, Protocol, Route, RunRequest, Tool } from './contracts'
 import type { Prompt, Exchange } from './context'
 import type { Turn } from './turn'
 import { bounded, EngineError, type JsonObject } from './common'
+import { hostedTools } from './web-sources'
 
 export function declareTools(tools: readonly Tool[], protocol: Protocol): JsonObject[] {
   return tools.map(({ name, description, parameters }) => {
@@ -79,6 +80,12 @@ function message(m: Message, route: Route, tools: boolean): JsonObject {
 
 export function payload(request: RunRequest, prompt: Prompt, definitions: JsonObject[]): JsonObject {
   const { route } = request
+  if (request.web && request.web !== 'off') {
+    if (request.mode !== 'chat' || definitions.length)
+      throw new EngineError('请在对话模式使用联网查询。', 'web_mode')
+    definitions = hostedTools(route, request.web)
+    if (!definitions.length) throw new EngineError('所选模型暂不支持这类联网请求。', 'web_protocol')
+  }
   const output = bounded(request.maxOutputTokens, 8192, 1, 128_000)
   const stream = request.stream !== false
   const messages = [
@@ -94,6 +101,7 @@ export function payload(request: RunRequest, prompt: Prompt, definitions: JsonOb
   if (route.protocol === 'responses') {
     return {
       ...base,
+      ...(request.web === 'search' ? { include: ['web_search_call.action.sources'] } : {}),
       input: messages,
       instructions: prompt.system,
       max_output_tokens: output,

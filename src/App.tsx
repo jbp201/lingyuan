@@ -38,12 +38,14 @@ import {
 } from './core/app'
 import { generate, init, useAccount } from './core/models'
 import { busy } from './core/runner'
-import { loadAttachments } from './core/material'
+import { IncomingFiles, receiveShared, intake } from './ui/Intake'
 import { getWorkspace, useCode } from './core/workspace'
 import { flushStorage } from './core/storage'
 import type { PageId, Theme } from './core/types'
 import { initLocal, useLocal } from './sync/local'
 import { initHub, useHub } from './sync/coordinator'
+import { useTeamStatus } from './team/status'
+import { restoreReceipts } from './core/receipts'
 import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
@@ -61,6 +63,10 @@ const Tools = lazy(() => import('./ui/Tools'))
 const Usage = lazy(() => import('./ui/Usage'))
 const Creative = lazy(() => import('./creative'))
 const PythonStudio = lazy(() => import('./python'))
+const Board = lazy(() => import('./board'))
+const ScanStudio = lazy(() => import('./scan'))
+const Team = lazy(() => import('./team'))
+const Transfer = lazy(() => import('./transfer'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   state = { problem: '' }
@@ -99,13 +105,14 @@ function Nav() {
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
     .slice(0, 16)
   const count = threads.filter((t) => busy(t)).length
+  const teamCount = useTeamStatus((s) => s.running)
   const pending =
     useLocal((s) => s.host?.pending.length ?? 0) +
     useHub((s) => s.cloud?.invites.filter((i) => i.to === s.cloud?.selfId).length || 0) +
     useHub((s) => s.requests.length)
   const showLink = (k: PageId) => {
     const [title, Icon] = pages[k]
-    const n = k === 'tasks' ? count : k === 'link' ? pending : 0
+    const n = k === 'tasks' ? count : k === 'link' ? pending : k === 'team' ? teamCount : 0
     return (
       <button
         key={k}
@@ -267,7 +274,7 @@ function Top() {
 }
 function MobileNav() {
   const page = useUI((s) => s.page)
-  if (['thread','code','creative','python'].includes(page)) return null
+  if (['thread', 'code', 'creative', 'python', 'board', 'scan'].includes(page)) return null
   return (
     <nav className="bottom-nav">
       {mobileIds.map((item, i) => {
@@ -293,6 +300,7 @@ function CodeView() {
   return (
     <Code
       workspace={workspace}
+      openPython={(request) => go('python', { pythonRequest: request })}
       ask={(prompt) => newChat(prompt, { skillId: 'full-stack', mode: 'execute' })}
       openTask={(run) => {
         const found = data().threads.find((t) => t.entries.some((e) => e.id === run))
@@ -329,16 +337,55 @@ function EvidenceView() {
     />
   )
 }
+function DeliveryView() {
+  const archive = useUI((s) => s.archive)
+  const notes = useData((s) => s.notes),
+    projects = useData((s) => s.projects)
+  return (
+    <Transfer
+      scope={scope()}
+      notes={notes}
+      projects={projects}
+      saveFile={platform.saveFile}
+      archive={archive}
+      onConsumed={() => show({ archive: undefined })}
+      openStudio={openStudio}
+      openBoard={(v) => go('board', { boardRequest: { id: id(), ...v } })}
+      openNote={(noteId) => go('library', { noteId })}
+      restoreNotes={async (items, owner) => {
+        if (scope() !== owner) throw new Error('已切换账号，请在原账号重新导入。')
+        update((state) => ({ notes: [...items, ...state.notes] }))
+        await saveLocal()
+      }}
+    />
+  )
+}
 function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => void }) {
   const page = useUI((s) => s.page),
     request = useUI((s) => s.studioRequest)
   const creative = useUI((s) => s.creativeRequest)
   const python = useUI((s) => s.pythonRequest)
+  const board = useUI((s) => s.boardRequest)
+  const scan = useUI((s) => s.scanRequest)
+  const teamRequest = useUI((s) => s.teamRequest)
   switch (page) {
     case 'home':
       return <Home />
     case 'tasks':
       return <Tasks />
+    case 'team':
+      return (
+        <Team
+          scope={scope()}
+          request={teamRequest}
+          saveFile={platform.saveFile}
+          ask={(prompt) => newChat(prompt, { mode: 'chat' })}
+          openOffice={openStudio}
+          onConsumed={() => show({ teamRequest: undefined })}
+        />
+      )
+    case 'transfer':
+      return <DeliveryView />
     case 'thread':
       return <Thread />
     case 'spaces':
@@ -362,9 +409,48 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
     case 'tools':
       return <Tools />
     case 'python':
-      return <PythonStudio scope={scope()} request={python} saveFile={platform.saveFile}
-        onConsumed={()=>show({pythonRequest:undefined})} ask={prompt=>newChat(prompt,{skillId:'statistics',mode:'chat'})}
-        openTable={file=>openStudio({kind:'sheet',file})}/>
+      return (
+        <PythonStudio
+          scope={scope()}
+          request={python}
+          saveFile={platform.saveFile}
+          onConsumed={() => show({ pythonRequest: undefined })}
+          ask={(prompt) => newChat(prompt, { skillId: 'statistics', mode: 'chat' })}
+          openTable={(file) => openStudio({ kind: 'sheet', file })}
+        />
+      )
+    case 'board':
+      return (
+        <Board
+          scope={scope()}
+          request={board}
+          saveFile={platform.saveFile}
+          generate={generate}
+          openStudio={openStudio}
+          onConsumed={(requestId) => {
+            if (ui().boardRequest?.id === requestId) show({ boardRequest: undefined })
+          }}
+        />
+      )
+    case 'scan':
+      return (
+        <ScanStudio
+          scope={scope()}
+          request={scan}
+          openStudio={openStudio}
+          saveNote={(note) => {
+            const item = { ...note, id: id(), created: Date.now(), updated: Date.now() }
+            update((s) => ({ notes: [item, ...s.notes] }))
+          }}
+          askChat={(prompt, attachments) => {
+            newChat(prompt)
+            show({ attachments })
+          }}
+          onConsumed={(requestId) => {
+            if (ui().scanRequest?.id === requestId) show({ scanRequest: undefined })
+          }}
+        />
+      )
     case 'creative':
       return (
         <Creative
@@ -471,11 +557,22 @@ export function App() {
   }, [])
   useEffect(() => {
     if (!ready) return
-    void Promise.all([initLocal(), initHub()]).catch(warn)
-    return platform.onShared?.(({ text, file }) => {
-      newChat(text || '')
-      if (file) void loadAttachments([new File([Uint8Array.from(file.bytes)], file.name)]).catch(warn)
-    })
+    void Promise.all([initLocal(), initHub(), restoreReceipts()]).catch(warn)
+    const shortcuts = platform.onShortcut?.((target) => (target === 'compose' ? newChat() : go(target)))
+    const shared = platform.onShared?.(receiveShared)
+    const drop = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      if (event.type === 'drop' && event.dataTransfer.files.length) intake([...event.dataTransfer.files])
+    }
+    window.addEventListener('dragover', drop)
+    window.addEventListener('drop', drop)
+    return () => {
+      shortcuts?.()
+      shared?.()
+      window.removeEventListener('dragover', drop)
+      window.removeEventListener('drop', drop)
+    }
   }, [ready, owner])
   if (bootError || error)
     return (
@@ -514,6 +611,7 @@ export function App() {
       {search && <SearchAll />}
       <AccountDialogs />
       <SendDialog />
+      <IncomingFiles />
       {activeDialog === 'help' && (
         <Modal title="隐私与权限" close={() => show({ activeDialog: undefined })}>
           <div className="stack">

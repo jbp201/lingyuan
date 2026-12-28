@@ -7,6 +7,7 @@ import {
   type Protocol,
   type Route,
   type StationLogin,
+  type DirectRoute,
   type StationSnapshot,
   type Token,
 } from '../engine'
@@ -14,14 +15,47 @@ import { platform } from '../platform'
 import { data, go, id, openScope, safeError, scope, show, toast, ui, update, useData, warn } from './app'
 import { deviceScope, readData, writeData } from './storage'
 import type { Binding } from './types'
+import { capture, updateBudget } from './receipts'
 
 const slot = (key: string) => (key === 'ly.station' ? key : scope() + '.' + key)
-export const engine = createEngine({
+const base = createEngine({
   transport: platform.transport,
   readSecret: (key) => platform.readSecret(slot(key)),
   writeSecret: (key, value) => platform.writeSecret(slot(key), value),
 })
+export const engine: typeof base = {
+  ...base,
+  async run(request, options) {
+    const at = Date.now(),
+      owner = scope(),
+      snapshot = account().snapshot
+    const result = await base.run(request, options)
+    if (scope() === owner) {
+      void capture(result, at, request.route, snapshot).catch(() =>
+        toast('本次用量回执未能写入本机。', 'alert'),
+      )
+      if (request.route.kind === 'station') updateBudget(base.station, snapshot, 1800)
+    }
+    return result
+  },
+}
 export const directFlash = { kind: 'deepseek', model: DEEPSEEK_MODEL, protocol: 'chat' } as const
+export async function inspectModels(route: DirectRoute, value: string, signal?: AbortSignal) {
+  let temporary: string | null = null
+  const probe = createEngine({
+    transport: platform.transport,
+    readSecret: async () => temporary,
+    writeSecret: async (_, key) => {
+      temporary = key
+    },
+  })
+  try {
+    await probe.setApiKey(route, value)
+    return await probe.listModels(route, signal)
+  } finally {
+    temporary = null
+  }
+}
 type AccountState = { snapshot?: StationSnapshot; busy: boolean; error: string; online: boolean }
 export const useAccount = create<AccountState>(() => ({ busy: false, error: '', online: false }))
 export const account = useAccount.getState
@@ -101,6 +135,7 @@ async function apply(snapshot: StationSnapshot) {
     update({ bindings: restored, activeBinding: valid ? data().activeBinding : '' })
   }
   change({ snapshot, error: '', online: true })
+  updateBudget(base.station, snapshot, 600)
   void writeData('directory/' + scope(), snapshot).catch(() => {})
 }
 let revision = 0

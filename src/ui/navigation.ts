@@ -43,6 +43,10 @@ import {
   Palette,
   Database,
   ChartScatter,
+  Network,
+  ScanLine,
+  UsersRound,
+  PackageOpen,
   MessagesSquare,
 } from 'lucide-react'
 import type { Glyph } from './primitives'
@@ -60,7 +64,11 @@ export const pages: Record<PageId, [string, Glyph]> = {
   workflow: ['工作流', Workflow],
   tools: ['工具箱', Wrench],
   creative: ['创作工坊', Boxes],
-  python:['Python 实验室',ChartScatter],
+  python: ['Python 实验室', ChartScatter],
+  board: ['图解白板', Network],
+  scan: ['随手扫描', ScanLine],
+  team: ['协作团队', UsersRound],
+  transfer: ['成果打包', PackageOpen],
   usage: ['使用记录', ChartNoAxesCombined],
   link: ['设备接力', MonitorSmartphone],
   models: ['模型与分组', Layers],
@@ -69,6 +77,7 @@ export const pages: Record<PageId, [string, Glyph]> = {
 export const sidebarIds: PageId[] = [
   'home',
   'tasks',
+  'team',
   'spaces',
   'studio',
   'code',
@@ -76,7 +85,18 @@ export const sidebarIds: PageId[] = [
   'skills',
   'link',
 ]
-export const extras: PageId[] = ['library', 'workflow', 'tools', 'creative', 'python', 'models', 'usage']
+export const extras: PageId[] = [
+  'library',
+  'workflow',
+  'tools',
+  'creative',
+  'board',
+  'python',
+  'scan',
+  'transfer',
+  'models',
+  'usage',
+]
 export const mobileIds: PageId[] = ['home', 'tasks', 'studio', 'skills', 'settings']
 export const mobileLabels = ['工作台', '任务', '办公', '技能', '我的']
 export const icons: Record<string, Glyph> = {

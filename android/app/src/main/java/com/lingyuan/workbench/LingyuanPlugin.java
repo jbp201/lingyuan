@@ -31,12 +31,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @CapacitorPlugin(name = "Lingyuan", permissions = {
     @Permission(alias = "lan", strings = {"android.permission.ACCESS_LOCAL_NETWORK"}),
+    @Permission(alias = "documentCamera", strings = {Manifest.permission.CAMERA}),
     @Permission(alias = "notices", strings = {Manifest.permission.POST_NOTIFICATIONS})
 })
 public final class LingyuanPlugin extends Plugin {
     private static final String LAN = "android.permission.ACCESS_LOCAL_NETWORK";
     private static final String CHANNEL = "lingyuan-jobs";
     private final AtomicInteger notices = new AtomicInteger();
+    // Save a rotated account token without waiting for a large document provider to finish.
+    private final ExecutorService credentials = Executors.newSingleThreadExecutor();
     private final ExecutorService disk = Executors.newSingleThreadExecutor();
     private final ExecutorService recognition = Executors.newSingleThreadExecutor();
     private final List<PendingLan> waiting = new ArrayList<>();
@@ -66,7 +69,7 @@ public final class LingyuanPlugin extends Plugin {
     }
 
     @PluginMethod public void readSecret(PluginCall call) {
-        disk.execute(() -> {
+        credentials.execute(() -> {
             try {
                 String value = vault.read(call.getString("key", ""));
                 JSObject result = new JSObject();
@@ -79,7 +82,7 @@ public final class LingyuanPlugin extends Plugin {
     }
 
     @PluginMethod public void writeSecret(PluginCall call) {
-        disk.execute(() -> {
+        credentials.execute(() -> {
             try {
                 vault.write(call.getString("key", ""), call.getString("value"));
                 call.resolve();
@@ -158,6 +161,48 @@ public final class LingyuanPlugin extends Plugin {
 
     @PluginMethod public void scanPairing(PluginCall call) {
         launch(call, new Intent(getContext(), PairScannerActivity.class), "scanResult");
+    }
+
+    @PluginMethod public void capturePage(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (!getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                call.reject("设备未提供相机，请从相册选取图片。", "NO_CAMERA");
+            } else if (getContext().checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissionForAlias("documentCamera", call, "documentCameraPermission");
+            } else {
+                documentCameraPermission(call);
+            }
+        });
+    }
+
+    @PermissionCallback private void documentCameraPermission(PluginCall call) {
+        if (call == null) return;
+        if (getContext().checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            call.reject("未授权相机，仍可从相册选取图片。", "CAMERA_DENIED");
+            return;
+        }
+        if (activityOpen) {
+            call.reject("请先完成正在进行的操作。", "BUSY");
+            return;
+        }
+        try {
+            activityOpen = true;
+            startActivityForResult(call, files.cameraIntent(), "documentPhoto");
+        } catch (Exception problem) {
+            activityOpen = false;
+            files.completeCamera(false);
+            call.reject("无法启动系统相机，请从相册选取图片。", "CAMERA_UNAVAILABLE");
+        }
+    }
+
+    @ActivityCallback private void documentPhoto(PluginCall call, ActivityResult result) {
+        activityOpen = false;
+        boolean captured = result.getResultCode() == Activity.RESULT_OK;
+        JSObject file = files.completeCamera(call != null && captured);
+        if (call == null) return;
+        if (!captured) call.reject("已取消拍照。", "CANCELLED");
+        else if (file == null) call.reject("未读取到完整照片，请从相册选择 40 MB 以内的图片。", "CAMERA_FILE");
+        else call.resolve(file);
     }
 
     @PluginMethod public void dictate(PluginCall call) {
@@ -343,14 +388,21 @@ public final class LingyuanPlugin extends Plugin {
     }
 
     @Override protected void handleOnNewIntent(Intent intent) {
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        if (intent == null) return;
+        String shortcut = HomeShortcuts.destination(getContext(), intent);
+        if (shortcut != null) {
+            notifyListeners("shortcut", new JSObject().put("action", shortcut), true);
+            return;
+        }
+        if (!Intent.ACTION_SEND.equals(intent.getAction()) &&
+            !Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) return;
         disk.execute(() -> {
             try {
                 JSObject event = files.receive(intent);
                 if (event.length() > 0) getActivity().runOnUiThread(() -> notifyListeners("shared", event, true));
             } catch (Exception error) {
                 getActivity().runOnUiThread(() -> Toast.makeText(getContext(),
-                    "无法读取分享内容，请选择 64 MB 以内的文件。", Toast.LENGTH_LONG).show());
+                    "无法读取全部分享内容，请选择可访问的文件，每批最多 48 个、共 64 MB。", Toast.LENGTH_LONG).show());
             }
         });
     }
@@ -360,6 +412,8 @@ public final class LingyuanPlugin extends Plugin {
             try {
                 call.resolve(files.read(call.getString("id", ""), call.getInt("offset", 0)));
             } catch (Exception error) {
+                getActivity().runOnUiThread(() -> Toast.makeText(getContext(),
+                    "未能读完分享内容，请从原应用重新分享。", Toast.LENGTH_LONG).show());
                 call.reject("无法读取分享文件。", "FILE");
             }
         });
@@ -403,10 +457,23 @@ public final class LingyuanPlugin extends Plugin {
         call.resolve();
     }
 
+    @Override protected void handleOnStart() {
+        if (!disk.isShutdown()) disk.execute(files::cleanExpired);
+    }
+
+    void trimIdle() {
+        if (disk.isShutdown()) return;
+        disk.execute(() -> {
+            network.releaseIdleConnections();
+            files.cleanExpired();
+        });
+    }
+
     @Override protected void handleOnDestroy() {
         if (discovery != null) discovery.finish(true);
         waiting.clear();
         network.close();
+        credentials.shutdown();
         recognition.shutdown();
         disk.shutdown();
     }

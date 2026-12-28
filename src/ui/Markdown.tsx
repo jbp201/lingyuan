@@ -14,12 +14,12 @@ import { copyText } from '../core/clipboard'
 function Code({ language, text, children }: { language: string; text: string; children: ReactNode }) {
   const [copied, set] = useState(false)
   const open = async () => {
-    if(['python','py','python3'].includes(language.toLowerCase())){
-      go('python',{pythonRequest:{id:id(),code:text,title:'对话里的脚本'}})
+    if (['python', 'py', 'python3'].includes(language.toLowerCase())) {
+      go('python', { pythonRequest: { id: id(), code: text, title: '对话里的脚本' } })
       return
     }
-    if(language==='json'&&/["']parts["']\s*:/.test(text)){
-      go('creative',{creativeRequest:{id:id(),json:text}})
+    if (language === 'json' && /["']parts["']\s*:/.test(text)) {
+      go('creative', { creativeRequest: { id: id(), json: text } })
       return
     }
     const extension: Record<string, string> = {
@@ -45,7 +45,7 @@ function Code({ language, text, children }: { language: string; text: string; ch
         <span>{language || '文本'}</span>
         <button onClick={() => void open().catch(warn)}>
           <Code2 size={14} />
-          {['python','py','python3'].includes(language.toLowerCase())?'带入 Python':'打开'}
+          {['python', 'py', 'python3'].includes(language.toLowerCase()) ? '带入 Python' : '打开'}
         </button>
         <button
           onClick={() =>

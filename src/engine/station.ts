@@ -35,6 +35,19 @@ function positiveId(id: number): number {
   return id
 }
 
+function logFilters(query: UsageQuery) {
+  const params = period(query)
+  params.set('type', String(query.type ?? 0))
+  const fields = {
+    token_name: query.token,
+    group: query.group,
+    model_name: query.model,
+    request_id: query.requestId,
+  }
+  for (const [key, value] of Object.entries(fields)) if (value) params.set(key, value)
+  return params
+}
+
 export class Station implements StationClient {
   private restored = false
   private active?: Session
@@ -282,17 +295,9 @@ export class Station implements StationClient {
 
   usage(query: UsageQuery = {}, signal?: AbortSignal): Promise<UsagePage> {
     return this.signed(signal, async (session) => {
-      const params = period(query)
+      const params = logFilters(query)
       const page = queryPage(query.page, query.pageSize)
       page.forEach((value, key) => params.set(key, value))
-      params.set('type', String(query.type ?? 0))
-      const fields = {
-        token_name: query.token,
-        group: query.group,
-        model_name: query.model,
-        request_id: query.requestId,
-      }
-      for (const [key, value] of Object.entries(fields)) if (value) params.set(key, value)
       const result = await session.request('/api/log/self?' + params, signal)
       const list = listPage(result.data, Number(page.get('p')), Number(page.get('page_size')), logRow)
       let stats: UsagePage['stats'] = null
@@ -309,6 +314,19 @@ export class Station implements StationClient {
       return { ...list, stats }
     })
   }
+  exportUsage(query: UsageQuery, signal: AbortSignal, progress?: (count: number) => void) {
+    return this.signed(signal, (session) => session.exportUsage(logFilters(query), signal, progress))
+  }
+
+  spent(range: TimeRange, signal?: AbortSignal) {
+    return this.signed(signal, async (session) => {
+      const raw = object((await session.request('/api/log/self/stat?' + period(range), signal)).data)
+      if (raw.quota == null || !Number.isFinite(Number(raw.quota)))
+        throw new EngineError('站点暂时没有返回合计费用。', 'format')
+      return Number(raw.quota)
+    })
+  }
+
   trend(range: TimeRange, signal?: AbortSignal) {
     return this.signed(signal, async (session) =>
       rows((await session.request('/api/data/self?' + period(range), signal)).data).map(trendPoint),

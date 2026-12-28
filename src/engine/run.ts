@@ -206,6 +206,8 @@ export async function runAgent(
         receipt.elapsedMs = Date.now() - started
         receipt.finish = signal.aborted ? 'cancelled' : state.finish || 'interrupted'
         receipt.usage = state.usage
+        const web = reader.web.report()
+        if (web) receipt.web = web
         if (state.usage) result.usage = combineUsage(result.usage, state.usage)
         result.rounds.push(receipt)
         notify({ type: 'usage', round, runId: id, receipt })

@@ -429,6 +429,18 @@ export default function Skills() {
               <SkillIcon skill={pick} size={23} />
               <p>{pick.description}</p>
             </div>
+            {pick.id === 'research-team' && (
+              <div className="group-list">
+                <Row
+                  title="让多个科研角色并行处理"
+                  icon={icons.microscope}
+                  note="单独配置各角色和模型，确认后按路调用"
+                  onClick={() =>
+                    go('team', { teamRequest: { id: id(), mode: 'roles', preset: 'research' } })
+                  }
+                />
+              </div>
+            )}
             {pick.id === 'game-modeler' && (
               <div className="group-list">
                 <Row

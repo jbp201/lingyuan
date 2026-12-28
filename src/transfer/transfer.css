@@ -1,0 +1,399 @@
+@import './summary.css';
+@import './picker.css';
+@import './review.css';
+
+.lypack-root {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  container: transfer / inline-size;
+  --pack-gap: clamp(22px, 4vw, 52px);
+}
+.lypack-scroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.lypack-page {
+  width: min(1140px, 100%);
+  margin: 0 auto;
+  padding: 28px var(--pack-gap) 44px;
+}
+.lypack-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px;
+  margin-bottom: 21px;
+}
+.lypack-header h1 {
+  font-size: clamp(24px, 2vw, 28px);
+}
+.lypack-header ol,
+.lypack-header li {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.lypack-header ol {
+  gap: 11px;
+}
+.lypack-header li {
+  gap: 7px;
+  color: var(--subtle);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.lypack-header li[aria-current='step'] {
+  color: var(--accent);
+  font-weight: 620;
+}
+.lypack-header li[data-complete='true'] {
+  color: var(--success);
+}
+.lypack-header li > span {
+  min-width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  border-radius: 50%;
+  font-size: 11px;
+}
+.lypack-header li[aria-current='step'] > span {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.lypack-header li + li::before {
+  display: block;
+  content: '';
+  width: clamp(15px, 2vw, 35px);
+  height: 1px;
+  background: var(--line);
+  margin-right: 5px;
+}
+.lypack-tabs {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+}
+.lypack-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+  padding: 10px 2px 13px;
+  white-space: nowrap;
+  position: relative;
+  font-weight: 580;
+}
+.lypack-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.lypack-tabs button:hover {
+  color: var(--accent);
+}
+.lypack-tabs button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: currentColor;
+  border-radius: 3px;
+}
+.lypack-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 31%, 320px);
+  gap: clamp(20px, 3vw, 38px);
+  align-items: start;
+}
+.lypack-main,
+.lypack-summary {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lypack-main {
+  grid-column: 1;
+  grid-row: 1;
+}
+.lypack-summary {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 18px;
+  gap: 19px;
+}
+.lypack-actions {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.lypack-actions > div {
+  width: min(1140px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px var(--pack-gap);
+  min-height: 66px;
+  margin: 0 auto;
+}
+.lypack-selection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.lypack-selection > span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lypack-selection > strong {
+  font-weight: 620;
+  font-size: 14px;
+}
+.lypack-actions .btn.primary {
+  padding-inline: 21px;
+}
+.lypack-root > .alert-panel {
+  margin: 0 auto 7px;
+  width: min(96%, 1040px);
+}
+.lypack-working {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+  backdrop-filter: blur(4px);
+}
+.lypack-working > div {
+  width: min(90%, 350px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-direction: column;
+  padding: 28px 23px;
+  background: var(--surface);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.lypack-working strong {
+  max-width: 100%;
+  font-size: 14px;
+}
+.lypack-working svg {
+  color: var(--accent);
+}
+.lypack-working progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.lypack-working span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@container transfer (max-width:790px) {
+  .lypack-page {
+    padding: 19px 18px 36px;
+  }
+  .lypack-header {
+    margin-bottom: 13px;
+  }
+  .lypack-header h1 {
+    font-size: 23px;
+  }
+  .lypack-header ol {
+    gap: 7px;
+  }
+  .lypack-header li + li::before {
+    width: 14px;
+    margin-right: 0;
+  }
+  .lypack-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+  }
+  .lypack-summary {
+    position: static;
+    gap: 14px;
+  }
+  .lypack-summary-body {
+    display: none;
+  }
+  .lypack-hero {
+    padding: 14px;
+    border-radius: 13px;
+    align-items: center;
+  }
+  .lypack-hero p {
+    margin-top: 2px;
+  }
+  .lypack-badge {
+    width: 37px;
+    height: 37px;
+    border-radius: 11px;
+  }
+  .lypack-badge svg {
+    width: 20px;
+  }
+  .lypack-hero h3 {
+    font-size: 14px;
+  }
+  .lypack-tabs {
+    margin-bottom: 15px;
+  }
+  .lypack-tabs button {
+    font-size: 14px;
+  }
+  .lypack-actions > div {
+    padding: 11px 18px;
+    min-height: 62px;
+  }
+}
+@container transfer (max-width:550px) {
+  .lypack-page {
+    padding: 17px 15px 27px;
+  }
+  .lypack-header h1 {
+    font-size: 23px;
+  }
+  .lypack-header li:not([aria-current='step']) {
+    display: none;
+  }
+  .lypack-header li[aria-current='step']::before {
+    display: none;
+  }
+  .lypack-tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .lypack-tabs button {
+    font-size: 13.5px;
+    padding: 8px 5px 11px;
+    gap: 5px;
+  }
+  .lypack-tabs button svg {
+    width: 16px;
+  }
+  .lypack-picker {
+    gap: 10px;
+  }
+  .lypack-picker .categories button {
+    flex: none;
+    min-height: 34px;
+  }
+  .lypack-choice {
+    gap: 10px;
+    padding: 11px 12px;
+  }
+  .lypack-choice .row-icon,
+  .lypack-review-row .row-icon {
+    width: 31px;
+    height: 33px;
+    border-radius: 10px;
+  }
+  .lypack-kind {
+    font-size: 11px;
+  }
+  .lypack-current {
+    gap: 8px;
+    padding: 10px 9px;
+  }
+  .lypack-current .row-icon {
+    display: none;
+  }
+  .lypack-actions > div {
+    gap: 7px;
+    padding: 10px 14px;
+  }
+  .lypack-actions .btn {
+    font-size: 13.5px;
+    padding-inline: 12px;
+    min-height: 39px;
+  }
+  .lypack-actions .btn:not(.primary) svg {
+    display: none;
+  }
+  .lypack-selection {
+    gap: 3px 10px;
+    flex-wrap: wrap;
+  }
+  .lypack-selection > span {
+    font-size: 12px;
+  }
+  .lypack-drop {
+    min-height: 244px;
+  }
+}
+@container transfer (max-width:365px) {
+  .lypack-tabs button svg,
+  .lypack-actions button svg {
+    display: none;
+  }
+  .lypack-choice {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .lypack-choice .row-icon {
+    display: none;
+  }
+  .lypack-hero .lypack-badge {
+    display: none;
+  }
+  .lypack-header h1 {
+    font-size: 20px;
+  }
+  .lypack-header ol {
+    font-size: 12px;
+  }
+}
+@supports not (container-type: inline-size) {
+  @media (max-width: 920px) {
+    .lypack-grid {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .lypack-summary {
+      position: static;
+    }
+    .lypack-summary-body,
+    .lypack-header ol,
+    .lypack-tabs svg,
+    .lypack-actions .btn svg {
+      display: none;
+    }
+    .lypack-tabs {
+      gap: 11px;
+    }
+    .lypack-page {
+      padding: 17px;
+    }
+    .lypack-selection {
+      flex-wrap: wrap;
+    }
+  }
+}

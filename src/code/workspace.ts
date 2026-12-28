@@ -19,6 +19,7 @@ import type {
   WriteResult,
 } from './contracts'
 import { relativeName } from './files'
+import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
 import { projectTools } from './tools'
 
@@ -331,6 +332,18 @@ export class CodeWorkspace {
   read(path: string, lease = this.#lease()) {
     return this.#call({ type: 'read', lease, path: relativeName(path) })
   }
+  async inspectionSources(
+    active: SourceFile,
+    signal: AbortSignal,
+    scope: 'file' | 'project',
+    savedOnly = false,
+  ) {
+    const project = this.assertCurrent(this.#lease())
+    const { projectSources } = await import('./compiler/project')
+    const memory = project.kind === 'sandbox' ? await this.#sandbox.exportFiles(project.lease) : undefined
+    this.assertCurrent(project.lease)
+    return projectSources(this, active, signal, scope, savedOnly, memory)
+  }
   find(options: FindOptions, lease = this.#lease()) {
     return this.#call({ ...options, type: 'search', lease })
   }
@@ -468,12 +481,20 @@ export class CodeWorkspace {
   }
   prepareScript(source: SourceFile, runId?: string, lease = this.#lease()): LocalCommand {
     this.assertCurrent(lease)
+    const language = scriptKind(source.path)
+    if (!language) throw new Error('请打开可独立运行的 JS、TS 或 Python 脚本。')
     return {
       type: 'isolated',
       lease,
       source: { path: source.path, text: source.text },
       runId,
-      preview: '在隔离的 JavaScript 运行器执行 ' + source.path + '\n\n' + source.text,
+      preview:
+        '在隔离的 ' +
+        scriptNames[language] +
+        ' 运行器执行 ' +
+        source.path +
+        '\n仅运行下方代码，不联网、不读取项目目录。\n\n' +
+        source.text,
     }
   }
   #output(id: string, text: string) {
@@ -505,7 +526,7 @@ export class CodeWorkspace {
     const title =
       action.type === 'native'
         ? [action.plan.command.program, ...action.plan.command.args].join(' ')
-        : 'JS · ' + action.source.path
+        : scriptNames[scriptKind(action.source.path)!] + ' · ' + action.source.path
     const runId = action.type === 'native' ? action.plan.runId : action.runId
     const row: TerminalEntry = { id, title, runId, at: Date.now(), output: '' }
     this.#set({ running: true, runs: [row, ...this.#state.runs].slice(0, 12) })
@@ -513,9 +534,7 @@ export class CodeWorkspace {
       const result =
         action.type === 'native'
           ? await this.#call({ type: 'run', lease, planId: action.plan.id, requestId: id })
-          : await (
-              await import('./preview')
-            ).runJavaScript(action.source.text, id, ctrl.signal, (text) => this.#output(id, text))
+          : await runIsolated(action.source, id, ctrl.signal, (text) => this.#output(id, text))
       this.#set({
         runs: this.#state.runs.map((item) =>
           item.id === id ? { ...item, result, output: result.output } : item,

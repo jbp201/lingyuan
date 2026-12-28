@@ -1,5 +1,6 @@
 import type { HttpRequest, LinkSession, StationLogin, Transport } from './contracts'
 import { EngineError, check, identifier, jsonRequest, num, object, str } from './common'
+import { readLogExport } from './export-log'
 
 export const STATION_ORIGIN = 'https://tonkenbyg.com'
 export const STATION_SECRET = 'ly.station'
@@ -180,6 +181,17 @@ export class Session {
       throw new EngineError('设备连接会话无效，请重新连接。', 'link_session')
     }
     return { token, expires, userId: id }
+  }
+
+  async exportUsage(params: URLSearchParams, signal: AbortSignal, progress?: (count: number) => void) {
+    const key = await this.bearer()
+    check(signal)
+    const raw = makeRequest('/api/log/self/export?' + params, 'GET', {
+      Authorization: 'Bearer ' + key,
+      Accept: 'application/x-ndjson',
+    })
+    const reply = await this.transport({ ...raw, stream: true }, signal)
+    return readLogExport(reply, signal, progress)
   }
 
   async request(path: string, signal?: AbortSignal, method: HttpRequest['method'] = 'GET', body?: unknown) {

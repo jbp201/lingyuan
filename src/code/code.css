@@ -643,6 +643,8 @@
 }
 .lyc-foot {
   border-bottom: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   border-top: 1px solid var(--line);
   gap: 5px;
   padding: 5px 10px;
@@ -745,6 +747,7 @@
   margin: 0;
 }
 .lyc-problems button {
+  width: 100%;
   border: 0;
   background: none;
   text-align: left;
@@ -755,6 +758,20 @@
 .lyc-problems p {
   margin: 0;
   color: var(--success);
+}
+.lyc-problems .lyc-check-summary,
+.lyc-problems small {
+  display: block;
+  color: var(--muted);
+  font: 12px/1.65 var(--sans);
+  padding-block: 4px;
+}
+.lyc-problems button[data-category='dependency'] {
+  color: var(--warning);
+}
+.lyc-output .lyc-mini-bar {
+  overflow: auto;
+  scrollbar-width: none;
 }
 .lyc-readout {
   background: var(--panel);

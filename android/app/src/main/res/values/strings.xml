@@ -9,4 +9,7 @@
     <string name="share_title">分享文件</string>
     <string name="notifications">灵元任务</string>
     <string name="dictation_title">语音输入</string>
+    <string name="shortcut_compose">新对话</string>
+    <string name="shortcut_scan">随手扫描</string>
+    <string name="shortcut_link">设备接力</string>
 </resources>

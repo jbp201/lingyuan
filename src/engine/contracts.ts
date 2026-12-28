@@ -183,6 +183,8 @@ export interface StationClient {
   createToken(draft: NewToken, signal?: AbortSignal): Promise<void>
   setTokenEnabled(id: number, enabled: boolean, signal?: AbortSignal): Promise<void>
   usage(query?: UsageQuery, signal?: AbortSignal): Promise<UsagePage>
+  exportUsage(query: UsageQuery, signal: AbortSignal, progress?: (count: number) => void): Promise<LogRow[]>
+  spent(range: TimeRange, signal?: AbortSignal): Promise<number>
   trend(range: TimeRange, signal?: AbortSignal): Promise<TrendPoint[]>
 }
 
@@ -257,7 +259,21 @@ export interface Usage {
   reasoning: number
   total: number
 }
+export type WebMode = 'off' | 'links' | 'search'
+export type WebSource = {
+  url: string
+  title: string
+  snippet: string
+  date: string
+  cited: boolean
+  at: { from: number; to: number }[]
+}
+export interface WebReport {
+  calls: number
+  sources: WebSource[]
+}
 export interface Round {
+  web?: WebReport
   round: number
   model: string
   requestId?: string
@@ -280,6 +296,7 @@ export interface AuditEntry extends ToolCall {
 }
 
 export interface RunRequest {
+  web?: WebMode
   id?: string
   route: Route
   messages: Message[]

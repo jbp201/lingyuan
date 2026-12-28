@@ -1,7 +1,10 @@
-import type { AuditEntry, ApprovalRequest, Mode, Round, Route, Thinking, Usage } from '../engine'
+import type { AuditEntry, ApprovalRequest, Mode, Round, Route, Thinking, Usage, WebMode } from '../engine'
 import type { StudioKind, StudioRequest } from '../studio/contract'
 import type { CreativeRequest } from '../creative/scene'
 import type { PythonRequest } from '../python/contracts'
+import type { BoardRequest } from '../board/contracts'
+import type { ScanRequest } from '../scan/contract'
+import type { TeamRequest } from '../team/contracts'
 export type PageId =
   | 'home'
   | 'thread'
@@ -20,6 +23,10 @@ export type PageId =
   | 'settings'
   | 'creative'
   | 'python'
+  | 'board'
+  | 'scan'
+  | 'team'
+  | 'transfer'
 export type Theme = 'system' | 'dark' | 'light'
 export type Project = {
   id: string
@@ -61,6 +68,8 @@ export type ChatEntry = {
   state?: WorkState
   model?: string
   routeName?: string
+  bindingId?: string
+  web?: WebMode
   info?: string
   error?: string
   thinking?: string
@@ -135,6 +144,7 @@ export type Data = {
   thinking: Thinking
   instructions: string
   budget: number
+  budgetPeriod: 'day' | 'month'
   notify: boolean
   sync: boolean
   syncConversations: boolean
@@ -151,12 +161,17 @@ export type UiState = {
   search: boolean
   activeDialog?: 'login' | 'route' | 'account' | 'skill' | 'attach' | 'help'
   draft: string
+  web?: WebMode
   skillId?: string
   mode: Mode
   attachments: Attachment[]
   studioRequest?: StudioRequest
   creativeRequest?: CreativeRequest
   pythonRequest?: PythonRequest
+  boardRequest?: BoardRequest
+  scanRequest?: ScanRequest
+  teamRequest?: TeamRequest
+  archive?: File
   noteId?: string
   focusSkill?: string
   currentTool?: string

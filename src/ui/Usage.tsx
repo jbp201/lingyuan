@@ -1,43 +1,67 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Download, RefreshCw, Search, WalletCards } from 'lucide-react'
-import { formatQuota, type LogRow, type UsagePage } from '../engine'
+import { formatQuota, type LogRow, type UsagePage, type UsageQuery } from '../engine'
 import { engine, refreshAccount, useAccount } from '../core/models'
 import { show, toast, warn, safeError } from '../core/app'
-import { Empty, IconButton, Modal, Page, Row, Spinner, errorCaption } from './primitives'
-import { platform } from '../platform'
+import { localStart } from '../core/receipts'
+import { Empty, Field, IconButton, Modal, Page, Row, Spinner, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
+import { BudgetBox, LocalLedger, UsageTrend, saveRows, usageRows } from './Spend'
+import './spend.css'
 
+type Filter = { model: string; token: string; group: string; requestId: string }
+const none: Filter = { model: '', token: '', group: '', requestId: '' }
+const tabKeys: [keyof Filter, string][] = [
+  ['model', '模型'],
+  ['group', '分组'],
+  ['token', '令牌'],
+  ['requestId', '请求 ID'],
+]
+const now = () => Math.floor(Date.now() / 1000)
+const typeNames: Record<number, string> = {
+  1: '充值',
+  2: '消费',
+  3: '管理',
+  4: '系统',
+  5: '错误',
+  6: '退款',
+}
+const dateText = (at: number) => new Date(at * 1000).toLocaleString('zh-CN', { hour12: false })
 export default function Usage() {
   const { snapshot: s } = useAccount()
+  const [tab, pick] = useState<'site' | 'local'>(s?.profile ? 'site' : 'local')
   const [log, setLog] = useState<UsagePage>()
-  const [days, setDays] = useState(7),
-    [page, setPage] = useState(1)
-  const [q, setQ] = useState(''),
-    [filter, apply] = useState('')
-  const [key, setKey] = useState<'model' | 'group' | 'token' | 'requestId'>('model')
+  const [days, setDays] = useState(7)
+  const [page, setPage] = useState(1)
+  const [draft, edit] = useState<Filter>(none)
+  const [selected, apply] = useState<Filter>(none)
+  const [key, setKey] = useState<keyof Filter>('model')
   const [detail, setDetail] = useState<LogRow>()
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('')
-  const [refresh, setRefresh] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [to, setTo] = useState(now)
+  const [exporting, open] = useState(false)
+  const [all, includeAll] = useState(false)
+  const [format, saveAs] = useState<'xlsx' | 'csv'>('xlsx')
+  const [issue, report] = useState('')
+  const [count, progress] = useState<number>()
+  const running = useRef<AbortController | undefined>(undefined)
+  const span = Math.min(days, s?.maxLogDays || days)
+  const query = useMemo<UsageQuery>(
+    () => ({ from: localStart(span, to * 1000), to, page, pageSize: 20, ...selected }),
+    [span, to, page, selected],
+  )
+
   useEffect(() => {
-    if (!s?.profile) return
+    if (!s?.profile || tab === 'local') return
     const ctrl = new AbortController()
     setBusy(true)
     setError('')
-    const to = Math.floor(Date.now() / 1000)
+    setLog(undefined)
     void engine.station
-      .usage(
-        {
-          page,
-          pageSize: 20,
-          from: to - 86400 * Math.min(days, s.maxLogDays || days) + 1,
-          to,
-          [key]: filter || undefined,
-        },
-        ctrl.signal,
-      )
-      .then((v) => {
-        if (!ctrl.signal.aborted) setLog(v)
+      .usage(query, ctrl.signal)
+      .then((value) => {
+        if (!ctrl.signal.aborted) setLog(value)
       })
       .catch((e) => {
         if (!ctrl.signal.aborted) setError(safeError(e))
@@ -46,210 +70,309 @@ export default function Usage() {
         if (!ctrl.signal.aborted) setBusy(false)
       })
     return () => ctrl.abort()
-  }, [s?.profile?.id, filter, key, days, page, refresh])
-  if (!s?.profile)
-    return (
-      <Empty
-        icon={WalletCards}
-        title="登录查看使用记录"
-        hint="可按模型、分组、令牌和请求 ID 对照账单。"
-        action={
-          <button className="btn primary" onClick={() => show({ activeDialog: 'login' })}>
-            登录灵元
-          </button>
-        }
-      />
-    )
-  const amount = (n: number) => formatQuota(s, n)
-  const exportRows = async () => {
-    if (!log) return
-    const row = (items: (number | string)[]) =>
-      items
-        .map((v) =>
-          typeof v === 'number'
-            ? v
-            : '"' +
-              String(v)
-                .replace(/^[=+@-]/, "'$&")
-                .replaceAll('"', '""') +
-              '"',
-        )
-        .join(',')
-    const csv = [
-      '时间,分组,令牌,模型,输入,输出,缓存,计费,请求编号',
-      ...log.rows.map((r) =>
-        row([
-          new Date(r.at * 1000).toLocaleString(),
-          r.group,
-          r.token,
-          r.model,
-          r.input,
-          r.output,
-          r.cached,
-          amount(r.quota),
-          r.requestId,
-        ]),
-      ),
-    ].join('\r\n')
-    await platform.saveFile(
-      '灵元用量-第' + page + '页.csv',
-      'text/csv',
-      new TextEncoder().encode('\uFEFF' + csv),
-    )
+  }, [tab, s?.profile?.id, query])
+  useEffect(() => () => running.current?.abort(), [])
+  const take = (next: Partial<Filter>) => {
+    const value = { ...none, ...next }
+    const first = tabKeys.find(([k]) => value[k])?.[0]
+    if (first) setKey(first)
+    apply(value)
+    edit(value)
+    setPage(1)
   }
+  const refresh = () => {
+    setTo(now())
+    setPage(1)
+    if (tab === 'site') void refreshAccount(true)
+  }
+  const lookup = (requestId: string, at: number) => {
+    pick('site')
+    take({ requestId })
+    const targetDays = Math.ceil((Date.now() - at) / 86400000) + 1
+    setTo(now())
+    setDays([1, 7, 30, 90, s?.maxLogDays || 365].find((d) => d >= targetDays) ?? targetDays)
+  }
+  const exportRows = async () => {
+    if (!log || !s || running.current) return
+    const controller = (running.current = new AbortController())
+    report('')
+    progress(0)
+    try {
+      const rows = all ? await engine.station.exportUsage(query, controller.signal, progress) : log.rows
+      controller.signal.throwIfAborted()
+      await saveRows(usageRows(s, rows), '灵元使用明细', format)
+      open(false)
+      toast('已保存 ' + rows.length + ' 条记录')
+    } catch (e) {
+      if (!controller.signal.aborted) report(safeError(e))
+    } finally {
+      progress(undefined)
+      running.current = undefined
+    }
+  }
+  const amount = (n: number) => (s ? formatQuota(s, n) : '—')
   return (
     <Page
       title="使用记录"
-      caption="灵元账号的站点用量。直连的第三方模型由对应服务商结算。"
+      caption="核对站点账单、模型消耗和本机请求回执。"
       action={
-        <>
-          <IconButton
-            icon={RefreshCw}
-            label="刷新记录"
-            disabled={busy}
-            onClick={() => {
-              setRefresh((v) => v + 1)
-              void refreshAccount(true)
-            }}
-          />
-          <button
-            className="btn"
-            disabled={busy || !log?.rows.length}
-            onClick={() => void exportRows().catch(warn)}
-          >
-            <Download size={16} />
-            导出本页
+        <div className="switch-tabs">
+          <button data-active={tab === 'site'} onClick={() => pick('site')}>
+            站点账单
           </button>
-        </>
+          <button data-active={tab === 'local'} onClick={() => pick('local')}>
+            本机回执
+          </button>
+        </div>
       }
     >
-      <div className="metrics">
-        {[
-          ['可用额度', amount(s.profile.quota)],
-          ['期间用量', log?.stats ? amount(log.stats.quota) : '—'],
-          ['符合条件的记录', log?.total?.toLocaleString() || '—'],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            <strong>{v}</strong>
-          </div>
-        ))}
-      </div>
-      <form
-        className="usage-filter"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setPage(1)
-          apply(q.trim())
-        }}
-      >
-        <select
-          className="input"
-          value={days}
-          onChange={(e) => {
-            setPage(1)
-            setDays(+e.target.value)
-          }}
-        >
-          {[1, 7, 30, 90].map((n) => (
-            <option key={n} value={n}>
-              最近 {n} 天
-            </option>
-          ))}
-        </select>
-        <select
-          className="input"
-          value={key}
-          onChange={(e) => {
-            setKey(e.target.value as typeof key)
-            setPage(1)
-            setQ('')
-            apply('')
-          }}
-        >
-          <option value="model">模型</option>
-          <option value="group">分组</option>
-          <option value="token">令牌</option>
-          <option value="requestId">请求 ID</option>
-        </select>
-        <input
-          className="input"
-          type="search"
-          placeholder="输入筛选条件"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+      {tab === 'local' ? (
+        <>
+          {!s?.profile && (
+            <div className="group-list">
+              <Row
+                icon={WalletCards}
+                title="登录查看站点账单"
+                note="查看余额、用量和按模型分类的消费趋势"
+                onClick={() => show({ activeDialog: 'login' })}
+              />
+            </div>
+          )}
+          <LocalLedger s={s} lookup={lookup} />
+        </>
+      ) : !s?.profile ? (
+        <Empty
+          icon={WalletCards}
+          title="登录后查看灵元站点账单"
+          hint="直连模型由对应服务商结算。未登录时也可以查看本机回执。"
+          action={
+            <button className="btn primary" onClick={() => show({ activeDialog: 'login' })}>
+              登录灵元
+            </button>
+          }
         />
-        <button className="btn primary">
-          <Search size={16} />
-          查询
-        </button>
-      </form>
-      {errorCaption(error)}
-      {busy ? (
-        <div className="loading">
-          <Spinner />
-        </div>
-      ) : log?.rows.length ? (
-        <div className="group-list">
-          {log.rows.map((r) => (
-            <Row
-              key={r.id}
-              title={r.model || r.token || '站点记录'}
-              note={new Date(r.at * 1000).toLocaleString() + ' · ' + (r.group || r.token)}
-              onClick={() => setDetail(r)}
-            >
-              <strong>{amount(r.quota)}</strong>
-            </Row>
-          ))}
-        </div>
       ) : (
-        <Empty icon={Search} title="这段时间暂无记录" />
-      )}
-      <div className="row spread">
-        <button className="btn" disabled={page <= 1 || busy} onClick={() => setPage((v) => v - 1)}>
-          上一页
-        </button>
-        <span>第 {page} 页</span>
-        <button
-          className="btn"
-          disabled={page * 20 >= (log?.total || 0) || busy}
-          onClick={() => setPage((v) => v + 1)}
-        >
-          下一页
-        </button>
-      </div>
-      {detail && (
-        <Modal title={detail.model || '使用明细'} close={() => setDetail(undefined)}>
-          <div className="group-list">
+        <>
+          <div className="metrics">
             {[
-              ['扣费', amount(detail.quota)],
-              ['令牌', detail.token],
-              ['分组', detail.group],
-              ['输入', detail.input],
-              ['输出', detail.output],
-              ['缓存', detail.cached],
-              ['耗时', detail.seconds + ' 秒'],
+              ['可用额度', amount(s.profile.quota)],
+              ['期间用量', log?.stats ? amount(log.stats.quota) : '—'],
+              ['符合条件的记录', log?.total?.toLocaleString() || '—'],
             ].map(([k, v]) => (
-              <Row key={k} title={k}>
-                {v}
-              </Row>
+              <div key={k}>
+                <small>{k}</small>
+                <strong>{v}</strong>
+              </div>
             ))}
           </div>
-          {detail.requestId && (
+          <BudgetBox s={s} />
+          <div className="row spread wrap usage-range">
+            <div className="switch-tabs">
+              {Array.from(new Set([1, 7, 30, 90, span]))
+                .sort((a, b) => a - b)
+                .filter((n) => n <= s.maxLogDays)
+                .map((n) => (
+                  <button
+                    data-active={n === span}
+                    key={n}
+                    onClick={() => {
+                      setDays(n)
+                      setTo(now())
+                      setPage(1)
+                    }}
+                  >
+                    {n === 1 ? '今天' : n + ' 天'}
+                  </button>
+                ))}
+            </div>
+            <div className="row">
+              <IconButton icon={RefreshCw} label="刷新记录" disabled={busy} onClick={refresh} />
+              <button
+                className="btn"
+                disabled={busy || !log?.rows.length}
+                onClick={() => {
+                  open(true)
+                  report('')
+                }}
+              >
+                <Download size={16} />
+                导出明细
+              </button>
+            </div>
+          </div>
+          <UsageTrend s={s} days={span} to={to} take={(model) => take({ model })} />
+          <h2 className="section-title">使用明细</h2>
+          <form
+            className="log-filter"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setPage(1)
+              apply(draft)
+            }}
+          >
+            <select className="input" value={key} onChange={(e) => setKey(e.target.value as keyof Filter)}>
+              {tabKeys.map(([k, label]) => (
+                <option value={k} key={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <input
+              className="input"
+              type="search"
+              placeholder="输入筛选条件"
+              value={draft[key]}
+              onChange={(e) => edit({ ...draft, [key]: e.target.value })}
+            />
+            <button className="btn primary">
+              <Search size={16} />
+              查询
+            </button>
+          </form>
+          <div className="row wrap log-tags">
+            {tabKeys
+              .filter(([k]) => selected[k])
+              .map(([k, title]) => (
+                <button className="chip" key={k} onClick={() => take({ ...selected, [k]: '' })}>
+                  <span>
+                    {title} · {selected[k]}
+                  </span>{' '}
+                  ×
+                </button>
+              ))}
+          </div>
+          {errorCaption(error)}
+          {busy ? (
+            <div className="log-pending">
+              <Spinner />
+              正在读取站点记录
+            </div>
+          ) : log?.rows.length ? (
+            <div className="group-list">
+              {log.rows.map((r) => (
+                <Row
+                  key={r.id}
+                  title={r.model || r.token || typeNames[r.type] || '站点记录'}
+                  note={dateText(r.at) + ' · ' + (r.group || r.token || '—')}
+                  onClick={() => setDetail(r)}
+                >
+                  <div className="log-amount">
+                    <strong>{amount(r.quota)}</strong>
+                    <small>
+                      {typeNames[r.type] || '其他'} · {(r.input + r.output).toLocaleString()} tokens
+                    </small>
+                  </div>
+                </Row>
+              ))}
+            </div>
+          ) : (
+            <Empty icon={Search} title="这段时间暂无记录" />
+          )}
+          <div className="row spread">
+            <button className="btn" disabled={page <= 1 || busy} onClick={() => setPage((v) => v - 1)}>
+              上一页
+            </button>
+            <span>第 {page} 页</span>
             <button
-              className="text-btn"
-              onClick={() =>
-                void copyText(detail.requestId)
-                  .then(() => toast('已复制请求 ID'))
-                  .catch(warn)
+              className="btn"
+              disabled={page * 20 >= (log?.total || 0) || busy}
+              onClick={() => setPage((v) => v + 1)}
+            >
+              下一页
+            </button>
+          </div>
+          {exporting && (
+            <Modal
+              title="导出使用明细"
+              small
+              close={() => {
+                running.current?.abort()
+                open(false)
+              }}
+              foot={
+                <button
+                  className="btn primary"
+                  disabled={count !== undefined}
+                  onClick={() => void exportRows()}
+                >
+                  {count !== undefined ? (
+                    <>
+                      <Spinner />
+                      已读取 {count} 条
+                    </>
+                  ) : (
+                    <>保存为 {format.toUpperCase()}</>
+                  )}
+                </button>
               }
             >
-              <Copy size={15} />
-              复制请求 ID
-            </button>
+              <div className="form-stack">
+                <Field label="记录范围">
+                  <select
+                    value={all ? 'all' : 'page'}
+                    onChange={(e) => includeAll(e.target.value === 'all')}
+                  >
+                    <option value="page">仅本页（{log?.rows.length} 条）</option>
+                    <option value="all">按时间和筛选条件（约 {log?.total} 条）</option>
+                  </select>
+                </Field>
+                <Field label="格式">
+                  <select value={format} onChange={(e) => saveAs(e.target.value as 'xlsx' | 'csv')}>
+                    <option value="xlsx">Excel 工作簿</option>
+                    <option value="csv">CSV 明细</option>
+                  </select>
+                </Field>
+                <p className="footnote">
+                  {all ? '完整导出需站点开放权限，单次最多 20,000 条。' : ''}包含令牌名称与请求编号，不包含
+                  API 密钥和对话内容。
+                </p>
+                {errorCaption(issue)}
+              </div>
+            </Modal>
           )}
-          <p className="footnote">{detail.detail}</p>
-        </Modal>
+          {detail && (
+            <Modal
+              title={detail.model || '使用明细'}
+              hint={dateText(detail.at)}
+              close={() => setDetail(undefined)}
+            >
+              <div className="group-list">
+                {(
+                  [
+                    ['用量', amount(detail.quota)],
+                    ['类型', typeNames[detail.type] || detail.type],
+                    ['令牌', detail.token],
+                    ['分组', detail.group],
+                    ['返回模型', detail.actualModel || detail.model],
+                    ['输入', detail.input],
+                    ['输出', detail.output],
+                    ['命中缓存', detail.cached],
+                    ['耗时', detail.seconds + ' 秒'],
+                    ['流式', detail.stream ? '是' : '否'],
+                  ] as const
+                ).map(([k, v]) => (
+                  <Row key={k} title={k}>
+                    <span className="log-value">{v}</span>
+                  </Row>
+                ))}
+              </div>
+              {detail.requestId && (
+                <button
+                  className="text-btn"
+                  onClick={() =>
+                    void copyText(detail.requestId)
+                      .then(() => toast('已复制请求 ID'))
+                      .catch(warn)
+                  }
+                >
+                  <Copy size={15} />
+                  复制请求 ID
+                </button>
+              )}
+              <p className="footnote">{detail.detail}</p>
+            </Modal>
+          )}
+        </>
       )}
     </Page>
   )

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import type { EditorState } from '@codemirror/state'
 import {
   ArrowLeft,
+  ArrowUpRight,
   Braces,
   CheckCheck,
   Download,
@@ -27,6 +28,10 @@ import { NewFile, ReviewChanges, type Review } from './Review'
 import { pagePreview, ProjectPreview, type Preview } from './ProjectPreview'
 import { CommandApproval, RunOutput, type SyntaxResult } from './RunOutput'
 import { languageName, syntaxIssues } from './syntax'
+import type { PythonRequest } from '../python/contracts'
+import { forPython, pythonDraft, scriptKind, scriptNames } from './isolated'
+import { CompilerSession } from './compiler/client'
+import { supported, type Scope } from './compiler/protocol'
 import './code.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
@@ -35,11 +40,12 @@ export interface CodeDeskProps {
   workspace: CodeWorkspace
   ask?: (prompt: string) => void
   openTask?: (runId: string) => void
+  openPython?: (request: PythonRequest) => void
 }
 type Perform = (work: () => unknown | Promise<unknown>) => void
 type PanelProps = CodeDeskProps & { state: CodeState; perform: Perform }
 
-function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
+function ProjectView({ workspace, state, ask, openTask, openPython, perform }: PanelProps) {
   const project = state.project!
   const [rail, toggle] = useState(true)
   const [mobile, drawer] = useState(false)
@@ -47,6 +53,9 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
   const [preview, showPage] = useState<Preview>()
   const [terminal, display] = useState(false)
   const [analysis, inspect] = useState<SyntaxResult>()
+  const [checking, progress] = useState<Scope>()
+  const checker = useRef<CompilerSession | null>(null)
+  const pending = useRef<AbortController | null>(null)
   const [review, examine] = useState<Review>()
   const [creating, create] = useState(false)
   const [closing, discard] = useState('')
@@ -54,18 +63,39 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
   const [command, approve] = useState<LocalCommand>()
   const cache = useRef(new Map<string, EditorState>())
   const main = useRef<HTMLDivElement>(null)
+  const activeTab = useRef<HTMLDivElement>(null)
   const active = workspace.active
   const html =
     active && /\.html?$/i.test(active.path)
       ? active.path
       : state.files.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.path
-  const js = active && /\.[mc]?js$/i.test(active.path)
+  const runnable = active && scriptKind(active.path)
   const busy = state.writing || state.running
   const dirtyCount = state.tabs.filter(dirty).length
   const lastRun = state.runs[0]?.id
 
   useEffect(() => {
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [state.active, state.tabs.length, preview, rail])
+
+  function stopInspection() {
+    pending.current?.abort()
+    pending.current = null
+    progress(undefined)
+  }
+  useEffect(
+    () => () => {
+      pending.current?.abort()
+      pending.current = null
+      checker.current?.dispose()
+      checker.current = null
+    },
+    [],
+  )
+
+  useEffect(() => {
     if (lastRun) {
+      stopInspection()
       inspect(undefined)
       display(true)
     }
@@ -84,8 +114,10 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
         return
       if (mobile) drawer(false)
       else if (preview) showPage(undefined)
-      else if (terminal) display(false)
-      else return
+      else if (terminal) {
+        stopInspection()
+        display(false)
+      } else return
       event.preventDefault()
       event.stopImmediatePropagation()
     }
@@ -135,17 +167,47 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
       ].join('\n'),
     )
   }
-  function check() {
+  function check(scope: Scope = 'file') {
     if (!active) return
+    stopInspection()
+    const controller = new AbortController()
+    pending.current = controller
+    progress(scope)
+    inspect({ path: active.path, scope, issues: [] })
+    display(true)
     perform(async () => {
-      const issues = await syntaxIssues(active)
-      if (workspace.active === active) {
-        inspect({ path: active.path, issues })
-        display(true)
+      try {
+        const typed = scope === 'project' || supported(active.path)
+        let result: SyntaxResult
+        if (typed) {
+          const snapshot = await workspace.inspectionSources(active, controller.signal, scope)
+          const worker = (checker.current ??= new CompilerSession())
+          const reply = await worker.check(snapshot, active.path, scope, controller.signal)
+          if (workspace.getState().tabs !== snapshot.tabs)
+            throw new Error('检查时编辑器已更新，请重新检查。')
+          result = { ...reply, scope, path: active.path }
+        } else {
+          const issues = await syntaxIssues(active)
+          if (workspace.active !== active) throw new Error('检查时当前文件已更新，请重试。')
+          result = { path: active.path, issues }
+        }
+        if (!controller.signal.aborted) inspect(result)
+      } catch (reason) {
+        if (!controller.signal.aborted) {
+          inspect(undefined)
+          throw reason
+        }
+      } finally {
+        if (pending.current === controller) {
+          pending.current = null
+          progress(undefined)
+        }
       }
     })
   }
   function run(action: LocalCommand) {
+    stopInspection()
+    checker.current?.dispose()
     approve(undefined)
     inspect(undefined)
     display(true)
@@ -250,7 +312,12 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
             <section className="lyc-edit">
               <div className="lyc-tabs" role="tablist" aria-label="打开的文件">
                 {state.tabs.map((tab) => (
-                  <div key={tab.path} className="lyc-tab" data-active={state.active === tab.path}>
+                  <div
+                    key={tab.path}
+                    ref={state.active === tab.path ? activeTab : undefined}
+                    className="lyc-tab"
+                    data-active={state.active === tab.path}
+                  >
                     <button
                       role="tab"
                       aria-selected={state.active === tab.path}
@@ -310,7 +377,16 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
               state={state}
               workspace={workspace}
               analysis={analysis}
-              close={() => display(false)}
+              checking={checking}
+              recheck={check}
+              stopInspection={() => {
+                stopInspection()
+                inspect(undefined)
+              }}
+              close={() => {
+                stopInspection()
+                display(false)
+              }}
               openTask={openTask}
               approve={approve}
               locate={open}
@@ -321,6 +397,7 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
               className="lyc-button"
               onClick={() => {
                 if (analysis) {
+                  stopInspection()
                   inspect(undefined)
                   display(true)
                 } else display(!terminal)
@@ -346,7 +423,7 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
               />
             )}
             {active && languageName(active.path) !== '纯文本' && (
-              <button className="lyc-button" onClick={check} disabled={busy}>
+              <button className="lyc-button" onClick={() => check()} disabled={busy || !!checking}>
                 <Braces />
                 检查
               </button>
@@ -361,14 +438,26 @@ function ProjectView({ workspace, state, ask, openTask, perform }: PanelProps) {
                 {preview ? '编辑' : '预览'}
               </button>
             )}
-            {active && js && (
+            {active && openPython && forPython(active.path) && (
+              <button
+                className="lyc-button"
+                title="将当前缓冲区副本交给 Python 工作室，不自动执行"
+                onClick={() => openPython(pythonDraft(active))}
+                disabled={busy}
+              >
+                <ArrowUpRight />
+                {/\.(?:csv|tsv)$/i.test(active.path) ? '数据分析' : '工作室'}
+              </button>
+            )}
+            {active && runnable && (
               <button
                 className="lyc-button lyc-primary"
+                title="在隔离环境中仅运行当前脚本，无项目文件或网络权限"
                 onClick={() => run(workspace.prepareScript(active))}
                 disabled={busy}
               >
                 <Play />
-                运行 JS
+                运行 {scriptNames[runnable]}
               </button>
             )}
           </div>

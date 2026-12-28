@@ -1,3 +1,79 @@
+.file-tally {
+  max-height: 25dvh;
+  overflow: auto;
+  margin-bottom: 16px;
+  padding: 9px;
+  background: var(--panel);
+  border-radius: 12px;
+}
+.file-tally label {
+  display: flex;
+  align-items: center;
+  padding: 8px 6px;
+  gap: 12px;
+  cursor: pointer;
+}
+.file-tally label span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.file-tally label small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.file-tally label input {
+  width: 16px;
+  height: 16px;
+}
+.source-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.source-links a {
+  background: var(--panel);
+  border-radius: 8px;
+  max-width: 190px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.source-links a:hover {
+  color: var(--accent);
+  text-decoration: none;
+}
+.source-preview {
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 15px 0;
+  overflow-wrap: anywhere;
+}
+.source-preview a {
+  font-weight: 600;
+}
+.source-preview p,
+.source-preview small {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.source-preview blockquote {
+  background: var(--panel);
+  border-radius: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+}
 .page-wrap.link-page,
 .page-wrap.settings-page {
   max-width: 850px;

@@ -1,6 +1,8 @@
 import type { Tool, ToolArgs, ToolContext, ToolPreview } from '../engine/contracts'
 import type { ChangePlan, FileChange, FileSnapshot, WorkspaceCommand, WorkspaceProject } from './contracts'
 import { normalized, relativeName } from './files'
+import { scriptKind } from './isolated'
+import { supported } from './compiler/protocol'
 import { reviewText } from './patch'
 import type { CodeWorkspace, LocalCommand } from './workspace'
 
@@ -72,10 +74,11 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
   function clean(path: string) {
     if (workspace.isDirty(path)) throw new Error('编辑器中有未保存的修改，请先保存 ' + path + '。')
   }
+  const isolated = ['javascript', 'typescript', 'python']
   const actions =
     project.kind === 'desktop'
-      ? ['javascript', 'git_status', 'git_diff', 'git_log', 'node_check', 'node_file', 'npm_run']
-      : ['javascript']
+      ? [...isolated, 'git_status', 'git_diff', 'git_log', 'node_check', 'node_file', 'npm_run']
+      : isolated
   return [
     {
       name: 'list_files',
@@ -149,13 +152,29 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'check_syntax',
       risk: 'read',
       description:
-        '用内置解析器检查 JavaScript、TypeScript、Python、CSS、HTML、JSON 或 Markdown，不执行源码。',
+        '检查已保存的文件。JavaScript、TypeScript 同时检查内置类型和本地依赖，其他支持 Python、CSS、HTML、JSON 或 Markdown 语法。不会运行源码。',
       parameters: schema({ path: word }, ['path']),
       async execute(args, ctx) {
         current(ctx)
         const path = relativeName(String(args.path))
         clean(path)
         const file = await workspace.read(path, lease)
+        if (supported(path) && typeof Worker !== 'undefined') {
+          const { CompilerSession } = await import('./compiler/client')
+          current(ctx)
+          const compiler = new CompilerSession()
+          try {
+            const sources = await workspace.inspectionSources(file, ctx.signal, 'file', true)
+            const findings = await compiler.check(sources, path, 'file', ctx.signal)
+            current(ctx)
+            return {
+              ok: !findings.issues.some((issue) => issue.severity === 'error'),
+              text: JSON.stringify({ path, ...findings }),
+            }
+          } finally {
+            compiler.dispose()
+          }
+        }
         const { syntaxIssues } = await import('./syntax')
         current(ctx)
         const issues = await syntaxIssues(file)
@@ -220,16 +239,16 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'run_project',
       risk: 'command',
       description:
-        '用户批准后运行项目命令。javascript 在无网络、无本机文件权限的内置 Worker 中运行单个 JS 文件。桌面可选 Git、Node 或指定 npm 脚本。',
+        '用户批准后运行项目命令。javascript、typescript 和 python 在隔离环境执行单文件，不联网、不读取其他项目文件。Python 已含 NumPy、pandas。桌面可选 Git、Node 或指定 npm 脚本。',
       parameters: schema({ action: { type: 'string', enum: actions }, path: word, script: word }, [
         'action',
       ]),
       async prepare(args, ctx) {
         current(ctx)
         let prepared: LocalCommand
-        if (args.action === 'javascript') {
+        if (isolated.includes(String(args.action))) {
           const path = relativeName(String(args.path ?? ''))
-          if (!/\.(?:[cm]?js)$/i.test(path)) throw new Error('请选择 JavaScript 文件。')
+          if (scriptKind(path) !== args.action) throw new Error('请选择与运行语言一致的独立脚本文件。')
           clean(path)
           const file = await workspace.read(path, lease)
           if (file.text.length > 160000) throw new Error('请先将运行脚本缩小到可完整审阅的范围。')

@@ -26,6 +26,8 @@ export function createEngine(host: EngineOptions): Engine {
     createToken: (draft, signal) => station.createToken(structuredClone(draft), signal),
     setTokenEnabled: (id, enabled, signal) => station.setTokenEnabled(id, enabled, signal),
     usage: (query, signal) => station.usage({ ...query }, signal),
+    exportUsage: (query, signal, progress) => station.exportUsage({ ...query }, signal, progress),
+    spent: (range, signal) => station.spent({ ...range }, signal),
     trend: (range, signal) => station.trend({ ...range }, signal),
   }
   return {

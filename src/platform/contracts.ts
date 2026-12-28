@@ -16,6 +16,8 @@ export type NativeReply = {
   pin?: string
 }
 export type NearbyHost = { name: string; host: string; port: number; id?: string }
+export type SharedFile = { name: string; bytes: Uint8Array; mime?: string }
+export type SharePayload = { text?: string; file?: SharedFile; files?: SharedFile[] }
 export interface PlatformBridge {
   kind: 'android' | 'desktop' | 'browser'
   readSecret(key: string): Promise<string | null>
@@ -29,12 +31,12 @@ export interface PlatformBridge {
   deviceName?(): Promise<string>
   onBack?(callback: () => boolean): () => void
   shareFile?(name: string, mime: string, bytes: Uint8Array): Promise<void>
-  onShared?(
-    callback: (data: { text?: string; file?: { name: string; bytes: Uint8Array } }) => void,
-  ): () => void
+  onShared?(callback: (data: SharePayload) => void): () => void
   notify?(title: string, body: string): Promise<void>
   recognizeText?(bytes: Uint8Array): Promise<string>
   dictate?(): Promise<string>
+  capturePage?(): Promise<{ name: string; bytes: Uint8Array }>
+  onShortcut?(callback: (action: 'compose' | 'scan' | 'link') => void): () => void
   workspace?<A extends WorkspaceAction>(action: A): Promise<WorkspaceReply<A>>
   onWorkspaceOutput?(listener: (event: WorkspaceOutput) => void): () => void
 }

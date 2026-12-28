@@ -638,6 +638,12 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       <h2 className="section-title">帮助与数据</h2>
       <div className="group-list">
         <Row
+          icon={FolderOpen}
+          title="成果打包与恢复"
+          note="交付文件、准备迁移副本或导入已有成果包"
+          onClick={() => go('transfer')}
+        />
+        <Row
           icon={ShieldCheck}
           title="隐私与权限"
           note="了解哪些数据会被发送"
