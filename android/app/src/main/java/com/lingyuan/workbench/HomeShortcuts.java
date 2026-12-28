@@ -13,6 +13,7 @@ final class HomeShortcuts {
     private record Action(String key, int title, int icon) {}
     private static final Action[] ACTIONS = {
         new Action("compose", R.string.shortcut_compose, R.drawable.ly_compose),
+        new Action("tasks", R.string.shortcut_tasks, R.drawable.ly_tasks),
         new Action("scan", R.string.shortcut_scan, R.drawable.ly_scan),
         new Action("link", R.string.shortcut_link, R.drawable.ly_link)
     };
@@ -40,8 +41,9 @@ final class HomeShortcuts {
             for (int i = 0; i < count; i++) {
                 Action action = ACTIONS[i];
                 String label = context.getString(action.title());
+                int rank = i;
                 changed |= existing.stream().noneMatch(item -> item.getId().equals(action.key())
-                    && label.contentEquals(item.getShortLabel()));
+                    && label.contentEquals(item.getShortLabel()) && item.getRank() == rank);
                 Intent launch = new Intent(context, MainActivity.class)
                     .setAction(actionName(context, action.key()))
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);

@@ -49,10 +49,7 @@ const dismiss = (key: string) =>
   useInbox.setState((s) => (s.current?.key === key ? { current: s.queue[0], queue: s.queue.slice(1) } : s))
 window.addEventListener('lingyuan:scope-leave', () => useInbox.setState({ current: undefined, queue: [] }))
 export function intake(files: File[], text = '', shared = false, issue?: string) {
-  if (!files.length && !text.trim()) {
-    if (issue) toast(issue, 'alert')
-    return
-  }
+  if (!files.length && !text.trim() && !issue) return
   const batch = { key: id(), files, text, shared, issue }
   useInbox.setState((s) => (s.current ? { queue: [...s.queue, batch] } : { current: batch }))
 }
@@ -82,6 +79,23 @@ export function IncomingFiles() {
   if (!current) return null
   const { key, ...payload } = current
   const props = { ...payload, after: queue.length, close: () => dismiss(key) }
+  if (!payload.files.length && !payload.text.trim() && payload.issue)
+    return (
+      <Modal
+        key={key}
+        title="无法打开分享内容"
+        small
+        close={props.close}
+        hint={'请回到来源应用重新选择文件。' + queueHint(queue.length)}
+        foot={
+          <button className="btn primary" onClick={props.close}>
+            {queue.length ? '查看下一批' : '知道了'}
+          </button>
+        }
+      >
+        {errorCaption(payload.issue)}
+      </Modal>
+    )
   return current.files.length ? <Intake key={key} {...props} /> : <SharedText key={key} {...props} />
 }
 type IntakeProps = Omit<Payload, 'key'> & { after: number; close: () => void }

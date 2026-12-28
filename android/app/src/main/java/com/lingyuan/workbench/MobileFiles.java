@@ -1,15 +1,12 @@
 package com.lingyuan.workbench;
 
 import android.content.ClipData;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
+import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import android.provider.MediaStore;
-import android.provider.OpenableColumns;
 import android.util.Base64;
-import android.webkit.MimeTypeMap;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -22,9 +19,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -34,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class MobileFiles {
     private static final int CHUNK = 96 * 1024;
     private static final int INCOMING_LIMIT = 64 * 1024 * 1024;
-    private static final String DEFAULT_TYPE = "application/octet-stream";
+    private static final int FILE_LIMIT = 48;
     private final Context context;
     private final File outgoing;
     private final File incoming;
@@ -104,8 +102,13 @@ final class MobileFiles {
         File folder = new File(root, UUID.randomUUID().toString());
         if (!folder.mkdirs()) throw new IOException("Temporary folder unavailable");
         File file = new File(folder, safeName(name));
-        if (!file.createNewFile()) throw new IOException("Temporary file unavailable");
-        return file;
+        try {
+            if (!file.createNewFile()) throw new IOException("Temporary file unavailable");
+            return file;
+        } catch (IOException | RuntimeException error) {
+            folder.delete();
+            throw error;
+        }
     }
 
     private static void remove(File file) {
@@ -115,19 +118,12 @@ final class MobileFiles {
         if (dir != null) dir.delete();
     }
 
-    private static String concreteType(String raw) {
-        if (raw == null) return null;
-        String value = raw.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
-        if ("image/jpg".equals(value)) return "image/jpeg";
-        return value.matches("[a-z0-9.+-]+/[a-z0-9.+-]+") ? value : null;
-    }
-
     void begin(PluginCall call) throws IOException {
         String id = call.getString("id", "");
         int size = call.getInt("size", -1);
         if (id.isEmpty() || size < 0 || writes.containsKey(id)) throw new IOException("Invalid transfer");
-        String mime = concreteType(call.getString("mime", DEFAULT_TYPE));
-        if (mime == null) mime = DEFAULT_TYPE;
+        String mime = DocumentInfo.concreteType(call.getString("mime"));
+        if (mime == null) mime = DocumentInfo.BINARY;
         String mode = call.getString("mode", "");
         if (!mode.matches("save|share|recognize")) throw new IOException("Unsupported transfer");
         File file = temporary("share".equals(mode) ? outgoing : incoming, call.getString("name", ""));
@@ -196,33 +192,47 @@ final class MobileFiles {
         }
     }
 
+    private static final class TooLarge extends IOException {
+        final boolean started;
+        TooLarge(boolean started) { this.started = started; }
+    }
+
     private static void copy(InputStream source, OutputStream destination, int limit) throws IOException {
         byte[] buffer = new byte[64 * 1024];
         int count;
         while ((count = source.read(buffer)) != -1) {
             limit -= count;
-            if (limit < 0) throw new IOException("File too large");
+            if (limit < 0) throw new TooLarge(true);
             destination.write(buffer, 0, count);
         }
     }
 
     private record Imported(File file, String mime) {}
 
+    private static Iterable<?> values(Object extra) {
+        if (extra instanceof List<?> list) return list;
+        if (extra instanceof Object[] array) return Arrays.asList(array);
+        return Collections.singletonList(extra);
+    }
+
+    private static String title(Intent intent) {
+        try {
+            CharSequence title = intent.getCharSequenceExtra(Intent.EXTRA_TITLE);
+            return title == null ? "" : title.toString();
+        } catch (RuntimeException invalid) {
+            return "";
+        }
+    }
+
     @SuppressWarnings("deprecation")
-    JSObject receive(Intent intent) throws IOException {
-        Set<Uri> sources = new LinkedHashSet<>();
-        Set<String> lines = new LinkedHashSet<>();
+    private static void collectShare(Intent intent, Set<Uri> sources, Set<String> lines) {
         var extras = intent.getExtras();
         if (extras != null) {
-            Object text = extras.get(Intent.EXTRA_TEXT);
-            if (text instanceof CharSequence value) lines.add(value.toString());
-            if (text instanceof List<?> values) {
-                for (Object value : values) if (value instanceof CharSequence item) lines.add(item.toString());
+            for (Object value : values(extras.get(Intent.EXTRA_TEXT))) {
+                if (value instanceof CharSequence item) lines.add(item.toString());
             }
-            Object stream = extras.get(Intent.EXTRA_STREAM);
-            if (stream instanceof Uri uri) sources.add(uri);
-            if (stream instanceof List<?> streams) {
-                for (Object item : streams) if (item instanceof Uri uri) sources.add(uri);
+            for (Object item : values(extras.get(Intent.EXTRA_STREAM))) {
+                if (item instanceof Uri uri) sources.add(uri);
             }
         }
         ClipData clip = intent.getClipData();
@@ -233,23 +243,47 @@ final class MobileFiles {
                 if (item.getText() != null) lines.add(item.getText().toString());
             }
         }
+    }
+
+    JSObject receive(Intent intent) {
+        Set<Uri> sources = new LinkedHashSet<>();
+        Set<String> lines = new LinkedHashSet<>();
+        // Opening one document never imports unrelated streams, text or ClipData from its sender.
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())) collectShare(intent, sources, lines);
         if (sources.isEmpty() && intent.getData() != null &&
                 "content".equals(intent.getData().getScheme())) sources.add(intent.getData());
         JSObject event = new JSObject();
-        if (!lines.isEmpty()) event.put("text", String.join("\n", lines));
-        if (sources.isEmpty()) return event;
-        if (sources.size() > 48) throw new IOException("Too many files");
+        String text = String.join("\n", lines);
+        if (!text.trim().isEmpty()) event.put("text", text);
+        if (sources.isEmpty()) {
+            if (event.length() == 0) event.put("issue", "没有收到可打开的文件或文字，请从原应用重新分享。");
+            return event;
+        }
+
+        String title = sources.size() == 1 ? title(intent) : "";
         List<Imported> imported = new ArrayList<>();
-        int remaining = INCOMING_LIMIT;
-        try {
-            for (Uri uri : sources) {
-                Imported next = importFile(uri, intent.getType(), remaining);
+        int remaining = INCOMING_LIMIT, index = 0;
+        boolean tooLarge = false, unreadable = false;
+        for (Uri uri : sources) {
+            if (index >= FILE_LIMIT) break;
+            index++;
+            try {
+                Imported next = importFile(uri, title, intent.getType(), sources.size() == 1 ? 0 : index, remaining);
                 imported.add(next);
                 remaining -= (int) next.file().length();
+            } catch (TooLarge e) {
+                tooLarge = true;
+                // A pipe without a declared length has already consumed our remaining read budget.
+                if (e.started) break;
+            } catch (IOException | RuntimeException problem) {
+                unreadable = true;
             }
-        } catch (IOException | RuntimeException failure) {
-            for (Imported item : imported) remove(item.file());
-            throw failure;
+        }
+        if (imported.size() != sources.size()) {
+            String issue = "有 " + (sources.size() - imported.size()) + " 份文件未读入。";
+            if (tooLarge || sources.size() > FILE_LIMIT) issue += "请分批分享，每批最多 48 份、共 64 MB。";
+            if (unreadable) issue += "请确认文件可访问，或下载到本机后重试。";
+            event.put("issue", issue);
         }
         JSArray items = new JSArray();
         for (Imported item : imported) {
@@ -261,37 +295,28 @@ final class MobileFiles {
         return event;
     }
 
-    private Imported importFile(Uri uri, String declaredType, int limit) throws IOException {
-        if (!"content".equals(uri.getScheme()) ||
-            (context.getPackageName() + ".fileprovider").equals(uri.getAuthority())) {
+    private Imported importFile(Uri uri, String title, String declaredType, int sequence, int limit) throws IOException {
+        if (!"content".equals(uri.getScheme()) || uri.getHost() == null ||
+            (context.getPackageName() + ".fileprovider").equalsIgnoreCase(uri.getHost())) {
             throw new IOException("Invalid content provider");
         }
-        ContentResolver resolver = context.getContentResolver();
-        String name = "";
-        try (Cursor cursor = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME},
-                null, null, null)) {
-            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) name = cursor.getString(0);
-        }
-        String mime = concreteType(resolver.getType(uri));
-        MimeTypeMap types = MimeTypeMap.getSingleton();
-        int dot = name.lastIndexOf('.');
-        if ((mime == null || DEFAULT_TYPE.equals(mime)) && dot >= 0) {
-            mime = types.getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase(Locale.ROOT));
-        }
-        if (mime == null || DEFAULT_TYPE.equals(mime)) mime = concreteType(declaredType);
-        if (mime == null) mime = DEFAULT_TYPE;
-        if (name.isEmpty()) name = "灵元文件";
-        String extension = types.getExtensionFromMimeType(mime);
-        if (dot < 0 && extension != null) name += "." + extension;
-        File file = temporary(incoming, name);
-        try (InputStream input = resolver.openInputStream(uri); OutputStream output = new FileOutputStream(file)) {
-            if (input == null) throw new IOException("No document stream");
-            copy(input, output, limit);
+        var resolver = context.getContentResolver();
+        DocumentInfo info = DocumentInfo.read(resolver, uri, title, declaredType, sequence);
+        File file = null;
+        try (AssetFileDescriptor descriptor = resolver.openAssetFileDescriptor(uri, "r")) {
+            if (descriptor == null) throw new IOException("No document stream");
+            long expected = descriptor.getLength();
+            if (expected > limit) throw new TooLarge(false);
+            file = temporary(incoming, info.name());
+            try (InputStream input = descriptor.createInputStream(); OutputStream output = new FileOutputStream(file)) {
+                copy(input, output, limit);
+            }
+            if (expected >= 0 && file.length() != expected) throw new IOException("Incomplete document");
         } catch (IOException | RuntimeException error) {
             remove(file);
             throw error;
         }
-        return new Imported(file, mime);
+        return new Imported(file, info.mime());
     }
 
     private JSObject expose(File file) {
@@ -345,5 +370,9 @@ final class MobileFiles {
 
     void release(String id) {
         remove(reads.remove(id));
+    }
+
+    void releaseIncoming() {
+        for (String id : reads.keySet()) release(id);
     }
 }

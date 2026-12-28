@@ -8,7 +8,6 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
-import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
@@ -35,6 +34,7 @@ public final class LingyuanPlugin extends Plugin {
     private NoticeCenter noticeCenter;
     private final List<PluginCall> noticeRequests = new ArrayList<>();
     private boolean paused;
+    private volatile boolean closed;
     private Boolean keyboardVisible;
     private boolean splitWindow;
     // Save a rotated account token without waiting for a large document provider to finish.
@@ -387,8 +387,17 @@ public final class LingyuanPlugin extends Plugin {
         call.resolve();
     }
 
+    private void deliver(String event, JSObject payload) {
+        // Capacitor registers listeners on its plugin thread. Queue cold-start events on that same
+        // thread so they cannot race the transition from retained events to live listeners.
+        if (closed) return;
+        getBridge().execute(() -> {
+            if (!closed) notifyListeners(event, payload, true);
+        });
+    }
+
     @Override protected void handleOnNewIntent(Intent intent) {
-        if (intent == null) return;
+        if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         String ticket = noticeCenter.ticket(intent);
         if (ticket != null) {
             followNotification(ticket);
@@ -396,18 +405,21 @@ public final class LingyuanPlugin extends Plugin {
         }
         String shortcut = HomeShortcuts.destination(getContext(), intent);
         if (shortcut != null) {
-            notifyListeners("shortcut", new JSObject().put("action", shortcut), true);
+            deliver("shortcut", new JSObject().put("action", shortcut));
             return;
         }
-        if (!Intent.ACTION_SEND.equals(intent.getAction()) &&
+        boolean viewing = Intent.ACTION_VIEW.equals(intent.getAction()) &&
+                intent.getData() != null && "content".equals(intent.getData().getScheme());
+        if (!viewing && !Intent.ACTION_SEND.equals(intent.getAction()) &&
             !Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) return;
+        // A single FIFO handles both file batches and plain text, even when the next share arrives
+        // before the current provider has finished. Never replace an earlier intent with the latest.
         disk.execute(() -> {
+            if (closed) return;
             try {
-                JSObject event = files.receive(intent);
-                if (event.length() > 0) getActivity().runOnUiThread(() -> notifyListeners("shared", event, true));
-            } catch (Exception error) {
-                getActivity().runOnUiThread(() -> Toast.makeText(getContext(),
-                    "无法读取全部分享内容，请选择可访问的文件，每批最多 48 个、共 64 MB。", Toast.LENGTH_LONG).show());
+                deliver("shared", files.receive(intent));
+            } catch (RuntimeException malformed) {
+                deliver("shared", new JSObject().put("issue", "无法读取分享内容，请从原应用重新分享。"));
             }
         });
     }
@@ -417,8 +429,6 @@ public final class LingyuanPlugin extends Plugin {
             try {
                 call.resolve(files.read(call.getString("id", ""), call.getInt("offset", 0)));
             } catch (Exception error) {
-                getActivity().runOnUiThread(() -> Toast.makeText(getContext(),
-                    "未能读完分享内容，请从原应用重新分享。", Toast.LENGTH_LONG).show());
                 call.reject("无法读取分享文件。", "FILE");
             }
         });
@@ -487,7 +497,7 @@ public final class LingyuanPlugin extends Plugin {
                 call.resolve();
             } catch (SecurityException denied) {
                 // A runtime grant can be revoked between checking and posting.
-                call.resolve();
+                call.reject("通知权限已关闭。", "NOTICE_PERMISSION");
             } catch (Exception error) {
                 call.reject("无法显示本机提醒，可在任务中心查看。", "NOTICE");
             }
@@ -498,10 +508,7 @@ public final class LingyuanPlugin extends Plugin {
         credentials.execute(() -> {
             try {
                 JSObject target = noticeCenter.consume(ticket);
-                if (target == null) return;
-                getActivity().runOnUiThread(() -> {
-                    if (!getActivity().isDestroyed()) notifyListeners("notice", target, true);
-                });
+                if (target != null) deliver("notice", target);
             } catch (Exception expired) {
                 // A key invalidated by an OS reset cannot authorize navigation.
             }
@@ -516,7 +523,7 @@ public final class LingyuanPlugin extends Plugin {
         if (keyboardVisible != null && keyboardVisible == keyboard && splitWindow == split) return;
         keyboardVisible = keyboard;
         splitWindow = split;
-        notifyListeners("windowState", new JSObject().put("keyboard", keyboard).put("split", split), true);
+        deliver("windowState", new JSObject().put("keyboard", keyboard).put("split", split));
     }
 
     @Override protected void handleOnResume() {
@@ -538,12 +545,14 @@ public final class LingyuanPlugin extends Plugin {
     }
 
     @Override protected void handleOnDestroy() {
+        closed = true;
         if (discovery != null) discovery.finish(true);
         waiting.clear();
         noticeRequests.clear();
         network.close();
         credentials.shutdown();
         recognition.shutdown();
+        disk.execute(files::releaseIncoming);
         disk.shutdown();
     }
 }

@@ -1,9 +1,10 @@
 package com.lingyuan.workbench;
 
+import android.content.ComponentCallbacks2;
+import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
-import android.content.ComponentCallbacks2;
-import android.content.res.Configuration;
 import android.webkit.WebSettings;
 import androidx.activity.EdgeToEdge;
 import androidx.core.splashscreen.SplashScreen;
@@ -27,6 +28,10 @@ public final class MainActivity extends BridgeActivity {
 
     @Override protected void onCreate(Bundle state) {
         SplashScreen.installSplashScreen(this);
+        // BridgeActivity dispatches getIntent() during onCreate. When restoring a killed singleTask,
+        // this is the original launch, even if a notification or a later share woke the task.
+        // Android delivers the new action separately through onNewIntent, including repeat opens.
+        if (state != null) setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
         registerPlugin(LingyuanPlugin.class);
         super.onCreate(state);
         // Keep task-switcher thumbnails private without disabling user-initiated screenshots.
