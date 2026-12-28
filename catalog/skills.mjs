@@ -1,3 +1,4 @@
+import { fieldGuides } from './field-guides.mjs'
 const lessons = [
   [
     'idea-sieve',
@@ -273,14 +274,16 @@ const palette = {
   创意: 'rose',
   生活: 'amber',
 }
-export const catalog = lessons.map(([id, name, group, icon, description, system, ...examples]) => ({
-  id,
-  name,
-  group,
-  icon,
-  description,
-  system,
-  examples,
-  version: 1,
-  accent: palette[group],
-}))
+export const catalog = [...lessons, ...fieldGuides].map(
+  ([id, name, group, icon, description, system, ...examples]) => ({
+    id,
+    name,
+    group,
+    icon,
+    description,
+    system,
+    examples,
+    version: 1,
+    accent: palette[group],
+  }),
+)
