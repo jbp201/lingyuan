@@ -7,6 +7,7 @@ import type { BoardRequest } from '../board/contracts'
 import type { ScanRequest } from '../scan/contract'
 import type { TeamRequest } from '../team/contracts'
 import type { PlannerRequest } from '../planner/contracts'
+import type { OrganizeRequest } from '../organize/contracts'
 export type PageId =
   | 'home'
   | 'thread'
@@ -31,6 +32,7 @@ export type PageId =
   | 'team'
   | 'transfer'
   | 'vault'
+  | 'organize'
 export type Theme = 'system' | 'dark' | 'light'
 export type Project = {
   id: string
@@ -187,6 +189,7 @@ export type UiState = {
   scanRequest?: ScanRequest
   teamRequest?: TeamRequest
   plannerRequest?: PlannerRequest
+  organizeRequest?: OrganizeRequest
   archive?: File
   vaultFile?: File
   noteId?: string

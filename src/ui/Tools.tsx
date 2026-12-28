@@ -22,6 +22,7 @@ export default function Tools() {
     'planner',
     'team',
     'transfer',
+    'organize',
     'library',
     'knowledge',
     'code',

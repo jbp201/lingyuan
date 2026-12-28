@@ -33,6 +33,7 @@ import {
 import { platform, isDesktop } from '../platform'
 import { saveNewDesktopFile } from '../platform/desktop'
 import { builtin } from '../core/skills'
+import { localStamp } from '../core/filename'
 import { Confirm, Field, Page, Row, Spinner, Toggle, errorCaption } from '../ui/primitives'
 import { formatBytes } from '../shared/lan'
 import {
@@ -135,7 +136,7 @@ function Backup() {
       if (empty(bundle)) throw new Error('请至少选择一项有内容的资料。')
       const bytes = await sealVault(makeContents(value, choose), password)
       if (owner !== scope()) return
-      const name = '灵元资料-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '.lyvault'
+      const name = '灵元资料-' + localStamp() + '.lyvault'
       const saveAs =
         share && platform.shareFile
           ? platform.shareFile

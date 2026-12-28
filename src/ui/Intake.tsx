@@ -7,6 +7,7 @@ import {
   ChartScatter,
   FileBox,
   FileStack,
+  FolderTree,
   LockKeyhole,
   MessageCircle,
   Network,
@@ -22,21 +23,21 @@ import type { Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { Modal, Row, Spinner, errorCaption, type Glyph } from './primitives'
 
-type Payload = { key: string; files: File[]; text: string }
+type Payload = { key: string; files: File[]; text: string; shared?: boolean }
 const useInbox = create<{ current?: Payload }>(() => ({}))
 const close = () => useInbox.setState({ current: undefined })
 window.addEventListener('lingyuan:scope-leave', close)
-export function intake(files: File[], text = '') {
+export function intake(files: File[], text = '', shared = false) {
   if (!files.length) {
     if (text) newChat(text)
     return
   }
-  useInbox.setState({ current: { key: id(), files, text } })
+  useInbox.setState({ current: { key: id(), files, text, shared } })
 }
 export function receiveShared(payload: SharePayload) {
   const items = payload.files?.length ? payload.files : payload.file ? [payload.file] : []
   const files = items.map((f) => new File([Uint8Array.from(f.bytes)], f.name, { type: f.mime || '' }))
-  intake(files, payload.text)
+  intake(files, payload.text, true)
 }
 async function source(files: File[]) {
   return Promise.all(
@@ -45,9 +46,11 @@ async function source(files: File[]) {
 }
 export function IncomingFiles() {
   const current = useInbox((s) => s.current)
-  return current ? <Intake key={current.key} text={current.text} files={current.files} /> : null
+  return current ? (
+    <Intake key={current.key} text={current.text} files={current.files} shared={current.shared} />
+  ) : null
 }
-function Intake({ files, text }: Omit<Payload, 'key'>) {
+function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
   const [indices, toggle] = useState(() => new Set(files.map((_, i) => i)))
   const [problem, error] = useState('')
   const [busy, wait] = useState(false)
@@ -181,6 +184,11 @@ function Intake({ files, text }: Omit<Payload, 'key'>) {
               checkScope()
               openPlan({ file })
             })}
+          {entry(FolderTree, '文件整理', '分类、重命名、去重与导出清单，原文件不变', () =>
+            go('organize', {
+              organizeRequest: { id: id(), files: active, source: shared ? 'shared' : 'picked' },
+            }),
+          )}
           {media &&
             entry(ScanLine, '随手扫描', '校正图片、选取 PDF 页面或提取文字', () =>
               go('scan', { scanRequest: { id: id(), files: active } }),

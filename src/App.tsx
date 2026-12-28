@@ -15,7 +15,7 @@ import {
   SquarePen,
 } from 'lucide-react'
 import { platform, isAndroid, isDesktop, readPublic } from './platform'
-import { call } from './platform/desktop'
+import { call, saveNewDesktopFile } from './platform/desktop'
 import {
   back,
   data,
@@ -80,6 +80,7 @@ const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
 const Vault = lazy(() => import('./vault'))
+const Organize = lazy(() => import('./organize'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   state = { problem: '' }
@@ -405,6 +406,7 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
   const scan = useUI((s) => s.scanRequest)
   const teamRequest = useUI((s) => s.teamRequest)
   const plannerRequest = useUI((s) => s.plannerRequest)
+  const organizeRequest = useUI((s) => s.organizeRequest)
   switch (page) {
     case 'home':
       return <Home />
@@ -441,6 +443,17 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       return <DeliveryView />
     case 'vault':
       return <Vault key={scope()} />
+    case 'organize':
+      return (
+        <Organize
+          scope={scope()}
+          saveFile={isDesktop ? saveNewDesktopFile : platform.saveFile}
+          shareFile={platform.shareFile}
+          request={organizeRequest}
+          onConsumed={() => show({ organizeRequest: undefined })}
+          ask={(prompt) => newChat(prompt, { mode: 'chat' })}
+        />
+      )
     case 'thread':
       return <Thread />
     case 'spaces':

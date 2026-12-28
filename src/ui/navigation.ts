@@ -8,6 +8,7 @@ import {
   CircleUserRound,
   FileText,
   FolderKanban,
+  FolderTree,
   Grid2x2,
   House,
   LibraryBig,
@@ -71,6 +72,7 @@ export const pages: Record<PageId, [string, Glyph]> = {
   scan: ['随手扫描', ScanLine],
   team: ['协作团队', UsersRound],
   transfer: ['成果打包', PackageOpen],
+  organize: ['文件整理', FolderTree],
   vault: ['资料加密备份', LockKeyhole],
   usage: ['使用记录', ChartNoAxesCombined],
   link: ['设备接力', MonitorSmartphone],
@@ -98,6 +100,7 @@ export const extras: PageId[] = [
   'python',
   'scan',
   'transfer',
+  'organize',
   'models',
   'usage',
 ]
