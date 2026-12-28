@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
   ChartScatter,
@@ -8,6 +8,7 @@ import {
   Folder,
   FolderOpen,
   LayoutPanelTop,
+  LibraryBig,
   LockKeyhole,
   MonitorSmartphone,
   Mic,
@@ -33,6 +34,7 @@ import {
   go,
   id,
   newChat,
+  patchThread,
   safeError,
   scope,
   short,
@@ -60,6 +62,8 @@ import type { StudioSummary } from '../studio/contract'
 import { isAndroid, platform } from '../platform'
 import { icons } from './navigation'
 import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitives'
+
+const ChatSearch = lazy(() => import('../knowledge/ChatSearch'))
 
 export function SkillIcon({ skill, size = 20 }: { skill: Skill; size?: number }) {
   const Icon = icons[skill.icon] ?? Sparkles
@@ -179,7 +183,7 @@ function AttachPicker({ close }: { close: () => void }) {
   )
 }
 export function Composer({ thread }: { thread?: Thread }) {
-  const { draft, mode, attachments, skillId, project, web, localOnly } = useUI()
+  const { draft, mode, attachments, skillId, project, web, localOnly, knowledgeIds } = useUI()
   const localChat = thread ? !!thread.private : !!localOnly
   const flipPrivacy = () => {
     if (thread) {
@@ -195,7 +199,9 @@ export function Composer({ thread }: { thread?: Thread }) {
     thinking = useData((s) => s.thinking)
   const binding = useBinding()
   const kind = webCapability(binding?.route)
-  const [menu, setMenu] = useState<'add' | 'mode' | 'skills' | 'files' | 'options' | 'projects' | 'web'>()
+  const [menu, setMenu] = useState<
+    'add' | 'mode' | 'skills' | 'files' | 'options' | 'projects' | 'web' | 'evidence' | 'reviewEvidence'
+  >()
   useEffect(() => {
     if (web && web !== 'off' && (mode !== 'chat' || !kind || (web === 'links' && kind !== 'deepseek')))
       show({ web: 'off' })
@@ -211,6 +217,11 @@ export function Composer({ thread }: { thread?: Thread }) {
   const space = projects.find((p) => p.id === project)
   const analysis = attachments.some((a) => !!a.analysis)
   const earlier = thread && !isRemote && !analysis ? earlierMaterials(thread.entries, attachments) : []
+  const linked = !!knowledgeIds?.length && !isRemote && !analysis
+  const rememberSources = (sources: string[] | undefined) => {
+    if (thread && !isRemote) patchThread(thread.id, () => ({ knowledgeIds: sources }))
+    show({ knowledgeIds: sources })
+  }
   const query = isRemote ? undefined : draft.match(/^\/([^\s]*)$/)?.[1]
   const pendingStop = useHub(
     (s) => isRemote && !!working && s.reports.some((r) => waitingFor(r, 'stop/' + working.id)),
@@ -245,17 +256,25 @@ export function Composer({ thread }: { thread?: Thread }) {
     }
     move(0)
   }, [draft])
+  const submitNow = () => {
+    if (submitting.current) return
+    close()
+    submitting.current = true
+    void sendDraft().finally(() => {
+      submitting.current = false
+    })
+  }
   const send = () => {
     if (loading || submitting.current) return
     if (!draft.trim() && !attachments.length) {
       area.current?.focus()
       return
     }
-    close()
-    submitting.current = true
-    void sendDraft().finally(() => {
-      submitting.current = false
-    })
+    if (linked && draft.trim() && !attachments.some((f) => f.evidence) && attachments.length < 10) {
+      setMenu('reviewEvidence')
+      return
+    }
+    submitNow()
   }
   const select = (skill: Skill) => {
     show({ draft: query !== undefined ? '' : draft, skillId: skill.id })
@@ -416,7 +435,7 @@ export function Composer({ thread }: { thread?: Thread }) {
             <Columns2 size={17} />
             对比多个模型
           </button>
-          <button onClick={() => go('knowledge')}>
+          <button disabled={analysis} onClick={() => setMenu('evidence')}>
             <Search size={17} />
             从知识库找证据
           </button>
@@ -439,6 +458,24 @@ export function Composer({ thread }: { thread?: Thread }) {
         </div>
       )}
       {menu === 'files' && <AttachPicker close={close} />}
+      {!analysis && !isRemote && (menu === 'evidence' || menu === 'reviewEvidence') && (
+        <Suspense fallback={<Spinner />}>
+          <ChatSearch
+            key={thread?.id || 'new'}
+            automatic={menu === 'reviewEvidence'}
+            question={draft}
+            attachments={attachments}
+            initial={knowledgeIds}
+            close={close}
+            apply={(files, ids, immediate) => {
+              rememberSources(ids)
+              if (files.length) show((s) => ({ attachments: [...s.attachments, ...files] }))
+              if (immediate) submitNow()
+              else close()
+            }}
+          />
+        </Suspense>
+      )}
       {menu === 'web' && (
         <Modal
           small
@@ -554,8 +591,24 @@ export function Composer({ thread }: { thread?: Thread }) {
         loading ||
         attachments.length > 0 ||
         earlier.length > 0 ||
+        linked ||
         (web && web !== 'off')) && (
         <div className="compose-chips">
+          {linked && (
+            <span className="chip ly-compose-file">
+              <button onClick={() => setMenu('evidence')} title="调整知识库检索范围">
+                <LibraryBig size={14} />
+                <span>随问检索 · {knowledgeIds?.length}</span>
+              </button>
+              <button
+                onClick={() => rememberSources(undefined)}
+                aria-label="关闭随问检索"
+                title="关闭随问检索"
+              >
+                <X size={14} />
+              </button>
+            </span>
+          )}
           {localChat && (
             <span title="不自动同步给其他设备。发给模型时仍会提交相应内容。" className="chip">
               <LockKeyhole size={13} />
@@ -617,9 +670,11 @@ export function Composer({ thread }: { thread?: Thread }) {
                 ? '补充要求，将在当前任务结束后继续…'
                 : role
                   ? '交给' + role.name + '处理…'
-                  : thread
-                    ? '继续提问…'
-                    : '说说你想做什么，输入 / 调用技能'
+                  : linked
+                    ? '提问后先从已选资料里找证据…'
+                    : thread
+                      ? '继续提问…'
+                      : '说说你想做什么，输入 / 调用技能'
         }
         aria-label="输入任务"
         onChange={(e) => edit(e.target.value)}

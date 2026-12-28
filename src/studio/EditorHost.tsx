@@ -10,7 +10,7 @@ import type { Draft } from './session'
 import { Button, useStudio } from './shared'
 import { openPdfExport } from '../core/pdf'
 import { reviseInChat } from '../core/material'
-import { FileStack, Sparkles } from 'lucide-react'
+import { FileStack, LibraryBig, Sparkles } from 'lucide-react'
 import { selectAnalysis } from '../core/pick-data'
 
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
@@ -151,6 +151,20 @@ export function EditorHost({
             <ChevronDown size={14} />
           </summary>
           <div className="lyx-menu">
+            <button
+              type="button"
+              onClick={() => {
+                if (exportMenu.current) exportMenu.current.open = false
+                run('正在建立本机索引', async () => {
+                  await draft.flush()
+                  const { chatAbout } = await import('../knowledge/start-chat')
+                  await chatAbout(id, scope)
+                })
+              }}
+            >
+              <span>加入知识库并提问</span>
+              <LibraryBig size={15} />
+            </button>
             {kind === 'pdf' && (
               <button
                 type="button"

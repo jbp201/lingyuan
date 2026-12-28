@@ -161,6 +161,7 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 
 export type Submission = {
   workspace?: Thread['workspace']
+  knowledgeIds?: string[]
   web?: WebMode
   text: string
   thread?: string
@@ -238,6 +239,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         id: id(),
         project: input.project,
         workspace: input.workspace,
+        knowledgeIds: input.knowledgeIds,
         title: short(prompt || input.files?.[0]?.name || '新对话', 34),
         created: now,
         updated: now,
@@ -271,6 +273,7 @@ export function sendDraft() {
     mode: s.mode,
     skill: s.skillId,
     files: s.attachments,
+    knowledgeIds: s.knowledgeIds,
     project: s.project,
   }).catch(warn)
 }
@@ -346,7 +349,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     ],
   }))
   notifyThread(tid)
-  const { messages, materials, references } = inputForTurn(
+  const { messages, materials, references, evidence } = inputForTurn(
     thread.entries,
     user,
     binding.route.model,
@@ -425,6 +428,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       ...(work?.tools() ?? []),
     ]
     const context = [system(thread, user)]
+    if (evidence.length) {
+      const { verifySelection } = await import('../knowledge/evidence')
+      await verifySelection(account, data().notes, evidence, control.signal)
+      context.push(
+        '选定的知识库摘录已经在本机与来源比对。回答时使用本轮 [D1]、[D2] 编号逐条标注，不把个人批注或识字结果当作已经核实的结论。对文献未报告的内容明确指出缺口，不得猜测其他页或省略部分。',
+      )
+    }
     if (user.mode === 'execute' && user.attachments?.some((f) => f.work)) {
       const change = (await import('../office/agent')).revisionTools(account, user.attachments, addArtifact)
       tools.push(...change.tools)
@@ -532,6 +542,7 @@ export function forkThread(thread: Thread, entry?: string) {
     project: thread.project,
     workspace: thread.workspace,
     usePriorMaterials: thread.usePriorMaterials,
+    knowledgeIds: thread.knowledgeIds,
     entries: parts.map((m) => ({
       ...m,
       id: ids.get(m.id)!,

@@ -43,18 +43,26 @@ export function evidencePrompt(hits: readonly KnowledgeHit[], prompt: string) {
   )
 }
 
-export function chatBundle(hits: readonly KnowledgeHit[], prompt: string) {
-  const files: Attachment[] = hits.map((hit, i) => {
-    const text = JSON.stringify(excerpt(hit, i))
+export function chatEvidence(hits: readonly KnowledgeHit[]): Attachment[] {
+  return hits.map((hit) => {
+    const text = hit.quote
     return {
       id: crypto.randomUUID(),
       kind: hit.source.kind === 'note' ? 'note' : 'studio',
-      name: badge(i) + ' ' + labelOf(hit),
+      name: labelOf(hit) + ' · ' + typeLabel[hit.kind || 'text'],
+      evidence: hit,
+      reuse: false,
       text,
       size: new TextEncoder().encode(text).length,
     }
   })
-  return { prompt: guidelines(hits.length) + '\n我的问题：' + question(prompt), files }
+}
+
+export function chatBundle(hits: readonly KnowledgeHit[], prompt: string) {
+  return {
+    prompt: guidelines(hits.length).replace('[S1]', '[D1]') + '\n我的问题：' + question(prompt),
+    files: chatEvidence(hits),
+  }
 }
 
 export function citationCheck(text: string, total: number) {

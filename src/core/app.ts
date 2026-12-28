@@ -184,7 +184,9 @@ export async function openScope(account: string) {
         ...(pendingLogin
           ? {
               draft: prev.draft,
-              attachments: prev.attachments.filter((f) => !f.analysis).map(({ work: _, ...f }) => f),
+              attachments: prev.attachments
+                .filter((f) => !f.analysis)
+                .map(({ work: _, evidence: _hit, ...f }) => f),
               skillId: prev.skillId,
               mode: prev.mode,
               localOnly: prev.localOnly || next.privateByDefault,
@@ -196,8 +198,11 @@ export async function openScope(account: string) {
     drafts.keep(ui())
     drafts.publish()
     useStoreStatus.setState({ scope: account, ready: true, error: '' })
-    if (pendingLogin && prev.attachments.some((f) => f.analysis || f.work))
-      toast('已切换资料空间。若需本机分析或修订作品，请在当前账号下重新选择。')
+    if (
+      pendingLogin &&
+      (prev.knowledgeIds?.length || prev.attachments.some((f) => f.analysis || f.work || f.evidence))
+    )
+      toast('已切换资料空间。若需本机分析、修订作品或回查证据，请在当前账号下重新选择。')
     if (recovered || profile.upgrade) queueMicrotask(queueSave)
   } catch (e) {
     useStoreStatus.setState({ ready: false, error: '无法打开本机加密资料。' + safeError(e) })
@@ -268,6 +273,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   }
   const base: Partial<UiState> = {
     page,
+    knowledgeIds: undefined,
     vaultFile: undefined,
     focusEntry: undefined,
     searchWithin: undefined,
@@ -292,6 +298,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
         web: 'off',
         skillId: item?.skill,
         project: item?.project,
+        knowledgeIds: item?.knowledgeIds,
       },
       drafts.get(extra.thread),
     )
@@ -305,6 +312,7 @@ export function openThread(thread: string, focusEntry?: string) {
 export function newChat(prompt = '', extra: { skillId?: string; mode?: Mode; project?: string } = {}) {
   go('home', {
     draft: prompt,
+    knowledgeIds: undefined,
     attachments: [],
     mode: data().defaultMode,
     localOnly: data().privateByDefault,

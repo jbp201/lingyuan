@@ -50,5 +50,6 @@ export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string, c
     text: f.text!,
   }))
   const references = attached.map(({ entry, file }) => ({ entry, file: file.id }))
-  return { messages, materials, references }
+  const evidence = attached.flatMap(({ file }) => (file.evidence ? [file.evidence] : []))
+  return { messages, materials, references, evidence }
 }

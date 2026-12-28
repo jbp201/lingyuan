@@ -17,6 +17,7 @@ import {
   Heading2,
   History,
   Italic,
+  LibraryBig,
   Link2,
   List,
   NotebookPen,
@@ -112,7 +113,7 @@ export function Editor({
       .then((item) => {
         if (item && owner === scope()) {
           open(undefined)
-          action(item)
+          return action(item)
         }
       })
       .catch(warn)
@@ -326,6 +327,21 @@ export function Editor({
                       carry((n) =>
                         toChat(n, '根据这份笔记梳理事实、仍需确认的问题和下一步。保留重要数字与原文依据。'),
                       )
+              }
+            />
+            <Row
+              title="加入知识库并提问"
+              icon={LibraryBig}
+              note="在本机建立文字索引，只提交你确认的摘录。"
+              onClick={
+                !active
+                  ? undefined
+                  : () =>
+                      carry(async (item) => {
+                        const owner = scope()
+                        const { chatAbout } = await import('../knowledge/start-chat')
+                        await chatAbout(item, owner)
+                      })
               }
             />
             <Row

@@ -10,6 +10,7 @@ import type { PlannerRequest } from '../planner/contracts'
 import type { AnalysisTable } from '../python/agent/contracts'
 import type { OrganizeRequest } from '../organize/contracts'
 import type { AssembleRequest } from '../assemble/contract'
+import type { KnowledgeHit } from '../knowledge/contract'
 export type PageId =
   | 'home'
   | 'thread'
@@ -79,6 +80,7 @@ export type Note = {
 }
 export type Attachment = {
   analysis?: AnalysisTable
+  evidence?: KnowledgeHit
   /** Text can be provided with later follow-up questions unless explicitly turned off. */
   reuse?: boolean
   excerpt?: boolean
@@ -135,6 +137,7 @@ export type SourceLink = {
 export type Thread = {
   id: string
   usePriorMaterials?: boolean
+  knowledgeIds?: string[]
   workspace?: { id: string; name: string }
   title: string
   created: number
@@ -210,6 +213,7 @@ export type Data = {
 }
 export type UiState = {
   page: PageId
+  knowledgeIds?: string[]
   thread?: string
   project?: string
   sidebar: boolean

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowDown, Check, Copy, FileText, RotateCcw, Scissors, Search, ShieldCheck } from 'lucide-react'
 import { copyText } from '../core/clipboard'
-import { go, id, short, update } from '../core/app'
+import { data, go, id, openStudio, safeError, scope, short, update } from '../core/app'
 import type { Attachment, Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
@@ -30,6 +30,30 @@ export default function MaterialPreview({ file, change, close, position, lengths
   const input = useRef<HTMLTextAreaElement>(null)
   const [name, rename] = useState(file.name)
   const [value, set] = useState(file.text || '')
+  const [linked, link] = useState(!!file.evidence)
+  const [verifying, wait] = useState(false)
+  const originalLocation = async () => {
+    const hit = file.evidence
+    if (!hit || verifying) return
+    wait(true)
+    const owner = scope()
+    try {
+      const { verifySelection } = await import('../knowledge/evidence')
+      await verifySelection(owner, data().notes, [hit])
+      if (owner !== scope() || !input.current) return
+      close()
+      if (hit.source.kind === 'note') go('library', { noteId: hit.source.originId })
+      else openStudio({ kind: hit.source.kind, itemId: hit.source.originId, locator: hit.locator })
+    } catch (e) {
+      fail(
+        safeError(e).includes('原件')
+          ? '原件或索引已变动，无法核对当时的位置。当前摘录仍可查看。'
+          : safeError(e),
+      )
+    } finally {
+      wait(false)
+    }
+  }
   const [needle, find] = useState('')
   const [selection, select] = useState(range)
   const [status, note] = useState('')
@@ -91,6 +115,7 @@ export default function MaterialPreview({ file, change, close, position, lengths
         excerpt: changed || file.excerpt,
         size: changed ? new Blob([value]).size : file.size,
         work: !excerpt && allowEdit ? file.work : undefined,
+        evidence: !excerpt && linked ? file.evidence : undefined,
         kind: excerpt ? 'file' : file.kind,
         source: excerpt ? undefined : file.source,
       })
@@ -182,6 +207,21 @@ export default function MaterialPreview({ file, change, close, position, lengths
         )}
         <small>{formatBytes(file.size)}</small>
       </div>
+      {file.evidence && (
+        <div className="ly-material-round">
+          <span>
+            {file.evidence.label} · {!excerpt && linked ? '与知识库关联' : '按独立文字使用'}
+          </span>
+          {editable && !excerpt && (
+            <button className="text-btn" onClick={() => link(!linked)}>
+              {linked ? '解除原文关联' : '重新关联'}
+            </button>
+          )}
+          <button className="text-btn" disabled={verifying} onClick={() => void originalLocation()}>
+            {verifying ? '正在对照' : '回到原文'}
+          </button>
+        </div>
+      )}
       {lengths && (
         <div className="ly-material-round">
           {lengths.length > 1 ? (
