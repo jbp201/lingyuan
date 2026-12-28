@@ -302,7 +302,7 @@ export class CodeWorkspace {
     await this.fromFiles(file.name.replace(/\.zip$/i, ''), files)
     return skipped
   }
-  async exportZip(): Promise<void> {
+  async projectZip() {
     const project = this.assertCurrent(this.#lease())
     if (project.kind !== 'sandbox') throw new Error('只有沙盒项目需要导出 ZIP。')
     if (this.getContext().dirty) throw new Error('请先保存编辑器中的修改。')
@@ -310,11 +310,11 @@ export class CodeWorkspace {
     const { makeZip } = await import('./archive')
     const contents = await makeZip(files)
     this.assertCurrent(project.lease)
-    await this.#host.saveFile(
-      project.name.replace(/[\\/:*?"<>|]/g, '_') + '.zip',
-      'application/zip',
-      contents,
-    )
+    return { name: project.name.replace(/[\\/:*?"<>|]/g, '_') + '.zip', contents }
+  }
+  async exportZip(): Promise<void> {
+    const { name, contents } = await this.projectZip()
+    await this.#host.saveFile(name, 'application/zip', contents)
   }
   async removeLocal(id: string) {
     await this.#sandbox.remove(id)

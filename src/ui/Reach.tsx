@@ -21,7 +21,6 @@ import {
   go,
   ui,
   newChat,
-  openStudio,
   openThread,
   safeError,
   scope,
@@ -63,6 +62,7 @@ import type { CloudDevice } from '../sync/cloud'
 import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
 import { ShareHistory } from './ShareHistory'
+import { openDelivered, intake } from './Intake'
 
 interface ShareRequest {
   file?: File
@@ -193,6 +193,11 @@ function SendContent({ request }: { request: ShareRequest }) {
                     <Paperclip size={15} />
                     {file ? short(file.name, 26) : '选择 16 MB 内的文件'}
                   </button>
+                  {file && (
+                    <p className="footnote">
+                      {formatBytes(file.size)} · 点击发送后，对方可以另存或用灵元打开副本。
+                    </p>
+                  )}
                 </>
               ) : (
                 <textarea
@@ -394,17 +399,29 @@ export function RequestInbox() {
   )
 }
 async function saveOrOpen(item: InboxItem, open = false) {
+  const owner = scope()
   const bytes = await openReceivedFile(item)
-  if (open) {
-    const { restoreStudioItem } = await import('../studio/transfer')
-    const result = await restoreStudioItem(bytes, scope())
-    openStudio({ kind: result.kind, itemId: result.id })
-  } else
-    await platform.saveFile(item.filename || '灵元文件', item.mime || 'application/octet-stream', bytes)
+  if (open) await openDelivered(owner, item.filename || '灵元文件', item.mime, bytes)
+  else await platform.saveFile(item.filename || '灵元文件', item.mime || 'application/octet-stream', bytes)
 }
 export function InboxPanel() {
   const { inbox, outgoing, status, inFlight } = useHub()
   const [selected, select] = useState<InboxItem>()
+  const [reading, read] = useState(false)
+  const [problem, issue] = useState('')
+  const proceed = async (item: InboxItem, open = false) => {
+    if (reading) return
+    read(true)
+    issue('')
+    try {
+      await saveOrOpen(item, open)
+      if (open) select(undefined)
+    } catch (e) {
+      issue(safeError(e))
+    } finally {
+      read(false)
+    }
+  }
   return (
     <>
       {!!outgoing.length && (
@@ -456,7 +473,10 @@ export function InboxPanel() {
                   ' · ' +
                   (m.size ? formatBytes(m.size) : short(m.text))
                 }
-                onClick={() => select(m)}
+                onClick={() => {
+                  issue('')
+                  select(m)
+                }}
               />
             ))}
           </section>
@@ -466,12 +486,15 @@ export function InboxPanel() {
         <Modal
           title={selected.title}
           hint={'来自 ' + selected.peer.name}
-          close={() => select(undefined)}
+          close={() => {
+            if (!reading) select(undefined)
+          }}
           foot={
             <>
               <IconButton
                 label="删除本机记录"
                 icon={Trash2}
+                disabled={reading}
                 onClick={() =>
                   void removeReceived(selected)
                     .then(() => select(undefined))
@@ -480,18 +503,18 @@ export function InboxPanel() {
               />
               {selected.filename ? (
                 <>
-                  <button className="btn" onClick={() => void saveOrOpen(selected).catch(warn)}>
+                  <button className="btn" disabled={reading} onClick={() => void proceed(selected)}>
                     <Download size={15} />
                     另存为
                   </button>
-                  {selected.filename.toLowerCase().endsWith('.lywork') && (
-                    <button
-                      className="btn primary"
-                      onClick={() => void saveOrOpen(selected, true).catch(warn)}
-                    >
-                      导入作品
-                    </button>
-                  )}
+                  <button
+                    className="btn primary"
+                    disabled={reading}
+                    onClick={() => void proceed(selected, true)}
+                  >
+                    {reading && <Spinner />}
+                    {selected.filename.toLowerCase().endsWith('.lywork') ? '导入作品' : '用灵元打开'}
+                  </button>
                 </>
               ) : (
                 <>
@@ -516,6 +539,18 @@ export function InboxPanel() {
           <div className="share-message">
             {selected.filename ? formatBytes(selected.size || 0) : selected.text}
           </div>
+          {!selected.filename && (
+            <button
+              className="text-btn"
+              onClick={() => {
+                select(undefined)
+                intake([], selected.text, true)
+              }}
+            >
+              保存为笔记或打开为文稿
+            </button>
+          )}
+          {errorCaption(problem)}
         </Modal>
       )}
     </>

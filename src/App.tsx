@@ -431,6 +431,7 @@ function CodeView() {
         if (workspace.project) return askFromEditor(workspace.project, prompt, mode, selection)
       }}
       openPython={(request) => go('python', { pythonRequest: request })}
+      sendArchive={(file) => beginSend({ file })}
       ask={(prompt) => newChat(prompt, { skillId: 'full-stack', mode: 'execute' })}
       openTask={(run) => {
         const found = data().threads.find((t) => t.entries.some((e) => e.id === run))

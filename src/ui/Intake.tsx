@@ -54,6 +54,26 @@ export function intake(files: File[], text = '', shared = false, issue?: string)
   const batch = { key: id(), files, text, shared, issue }
   useInbox.setState((s) => (s.current ? { queue: [...s.queue, batch] } : { current: batch }))
 }
+export async function openDelivered(
+  owner: string,
+  name: string,
+  mime: string | undefined,
+  bytes: Uint8Array,
+) {
+  if (scope() !== owner) throw new Error('资料空间已变化，请重新选择文件。')
+  if (/\.lywork$/i.test(name)) {
+    const { restoreStudioItem } = await import('../studio/transfer')
+    if (scope() !== owner) return
+    const item = await restoreStudioItem(bytes, owner)
+    if (scope() === owner) openStudio({ kind: item.kind, itemId: item.id })
+  } else {
+    intake(
+      [new File([Uint8Array.from(bytes)], name, { type: mime || 'application/octet-stream' })],
+      '',
+      true,
+    )
+  }
+}
 export function receiveShared(payload: SharePayload) {
   const items = payload.files?.length ? payload.files : payload.file ? [payload.file] : []
   const files = items.map(

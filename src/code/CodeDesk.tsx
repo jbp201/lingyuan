@@ -20,7 +20,8 @@ import {
   SquareTerminal,
   X,
 } from 'lucide-react'
-import { Confirm, IconButton } from '../ui/primitives'
+import { Confirm, IconButton, Modal, Row } from '../ui/primitives'
+import { MonitorSmartphone } from 'lucide-react'
 import type { CodeWorkspace, CodeState, LocalCommand } from './workspace'
 import { dirty } from './workspace'
 import { CodeHome } from './CodeHome'
@@ -47,6 +48,7 @@ export interface CodeDeskProps {
   ask?: (prompt: string) => void
   openTask?: (runId: string) => void
   openPython?: (request: PythonRequest) => void
+  sendArchive?: (file: File) => void
   renderAssistant?: RenderAssistant
   onAskContext?: AskContext
   assistantOpenKey?: string
@@ -60,6 +62,7 @@ function ProjectView({
   ask,
   openTask,
   openPython,
+  sendArchive,
   perform,
   renderAssistant,
   onAskContext,
@@ -86,6 +89,7 @@ function ProjectView({
   const pending = useRef<AbortController | null>(null)
   const [review, examine] = useState<Review>()
   const [creating, create] = useState(false)
+  const [packing, pack] = useState(false)
   const [closing, discard] = useState('')
   const [loading, reload] = useState('')
   const [command, approve] = useState<LocalCommand>()
@@ -364,7 +368,7 @@ function ProjectView({
             <IconButton
               icon={Download}
               label="导出 ZIP"
-              onClick={() => perform(() => workspace.exportZip())}
+              onClick={() => (sendArchive ? pack(true) : perform(() => workspace.exportZip()))}
               disabled={busy}
             />
           )}
@@ -647,6 +651,44 @@ function ProjectView({
           dismiss={() => examine(undefined)}
           locate={open}
         />
+      )}
+      {packing && sendArchive && (
+        <Modal
+          title="导出沙盒项目"
+          close={() => pack(false)}
+          hint={project.name + ' · ' + state.files.length + ' 个源码文件'}
+        >
+          <div className="group-list">
+            <Row
+              icon={Download}
+              title="保存 ZIP 到本机"
+              note="从其他设备的编程工作台导入"
+              onClick={() => {
+                pack(false)
+                perform(() => workspace.exportZip())
+              }}
+            />
+            <Row
+              icon={MonitorSmartphone}
+              title="发送给配对设备"
+              note="先打包为独立副本，再选择设备和确认"
+              onClick={() => {
+                pack(false)
+                perform(async () => {
+                  const { name, contents } = await workspace.projectZip()
+                  sendArchive(new File([Uint8Array.from(contents)], name, { type: 'application/zip' }))
+                })
+              }}
+            />
+          </div>
+          <p className="footnote">
+            打包前请保存修改，并检查源码是否包含个人信息或密钥。设备接力单个文件上限 16 MB。
+          </p>
+          <details className="fold">
+            <summary>核对打包范围</summary>
+            <pre>{state.files.map((f) => f.path).join('\n')}</pre>
+          </details>
+        </Modal>
       )}
       {creating && (
         <NewFile

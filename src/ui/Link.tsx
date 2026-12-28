@@ -4,6 +4,7 @@ import {
   Copy,
   Download,
   FileUp,
+  FolderOpen,
   Laptop,
   MonitorSmartphone,
   QrCode,
@@ -17,7 +18,8 @@ import {
   X,
 } from 'lucide-react'
 import QRCode from 'qrcode'
-import { id, newChat, toast, warn, when, safeError, update, useData } from '../core/app'
+import { id, newChat, toast, warn, when, safeError, update, useData, scope } from '../core/app'
+import { openDelivered, intake } from './Intake'
 import { platform, isAndroid, isDesktop } from '../platform'
 import {
   cancelPair,
@@ -418,6 +420,7 @@ export function LocalTransfers() {
   const [target, choose] = useState('')
   const [text, edit] = useState('')
   const [sending, setSending] = useState(false)
+  const [reading, read] = useState<string>()
   const file = useRef<HTMLInputElement>(null)
   const devices = host?.devices ?? (pc ? [pc] : [])
   const device = devices.find((v) => v.id === target) ?? devices[0]
@@ -438,14 +441,18 @@ export function LocalTransfers() {
       setSending(false)
     }
   }
-  const save = async (p: Packet) => {
-    const bytes = await downloadLocal(device.id, p.id)
-    if (p.filename?.toLowerCase().endsWith('.lywork')) {
-      const { restoreStudioItem } = await import('../studio/transfer')
-      const { scope, openStudio } = await import('../core/app')
-      const item = await restoreStudioItem(bytes, scope())
-      openStudio({ kind: item.kind, itemId: item.id })
-    } else await platform.saveFile(p.filename || '灵元文件', p.mime || 'application/octet-stream', bytes)
+  const save = async (p: Packet, open = false) => {
+    if (reading) return
+    const owner = scope()
+    read(p.id)
+    try {
+      const bytes = await downloadLocal(device.id, p.id)
+      if (scope() !== owner) return
+      if (open) await openDelivered(owner, p.filename || '灵元文件', p.mime, bytes)
+      else await platform.saveFile(p.filename || '灵元文件', p.mime || 'application/octet-stream', bytes)
+    } finally {
+      read(undefined)
+    }
   }
   return (
     <div>
@@ -506,7 +513,24 @@ export function LocalTransfers() {
               }
             >
               {p.kind === 'file' ? (
-                <IconButton label="另存为" icon={Download} onClick={() => void save(p).catch(warn)} />
+                <>
+                  {reading === p.id ? (
+                    <Spinner />
+                  ) : (
+                    <IconButton
+                      label="用灵元打开"
+                      icon={FolderOpen}
+                      disabled={!!reading}
+                      onClick={() => void save(p, true).catch(warn)}
+                    />
+                  )}
+                  <IconButton
+                    label="另存为"
+                    icon={Download}
+                    disabled={!!reading}
+                    onClick={() => void save(p).catch(warn)}
+                  />
+                </>
               ) : (
                 <>
                   <IconButton
@@ -517,6 +541,11 @@ export function LocalTransfers() {
                         .then(() => toast('已复制'))
                         .catch(warn)
                     }
+                  />
+                  <IconButton
+                    label="更多文字处理"
+                    icon={FolderOpen}
+                    onClick={() => intake([], p.text, true)}
                   />
                   <IconButton label="带入对话" icon={ArrowRight} onClick={() => newChat(p.text)} />
                 </>
