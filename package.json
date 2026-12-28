@@ -20,7 +20,9 @@
     "build:dir": "npm run build && npm run desktop && node scripts/windows.mjs --dir",
     "icons": "node scripts/icons.mjs",
     "publish:skills": "node scripts/market.mjs",
-    "build:checker": "node scripts/release-worker.mjs"
+    "build:checker": "node scripts/release-worker.mjs",
+    "workshop:build": "node scripts/build-workshop.mjs",
+    "workshop:check": "node scripts/build-workshop.mjs --check"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
