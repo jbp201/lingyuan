@@ -17,6 +17,7 @@ const empty: Library = { works: [], indexes: [], topics: [], cards: [] }
 export function useLibrary(scope: string, notes: readonly Note[]) {
   const [library, set] = useState<Library>(empty)
   const [loaded, ready] = useState(false)
+  const [checked, setChecked] = useState(false)
   const [error, setError] = useState('')
   const request = useRef(0)
   const savedRequest = useRef(0)
@@ -37,15 +38,20 @@ export function useLibrary(scope: string, notes: readonly Note[]) {
       ])
       if (request.current !== generation) return
       const indexes = await availability(scope, entries, notes, undefined, works)
-      if (request.current === generation)
+      if (request.current === generation) {
         set((old) => ({
           indexes,
           works,
           topics: collections,
           cards: savedRequest.current === cardGeneration ? evidence : old.cards,
         }))
+        setChecked(true)
+      }
     } catch (err) {
-      if (request.current === generation) setError(errorText(err))
+      if (request.current === generation) {
+        setChecked(false)
+        setError(errorText(err))
+      }
     } finally {
       if (request.current === generation) ready(true)
     }
@@ -66,5 +72,5 @@ export function useLibrary(scope: string, notes: readonly Note[]) {
       window.removeEventListener(changeEvent, changed)
     }
   }, [reload])
-  return { library, loaded, error, setError, reload, reloadCards }
+  return { library, loaded, checked, error, setError, reload, reloadCards }
 }

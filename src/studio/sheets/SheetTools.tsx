@@ -4,7 +4,7 @@ import type { Workbook } from '../model'
 import { blankPaper, errorText, fileStem } from '../model'
 import { Button, Dialog, Empty, useCopy, useStudio } from '../shared'
 import { delimited } from './delimited'
-import { calculator, display } from './formula'
+import { calculator, displayCell } from './formula'
 import { headers, summaryRow } from './analysis'
 import { bytesOf } from '../files'
 import { readLocalFile } from '../ingest'
@@ -63,16 +63,16 @@ export function MailMerge({ book, evaluate, close, title, onChange }: ToolsProps
       for (const field of fields) {
         if (field.column < 0) continue
         const cell = evaluate(row, field.column)
-        const val = display(cell.value)
+        const val = displayCell(sheet, row, field.column, cell.value)
         record.set(field.key, val)
         if (!val.trim() || cell.error) empty = true
       }
       if (empty) incomplete++
       if (empty && skip) return []
-      return [{ row, record, empty, name: display(evaluate(row, ident).value) }]
+      return [{ row, record, empty, name: displayCell(sheet, row, ident, evaluate(row, ident).value) }]
     })
     return { records, incomplete }
-  }, [keys, labels, evaluate, ident, source, skip])
+  }, [keys, labels, evaluate, ident, source, skip, sheet])
 
   const selected = Math.min(index, records.length - 1)
   const active = records[selected]

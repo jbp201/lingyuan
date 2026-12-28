@@ -82,7 +82,13 @@ export type Paper = {
   review?: PaperReview
 }
 
-export type Worksheet = { name: string; rows: string[][]; message?: string }
+export type Worksheet = {
+  name: string
+  rows: string[][]
+  message?: string
+  /** Native Excel number formats indexed by A1 address. Formula text stays in rows. */
+  percentFormats?: Record<string, string>
+}
 export type Workbook = {
   kind: 'sheet'
   sheets: Worksheet[]

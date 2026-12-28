@@ -5,7 +5,8 @@ import { exactBuffer, checkZip, fileLimit } from './ingest'
 import { summaryOf, type StudioContent } from './model'
 import { isFigure } from './media'
 import { maxVersions, maxThreads, maxHistory } from './documents/review/notes'
-import { checkDimensions, sheetName } from './sheets/delimited'
+import { checkDimensions, parseAddress, sheetName } from './sheets/delimited'
+import { isPercentFormat } from './sheets/percent'
 import { layouts, themes } from './slides/outline'
 import { citeLabels, sourceLabels } from './research/citations'
 
@@ -198,6 +199,14 @@ function contentFrom(raw: unknown): StudioContent {
           requireShape(row.every(text))
           total += row.length
           checkDimensions(rows.length, row.length, total)
+        }
+        if (sheet.percentFormats !== undefined) {
+          for (const [cell, format] of Object.entries(object(sheet.percentFormats))) {
+            const at = parseAddress(cell)
+            requireShape(at && /^[A-Z]+\d+$/.test(cell) && isPercentFormat(format))
+            const row = rows[at[0]]
+            requireShape(Array.isArray(row) && at[1] < row.length)
+          }
         }
       }
       break

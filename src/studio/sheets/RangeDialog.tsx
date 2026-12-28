@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowRight, Copy, Eraser, Grid2X2, ListFilter } from 'lucide-react'
 import { Button, Dialog, Tabs, useCopy } from '../shared'
-import type { Workbook } from '../model'
+import type { Workbook, Worksheet } from '../model'
 import { errorText } from '../model'
 import { address, columnName, delimited, sheetName, widthOf } from './delimited'
 import {
   cellsIn,
+  editRange,
   parseRange,
   rangeData,
   rangeName,
   rectangle,
-  sortedTable,
-  transformed,
+  sortedOrder,
+  sortedSheet,
   type RangeAction,
   type SortMode,
 } from './ranges'
@@ -34,7 +35,7 @@ export function RangeDialog({
   row: number
   col: number
   initial: string
-  write: (y: number, x: number, cells: string[][]) => void
+  write: (next: Worksheet) => void
   highlight: (top: number, left: number, bottom: number, right: number) => void
   append: (book: Workbook) => void
 }) {
@@ -53,23 +54,25 @@ export function RangeDialog({
     lastCol = Math.max(0, widthOf(sheet.rows) - 1)
   const valid = !!r && cellsIn(r) <= 50000
   const data = useMemo(
-    () => (r && valid ? rangeData(r, sheet, evaluate, false) : []),
+    () => (r && valid ? rangeData(r, sheet, evaluate, 'display') : []),
     [r, valid, sheet, evaluate],
   )
-  const raw = useMemo(
-    () => (r && valid ? rangeData(r, sheet, evaluate, true) : []),
-    [r, valid, sheet, evaluate],
+  const needsValues = panel === 'sort' || action === 'values'
+  const cells = useMemo(
+    () => (r && valid ? rangeData(r, sheet, evaluate, needsValues ? 'values' : 'source') : []),
+    [r, valid, sheet, evaluate, needsValues],
   )
   const width = data[0]?.length ?? 0
   const by = Math.min(column, Math.max(0, width - 1))
-  const sorted = useMemo(
-    () => (panel === 'sort' ? sortedTable(data, by, sort, header, unique) : data),
-    [data, panel, by, sort, header, unique],
+  const order = useMemo(
+    () => (panel === 'sort' ? sortedOrder(cells, by, sort, header, unique) : undefined),
+    [cells, panel, by, sort, header, unique],
   )
+  const sorted = order ? order.map((i) => data[i]) : data
   const apply = () => {
     if (!r || !valid) return
     try {
-      if (panel === 'sort') {
+      if (order) {
         if (book.sheets.length >= 48) throw new Error('当前工作簿已达到 48 张表上限。')
         const size = book.sheets.reduce(
           (total, s) => total + s.rows.reduce((n, cells) => n + cells.length, 0),
@@ -77,9 +80,10 @@ export function RangeDialog({
         )
         if (size + sorted.length * width > 250000) throw new Error('新表会超出 25 万格上限。')
         const name = sheetName('整理结果', book.sheets)
-        append({ ...book, active: book.sheets.length, sheets: [...book.sheets, { name, rows: sorted }] })
+        const next = sortedSheet(name, sheet, r, cells, order)
+        append({ ...book, active: book.sheets.length, sheets: [...book.sheets, next] })
       } else {
-        write(r.top, r.left, transformed(action === 'values' ? data : raw, action))
+        write(editRange(sheet, r, cells, action))
         highlight(r.top, r.left, r.bottom, r.right)
       }
       close()
@@ -104,7 +108,7 @@ export function RangeDialog({
       onClose={close}
       footer={
         <>
-          <Button disabled={!valid} icon={Copy} onClick={() => void copy(delimited(sorted, '\t'))}>
+          <Button disabled={!valid} icon={Copy} onClick={() => void copy(delimited(sorted, '\t', true))}>
             复制结果
           </Button>
           <Button

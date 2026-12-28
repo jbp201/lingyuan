@@ -351,7 +351,7 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
             scope={scope}
             close={close}
             seed={{ workId: id, title, items: selected, style }}
-            open={(_kind, book, position) => open(book, position?.page)}
+            open={(_kind, book, position) => open(book, position)}
             openUrl={openUrl}
             saveFile={(name, _mime, bytes) =>
               save(name.replace(/\.(?:docx|xlsx)$/i, ''), name.endsWith('.xlsx') ? 'xlsx' : 'docx', bytes)
@@ -403,7 +403,7 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
                     tone="outline"
                     onClick={() => {
                       close()
-                      open(link.documentId, link.page)
+                      open(link.documentId, { page: link.page })
                     }}
                   >
                     {link.title.slice(0, 28)} · 第 {link.page} 页

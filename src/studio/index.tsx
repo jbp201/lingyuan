@@ -153,11 +153,11 @@ function StudioRoot(props: StudioProps) {
     setRecover(!!backup)
     setMessage(undefined)
   }
-  const open = (id: string, page?: number) =>
+  const open = (id: string, locator?: StudioLocator) =>
     run('正在打开作品', async () => {
       await current.current?.flush()
       const work = await loadWork(id, scope)
-      mount(work, page ? { page } : undefined)
+      mount(work, locator)
     })
   const start = (title: string, content: StudioContent) =>
     run('正在保存作品', async () => {

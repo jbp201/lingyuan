@@ -1,7 +1,7 @@
 import type { Work, Workbook } from '../studio/model'
 import { compileCitations, reference } from '../studio/research/citations'
 import { layoutOf, coverOf } from '../studio/documents/layout'
-import { calculator, display } from '../studio/sheets/formula'
+import { calculator, displayCell } from '../studio/sheets/formula'
 import { address, parseAddress, widthOf } from '../studio/sheets/delimited'
 import type { PdfBlock, PdfInput, SheetOptions } from './contracts'
 
@@ -47,10 +47,10 @@ function sheets(title: string, book: Workbook, options: SheetOptions): PdfInput 
       const line: string[] = []
       for (let x = col; x <= right; x++) {
         const value = sheet.rows[y]?.[x] ?? ''
-        if (value.startsWith('=')) {
+        if (value.startsWith('=') || sheet.percentFormats?.[address(y, x)]) {
           const result = calculate(y, x, i)
           if (result.error) errors++
-          line.push(display(result.value))
+          line.push(displayCell(sheet, y, x, result.value))
         } else line.push(value.startsWith("'") ? value.slice(1) : value)
       }
       rows.push(line)

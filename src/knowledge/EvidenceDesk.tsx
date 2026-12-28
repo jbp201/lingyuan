@@ -111,12 +111,14 @@ export function EvidenceDesk({ api, title, project, hits, draft, edit, actions, 
   useEffect(() => {
     latest.current = api.notes
   }, [api.notes])
-  useEffect(
-    () => () => {
-      request.current?.abort()
-    },
-    [],
-  )
+  useEffect(() => {
+    const abort = () => request.current?.abort()
+    window.addEventListener('lingyuan:scope-leave', abort)
+    return () => {
+      abort()
+      window.removeEventListener('lingyuan:scope-leave', abort)
+    }
+  }, [])
   const run = async (type: 'answer' | 'chat' | 'export') => {
     if (request.current) return
     const controller = new AbortController()
@@ -141,7 +143,7 @@ export function EvidenceDesk({ api, title, project, hits, draft, edit, actions, 
         api.askChat(bundle.prompt, bundle.files)
       } else if (type === 'export') {
         const name = (prompt.trim().split('\n')[0] || title || '证据摘录').slice(0, 64)
-        done(await exportEvidence(output, api, project, hits, name, prompt, answer))
+        done(await exportEvidence(output, api, project, hits, name, prompt, answer, signal))
         requestAnimationFrame(() => analysis.current?.scrollIntoView({ block: 'end' }))
       }
     } catch (err) {

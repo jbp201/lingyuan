@@ -1,5 +1,5 @@
-import { address, columnIndex, columnName, maxCols, maxRows, parseAddress } from './delimited'
-import { display } from './formula'
+import { address, columnIndex, columnName, maxCols, maxRows, parseAddress, writeCells } from './delimited'
+import { displayCell, rawAtom, snapshotCell } from './formula'
 import type { Calculate } from './analysis'
 import type { Worksheet } from '../model'
 
@@ -45,12 +45,21 @@ export function offsetFormula(input: string, dy: number, dx: number): string {
   )
 }
 
-export function rangeData(r: Range, sheet: Worksheet, evaluate: Calculate, raw: boolean): string[][] {
+export function rangeData(
+  r: Range,
+  sheet: Worksheet,
+  evaluate: Calculate,
+  mode: 'source' | 'display' | 'values',
+): string[][] {
   if (cellsIn(r) > 50000) throw new Error('一次区域操作最多 5 万格，请缩小选择范围。')
   return Array.from({ length: r.bottom - r.top + 1 }, (_, y) =>
-    Array.from({ length: r.right - r.left + 1 }, (_, x) =>
-      raw ? (sheet.rows[r.top + y]?.[r.left + x] ?? '') : display(evaluate(r.top + y, r.left + x).value),
-    ),
+    Array.from({ length: r.right - r.left + 1 }, (_, x) => {
+      const row = r.top + y,
+        col = r.left + x
+      if (mode === 'source') return sheet.rows[row]?.[col] ?? ''
+      const value = evaluate(row, col).value
+      return mode === 'display' ? displayCell(sheet, row, col, value) : snapshotCell(sheet, row, col, value)
+    }),
   )
 }
 export type RangeAction = 'down' | 'right' | 'trim' | 'values' | 'clear'
@@ -72,41 +81,95 @@ export function transformed(rows: string[][], action: RangeAction) {
     }),
   )
 }
+
+export function editRange(sheet: Worksheet, r: Range, cells: string[][], action: RangeAction) {
+  const next = writeCells(sheet, r.top, r.left, transformed(cells, action))
+  const source = sheet.percentFormats
+  if (!source || (action !== 'down' && action !== 'right')) return next
+  const formats = { ...source }
+  for (let row = r.top; row <= r.bottom; row++) {
+    for (let col = r.left; col <= r.right; col++) {
+      const format = source[address(action === 'down' ? r.top : row, action === 'right' ? r.left : col)]
+      const target = address(row, col)
+      if (format) formats[target] = format
+      else delete formats[target]
+    }
+  }
+  return { ...next, percentFormats: formats }
+}
+
+/** Map addresses when rows/columns move. Omit cells removed from the destination. */
+export function remapPercentFormats(
+  sheet: Worksheet,
+  destination: (row: number, col: number) => [number, number] | undefined,
+) {
+  if (!sheet.percentFormats) return
+  const formats: Record<string, string> = {}
+  for (const [from, format] of Object.entries(sheet.percentFormats)) {
+    const at = parseAddress(from)
+    const to = at && destination(...at)
+    if (to) formats[address(...to)] = format
+  }
+  return Object.keys(formats).length ? formats : undefined
+}
+
 export type SortMode = 'original' | 'ascending' | 'descending'
-export function sortedTable(
+export function sortedOrder(
   rows: string[][],
   column: number,
   mode: SortMode,
   firstHeader: boolean,
   unique: boolean,
 ) {
-  const copy = firstHeader ? rows.slice(1) : rows.slice()
+  const copy = rows.map((_, i) => i).slice(firstHeader ? 1 : 0)
   const sign = mode === 'ascending' ? 1 : -1
-  if (mode !== 'original')
+  if (mode !== 'original') {
+    const keys = rows.map((row) => rawAtom(row[column] ?? ''))
     copy.sort((a, b) => {
-      const left = a[column] ?? '',
-        right = b[column] ?? ''
+      const left = rows[a][column] ?? '',
+        right = rows[b][column] ?? ''
       if (!left || !right) return left ? -1 : right ? 1 : 0
-      const n = Number(left),
-        m = Number(right)
+      const n = keys[a],
+        m = keys[b]
       return (
         sign *
-        (Number.isFinite(n) && Number.isFinite(m)
+        (typeof n === 'number' && typeof m === 'number'
           ? n - m
           : left.localeCompare(right, 'zh-CN', { numeric: true }))
       )
     })
+  }
   const seen = new Set<string>()
   const selected = unique
     ? copy.filter((row) => {
-        const key = JSON.stringify(row)
+        const key = JSON.stringify(rows[row])
         if (seen.has(key)) return false
         seen.add(key)
         return true
       })
     : copy
-  if (firstHeader && rows[0]) selected.unshift(rows[0])
-  return selected.map((line) =>
-    line.map((cell) => (cell.startsWith('=') || cell.startsWith("'") ? "'" + cell : cell)),
-  )
+  if (firstHeader && rows[0]) selected.unshift(0)
+  return selected
+}
+
+export function sortedSheet(
+  name: string,
+  sheet: Worksheet,
+  r: Range,
+  values: string[][],
+  order: number[],
+): Worksheet {
+  const destinations = new Map(order.map((from, to) => [r.top + from, to]))
+  const percentFormats = remapPercentFormats(sheet, (row, col) => {
+    const to = destinations.get(row)
+    if (to !== undefined && col >= r.left && col <= r.right) return [to, col - r.left]
+  })
+  return {
+    name,
+    rows: transformed(
+      order.map((row) => values[row]),
+      'values',
+    ),
+    percentFormats,
+  }
 }

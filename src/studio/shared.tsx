@@ -38,7 +38,7 @@ export type Services = Pick<StudioProps, 'generate' | 'readPublic' | 'askChat' |
   scope: string
   notify: (message: string, problem?: boolean) => void
   start: (title: string, content: StudioContent) => void
-  open: (id: string, page?: number) => void
+  open: (id: string, locator?: StudioLocator) => void
   openUrl: (url: string) => void
   save: (title: string, format: FileFormat, data: string | Uint8Array) => Promise<void>
   run: (message: string, task: () => Promise<void>) => void

@@ -197,31 +197,37 @@ function apaInText(source: Source, locator?: string): string {
   return '(' + join([text || source.title || source.doi, source.year, locator], ', ') + ')'
 }
 
+/** Code examples are matched without a key, so they never become citation targets. */
+export const citationTokens = () => /```[\s\S]*?```|`[^`\n]*`|\[@([\w:.-]+)(?:,\s*([^\]\n]+))?\]/g
+
+export function citationLocation(text: string, key: string) {
+  for (const match of text.matchAll(citationTokens())) {
+    if (match[1] === key) return { offset: match.index, length: match[0].length }
+  }
+}
+
 export function compileCitations(text: string, sources: Source[], style: CitationStyle) {
   const available = new Map(sources.map((entry) => [entry.key, entry]))
   const ordered: Source[] = []
   const unresolved = new Set<string>()
   const used = new Map<string, number>()
-  const body = text.replace(
-    /```[\s\S]*?```|`[^`\n]*`|\[@([\w:.-]+)(?:,\s*([^\]\n]+))?\]/g,
-    (token, key?: string, locator?: string) => {
-      if (!key) return token
-      const source = available.get(key)
-      if (!source) {
-        unresolved.add(key)
-        return token
-      }
-      if (!used.has(key)) {
-        ordered.push(source)
-        used.set(key, ordered.length)
-      }
-      const at = locator?.trim()
-      if (style === 'apa') return apaInText(source, at)
-      const number = '[' + used.get(key) + ']'
-      if (!at) return number
-      return style === 'ieee' ? '[' + used.get(key) + ', ' + at + ']' : number + '（' + at + '）'
-    },
-  )
+  const body = text.replace(citationTokens(), (token, key?: string, locator?: string) => {
+    if (!key) return token
+    const source = available.get(key)
+    if (!source) {
+      unresolved.add(key)
+      return token
+    }
+    if (!used.has(key)) {
+      ordered.push(source)
+      used.set(key, ordered.length)
+    }
+    const at = locator?.trim()
+    if (style === 'apa') return apaInText(source, at)
+    const number = '[' + used.get(key) + ']'
+    if (!at) return number
+    return style === 'ieee' ? '[' + used.get(key) + ', ' + at + ']' : number + '（' + at + '）'
+  })
   if (style === 'apa')
     ordered.sort((a, b) => (a.authors[0] ?? a.title).localeCompare(b.authors[0] ?? b.title))
   const references = ordered.map((entry, i) => reference(entry, style, i + 1))

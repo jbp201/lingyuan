@@ -2,10 +2,11 @@ import ExcelJS from 'exceljs'
 import type { Workbook, Worksheet } from '../model'
 import { exactBuffer } from '../ingest'
 import { calculator, portableFormula, rawAtom } from './formula'
-import { checkDimensions, sheetName, widthOf } from './delimited'
-import { assembleWorkbook, spreadsheetNamespaceCopy } from './xlsx-xml'
+import { address, checkDimensions, sheetName, widthOf } from './delimited'
+import { isPercentFormat, percentLiteral } from './percent'
+import { assembleWorkbook, preservePercentEscapes, spreadsheetNamespaceCopy } from './xlsx-xml'
 
-function importedValue(cell: ExcelJS.Cell): string {
+function importedValue(cell: ExcelJS.Cell, percent: boolean): string {
   const value = cell.value
   if (cell.isMerged && cell.master.address !== cell.address) return ''
   if (cell.formula) return '=' + cell.formula
@@ -17,8 +18,7 @@ function importedValue(cell: ExcelJS.Cell): string {
       .replace(/T00:00:00\.000Z$/, '')
       .replace('T', ' ')
       .replace(/\.000Z$/, '')
-  if (typeof value === 'number' && value >= 0 && value < 1 && /%/.test(cell.numFmt))
-    return Number((value * 100).toPrecision(12)) + '%'
+  if (typeof value === 'number' && percent) return percentLiteral(value)
   if (typeof value === 'object') {
     if ('richText' in value) return value.richText.map((r) => r.text).join('')
     if ('text' in value) return value.text
@@ -34,8 +34,9 @@ async function openWorkbook(bytes: Uint8Array) {
 }
 
 export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
-  const excel = await openWorkbook(bytes).catch(async (error: unknown) => {
-    const copy = spreadsheetNamespaceCopy(bytes)
+  const input = preservePercentEscapes(bytes)
+  const excel = await openWorkbook(input).catch(async (error: unknown) => {
+    const copy = spreadsheetNamespaceCopy(input)
     if (!copy) throw error
     return openWorkbook(copy)
   })
@@ -45,18 +46,25 @@ export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
   for (const source of excel.worksheets) {
     if (source.state === 'veryHidden' || source.state === 'hidden') continue
     checkDimensions(source.rowCount, source.columnCount, total)
-    const rows: string[][] = []
+    const sheet: Worksheet = { name: sheetName(source.name, sheets), rows: [] }
+    const { rows } = sheet
     source.eachRow((row, at) => {
       while (rows.length < at) rows.push([])
       const line = rows[at - 1]
       row.eachCell((cell, column) => {
         checkDimensions(at, column, total + column)
         while (line.length < column - 1) line.push('')
-        line[column - 1] = importedValue(cell)
+        const format = cell.numFmt
+        const percent = isPercentFormat(format)
+        line[column - 1] = importedValue(cell, percent)
+        if (percent && line[column - 1]) {
+          sheet.percentFormats ??= {}
+          sheet.percentFormats[address(at - 1, column - 1)] = format
+        }
       })
       total += line.length
     })
-    sheets.push({ name: sheetName(source.name, sheets), rows })
+    sheets.push(sheet)
   }
   if (!sheets.length) throw new Error('没有找到可读取的可见工作表。')
   return { kind: 'sheet', sheets, active: 0 }
@@ -96,7 +104,10 @@ export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
           2,
         )
         widths[column] = Math.max(widths[column], Math.min(54, width))
-        if (raw.endsWith('%') && typeof result.value === 'number') cell.numFmt = '0.00%'
+        const format = input.percentFormats?.[address(rowIndex, column)]
+        if (format) cell.numFmt = format
+        else if (!raw.startsWith('=') && raw.trim().endsWith('%') && typeof result.value === 'number')
+          cell.numFmt = '0.00%'
         cell.font = {
           name: 'Microsoft YaHei',
           size: 11,

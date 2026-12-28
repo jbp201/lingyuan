@@ -1,6 +1,6 @@
 import type { Workbook } from '../model'
 import { columnName, widthOf } from './delimited'
-import { calculator, display } from './formula'
+import { calculator, displayCell } from './formula'
 import { association, describe } from './stats'
 
 export type Calculate = ReturnType<typeof calculator>
@@ -43,7 +43,8 @@ export function analyze(
   second: number,
   key: number,
 ) {
-  const rows = book.sheets[book.active].rows
+  const sheet = book.sheets[book.active]
+  const { rows } = sheet
   const numbers: number[] = []
   const pairs: [number, number][] = []
   const labels: string[] = []
@@ -66,13 +67,13 @@ export function analyze(
       continue
     }
     numbers.push(value)
-    labels.push(display(evaluate(row, 0).value) || String(row + 1))
+    labels.push(displayCell(sheet, row, 0, evaluate(row, 0).value) || String(row + 1))
     if (second !== -1) {
       const other = evaluate(row, second).value
       if (typeof other === 'number') pairs.push([value, other])
     }
     if (key !== -1) {
-      const label = display(evaluate(row, key).value).trim() || '（未分组）'
+      const label = displayCell(sheet, row, key, evaluate(row, key).value).trim() || '（未分组）'
       const item = groups.get(label) || { label, n: 0, sum: 0, min: value, max: value }
       item.n++
       item.sum += value

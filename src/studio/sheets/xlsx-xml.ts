@@ -39,9 +39,36 @@ function spreadsheetPart(name: string) {
   )
 }
 
+const tabularParts = (bytes: Uint8Array) =>
+  unzipSync(bytes, { filter: ({ name }) => spreadsheetPart(name) })
+
+// ExcelJS 4.4 removes one escape from every custom format while parsing.
+// Without this, 0.00\% and 0.00% become indistinguishable. Touch only the
+// format definitions in the reader's in-memory copy, never the supplied file.
+export function preservePercentEscapes(bytes: Uint8Array): Uint8Array {
+  const name = 'xl/styles.xml'
+  const styles = unzipSync(bytes, { filter: (part) => part.name === name })[name]
+  if (!styles) return bytes
+  const source = new TextDecoder().decode(styles)
+  if (!source.includes('\\') || !source.includes('%')) return bytes
+  if (/<!DOCTYPE/i.test(source)) throw new Error('不支持带有文档类型声明的工作簿样式。')
+  const doc = new DOMParser().parseFromString(source, 'application/xml')
+  let changed = false
+  for (const item of doc.getElementsByTagNameNS('*', 'numFmt')) {
+    const code = item.getAttribute('formatCode')
+    if (!code?.includes('%') || !code.includes('\\')) continue
+    item.setAttribute('formatCode', code.replaceAll('\\', '\\\\'))
+    changed = true
+  }
+  if (!changed) return bytes
+  const parts = tabularParts(bytes)
+  parts[name] = encode(doc.documentElement)
+  return zipSync(parts, { level: 0 })
+}
+
 /** Retry only the tabular data from a size-checked XLSX. Never write back to the file. */
 export function spreadsheetNamespaceCopy(bytes: Uint8Array): Uint8Array | undefined {
-  const parts = unzipSync(bytes, { filter: ({ name }) => spreadsheetPart(name) })
+  const parts = tabularParts(bytes)
   let changed = false
   for (const name of Object.keys(parts)) {
     const normalized = defaultNamespace(parts[name])

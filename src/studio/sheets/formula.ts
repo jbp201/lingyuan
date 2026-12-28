@@ -1,5 +1,6 @@
-import type { Workbook } from '../model'
+import type { Workbook, Worksheet } from '../model'
 import { address, maxCols, maxRows } from './delimited'
+import { formattedPercent, percentLiteral, percentNumber } from './percent'
 import { fail, FormulaError, parseFormula, type Atom, type Formula } from './syntax'
 import { association, describe } from './stats'
 
@@ -14,10 +15,10 @@ export function rawAtom(raw: string): Atom {
   if (/^(true|false)$/i.test(text)) return text.toLowerCase() === 'true'
   if (
     /^[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?%?$/i.test(text) &&
-    text.replace(/\D/g, '').length <= 15
+    (text.endsWith('%') || text.replace(/\D/g, '').length <= 15)
   ) {
-    const n = Number(text.replace(/%$/, ''))
-    if (Number.isFinite(n)) return text.endsWith('%') ? n / 100 : n
+    const n = text.endsWith('%') ? percentNumber(text) : Number(text)
+    if (Number.isFinite(n)) return n
   }
   return raw
 }
@@ -34,6 +35,26 @@ export function display(v: Atom): string {
   if (typeof v === 'number') return String(Number(v.toPrecision(13)))
   if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE'
   return v ?? ''
+}
+
+/** Formatting belongs to a cell. Arithmetic, comparisons and formula references use raw values. */
+export function displayCell(sheet: Worksheet, row: number, col: number, value: Atom): string {
+  if (typeof value !== 'number') return display(value)
+  const format = sheet.percentFormats?.[address(row, col)]
+  if (format) return formattedPercent(value, format) ?? display(value)
+  const text = sheet.rows[row]?.[col]?.trim()
+  if (text?.endsWith('%') && !text.startsWith('=')) return text
+  return display(value)
+}
+
+/** Values used to build new tables and charts must not inherit display rounding. */
+export function snapshotCell(sheet: Worksheet, row: number, col: number, value: Atom): string {
+  if (typeof value === 'number') {
+    const raw = sheet.rows[row]?.[col]?.trim()
+    if (sheet.percentFormats?.[address(row, col)] || (raw?.endsWith('%') && !raw.startsWith('=')))
+      return percentLiteral(value)
+  }
+  return display(value)
 }
 const test = (v: Value) => {
   if (typeof v === 'string' && /^false$/i.test(v)) return false

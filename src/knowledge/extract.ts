@@ -65,7 +65,7 @@ function records(items: Source[], style: CitationStyle, collection: boolean) {
 }
 
 async function spreadsheet(book: Workbook, options: IndexOptions): Promise<Extraction> {
-  const { calculator, display } = await import('../studio/sheets/formula')
+  const { calculator, displayCell } = await import('../studio/sheets/formula')
   const calc = calculator(book)
   const parts: Passage[] = []
   let chars = 0
@@ -79,8 +79,11 @@ async function spreadsheet(book: Workbook, options: IndexOptions): Promise<Extra
       const fields: string[] = []
       for (const [col, raw] of cells.entries()) {
         if (!raw.trim()) continue
-        // Only interpret formula cells. Identifiers, percentages and leading zeroes stay literal.
-        const value = raw.startsWith('=') ? display(calc(row, col, index).value) : raw.replace(/^'/, '')
+        // Preserve exact identifiers and leading zeroes outside formatted measurements.
+        const value =
+          raw.startsWith('=') || sheet.percentFormats?.[columnName(col) + (row + 1)]
+            ? displayCell(sheet, row, col, calc(row, col, index).value)
+            : raw.replace(/^'/, '')
         const title = row > 0 ? header[col]?.trim() : ''
         // No assumptions about whether row 1 actually contains headings.
         const hint =

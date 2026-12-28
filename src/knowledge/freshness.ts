@@ -34,7 +34,9 @@ export function workStamp(work: Work) {
       case 'document':
         return [c.text, c.references, c.citationStyle]
       case 'sheet':
-        return c.sheets.map((s) => [s.name, s.rows])
+        return c.sheets.map((s) =>
+          s.percentFormats ? [s.name, s.rows, s.percentFormats] : [s.name, s.rows],
+        )
       case 'slides':
         return c.slides.map((s) => [s.title, s.body, s.notes])
       case 'pdf':

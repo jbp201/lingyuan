@@ -2,7 +2,7 @@ import { budget } from '../media'
 import type { Deck, Paper, Slide, SlideTheme, Workbook } from '../model'
 import { compileCitations } from '../research/citations'
 import { splitTableRow, widthOf } from '../sheets/delimited'
-import { calculator, display } from '../sheets/formula'
+import { calculator, snapshotCell } from '../sheets/formula'
 import { cellsIn, parseRange, rangeName } from '../sheets/ranges'
 import { chartType, splitSlide, textGroups } from './arrange'
 import { gridText, pageData, numeric, printNumber, toChart, type DataLayout, type Grid } from './data'
@@ -205,7 +205,7 @@ export function sheetGrid(book: Workbook, index: number, area: string, firstHead
       if (raw.startsWith('=')) {
         const cell = evaluate(at, col, index)
         if (cell.error) errors++
-        row.push(display(cell.value))
+        row.push(snapshotCell(sheet, at, col, cell.value))
       } else row.push(raw.replace(/^'/, ''))
     }
     if (row.some((v) => v.trim())) rows.push(row)

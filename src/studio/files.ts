@@ -7,7 +7,7 @@ import { compileCitations } from './research/citations'
 import { notebookText } from './pdf/notebook'
 import { asCsl } from './research/csl'
 import { asBibTex, asRis } from './research/exchange'
-import { calculator, display } from './sheets/formula'
+import { calculator, displayCell } from './sheets/formula'
 import { delimited } from './sheets/delimited'
 
 export const exportsFor: Record<StudioKind, FileFormat[]> = {
@@ -79,8 +79,9 @@ export async function renderFile(work: Work, format: FileFormat, scope: string):
   if (format === 'pdf' && content.kind === 'pdf') return loadAttachment(work.id, scope)
   if (format === 'csv' && content.kind === 'sheet') {
     const evaluate = calculator(content)
-    const rows = content.sheets[content.active].rows.map((line, y) =>
-      line.map((_, x) => display(evaluate(y, x).value)),
+    const sheet = content.sheets[content.active]
+    const rows = sheet.rows.map((line, y) =>
+      line.map((_, x) => displayCell(sheet, y, x, evaluate(y, x).value)),
     )
     return bytesOf('\uFEFF' + delimited(rows, ',', true))
   }

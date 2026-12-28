@@ -1,4 +1,4 @@
-import { findDoi } from '../../studio/research/citations'
+import { citationTokens, findDoi } from '../../studio/research/citations'
 import type { Paper, Source } from '../../studio/model'
 import { fieldOrder, fields, sameRecord, type Review, type Study, type Support } from './model'
 import { supportFor, usable, type Verification } from './verify'
@@ -76,7 +76,7 @@ function pageMatch(item: Support, target: string) {
 export function auditCitations(paper: Paper, review: Review, state: Verification): CitationResult[] {
   const records = new Map(paper.references.map((s) => [s.key, s]))
   const results: CitationResult[] = []
-  const marks = /```[\s\S]*?```|`[^`\n]*`|\[@([\w:.-]+)(?:,\s*([^\]\n]+))?\]/g
+  const marks = citationTokens()
   let previous = 0,
     line = 1
   for (const marker of paper.text.matchAll(marks)) {

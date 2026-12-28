@@ -16,7 +16,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import type { Workbook } from '../model'
+import type { Workbook, Worksheet } from '../model'
 import { errorText, withoutFence } from '../model'
 import { Button, Assistant, Dialog, useCopy, useStudio, Toolstrip, type EditorProps } from '../shared'
 import {
@@ -30,7 +30,7 @@ import {
   widthOf,
   writeCells,
 } from './delimited'
-import { calculator, display } from './formula'
+import { calculator, displayCell } from './formula'
 import { DataAnalysis } from './DataAnalysis'
 import { MailMerge } from './SheetTools'
 import { RangeDialog } from './RangeDialog'
@@ -129,16 +129,15 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
     if (y !== yEnd || x !== xEnd) setEnd([yEnd, xEnd])
   }
   function showSelection() {
-    if (!end) return display(result.value)
+    if (!end) return displayCell(sheet, row, col, result.value)
     try {
-      return delimited(rangeData(range, sheet, evaluate, false), '\t', true)
+      return delimited(rangeData(range, sheet, evaluate, 'display'), '\t', true)
     } catch (e) {
       notify(errorText(e), true)
       return ''
     }
   }
-  function update(values: string[][], group?: string, y = row, x = col) {
-    const next = writeCells(sheet, y, x, values)
+  function replaceSheet(next: Worksheet, group?: string) {
     const size = sheets.reduce(
       (total, sheet, i) =>
         total + (i === active ? next : sheet).rows.reduce((n, line) => n + line.length, 0),
@@ -146,6 +145,9 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
     )
     if (size > 250000) throw new Error('工作簿超过 25 万格，请拆分后导入。')
     change({ ...book, sheets: sheets.map((entry, i) => (i === active ? next : entry)) }, group)
+  }
+  function update(values: string[][], group?: string, y = row, x = col) {
+    replaceSheet(writeCells(sheet, y, x, values), group)
   }
   function edit(text: string) {
     try {
@@ -205,7 +207,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
       if (end) {
         try {
           update(
-            rangeData(range, sheet, evaluate, true).map((line) => line.map(() => '')),
+            rangeData(range, sheet, evaluate, 'source').map((line) => line.map(() => '')),
             undefined,
             range.top,
             range.left,
@@ -230,6 +232,21 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
   function addSheet() {
     const name = sheetName('工作表 ' + (sheets.length + 1), sheets)
     change({ ...book, sheets: [...sheets, { name, rows: [] }], active: sheets.length })
+    move(0, 0, false)
+  }
+  function duplicateSheet() {
+    const size = (page: Worksheet) => page.rows.reduce((sum, line) => sum + line.length, 0)
+    if (sheets.reduce((sum, page) => sum + size(page), size(sheet)) > 250000) {
+      notify('复制后工作簿会超过 25 万格，请先缩小表格。', true)
+      return
+    }
+    const duplicate: Worksheet = {
+      ...sheet,
+      name: sheetName(sheet.name.slice(0, 28) + ' 副本', sheets),
+      rows: rows.map((line) => line.slice()),
+      percentFormats: sheet.percentFormats && { ...sheet.percentFormats },
+    }
+    change({ ...book, sheets: [...sheets, duplicate], active: sheets.length })
     move(0, 0, false)
   }
   function rename() {
@@ -277,7 +294,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
       for (let x = 0; x < rows[y].length; x++) {
         if (
           !rows[y][x].toLowerCase().includes(term) &&
-          !display(evaluate(y, x).value).toLowerCase().includes(term)
+          !displayCell(sheet, y, x, evaluate(y, x).value).toLowerCase().includes(term)
         )
           continue
         const place = y * maxCols + x
@@ -412,7 +429,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
                     const name = address(y, x),
                       selected = row === y && col === x
                     const computed = evaluate(y, x)
-                    const label = display(computed.value)
+                    const label = displayCell(sheet, y, x, computed.value)
                     return (
                       <td
                         key={x}
@@ -480,6 +497,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
             </button>
           ))}
           <Button icon={Plus} label="添加工作表" disabled={sheets.length >= 48} onClick={addSheet} />
+          <Button icon={Copy} label="复制工作表" disabled={sheets.length >= 48} onClick={duplicateSheet} />
           <Button icon={PenLine} label="重命名工作表" onClick={() => open('rename')} />
           <Button
             icon={Trash2}
@@ -517,7 +535,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
           row={row}
           col={col}
           initial={rangeLabel}
-          write={(y, x, values) => update(values, undefined, y, x)}
+          write={replaceSheet}
           highlight={highlight}
           append={(next) => {
             change(next)

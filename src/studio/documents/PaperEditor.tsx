@@ -22,7 +22,7 @@ import { PaperPreview } from './PaperPreview'
 import { Assistant, Button, Dialog, Empty, Tabs, useStudio, Toolstrip, type EditorProps } from '../shared'
 import { budget, figureKey, readFigure } from '../media'
 import { CitationDialog } from './CitationDialog'
-import { citeLabels, compileCitations } from '../research/citations'
+import { citationLocation, citeLabels, compileCitations } from '../research/citations'
 import { type Paper, type PaperStyle } from '../model'
 import { PaperFormat, PaperCheck } from './PaperOptions'
 import { words, revealOffset, insertFootnote } from './editor-tools'
@@ -90,10 +90,17 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
   }, [])
 
   useEffect(() => {
-    if (locator?.offset === undefined) return
+    const target =
+      locator?.sourceKey && locator.offset === undefined
+        ? citationLocation(text, locator.sourceKey)
+        : locator
+    if (target?.offset === undefined) {
+      if (locator?.sourceKey) notify('正文中未找到该题录的引文标记。可以在「引文」中查看题录。')
+      return
+    }
     if (mode === 'view') setPane('source')
-    const at = Math.min(text.length, Math.max(0, locator.offset))
-    const end = Math.min(text.length, at + Math.max(0, locator.length ?? 0))
+    const at = Math.min(text.length, Math.max(0, target.offset))
+    const end = Math.min(text.length, at + Math.max(0, target.length ?? 0))
     const frame = requestAnimationFrame(() => {
       const input = area.current
       if (!input) return

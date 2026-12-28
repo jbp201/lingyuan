@@ -119,10 +119,13 @@ export function delimited(rows: string[][], sep = ',', spreadsheetSafe = false):
       row
         .map((cell) => {
           const value =
-            spreadsheetSafe && /^[\s]*[=+\-@]/.test(cell) && !Number.isFinite(Number(cell))
+            spreadsheetSafe &&
+            /^\s*[=+\-@]/.test(cell) &&
+            !Number.isFinite(Number(cell)) &&
+            !/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?%$/.test(cell)
               ? "'" + cell
               : cell
-          return value.includes(sep) || /["\r\n]/.test(value)
+          return (row.length === 1 && value === '') || value.includes(sep) || /["\r\n]/.test(value)
             ? '"' + value.replace(/"/g, '""') + '"'
             : value
         })
@@ -158,12 +161,23 @@ export function writeCells(
 ): Worksheet {
   checkDimensions(startRow + cells.length, startCol + widthOf(cells), 0)
   const rows = sheet.rows.slice()
+  let formats = sheet.percentFormats
   for (let y = 0; y < cells.length; y++) {
     const target = startRow + y
     while (rows.length <= target) rows.push([])
     const line = [...rows[target]]
     while (line.length < startCol) line.push('')
-    for (let x = 0; x < cells[y].length; x++) line[startCol + x] = cells[y][x]
+    for (let x = 0; x < cells[y].length; x++) {
+      const value = cells[y][x]
+      line[startCol + x] = value
+      if (!value && formats) {
+        const key = address(target, startCol + x)
+        if (formats[key]) {
+          if (formats === sheet.percentFormats) formats = { ...formats }
+          delete formats[key]
+        }
+      }
+    }
     rows[target] = line
   }
   checkDimensions(
@@ -171,5 +185,5 @@ export function writeCells(
     widthOf(rows),
     rows.reduce((sum, line) => sum + line.length, 0),
   )
-  return { ...sheet, rows }
+  return { ...sheet, rows, percentFormats: formats }
 }

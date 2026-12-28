@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   LibraryBig,
   ArrowRight,
@@ -46,12 +46,15 @@ interface Resume {
   diverse: boolean
   selections: KnowledgeHit[]
   draft: EvidenceDraft
-  layer?: Layer
+  desk: boolean
 }
-// Opening an original unmounts this page. Retain one in-memory return point, never across accounts.
+// Returning from a chat, an exported work or an original goes through a fresh
+// mount. Keep only this session's selection, and revalidate it against the index.
 let returnPoint: Resume | undefined
+let accountSession = 0
 if (typeof window !== 'undefined')
   window.addEventListener('lingyuan:scope-leave', () => {
+    ++accountSession
     returnPoint = undefined
   })
 const blank: EvidenceDraft = { prompt: '', answer: '' }
@@ -62,12 +65,10 @@ export default function Knowledge(props: KnowledgeProps) {
 
 function Workspace({ api }: { api: KnowledgeProps }) {
   const { scope, notes } = api
-  const { library, loaded, error, setError, reload, reloadCards } = useLibrary(scope, notes)
+  const { library, loaded, checked, error, setError, reload, reloadCards } = useLibrary(scope, notes)
   const { indexes, topics, cards } = library
+  const [session] = useState(() => accountSession)
   const [resume] = useState(() => (returnPoint?.scope === scope ? returnPoint : undefined))
-  useEffect(() => {
-    returnPoint = undefined
-  }, [])
   const [topicId, choose] = useState(resume?.topicId || '')
   const [omitted, omit] = useState(() => resume?.omitted || new Set<string>())
   const [view, tab] = useState<View>(resume?.view || 'search')
@@ -76,10 +77,15 @@ function Workspace({ api }: { api: KnowledgeProps }) {
   const [diverse, diversify] = useState(resume?.diverse ?? false)
   const [limit, more] = useState(12)
   const [layer, show] = useState<Layer | undefined>(() =>
-    resumeReview(scope) ? { type: 'review' } : resume?.layer,
+    resumeReview(scope) ? { type: 'review' } : resume?.desk ? { type: 'desk' } : undefined,
   )
   const [selections, select] = useState<KnowledgeHit[]>(resume?.selections || [])
   const [draft, edit] = useState<EvidenceDraft>(resume?.draft || blank)
+  const desk = layer?.type === 'desk'
+  useLayoutEffect(() => {
+    if (session !== accountSession) return
+    returnPoint = { scope, view, topicId, savedFilter, omitted, diverse, request, selections, draft, desk }
+  }, [scope, session, view, topicId, savedFilter, omitted, diverse, request, selections, draft, desk])
   const feed = useRef<HTMLDivElement>(null)
   const topic = topics.find((t) => t.id === topicId)
   const byId = useMemo(() => new Map(indexes.map((item) => [item.source.id, item])), [indexes])
@@ -125,12 +131,12 @@ function Workspace({ api }: { api: KnowledgeProps }) {
   )
   const freshSelection = selections.length === tray.length
   useEffect(() => {
-    if (!loaded || freshSelection) return
+    if (!checked || freshSelection) return
     select(tray)
     edit((prev) => ({ ...prev, answer: '' }))
     setError('原件已更新或被移除，已从本次提问中移除对应摘录。')
     if (layer?.type === 'desk') show(undefined)
-  }, [loaded, freshSelection, tray, layer, setError])
+  }, [checked, freshSelection, tray, layer, setError])
   useEffect(() => {
     if (feed.current) feed.current.scrollTop = 0
     more(12)
@@ -153,18 +159,6 @@ function Workspace({ api }: { api: KnowledgeProps }) {
     search(emptySearch)
   }
   const original = (source: KnowledgeSource, hit?: KnowledgeHit) => {
-    returnPoint = {
-      scope,
-      view,
-      topicId,
-      savedFilter,
-      omitted,
-      diverse,
-      request,
-      selections: tray,
-      draft,
-      layer: layer?.type === 'desk' ? layer : undefined,
-    }
     if (source.kind === 'note') api.openNote(source.originId)
     else api.openStudio({ kind: source.kind, itemId: source.originId, locator: hit?.locator })
   }
@@ -279,6 +273,19 @@ function Workspace({ api }: { api: KnowledgeProps }) {
         <div className="loading">
           <LoaderCircle size={22} className="spin" />
           正在读取知识库
+        </div>
+      ) : !checked ? (
+        <div className="lyk-placeholder">
+          <p>本次未能核对来源，已保留当前选择。</p>
+          <button
+            className="btn"
+            onClick={() => {
+              setError('')
+              void reload()
+            }}
+          >
+            重新读取知识库
+          </button>
         </div>
       ) : empty ? (
         <Start add={add} />
@@ -440,7 +447,7 @@ function Workspace({ api }: { api: KnowledgeProps }) {
           }}
         />
       )}
-      {layer?.type === 'desk' && !!tray.length && freshSelection && (
+      {layer?.type === 'desk' && checked && !!tray.length && freshSelection && (
         <EvidenceDesk
           api={api}
           hits={tray}

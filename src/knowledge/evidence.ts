@@ -151,6 +151,7 @@ export async function exportEvidence(
   title: string,
   prompt: string,
   answer: string,
+  signal?: AbortSignal,
 ) {
   const content = evidenceReport(title, hits, prompt, answer)
   switch (output) {
@@ -195,11 +196,13 @@ export async function exportEvidence(
           ],
         })
       const item = await createWork(title + ' · 证据矩阵', { kind: 'sheet', active: 0, sheets }, api.scope)
+      check(signal)
       api.openStudio({ itemId: item.id, kind: item.kind })
       return ''
     }
     case 'document': {
       const item = await createWork(title, blankPaper(content), api.scope)
+      check(signal)
       api.openStudio({ itemId: item.id, kind: item.kind })
       return ''
     }
