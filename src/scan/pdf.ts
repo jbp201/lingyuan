@@ -1,5 +1,6 @@
 import type { Paper, ScanBook } from './contract'
 import { renderScan } from './images'
+import { outputTitle } from './marks'
 
 export type PdfOptions = { paper: Paper; compact: boolean; margin: boolean }
 
@@ -12,7 +13,7 @@ export async function buildPdf(
 ) {
   const { PDFDocument } = await import('pdf-lib')
   const doc = await PDFDocument.create({ updateMetadata: false })
-  doc.setTitle(book.title.trim() || '随手扫描')
+  doc.setTitle(outputTitle(book))
   doc.setCreator('灵元 · 随手扫描')
   doc.setProducer('灵元')
   for (const [index, page] of book.pages.entries()) {

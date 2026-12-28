@@ -5,6 +5,7 @@ import type { Point, Quad } from './contract'
 type Size = { width: number; height: number }
 type View = Point & { scale: number }
 type Gesture =
+  | { kind: 'draw' }
   | { kind: 'corner'; index: number; start: Point; base: Quad; last: Quad }
   | { kind: 'pan'; start: Point; view: View }
   | { kind: 'zoom'; mid: Point; distance: number; view: View }
@@ -32,7 +33,13 @@ function zoomed(host: Size, page: Size, view: View, anchor: Point, to: Point, sc
   })
 }
 
-export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corners: Quad) => void) {
+type Drawing = {
+  begin: (p: Point, width: number, height: number) => void
+  move: (p: Point) => void
+  end: (commit: boolean) => void
+}
+type Options = { crop?: { corners: Quad; apply: (corners: Quad) => void }; draw?: Drawing }
+export function useImageGesture(size: Size, { crop, draw }: Options) {
   const host = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Point>())
   const gesture = useRef<Gesture | null>(null)
@@ -61,6 +68,7 @@ export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corn
     if (!target) return
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
+      if (gesture.current) return
       const rect = target.getBoundingClientRect()
       const point = { x: e.clientX - rect.left, y: e.clientY - rect.top }
       setTransform((prev) =>
@@ -75,6 +83,10 @@ export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corn
     const r = event.currentTarget.getBoundingClientRect()
     return { x: event.clientX - r.left, y: event.clientY - r.top }
   }
+  const point = (p: Point) => ({
+    x: clamp((p.x - left) / width, 0, 1),
+    y: clamp((p.y - top) / height, 0, 1),
+  })
   function down(event: DragEvent<HTMLDivElement>) {
     if (event.button !== 0 || pointers.current.size >= 2) return
     const p = relative(event)
@@ -82,7 +94,8 @@ export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corn
     pointers.current.set(event.pointerId, p)
     if (pointers.current.size === 2) {
       const before = gesture.current
-      if (before?.kind === 'corner' && before.base !== before.last) apply(before.last)
+      if (before?.kind === 'corner' && before.base !== before.last) crop?.apply(before.last)
+      if (before?.kind === 'draw') draw?.end(false)
       setDrag(undefined)
       const [a, b] = pointers.current.values()
       gesture.current = { kind: 'zoom', mid: middle(a, b), distance: Math.max(2, distance(a, b)), view }
@@ -90,10 +103,14 @@ export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corn
     }
     const target =
       event.target instanceof Element ? event.target.closest<HTMLElement>('[data-scan-corner]') : null
-    if (target && quad) {
+    if (target && crop) {
+      const quad = crop.corners
       const index = Number(target.dataset.scanCorner)
       gesture.current = { kind: 'corner', index, start: p, base: quad, last: quad }
       setDrag({ index, corners: quad })
+    } else if (draw && p.x >= left && p.x <= left + width && p.y >= top && p.y <= top + height) {
+      gesture.current = { kind: 'draw' }
+      draw.begin(point(p), width, height)
     } else gesture.current = { kind: 'pan', start: p, view }
   }
 
@@ -102,7 +119,14 @@ export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corn
     if (!current || !pointers.current.has(event.pointerId)) return
     const p = relative(event)
     pointers.current.set(event.pointerId, p)
-    if (current.kind === 'corner') {
+    if (current.kind === 'draw') {
+      const samples = event.nativeEvent.getCoalescedEvents?.()
+      if (samples?.length) {
+        const rect = event.currentTarget.getBoundingClientRect()
+        for (const sample of samples)
+          draw?.move(point({ x: sample.clientX - rect.left, y: sample.clientY - rect.top }))
+      } else draw?.move(point(p))
+    } else if (current.kind === 'corner') {
       const a = current.base[current.index]
       current.last = moveCorner(current.last, current.index, {
         x: a.x + (p.x - current.start.x) / width,
@@ -136,7 +160,10 @@ export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corn
     if (!pointers.current.delete(event.pointerId)) return
     const current = gesture.current
     if (current?.kind === 'corner' && current.base !== current.last && event.type !== 'pointercancel') {
-      apply(current.last)
+      crop?.apply(current.last)
+    } else if (current?.kind === 'draw') {
+      if (event.type === 'pointerup') draw?.move(point(relative(event)))
+      draw?.end(event.type === 'pointerup')
     }
     setDrag(undefined)
     const [start] = pointers.current.values()
@@ -145,6 +172,7 @@ export function useImageGesture(size: Size, quad: Quad | undefined, apply: (corn
   function reset() {
     if (view.scale === 1 && !gesture.current) return false
     pointers.current.clear()
+    if (gesture.current?.kind === 'draw') draw?.end(false)
     gesture.current = null
     setDrag(undefined)
     setTransform(initial)

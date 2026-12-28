@@ -14,6 +14,7 @@ import {
   ImagePlus,
   Layers,
   Maximize2,
+  PenLine,
   Plus,
   Redo2,
   RotateCw,
@@ -28,6 +29,7 @@ import { platform } from '../platform'
 import { entire, imageVersion, oriented, outdated, rotate, rotated, shape } from './geometry'
 import type { Adjustment, Filter, ScanBook, ScanPage } from './contract'
 import type { Archive } from './library'
+import { masked, pageText } from './marks'
 
 type AddProps = { pick: () => void; shoot: () => void; disabled: boolean }
 export function InputButtons({ pick, shoot, disabled }: AddProps) {
@@ -53,7 +55,7 @@ export function InputButtons({ pick, shoot, disabled }: AddProps) {
         disabled={disabled}
       >
         <ImagePlus size={18} />
-        {platform.kind === 'android' ? '从相册选取' : '导入图片'}
+        {platform.kind === 'android' ? '图片或 PDF' : '导入图片或 PDF'}
       </button>
     </>
   )
@@ -83,10 +85,10 @@ export function EmptyScan({ sample, ...input }: AddProps & { sample: () => void 
       <h2>把纸上的内容带进工作台</h2>
       <p>
         {platform.kind === 'android'
-          ? '拍照或从相册选择多张图片。'
-          : '拖入多张图片，或粘贴剪贴板中的图片。'}
+          ? '拍照、选择多张图片，或从 PDF 中选页。'
+          : '拖入图片或 PDF，也可以直接粘贴图片。'}
         <br />
-        调好四角、校对文字，整理成一份 PDF。
+        校正边界、遮挡隐私、手写标记，整理成 PDF。
       </p>
       <div className="lys-empty-actions">
         <InputButtons {...input} />
@@ -138,8 +140,8 @@ export function Pages({ book, page, archive, mobile, pick, remove }: PagesProps)
             data-scan-page={i + 1}
             aria-current={item === page ? 'page' : undefined}
             data-over={target === i}
-            title={item.name}
-            aria-label={`第 ${i + 1} 页，${item.name}`}
+            title={masked(item) ? '已遮挡扫描页' : item.name}
+            aria-label={`第 ${i + 1} 页，${masked(item) ? '已遮挡扫描页' : item.name}`}
             onClick={() => archive.select(item.id)}
             draggable={!mobile}
             onDragStart={(event) => {
@@ -172,12 +174,16 @@ export function Pages({ book, page, archive, mobile, pick, remove }: PagesProps)
               draggable={false}
               src={item.thumb}
               alt=""
-              style={{
-                transform: `rotate(${item.rotation * 90}deg) scale(${item.rotation % 2 ? 0.82 : 1})`,
-              }}
+              style={
+                item.marks?.length
+                  ? undefined
+                  : {
+                      transform: `rotate(${item.rotation * 90}deg) scale(${item.rotation % 2 ? 0.82 : 1})`,
+                    }
+              }
             />
             <span>{i + 1}</span>
-            {item.text.trim() && (
+            {pageText(item).trim() && (
               <i title={outdated(item) ? '图像有更新' : '已录入文字'} data-outdated={outdated(item)}>
                 <CheckCheck size={12} />
               </i>
@@ -186,8 +192,8 @@ export function Pages({ book, page, archive, mobile, pick, remove }: PagesProps)
         ))}
         <button
           type="button"
-          title="添加图片"
-          aria-label="添加图片"
+          title="添加图片或 PDF"
+          aria-label="添加图片或 PDF"
           className="lys-add-thumb"
           onClick={pick}
         >
@@ -252,6 +258,7 @@ export function ImageTools({
   tools,
   crop,
   toggle,
+  mark,
   index,
   count,
 }: {
@@ -259,11 +266,14 @@ export function ImageTools({
   tools: Tools
   crop: boolean
   toggle: () => void
+  mark: () => void
   index: number
   count: number
 }) {
   const { width, height } = oriented(page)
   const output = shape(width, height, page.corners)
+  const locked = !!page.marks?.length
+  const reason = '请先移除本页的标记和遮挡，以免位置偏移'
   return (
     <div className="lys-image-tools">
       <span className="lys-page-index">
@@ -276,7 +286,12 @@ export function ImageTools({
       <IconButton icon={Undo2} label="撤销调整" disabled={!tools.canUndo} onClick={tools.undo} />
       <IconButton icon={Redo2} label="重做调整" disabled={!tools.canRedo} onClick={tools.redo} />
       <span className="lys-divider" />
-      <IconButton icon={RotateCw} label="顺时针旋转 90°" onClick={() => tools.change(rotated(page))} />
+      <IconButton
+        icon={RotateCw}
+        label={locked ? reason : '顺时针旋转 90°'}
+        disabled={locked}
+        onClick={() => tools.change(rotated(page))}
+      />
       {crop && (
         <>
           <IconButton
@@ -297,12 +312,25 @@ export function ImageTools({
       <button
         type="button"
         data-scan-action="crop"
+        disabled={locked}
+        title={locked ? reason : undefined}
         aria-pressed={crop}
         className={crop ? 'btn sm primary' : 'btn sm'}
         onClick={toggle}
       >
         {crop ? <Check size={15} /> : <Crop size={15} />}
         {crop ? '完成' : '裁切'}
+      </button>
+      <button
+        type="button"
+        className={locked ? 'btn sm primary' : 'btn sm'}
+        data-scan-action="mark"
+        aria-label="遮挡与手写标记"
+        title="遮挡与手写标记"
+        onClick={mark}
+      >
+        <PenLine size={15} />
+        标记
       </button>
     </div>
   )
@@ -335,7 +363,7 @@ export function DetailsPanel({
 }) {
   const index = pages.indexOf(page)
   const total = pages.length
-  const text = page.text
+  const text = pageText(page)
   const chars = text.trim().length
   return (
     <aside className="lys-details" data-text={textOpen}>
@@ -438,7 +466,11 @@ export function DetailsPanel({
             )}
           </div>
         )}
-        <p>识别文字可能有误，请核对数字、专名和标点。</p>
+        <p>
+          {masked(page)
+            ? '仅识别遮挡后的图像，导出前请确认文字中没有敏感内容。'
+            : '识别文字可能有误，请核对数字、专名和标点。'}
+        </p>
       </section>
     </aside>
   )

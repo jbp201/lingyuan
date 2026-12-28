@@ -888,6 +888,9 @@
   }
 }
 @media (max-width: 380px) {
+  .lys-root[data-mobile='true'] .lys-image-tools .icon-btn {
+    width: clamp(31px, 10.3vw, 36px);
+  }
   .lys-page-index {
     font-size: 10px;
   }

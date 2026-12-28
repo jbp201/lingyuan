@@ -1,5 +1,6 @@
 import type { Filter, ProcessInput, Raster } from './contract'
 import { clamp, perspective, shape, usable } from './geometry'
+import { maskBox } from './marks'
 
 function project({ width, height, corners, pixels }: ProcessInput): Raster {
   if (!usable(corners)) throw new Error('请按纸张边界重新摆放四角。')
@@ -96,6 +97,14 @@ function enhance({ width, height, pixels }: Raster, filter: Filter) {
 
 export function processPage(input: ProcessInput): Raster {
   const image = project(input)
+  // Don't let hidden text influence the local brightness correction on surrounding pixels.
+  for (const mask of input.masks ?? []) {
+    const box = maskBox(mask, image.width, image.height)
+    for (let y = box.top; y < box.bottom; y++) {
+      const offset = y * image.width
+      image.pixels.fill(255, (offset + box.left) * 4, (offset + box.right) * 4)
+    }
+  }
   enhance(image, input.filter)
   return image
 }

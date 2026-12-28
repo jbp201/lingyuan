@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { readData, writeData } from '../core/storage'
+import { imageVersion } from './geometry'
 import type { Adjustment, ScanBook, ScanPage, Shelf } from './contract'
 import { removeSource } from './sources'
 
@@ -147,7 +148,29 @@ class ScanArchive {
     this.edit((book) => (id === book.selected ? book : { ...book, selected: id }))
   }
   update(id: string, patch: Partial<Adjustment & Pick<ScanPage, 'text' | 'textFor' | 'edited'>>) {
-    this.edit((book) => ({ ...book, pages: book.pages.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))
+    this.edit((book) => ({
+      ...book,
+      pages: book.pages.map((p) => {
+        if (p.id !== id) return p
+        if (patch.textFor && patch.textFor !== imageVersion(p)) return p
+        // A mask belongs to the corrected page. Never move it by applying an old crop or undo.
+        if (
+          p.marks?.length &&
+          ((patch.corners && patch.corners !== p.corners) ||
+            (patch.rotation !== undefined && patch.rotation !== p.rotation))
+        )
+          return p
+        return { ...p, ...patch, textMask: patch.textFor ? p.maskRevision : p.textMask }
+      }),
+    }))
+  }
+  replaceMarkedPages(pages: ReadonlyMap<ScanPage, ScanPage>) {
+    this.edit((book) => {
+      if (![...pages.keys()].every((page) => book.pages.includes(page))) {
+        throw new Error('扫描页已更新，请重新打开标记工具。')
+      }
+      return { ...book, pages: book.pages.map((page) => pages.get(page) ?? page) }
+    })
   }
   move(id: string, to: number) {
     this.edit((book) => {

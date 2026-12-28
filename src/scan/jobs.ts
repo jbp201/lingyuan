@@ -5,16 +5,18 @@ import { base64Encode } from '../shared/lan'
 import type { Progress, ScanBook, ScanPage, ScanProps } from './contract'
 import { imageVersion } from './geometry'
 import { importPage, renderScan } from './images'
-import { titleOf, type Archive } from './library'
+import type { Archive } from './library'
+import { outputTitle, pageText } from './marks'
+import { isPdf, usePdfImport } from './pdf-import'
 import { buildPdf, type PdfOptions } from './pdf'
 
 export type Output =
   'pdf' | 'share' | 'studio-pdf' | 'document' | 'note' | 'text' | 'chat' | 'image' | 'visual'
-type Task = (signal: AbortSignal, step: (index: number) => void) => Promise<void>
+type Task = (signal: AbortSignal, step: (index: number, pages?: number) => void) => Promise<void>
 
 function fileBase(book: ScanBook) {
   return (
-    titleOf(book)
+    outputTitle(book)
       .replace(/[\p{Cc}<>:"/\\|?*]/gu, '_')
       .slice(0, 90)
       .replace(/[. ]+$/, '') || '扫描件'
@@ -22,9 +24,10 @@ function fileBase(book: ScanBook) {
 }
 export function recognizedText(book: ScanBook, markdown = false) {
   return book.pages
-    .map((page, i) =>
-      page.text.trim() ? `${markdown ? '## ' : ''}第 ${i + 1} 页\n\n${page.text.trim()}` : '',
-    )
+    .map((page, i) => {
+      const text = pageText(page).trim()
+      return text ? `${markdown ? '## ' : ''}第 ${i + 1} 页\n\n${text}` : ''
+    })
     .filter(Boolean)
     .join('\n\n')
 }
@@ -38,7 +41,7 @@ async function deliver(
   signal: AbortSignal,
   step: (index: number) => void,
 ) {
-  const title = titleOf(book),
+  const title = outputTitle(book),
     name = fileBase(book)
   const index = book.pages.indexOf(current) + 1
   if (output === 'pdf' || output === 'share' || output === 'studio-pdf') {
@@ -95,8 +98,9 @@ async function deliver(
   }
 }
 
-export function useScanJobs(props: ScanProps, archive: Archive, onAdded: () => void) {
+export function useScanJobs(props: ScanProps, archive: Archive, onAdded: (crop: boolean) => void) {
   const active = useRef<AbortController | null>(null)
+  const { prompt, importPdf } = usePdfImport()
   const [progress, show] = useState<Progress>()
   useEffect(() => {
     const stop = () => active.current?.abort()
@@ -111,7 +115,8 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: () => v
     if (active.current) return
     const controller = new AbortController()
     active.current = controller
-    const step = (index: number) => show({ label, total, current: index + 1 })
+    const step = (index: number, pages?: number) =>
+      show({ label, total: pages ?? total, current: index + 1 })
     step(0)
     try {
       await task(controller.signal, step)
@@ -134,24 +139,31 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: () => v
     await start('导入扫描页', input === 'sample' ? 2 : input.length, async (signal, step) => {
       const files = input === 'sample' ? await (await import('./sample')).samplePages() : input
       let imported = 0
-      const skipped: string[] = []
+      let skipped = 0
+      async function add(file: File, pdf = false) {
+        const page = await importPage(props.scope, file, signal, pdf)
+        archive.add(page, imported === 0)
+        if (imported === 0) onAdded(!pdf)
+        imported++
+      }
       for (const [index, file] of files.entries()) {
         signal.throwIfAborted()
         step(index)
         try {
-          const page = await importPage(props.scope, file, signal)
-          archive.add(page, imported === 0)
-          if (imported === 0) onAdded()
-          imported++
+          if (isPdf(file)) {
+            await importPdf(file, signal, (image, n, count) => {
+              step(n, count)
+              return add(image, true)
+            })
+          } else await add(file)
         } catch (problem) {
           signal.throwIfAborted()
           if (files.length === 1) throw problem
-          skipped.push(file.name)
+          skipped++
         }
       }
       await archive.flush()
-      if (skipped.length)
-        toast(`已导入 ${imported} 页，另有 ${skipped.length} 张无法读取（${skipped[0]}）。`, 'alert')
+      if (skipped) toast(`已导入 ${imported} 页，另有 ${skipped} 份文件未能完整读取。`, 'alert')
     })
   }
 
@@ -167,7 +179,7 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: () => v
         signal,
       )
       archive.add(page, true)
-      onAdded()
+      onAdded(true)
       await archive.flush()
     })
   }
@@ -208,5 +220,13 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: () => v
       await deliver(props, book, page, output, options, signal, step)
     })
   }
-  return { progress, cancel: () => active.current?.abort(), importFiles, capture, recognize, exportTo }
+  return {
+    progress,
+    prompt,
+    cancel: () => active.current?.abort(),
+    importFiles,
+    capture,
+    recognize,
+    exportTo,
+  }
 }

@@ -18,6 +18,7 @@ import { Modal, Confirm, IconButton } from '../ui/primitives'
 import { platform } from '../platform'
 import { outdated } from './geometry'
 import { titleOf, type Archive } from './library'
+import { masked, outputTitle, pageText } from './marks'
 import type { ScanBook, Shelf } from './contract'
 import type { Output } from './jobs'
 import type { PdfOptions } from './pdf'
@@ -84,7 +85,7 @@ export function LibraryDialog({
           ))}
         </div>
       ) : (
-        <p className="footnote">导入图片后，扫描件会自动保存在这里。</p>
+        <p className="footnote">导入图片或 PDF 页面后，扫描件会自动保存在这里。</p>
       )}
       {deleting && (
         <Confirm
@@ -133,13 +134,14 @@ export function ExportDialog({
 }) {
   const [options, configure] = useState(preferences)
   const pages = book.pages
-  const count = pages.filter((p) => p.text.trim()).length
+  const count = pages.filter((p) => pageText(p).trim()).length
+  const protectedCount = pages.filter(masked).length
   const stale = pages.filter(outdated).length
   const run = (output: Output) => send(output, options)
   return (
     <Modal
       title="导出与使用"
-      hint={`${titleOf(book)} · ${pages.length} 页`}
+      hint={`${outputTitle(book)} · ${pages.length} 页`}
       extra="lys-dialog"
       close={close}
       foot={
@@ -162,6 +164,12 @@ export function ExportDialog({
         </>
       }
     >
+      {protectedCount > 0 && (
+        <p className="lys-warning">
+          {protectedCount} 页含遮挡。图像和 PDF 会写入黑块，导出名称统一为「已遮挡扫描件」。
+          请逐页核对边缘及校对文字。本机草稿仍可恢复原图。
+        </p>
+      )}
       <section className="lys-route">
         <h3>多页 PDF</h3>
         <div className="lys-switch" aria-label="纸张">

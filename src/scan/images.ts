@@ -1,6 +1,7 @@
 import type { ProcessInput, Raster, Rotation, ScanPage } from './contract'
 import { detectPaper } from './detect'
 import { entire } from './geometry'
+import { masks, paintMarks } from './marks'
 import { processPage } from './raster'
 import { partCount, sourceImage, storeSource } from './sources'
 
@@ -62,7 +63,12 @@ async function bitmapOf(blob: Blob) {
   }
 }
 
-export async function importPage(scope: string, file: File, signal: AbortSignal): Promise<ScanPage> {
+export async function importPage(
+  scope: string,
+  file: File,
+  signal: AbortSignal,
+  fromPdf = false,
+): Promise<ScanPage> {
   if (file.size > 40 * 1024 * 1024) throw new Error('单张图片不能超过 40 MB。')
   if (
     !file.size ||
@@ -76,9 +82,12 @@ export async function importPage(scope: string, file: File, signal: AbortSignal)
   let page: ScanPage
   try {
     if (bitmap.width < 16 || bitmap.height < 16) throw new Error('图片过小，无法作为扫描页。')
-    const small = resize(bitmap, 0, 320)
-    const detected = detectPaper(pixels(small))
-    release(small.canvas)
+    let detected: ScanPage['detected']
+    if (!fromPdf) {
+      const small = resize(bitmap, 0, 320)
+      detected = detectPaper(pixels(small))
+      release(small.canvas)
+    }
     const thumb = resize(bitmap, 0, 192)
     page = {
       id,
@@ -148,8 +157,9 @@ export interface RenderedImage {
   height: number
   blob: Blob
 }
-export type RenderMode = 'crop' | 'preview' | 'print' | 'compact' | 'ocr'
+export type RenderMode = 'crop' | 'preview' | 'print' | 'compact' | 'ocr' | 'thumbnail'
 const limits: Record<RenderMode, number> = {
+  thumbnail: 420,
   crop: 1600,
   preview: 1560,
   print: 3100,
@@ -174,13 +184,14 @@ export async function renderScan(
     bitmap.close()
   }
   try {
-    if (mode !== 'crop') {
-      const input = { ...pixels(ctx), corners: page.corners, filter: page.filter }
+    if (mode !== 'crop' || page.marks?.length) {
+      const input = { ...pixels(ctx), corners: page.corners, filter: page.filter, masks: masks(page.marks) }
       release(ctx.canvas)
       const out = await workerRender(input, signal)
       signal.throwIfAborted()
       ctx = surface(out.width, out.height)
       ctx.putImageData(new ImageData(out.pixels, out.width, out.height), 0, 0)
+      if (page.marks?.length) paintMarks(ctx, page.marks)
     }
     signal.throwIfAborted()
     const blob = await encode(ctx.canvas, mode === 'compact' ? 0.8 : mode === 'ocr' ? 0.96 : 0.92)
@@ -188,5 +199,22 @@ export async function renderScan(
     return { width: ctx.canvas.width, height: ctx.canvas.height, blob }
   } finally {
     release(ctx.canvas)
+  }
+}
+
+export async function thumbnail(scope: string, page: ScanPage, signal: AbortSignal) {
+  const view = page.marks?.length
+    ? page
+    : { ...page, corners: entire(), rotation: 0 as const, filter: 'original' as const }
+  const image = await renderScan(scope, view, 'thumbnail', signal)
+  const bitmap = await bitmapOf(image.blob)
+  try {
+    signal.throwIfAborted()
+    const thumb = resize(bitmap, 0, 192)
+    const url = thumb.canvas.toDataURL('image/jpeg', 0.8)
+    release(thumb.canvas)
+    return url
+  } finally {
+    bitmap.close()
   }
 }

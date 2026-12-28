@@ -6,6 +6,10 @@ import { Confirm, IconButton, Loading, Spinner } from '../ui/primitives'
 import { ScanCanvas, type CanvasActions } from './ScanCanvas'
 import { DetailsPanel, EmptyScan, ImageTools, Pages, useAdjustments } from './Panels'
 import { ExportDialog, LibraryDialog } from './Dialogs'
+import { PdfSelector } from './PdfSelector'
+import { MarkEditor } from './MarkEditor'
+import { isPdf } from './pdf-import'
+import { pageText } from './marks'
 import type { ScanBook, ScanPage, ScanProps } from './contract'
 import type { PdfOptions } from './pdf'
 import { acceptedImages } from './images'
@@ -15,7 +19,7 @@ import './scan.css'
 
 export type { ScanProps, ScanRequest } from './contract'
 
-type Tab = 'archive' | 'export' | 'remove' | 'replace'
+type Tab = 'archive' | 'export' | 'remove' | 'replace' | 'mark'
 type Editor = {
   book: ScanBook
   page: ScanPage
@@ -27,6 +31,7 @@ type Editor = {
   textOpen: boolean
   showText: (v: boolean) => void
   remove: () => void
+  mark: () => void
   ocr: (batch: boolean) => void
   ref?: RefObject<CanvasActions | null>
 }
@@ -42,10 +47,11 @@ function ScanEditor({
   showText,
   ocr,
   remove,
+  mark,
   ref,
 }: Editor) {
   const tools = useAdjustments(page, archive)
-  const counts = book.pages.filter((item) => !item.text.trim()).length
+  const counts = book.pages.filter((item) => !pageText(item).trim()).length
   return (
     <div className="lys-work">
       <Pages book={book} page={page} archive={archive} mobile={mobile} pick={pick} remove={remove} />
@@ -55,6 +61,7 @@ function ScanEditor({
           tools={tools}
           crop={crop}
           toggle={() => toggleCrop(!crop)}
+          mark={mark}
           index={book.pages.indexOf(page) + 1}
           count={book.pages.length}
         />
@@ -66,6 +73,9 @@ function ScanEditor({
           change={(corners) => tools.change({ corners })}
         />
         {crop && <div className="lys-crop-help">拖动四角对齐纸张 · {mobile ? '双指' : '滚轮'}缩放</div>}
+        {!!page.marks?.length && (
+          <div className="lys-crop-help">如需裁切或旋转，请先在“标记”中移除本页标记</div>
+        )}
       </section>
       <DetailsPanel
         page={page}
@@ -95,9 +105,9 @@ function ScanSession(props: ScanProps) {
   const [textOpen, textPanel] = useState(false)
   const [options, setOptions] = useState<PdfOptions>({ paper: 'a4', compact: false, margin: true })
   const [dragging, hover] = useState(false)
-  const jobs = useScanJobs(props, archive, () => {
+  const jobs = useScanJobs(props, archive, (enterCrop) => {
     textPanel(false)
-    setCrop(true)
+    setCrop(enterCrop)
   })
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -117,14 +127,14 @@ function ScanSession(props: ScanProps) {
   }
   function recognize(batch: boolean, replace = false) {
     if (!book || !page) return
-    if (!batch && page.text.trim() && !replace) {
+    if (!batch && pageText(page).trim() && !replace) {
       open('replace')
       return
     }
     open(undefined)
     setCrop(false)
     if (mobile) textPanel(true)
-    void jobs.recognize(batch ? book.pages.filter((item) => !item.text.trim()) : [page])
+    void jobs.recognize(batch ? book.pages.filter((item) => !pageText(item).trim()) : [page])
   }
   function resetView() {
     setCrop(false)
@@ -132,11 +142,11 @@ function ScanSession(props: ScanProps) {
     open(undefined)
   }
   useEffect(() => {
-    if (!book || busy || !props.request || seen.current === props.request.id) return
+    if (!book || busy || dialog || !props.request || seen.current === props.request.id) return
     seen.current = props.request.id
     add(props.request.files)
     props.onConsumed?.(props.request.id)
-  }, [book?.id, props.request, busy])
+  }, [book?.id, props.request, busy, dialog])
   useEffect(() => {
     const element = root.current
     if (!element) return
@@ -164,8 +174,8 @@ function ScanSession(props: ScanProps) {
     const paste = (e: ClipboardEvent) => {
       if (!book || busy || dialog || document.querySelector('dialog[open]')) return
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return
-      const files = Array.from(e.clipboardData?.files ?? []).filter((file) =>
-        file.type.startsWith('image/'),
+      const files = Array.from(e.clipboardData?.files ?? []).filter(
+        (file) => file.type.startsWith('image/') || isPdf(file),
       )
       if (files.length) {
         e.preventDefault()
@@ -199,7 +209,7 @@ function ScanSession(props: ScanProps) {
       data-scan-studio=""
       data-mobile={mobile}
       onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes('Files') || busy) return
+        if (!event.dataTransfer.types.includes('Files') || busy || dialog) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'copy'
         hover(true)
@@ -211,14 +221,14 @@ function ScanSession(props: ScanProps) {
       onDrop={(event) => {
         event.preventDefault()
         hover(false)
-        if (!busy) add(Array.from(event.dataTransfer.files))
+        if (!busy && !dialog) add(Array.from(event.dataTransfer.files))
       }}
     >
       <input
         type="file"
         hidden
         multiple
-        accept={acceptedImages}
+        accept={acceptedImages + ',application/pdf,.pdf'}
         ref={input}
         data-scan-input=""
         onChange={(e) => {
@@ -264,8 +274,8 @@ function ScanSession(props: ScanProps) {
               type="button"
               className="icon-btn"
               data-scan-action="add"
-              aria-label="添加图片"
-              title="添加图片"
+              aria-label="添加图片或 PDF"
+              title="添加图片或 PDF"
               onClick={pick}
             >
               <ImagePlus size={18} />
@@ -300,18 +310,22 @@ function ScanSession(props: ScanProps) {
       <div className="lys-body" inert={busy}>
         {page ? (
           <ScanEditor
-            key={page.id}
+            key={page.id + (page.markRevision ?? '')}
             ref={canvas}
             archive={archive}
             page={page}
             book={book}
             mobile={mobile}
-            crop={crop}
+            crop={crop && !page.marks?.length}
             toggleCrop={setCrop}
             textOpen={textOpen}
             showText={textPanel}
             ocr={recognize}
             remove={() => open('remove')}
+            mark={() => {
+              setCrop(false)
+              open('mark')
+            }}
             pick={pick}
           />
         ) : (
@@ -324,7 +338,8 @@ function ScanSession(props: ScanProps) {
           松开添加到当前扫描件
         </div>
       )}
-      {jobs.progress && (
+      {jobs.prompt && <PdfSelector prompt={jobs.prompt} />}
+      {jobs.progress && !jobs.prompt && (
         <div className="lys-progress" role="status">
           <div>
             <Spinner />
@@ -337,6 +352,9 @@ function ScanSession(props: ScanProps) {
         </div>
       )}
       {dialog === 'archive' && <LibraryDialog shelf={view.shelf} archive={archive} close={resetView} />}
+      {dialog === 'mark' && page && (
+        <MarkEditor book={book} page={page} archive={archive} close={() => open(undefined)} />
+      )}
       {dialog === 'remove' && page && (
         <Confirm
           title="移除本页？"

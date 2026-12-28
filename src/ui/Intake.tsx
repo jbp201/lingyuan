@@ -57,7 +57,12 @@ function Intake({ files, text }: Omit<Payload, 'key'>) {
   const zip = single && match(/\.zip$/i)
   const media =
     active.length > 0 &&
-    active.every((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|heic|bmp)$/i.test(f.name))
+    active.every(
+      (f) =>
+        f.type === 'application/pdf' ||
+        f.type.startsWith('image/') ||
+        /\.(jpe?g|png|webp|avif|heic|bmp|pdf)$/i.test(f.name),
+    )
   const office = match(/\.(lywork|docx|xlsx|pptx|pdf|md|txt|csv|tsv|ris|bib|bibtex)$/i)
   const code = match(
     /\.(c|h|cpp|cs|java|py|js|mjs|cjs|jsx|ts|tsx|rs|html?|svg|css|json|yaml|yml|xml|kt|swift|md|go|rb|php|vue|sql|toml)$/i,
@@ -160,7 +165,7 @@ function Intake({ files, text }: Omit<Payload, 'key'>) {
       {first && (
         <div className="group-list">
           {media &&
-            entry(ScanLine, '随手扫描', '校正图片、提取文字或整理为多页 PDF', () =>
+            entry(ScanLine, '随手扫描', '校正图片、选取 PDF 页面或提取文字', () =>
               go('scan', { scanRequest: { id: id(), files: active } }),
             )}
           {office &&

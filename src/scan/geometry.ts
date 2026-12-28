@@ -60,10 +60,16 @@ export function oriented(page: Pick<ScanPage, 'width' | 'height' | 'rotation'>) 
     ? { width: page.height, height: page.width }
     : { width: page.width, height: page.height }
 }
-export function imageVersion({ corners, rotation, filter }: Adjustment) {
-  return JSON.stringify([rotation, filter, corners.map((p) => [p.x, p.y])], (_, v) =>
+export function imageVersion({
+  corners,
+  rotation,
+  filter,
+  markRevision,
+}: Adjustment & Pick<ScanPage, 'markRevision'>) {
+  const image = JSON.stringify([rotation, filter, corners.map((p) => [p.x, p.y])], (_, v) =>
     typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v,
   )
+  return markRevision ? image + '#' + markRevision : image
 }
 export function outdated(page: ScanPage) {
   return Boolean(page.text && page.textFor && imageVersion(page) !== page.textFor)

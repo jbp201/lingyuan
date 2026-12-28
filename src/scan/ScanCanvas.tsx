@@ -3,6 +3,7 @@ import { Maximize, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { IconButton, Spinner } from '../ui/primitives'
 import { clamp, imageVersion, moveCorner } from './geometry'
 import { renderScan } from './images'
+import { masked } from './marks'
 import { useImageGesture } from './use-image-gesture'
 import type { Quad, ScanPage } from './contract'
 
@@ -92,11 +93,9 @@ function CropOverlay({
 }
 
 function Viewport({ photo, page, crop, change, ref }: Omit<Props, 'scope'> & { photo: Preview }) {
-  const { host, rect, scale, bounds, drag, zoom, reset, handlers } = useImageGesture(
-    photo,
-    crop ? page.corners : undefined,
-    change,
-  )
+  const { host, rect, scale, bounds, drag, zoom, reset, handlers } = useImageGesture(photo, {
+    crop: crop ? { corners: page.corners, apply: change } : undefined,
+  })
   useImperativeHandle(ref, () => ({ reset }))
   const point = drag?.corners[drag.index]
   const lensX = point ? rect.left + point.x * rect.width : 0
@@ -113,7 +112,7 @@ function Viewport({ photo, page, crop, change, ref }: Omit<Props, 'scope'> & { p
         }}
       >
         <div className="lys-paper" style={rect}>
-          <img src={photo.url} alt={page.name} draggable={false} />
+          <img src={photo.url} alt={masked(page) ? '已遮挡扫描页' : page.name} draggable={false} />
           {crop && (
             <CropOverlay corners={drag?.corners ?? page.corners} active={drag?.index} change={change} />
           )}
