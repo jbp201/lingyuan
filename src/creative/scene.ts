@@ -1,3 +1,5 @@
+import { curveDefaults, type ProfilePoint } from './curve-data'
+
 export type Vec3 = [number, number, number]
 export const shapes = {
   box: '长方体',
@@ -11,6 +13,8 @@ export const shapes = {
   capsule: '胶囊',
   wedge: '斜坡',
   arch: '拱门',
+  lathe: '车削体',
+  pipe: '曲线管',
 } as const
 export type Shape = keyof typeof shapes
 export type Kind = Shape | 'group' | 'mesh'
@@ -44,6 +48,8 @@ export interface Part extends Transform, Finish {
   asset?: string
   meshIndex?: number
   originalMaterial?: boolean
+  profile?: ProfilePoint[]
+  path?: Vec3[]
 }
 export interface Asset {
   id: string
@@ -132,6 +138,7 @@ export function part(kind: Kind, values: Partial<Part> = {}): Part {
     radius: kind === 'torus' ? 0.12 : 0.095,
     hidden: false,
     locked: false,
+    ...curveDefaults(kind),
     ...values,
     kind,
   }

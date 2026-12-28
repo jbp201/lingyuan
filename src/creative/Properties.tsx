@@ -1,9 +1,12 @@
 import { useState, type RefObject } from 'react'
 import { Copy, Eye, EyeOff, Focus, Lock, LockOpen, RotateCcw, Trash2 } from 'lucide-react'
-import { IconButton, Modal } from '../ui/primitives'
+import { IconButton } from '../ui/primitives'
 import type { SceneEditor } from './editor'
 import { branchFlag, descendants, shapes, type Finish, type Part, type Vec3 } from './scene'
 import type { Stage } from './stage'
+import { CurveEditor } from './CurveEditor'
+import { ArrangeDialog, type Arrangement } from './ArrangeDialog'
+import { SnapDialog, normalSnap } from './SnapDialog'
 
 interface ScalarProps {
   label: string
@@ -224,12 +227,44 @@ function FinishControls({
   )
 }
 
-function ShapeControls({ item, apply }: { item: Part; apply: (patch: Partial<Part>) => void }) {
+function ShapeControls({
+  item,
+  apply,
+}: {
+  item: Part
+  apply: (patch: Partial<Part>, combine?: boolean) => void
+}) {
   const facets = item.kind === 'gem'
+  const curved = item.kind === 'lathe' || item.kind === 'pipe'
+  const [editing, open] = useState(false)
   return (
     <div className="lyg-fields">
       <h3>几何参数</h3>
-      <Triplet name="尺寸" value={item.size} positive change={(size) => apply({ size })} />
+      <Triplet
+        name={curved ? '控制框' : '尺寸'}
+        value={item.size}
+        positive
+        change={(size) => apply({ size })}
+      />
+      {curved && (
+        <button className="btn sm" data-edit-curve="" onClick={() => open(true)}>
+          {item.kind === 'lathe' ? '编辑车削轮廓' : '编辑管线路径'} ·{' '}
+          {item.profile?.length ?? item.path?.length} 点
+        </button>
+      )}
+      {editing && (
+        <CurveEditor item={item} apply={(patch) => apply(patch, false)} close={() => open(false)} />
+      )}
+      {item.kind === 'pipe' && (
+        <Slider
+          label="管半径"
+          min={0.001}
+          max={0.5}
+          step={0.005}
+          value={item.radius}
+          change={(radius) => apply({ radius })}
+        />
+      )}
       {!['wedge', 'box', 'rounded', 'arch'].includes(item.kind) && (
         <Slider
           label={facets ? '细分' : '边数'}
@@ -264,88 +299,16 @@ function ShapeControls({ item, apply }: { item: Part; apply: (patch: Partial<Par
   )
 }
 
-function ArrayPanel({ editor, close }: { editor: SceneEditor; close: () => void }) {
-  const [axis, change] = useState<'x' | 'y' | 'z' | 'ring'>('x')
-  const [count, amount] = useState(4)
-  const [step, space] = useState(1.5)
-  const [error, warn] = useState('')
-  const create = () => {
-    try {
-      editor.array(axis, count, step)
-      close()
-    } catch (e) {
-      warn(e instanceof Error ? e.message : '无法创建阵列。')
-    }
-  }
-  return (
-    <Modal
-      title="复制阵列"
-      hint="数量包含原件。将保留子图层和相对位置，可一次撤销。"
-      close={close}
-      small
-      extra="lyg-modal"
-      foot={
-        <>
-          <button className="btn" onClick={close}>
-            取消
-          </button>
-          <button className="btn primary" onClick={create}>
-            创建阵列
-          </button>
-        </>
-      }
-    >
-      <div className="lyg-quick-row">
-        {(
-          [
-            ['x', '沿 X'],
-            ['y', '沿 Y'],
-            ['z', '沿 Z'],
-            ['ring', '水平环形'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            className={'btn sm ' + (axis === value ? 'primary' : '')}
-            key={value}
-            aria-pressed={axis === value}
-            onClick={() => change(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="lyg-array-fields">
-        <label className="field">
-          <span>数量</span>
-          <input
-            type="number"
-            min={2}
-            max={24}
-            value={count}
-            onChange={(e) => amount(Number(e.currentTarget.value))}
-          />
-        </label>
-        <label className="field">
-          <span>{axis === 'ring' ? '环半径' : '中心间距'}</span>
-          <input
-            type="number"
-            step={0.1}
-            value={step}
-            onChange={(e) => space(Number(e.currentTarget.value))}
-          />
-        </label>
-        {error && (
-          <p role="alert" className="lyg-error">
-            {error}
-          </p>
-        )}
-      </div>
-    </Modal>
-  )
-}
-
-export function PartProperties({ item, editor, stage, run }: InspectorProps & { item: Part }) {
-  const [array, showArray] = useState(false)
+export function PartProperties({
+  item,
+  editor,
+  stage,
+  run,
+  steps = normalSnap,
+  chooseSteps,
+}: InspectorProps & { item: Part; steps?: Vec3; chooseSteps: (steps: Vec3) => void }) {
+  const [arrange, showArrange] = useState<Arrangement>()
+  const [snapping, setSnap] = useState(false)
   const { parts } = editor.scene
   const locked = branchFlag(item, parts, 'locked')
   const owned = descendants(parts, item.id)
@@ -441,6 +404,14 @@ export function PartProperties({ item, editor, stage, run }: InspectorProps & { 
             change={(rotation) => apply({ rotation })}
           />
           <Triplet name="缩放" positive value={item.scale} change={(scale) => apply({ scale })} />
+          <button
+            type="button"
+            className="btn sm"
+            aria-label="吸附步长和数值对齐"
+            onClick={() => setSnap(true)}
+          >
+            吸附　{steps[0]} · {steps[1]}° · {steps[2]} 倍
+          </button>
           <div className="lyg-arrange">
             <button
               title="沿 X 和 Z 轴居中"
@@ -454,9 +425,14 @@ export function PartProperties({ item, editor, stage, run }: InspectorProps & { 
             >
               落地
             </button>
-            <button onClick={() => showArray(true)}>阵列</button>
+            <button data-arrange="array" onClick={() => showArrange('array')}>
+              阵列
+            </button>
           </div>
           <div className="lyg-arrange">
+            <button data-arrange="contact" onClick={() => showArrange('contact')}>
+              贴合
+            </button>
             <button onClick={() => run(() => editor.group())}>成组</button>
             {item.kind === 'group' && (
               <button
@@ -476,7 +452,18 @@ export function PartProperties({ item, editor, stage, run }: InspectorProps & { 
         {item.kind !== 'group' && item.kind !== 'mesh' && <ShapeControls item={item} apply={apply} />}
         {item.kind !== 'group' && <FinishControls item={item} apply={apply} />}
       </fieldset>
-      {array && <ArrayPanel editor={editor} close={() => showArray(false)} />}
+      {arrange && (
+        <ArrangeDialog editor={editor} item={item} kind={arrange} close={() => showArrange(undefined)} />
+      )}
+      {snapping && (
+        <SnapDialog
+          item={item}
+          steps={steps}
+          choose={chooseSteps}
+          apply={(patch) => apply(patch, false)}
+          close={() => setSnap(false)}
+        />
+      )}
     </>
   )
 }

@@ -1,7 +1,6 @@
 import {
   branchFlag,
   cloneBranch,
-  descendants,
   dropBranch,
   MAX_PARTS,
   MAX_SOURCE,
@@ -18,6 +17,7 @@ import { validateHierarchy } from './parse'
 import { rememberScene, saveScene, type Project } from './library'
 import type { Imports } from './geometry'
 import { disposeImports } from './io'
+import type { Placement } from './placement'
 
 interface Frame {
   scene: SceneData
@@ -237,38 +237,9 @@ export class SceneEditor {
       })
     this.#edit({ ...this.scene, parts }, '', selected ?? null)
   }
-  array(axis: 'x' | 'y' | 'z' | 'ring', count: number, step: number) {
-    const origin = this.active
-    if (!origin) throw new Error('请先选择一个部件。')
-    if (
-      !Number.isInteger(count) ||
-      count < 2 ||
-      count > 24 ||
-      !Number.isFinite(step) ||
-      step === 0 ||
-      Math.abs(step) > 10000
-    )
-      throw new Error('阵列需要 2 到 24 个对象，间距绝对值应大于零且不超过 10000。')
-    const added = descendants(this.scene.parts, origin.id).size * (count - 1)
-    if (this.scene.parts.length + added > MAX_PARTS) throw new Error('阵列超出场景容量，请减少数量。')
-    let scene = this.scene
-    for (let i = 1; i < count; i++) {
-      const copy = cloneBranch(scene, origin.id)
-      const position: Vec3 = [...origin.position]
-      const rotation: Vec3 = [...origin.rotation]
-      if (axis === 'ring') {
-        const angle = (i * Math.PI * 2) / count
-        position[0] += step * (Math.cos(angle) - 1)
-        position[2] += step * Math.sin(angle)
-        rotation[1] -= (i * 360) / count
-      } else position['xyz'.indexOf(axis)] += step * i
-      scene = replacePart(copy.scene, copy.id, {
-        name: (origin.name + ' ' + (i + 1)).slice(0, 100),
-        position,
-        rotation,
-      })
-    }
-    this.#edit(scene)
+  arrange(result: Placement) {
+    validateHierarchy(result.parts)
+    this.#edit({ ...this.scene, parts: result.parts }, '', result.selected)
   }
   remove() {
     const node = this.active

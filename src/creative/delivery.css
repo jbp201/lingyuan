@@ -1,0 +1,221 @@
+.lyg-paint-edit,
+.lyg-skin-color {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lyg-skin-color {
+  font-size: 12px;
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+}
+.lyg-skin-color span {
+  white-space: nowrap;
+}
+.lyg-skin-color label {
+  position: relative;
+  width: 26px;
+  height: 29px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.lyg-skin-color input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.lyg-skin-color > input {
+  min-width: 0;
+  width: 100%;
+  max-width: 96px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 5px;
+  font: 12px var(--mono);
+  background: var(--panel);
+}
+@media (max-width: 370px) {
+  .lyg-skin-color span {
+    display: none;
+  }
+}
+.lyg-lod-options {
+  display: grid;
+  gap: 8px;
+}
+.lyg-lod-options button {
+  display: grid;
+  grid-template-columns: auto 1fr 86px;
+  gap: 6px;
+  align-items: center;
+  padding: 15px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel);
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+.lyg-lod-options button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyg-lod-options button strong {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 600;
+}
+.lyg-delivery .lyg-model-split {
+  gap: 18px;
+}
+.lyg-export-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+.lyg-export-options .field {
+  min-width: 0;
+  margin: 0;
+}
+.lyg-sheet-preview {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.lyg-sheet-preview[hidden] {
+  display: none;
+}
+.lyg-report {
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 11px 13px;
+  font-size: 12px;
+}
+.lyg-report summary {
+  user-select: none;
+  cursor: pointer;
+  line-height: 1.6;
+}
+.lyg-report summary small {
+  margin-left: 10px;
+  color: var(--accent);
+  font-size: 11px;
+}
+.lyg-report .lyg-note {
+  margin-top: 8px;
+}
+.lyg-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 18px;
+  margin-top: 12px;
+  color: var(--muted);
+}
+.lyg-facts b {
+  display: block;
+  font: 600 14px var(--mono);
+  color: var(--text);
+}
+.lyg-finding {
+  overflow-wrap: anywhere;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lyg-finding small {
+  display: block;
+  color: var(--subtle);
+  margin-top: 4px;
+  font-size: 11px;
+}
+.lyg-finding[data-severity='warning'] {
+  color: var(--warning);
+}
+.lyg-finding[data-severity='error'] {
+  color: var(--danger);
+}
+.lyg-delivery .lyg-exports {
+  gap: 4px;
+}
+.lyg-delivery .lyg-exports button {
+  gap: 9px;
+  padding: 10px;
+}
+.lyg-delivery .lyg-exports button:first-child {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyg-delivery .lyg-exports button > svg {
+  flex-shrink: 0;
+}
+.lyg-skins {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.lyg-skins > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 2px 8px 2px 2px;
+}
+.lyg-skins > div:has(button[aria-pressed='true']) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lyg-skins button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  padding: 10px 7px;
+  font-size: 13px;
+}
+.lyg-skins i {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+}
+.lyg-skins i + i {
+  margin-left: -13px;
+}
+.lyg-skins input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+@media (max-width: 610px) {
+  .lyg-export-options {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 7px;
+  }
+  .lyg-export-options .field:first-child {
+    grid-column: 1/-1;
+  }
+  .lyg-export-options .field {
+    gap: 3px;
+  }
+  .lyg-sheet-preview {
+    max-height: 215px;
+    object-fit: contain;
+    background: #f3f5f9;
+  }
+  .lyg-delivery .lyg-model-split {
+    gap: 11px;
+  }
+  .lyg-delivery .lyg-model-stack {
+    gap: 9px;
+  }
+}

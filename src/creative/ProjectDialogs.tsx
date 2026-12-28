@@ -1,31 +1,12 @@
 import { useEffect, useState } from 'react'
-import {
-  Boxes,
-  Box,
-  Braces,
-  Copy,
-  Download,
-  FileUp,
-  ImageDown,
-  Plus,
-  Sparkles,
-  Trash2,
-  Triangle,
-} from 'lucide-react'
+import { Boxes, Copy, FileUp, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { Confirm, IconButton, Modal } from '../ui/primitives'
 import { sceneGuide } from './agent'
 import { listScenes, removeScene, type SceneCard } from './library'
-import { presets } from './presets'
-import { emptyScene, safeTitle, type SaveFile, type SceneData } from './scene'
-import type { InspectorProps } from './Properties'
-import { exportAsset } from './io'
+import { catalog } from './presets'
+import { emptyScene, type SceneData } from './scene'
 import { parseScene } from './parse'
-import observatory from './previews/headland.webp'
-import museum from './previews/gallery.webp'
-import radio from './previews/radio.webp'
-import helix from './previews/helix.webp'
-
-const covers = { headland: observatory, gallery: museum, radio, helix }
+import { covers } from './covers'
 const stamp = (ms: number) => new Date(ms).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 
 interface CollectionProps {
@@ -80,7 +61,7 @@ export function Collection({ scope, current, open, create, close, copy, importFi
       </div>
       <h3>从模板开始</h3>
       <div className="lyg-presets">
-        {presets.map((preset) => (
+        {catalog.map((preset) => (
           <button key={preset.id} data-scene-template={preset.id} onClick={() => create(preset.build())}>
             <img src={covers[preset.id]} alt="" loading="lazy" />
             <strong>{preset.name}</strong>
@@ -144,94 +125,7 @@ export function Collection({ scope, current, open, create, close, copy, importFi
   )
 }
 
-async function canvasBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
-  const image = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('图片编码失败。'))), 'image/png'),
-  )
-  return new Uint8Array(await image.arrayBuffer())
-}
-
-export function ExportMenu({
-  editor,
-  stage,
-  save,
-  close,
-}: Pick<InspectorProps, 'editor' | 'stage'> & { save: SaveFile; close: () => void }) {
-  const [busy, working] = useState('')
-  const [failed, warn] = useState('')
-  const [transparent, select] = useState(false)
-  const { scene } = editor
-  async function write(kind: 'glb' | 'obj' | 'png' | 'json') {
-    if (busy) return
-    warn('')
-    working(kind)
-    try {
-      const title = safeTitle(scene.title)
-      if (kind === 'json') {
-        await save(
-          title + '.ly3d.json',
-          'application/json',
-          new TextEncoder().encode(JSON.stringify(scene)),
-        )
-      } else if (kind === 'png') {
-        if (!stage.current) throw new Error('请等待三维画布就绪。')
-        const canvas = stage.current.capture(transparent)
-        await save(title + '.png', 'image/png', await canvasBytes(canvas))
-      } else {
-        const bytes = await exportAsset(scene, editor.imports, kind)
-        await save(
-          title + (kind === 'obj' ? '.obj.zip' : '.glb'),
-          kind === 'obj' ? 'application/zip' : 'model/gltf-binary',
-          bytes,
-        )
-      }
-      close()
-    } catch (error) {
-      warn(error instanceof Error ? error.message : '导出失败，请重试。')
-    } finally {
-      working('')
-    }
-  }
-  return (
-    <Modal
-      title="导出作品"
-      hint="GLB 和 OBJ 仅包含当前可见物体。项目文件还会保留隐藏图层、灯光、相机和编辑参数。"
-      close={() => {
-        if (!busy) close()
-      }}
-      extra="lyg-modal"
-    >
-      <div className="lyg-exports">
-        {(
-          [
-            ['glb', 'GLB 模型', '保留层级、标准材质和内嵌纹理', Box],
-            ['obj', 'OBJ + MTL', 'ZIP 压缩包，包含静态网格与基础材质，不含贴图', Triangle],
-            ['png', 'PNG 效果图', '按当前取景导出，长边 2048 像素', ImageDown],
-            ['json', '灵元项目', '可重新编辑的 .ly3d.json 文件', Braces],
-          ] as const
-        ).map(([id, label, note, Icon]) => (
-          <button key={id} disabled={!!busy} data-export-scene={id} onClick={() => void write(id)}>
-            <Icon size={22} />
-            <div>
-              <strong>{label}</strong>
-              <small>{busy === id ? '正在导出…' : note}</small>
-            </div>
-            <Download size={16} />
-          </button>
-        ))}
-      </div>
-      <label className="lyg-toggle">
-        PNG 使用透明背景
-        <input type="checkbox" checked={transparent} onChange={(e) => select(e.target.checked)} />
-      </label>
-      {failed && (
-        <p role="alert" className="lyg-error">
-          {failed}
-        </p>
-      )}
-    </Modal>
-  )
-}
+export { ExportMenu } from './Delivery'
 
 const draftExample = JSON.stringify(
   {

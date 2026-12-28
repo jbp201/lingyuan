@@ -28,6 +28,7 @@ import { PartProperties, SceneProperties } from './Properties'
 import { Collection, ExportMenu, GenerateMenu } from './ProjectDialogs'
 import type { Stage } from './stage'
 import './creative.css'
+import './modelling.css'
 
 export type { CreativeProps, CreativeRequest, SceneData } from './scene'
 
@@ -104,7 +105,8 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
     })
   useEffect(() => {
     const back = (event: Event) => {
-      if (event.defaultPrevented || sheet || !panel || !small()) return
+      if (event.defaultPrevented || sheet || !panel || !small() || document.querySelector('dialog[open]'))
+        return
       event.preventDefault()
       event.stopImmediatePropagation()
       focus(undefined)
@@ -286,7 +288,17 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
           </div>
           <div className="lyg-scroll">
             {layers === 'parts' ? (
-              <PartsPalette add={add} insert={() => chooseFile(true)} />
+              <PartsPalette
+                add={add}
+                insert={() => chooseFile(true)}
+                insertProp={(source) =>
+                  run(() => {
+                    editor.insert(source, new Map(), stage.current?.dropPosition())
+                    update({ mode: 'translate', spin: false })
+                    focus(small() ? undefined : 'edit')
+                  })
+                }
+              />
             ) : (
               <Layers editor={editor} add={add} focus={(id) => stage.current?.focus(id)} />
             )}
@@ -325,7 +337,15 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
           </div>
           <div className="lyg-scroll">
             {active && right === 'edit' ? (
-              <PartProperties key={active.id} editor={editor} stage={stage} item={active} run={run} />
+              <PartProperties
+                key={active.id}
+                editor={editor}
+                stage={stage}
+                item={active}
+                run={run}
+                steps={controls.steps}
+                chooseSteps={(steps) => update({ steps, snap: true })}
+              />
             ) : (
               <SceneProperties editor={editor} stage={stage} />
             )}

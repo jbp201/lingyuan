@@ -22,6 +22,7 @@ import {
   type Lens,
 } from './scene'
 import { parseScene } from './parse'
+import type { Detail } from './detail'
 
 export type Opened = { scene: SceneData; imports: Imports }
 
@@ -266,11 +267,39 @@ export async function openFiles(files: File[]): Promise<Opened> {
   return { scene, imports: new Map([[asset.id, meshes]]) }
 }
 
-function objBundle(root: Object3D, name: string) {
-  const output = ['# Lingyuan Studio', 'mtllib ' + name + '.mtl']
+class ObjWriter {
+  #encoder = new TextEncoder()
+  #lines: string[] = []
+  #chunks: Uint8Array[] = []
+  push(line: string) {
+    this.#lines.push(line)
+    if (this.#lines.length >= 2048) this.#flush()
+  }
+  #flush() {
+    if (!this.#lines.length) return
+    this.#chunks.push(this.#encoder.encode(this.#lines.join('\n') + '\n'))
+    this.#lines = []
+  }
+  bytes() {
+    this.#flush()
+    const data = new Uint8Array(this.#chunks.reduce((n, chunk) => n + chunk.length, 0))
+    let offset = 0
+    for (const chunk of this.#chunks) {
+      data.set(chunk, offset)
+      offset += chunk.length
+    }
+    this.#chunks = []
+    return data
+  }
+}
+
+export function objBundle(root: Object3D, name: string) {
+  const output = new ObjWriter()
+  output.push('# Lingyuan Studio')
+  output.push('mtllib ' + name + '.mtl')
   const mts: string[] = []
   const colors = new Map<Material, string>()
-  const fixed = (v: number) => Number(v.toFixed(6))
+  const fixed = (v: number) => Number(v.toPrecision(9))
   function addMaterial(value: Material) {
     const known = colors.get(value)
     if (known) return known
@@ -346,14 +375,19 @@ function objBundle(root: Object3D, name: string) {
     uvs += uv?.count ?? 0
   })
   return {
-    [name + '.obj']: new TextEncoder().encode(output.join('\n') + '\n'),
+    [name + '.obj']: output.bytes(),
     [name + '.mtl']: new TextEncoder().encode(mts.join('\n')),
   }
 }
-export async function exportAsset(scene: SceneData, imports: Imports, type: 'glb' | 'obj') {
+export async function exportAsset(
+  scene: SceneData,
+  imports: Imports,
+  type: 'glb' | 'obj',
+  level: Detail = 0,
+) {
   const graph = new ModelGraph()
   try {
-    graph.sync(scene, imports)
+    graph.sync(scene, imports, level)
     if (!graph.stats().objects) throw new Error('没有可导出的可见部件。')
     if (type === 'obj') {
       const { zipSync } = await import('fflate')

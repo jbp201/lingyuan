@@ -10,6 +10,7 @@ import {
   type SceneData,
   type Vec3,
 } from './scene'
+import { readPath, readProfile } from './curve-data'
 
 type Row = Record<string, unknown>
 function fields(input: unknown): Row {
@@ -89,7 +90,9 @@ function readPart(value: unknown, assets: Asset[]): Part {
       number(row.sides, node.sides, node.kind === 'gem' ? 0 : 3, node.kind === 'gem' ? 3 : 64),
     ),
     top: number(row.top, node.top, 0, 3),
-    radius: number(row.radius, node.radius, 0, 0.5),
+    radius: number(row.radius, node.radius, node.kind === 'pipe' ? 0.001 : 0, 0.5),
+    ...(node.kind === 'lathe' && row.profile != null ? { profile: readProfile(row.profile) } : {}),
+    ...(node.kind === 'pipe' && row.path != null ? { path: readPath(row.path) } : {}),
     hidden: flag(row.hidden, false),
     locked: flag(row.locked, false),
     ...(original

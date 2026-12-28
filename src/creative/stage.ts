@@ -35,12 +35,15 @@ import {
   type ToolMode,
   type Transform,
   type ViewSide,
+  type Vec3,
 } from './scene'
+import { visibleBounds } from './bounds'
 
 export interface StageOptions {
   selected?: string
   mode: ToolMode
   snap: boolean
+  steps?: Vec3
   local: boolean
   spin: boolean
   wire: boolean
@@ -288,7 +291,9 @@ export class Stage {
     const distance = this.#camera.position.distanceTo(this.#orbit.target)
     const scale = 1 / Math.min(1, aspect)
     const fov = 2 * Math.atan(Math.tan(angle * toRad * 0.5) * scale)
-    this.#camera.near = Math.max(0.0001, this.#radius / 10000)
+    // Scale the near plane with the orbit distance so small inlays do not flicker through
+    // the shell when previewing a full object on a mobile depth buffer.
+    this.#camera.near = Math.max(0.00001, Math.min(this.#radius * 0.02, distance * 0.008))
     this.#camera.far = Math.max(100, this.#radius * 500 + distance)
     if (this.#camera === this.#perspective) {
       this.#camera.aspect = aspect
@@ -400,7 +405,7 @@ export class Stage {
   align(id: string, kind: 'center' | 'ground') {
     const object = this.#model.objects.get(id)
     if (!object?.parent) return
-    const box = bounds(object)
+    const box = visibleBounds(object)
     if (box.isEmpty()) throw new Error('此对象没有可见几何体。')
     const world = object.getWorldPosition(new Vector3())
     if (kind === 'ground') world.y -= box.min.y
@@ -435,9 +440,10 @@ export class Stage {
     } else {
       gizmo.setMode(view.mode)
       gizmo.setSpace(view.local ? 'local' : 'world')
-      gizmo.setTranslationSnap(view.snap ? 0.25 : null)
-      gizmo.setRotationSnap(view.snap ? 15 * toRad : null)
-      gizmo.setScaleSnap(view.snap ? 0.1 : null)
+      const [distance, angle, factor] = view.steps ?? [0.25, 15, 0.1]
+      gizmo.setTranslationSnap(view.snap ? distance : null)
+      gizmo.setRotationSnap(view.snap ? angle * toRad : null)
+      gizmo.setScaleSnap(view.snap ? factor : null)
       if (gizmo.object !== target) gizmo.attach(target)
     }
     for (const object of this.#model.objects.values()) {
@@ -487,7 +493,8 @@ export class Stage {
       renderer.setPixelRatio(1)
       renderer.setSize(output.width, output.height, false)
       this.#project(output.width, output.height)
-      renderer.render(this.#scene, this.#camera)
+      if (renderer instanceof SoftwareViewport) renderer.render(this.#scene, this.#camera, !cover)
+      else renderer.render(this.#scene, this.#camera)
       output.getContext('2d')!.drawImage(renderer.domElement, 0, 0)
       return output
     } finally {

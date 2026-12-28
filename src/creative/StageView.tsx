@@ -66,7 +66,7 @@ function ToolShelf({
       ))}
       <i />
       <IconButton
-        label="吸附到 0.25 单位、15° 或 0.1 倍"
+        label={`吸附到 ${controls.steps?.[0] ?? 0.25} 单位、${controls.steps?.[1] ?? 15}° 或 ${controls.steps?.[2] ?? 0.1} 倍`}
         icon={Magnet}
         size={16}
         active={controls.snap}

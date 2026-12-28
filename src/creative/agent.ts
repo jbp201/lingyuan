@@ -18,6 +18,7 @@ export const sceneGuide = [
       .join('、') +
     '。gem 的 sides 取 0 到 3，其余 3 到 64。',
   '请按结构分组，给出可辨认的细节和协调的材料。把整体置于原点周围，底面放在 Y=0。',
+  'lathe 车削体的 profile 为 2 至 24 个 [半径比例,高度比例]，半径 0.01 至 1，高度从 0 递增到 1。pipe 的 path 为 2 至 24 个 [-1,1] 范围内的三维控制点，坐标乘 size 的一半，radius 是管道半径（本地单位）。二者都可省略曲线使用默认造型。',
 ].join('\n')
 
 function proposal(args: Record<string, unknown>) {
@@ -66,6 +67,13 @@ export function createSceneTool(
               sides: { type: 'integer', minimum: 0, maximum: 64 },
               radius: { type: 'number', minimum: 0, maximum: 0.5 },
               top: { type: 'number', minimum: 0, maximum: 3 },
+              profile: {
+                type: 'array',
+                minItems: 2,
+                maxItems: 24,
+                items: { type: 'array', minItems: 2, maxItems: 2, items: fraction },
+              },
+              path: { type: 'array', minItems: 2, maxItems: 24, items: vec },
             },
           },
         },

@@ -22,6 +22,8 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Part, SceneData, Transform, Vec3 } from './scene'
+import { turned, bentTube } from './curves'
+import { beveledBox, radial, type Detail } from './detail'
 
 const deg = Math.PI / 180
 export function triple(vector: { x: number; y: number; z: number }, factor = 1): Vec3 {
@@ -73,7 +75,7 @@ export function between(
   }
 }
 
-function profile(kind: 'arch' | 'wedge', radius: number): BufferGeometry {
+function profile(kind: 'arch' | 'wedge', radius: number, level: Detail): BufferGeometry {
   const outline = new Shape()
   if (kind === 'wedge') {
     outline.moveTo(-0.5, -0.5)
@@ -92,18 +94,24 @@ function profile(kind: 'arch' | 'wedge', radius: number): BufferGeometry {
     outline.lineTo(-r, -0.5)
     outline.closePath()
   }
-  return new ExtrudeGeometry(outline, { depth: 1, bevelEnabled: false, curveSegments: 16 })
+  return new ExtrudeGeometry(outline, { depth: 1, bevelEnabled: false, curveSegments: [16, 10, 6][level] })
 }
 
-export function geometry(node: Part): BufferGeometry {
+export function geometry(node: Part, level: Detail = 0): BufferGeometry {
   const [x, y, z] = node.size
-  const sides = node.sides
+  const sides = radial(node, level)
   let geo: BufferGeometry
   switch (node.kind) {
+    case 'lathe':
+      return turned({ ...node, sides })
+    case 'pipe':
+      return bentTube({ ...node, sides }, level)
     case 'box':
       return new BoxGeometry(x, y, z)
     case 'rounded':
-      return new RoundedBoxGeometry(x, y, z, 2, Math.min(x, y, z) * node.radius)
+      if (!node.radius) return new BoxGeometry(x, y, z)
+      if (level === 2) return beveledBox(node.size, node.radius)
+      return new RoundedBoxGeometry(x, y, z, level === 1 ? 1 : 2, Math.min(x, y, z) * node.radius)
     case 'sphere':
       geo = new SphereGeometry(0.5, sides, Math.max(4, Math.floor(sides / 2)))
       break
@@ -128,16 +136,16 @@ export function geometry(node: Part): BufferGeometry {
       )
       break
     case 'capsule':
-      geo = new CapsuleGeometry(0.33, 0.34, 5, sides)
+      geo = new CapsuleGeometry(0.33, 0.34, 5 - level, sides)
       break
     case 'torus': {
       const r = Math.min(0.24, Math.max(0.015, node.radius))
-      geo = new TorusGeometry(0.5 - r, r, 12, Math.max(12, sides))
+      geo = new TorusGeometry(0.5 - r, r, [12, 8, 6][level], Math.max(level ? 8 : 12, sides))
       break
     }
     case 'arch':
     case 'wedge':
-      geo = profile(node.kind, node.radius)
+      geo = profile(node.kind, node.radius, level)
       break
     case 'mesh':
     case 'group':
@@ -191,7 +199,7 @@ export class ModelGraph {
     return copy
   }
 
-  sync(scene: SceneData, imports: Imports) {
+  sync(scene: SceneData, imports: Imports, level: Detail = 0) {
     const used = new Set<string>()
     const geoKeys = new Set<string>()
     const paintKeys = new Set<string>()
@@ -207,10 +215,28 @@ export class ModelGraph {
       } else {
         const piece = part.asset ? imports.get(part.asset)?.[part.meshIndex ?? 0] : undefined
         if (part.kind === 'mesh' && !piece) throw new Error('未能载入模型网格 ' + part.name)
-        const shapeKey = [part.kind, ...part.size, part.top, part.sides, part.radius].join('/')
+        const shapeKey = [
+          level,
+          part.kind,
+          ...part.size,
+          part.top,
+          part.sides,
+          part.radius,
+          part.flat,
+          JSON.stringify(part.path ?? part.profile),
+        ].join('/')
         let shape = piece?.shapes ?? this.#shapes.get(shapeKey)
         if (!shape) {
-          shape = geometry(part)
+          shape = geometry(part, level)
+          // OBJ and glTF do not share the viewport shader's flat-shading flag.
+          if (part.flat) {
+            if (shape.index) {
+              const indexed = shape
+              shape = indexed.toNonIndexed()
+              indexed.dispose()
+            }
+            shape.computeVertexNormals()
+          }
           this.#shapes.set(shapeKey, shape)
         }
         if (!piece) geoKeys.add(shapeKey)

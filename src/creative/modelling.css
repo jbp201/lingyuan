@@ -1,0 +1,289 @@
+.lyg-prop-heading {
+  grid-column: 1/-1;
+  padding: 12px 2px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lyg-palette .lyg-prop {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 0 7px;
+}
+.lyg-prop img {
+  width: 100%;
+  aspect-ratio: 600/405;
+  object-fit: cover;
+}
+.lyg-prop span {
+  font-size: 10px;
+  color: var(--text);
+}
+.lyg-model-split {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+.lyg-model-split > div,
+.lyg-model-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+.lyg-model-dialog .modal-title p {
+  overflow-wrap: anywhere;
+}
+.lyg-model-dialog .lyg-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.66;
+}
+.lyg-model-dialog .lyg-quick-row {
+  gap: 7px;
+}
+.lyg-model-dialog .lyg-toggle {
+  min-height: 31px;
+  font-size: 13px;
+}
+.lyg-miniature,
+.lyg-plot {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.lyg-miniature {
+  display: grid;
+  position: relative;
+  place-items: center;
+  overflow: hidden;
+  min-height: 135px;
+  background-image:
+    radial-gradient(
+      ellipse at top center,
+      color-mix(in srgb, var(--accent-soft) 38%, transparent),
+      transparent 90%
+    ),
+    radial-gradient(circle, color-mix(in srgb, var(--subtle) 19%, transparent) 0.7px, transparent 1px);
+  background-size:
+    auto,
+    14px 14px;
+}
+.lyg-miniature canvas {
+  display: block;
+  width: 100%;
+  height: clamp(150px, 32dvh, 290px);
+  object-fit: contain;
+}
+.lyg-miniature canvas[hidden] {
+  display: none;
+}
+.lyg-miniature p {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lyg-miniature small {
+  position: absolute;
+  bottom: 7px;
+  padding: 4px 9px;
+  font-size: 11px;
+  background: var(--surface);
+  border-radius: 8px;
+}
+.lyg-contact-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.lyg-choices {
+  display: flex;
+  gap: 3px;
+  border-radius: 10px;
+  padding: 3px;
+  background: var(--panel);
+}
+.lyg-choices button {
+  flex: 1;
+  padding: 7px 4px;
+  font-size: 12px;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.lyg-choices button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--surface);
+  box-shadow: 0 1px 5px #1113230f;
+}
+.lyg-form-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.lyg-form-row > label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.lyg-form-row > .field select,
+.lyg-model-dialog .field select {
+  font-size: 13px;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 8px;
+  text-overflow: ellipsis;
+}
+.lyg-quantity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyg-quantity input,
+.lyg-select {
+  min-width: 0;
+  width: 100%;
+  border-radius: 9px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: var(--panel);
+  font: 13px/1.5 var(--mono);
+}
+.lyg-quantity input:focus,
+.lyg-select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.lyg-select {
+  flex: 1;
+  font-family: var(--sans);
+}
+.lyg-plot {
+  touch-action: none;
+  user-select: none;
+  max-height: 275px;
+}
+.lyg-grid-line {
+  stroke: var(--line);
+  stroke-width: 0.8;
+}
+.lyg-plot-cross {
+  stroke: var(--subtle);
+  stroke-dasharray: 4 3;
+  stroke-width: 0.8;
+}
+.lyg-plot-fill {
+  fill: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.lyg-plot-spine {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.1;
+  stroke-linejoin: round;
+}
+.lyg-plot-handle {
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  fill: var(--surface);
+}
+.lyg-plot g {
+  cursor: grab;
+}
+.lyg-plot g:active {
+  cursor: grabbing;
+}
+.lyg-plot g[aria-pressed='true'] .lyg-plot-handle {
+  fill: var(--accent);
+  stroke: var(--on-accent);
+}
+.lyg-plot text {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.lyg-curve-dialog .lyg-quantity input[type='number'] {
+  font: 14px/1.4 var(--mono);
+  padding: 7px 8px;
+  min-height: 36px;
+}
+@media (max-width: 700px) {
+  .lyg-model-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .lyg-model-dialog .lyg-miniature canvas {
+    height: clamp(125px, 22dvh, 200px);
+  }
+  .lyg-choices button {
+    min-height: 37px;
+  }
+  .lyg-quantity input {
+    font-size: 15px;
+    padding: 7px;
+  }
+  .lyg-model-split > div {
+    gap: 9px;
+  }
+}
+@media (max-width: 700px) and (min-height: 550px) {
+  .lyg-curve-dialog .lyg-model-split > div:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.68fr);
+    gap: 7px 10px;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface);
+    padding-bottom: 6px;
+    box-shadow: 0 -12px 0 var(--surface);
+  }
+  .lyg-curve-dialog .lyg-model-split {
+    gap: 7px;
+  }
+  .lyg-curve-dialog .lyg-miniature {
+    grid-area: 1 / 1 / 3;
+    min-height: 101px;
+  }
+  .lyg-curve-dialog .lyg-miniature canvas {
+    height: 102px;
+  }
+  .lyg-curve-dialog .lyg-quick-row {
+    gap: 4px;
+  }
+  .lyg-curve-dialog .lyg-quick-row .btn.sm {
+    font-size: 12px;
+    min-height: 34px;
+    padding-inline: 7px;
+  }
+  .lyg-curve-dialog .lyg-plot {
+    max-height: min(245px, 33dvh);
+  }
+  .lyg-curve-dialog .lyg-note {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 365px) {
+  .lyg-curve-dialog .lyg-quick-row .btn.sm {
+    padding-inline: 4px;
+  }
+  .lyg-curve-dialog .lyg-quick-row .icon-btn {
+    min-width: 30px;
+    width: 30px;
+  }
+}
+@media (max-height: 525px) and (min-width: 550px) {
+  .lyg-model-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 12px;
+  }
+  .lyg-model-dialog .lyg-miniature canvas {
+    height: 145px;
+  }
+}

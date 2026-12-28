@@ -18,11 +18,16 @@ import {
   Orbit,
   PanelsTopLeft,
   Search,
+  Spline,
+  Amphora,
   Triangle,
 } from 'lucide-react'
 import { IconButton } from '../ui/primitives'
 import { shapes, type Kind, type Part } from './scene'
 import type { SceneEditor } from './editor'
+import { gamePresets } from './game-presets'
+import { covers } from './covers'
+import type { SceneData } from './scene'
 
 const icons: Record<Kind, typeof Box> = {
   box: Box,
@@ -38,11 +43,26 @@ const icons: Record<Kind, typeof Box> = {
   arch: PanelsTopLeft,
   group: Folder,
   mesh: Boxes,
+  lathe: Amphora,
+  pipe: Spline,
 }
 export type AddShape = (kind: Exclude<Kind, 'mesh'>) => void
 
 function Illustration({ kind }: { kind: Exclude<Kind, 'group' | 'mesh'> }) {
   const paths = {
+    lathe: (
+      <>
+        <ellipse cx="16" cy="5" rx="6" ry="2" />
+        <path d="M10 5v5C10 14 4 14 4 20S9 29 16 29 28 26 28 20 22 14 22 10V5M10 10Q16 13 22 10M5 17Q16 24 27 17" />
+      </>
+    ),
+    pipe: (
+      <>
+        <path d="M3 26V13C3-1 29-1 29 13V26M8 26V13C8 5 24 5 24 13V26" />
+        <ellipse cx="5.5" cy="26" rx="2.5" ry="1.5" />
+        <ellipse cx="26.5" cy="26" rx="2.5" ry="1.5" />
+      </>
+    ),
     box: (
       <>
         <path d="M3 8 16 2l13 6v16l-13 6-13-6Z" />
@@ -129,7 +149,15 @@ function Illustration({ kind }: { kind: Exclude<Kind, 'group' | 'mesh'> }) {
   )
 }
 
-export function PartsPalette({ add, insert }: { add: AddShape; insert: () => void }) {
+export function PartsPalette({
+  add,
+  insert,
+  insertProp,
+}: {
+  add: AddShape
+  insert: () => void
+  insertProp: (scene: SceneData) => void
+}) {
   return (
     <div className="lyg-palette">
       <button className="lyg-insert" title="将模型或项目缩放到当前视野，作为新分组插入" onClick={insert}>
@@ -146,6 +174,22 @@ export function PartsPalette({ add, insert }: { add: AddShape; insert: () => voi
         <FolderPlus size={24} />
         <span>分组</span>
       </button>
+      <strong className="lyg-prop-heading">游戏道具</strong>
+      {gamePresets
+        .filter((p) => p.id !== 'port')
+        .map((p) => (
+          <button
+            type="button"
+            key={p.id}
+            className="lyg-prop"
+            data-insert-prop={p.id}
+            onClick={() => insertProp(p.build())}
+            title={'插入 ' + p.name}
+          >
+            <img src={covers[p.id]} alt="" loading="lazy" />
+            <span>{p.name}</span>
+          </button>
+        ))}
     </div>
   )
 }

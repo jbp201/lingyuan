@@ -96,6 +96,7 @@ export class SoftwareViewport {
   #ratio = 1
   #wire = false
   #budget = PREVIEW_FACES
+  #exact = false
   #surface?: Surface
 
   constructor(
@@ -161,7 +162,7 @@ export class SoftwareViewport {
     let geo = mesh.geometry
     let transform = mesh.matrixWorld
     const faces = (geo.index?.count ?? geo.attributes.position.count) / 3
-    if (faces > this.#budget || geo.attributes.position.count > PREVIEW_FACES * 3) {
+    if (!this.#exact && (faces > this.#budget || geo.attributes.position.count > PREVIEW_FACES * 3)) {
       if (!geo.boundingBox) geo.computeBoundingBox()
       const bounds = geo.boundingBox!
       const size = bounds.getSize(new Vector3())
@@ -172,11 +173,15 @@ export class SoftwareViewport {
     } else this.#budget -= faces
     const { attributes, index } = geo
     const { position } = attributes
-    for (let i = 0; i < position.count; i++) {
+    // Full-resolution exports must never replace a detailed object with its bounding box.
+    // Stream large meshes three vertices at a time instead of allocating millions of Vector3s.
+    const streamed = position.count > PREVIEW_FACES * 3
+    const project = (i: number, source: number) => {
       const world = (this.#local[i] ??= new Vector3())
-      world.fromBufferAttribute(position, i).applyMatrix4(transform)
+      world.fromBufferAttribute(position, source).applyMatrix4(transform)
       this.#projectPoint(world, (this.#screen[i] ??= new Vector3()))
     }
+    if (!streamed) for (let i = 0; i < position.count; i++) project(i, i)
     const total = index?.count ?? position.count
     const groups =
       Array.isArray(mesh.material) && geo.groups.length
@@ -193,9 +198,17 @@ export class SoftwareViewport {
         ctx.beginPath()
       }
       for (let i = group.start, end = Math.min(total, group.start + group.count); i + 2 < end; i += 3) {
-        const ia = index?.getX(i) ?? i,
+        let ia = index?.getX(i) ?? i,
           ib = index?.getX(i + 1) ?? i + 1,
           ic = index?.getX(i + 2) ?? i + 2
+        if (streamed) {
+          project(0, ia)
+          project(1, ib)
+          project(2, ic)
+          ia = 0
+          ib = 1
+          ic = 2
+        }
         const a = this.#screen[ia],
           b = this.#screen[ib],
           c = this.#screen[ic]
@@ -234,7 +247,7 @@ export class SoftwareViewport {
     }
   }
 
-  render(scene: Scene, camera: Camera) {
+  render(scene: Scene, camera: Camera, exact = false) {
     const surface = this.#surface
     if (!surface) return
     const { width, height } = surface
@@ -244,6 +257,7 @@ export class SoftwareViewport {
     this.#project.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.#light.subVectors(this.sun.position, this.sun.target.position).normalize()
     this.#budget = PREVIEW_FACES
+    this.#exact = exact
     this.#wire = false
     surface.image.data.fill(0)
     surface.depth.fill(0)
