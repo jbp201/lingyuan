@@ -10,6 +10,7 @@ import { findFiles, preparePlan, relativeName } from '../../src/code/files'
 import { enumerate, readDisk, selectRoot, verifyRoot, type Root } from './disk'
 import { Journal, type WorkspaceVault } from './journal'
 import { executeCommand, planCommand } from './commands'
+import { gitSummary, gitPatch } from './git'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
@@ -75,6 +76,12 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       }
       case 'history':
         return journal.history()
+      case 'backup':
+        return journal.backup(action.id, action.path)
+      case 'gitStatus':
+        return gitSummary(root)
+      case 'gitPatch':
+        return gitPatch(root, action.path, action.layer)
       case 'prepare': {
         const plan = await preparePlan(
           { id: randomUUID(), lease: action.lease, title: action.title, runId: action.runId },

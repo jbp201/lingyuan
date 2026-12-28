@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ChevronDown,
@@ -40,6 +40,7 @@ import { generate, init, useAccount } from './core/models'
 import { busy } from './core/runner'
 import { IncomingFiles, receiveShared, intake } from './ui/Intake'
 import { getWorkspace, useCode } from './core/workspace'
+import { askFromEditor, prepareProjectChat, showCodeThread, useProjectChat } from './core/project-chat'
 import { flushStorage } from './core/storage'
 import type { PageId, Theme } from './core/types'
 import { initLocal, useLocal } from './sync/local'
@@ -58,6 +59,9 @@ import { Empty, IconButton, Loading, Mark, Modal, Toast } from './ui/primitives'
 const Studio = lazy(() => import('./studio'))
 const Knowledge = lazy(() => import('./knowledge'))
 const Code = lazy(() => import('./code/CodeDesk'))
+const ProjectAssistant = lazy(() =>
+  import('./ui/ProjectAssistant').then((m) => ({ default: m.ProjectAssistant })),
+)
 const LinkPage = lazy(() => import('./ui/Link'))
 const Skills = lazy(() => import('./ui/Skills'))
 const Workflows = lazy(() => import('./ui/Workflows'))
@@ -295,6 +299,16 @@ function MobileNav() {
 }
 function CodeView() {
   const workspace = useCode((s) => s.workspace)
+  const trigger = useProjectChat((s) => s.focus)
+  const renderAssistant = useCallback(
+    (close: () => void) =>
+      workspace ? (
+        <Suspense fallback={<Loading />}>
+          <ProjectAssistant workspace={workspace} close={close} />
+        </Suspense>
+      ) : null,
+    [workspace],
+  )
   useEffect(() => {
     void getWorkspace().catch(warn)
   }, [])
@@ -302,11 +316,20 @@ function CodeView() {
   return (
     <Code
       workspace={workspace}
+      renderAssistant={renderAssistant}
+      assistantOpenKey={trigger}
+      onAskContext={(prompt, mode, selection) => {
+        if (workspace.project) void askFromEditor(workspace.project, prompt, mode, selection).catch(warn)
+      }}
       openPython={(request) => go('python', { pythonRequest: request })}
       ask={(prompt) => newChat(prompt, { skillId: 'full-stack', mode: 'execute' })}
       openTask={(run) => {
         const found = data().threads.find((t) => t.entries.some((e) => e.id === run))
-        if (found) openThread(found.id)
+        if (found?.workspace && found.workspace.id === workspace.project?.id)
+          void prepareProjectChat(workspace.project)
+            .then(() => showCodeThread(found.id))
+            .catch(warn)
+        else if (found) openThread(found.id)
         else go('tasks')
       }}
     />

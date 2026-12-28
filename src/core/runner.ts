@@ -144,6 +144,7 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 }
 
 export type Submission = {
+  workspace?: Thread['workspace']
   web?: WebMode
   text: string
   thread?: string
@@ -175,6 +176,9 @@ export async function submit(input: Submission): Promise<string | undefined> {
     toast('已加入发送队列 · ' + existing.origin.name)
     return existing.id
   }
+  const target = existing?.workspace || input.workspace
+  if (target && input.mode !== 'chat' && target.id !== useCode.getState().workspace?.project?.id)
+    throw new Error('请先在编程台打开原项目「' + target.name + '」，再继续规划或执行。')
   const route = input.binding ?? (input.quiet ? getBinding() : chooseRoute())
   if (!route) {
     if (input.quiet) throw new Error('接收设备还没有选择模型')
@@ -207,6 +211,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     : {
         id: id(),
         project: input.project,
+        workspace: input.workspace,
         title: short(prompt || input.files?.[0]?.name || '新对话', 34),
         created: now,
         updated: now,
@@ -256,7 +261,8 @@ export function dequeue(tid: string, entry: string) {
 function system(thread: Thread, user: ChatEntry) {
   const project = data().projects.find((s) => s.id === thread.project)
   const role = skillById(user.skill)
-  const work = useCode.getState().workspace?.getContext()
+  const context = useCode.getState().workspace?.getContext()
+  const work = !thread.workspace || thread.workspace.id === context?.projectId ? context : undefined
   return [
     defaultSystem,
     '设备当地日期 ' + new Date().toLocaleDateString('zh-CN'),
@@ -325,7 +331,11 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       if (f.text && materials.length < 10 && !materials.some((i) => i.id === f.id))
         materials.push({ id: f.id, name: f.name, text: f.text })
   }
-  const work = useCode.getState().workspace
+  const currentWorkspace = useCode.getState().workspace
+  const work =
+    !thread.workspace || thread.workspace.id === currentWorkspace?.project?.id
+      ? currentWorkspace
+      : undefined
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
   let text = '',
     reasoning = '',
@@ -370,6 +380,8 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     else if (!frame) frame = setTimeout(flush, 55)
   }
   try {
+    if (thread.workspace && !work && user.mode !== 'chat')
+      throw new Error('原项目已切换，已停止这条排队请求。')
     const tools: Tool[] = [
       ...workTools(thread.project, (a) => {
         artifacts.push(a)
@@ -466,6 +478,7 @@ export function forkThread(thread: Thread, entry?: string) {
     created: at,
     updated: at,
     project: thread.project,
+    workspace: thread.workspace,
     entries: thread.entries.slice(0, end).map((m) => ({
       ...m,
       id: id(),

@@ -26,6 +26,14 @@ export interface SourceFile {
   path: string
   text: string
 }
+/** Editor positions are one-based, with an inclusive start and exclusive end. */
+export interface CodeSelection extends SourceFile {
+  fromLine: number
+  fromColumn: number
+  toLine: number
+  toColumn: number
+  dirty: boolean
+}
 export interface FileSnapshot extends SourceFile, ProjectFile {
   version: string
   eol: 'lf' | 'crlf'
@@ -52,6 +60,7 @@ export interface Checkpoint {
   at: number
   paths: string[]
   undone?: number
+  pending?: boolean
 }
 export interface WriteResult {
   checkpoint: Checkpoint
@@ -67,6 +76,26 @@ export interface FileHit {
   line: number
   column: number
   snippet: string
+  offset?: number
+  length?: number
+}
+export type GitLayer = 'working' | 'staged' | 'untracked'
+export type GitFile = { path: string; index: string; work: string }
+export type GitSummary = {
+  branch: string
+  ahead: number
+  behind: number
+  files: GitFile[]
+  skipped: number
+  truncated: boolean
+}
+export type GitPatch = { path: string; layer: GitLayer; patch: string; deleted: boolean }
+export type BackupView = {
+  path: string
+  before: string | null
+  text: string
+  exact: boolean
+  current: boolean
 }
 export interface FindOptions {
   query: string
@@ -116,6 +145,9 @@ interface Calls {
   apply: [Bound & { planId: string; paths?: string[] }, WriteResult]
   discard: [Bound & { planId: string }, void]
   history: [Bound, Checkpoint[]]
+  backup: [Bound & { id: string; path: string }, BackupView]
+  gitStatus: [Bound, GitSummary]
+  gitPatch: [Bound & { path: string; layer: GitLayer }, GitPatch]
   undo: [Bound & { id: string }, WriteResult]
   prepareCommand: [Bound & { command: WorkspaceCommand; runId?: string }, CommandPlan]
   run: [Bound & { planId: string; requestId: string }, CommandResult]

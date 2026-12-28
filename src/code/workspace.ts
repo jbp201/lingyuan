@@ -4,11 +4,13 @@ import type { Tool } from '../engine/contracts'
 import type {
   ChangePlan,
   Checkpoint,
+  CodeSelection,
   CommandPlan,
   CommandResult,
   FileChange,
   FileSnapshot,
   FindOptions,
+  GitLayer,
   ProjectFile,
   SourceFile,
   WorkspaceAction,
@@ -56,7 +58,7 @@ export interface CodeState {
   truncated: boolean
   tabs: BufferTab[]
   active: string | null
-  target?: { path: string; line: number; column: number }
+  target?: { path: string; line: number; column: number; length?: number }
   history: Checkpoint[]
   runs: TerminalEntry[]
   recent: LocalCard[]
@@ -91,6 +93,7 @@ export class CodeWorkspace {
   readonly #listeners = new Set<() => void>()
   #state = empty()
   #selection = ''
+  #range?: CodeSelection
   #context: WorkspaceContext = {
     open: false,
     projectId: null,
@@ -132,6 +135,11 @@ export class CodeWorkspace {
   get selection() {
     return this.#selection
   }
+  get codeSelection() {
+    const active = this.active
+    if (!this.#range || !active || active.path !== this.#range.path) return
+    return { ...this.#range, dirty: dirty(active) }
+  }
   getContext = () => this.#context
   getState = () => this.#state
   subscribe = (listener: () => void) => {
@@ -143,7 +151,10 @@ export class CodeWorkspace {
 
   #set(update: Partial<CodeState>) {
     if (this.#disposed) return
-    if (update.active !== undefined && update.active !== this.#state.active) this.#selection = ''
+    if (update.active !== undefined && update.active !== this.#state.active) {
+      this.#selection = ''
+      this.#range = undefined
+    }
     this.#state = { ...this.#state, ...update }
     const { project, active, tabs } = this.#state
     const selection = this.#selection.slice(0, 600)
@@ -347,10 +358,19 @@ export class CodeWorkspace {
   find(options: FindOptions, lease = this.#lease()) {
     return this.#call({ ...options, type: 'search', lease })
   }
+  gitStatus() {
+    return this.#call({ type: 'gitStatus', lease: this.#lease() })
+  }
+  gitPatch(path: string, layer: GitLayer) {
+    return this.#call({ type: 'gitPatch', lease: this.#lease(), path: relativeName(path), layer })
+  }
+  backup(id: string, path: string) {
+    return this.#call({ type: 'backup', lease: this.#lease(), id, path: relativeName(path) })
+  }
   isDirty(path: string) {
     return this.#state.tabs.some((item) => item.path === path && dirty(item))
   }
-  async openFile(input: string, line = 0, column = 1, reload = false): Promise<void> {
+  async openFile(input: string, line = 0, column = 1, reload = false, length = 0): Promise<void> {
     const path = relativeName(input)
     const focus = ++this.#focus
     const lease = this.#lease()
@@ -367,7 +387,7 @@ export class CodeWorkspace {
         ],
       })
     }
-    this.#set({ active: path, target: line > 0 ? { path, line, column } : undefined, error: '' })
+    this.#set({ active: path, target: line > 0 ? { path, line, column, length } : undefined, error: '' })
   }
   newFile(input: string) {
     const path = relativeName(input.trim())
@@ -395,11 +415,23 @@ export class CodeWorkspace {
     })
     return true
   }
-  update(path: string, text: string, selection: string) {
+  update(
+    path: string,
+    text: string,
+    selection: string,
+    range?: Pick<CodeSelection, 'fromLine' | 'fromColumn' | 'toLine' | 'toColumn'>,
+  ) {
     if (path !== this.#state.active) return
     const file = this.active
     const different = file?.text !== text
-    if (!different && this.#selection === selection) return
+    const moved =
+      range &&
+      (range.fromLine !== this.#range?.fromLine ||
+        range.fromColumn !== this.#range.fromColumn ||
+        range.toLine !== this.#range.toLine ||
+        range.toColumn !== this.#range.toColumn)
+    this.#range = range ? { ...range, path, text: selection, dirty: !!file && dirty(file) } : undefined
+    if (!different && this.#selection === selection && !moved) return
     this.#selection = selection
     this.#set(
       different
@@ -569,6 +601,7 @@ export class CodeWorkspace {
     this.#sandbox.dispose()
     this.#listeners.clear()
     this.#selection = ''
+    this.#range = undefined
     this.#context = {
       open: false,
       projectId: null,

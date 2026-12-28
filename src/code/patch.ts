@@ -15,6 +15,7 @@ export function fileDiff(change: FilePatch) {
   return [
     '--- ' + change.path,
     '+++ ' + change.path,
+    '@@ -1,' + (change.before?.split('\n').length ?? 0) + ' +1,' + change.text.split('\n').length + ' @@',
     ...(change.before?.split('\n').map((line) => '-' + line) ?? []),
     ...change.text.split('\n').map((line) => '+' + line),
   ].join('\n')

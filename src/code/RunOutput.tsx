@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, CheckCheck, CircleStop, FileCode, Play, TerminalSquare, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  CheckCheck,
+  CircleStop,
+  FileCode,
+  Play,
+  TerminalSquare,
+  WandSparkles,
+  X,
+} from 'lucide-react'
 import { IconButton, Modal } from '../ui/primitives'
 import type { CodeWorkspace, CodeState, LocalCommand } from './workspace'
 import type { Issue } from './syntax'
@@ -26,6 +35,7 @@ type Props = {
   recheck: (scope: Scope) => void
   stopInspection: () => void
   locate: (file: string, line: number, column: number) => void
+  fix?: (issue: Issue) => void
 }
 function NativeTools({ workspace, approve, state }: Props) {
   const [which, pick] = useState('status')
@@ -194,18 +204,34 @@ export function RunOutput(props: Props) {
                 </p>
               ) : (
                 analysis.issues.map((issue, index) => (
-                  <button
-                    key={index}
-                    data-category={issue.severity}
-                    onClick={() => locate(issue.path ?? analysis.path, issue.line, issue.column)}
+                  <div
+                    className="lyc-issue"
+                    key={[issue.path ?? analysis.path, issue.line, issue.column, issue.code, index].join(
+                      ':',
+                    )}
                   >
-                    <FileCode size={15} />
-                    <span>
-                      {issue.path ?? analysis.path} · {issue.line}:{issue.column}　
-                      {issue.code ? 'TS' + issue.code + ' · ' : ''}
-                      {issue.message}
-                    </span>
-                  </button>
+                    <button
+                      data-category={issue.severity}
+                      onClick={() => locate(issue.path ?? analysis.path, issue.line, issue.column)}
+                    >
+                      <FileCode size={15} />
+                      <span>
+                        {issue.path ?? analysis.path} · {issue.line}:{issue.column}　
+                        {issue.code ? 'TS' + issue.code + ' · ' : ''}
+                        {issue.message}
+                      </span>
+                    </button>
+                    {props.fix && (
+                      <button
+                        title="把检查结果和位置带入助手，先核对再修复"
+                        className="lyc-fix"
+                        onClick={() => props.fix?.({ ...issue, path: issue.path ?? analysis.path })}
+                      >
+                        <WandSparkles size={14} />
+                        修复
+                      </button>
+                    )}
+                  </div>
                 ))
               )}
               {analysis.truncated && <small>问题较多，已截取前一部分。请修复后重新检查。</small>}

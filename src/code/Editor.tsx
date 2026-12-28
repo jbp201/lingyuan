@@ -3,14 +3,37 @@ import { EditorState, Compartment, Transaction } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
+import {
+  copyLineDown,
+  cursorCharLeft,
+  cursorCharRight,
+  indentLess,
+  indentMore,
+  redo,
+  selectLine,
+  toggleComment,
+  undo,
+} from '@codemirror/commands'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Copy,
+  IndentDecrease,
+  IndentIncrease,
+  MessageSquareCode,
+  Redo2,
+  TextSelect,
+  Undo2,
+} from 'lucide-react'
 import type { CodeWorkspace, BufferTab } from './workspace'
 import { syntaxFor } from './syntax'
 
+export type EditorSnapshot = { state: EditorState; position: ReturnType<EditorView['scrollSnapshot']> }
 type EditorProps = {
   workspace: CodeWorkspace
   tab: BufferTab
-  target?: { path: string; line: number; column: number }
-  cache: Map<string, EditorState>
+  target?: { path: string; line: number; column: number; length?: number }
+  cache: Map<string, EditorSnapshot>
 }
 const theme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'var(--surface)', color: 'var(--text)', fontSize: '13px' },
@@ -45,52 +68,89 @@ const languages = new Compartment()
 const colors = new Compartment()
 const darkTheme = () => (document.documentElement.dataset.theme === 'dark' ? oneDark : [])
 
+function selection(workspace: CodeWorkspace, path: string, state: EditorState, changed = false) {
+  const { from, to } = state.selection.main
+  const start = state.doc.lineAt(from)
+  const end = state.doc.lineAt(to)
+  const source = changed ? state.doc.toString() : (workspace.active?.text ?? state.doc.toString())
+  workspace.update(path, source, state.sliceDoc(from, to), {
+    fromLine: start.number,
+    fromColumn: from - start.from + 1,
+    toLine: end.number,
+    toColumn: to - end.from + 1,
+  })
+}
+
+const actions = [
+  [Undo2, '撤销编辑', undo],
+  [Redo2, '重做编辑', redo],
+  [ArrowLeft, '向左移动', cursorCharLeft],
+  [ArrowRight, '向右移动', cursorCharRight],
+  [TextSelect, '选中当前行', selectLine],
+  [Copy, '复制一行到下方', copyLineDown],
+  [IndentIncrease, '增加缩进', indentMore],
+  [IndentDecrease, '减少缩进', indentLess],
+  [MessageSquareCode, '切换注释', toggleComment],
+] as const
+function insert(view: EditorView, pair: string) {
+  const { from, to } = view.state.selection.main
+  const text = view.state.sliceDoc(from, to)
+  if (pair.length === 1) view.dispatch(view.state.replaceSelection(pair))
+  else
+    view.dispatch({
+      changes: { from, to, insert: pair[0] + text + pair[1] },
+      selection: { anchor: from + 1, head: to + 1 },
+      scrollIntoView: true,
+    })
+}
+
 export function Editor({ workspace, tab, target, cache }: EditorProps) {
   const mount = useRef<HTMLDivElement>(null)
   const instance = useRef<EditorView | null>(null)
   const path = tab.path
   useLayoutEffect(() => {
     if (!mount.current) return
-    const cached = cache.get(path)
     const initial = workspace.active?.text ?? ''
-    const state =
-      cached?.doc.toString() === initial
-        ? cached
-        : EditorState.create({
-            doc: initial,
-            extensions: [
-              keymap.of([
-                {
-                  key: 'Mod-s',
-                  run: () => {
-                    if (workspace.isDirty(path))
-                      void workspace.save().catch((reason) => workspace.notice(reason))
-                    return true
-                  },
+    const entry = cache.get(path)
+    const cached = entry?.state.doc.toString() === initial ? entry : undefined
+    const state = cached
+      ? cached.state
+      : EditorState.create({
+          doc: initial,
+          extensions: [
+            keymap.of([
+              {
+                key: 'Mod-s',
+                run: () => {
+                  if (workspace.isDirty(path))
+                    void workspace.save().catch((reason) => workspace.notice(reason))
+                  return true
                 },
-              ]),
-              basicSetup,
-              theme,
-              EditorView.lineWrapping,
-              languages.of([]),
-              colors.of(darkTheme()),
-              EditorState.tabSize.of(2),
-              EditorView.contentAttributes.of({ spellcheck: 'false', 'aria-label': '编辑 ' + path }),
-              EditorView.updateListener.of((change) => {
-                if (!change.docChanged && !change.selectionSet) return
-                const { from, to } = change.state.selection.main
-                workspace.update(path, change.state.doc.toString(), change.state.sliceDoc(from, to))
-              }),
-            ],
-          })
-    const view = new EditorView({ parent: mount.current, state })
+              },
+            ]),
+            basicSetup,
+            theme,
+            EditorView.lineWrapping,
+            languages.of([]),
+            colors.of(darkTheme()),
+            EditorState.tabSize.of(2),
+            EditorView.contentAttributes.of({
+              spellcheck: 'false',
+              autocapitalize: 'off',
+              autocorrect: 'off',
+              'aria-label': '编辑 ' + path,
+            }),
+            EditorView.updateListener.of((change) => {
+              if (!change.docChanged && !change.selectionSet) return
+              selection(workspace, path, change.state, change.docChanged)
+            }),
+          ],
+        })
+    const view = new EditorView({ parent: mount.current, state, scrollTo: cached?.position })
     instance.current = view
     const switchTheme = () => view.dispatch({ effects: colors.reconfigure(darkTheme()) })
-    if (cached) {
-      switchTheme()
-      const { from, to } = view.state.selection.main
-      workspace.update(path, view.state.doc.toString(), view.state.sliceDoc(from, to))
-    }
+    if (cached) switchTheme()
+    selection(workspace, path, view.state)
     const observer = new MutationObserver(switchTheme)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     let alive = true
@@ -104,7 +164,8 @@ export function Editor({ workspace, tab, target, cache }: EditorProps) {
     return () => {
       alive = false
       observer.disconnect()
-      if (workspace.getState().tabs.some((item) => item.path === path)) cache.set(path, view.state)
+      if (workspace.getState().tabs.some((item) => item.path === path))
+        cache.set(path, { state: view.state, position: view.scrollSnapshot() })
       else cache.delete(path)
       instance.current = null
       view.destroy()
@@ -124,10 +185,45 @@ export function Editor({ workspace, tab, target, cache }: EditorProps) {
     const line = view.state.doc.line(Math.min(Math.max(1, target.line), view.state.doc.lines))
     const offset = Math.min(line.to, line.from + Math.max(0, target.column - 1))
     view.dispatch({
-      selection: { anchor: offset },
+      selection: { anchor: offset, head: Math.min(line.to, offset + (target.length ?? 0)) },
       effects: EditorView.scrollIntoView(offset, { y: 'center' }),
     })
     view.focus()
   }, [target, path])
-  return <div className="lyc-editor" ref={mount} data-code-editor={path} />
+  function apply(action: (view: EditorView) => unknown) {
+    const view = instance.current
+    if (!view) return
+    action(view)
+    view.focus()
+  }
+  return (
+    <>
+      <div className="lyc-editor" ref={mount} data-code-editor={path} />
+      <div className="lyc-mobile-keys" aria-label="代码编辑快捷键">
+        {actions.map(([Icon, title, command]) => (
+          <button
+            key={title}
+            title={title}
+            aria-label={title}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => apply(command)}
+          >
+            <Icon size={16} />
+          </button>
+        ))}
+        {['()', '[]', '{}', '""', "''", ':', ';', '=', ',', '.', '_', '/', '<', '>', '#', '|'].map(
+          (symbol) => (
+            <button
+              key={symbol}
+              aria-label={'插入 ' + symbol}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => apply((view) => insert(view, symbol))}
+            >
+              {symbol}
+            </button>
+          ),
+        )}
+      </div>
+    </>
+  )
 }

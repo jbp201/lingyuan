@@ -4,40 +4,38 @@ import { Modal } from '../ui/primitives'
 import type { ChangePlan, FilePatch } from './contracts'
 import type { CodeWorkspace } from './workspace'
 import { fileDiff } from './patch'
+import { DiffView, type Locate } from './DiffView'
 
 export type Review = { plan: ChangePlan; editor: boolean }
 
-function Delta({ file }: { file: FilePatch }) {
-  const lines = useMemo(() => fileDiff(file).split('\n'), [file])
+function Delta({
+  file,
+  editor,
+  navigate,
+}: {
+  file: FilePatch
+  editor: boolean
+  navigate: (line: number) => void
+}) {
+  const patch = useMemo(() => fileDiff(file), [file])
   return (
-    <pre className="lyc-diff">
-      {lines.map((line, i) => (
-        <span
-          key={i}
-          className={
-            line.startsWith('@@')
-              ? 'lyc-range'
-              : line.startsWith('+')
-                ? 'lyc-add'
-                : line.startsWith('-')
-                  ? 'lyc-del'
-                  : ''
-          }
-        >
-          {line + '\n'}
-        </span>
-      ))}
-    </pre>
+    <DiffView
+      patch={patch}
+      target={editor ? 'after' : 'before'}
+      navigate={editor || file.before !== null ? navigate : undefined}
+    />
   )
 }
 
 export function ReviewChanges({
   review,
   workspace,
+  locate,
   dismiss,
 }: {
   review: Review
   workspace: CodeWorkspace
+  locate: Locate
   dismiss: () => void
 }) {
   const [plan, setPlan] = useState(review.plan)
@@ -45,6 +43,7 @@ export function ReviewChanges({
   const [focused, setFocused] = useState(plan.files[0])
   const [busy, setBusy] = useState(false)
   const [error, issue] = useState('')
+  const [written, count] = useState(0)
   function close() {
     if (busy) return
     void workspace.discard(plan).catch(() => undefined)
@@ -64,11 +63,15 @@ export function ReviewChanges({
     issue('')
     try {
       await workspace.apply(plan, [...selected], review.editor)
+      count((n) => n + selected.size)
       const remaining = plan.files.filter((file) => !selected.has(file.path))
       if (!remaining.length) {
         dismiss()
         return
       }
+      setSelected(new Set())
+      setFocused(remaining[0])
+      setPlan({ ...plan, files: remaining })
       const next = await workspace.prepare(plan.title, remaining, plan.runId, plan.lease)
       setPlan(next)
       setSelected(new Set(next.files.map((file) => file.path)))
@@ -82,7 +85,10 @@ export function ReviewChanges({
   return (
     <Modal
       title={plan.title}
-      hint="勾选要写入的文件。每次提交都会单独保留撤销记录。"
+      hint={
+        (written ? '已写入 ' + written + ' 个文件。' : '') +
+        '勾选要写入的文件，每次写入单独保存备份。定位将退出审阅，不写入剩余内容。'
+      }
       wide
       extra="lyc-modal"
       close={close}
@@ -104,12 +110,30 @@ export function ReviewChanges({
     >
       <div className="lyc-review">
         <div className="lyc-review-files">
+          <div className="lyc-review-toggle">
+            <button
+              disabled={busy}
+              onClick={() =>
+                setSelected(
+                  selected.size === plan.files.length
+                    ? new Set()
+                    : new Set(plan.files.map((file) => file.path)),
+                )
+              }
+            >
+              {selected.size === plan.files.length ? '取消全选' : '全选'}
+            </button>
+            <small>
+              {selected.size}/{plan.files.length}
+            </small>
+          </div>
           {plan.files.map((file) => (
             <div key={file.path} data-current={file.path === focused.path}>
               <input
                 type="checkbox"
                 aria-label={'选择 ' + file.path}
                 checked={selected.has(file.path)}
+                disabled={busy}
                 onChange={() => toggle(file.path)}
               />
               <button onClick={() => setFocused(file)} title={file.path}>
@@ -120,7 +144,17 @@ export function ReviewChanges({
             </div>
           ))}
         </div>
-        <Delta file={focused} />
+        <Delta
+          key={focused.path}
+          file={focused}
+          editor={review.editor}
+          navigate={(line) => {
+            if (!busy) {
+              close()
+              locate(focused.path, line, 1)
+            }
+          }}
+        />
       </div>
       {error && (
         <p className="lyc-error" role="alert">

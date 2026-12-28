@@ -50,6 +50,7 @@ import { Composer } from './Composer'
 import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })))
+const ProjectPatch = lazy(() => import('./ProjectPatch'))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
 import { Sources, sourceList } from './Sources'
@@ -59,7 +60,9 @@ import { useHub, withdrawRequest } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 
-export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
+type EditorAction = (entry: ChatEntry) => void
+type MessageProps = { entry: ChatEntry; thread: ChatThread; edit?: EditorAction }
+export function MessageActions({ entry, thread, edit }: MessageProps) {
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const create = async (kind: StudioKind) => {
@@ -118,6 +121,7 @@ export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: Ch
       )
       .reverse()
       .find((e) => e.role === 'user')
+    if (source && edit) return edit(source)
     if (source)
       void submit({
         thread: thread.id,
@@ -152,7 +156,7 @@ export function MessageActions({ entry, thread }: { entry: ChatEntry; thread: Ch
         </>
       )}
       {!thread.origin && !busy(thread) && (
-        <IconButton icon={RotateCcw} size={15} label="重新生成" onClick={retry} />
+        <IconButton icon={RotateCcw} size={15} label={edit ? '重新编辑要求' : '重新生成'} onClick={retry} />
       )}
       {entry.text && (
         <button className="text-btn" onClick={() => setOpen(true)}>
@@ -234,7 +238,14 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         </strong>
       </div>
       <p>{a.summary}</p>
-      {a.detail && <pre>{a.detail}</pre>}
+      {a.detail &&
+        (a.name === 'edit_files' ? (
+          <Suspense fallback={<pre>{a.detail}</pre>}>
+            <ProjectPatch text={a.detail} />
+          </Suspense>
+        ) : (
+          <pre>{a.detail}</pre>
+        ))}
       {thread.origin && <p>此操作将在 {thread.origin.name} 上执行。</p>}
       <input
         className="input"
@@ -262,7 +273,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
     </section>
   )
 }
-function QueuedAction({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread }) {
+function QueuedAction({ entry: m, thread: t, edit }: MessageProps) {
   const waiting = useHub((s) => s.reports.some((r) => waitingFor(r, 'withdraw/' + m.id)))
   const canReturn = useHub((s) =>
     s.reports.some((r) => r.id === m.id && !!r.draft && (r.stage === 'sent' || r.stage === 'waiting')),
@@ -279,11 +290,12 @@ function QueuedAction({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatT
               void withdrawRequest(t.origin, m.id).catch(warn)
               return
             }
-            if (dequeue(t.id, m.id))
-              show((state) => ({
-                draft: [state.draft, m.text].filter(Boolean).join('\n'),
-                attachments: [...state.attachments, ...(m.attachments || [])],
-              }))
+            if (!dequeue(t.id, m.id)) return
+            if (edit) return edit(m)
+            show((state) => ({
+              draft: [state.draft, m.text].filter(Boolean).join('\n'),
+              attachments: [...state.attachments, ...(m.attachments || [])],
+            }))
           }}
         >
           {waiting ? '正在取回' : '取回'}
@@ -292,7 +304,7 @@ function QueuedAction({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatT
     </>
   )
 }
-function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread }) {
+export function Message({ entry: m, thread: t, edit }: MessageProps) {
   if (m.role === 'user')
     return (
       <div className="user-msg">
@@ -313,7 +325,7 @@ function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread
         <div className="bubble">{m.text}</div>
         <div className="msg-aux">
           {m.state === 'queued' ? (
-            <QueuedAction entry={m} thread={t} />
+            <QueuedAction entry={m} thread={t} edit={edit} />
           ) : (
             <>
               {m.origin && <span>{m.origin}</span>}
@@ -331,7 +343,7 @@ function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread
                 icon={PenLine}
                 size={14}
                 label="重新编辑"
-                onClick={() => show({ draft: m.text, attachments: m.attachments || [] })}
+                onClick={() => (edit ? edit(m) : show({ draft: m.text, attachments: m.attachments || [] }))}
               />
             </>
           )}
@@ -461,7 +473,7 @@ function Message({ entry: m, thread: t }: { entry: ChatEntry; thread: ChatThread
           <ArrowRight size={16} />
         </button>
       ))}
-      {!isWaiting(m) && <MessageActions entry={m} thread={t} />}
+      {!isWaiting(m) && <MessageActions entry={m} thread={t} edit={edit} />}
     </section>
   )
 }

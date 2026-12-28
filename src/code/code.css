@@ -18,18 +18,18 @@
 .lyc-modal * {
   box-sizing: border-box;
 }
-.lyc-root :is(button, input, select) {
+.lyc-root :is(button, input, select):not(:where(.lyc-assistant *)) {
   font: inherit;
 }
-.lyc-root button {
+.lyc-root button:not(:where(.lyc-assistant *)) {
   cursor: pointer;
   color: inherit;
 }
-.lyc-root button:disabled {
+.lyc-root button:disabled:not(:where(.lyc-assistant *)) {
   opacity: 0.45;
   cursor: default;
 }
-.lyc-root :is(button, input, select):focus-visible {
+.lyc-root :is(button, input, select):focus-visible:not(:where(.lyc-assistant *)) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -105,7 +105,7 @@
   color: var(--accent);
   font-family: var(--mono);
 }
-.lyc-root :is(.lyc-input, select, .lyc-command input) {
+.lyc-root :is(.lyc-input, select, .lyc-command input):not(:where(.lyc-assistant *)) {
   min-width: 0;
   max-width: 100%;
   background: var(--surface);
@@ -379,6 +379,176 @@
   overflow: hidden;
   position: relative;
 }
+.lyc-main-area {
+  display: flex;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container: ly-work / inline-size;
+}
+.lyc-work {
+  container: ly-editor / inline-size;
+}
+.lyc-project[data-preview='false'] .lyc-preview {
+  display: none;
+}
+.lyc-assistant {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  container: ly-assistant / inline-size;
+}
+.lyc-assistant:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.lyc-assistant[hidden] {
+  display: none;
+}
+.lyc-assistant[data-mobile='true'] {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+}
+.lyc-split {
+  position: relative;
+  flex: none;
+  width: 1px;
+  background: var(--line);
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 3;
+}
+.lyc-split::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+}
+.lyc-split::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  width: 3px;
+  height: 36px;
+  top: calc(50% - 18px);
+  border-radius: 3px;
+  background: var(--subtle);
+  opacity: 0.43;
+  transition: opacity 0.15s;
+}
+.lyc-split:is(:hover, :active, :focus-visible)::after {
+  background: var(--accent);
+  opacity: 1;
+}
+.lyc-split:is(:hover, :active, :focus-visible) {
+  background: var(--accent);
+  outline: none;
+}
+.lyc-rail-pane:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lyc-rail-pane[hidden] {
+  display: none;
+}
+.lyc-commands,
+.lyc-commands button,
+.lyc-hit-nav,
+.lyc-changes-title,
+.lyc-git-caption,
+.lyc-path-diff,
+.lyc-delta-bar,
+.lyc-patch-path,
+.lyc-jump-diff,
+.lyc-jump > button,
+.lyc-root .lyc-issue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lyc-commands {
+  min-height: 35px;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 9px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  flex: none;
+}
+.lyc-root .lyc-commands button {
+  flex: none;
+  padding: 5px 7px;
+  gap: 5px;
+  color: var(--muted);
+  border-radius: 7px;
+  font: 500 11.5px/1.45 var(--sans);
+  white-space: nowrap;
+}
+.lyc-root .lyc-commands .lyc-where {
+  flex: 1;
+  min-width: 70px;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+.lyc-where span,
+.lyc-path-diff span,
+.lyc-jump > button span,
+.lyc-changes-title strong {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyc-where small {
+  flex: none;
+  font: 10.5px var(--mono);
+  color: var(--subtle);
+}
+.lyc-root .lyc-commands button:hover,
+.lyc-root .lyc-mobile-keys button:hover,
+.lyc-root .lyc-path-diff:hover,
+.lyc-git details summary:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.lyc-mobile-keys {
+  display: none;
+}
+.lyc-jump {
+  padding-top: 9px;
+  max-height: min(420px, 53dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyc-jump > button {
+  border-radius: 8px;
+  text-align: left;
+  width: 100%;
+  padding: 9px;
+  font: 12px/1.55 var(--mono);
+  color: var(--muted);
+  gap: 10px;
+}
+.lyc-jump > button span {
+  flex: 1;
+}
+.lyc-jump > button[aria-selected='true'],
+.lyc-root .lyc-match[data-active='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyc-jump > button:hover {
+  background: var(--hover);
+}
 .lyc-top,
 .lyc-foot,
 .lyc-mini-bar {
@@ -519,14 +689,77 @@
   line-height: 1.7;
 }
 .lyc-root .lyc-match {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   text-align: left;
   width: 100%;
-  padding: 9px 8px;
+  padding: 6px 8px;
   background: none;
   border: 0;
   border-radius: 8px;
+}
+.lyc-root .lyc-search-scope {
+  padding-top: 1px;
+}
+.lyc-root .lyc-search-scope .lyc-button {
+  min-width: 31px;
+  padding-inline: 5px;
+}
+.lyc-hit-nav {
+  padding: 0 8px 5px;
+  color: var(--muted);
+  gap: 3px;
+}
+.lyc-hit-nav small {
+  margin-right: auto;
+  font-size: 11px;
+}
+.lyc-hit-nav .icon-btn,
+.lyc-changes-title .icon-btn {
+  width: 25px;
+  min-width: 25px;
+  height: 25px;
+}
+.lyc-hit-group summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 8px 6px 6px;
+}
+.lyc-hit-group summary::before {
+  content: '›';
+  color: var(--subtle);
+  font-size: 14px;
+  line-height: 1;
+}
+.lyc-hit-group[open] summary::before {
+  transform: rotate(90deg);
+}
+.lyc-hit-group summary b {
+  font-weight: 550;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyc-hit-group summary small {
+  font: 10px var(--mono);
+  color: var(--muted);
+}
+.lyc-match small {
+  flex: none;
+  font: 10px var(--mono);
+  min-width: 33px;
+  color: var(--subtle);
+}
+.lyc-match mark {
+  background: color-mix(in srgb, var(--warning) 23%, transparent);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 1px;
 }
 .lyc-match b,
 .lyc-match span,
@@ -569,6 +802,76 @@
 }
 .lyc-checkpoint > button:hover {
   color: var(--accent);
+}
+.lyc-drafts,
+.lyc-git {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 4px 10px;
+}
+.lyc-changes-title {
+  padding: 7px 5px;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 7px;
+}
+.lyc-changes-title strong {
+  flex: 1;
+  color: var(--text);
+}
+.lyc-changes-title .spin {
+  width: 13px;
+  height: 13px;
+}
+.lyc-changes-title small,
+.lyc-git-caption {
+  font-size: 11px;
+  color: var(--muted);
+}
+.lyc-git-caption {
+  justify-content: space-between;
+  padding: 3px 5px 8px;
+}
+.lyc-git details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 7px 5px;
+  border-radius: 6px;
+}
+.lyc-git .lyc-error {
+  padding: 6px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.lyc-git > .lyc-button {
+  width: 100%;
+  font-size: 12px;
+}
+.lyc-root .lyc-path-diff {
+  display: flex;
+  gap: 5px;
+  min-height: 27px;
+  width: 100%;
+  padding: 5px;
+  font: 11px/1.5 var(--mono);
+  border-radius: 6px;
+  min-width: 0;
+  text-align: left;
+  color: var(--muted);
+}
+.lyc-path-diff span {
+  flex: 1;
+}
+.lyc-path-diff b {
+  color: var(--accent);
+  min-width: 14px;
+  font-weight: 600;
+}
+.lyc-path-diff b:is([data-flag='A'], [data-flag='?']) {
+  color: var(--success);
+}
+.lyc-path-diff b:is([data-flag='D'], [data-flag='U']) {
+  color: var(--danger);
 }
 .lyc-checkpoint > div {
   display: flex;
@@ -769,6 +1072,37 @@
 .lyc-problems button[data-category='dependency'] {
   color: var(--warning);
 }
+.lyc-root .lyc-issue {
+  align-items: flex-start;
+  gap: 5px;
+  justify-content: space-between;
+}
+.lyc-root .lyc-issue > button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--danger);
+  border-radius: 6px;
+}
+.lyc-root .lyc-issue > button[data-category='dependency'] {
+  color: var(--warning);
+}
+.lyc-issue > button:first-child svg {
+  margin-top: 2px;
+}
+.lyc-root .lyc-issue .lyc-fix {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  border-radius: 6px;
+  color: var(--accent);
+  font: 12px/1.5 var(--sans);
+  flex: none;
+}
 .lyc-output .lyc-mini-bar {
   overflow: auto;
   scrollbar-width: none;
@@ -825,13 +1159,107 @@
   text-overflow: ellipsis;
   text-align: left;
 }
+.lyc-review-files .lyc-review-toggle {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  font-size: 11px;
+  color: var(--muted);
+}
+.lyc-review-toggle button {
+  font: 12px var(--sans);
+  color: var(--accent);
+}
+.lyc-patch-path {
+  font: 12px var(--mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  padding-block: 0 10px;
+}
+.lyc-patch-wrap {
+  display: flex;
+  min-height: 140px;
+  max-height: 58dvh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lyc-delta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.lyc-delta-bar {
+  padding: 5px 9px;
+  gap: 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font: 11px var(--mono);
+  flex: none;
+  overflow: auto;
+  white-space: nowrap;
+}
+.lyc-delta-bar .lyc-ins {
+  color: var(--success);
+}
+.lyc-delta-bar .lyc-out {
+  color: var(--danger);
+}
+.lyc-delta-bar small {
+  font: 11px var(--sans);
+  margin-left: auto;
+  color: var(--muted);
+}
+.lyc-delta-bar .icon-btn {
+  min-width: 25px;
+  height: 25px;
+}
+.lyc-jump-diff {
+  font: 12px var(--sans);
+  color: var(--accent);
+  padding: 4px;
+  white-space: nowrap;
+  flex: none;
+}
 .lyc-diff {
   padding: 10px 0;
   background: var(--surface);
 }
-.lyc-diff span {
-  display: block;
-  padding: 0 12px;
+.lyc-diff-line {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 9px;
+  font: 11.5px/1.75 var(--mono);
+  padding-inline: 0 8px;
+}
+.lyc-diff-line > button {
+  display: flex;
+  gap: 3px;
+  color: var(--muted);
+  padding: 0 5px;
+  flex: none;
+  text-align: right;
+  font: 10.5px/20px var(--mono);
+  border-right: 1px solid var(--line);
+}
+.lyc-diff-line > button > span {
+  display: inline-block;
+  width: 4.4ch;
+  overflow: visible;
+}
+.lyc-diff-line > button:not(:disabled):hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lyc-diff-line code {
+  min-width: 0;
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .lyc-diff .lyc-add {
   background: color-mix(in srgb, var(--success) 12%, transparent);
@@ -854,18 +1282,25 @@
     max-height: 233px;
   }
 }
-@container ly-code (max-width:899px) {
+@container ly-editor (max-width:679px) {
   .lyc-project[data-preview='true'] .lyc-edit {
     display: none;
   }
   .lyc-preview {
     border: 0;
   }
+}
+@container ly-code (max-width:899px) {
   .lyc-root .lyc-top .lyc-button:not(.lyc-primary) span {
     display: none;
   }
 }
-@container ly-code (max-width:759px) {
+@container ly-work (min-width:760px) {
+  .lyc-main-area[data-rail='false'] .lyc-rail {
+    display: none;
+  }
+}
+@container ly-work (max-width:759px) {
   .lyc-rail {
     display: none;
   }
@@ -884,6 +1319,27 @@
     z-index: 4;
     border: none;
     background: color-mix(in srgb, var(--text) 18%, transparent);
+  }
+}
+@container ly-code (max-width:759px) {
+  .lyc-mobile-keys {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex: none;
+    overflow: auto;
+    scrollbar-width: none;
+    padding: 5px 6px;
+    border-top: 1px solid var(--line);
+  }
+  .lyc-root .lyc-mobile-keys button {
+    height: 32px;
+    min-width: 33px;
+    flex: none;
+    border-radius: 6px;
+    color: var(--text);
+    background: var(--panel);
+    font: 12px var(--mono);
   }
   .lyc-top {
     padding: 6px;
@@ -955,6 +1411,41 @@
   }
   .lyc-local time {
     display: none;
+  }
+}
+@container ly-editor (max-width:480px) {
+  .lyc-root .lyc-commands {
+    gap: 1px;
+    padding-inline: 5px;
+  }
+  .lyc-root .lyc-commands button {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .lyc-root .lyc-commands .lyc-where {
+    gap: 3px;
+    min-width: 50px;
+  }
+  .lyc-where span {
+    display: none;
+  }
+  .lyc-root .lyc-foot {
+    gap: 1px;
+    padding-inline: 5px;
+  }
+  .lyc-root .lyc-foot .lyc-button {
+    padding-inline: 7px;
+  }
+  .lyc-foot .lyc-language {
+    font-size: 0;
+  }
+}
+@container ly-editor (max-width:390px) {
+  .lyc-commands button:not(.lyc-where):not([aria-label]) svg {
+    display: none;
+  }
+  .lyc-root .lyc-commands button {
+    padding-inline: 6px;
   }
 }
 @container ly-code (max-width:439px) {

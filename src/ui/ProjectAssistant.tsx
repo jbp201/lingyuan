@@ -1,0 +1,341 @@
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronsDown,
+  FileCode2,
+  History,
+  LockKeyhole,
+  Maximize2,
+  MonitorSmartphone,
+  Plus,
+  Square,
+  X,
+} from 'lucide-react'
+import {
+  activeDraft,
+  askFromEditor,
+  editCodeDraft,
+  markCodeSent,
+  prepareProjectChat,
+  projectReady,
+  showCodeThread,
+  useProjectChat,
+} from '../core/project-chat'
+import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
+import { busy, modeHelp, modeLabels, notifyThread, stopEntry, submit } from '../core/runner'
+import { chooseRoute, useBinding } from '../core/models'
+import type { Mode } from '../engine'
+import type { CodeWorkspace } from '../code/workspace'
+import type { ChatEntry } from '../core/types'
+import { isAndroid } from '../platform'
+import { IconButton, Mark, Spinner } from './primitives'
+import { Message } from './Thread'
+import './project-assistant.css'
+
+const modes: Mode[] = ['chat', 'plan', 'execute']
+const starters = [
+  ['熟悉项目', '从项目入口开始，说明主要模块和运行方式，列出关键文件和依赖。'],
+  ['检查改动', '结合当前项目状态，检查可能影响已有功能的改动。按影响排序并指出可复查的文件位置。'],
+  ['设计实现方案', '先阅读相关实现，列出可以独立交付的小步骤与验证方法。我的目标是：'],
+]
+
+export function ProjectAssistant({ workspace, close }: { workspace: CodeWorkspace; close: () => void }) {
+  const project = useSyncExternalStore(workspace.subscribe, () => workspace.project)
+  const path = useSyncExternalStore(workspace.subscribe, () => workspace.active?.path)
+  const { session, focus } = useProjectChat()
+  const s = projectReady(project) ? session : undefined
+  const draft = activeDraft(s)
+  const binding = useBinding()
+  const threads = useData((s) => s.threads)
+  const list = newest(threads.filter((t) => t.workspace?.id === project?.id && !t.origin))
+  const t = list.find((t) => t.id === s?.active)
+  const running = busy(t)
+  const [menu, toggle] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  const [below, more] = useState(false)
+  const [limit, page] = useState(24)
+  const bottom = () => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+    follow.current = true
+    more(false)
+  }
+  useEffect(() => {
+    if (project) void prepareProjectChat(project).catch(warn)
+  }, [project])
+  useEffect(() => {
+    if (s?.active && !t) showCodeThread('')
+  }, [s?.active, t])
+  useEffect(() => {
+    if (!focus) return
+    const task = requestAnimationFrame(() => {
+      area.current?.focus({ preventScroll: true })
+      if (useProjectChat.getState().focus === focus) useProjectChat.setState({ focus: undefined })
+    })
+    return () => cancelAnimationFrame(task)
+  }, [focus])
+  useLayoutEffect(() => {
+    if (!area.current) return
+    area.current.style.height = '1px'
+    area.current.style.height = Math.min(158, Math.max(50, area.current.scrollHeight)) + 'px'
+  }, [draft.text])
+  useLayoutEffect(() => {
+    page(24)
+    bottom()
+  }, [s?.active])
+  useLayoutEffect(() => {
+    if (follow.current) bottom()
+  }, [t?.updated])
+  useEffect(() => {
+    const element = scroller.current
+    if (!element) return
+    const changes = new ResizeObserver(() => {
+      if (follow.current && element.clientHeight) bottom()
+    })
+    changes.observe(element)
+    if (element.firstElementChild) changes.observe(element.firstElementChild)
+    return () => changes.disconnect()
+  }, [!!s, t?.id])
+  if (!s || !project)
+    return (
+      <div className="loading">
+        <Spinner />
+      </div>
+    )
+  const isPrivate = t ? !!t.private : !!draft.local
+  const send = async () => {
+    if (locked || !draft.text.trim()) return
+    const selected = chooseRoute()
+    if (!selected) return
+    setLocked(true)
+    try {
+      const thread = await submit({
+        thread: t?.id,
+        text: draft.text,
+        mode: draft.mode,
+        skill: 'full-stack',
+        workspace: { id: project.id, name: project.name },
+        binding: selected,
+        quiet: true,
+        private: isPrivate,
+      })
+      if (thread) {
+        markCodeSent(project, s.active, draft, thread)
+        bottom()
+        if (running) toast('已排队，当前任务结束后继续。')
+      }
+    } catch (error) {
+      warn(error)
+    } finally {
+      setLocked(false)
+    }
+  }
+  const edit = (entry: ChatEntry) => {
+    editCodeDraft(
+      { text: [draft.text, entry.text].filter(Boolean).join('\n\n'), mode: entry.mode || draft.mode },
+      true,
+    )
+  }
+  const include = async () => {
+    const { contextFor } = await import('../code/context')
+    const incoming = contextFor(workspace, { intent: 'attach' })
+    await askFromEditor(project, incoming.prompt, draft.mode, incoming.selection)
+  }
+  return (
+    <div className="ly-project-assistant">
+      <div className="ly-pa-toolbar">
+        <Mark size={24} />
+        <button className="ly-pa-title" aria-label="项目对话历史" onClick={() => toggle(!menu)}>
+          <span>{t?.title || '项目助手'}</span>
+          <ChevronDown size={14} />
+        </button>
+        <IconButton
+          label="新建项目对话"
+          icon={Plus}
+          onClick={() => {
+            toggle(false)
+            showCodeThread('')
+          }}
+        />
+        {t && (
+          <IconButton label="在任务中心展开" icon={Maximize2} size={15} onClick={() => openThread(t.id)} />
+        )}
+        <IconButton label="收起项目助手" icon={X} onClick={close} />
+      </div>
+      {menu && (
+        <div className="ly-pa-menu">
+          <div>
+            <History size={14} /> {project.name} 的对话
+          </div>
+          {list.map((thread) => (
+            <button
+              key={thread.id}
+              data-active={thread === t}
+              onClick={() => {
+                showCodeThread(thread.id)
+                toggle(false)
+              }}
+            >
+              <span className="small-dot" data-state={busy(thread)?.state || 'done'} />
+              <span>{thread.title}</span>
+              {thread === t && <Check size={14} />}
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              showCodeThread('')
+              toggle(false)
+            }}
+          >
+            <Plus size={15} />
+            新建项目对话
+          </button>
+        </div>
+      )}
+      <div
+        className="ly-pa-scroll"
+        ref={scroller}
+        onClick={() => toggle(false)}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 78
+          more(!follow.current)
+        }}
+      >
+        {!t ? (
+          <div className="ly-pa-intro">
+            <span className="tone indigo">
+              <FileCode2 size={23} />
+            </span>
+            <h2>{project.name}</h2>
+            <p>选中代码按 Ctrl + Alt + K 附上片段，或在编辑器中选择解释、诊断和修复。</p>
+            {starters.map(([label, text]) => (
+              <button
+                key={label}
+                onClick={() =>
+                  editCodeDraft(
+                    { text: [draft.text, text].filter(Boolean).join('\n\n'), mode: 'plan' },
+                    true,
+                  )
+                }
+              >
+                {label}
+                <ArrowUpRight size={15} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="ly-pa-log">
+            {t.entries.length > limit && (
+              <button className="text-btn" onClick={() => page(limit + 30)}>
+                查看更早消息
+              </button>
+            )}
+            {t.entries.slice(-limit).map((entry) => (
+              <Message key={entry.id} thread={t} entry={entry} edit={edit} />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="ly-pa-compose">
+        {below && (
+          <IconButton icon={ChevronsDown} label="滚动到项目回复" onClick={bottom} extra="ly-pa-bottom" />
+        )}
+        <div className="ly-pa-relate">
+          {path && (
+            <button onClick={() => void include().catch(warn)} title="添加当前文件片段到输入框">
+              <Plus size={13} />
+              <span>{path}</span>
+            </button>
+          )}
+          <button
+            className="ly-pa-access"
+            aria-label="切换项目对话接力"
+            title={isPrivate ? '仅本机，点击允许后续消息同步' : '可同步到已配对设备，点击设为仅本机'}
+            onClick={() => {
+              if (t) {
+                patchThread(t.id, () => ({ private: !isPrivate }))
+                if (isPrivate) notifyThread(t.id, true)
+              }
+              editCodeDraft({ local: !isPrivate })
+            }}
+          >
+            {isPrivate ? <LockKeyhole size={13} /> : <MonitorSmartphone size={14} />}{' '}
+            {isPrivate ? '仅本机' : '可接力'}
+          </button>
+        </div>
+        <div className="ly-pa-box">
+          {draft.location && (
+            <span className="ly-pa-source">
+              {draft.location.path} · L{draft.location.fromLine}–{draft.location.toLine}
+              {draft.location.dirty ? ' · 未保存' : ''}
+            </span>
+          )}
+          <textarea
+            ref={area}
+            rows={2}
+            aria-label="项目助手输入"
+            placeholder={running ? '补充下一步要求…' : '询问项目或描述一项改动…'}
+            value={draft.text}
+            onChange={(e) =>
+              editCodeDraft({ text: e.target.value, location: e.target.value ? draft.location : undefined })
+            }
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return
+              if (e.key === 'Enter' && !e.shiftKey && (!isAndroid || e.ctrlKey)) {
+                e.preventDefault()
+                void send()
+              }
+            }}
+          />
+          <div className="ly-pa-controls">
+            <select
+              aria-label="项目工作模式"
+              value={draft.mode}
+              title={modeHelp[draft.mode]}
+              onChange={(e) => editCodeDraft({ mode: e.target.value as Mode })}
+            >
+              {modes.map((m) => (
+                <option key={m} value={m}>
+                  {modeLabels[m]}
+                </option>
+              ))}
+            </select>
+            <button
+              className="ly-pa-model"
+              onClick={() => show({ activeDialog: 'route' })}
+              title={binding?.name || '选择模型'}
+            >
+              <span>{binding?.route.model || '连接模型'}</span>
+              <ChevronDown size={12} />
+            </button>
+            {running && t && (
+              <IconButton
+                icon={Square}
+                label="停止项目任务"
+                size={13}
+                onClick={() => stopEntry(t, running.id)}
+              />
+            )}
+            {(!running || !!draft.text.trim()) && (
+              <IconButton
+                icon={ArrowUp}
+                label="发送项目任务"
+                extra="ly-pa-send"
+                disabled={locked || !draft.text.trim()}
+                onClick={() => void send()}
+              />
+            )}
+          </div>
+        </div>
+        <small>{modeHelp[draft.mode]}</small>
+      </div>
+    </div>
+  )
+}

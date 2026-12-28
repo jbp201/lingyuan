@@ -123,14 +123,14 @@ export function selectChanges(plan: ChangePlan | undefined, paths?: string[]) {
 export async function findFiles(
   list: ProjectFile[],
   options: FindOptions,
-  read: (path: string) => Promise<FileSnapshot | null>,
+  read: (path: string) => Promise<Pick<FileSnapshot, 'text'> | null>,
 ): Promise<FindResult> {
   const query = options.query.trim()
   if (!query || query.length > 512 || query.includes('\n'))
     throw new Error('请输入单行搜索词，最多 512 个字符。')
   const scope = options.path ? relativeName(options.path.replace(/[\\/]+$/, '')) : ''
   const limit = Math.min(250, Math.max(1, Math.trunc(options.limit || 80)))
-  const match = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), options.matchCase ? '' : 'i')
+  const match = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), options.matchCase ? 'g' : 'gi')
   const hits: FileHit[] = []
   let scanned = 0
   let used = 0
@@ -144,12 +144,21 @@ export async function findFiles(
     scanned++
     const lines = snapshot.text.split('\n')
     for (let i = 0; i < lines.length; i++) {
-      const at = lines[i].search(match)
-      if (at < 0) continue
-      const start = Math.max(0, at - 80)
-      const snippet = (start ? '…' : '') + lines[i].slice(start, start + Math.max(220, query.length + 80))
-      hits.push({ path: file.path, line: i + 1, column: at + 1, snippet })
-      if (hits.length >= limit) return { hits, scanned, truncated: true }
+      match.lastIndex = 0
+      for (let found = match.exec(lines[i]); found; found = match.exec(lines[i])) {
+        if (hits.length >= limit) return { hits, scanned, truncated: true }
+        const at = found.index
+        const start = Math.max(0, at - 36)
+        const snippet = (start ? '…' : '') + lines[i].slice(start, at + query.length + 90)
+        hits.push({
+          path: file.path,
+          line: i + 1,
+          column: at + 1,
+          snippet,
+          offset: at - start + (start ? 1 : 0),
+          length: found[0].length,
+        })
+      }
     }
   }
   return { hits, scanned, truncated: false }

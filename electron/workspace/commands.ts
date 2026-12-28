@@ -22,7 +22,7 @@ type Prepared = {
   observed?: { path: string; version: string }
 }
 
-async function executable(name: string, root: Root): Promise<string> {
+export async function executable(name: string, root: Root): Promise<string> {
   for (const folder of (process.env.PATH ?? '').split(delimiter)) {
     if (!isAbsolute(folder)) continue
     const location = join(folder, windows ? name + '.exe' : name)
@@ -38,7 +38,7 @@ async function executable(name: string, root: Root): Promise<string> {
   throw new Error('本机未找到 ' + name + '，可使用工作台内置的 JS 沙盒和语法检查。')
 }
 
-function childEnvironment(root: Root): NodeJS.ProcessEnv {
+export function childEnvironment(root: Root): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {}
   const keep =
     /^(?:home|userprofile|path|pathext|systemroot|windir|comspec|temp|tmp|tmpdir|lang|lc_all|appdata|localappdata|programfiles|programfiles\(x86\)|number_of_processors)$/i

@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import type { ChangePlan, Checkpoint, WriteResult } from '../../src/code/contracts'
-import { conflict, relativeName, selectChanges, sourceBytes } from '../../src/code/files'
+import type { BackupView, ChangePlan, Checkpoint, WriteResult } from '../../src/code/contracts'
+import { conflict, decodeFile, relativeName, selectChanges, sourceBytes } from '../../src/code/files'
 import { digest, readDisk, replaceDisk, type Root } from './disk'
 
 export type WorkspaceVault = {
   read(key: string): Promise<string | null>
   write(key: string, value: string | null): Promise<void>
 }
-type Backup = { path: string; mode: number; data: string | null; written: string }
+type Backup = { path: string; mode: number; data: string | null; written: string; after?: string }
 type RecordEntry = { info: Checkpoint; copies: Backup[]; pending?: boolean }
 type Mutation = { path: string; mode: number; from: Uint8Array | null; to: Uint8Array | null }
 
@@ -56,7 +56,21 @@ export class Journal {
     await this.vault.write(this.key, JSON.stringify(bounded))
   }
   async history(): Promise<Checkpoint[]> {
-    return (await this.load()).map((row) => row.info)
+    return (await this.load()).map((row) => (row.pending ? { ...row.info, pending: true } : row.info))
+  }
+  async backup(id: string, input: string): Promise<BackupView> {
+    const path = relativeName(input)
+    const item = (await this.load()).find((row) => row.info.id === id)
+    const saved = item?.copies.find((row) => row.path === path)
+    if (!saved) throw new Error('这条早期记录没有保留可查看的备份。')
+    const file = await readDisk(this.root, path)
+    const current = file?.document.version === saved.written
+    const before = saved.data === null ? null : decodeFile(Buffer.from(saved.data, 'base64')).text
+    const text =
+      saved.after !== undefined
+        ? decodeFile(Buffer.from(saved.after, 'base64')).text
+        : (file?.document.text ?? '')
+    return { path, before, text, current, exact: saved.after !== undefined || current }
   }
 
   async apply(plan: ChangePlan, paths?: string[]): Promise<WriteResult> {
@@ -73,6 +87,7 @@ export class Journal {
         mode,
         data: current?.bytes.toString('base64') ?? null,
         written: digest(to),
+        after: Buffer.from(to).toString('base64'),
       })
       operations.push({ path: file.path, mode, from: current?.bytes ?? null, to })
     }
@@ -108,7 +123,7 @@ export class Journal {
     }
     await transact(this.root, changes)
     item.info.undone = Date.now()
-    item.copies = []
+    delete item.pending
     await this.store(rows)
     return this.result(item.info, changes)
   }

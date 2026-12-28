@@ -22,7 +22,13 @@ import {
 
 interface Revision {
   info: Checkpoint
-  files: { before: FileSnapshot | null; after: string; path: string }[]
+  files: {
+    before: FileSnapshot | null
+    after: string
+    path: string
+    afterText?: string
+    afterSize?: number
+  }[]
 }
 export interface LocalCard {
   id: string
@@ -84,7 +90,13 @@ function apply(project: Project, plan: ChangePlan, paths?: string[]): WriteResul
     const current = files.get(update.path)
     if ((current?.version ?? null) !== update.previous) throw conflict(update.path)
     const next = snapshot(update, current)
-    revision.files.push({ path: next.path, before: current ?? null, after: next.version })
+    revision.files.push({
+      path: next.path,
+      before: current ?? null,
+      after: next.version,
+      afterText: next.text,
+      afterSize: next.size,
+    })
     files.set(next.path, next)
     changed.push(next)
   }
@@ -92,7 +104,7 @@ function apply(project: Project, plan: ChangePlan, paths?: string[]): WriteResul
   checkProject(project.files)
   let bytes = 0
   project.revisions = [revision, ...project.revisions].slice(0, 32).filter((row) => {
-    bytes += row.files.reduce((sum, item) => sum + (item.before?.size ?? 0), 0)
+    bytes += row.files.reduce((sum, item) => sum + (item.before?.size ?? 0) + (item.afterSize ?? 0), 0)
     return bytes <= MAX_ARCHIVE
   })
   return { checkpoint: info, files: changed, removed: [] }
@@ -117,7 +129,6 @@ function undo(project: Project, id: string): WriteResult {
   project.files = [...files.values()]
   checkProject(project.files)
   entry.info.undone = Date.now()
-  entry.files = []
   return { checkpoint: entry.info, files: restored, removed }
 }
 
@@ -258,6 +269,22 @@ export class Sandbox {
       }
       case 'history':
         return project.revisions.map((entry) => entry.info)
+      case 'backup': {
+        const path = relativeName(action.path)
+        const saved = project.revisions
+          .find((entry) => entry.info.id === action.id)
+          ?.files.find((row) => row.path === path)
+        if (!saved) throw new Error('这条记录没有可查看的备份。')
+        const file = files.get(path)
+        const current = file?.version === saved.after
+        return {
+          path,
+          before: saved.before?.text ?? null,
+          text: saved.afterText ?? file?.text ?? '',
+          current,
+          exact: current || saved.afterText !== undefined,
+        }
+      }
       default:
         throw new Error('沙盒不支持系统命令，请使用内置 JavaScript 运行器。')
     }

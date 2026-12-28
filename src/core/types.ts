@@ -97,6 +97,7 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  workspace?: { id: string; name: string }
   title: string
   created: number
   updated: number

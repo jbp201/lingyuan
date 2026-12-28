@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { EditorState } from '@codemirror/state'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
+import type { EditorSnapshot } from './Editor'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -32,6 +33,9 @@ import type { PythonRequest } from '../python/contracts'
 import { forPython, pythonDraft, scriptKind, scriptNames } from './isolated'
 import { CompilerSession } from './compiler/client'
 import { supported, type Scope } from './compiler/protocol'
+import { AssistantDock, useAssistantDock, type RenderAssistant } from './AssistantDock'
+import { EditorActions, QuickOpen, Requirements } from './EditorActions'
+import { contextFor, type AskContext, type Target } from './context'
 import './code.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
@@ -41,16 +45,32 @@ export interface CodeDeskProps {
   ask?: (prompt: string) => void
   openTask?: (runId: string) => void
   openPython?: (request: PythonRequest) => void
+  renderAssistant?: RenderAssistant
+  onAskContext?: AskContext
+  assistantOpenKey?: string
 }
 type Perform = (work: () => unknown | Promise<unknown>) => void
 type PanelProps = CodeDeskProps & { state: CodeState; perform: Perform }
 
-function ProjectView({ workspace, state, ask, openTask, openPython, perform }: PanelProps) {
+function ProjectView({
+  workspace,
+  state,
+  ask,
+  openTask,
+  openPython,
+  perform,
+  renderAssistant,
+  onAskContext,
+  assistantOpenKey,
+}: PanelProps) {
   const project = state.project!
   const [rail, toggle] = useState(true)
   const [mobile, drawer] = useState(false)
   const [section, switchTo] = useState<Section>('files')
   const [preview, showPage] = useState<Preview>()
+  const [showing, viewPage] = useState(false)
+  const [quick, jump] = useState<string>()
+  const [needs, describe] = useState(false)
   const [terminal, display] = useState(false)
   const [analysis, inspect] = useState<SyntaxResult>()
   const [checking, progress] = useState<Scope>()
@@ -61,8 +81,11 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
   const [closing, discard] = useState('')
   const [loading, reload] = useState('')
   const [command, approve] = useState<LocalCommand>()
-  const cache = useRef(new Map<string, EditorState>())
+  const cache = useRef(new Map<string, EditorSnapshot>())
   const main = useRef<HTMLDivElement>(null)
+  const center = useRef<HTMLDivElement>(null)
+  const layout = useRef<HTMLDivElement>(null)
+  const dock = useAssistantDock(main, !!renderAssistant, assistantOpenKey)
   const activeTab = useRef<HTMLDivElement>(null)
   const active = workspace.active
   const html =
@@ -73,6 +96,11 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
   const busy = state.writing || state.running
   const dirtyCount = state.tabs.filter(dirty).length
   const lastRun = state.runs[0]?.id
+  const canAsk = !!onAskContext || !!ask
+  function toggleAssistant(next: boolean) {
+    if (next) drawer(false)
+    dock.toggle(next)
+  }
 
   useEffect(() => {
     activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -112,8 +140,9 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
         document.querySelector('dialog[open]')
       )
         return
-      if (mobile) drawer(false)
-      else if (preview) showPage(undefined)
+      if (dock.visible && dock.narrow) dock.close()
+      else if (mobile) drawer(false)
+      else if (showing) viewPage(false)
       else if (terminal) {
         stopInspection()
         display(false)
@@ -123,19 +152,68 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
     }
     window.addEventListener('lingyuan:back', back, true)
     return () => window.removeEventListener('lingyuan:back', back, true)
-  }, [mobile, preview, terminal, creating, review, closing, command, loading])
+  }, [
+    mobile,
+    showing,
+    terminal,
+    creating,
+    review,
+    closing,
+    command,
+    loading,
+    dock.visible,
+    dock.narrow,
+    dock.close,
+  ])
+  useEffect(() => {
+    const keyboard = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        document.querySelector('dialog[open]') ||
+        !main.current?.getClientRects().length
+      )
+        return
+      if (event.key === 'Escape' && dock.visible && dock.narrow) {
+        event.preventDefault()
+        dock.close()
+        return
+      }
+      if (!event.ctrlKey && !event.metaKey) return
+      if (event.target instanceof Element && event.target.closest('.lyc-assistant')) return
+      const key = event.key.toLowerCase()
+      if (key === 'k' && event.altKey && canAsk && active) send({ intent: 'attach' })
+      else if (event.altKey) return
+      else if (key === 'p' && !event.shiftKey) jump('')
+      else if (key === 'g' && !event.shiftKey) jump(':')
+      else if (key === 'f' && event.shiftKey) side('search')
+      else if (key === 'i' && renderAssistant) toggleAssistant(!dock.visible)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', keyboard, true)
+    return () => window.removeEventListener('keydown', keyboard, true)
+  })
 
-  const narrow = () => (main.current?.clientWidth ?? window.innerWidth) < 760
+  const narrow = () => (layout.current?.clientWidth ?? window.innerWidth) < 760
   function side(next: Section) {
+    if (dock.visible && dock.narrow) dock.close()
     switchTo(next)
     toggle(true)
     if (narrow()) drawer(true)
+    if (next === 'search')
+      requestAnimationFrame(() =>
+        main.current?.querySelector<HTMLInputElement>('.lyc-search-form input')?.focus(),
+      )
   }
-  function open(path: string, line?: number, column?: number) {
-    drawer(false)
-    if ((main.current?.clientWidth ?? 0) < 900) showPage(undefined)
-    perform(() => workspace.openFile(path, line, column))
-  }
+  const open = useCallback(
+    (path: string, line?: number, column?: number, length?: number) => {
+      drawer(false)
+      if ((center.current?.clientWidth ?? 0) < 680) viewPage(false)
+      perform(() => workspace.openFile(path, line, column, false, length))
+    },
+    [workspace, perform],
+  )
   function closeFile(path: string, force = false) {
     if (workspace.closeFile(path, force)) cache.current.delete(path)
     else discard(path)
@@ -144,28 +222,21 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
     perform(async () => {
       const page = await pagePreview(workspace, path)
       showPage(page)
+      viewPage(true)
       if (narrow()) drawer(false)
     })
   }
-  function send() {
-    if (!active || !ask) return
-    const selected = workspace.selection.trim()
-    const source = selected || active.text
-    if (source.length > 24_000) {
-      workspace.notice('文件较长，请先选中需要讨论的代码。')
-      return
-    }
-    const block = '~'.repeat(
-      Math.max(3, ...Array.from(source.matchAll(/~+/g), (match) => match[0].length + 1)),
-    )
-    ask(
-      [
-        '请查看项目「' + project.name + '」中的 ' + active.path + (selected ? ' 选区' : '') + '。',
-        block + languageName(active.path),
-        source,
-        block,
-      ].join('\n'),
-    )
+  function send(target: Target) {
+    perform(async () => {
+      const path = target.issue?.path
+      if (path && workspace.active?.path !== path)
+        await workspace.openFile(path, target.issue?.line, target.issue?.column)
+      workspace.assertCurrent(project.lease)
+      const message = contextFor(workspace, target)
+      if (renderAssistant && !dock.visible) flushSync(() => toggleAssistant(true))
+      if (onAskContext) onAskContext(message.prompt, message.mode, message.selection)
+      else ask?.(message.prompt)
+    })
   }
   function check(scope: Scope = 'file') {
     if (!active) return
@@ -223,7 +294,7 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
       className="lyc-project"
       data-project-kind={project.kind}
       data-mobile-files={mobile}
-      data-preview={!!preview}
+      data-preview={!!preview && showing}
     >
       <header className="lyc-top">
         <IconButton
@@ -236,7 +307,10 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
           label="项目文件"
           icon={PanelLeft}
           active={mobile}
-          onClick={() => (narrow() ? drawer(!mobile) : toggle(!rail))}
+          onClick={() => {
+            if (dock.visible && dock.narrow) dock.close()
+            narrow() ? drawer(!mobile) : toggle(!rail)
+          }}
         />
         <strong title={project.location || project.name}>{project.name}</strong>
         <div className="lyc-actions">
@@ -273,22 +347,37 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
               disabled={busy}
             />
           )}
-          {ask && (
+          {renderAssistant ? (
             <button
               className="lyc-button lyc-primary"
-              onClick={send}
-              disabled={!active}
-              title={workspace.selection ? '发送选区给灵元' : '发送当前文件给灵元'}
+              aria-pressed={dock.visible}
+              title="项目助手 · Ctrl+I"
+              aria-label="灵元项目助手"
+              onClick={() => toggleAssistant(!dock.visible)}
             >
               <Sparkles />
-              {workspace.selection ? '发送选区' : '问灵元'}
+              灵元助手
             </button>
+          ) : (
+            canAsk && (
+              <button
+                className="lyc-button lyc-primary"
+                onClick={() => send({ intent: 'attach' })}
+                disabled={!active}
+                title={workspace.selection ? '发送选区给灵元' : '发送当前文件给灵元'}
+              >
+                <Sparkles />
+                {workspace.selection ? '发送选区' : '问灵元'}
+              </button>
+            )
           )}
         </div>
       </header>
       <div className="lyc-body">
-        {mobile && <button className="lyc-scrim" aria-label="收起项目文件" onClick={() => drawer(false)} />}
-        {(rail || mobile) && (
+        <div ref={layout} className="lyc-main-area" data-rail={rail} inert={dock.visible && dock.narrow}>
+          {mobile && (
+            <button className="lyc-scrim" aria-label="收起项目文件" onClick={() => drawer(false)} />
+          )}
           <FileRail
             workspace={workspace}
             state={state}
@@ -305,165 +394,202 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
             review={examine}
             openTask={openTask}
             open={open}
+            quick={() => jump('')}
           />
-        )}
-        <div className="lyc-work">
-          <div className="lyc-panels">
-            <section className="lyc-edit">
-              <div className="lyc-tabs" role="tablist" aria-label="打开的文件">
-                {state.tabs.map((tab) => (
-                  <div
-                    key={tab.path}
-                    ref={state.active === tab.path ? activeTab : undefined}
-                    className="lyc-tab"
-                    data-active={state.active === tab.path}
-                  >
-                    <button
-                      role="tab"
-                      aria-selected={state.active === tab.path}
-                      title={tab.path}
-                      onClick={() => open(tab.path)}
+          <div className="lyc-work" ref={center}>
+            <div className="lyc-panels">
+              <section className="lyc-edit">
+                <div className="lyc-tabs" role="tablist" aria-label="打开的文件">
+                  {state.tabs.map((tab) => (
+                    <div
+                      key={tab.path}
+                      ref={state.active === tab.path ? activeTab : undefined}
+                      className="lyc-tab"
+                      data-active={state.active === tab.path}
                     >
-                      <FileMark path={tab.path} />
-                      <span>{tab.path.split('/').at(-1)}</span>
-                      {dirty(tab) && <i className="lyc-dot" />}
-                    </button>
-                    <IconButton
-                      icon={X}
-                      label={'关闭 ' + tab.path}
-                      onClick={() => closeFile(tab.path)}
-                      size={13}
-                    />
-                  </div>
-                ))}
-              </div>
-              {active ? (
-                <Suspense
-                  fallback={
-                    <div className="lyc-rest">
-                      <LoaderCircle className="spin" />
-                      正在加载编辑器…
+                      <button
+                        role="tab"
+                        aria-selected={state.active === tab.path}
+                        title={tab.path}
+                        onClick={() => open(tab.path)}
+                      >
+                        <FileMark path={tab.path} />
+                        <span>{tab.path.split('/').at(-1)}</span>
+                        {dirty(tab) && <i className="lyc-dot" />}
+                      </button>
+                      <IconButton
+                        icon={X}
+                        label={'关闭 ' + tab.path}
+                        onClick={() => closeFile(tab.path)}
+                        size={13}
+                      />
                     </div>
-                  }
-                >
-                  <Editor workspace={workspace} tab={active} target={state.target} cache={cache.current} />
-                </Suspense>
-              ) : (
-                <div className="lyc-rest">
-                  <FolderOpen size={30} />
-                  <b>打开文件开始编辑</b>
-                  <div className="lyc-actions">
-                    <button className="lyc-button" onClick={() => side('files')}>
-                      浏览文件
-                    </button>
-                    <button className="lyc-button lyc-primary" onClick={() => create(true)}>
-                      新建文件
-                    </button>
-                  </div>
+                  ))}
                 </div>
+                {active && (
+                  <EditorActions
+                    workspace={workspace}
+                    ask={canAsk ? send : undefined}
+                    find={() => jump('')}
+                    requirements={() => describe(true)}
+                  />
+                )}
+                {active ? (
+                  <Suspense
+                    fallback={
+                      <div className="lyc-rest">
+                        <LoaderCircle className="spin" />
+                        正在加载编辑器…
+                      </div>
+                    }
+                  >
+                    <Editor
+                      workspace={workspace}
+                      tab={active}
+                      target={state.target}
+                      cache={cache.current}
+                    />
+                  </Suspense>
+                ) : (
+                  <div className="lyc-rest">
+                    <FolderOpen size={30} />
+                    <b>打开文件开始编辑</b>
+                    <div className="lyc-actions">
+                      <button className="lyc-button" onClick={() => side('files')}>
+                        浏览文件
+                      </button>
+                      <button className="lyc-button lyc-primary" onClick={() => create(true)}>
+                        新建文件
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+              {preview && (
+                <ProjectPreview
+                  preview={preview}
+                  reload={() => previewFile(preview.path)}
+                  close={() => {
+                    viewPage(false)
+                    showPage(undefined)
+                  }}
+                />
               )}
-            </section>
-            {preview && (
-              <ProjectPreview
-                preview={preview}
-                reload={() => previewFile(preview.path)}
-                close={() => showPage(undefined)}
-              />
-            )}
-          </div>
-          {terminal && (
-            <RunOutput
-              key={lastRun}
-              state={state}
-              workspace={workspace}
-              analysis={analysis}
-              checking={checking}
-              recheck={check}
-              stopInspection={() => {
-                stopInspection()
-                inspect(undefined)
-              }}
-              close={() => {
-                stopInspection()
-                display(false)
-              }}
-              openTask={openTask}
-              approve={approve}
-              locate={open}
-            />
-          )}
-          <div className="lyc-foot">
-            <button
-              className="lyc-button"
-              onClick={() => {
-                if (analysis) {
+            </div>
+            {terminal && (
+              <RunOutput
+                key={lastRun}
+                state={state}
+                workspace={workspace}
+                analysis={analysis}
+                checking={checking}
+                recheck={check}
+                stopInspection={() => {
                   stopInspection()
                   inspect(undefined)
-                  display(true)
-                } else display(!terminal)
-              }}
-              aria-pressed={terminal && !analysis}
-            >
-              <SquareTerminal />
-              输出{state.running && <i className="lyc-dot" />}
-            </button>
-            <span className="lyc-language">
-              {active ? languageName(active.path) : project.kind === 'desktop' ? '本机目录' : '本机沙盒'}
-            </span>
-            {active?.base && (
-              <IconButton
-                size={15}
-                label="从项目重新读取"
-                icon={RotateCcw}
-                onClick={() =>
-                  dirty(active)
-                    ? reload(active.path)
-                    : perform(() => workspace.openFile(active.path, 0, 1, true))
-                }
+                }}
+                close={() => {
+                  stopInspection()
+                  display(false)
+                }}
+                openTask={openTask}
+                approve={approve}
+                locate={open}
+                fix={canAsk ? (issue) => send({ intent: 'fix', issue }) : undefined}
               />
             )}
-            {active && languageName(active.path) !== '纯文本' && (
-              <button className="lyc-button" onClick={() => check()} disabled={busy || !!checking}>
-                <Braces />
-                检查
-              </button>
-            )}
-            {html && (
+            <div className="lyc-foot">
               <button
                 className="lyc-button"
-                onClick={() => (preview ? showPage(undefined) : previewFile(html))}
-                aria-pressed={!!preview}
+                onClick={() => {
+                  if (analysis) {
+                    stopInspection()
+                    inspect(undefined)
+                    display(true)
+                  } else display(!terminal)
+                }}
+                aria-pressed={terminal && !analysis}
               >
-                <Eye />
-                {preview ? '编辑' : '预览'}
+                <SquareTerminal />
+                输出{state.running && <i className="lyc-dot" />}
               </button>
-            )}
-            {active && openPython && forPython(active.path) && (
-              <button
-                className="lyc-button"
-                title="将当前缓冲区副本交给 Python 工作室，不自动执行"
-                onClick={() => openPython(pythonDraft(active))}
-                disabled={busy}
-              >
-                <ArrowUpRight />
-                {/\.(?:csv|tsv)$/i.test(active.path) ? '数据分析' : '工作室'}
-              </button>
-            )}
-            {active && runnable && (
-              <button
-                className="lyc-button lyc-primary"
-                title="在隔离环境中仅运行当前脚本，无项目文件或网络权限"
-                onClick={() => run(workspace.prepareScript(active))}
-                disabled={busy}
-              >
-                <Play />
-                运行 {scriptNames[runnable]}
-              </button>
-            )}
+              <span className="lyc-language">
+                {active ? languageName(active.path) : project.kind === 'desktop' ? '本机目录' : '本机沙盒'}
+              </span>
+              {active?.base && (
+                <IconButton
+                  size={15}
+                  label="从项目重新读取"
+                  icon={RotateCcw}
+                  onClick={() =>
+                    dirty(active)
+                      ? reload(active.path)
+                      : perform(() => workspace.openFile(active.path, 0, 1, true))
+                  }
+                />
+              )}
+              {active && languageName(active.path) !== '纯文本' && (
+                <button className="lyc-button" onClick={() => check()} disabled={busy || !!checking}>
+                  <Braces />
+                  检查
+                </button>
+              )}
+              {html && (
+                <button
+                  className="lyc-button"
+                  onClick={() =>
+                    preview && showing
+                      ? viewPage(false)
+                      : preview?.path === html
+                        ? viewPage(true)
+                        : previewFile(html)
+                  }
+                  aria-pressed={!!preview && showing}
+                  title={preview && !showing ? '恢复上次预览，使用刷新按钮载入新内容' : '预览网页'}
+                >
+                  <Eye />
+                  {showing ? '编辑' : '预览'}
+                </button>
+              )}
+              {active && openPython && forPython(active.path) && (
+                <button
+                  className="lyc-button"
+                  title="将当前缓冲区副本交给 Python 工作室，不自动执行"
+                  onClick={() => openPython(pythonDraft(active))}
+                  disabled={busy}
+                >
+                  <ArrowUpRight />
+                  {/\.(?:csv|tsv)$/i.test(active.path) ? '数据分析' : '工作室'}
+                </button>
+              )}
+              {active && runnable && (
+                <button
+                  className="lyc-button lyc-primary"
+                  title="在隔离环境中仅运行当前脚本，无项目文件或网络权限"
+                  onClick={() => run(workspace.prepareScript(active))}
+                  disabled={busy}
+                >
+                  <Play />
+                  运行 {scriptNames[runnable]}
+                </button>
+              )}
+            </div>
           </div>
         </div>
+        {renderAssistant && <AssistantDock render={renderAssistant} {...dock} />}
       </div>
-      {review && <ReviewChanges review={review} workspace={workspace} dismiss={() => examine(undefined)} />}
+      {quick !== undefined && (
+        <QuickOpen initial={quick} state={state} open={open} close={() => jump(undefined)} />
+      )}
+      {needs && <Requirements workspace={workspace} send={send} close={() => describe(false)} />}
+      {review && (
+        <ReviewChanges
+          review={review}
+          workspace={workspace}
+          dismiss={() => examine(undefined)}
+          locate={open}
+        />
+      )}
       {creating && (
         <NewFile
           workspace={workspace}
@@ -503,12 +629,15 @@ function ProjectView({ workspace, state, ask, openTask, openPython, perform }: P
 export default function CodeDesk(props: CodeDeskProps) {
   const { workspace } = props
   const state = useSyncExternalStore(workspace.subscribe, workspace.getState)
-  const perform: Perform = (work) => {
-    workspace.notice('')
-    void Promise.resolve()
-      .then(work)
-      .catch((reason) => workspace.notice(reason))
-  }
+  const perform: Perform = useCallback(
+    (work) => {
+      workspace.notice('')
+      void Promise.resolve()
+        .then(work)
+        .catch((reason) => workspace.notice(reason))
+    },
+    [workspace],
+  )
   return (
     <div data-code-desk="" className="lyc-root">
       {state.error && (

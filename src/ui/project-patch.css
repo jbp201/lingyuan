@@ -1,0 +1,58 @@
+.ly-approval-files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin-block: 11px;
+}
+.ly-approval-files > details:not(.ly-approval-source) {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.ly-approval-files summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px;
+  cursor: pointer;
+}
+.ly-approval-files summary b {
+  flex: 1;
+  color: var(--text);
+  font: 600 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+.ly-approval-files summary small {
+  color: var(--muted);
+  font: 11px var(--sans);
+}
+.ly-approval-files summary:after {
+  content: '';
+  height: 6px;
+  width: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  margin: 0 4px;
+}
+.ly-approval-files details[open] > summary:after {
+  transform: rotate(45deg);
+}
+.ly-approval-files .lyc-diff {
+  max-height: min(32vh, 300px);
+  overflow: auto;
+}
+.ly-approval-files .lyc-delta-bar {
+  padding: 2px 8px;
+}
+.ly-approval-files .ly-approval-source summary {
+  font: 12px var(--sans);
+  color: var(--muted);
+  padding: 5px 2px;
+}
+.ly-approval-files .lyc-diff-line > button[disabled] {
+  opacity: 1;
+  color: var(--muted);
+}
