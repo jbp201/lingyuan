@@ -79,7 +79,8 @@ npm run build
 npm start
 ```
 
-- Windows x64 安装依赖后直接运行 `npm run build:win` 生成安装程序，或用 `npm run build:dir` 生成可运行目录。首次打包自动获取指定版本的 Electron，无需先启动工作台。安装版及免安装版尚未做 Windows 代码签名。可在下载页或工作台内以签名清单核对文件。
+- Windows x64 安装依赖后直接运行 `npm run build:win` 生成安装程序、免安装 ZIP 和离线指南，或用 `npm run build:dir` 仅生成可运行目录。首次打包自动获取指定版本的 Electron，无需先启动工作台。安装版及免安装版尚未做 Windows 代码签名。
+- [打包与离线校验](docs/releases.md)说明如何核对签名清单和整套发布文件。只想检查一个下载文件时，可以使用下载页或工作台内的文件校验。
 - Android 构建和签名见 [Android 文档](docs/android.md)。签名配置、发布密钥和个人令牌保存在仓库外。
 - [跨网接力服务](services/link/README.md)在 Docker 中运行，仅通过 New API 身份接口验证账号，不需要数据库口令或管理员令牌。
 - [三维体验页](docs/workshop.md)部署前运行 `npm run workshop:build` 和 `npm run workshop:check`。下载校验脚本可用 `npm run build:checker` 重建。

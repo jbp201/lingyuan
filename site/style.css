@@ -25,7 +25,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{o
 svg{flex:none}button:disabled{cursor:initial}
 .wrap{max-width:1210px;margin-inline:auto;width:calc(100% - clamp(44px,11vw,180px))}
 .nav,footer{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 0}
-.logo{display:inline-flex;gap:10px;align-items:center;color:var(--ink);line-height:1}
+.logo{display:inline-flex;gap:10px;align-items:center;color:var(--ink);line-height:1;white-space:nowrap;flex:none}
 .logo strong{font-size:22px;letter-spacing:.015em}
 .logo span{font-weight:710;letter-spacing:-.04em;font-size:19px}
 .nav>div,footer>div{display:flex;align-items:center;gap:clamp(20px,3vw,46px)}
@@ -216,5 +216,7 @@ footer>div a{font-size:13px}
  .document{display:block;padding-block:30px 62px}.document aside{position:static;display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:31px}
  .document h1{font-size:33px}.document h2{font-size:24px}.document p,.document li{font-size:15px}
 }
-@media(max-width:375px){.nav .logo span{display:none}.packages .qr{width:60px;height:60px}.cta{gap:12px}}
+@media(max-width:455px){.nav .logo span{display:none}}
+@media(max-width:375px){.packages .qr{width:60px;height:60px}.cta{gap:12px}}
+@media(max-width:360px){.nav>div a[href="./workshop.html"]{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
