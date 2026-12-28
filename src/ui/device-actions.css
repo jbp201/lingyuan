@@ -156,6 +156,36 @@
 .ly-peer-status strong {
   max-width: min(34vw, 220px);
 }
+.ly-route-ready {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px;
+}
+.ly-route-draft,
+.ly-route-pending {
+  background: var(--surface);
+  padding: 12px 15px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ly-route-pending {
+  margin: 0 0 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-route-draft p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
 .ly-transfer-work {
   display: flex;
   align-items: center;

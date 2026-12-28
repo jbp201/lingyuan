@@ -14,15 +14,28 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { go, openStudio, ui, useData, warn, toast, safeError } from '../core/app'
+import {
+  discardDraft,
+  go,
+  openStudio,
+  openThread,
+  saveAside,
+  short,
+  ui,
+  useData,
+  warn,
+  toast,
+  safeError,
+  when,
+} from '../core/app'
+import { useDraftList } from '../core/drafts'
 import type { Artifact, Thread } from '../core/types'
 import { busy, forkThread } from '../core/runner'
 import { builtin } from '../core/skills'
 import { kindLabels } from '../core/tools'
 import { openSharedWork, requestRecent, requestWork, useHub, refreshThread } from '../sync/coordinator'
 import { peerKey, type Peer } from '../sync/wire'
-import { sameTask } from '../sync/paths'
-import { openThread } from '../core/app'
+import { sameTask, visibleThreads } from '../sync/paths'
 import { terminal, waitingFor } from '../sync/dispatch'
 import { beginSend } from './Reach'
 import { IconButton, Modal, Spinner, errorCaption } from './primitives'
@@ -156,21 +169,147 @@ export function DeviceActions({ home = false }: { home?: boolean }) {
   )
 }
 
+function SwitchRoute({
+  current,
+  other,
+  peer,
+  suggest,
+}: {
+  current: Thread
+  other: Thread
+  peer: Peer
+  suggest: boolean
+}) {
+  const [confirming, confirm] = useState(false)
+  const pending = useHub(
+    (s) =>
+      s.reports.filter((r) => r.thread === current.id && ['sending', 'sent', 'waiting'].includes(r.stage))
+        .length,
+  )
+  const destination = peer.channel === 'account' ? '账号' : '局域网'
+  const label = '切换到' + destination + '连接'
+  const change = (carry: boolean) => {
+    const { thread, draft, attachments } = ui()
+    if (thread !== current.id) return
+    confirm(false)
+    if (carry && draft.trim() && !attachments.length && !other.sourceUnavailable) {
+      // Only the unsent text moves. Keep permissions and the outbox bound to the original pairing.
+      saveAside(other.id)
+      go('thread', { thread: other.id, draft, attachments: [] })
+      discardDraft(current.id)
+      toast('已将草稿移到' + destination + '连接。核对后再发送。')
+    } else {
+      openThread(other.id)
+      toast('已切换到' + destination + '连接。' + (draft.trim() ? '草稿保留在原通道。' : ''))
+    }
+    void refreshThread(other).catch(warn)
+  }
+  const choose = () => (ui().draft.trim() || pending ? confirm(true) : change(false))
+  return (
+    <>
+      {suggest ? (
+        <button className="ly-route-ready" aria-label={label} title={label} onClick={choose}>
+          <ArrowLeftRight size={14} />用{destination}
+        </button>
+      ) : (
+        <IconButton icon={ArrowLeftRight} label={label} size={15} onClick={choose} />
+      )}
+      {confirming && (
+        <RouteDialog
+          label={label}
+          peer={peer}
+          target={other}
+          pending={pending}
+          change={change}
+          close={() => confirm(false)}
+        />
+      )}
+    </>
+  )
+}
+
+function RouteDialog({
+  label,
+  peer,
+  target,
+  pending,
+  change,
+  close,
+}: {
+  label: string
+  peer: Peer
+  target: Thread
+  pending: number
+  change: (carry: boolean) => void
+  close: () => void
+}) {
+  const occupied = useDraftList((s) => s.items.some((r) => r.key === target.id))
+  const { draft, attachments } = ui()
+  const canMove = !!draft.trim() && !attachments.length && !target.sourceUnavailable
+  return (
+    <Modal
+      title={label}
+      small
+      close={close}
+      hint={
+        peer.name +
+        ' · ' +
+        (target.sourceUnavailable ? '共享已停止' : peer.online ? '在线' : '等待重连') +
+        ' · 更新于' +
+        when(target.updated)
+      }
+      foot={
+        <>
+          <button className={'btn' + (canMove ? '' : ' primary')} onClick={() => change(false)}>
+            {draft.trim() ? '只切换连接' : '继续切换'}
+          </button>
+          {canMove && (
+            <button className="btn primary" onClick={() => change(true)}>
+              <ArrowLeftRight size={16} /> 带上草稿
+            </button>
+          )}
+        </>
+      }
+    >
+      {!!pending && (
+        <p className="ly-route-pending" role="status">
+          原连接有 {pending} 项消息或操作等待处理。切换后仍由原连接投递，请先核对回执，避免重复发送。
+        </p>
+      )}
+      {!!draft.trim() && (
+        <>
+          <div className="ly-route-draft">
+            <b>未发送的回复</b>
+            <p>{short(draft, 144)}</p>
+          </div>
+          <p className="footnote">
+            {canMove ? '带上草稿会把文字移到新连接的输入框，仍需手动发送。' : '草稿会留在原连接。'}
+            {canMove && occupied && '新连接原有的草稿将单独存入草稿箱。'}
+          </p>
+        </>
+      )}
+    </Modal>
+  )
+}
+
 export function RemoteStrip({ thread }: { thread: Thread }) {
   const origin = thread.origin!
   const peer = useHub((s) => s.peers.find((p) => peerKey(p) === peerKey(origin)))
   const peers = useHub((s) => s.peers)
   const threads = useData((s) => s.threads)
-  const other = threads.find(
-    (t) =>
-      t.id !== thread.id &&
-      t.origin &&
-      origin.channel !== t.origin.channel &&
-      sameTask(thread, t) &&
-      peers.some((p) => peerKey(p) === peerKey(t.origin!)),
+  const [other] = visibleThreads(
+    threads.filter(
+      (t) =>
+        t.id !== thread.id &&
+        t.origin &&
+        origin.channel !== t.origin.channel &&
+        sameTask(thread, t) &&
+        peers.some((p) => peerKey(p) === peerKey(t.origin!)),
+    ),
+    peers,
   )
+  const via = other && peers.find((p) => peerKey(p) === peerKey(other.origin!))
   const channel = origin.channel === 'lan' ? '局域网' : '账号'
-  const alternative = origin.channel === 'lan' ? '账号' : '局域网'
   const working = busy(thread)
   const Icon = peer?.online ? Wifi : WifiOff
   const status = thread.sourceUnavailable
@@ -193,17 +332,13 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
           {channel} · {status}
         </span>
       </button>
-      {other && (
-        <IconButton
-          icon={ArrowLeftRight}
-          label={'切换到' + alternative + '连接'}
-          size={15}
-          onClick={() => {
-            const hasDraft = !!ui().draft.trim()
-            openThread(other.id)
-            void refreshThread(other).catch(warn)
-            toast('已切换到' + alternative + '连接。' + (hasDraft ? '未发送的草稿保留在原通道。' : ''))
-          }}
+      {other && via && (
+        <SwitchRoute
+          key={thread.id + '|' + other.id}
+          current={thread}
+          other={other}
+          peer={via}
+          suggest={via.online && !other.sourceUnavailable && (!peer?.online || !!thread.sourceUnavailable)}
         />
       )}
       {peer && (
