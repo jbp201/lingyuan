@@ -1,3 +1,6 @@
+.ly-model-line {
+  flex-wrap: wrap;
+}
 .file-tally {
   max-height: 25dvh;
   overflow: auto;

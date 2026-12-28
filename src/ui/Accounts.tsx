@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -48,6 +49,7 @@ import {
   useBinding,
 } from '../core/models'
 import type { Binding } from '../core/types'
+import type { Quote } from '../engine/quotes'
 import {
   Confirm,
   Empty,
@@ -62,6 +64,7 @@ import {
   errorCaption,
 } from './primitives'
 export const closeDialog = () => show({ activeDialog: undefined })
+const CompareRates = lazy(() => import('./CompareRates'))
 const protocols: Record<Protocol, string> = {
   chat: 'Chat Completions',
   responses: 'Responses',
@@ -399,12 +402,25 @@ export function LogoutRow() {
   )
 }
 
-function NewTokenDialog({ s, close }: { s: StationSnapshot; close: () => void }) {
+type NewTokenPreset = { group: string; model?: string; protocol?: Protocol }
+function NewTokenDialog({
+  s,
+  preset,
+  complete,
+  close,
+}: {
+  s: StationSnapshot
+  preset: NewTokenPreset
+  complete: (group: string, created?: Token, choice?: string) => void
+  close: () => void
+}) {
   const [name, setName] = useState('灵元工作台')
-  const [group, setGroup] = useState(s.groups[0]?.name ?? '')
+  const [group, setGroup] = useState(
+    s.groups.some((g) => g.name === preset.group) ? preset.group : (s.groups[0]?.name ?? ''),
+  )
   const [value, setValue] = useState('')
   const [days, setDays] = useState('30')
-  const [limit, setLimit] = useState('')
+  const [limit, setLimit] = useState(preset.model || '')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const create = async () => {
@@ -426,9 +442,17 @@ function NewTokenDialog({ s, close }: { s: StationSnapshot; close: () => void })
         models: limit.trim() ? limit.trim().split(/[\s,，]+/g) : undefined,
         expires: Number(days) > 0 ? Math.floor(Date.now() / 1000) + Number(days) * 86400 : -1,
       })
-      await refreshAccount()
-      close()
-      toast('已在灵元账号下创建令牌')
+      const fresh = await refreshAccount()
+      if (fresh?.profile?.id === s.profile?.id) {
+        const token = fresh?.tokens.find(
+          (t) => t.name === name.trim() && t.group === group && !s.tokens.some((old) => old.id === t.id),
+        )
+        complete(group, token, group === preset.group ? preset.model : undefined)
+        toast(token ? '已创建并选中令牌，启用方案后生效。' : '令牌已创建。可在令牌列表中选择。')
+      } else {
+        close()
+        toast('令牌已创建，稍后请刷新查看。')
+      }
     } catch (e) {
       setError(safeError(e))
     } finally {
@@ -452,7 +476,13 @@ function NewTokenDialog({ s, close }: { s: StationSnapshot; close: () => void })
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={48} />
         </Field>
         <Field label="分组">
-          <select value={group} onChange={(e) => setGroup(e.target.value)}>
+          <select
+            value={group}
+            onChange={(e) => {
+              setGroup(e.target.value)
+              if (limit === preset.model) setLimit('')
+            }}
+          >
             {s.groups.map((g) => (
               <option key={g.name} value={g.name}>
                 {g.name} {g.description}
@@ -499,7 +529,9 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState<Model>()
   const [serverNames, setServerNames] = useState<string[]>()
-  const [create, setCreate] = useState(false)
+  const [create, setCreate] = useState<NewTokenPreset>()
+  const [compare, setCompare] = useState<string>()
+  const [validating, checking] = useState(false)
   const [protocol, setProtocol] = useState<Protocol>('chat')
   const [name, setName] = useState('')
   const pricing = s.groups.find((g) => g.name === group)
@@ -535,15 +567,51 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
       show({ activeDialog: 'login' })
       return
     }
-    if (!token) {
-      setCreate(true)
+    if (!token || tokenIssue(token)) {
+      setCreate({ group, model: m.name })
       return
     }
+    if (!m.protocols.length) return toast('此模型没有可用的对话协议。', 'alert')
     setProtocol(m.protocols.includes('chat') ? 'chat' : m.protocols[0])
     setName('')
     setSelected(m)
   }
   const cost = (v: number | null) => (v === null ? '按站点' : '$' + Number(v.toFixed(6)))
+  const chooseOffer = (q: Quote, chosen: Token | undefined, preferred: Protocol | '') => {
+    const { model: m } = q
+    const next = q.group.name
+    setGroup(next)
+    setToken(chosen?.id)
+    setFilter(m.name)
+    setCompare(undefined)
+    if (!s.profile) return
+    if (!chosen) {
+      setCreate({ group: next, model: m.name, protocol: preferred || undefined })
+      return
+    }
+    setProtocol(preferred || (m.protocols.includes('chat') ? 'chat' : m.protocols[0]))
+    setName('')
+    setSelected(m)
+  }
+  const enable = async (m: Model, t: Token) => {
+    if (validating) return
+    checking(true)
+    try {
+      const list = await engine.station.models(group)
+      const next = account().snapshot
+      if (!next || !s.profile || next.profile?.id !== s.profile.id || next.sessionId !== s.sessionId)
+        throw new Error('账号已变化，请重新选择。')
+      const target = next.tokens.find((v) => v.id === t.id && v.group === group)
+      if (!target || !list.includes(m.name)) throw new Error('当前分组或令牌已发生变化，请刷新后重新选择。')
+      activate(name, stationBinding(next, target, m.name, protocol))
+      setSelected(undefined)
+      go('home')
+    } catch (e) {
+      warn(e)
+    } finally {
+      checking(false)
+    }
+  }
   return (
     <>
       <div className="group-filter">
@@ -589,16 +657,22 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
           />
         </label>
       </div>
-      <div className="section-line">
+      <div className="section-line ly-model-line">
         <span>
           {models.length} 个模型 {pricing?.ratio != null ? ' · 分组倍率 ' + pricing.ratio + '×' : ''}
         </span>
-        {s.profile && (
-          <button className="text-btn" onClick={() => setCreate(true)}>
-            <Plus size={15} />
-            新建令牌
+        <div className="row wrap">
+          <button className="text-btn" onClick={() => setCompare(filter)}>
+            <Calculator size={15} />
+            分组比价
           </button>
-        )}
+          {s.profile && (
+            <button className="text-btn" onClick={() => setCreate({ group })}>
+              <Plus size={15} />
+              新建令牌
+            </button>
+          )}
+        </div>
       </div>
       {s.profile && !token && <div className="soft-box">当前分组没有可用令牌。可切换分组或新建令牌。</div>}
       <div className="model-grid">
@@ -661,7 +735,9 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
                 />
               </Row>
             ))}
-            {!s.tokens.length && <Row icon={Plus} title="创建第一个令牌" onClick={() => setCreate(true)} />}
+            {!s.tokens.length && (
+              <Row icon={Plus} title="创建第一个令牌" onClick={() => setCreate({ group })} />
+            )}
           </div>
         </>
       )}
@@ -678,7 +754,41 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
           此操作也会影响在其他应用中使用「{toggle.name}」的请求。
         </Confirm>
       )}
-      {create && <NewTokenDialog s={s} close={() => setCreate(false)} />}
+      {compare !== undefined && (
+        <Suspense fallback={<Spinner />}>
+          <CompareRates
+            snapshot={s}
+            initialModel={compare}
+            close={() => setCompare(undefined)}
+            choose={chooseOffer}
+          />
+        </Suspense>
+      )}
+      {create && (
+        <NewTokenDialog
+          s={s}
+          preset={create}
+          close={() => setCreate(undefined)}
+          complete={(next, created, chosen) => {
+            setGroup(next)
+            setToken(created?.id)
+            const model = s.models.find((m) => m.name === chosen)
+            if (
+              chosen &&
+              model &&
+              created &&
+              !tokenIssue(created) &&
+              (!created.models || created.models.includes(chosen))
+            ) {
+              setProtocol(create.protocol || model.protocols[0] || 'chat')
+              setName('')
+              setSelected(model)
+              setFilter(chosen)
+            } else setFilter('')
+            setCreate(undefined)
+          }}
+        />
+      )}
       {selected && token && (
         <Modal
           title="启用模型"
@@ -687,16 +797,10 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
           foot={
             <button
               className="btn primary"
-              onClick={() => {
-                try {
-                  activate(name, stationBinding(s, token, selected.name, protocol))
-                  setSelected(undefined)
-                  go('home')
-                } catch (e) {
-                  warn(e)
-                }
-              }}
+              disabled={validating}
+              onClick={() => void enable(selected, token)}
             >
+              {validating && <Spinner />}
               启用此组合
               <ArrowRight size={16} />
             </button>
@@ -739,6 +843,17 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
               </div>
             )}
             <p className="footnote">发送请求后按所选方案计费。执行任务可能需要多轮调用。</p>
+            <button
+              className="text-btn"
+              disabled={validating}
+              onClick={() => {
+                setCompare(selected.name)
+                setSelected(undefined)
+              }}
+            >
+              <Calculator size={15} />
+              比较该模型的其他分组
+            </button>
           </div>
         </Modal>
       )}
