@@ -15,6 +15,7 @@ import { toast, warn } from '../core/app'
 import { copyText } from '../core/clipboard'
 import { formatBytes } from '../shared/lan'
 import { IconButton, Modal, Row, Spinner } from './primitives'
+import VerifyDownload from './VerifyDownload'
 export function DownloadBox({ close }: { close: () => void }) {
   const [qr, image] = useState('')
   const [version, setVersion] = useState<Release>()
@@ -25,8 +26,12 @@ export function DownloadBox({ close }: { close: () => void }) {
     const timer = setTimeout(() => ctrl.abort(), 20000)
     work(true)
     void latestRelease(ctrl.signal)
-      .then((info) => setVersion(info))
-      .catch(() => setVersion(undefined))
+      .then((info) => {
+        if (!ctrl.signal.aborted) setVersion(info)
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setVersion(undefined)
+      })
       .finally(() => {
         clearTimeout(timer)
         work(false)
@@ -79,7 +84,9 @@ export function DownloadBox({ close }: { close: () => void }) {
                 ? '可从发布页查看版本'
                 : versionGreater(version.version)
                   ? '发现新版本 ' + version.version
-                  : '当前已是最新版本'}
+                  : version.version === clientVersion
+                    ? '当前已是最新版本'
+                    : '已安装版本高于本站当前发布版本'}
           </strong>
           {busy ? (
             <Spinner />
@@ -131,6 +138,7 @@ export function DownloadBox({ close }: { close: () => void }) {
             </p>
           </>
         )}
+        <VerifyDownload key={version?.version || 'local'} latest={version} />
         <button className="btn" onClick={() => open(repo + '/releases')}>
           <ExternalLink size={15} />
           打开 GitHub 发布页

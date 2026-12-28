@@ -1,3 +1,11 @@
+.verify-download:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:18px;border:1px solid var(--line);border-radius:20px;padding:18px 24px;background:#f8f9fd;}
+.verify-download>div{flex:1;min-width:min(265px,100%);overflow-wrap:anywhere}
+.verify-download h3{font-size:17px;margin:0 0 7px;}
+.verify-download p{font-size:14px;color:var(--muted);margin:0;line-height:1.65}
+.verify-download #check-result:not(:empty){margin-top:8px;font-weight:600}
+.verify-download #check-result[data-state=ok]{color:#166f62}
+.verify-download #check-result[data-state=error]{color:#ac3248}
+@media(max-width:600px){.verify-download:not([hidden]){padding:17px}.verify-download button{width:100%;justify-content:center}}
 @font-face{font-family:Manrope;src:url('./media/manrope.woff2') format('woff2');font-weight:200 800;font-style:normal;font-display:swap}
 :root{color-scheme:light;--ink:#151934;--muted:#626a86;--line:#dfe4f0;--accent:#5145d8;--soft:#f3f4ff;--mint:#5de5cd;font-family:Manrope,"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,sans-serif;color:var(--ink);background:#fff;font-size:16px;line-height:1.65;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}

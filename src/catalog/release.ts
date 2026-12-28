@@ -40,17 +40,24 @@ export function versionGreater(incoming: string, current = clientVersion) {
 }
 export async function latestRelease(signal: AbortSignal): Promise<Release> {
   const raw = await readPublic(site + 'release.json', signal)
+  return verifyRelease(raw)
+}
+export async function verifyRelease(raw: string): Promise<Release> {
   const release: Release = await unpackSignature(raw)
   if (
     release.app !== 'lingyuan' ||
     !validVersion.test(release.version) ||
     !Array.isArray(release.files) ||
+    !release.files.length ||
+    release.files.length > 16 ||
     !Array.isArray(release.notes) ||
+    !release.notes.every((n) => typeof n === 'string') ||
     !release.files.every(
       (f) =>
         f &&
         /^[A-Za-z0-9][A-Za-z0-9._-]+\.(apk|exe|zip|html)$/.test(f.name) &&
-        typeof f.bytes === 'number' &&
+        ['exe', 'zip', 'apk', 'guide'].includes(f.type) &&
+        Number.isSafeInteger(f.bytes) &&
         f.bytes > 0 &&
         /^[a-f0-9]{64}$/.test(f.sha256),
     )

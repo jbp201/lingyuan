@@ -96,6 +96,44 @@ function packageItem(r,f){
   meta.append(detail)
   return meta
 }
+function enableLocalCheck(files,version){
+  const panel=$('#verify-download')
+  if(!panel||!window.Worker)return
+  const picker=$('#check-file'),button=$('#check-local'),result=$('#check-result')
+  panel.hidden=false
+  let worker
+  function finish(label,state=''){
+    worker?.terminate()
+    worker=undefined
+    button.textContent='选择本机文件'
+    result.textContent=label
+    result.dataset.state=state
+  }
+  button.onclick=()=>worker?finish('已停止校验。'):picker.click()
+  picker.onchange=()=>{
+    const file=picker.files[0]
+    picker.value=''
+    if(!file)return
+    const eligible=files.filter(item=>item.bytes===file.size)
+    if(!eligible.length)return finish('文件大小与 '+version+' 不匹配。请确认版本与文件是否完整。','error')
+    try{
+      worker=new Worker(new URL('./release-worker.js', import.meta.url))
+      button.textContent='停止校验'
+      result.dataset.state=''
+      result.textContent='正在本机读取…'
+      worker.onmessage=({data})=>{
+        if(data.error)return finish(data.error,'error')
+        if(!data.digest){result.textContent='正在校验 · '+data.progress+'%';return}
+        const item=eligible.find(f=>f.sha256===data.digest)
+        if(item)finish('大小和 SHA-256 与清单一致 · '+item.name,'ok')
+        else finish('SHA-256 不一致，请勿运行。请重新下载对应版本的完整文件。','error')
+      }
+      worker.onerror=()=>finish('未能完成校验，可以手动比对上方 SHA-256。','error')
+      worker.postMessage(file)
+    }catch{finish('当前设备暂时无法执行本机校验。','error')}
+  }
+  window.addEventListener('pagehide',()=>{if(worker)finish('已停止校验。')})
+}
 try{
   const r=await verified('./release.json')
   if(r.app!=='lingyuan'||!/^\d+\.\d+\.\d+(?:-(?:beta|preview|rc)\.\d+)?$/.test(r.version))throw Error('version')
@@ -105,6 +143,7 @@ try{
   $('#release-note').textContent=r.notes.join(' ')
   $('#windows').replaceChildren(...files.filter(f=>f.type!=='apk').map(f=>packageItem(r,f)))
   $('#android').replaceChildren(...files.filter(f=>f.type==='apk').map(f=>packageItem(r,f)))
+  enableLocalCheck(files,r.version)
 }catch{
   $('#version').textContent='请在 GitHub 发布页查看当前可下载的版本'
 }

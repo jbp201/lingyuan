@@ -95,6 +95,15 @@
         </article>
       </div>
       <p id="release-note" class="hint"></p>
+      <div class="verify-download" id="verify-download" hidden>
+        <div>
+          <h3>核对安装包</h3>
+          <p>选择下载好的 APK、EXE 或 ZIP，在浏览器里核对本版签名清单。文件只在本机读取。</p>
+          <p id="check-result" role="status" aria-live="polite"></p>
+        </div>
+        <input type="file" accept=".apk,.exe,.zip" id="check-file" aria-label="选择要校验的文件" hidden>
+        <button class="cta clear" id="check-local" type="button">选择本机文件</button>
+      </div>
       <p class="hint">Windows 版本尚未进行代码签名。Android 使用项目发行密钥签名。下载后可对照 SHA-256 校验值。安装和使用办公工具无需单独的 AI 桌面端。调用模型或联网服务可能产生费用。</p>
     </section>
     <section class="wrap faq">
