@@ -42,6 +42,31 @@ export type PaperLayout = {
   date: string
 }
 
+export type ReviewAnchor = {
+  start: number
+  quote: string
+  before: string
+  after: string
+  detached?: boolean
+}
+export type ReviewDecision = 'open' | 'accepted' | 'declined' | 'resolved'
+export type ReviewThread = {
+  id: string
+  author: string
+  message: string
+  created: number
+  origin: 'manual' | 'word' | 'tracked'
+  original: string
+  anchor: ReviewAnchor
+  suggestion?: string
+  appliedFrom?: string
+  status: ReviewDecision
+  decided?: number
+  replies: { author: string; text: string; created: number }[]
+}
+export type PaperVersion = { id: string; name: string; created: number; text: string; checkpoint?: boolean }
+export type PaperReview = { threads: ReviewThread[]; versions: PaperVersion[] }
+
 export type Paper = {
   kind: 'document'
   text: string
@@ -54,6 +79,7 @@ export type Paper = {
   pageNumbers: boolean
   layout?: PaperLayout
   figures?: Record<string, Figure>
+  review?: PaperReview
 }
 
 export type Worksheet = { name: string; rows: string[][]; message?: string }

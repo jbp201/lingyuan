@@ -11,7 +11,7 @@ import { calculator, display } from './sheets/formula'
 import { delimited } from './sheets/delimited'
 
 export const exportsFor: Record<StudioKind, FileFormat[]> = {
-  document: ['docx', 'md', 'txt'],
+  document: ['docx', 'zip', 'md', 'txt'],
   sheet: ['xlsx', 'csv'],
   slides: ['pptx', 'md'],
   research: ['bib', 'ris', 'json', 'txt'],
@@ -20,6 +20,7 @@ export const exportsFor: Record<StudioKind, FileFormat[]> = {
 
 export const formatNames: Partial<Record<FileFormat, string>> = {
   docx: 'Word 文档',
+  zip: 'LaTeX 源项目',
   xlsx: 'Excel 工作簿',
   pptx: 'PowerPoint 演示',
   lywork: '灵元作品包',
@@ -56,6 +57,8 @@ export async function saveBytes(
 
 export async function renderFile(work: Work, format: FileFormat, scope: string): Promise<Uint8Array> {
   const { content, title } = work
+  if (format === 'zip' && content.kind === 'document')
+    return (await import('./documents/latex')).prepareLatex(title, content).bytes
   if (format === 'docx' && content.kind === 'document')
     return (await import('./documents/docx-export')).writeWord(title, content)
   if (format === 'xlsx' && content.kind === 'sheet')

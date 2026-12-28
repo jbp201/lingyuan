@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bold,
-  BookOpen,
   Braces,
   ClipboardCheck,
+  Superscript,
+  MessagesSquare,
   Heading2,
   ImagePlus,
   Italic,
   List,
   ListTree,
-  Pilcrow,
   Quote,
   Search,
   Settings2,
@@ -17,58 +17,26 @@ import {
   Table2,
   TextQuote,
 } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import rehypeKatex from 'rehype-katex'
-import 'katex/dist/katex.min.css'
+import { PaperPreview } from './PaperPreview'
 import { Assistant, Button, Dialog, Empty, Tabs, useStudio, Toolstrip, type EditorProps } from '../shared'
 import { budget, figureKey, readFigure } from '../media'
-import { citationLibrary } from '../library'
-import { citeLabels, compileCitations, mergeSources, reference } from '../research/citations'
-import { parseSources } from '../research/exchange'
-import { errorText, type CitationStyle, type Paper, type PaperStyle, type Source } from '../model'
-import { CoverPage, PageSetup, PaperCheck } from './PaperOptions'
-import { layoutOf } from './layout'
+import { CitationDialog } from './CitationDialog'
+import { citeLabels, compileCitations } from '../research/citations'
+import { type Paper, type PaperStyle } from '../model'
+import { PaperFormat, PaperCheck } from './PaperOptions'
+import { words, revealOffset, insertFootnote } from './editor-tools'
+import { previewMath } from './typesetting'
+import { FormulaDialog, FootnoteDialog } from './FormulaDialog'
 import './paper.css'
 
+const ReviewDesk = lazy(() => import('./review/ReviewDesk'))
+
 type Pane = 'source' | 'both' | 'view'
-type Tool = 'format' | 'outline' | 'search' | 'cite' | 'ai' | 'check'
+type Tool = 'format' | 'outline' | 'search' | 'cite' | 'ai' | 'check' | 'formula' | 'footnote' | 'review'
 
 const pageStyles: Record<PaperStyle, string> = { paper: '论文', report: '报告', memo: '简报' }
-const words = (input: string) =>
-  input.match(
-    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[a-zA-Z0-9\u00C0-\u024F\u0370-\u052F]+/gu,
-  )?.length ?? 0
-
-function revealOffset(input: HTMLTextAreaElement, offset: number) {
-  const style = getComputedStyle(input)
-  const mirror = document.createElement('div')
-  Object.assign(mirror.style, {
-    position: 'fixed',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    left: '0',
-    top: '0',
-    width: input.clientWidth + 'px',
-    font: style.font,
-    paddingInline: style.paddingInline,
-    lineHeight: style.lineHeight,
-    letterSpacing: style.letterSpacing,
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'break-word',
-    boxSizing: 'border-box',
-    tabSize: style.tabSize,
-  })
-  mirror.textContent = input.value.slice(0, offset) + '\u200b'
-  document.body.append(mirror)
-  const top = mirror.offsetHeight
-  mirror.remove()
-  input.scrollTop = Math.max(0, top - input.clientHeight * 0.25)
-}
-
 export default function PaperEditor({ value, title, change, locator }: EditorProps<Paper>) {
-  const { openUrl, run } = useStudio()
+  const { run, notify } = useStudio()
   const figurePick = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -82,7 +50,6 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
   const [sync, setSync] = useState(true)
   const mode = narrow && pane === 'both' ? 'source' : pane
   const { text, references, citationStyle } = value
-  const format = layoutOf(value)
   const citations = useMemo(
     () => compileCitations(text, references, citationStyle),
     [text, references, citationStyle],
@@ -97,6 +64,7 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
     [text],
   )
   const count = useMemo(() => words(text), [text])
+  const reading = useMemo(() => previewMath(citations.markdown), [citations.markdown])
   const hits = find ? text.split(find).length - 1 : 0
   const close = () => setTool(undefined)
   const patch = (item: Partial<Paper>, group?: string) => change({ ...value, ...item }, group)
@@ -111,6 +79,7 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
 
   useEffect(() => {
     if (locator?.offset === undefined) return
+    if (mode === 'view') setPane('source')
     const at = Math.min(text.length, Math.max(0, locator.offset))
     const end = Math.min(text.length, at + Math.max(0, locator.length ?? 0))
     const frame = requestAnimationFrame(() => {
@@ -158,7 +127,14 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
       if (file.size > 14 * 1024 * 1024) throw new Error('单张插图不能超过 14 MB。')
       const picture = await readFigure(new Uint8Array(await file.arrayBuffer()), file.type)
       const saved = Object.fromEntries(
-        Object.entries(value.figures || {}).filter(([id]) => text.includes(id)),
+        Object.entries(value.figures || {}).filter(
+          ([id]) =>
+            text.includes(id) ||
+            value.review?.versions.some((version) => version.text.includes(id)) ||
+            value.review?.threads.some(
+              (thread) => thread.original.includes(id) || thread.suggestion?.includes(id),
+            ),
+        ),
       )
       budget(Object.values(saved), picture)
       const id = figureKey()
@@ -169,12 +145,31 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
     })
   }
   function show(next: Tool) {
-    const positions = selection()
+    let positions = selection()
+    if (next === 'review') {
+      const picked = window.getSelection()
+      const quote = picked?.toString().trim()
+      if (quote && preview.current?.contains(picked?.anchorNode || null)) {
+        const at = text.indexOf(quote)
+        if (at < 0 || text.indexOf(quote, at + 1) >= 0) {
+          notify('无法在源码中唯一定位，请在编辑区选中原句。', true)
+          if (mode === 'view') setPane('source')
+          return
+        }
+        positions = [at, at + quote.length]
+      }
+    }
     setRange(positions)
     if (next === 'search' && positions[0] !== positions[1]) setFind(text.slice(...positions))
     setTool(next)
   }
   const selected = text.slice(range[0], range[1])
+  const pending = value.review?.threads.filter((t) => t.status === 'open').length || 0
+  const footnoteKey = () => {
+    let id = 1
+    while (text.includes('[^fn' + id + ']')) id++
+    return 'fn' + id
+  }
   const toolbar = [
     { icon: Heading2, label: '小标题', click: () => lines('## ') },
     { icon: Bold, label: '加粗', click: () => wrap('**', '**', '重点') },
@@ -187,7 +182,8 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
       click: () => wrap('\n\n| 项目 | 数值 |\n| --- | --- |\n| ', ' |  |\n\n', '内容'),
     },
     { icon: ImagePlus, label: '插入本机图片', click: () => figurePick.current?.click() },
-    { icon: Braces, label: 'LaTeX 公式', click: () => wrap('$', '$', 'x^2') },
+    { icon: Braces, label: 'LaTeX 公式', click: () => show('formula') },
+    { icon: Superscript, label: '插入脚注', click: () => show('footnote') },
   ]
   return (
     <div ref={root} className="lyx-surface">
@@ -222,6 +218,14 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
         />
         <Button label="排版设置" icon={Settings2} onClick={() => show('format')}>
           排版
+        </Button>
+        <Button
+          label="导师审阅"
+          icon={MessagesSquare}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => show('review')}
+        >
+          审阅 {pending || ''}
         </Button>
         <Button label="插入文献" icon={Quote} onClick={() => show('cite')}>
           引文 {citations.ordered.length || ''}
@@ -262,6 +266,11 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
             onKeyDown={(e) => {
               if (!e.ctrlKey && !e.metaKey) return
               const key = e.key.toLowerCase()
+              if (e.altKey && (key === 'm' || key === 'f')) {
+                e.preventDefault()
+                show(key === 'm' ? 'review' : 'footnote')
+                return
+              }
               if (key === 'b' || key === 'i') {
                 e.preventDefault()
                 toolbar[key === 'b' ? 1 : 2].click()
@@ -274,79 +283,15 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
           />
         )}
         {mode !== 'source' && (
-          <div className="lyx-reading" ref={preview}>
-            {format.cover && <CoverPage paper={value} title={title} />}
-            {format.contents && (
-              <article className="lyx-paper lyx-toc">
-                <h1>目　录</h1>
-                {structure
-                  .filter((item) => item.level >= 2 && item.level <= 4)
-                  .map((item) => (
-                    <button
-                      key={item.at}
-                      style={{ paddingLeft: (item.level - 2) * 18 }}
-                      onClick={() => focus(item.at, item.at, true)}
-                    >
-                      {item.title}
-                    </button>
-                  ))}
-                {citations.references.length && !citations.hasReferenceHeading ? <p>参考文献</p> : null}
-              </article>
-            )}
-            <article
-              className={'lyx-paper lyx-type-' + value.style + (value.indent ? ' lyx-indented' : '')}
-              style={{
-                lineHeight: value.lineSpacing,
-                fontSize: format.points + 'pt',
-                fontFamily: '"Times New Roman", "' + format.font + '", serif',
-              }}
-            >
-              {value.author && (
-                <header>
-                  {value.author}　·　{title}
-                </header>
-              )}
-              {text ? (
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm, remarkMath]}
-                  rehypePlugins={[[rehypeKatex, { trust: false, strict: false }]]}
-                  components={{
-                    a: ({ href, children }) => (
-                      <a
-                        href={href}
-                        onClick={(e) => {
-                          e.preventDefault()
-                          if (href) openUrl(href)
-                        }}
-                      >
-                        {children}
-                      </a>
-                    ),
-                    img: ({ src, alt }) => {
-                      const image =
-                        typeof src === 'string' && /^lyfig-[\w-]+$/.test(src)
-                          ? value.figures?.[src]
-                          : undefined
-                      return image ? (
-                        <span className="lyx-paper-image">
-                          <img src={image.data} alt={alt || ''} />
-                          <small>{alt}</small>
-                        </span>
-                      ) : (
-                        <span className="lyx-muted">〔{alt || '外部图片'}〕</span>
-                      )
-                    },
-                  }}
-                >
-                  {citations.markdown}
-                </ReactMarkdown>
-              ) : (
-                <Empty icon={Pilcrow} title="排版预览">
-                  <p>标题、列表、表格和文末题录会随正文更新。</p>
-                </Empty>
-              )}
-            </article>
-          </div>
+          <PaperPreview
+            value={value}
+            title={title}
+            preview={preview}
+            reading={reading}
+            structure={structure}
+            focus={focus}
+            citations={citations}
+          />
         )}
       </div>
       <div className="lyx-foot">
@@ -367,79 +312,44 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
           </label>
         )}
       </div>
-      {tool === 'check' && <PaperCheck paper={value} close={close} focus={focus} />}
-      {tool === 'format' && (
-        <Dialog
-          title="文稿排版"
-          onClose={close}
-          footer={
-            <Button tone="primary" onClick={close}>
-              完成
-            </Button>
-          }
-        >
-          <div className="lyx-stack">
-            <label className="lyx-field">
-              样式
-              <Tabs<PaperStyle>
-                label="文档样式"
-                value={value.style}
-                options={[
-                  ['paper', '学位论文'],
-                  ['report', '正式报告'],
-                  ['memo', '简报'],
-                ]}
-                onChange={(style) =>
-                  patch({ style, indent: style === 'paper', lineSpacing: style === 'paper' ? 1.5 : 1.4 })
-                }
-              />
-            </label>
-            <label className="lyx-field">
-              署名与页眉
-              <input
-                placeholder="作者或单位"
-                value={value.author}
-                onChange={(e) => patch({ author: e.target.value }, 'author')}
-              />
-            </label>
-            <label className="lyx-field">
-              行距
-              <select
-                value={value.lineSpacing}
-                onChange={(e) => patch({ lineSpacing: Number(e.target.value) })}
-              >
-                {[1, 1.25, 1.4, 1.5, 1.75, 2].map((n) => (
-                  <option key={n} value={n}>
-                    {n} 倍
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="lyx-check">
-              <input
-                type="checkbox"
-                checked={value.indent}
-                onChange={(e) => patch({ indent: e.target.checked })}
-              />
-              正文首行缩进 2 字符
-            </label>
-            <label className="lyx-check">
-              <input
-                type="checkbox"
-                checked={value.pageNumbers}
-                onChange={(e) => patch({ pageNumbers: e.target.checked })}
-              />
-              Word 文档底部添加页码
-            </label>
-            <PageSetup paper={value} update={(layout, group) => patch({ layout }, group)} />
-            <StylePick style={citationStyle} onSelect={(next) => patch({ citationStyle: next })} />
-            <p className="lyx-muted">
-              Word 使用 A4 纸张和分级标题。请按学校要求复核格式。设备没有指定字体时会使用备用字体，公式在
-              Word 中保留 LaTeX 源码。
-            </p>
-          </div>
-        </Dialog>
+      {tool === 'formula' && (
+        <FormulaDialog
+          selected={selected}
+          close={close}
+          insert={(formula) => {
+            close()
+            splice(range[0], range[1], formula)
+          }}
+        />
       )}
+      {tool === 'footnote' && (
+        <FootnoteDialog
+          keyName={footnoteKey()}
+          close={close}
+          insert={(content) => {
+            const marker = '[^' + footnoteKey() + ']'
+            close()
+            const result = insertFootnote(text, range[1], marker, content)
+            patch({ text: result.text })
+            if (result.relocated) notify('当前位置是脚注定义，已将新脚注标记移到上一段正文。')
+            focus(result.caret)
+          }}
+        />
+      )}
+      {tool === 'review' && (
+        <Suspense fallback={null}>
+          <ReviewDesk
+            paper={value}
+            range={range}
+            update={change}
+            title={title}
+            close={close}
+            focus={focus}
+          />
+        </Suspense>
+      )}
+      {tool === 'check' && <PaperCheck paper={value} close={close} focus={focus} />}
+      {tool === 'format' && <PaperFormat value={value} patch={patch} close={close} />}
       {tool === 'outline' && (
         <Dialog title="文稿大纲" onClose={close}>
           {!structure.length ? (
@@ -548,136 +458,5 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
         />
       )}
     </div>
-  )
-}
-
-function StylePick({ style, onSelect }: { style: CitationStyle; onSelect: (v: CitationStyle) => void }) {
-  return (
-    <label className="lyx-field">
-      引文样式
-      <select value={style} onChange={(e) => onSelect(e.target.value as CitationStyle)}>
-        {Object.entries(citeLabels).map(([key, label]) => (
-          <option key={key} value={key}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-function CitationDialog({
-  value,
-  missing,
-  close,
-  onInsert,
-  onStyle,
-}: {
-  value: Paper
-  missing: string[]
-  close: () => void
-  onInsert: (source: Source, locator: string, missingKey: string) => void
-  onStyle: (style: CitationStyle) => void
-}) {
-  const { scope } = useStudio()
-  const [sources, setSources] = useState<Source[]>(value.references)
-  const [filter, setFilter] = useState('')
-  const [paste, setPaste] = useState('')
-  const [locator, setLocator] = useState('')
-  const [missingKey, setMissingKey] = useState('')
-  const [error, setError] = useState('')
-  useEffect(() => {
-    let active = true
-    void citationLibrary(scope)
-      .then((all) => {
-        if (active) setSources((rows) => mergeSources(rows, all).items)
-      })
-      .catch((e) => setError(errorText(e)))
-    return () => {
-      active = false
-    }
-  }, [scope])
-  const matched = sources.filter((s) =>
-    [s.title, ...s.authors, s.doi, s.year, s.key].join(' ').toLowerCase().includes(filter.toLowerCase()),
-  )
-  return (
-    <Dialog title="插入引文" onClose={close} wide>
-      <div className="lyx-stack">
-        <StylePick style={value.citationStyle} onSelect={onStyle} />
-        {missing.length > 0 && (
-          <label className="lyx-field">
-            补全缺失引文
-            <select value={missingKey} onChange={(e) => setMissingKey(e.target.value)}>
-              <option value="">在光标处插入新引文</option>
-              {missing.map((key) => (
-                <option key={key} value={key}>
-                  替换所有 [@{key}] 的来源
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {!missingKey && (
-          <label className="lyx-field">
-            页码或章节（可选）
-            <input
-              value={locator}
-              maxLength={60}
-              onChange={(e) => setLocator(e.target.value.replaceAll(']', ''))}
-              placeholder="例如 第 12 页、p. 18 或 第 3 章"
-            />
-          </label>
-        )}
-        <details className="lyx-details" open={!sources.length}>
-          <summary>粘贴 BibTeX、RIS、CSL JSON 或题录</summary>
-          <textarea
-            value={paste}
-            aria-label="粘贴题录"
-            placeholder="每行一条参考文献，或粘贴题录文件内容"
-            rows={4}
-            onChange={(e) => setPaste(e.target.value)}
-          />
-          <Button
-            tone="soft"
-            disabled={!paste.trim()}
-            onClick={() => {
-              try {
-                const entries = parseSources(paste)
-                setSources(mergeSources(sources, entries).items)
-                setPaste('')
-                setError('')
-              } catch (e) {
-                setError(errorText(e))
-              }
-            }}
-          >
-            加入候选列表
-          </Button>
-        </details>
-        {error && <p className="lyx-error">{error}</p>}
-        <input
-          type="search"
-          placeholder="检索已存文献、作者、年份或 DOI"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        {matched.length ? (
-          <div className="lyx-outline">
-            {matched.slice(0, 160).map((item) => (
-              <button key={item.key} onClick={() => onInsert(item, locator.trim(), missingKey)}>
-                {reference(item, value.citationStyle)}
-                <small>
-                  {item.provenance === 'local' ? '本地录入 · 待核对' : item.provenance}　[@{item.key}]
-                </small>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <Empty icon={BookOpen} title="没有匹配的题录">
-            <p>可粘贴资料，或先在文献库中检索并收藏。</p>
-          </Empty>
-        )}
-      </div>
-    </Dialog>
   )
 }

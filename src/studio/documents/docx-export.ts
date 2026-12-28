@@ -2,7 +2,6 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
-  ExternalHyperlink,
   Footer,
   Header,
   HeadingLevel,
@@ -25,46 +24,9 @@ import { fit } from '../media'
 import { coverOf, layoutOf } from './layout'
 import { splitTableRow } from '../sheets/delimited'
 
-type Run = TextRun | ExternalHyperlink
-const textFont = { ascii: 'Times New Roman', hAnsi: 'Times New Roman', eastAsia: '宋体' }
-const headingFont = { ascii: 'Arial', hAnsi: 'Arial', eastAsia: '黑体' }
+import { prepareRuns, textFont, type Renderer } from './word-runs'
 
-function runs(text: string, size: number, bold = false, color = '20202A', font = textFont): Run[] {
-  const list: Run[] = []
-  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g
-  for (const piece of text.split(pattern)) {
-    if (!piece) continue
-    const link = piece.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/)
-    if (link) {
-      list.push(
-        new ExternalHyperlink({
-          link: link[2],
-          children: [new TextRun({ text: link[1], style: 'Hyperlink', size })],
-        }),
-      )
-      continue
-    }
-    const strong = piece.startsWith('**') && piece.endsWith('**')
-    const strike = piece.startsWith('~~') && piece.endsWith('~~')
-    const code = piece.startsWith('`') && piece.endsWith('`')
-    const italics = !strong && piece.startsWith('*') && piece.endsWith('*')
-    const offset = strong || strike ? 2 : code || italics ? 1 : 0
-    list.push(
-      new TextRun({
-        text: offset ? piece.slice(offset, -offset) : piece,
-        size,
-        color,
-        bold: bold || strong,
-        strike,
-        italics,
-        font: code ? 'Consolas' : bold ? headingFont : font,
-      }),
-    )
-  }
-  return list
-}
-
-function wordTable(lines: string[]) {
+function wordTable(lines: string[], runs: Renderer) {
   const cells = lines.map(splitTableRow)
   const count = Math.max(...cells.map((row) => row.length))
   const border = { style: BorderStyle.SINGLE, size: 4, color: 'DADCE6' }
@@ -99,7 +61,7 @@ function wordTable(lines: string[]) {
   })
 }
 
-function coverParagraphs(title: string, paper: Paper): Paragraph[] {
+function coverParagraphs(title: string, paper: Paper, runs: Renderer): Paragraph[] {
   const cover = coverOf(title, paper)
   const center = (text: string, size: number, before: number, bold = false) =>
     new Paragraph({
@@ -118,9 +80,11 @@ function coverParagraphs(title: string, paper: Paper): Paragraph[] {
   return result
 }
 
-export async function writeWord(title: string, paper: Paper): Promise<Uint8Array> {
+export async function prepareWord(title: string, paper: Paper, withComments = false) {
   const compiled = compileCitations(paper.text, paper.references, paper.citationStyle)
-  const lines = compiled.body.replace(/\r\n?/g, '\n').split('\n')
+  const prepared = await prepareRuns(compiled.body)
+  const { runs, footnotes, warnings, converted } = prepared
+  const lines = prepared.text.split('\n')
   const sections: Array<Paragraph | Table | TableOfContents> = []
   const layout = layoutOf(paper)
   const bodyFont = { ...textFont, eastAsia: layout.font }
@@ -158,6 +122,17 @@ export async function writeWord(title: string, paper: Paper): Promise<Uint8Array
       continue
     }
     if (!trimmed) continue
+    if (prepared.display(trimmed)) {
+      sections.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 110, after: 130, line: 300, lineRule: LineRuleType.AUTO },
+          keepLines: true,
+          children: runs(trimmed, bodySize, false, '181820', bodyFont),
+        }),
+      )
+      continue
+    }
     const picture = trimmed.match(/^!\[([^\]]*)\]\((lyfig-[\w-]+)\)$/)
     if (picture) {
       const figure = paper.figures?.[picture[2]]
@@ -210,7 +185,7 @@ export async function writeWord(title: string, paper: Paper): Promise<Uint8Array
       const table = [trimmed]
       i++
       while (lines[i + 1]?.includes('|')) table.push(lines[++i])
-      sections.push(wordTable(table))
+      sections.push(wordTable(table, runs))
       continue
     }
     if (trimmed === '---') {
@@ -268,9 +243,14 @@ export async function writeWord(title: string, paper: Paper): Promise<Uint8Array
     }
   }
   if (!sections.length) sections.push(new Paragraph({ text: title }))
+  const review =
+    withComments && paper.review?.threads.length ? await import('./review/word-comments') : undefined
+  const comments = review?.wordNotes(paper)
   const doc = new Document({
+    comments,
     title,
     creator: paper.author || '灵元',
+    footnotes,
     features: { updateFields: layout.contents },
     styles: { default: { document: { run: { size: bodySize, font: bodyFont, color: '181820' } } } },
     sections: [
@@ -278,7 +258,7 @@ export async function writeWord(title: string, paper: Paper): Promise<Uint8Array
         ? [
             {
               properties: { page: { size: { width: 11906, height: 16838 } } },
-              children: coverParagraphs(title, paper),
+              children: coverParagraphs(title, paper, runs),
             },
           ]
         : []),
@@ -332,5 +312,18 @@ export async function writeWord(title: string, paper: Paper): Promise<Uint8Array
       },
     ],
   })
-  return new Uint8Array(await Packer.toArrayBuffer(doc))
+  const clean = new Uint8Array(await Packer.toArrayBuffer(doc))
+  const bytes = review ? review.attachWordComments(clean, paper, warnings) : clean
+  return {
+    bytes,
+    warnings,
+    converted,
+    footnoteCount: Object.keys(footnotes).length,
+    comments: comments?.children.length || 0,
+  }
+}
+
+/** General exports stay clean, including deliveries and previews. */
+export async function writeWord(title: string, paper: Paper): Promise<Uint8Array> {
+  return (await prepareWord(title, paper)).bytes
 }

@@ -1,18 +1,8 @@
-import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  ArrowLeft,
-  Check,
-  ChevronDown,
-  Download,
-  LoaderCircle,
-  Redo2,
-  Save,
-  Send,
-  Undo2,
-  X,
-} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { LoaderCircle, X } from 'lucide-react'
+import { EditorHost } from './EditorHost'
 import type { StudioProps, StudioSummary, StudioLocator } from './contract'
-import { defaultNames, errorText, kindNames, summaryOf, uid, type StudioContent, type Work } from './model'
+import { errorText, uid, type StudioContent, type Work } from './model'
 import {
   changeEvent,
   copyWork,
@@ -21,13 +11,12 @@ import {
   defaultScope,
   listStudioItems,
   loadWork,
-  registerSave,
   removeWork,
 } from './library'
-import { exportsFor, formatNames, renderFile, saveBytes } from './files'
-import { kindFromName, readLocalFile, type FileFormat } from './ingest'
+import { saveBytes } from './files'
+import { kindFromName, readLocalFile } from './ingest'
 import { Draft } from './session'
-import { Button, Dialog, ServicesContext, useStudio, type Services } from './shared'
+import { Button, Dialog, ServicesContext, type Services } from './shared'
 import { LibraryHome } from './LibraryHome'
 import './studio.css'
 
@@ -40,12 +29,6 @@ export type {
   StudioLocator,
 } from './contract'
 export { createStudioItem, listStudioItems, readStudioText } from './library'
-
-const PaperEditor = lazy(() => import('./documents/PaperEditor'))
-const SheetEditor = lazy(() => import('./sheets/SheetEditor'))
-const DeckEditor = lazy(() => import('./slides/DeckEditor'))
-const ResearchEditor = lazy(() => import('./research/ResearchEditor'))
-const PdfReader = lazy(() => import('./pdf/PdfReader'))
 
 export default function Studio(props: StudioProps) {
   return <StudioRoot key={props.scope ?? defaultScope} {...props} />
@@ -182,8 +165,13 @@ function StudioRoot(props: StudioProps) {
             { id: uid(), kind: kindFromName(file.name), file: await readLocalFile(file) },
             scope,
           )
-      mount(await loadWork(entry.id, scope))
-      if (/\.(docx|xlsx|pptx)$/i.test(file.name))
+      const work = await loadWork(entry.id, scope)
+      mount(work)
+      if (work.content.kind === 'document' && work.content.review?.threads.length) {
+        notify(
+          '读到 ' + work.content.review.threads.length + ' 条批注或修订。请在「审阅」中核对后逐条处理。',
+        )
+      } else if (/\.(docx|xlsx|pptx)$/i.test(file.name))
         notify('已提取可编辑内容，复杂版式和部分插图可能变化。请保留原件。')
     })
   const duplicate = (id: string) =>
@@ -310,167 +298,5 @@ function StudioRoot(props: StudioProps) {
         )}
       </div>
     </ServicesContext.Provider>
-  )
-}
-
-function EditorHost({
-  draft,
-  close,
-  share,
-  locator,
-}: {
-  locator?: StudioLocator
-  draft: Draft
-  close: () => void
-  share?: StudioProps['sendToDevice']
-}) {
-  const { work, status, error, undo, redo } = useSyncExternalStore(draft.subscribe, draft.read)
-  const { scope, run, save, notify } = useStudio()
-  const { title, kind, content, id } = work
-  const formats: FileFormat[] =
-    content.kind === 'document' && content.references.length
-      ? [...exportsFor[kind], 'bib', 'ris', 'json']
-      : exportsFor[kind]
-  const exportMenu = useRef<HTMLDetailsElement>(null)
-  useEffect(() => registerSave(scope, id, draft.flush), [scope, id, draft])
-  const editor = { title, id, locator, change: draft.change }
-  const frame = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const back = (event: Event) => {
-      if (
-        event.defaultPrevented ||
-        !frame.current?.getClientRects().length ||
-        frame.current.closest('[inert]') ||
-        document.querySelector('dialog[open], [data-lyx-presenting], .drawer-dim')
-      )
-        return
-      event.preventDefault()
-      const more = frame.current.querySelector<HTMLButtonElement>(
-        '.lyx-tool-disclosure[aria-expanded="true"]',
-      )
-      if (exportMenu.current?.open) exportMenu.current.open = false
-      else if (more) more.click()
-      else close()
-    }
-    window.addEventListener('lingyuan:back', back)
-    return () => window.removeEventListener('lingyuan:back', back)
-  }, [close])
-  const saveNow = () =>
-    run('正在保存', async () => {
-      await draft.flush()
-      notify('已保存到本机')
-    })
-  function exportNow(format: FileFormat) {
-    if (exportMenu.current) exportMenu.current.open = false
-    run('正在生成 ' + format.toUpperCase(), async () => {
-      const label = kind === 'pdf' && format !== 'pdf' ? title + ' · 阅读笔记' : title
-      if (format === 'lywork') {
-        await draft.flush()
-        const { exportStudioItem } = await import('./transfer')
-        await save(label, format, await exportStudioItem(id, scope))
-      } else await save(label, format, await renderFile(work, format, scope))
-    })
-  }
-  return (
-    <div
-      className="lyx-editor"
-      ref={frame}
-      onKeyDown={(event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-          event.preventDefault()
-          saveNow()
-        }
-        if (event.key === 'Escape' && exportMenu.current) exportMenu.current.open = false
-      }}
-    >
-      <div className="lyx-editor-top">
-        <Button label="返回我的作品" icon={ArrowLeft} onClick={close} />
-        <div className="lyx-identity">
-          <input
-            aria-label="作品名称"
-            maxLength={150}
-            value={title}
-            placeholder={defaultNames[kind]}
-            onChange={(e) => draft.rename(e.target.value)}
-            onFocus={(e) => e.target.select()}
-            onBlur={() => {
-              if (!title.trim()) draft.rename(defaultNames[kind])
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur()
-            }}
-          />
-          <small className={status === 'error' ? 'lyx-error' : ''}>
-            {kindNames[kind]} ·{' '}
-            {status === 'ready' ? '已保存到本机' : status === 'error' ? '未保存' : '保存中…'}
-          </small>
-        </div>
-        <div className="lyx-inline lyx-history">
-          <Button label="撤销" icon={Undo2} onClick={draft.undo} disabled={!undo} />
-          <Button label="重做" icon={Redo2} onClick={draft.redo} disabled={!redo} />
-          <Button label="保存到本机" icon={status === 'ready' ? Check : Save} onClick={saveNow} />
-        </div>
-        <details
-          className="lyx-export"
-          ref={exportMenu}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-              event.currentTarget.open = false
-          }}
-        >
-          <summary className="lyx-btn lyx-primary">
-            <Download size={16} />
-            导出
-            <ChevronDown size={14} />
-          </summary>
-          <div className="lyx-menu">
-            {formats.map((format) => (
-              <button key={format} type="button" onClick={() => exportNow(format)}>
-                <span>
-                  {kind === 'pdf' && format !== 'pdf'
-                    ? '阅读笔记 · ' + formatNames[format]
-                    : formatNames[format]}
-                </span>
-                <small>.{format}</small>
-              </button>
-            ))}
-            <button type="button" onClick={() => exportNow('lywork')}>
-              <span>灵元作品包</span>
-              <small>.lywork</small>
-            </button>
-            {share && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (exportMenu.current) exportMenu.current.open = false
-                  run('准备传输', async () => {
-                    await draft.flush()
-                    share(summaryOf(draft.read().work))
-                  })
-                }}
-              >
-                <span>发送到我的设备</span>
-                <Send size={15} />
-              </button>
-            )}
-          </div>
-        </details>
-      </div>
-      {error && (
-        <div className="lyx-save-error" role="alert">
-          {error}
-          <Button tone="outline" onClick={saveNow}>
-            重试
-          </Button>
-        </div>
-      )}
-      <Suspense fallback={<div className="lyx-empty">正在准备编辑器…</div>}>
-        {content.kind === 'document' && <PaperEditor {...editor} value={content} />}
-        {content.kind === 'sheet' && <SheetEditor {...editor} value={content} />}
-        {content.kind === 'slides' && <DeckEditor {...editor} value={content} />}
-        {content.kind === 'research' && <ResearchEditor {...editor} value={content} />}
-        {content.kind === 'pdf' && <PdfReader {...editor} value={content} />}
-      </Suspense>
-    </div>
   )
 }

@@ -1,4 +1,5 @@
 import { blankPaper } from './model'
+import { reviewExample } from './documents/review/example'
 import { layoutOf } from './documents/layout'
 import { workbookFromText } from './sheets/delimited'
 import { deckFromText } from './slides/outline'
@@ -56,6 +57,13 @@ export const moreTemplates: StudioTemplate[] = [
       paper.layout = { ...layoutOf(paper), cover: true, contents: true, category: '研究生开题报告' }
       return paper
     },
+  },
+  {
+    id: 'academic-review',
+    kind: 'document',
+    title: '公式与导师审阅演练',
+    hint: '模拟课堂数据、数学公式、脚注、可采纳的批注与前一稿',
+    create: reviewExample,
   },
   {
     id: 'response',

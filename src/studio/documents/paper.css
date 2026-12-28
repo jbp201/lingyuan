@@ -159,7 +159,7 @@
 .lyx-indented > p {
   text-indent: 2em;
 }
-.lyx-outline {
+.lyx-outline:not(.lyx-btn) {
   display: flex;
   flex-direction: column;
   gap: 3px;

@@ -1,5 +1,6 @@
 import mammoth from 'mammoth'
-import { exactBuffer } from '../ingest'
+import { exactBuffer, checkZip } from '../ingest'
+import { prepareIncomingWord, reviewFromWord } from './review/read-comments'
 import { budget, figureKey, readFigure } from '../media'
 import { blankPaper, type Figure, type Paper } from '../model'
 
@@ -61,7 +62,8 @@ function block(element: Element): string {
     )
   }
   const text = inline(element)
-  if (/^H[1-6]$/.test(name)) return '#'.repeat(Number(name.slice(1))) + ' ' + text
+  if (/^H[1-6]$/.test(name))
+    return '#'.repeat(Number(name.slice(1))) + ' ' + text.replace(/^\*\*(.+)\*\*$/, '$1')
   if (name === 'BLOCKQUOTE') return '> ' + text
   if (name === 'PRE') return '```\n' + element.textContent + '\n```'
   return text
@@ -69,9 +71,11 @@ function block(element: Element): string {
 
 /** Import a working text copy. Mammoth HTML never enters the live DOM. */
 export async function readWord(bytes: Uint8Array): Promise<Paper> {
+  checkZip(bytes)
+  const incoming = prepareIncomingWord(bytes)
   const figures: Record<string, Figure> = {}
   const result = await mammoth.convertToHtml(
-    { arrayBuffer: exactBuffer(bytes) },
+    { arrayBuffer: exactBuffer(incoming.bytes) },
     {
       externalFileAccess: false,
       includeEmbeddedStyleMap: false,
@@ -92,12 +96,20 @@ export async function readWord(bytes: Uint8Array): Promise<Paper> {
       styleMap: [
         "p[style-name='Title'] => h1:fresh",
         "p[style-name='标题'] => h1:fresh",
-        ...[1, 2, 3, 4].map((n) => "p[style-name='标题 " + n + "'] => h" + n + ':fresh'),
+        ...[1, 2, 3, 4, 5].flatMap((n) => {
+          const mapped = n + (incoming.hasTitle ? 1 : 0)
+          return [
+            'p.Heading' + n,
+            "p[style-name='标题 " + n + "']",
+            "p[style-name='Heading " + n + "']",
+          ].map((style) => style + ' => h' + mapped + ':fresh')
+        }),
       ],
     },
   )
   const dom = new DOMParser().parseFromString(result.value, 'text/html')
-  const text = Array.from(dom.body.children, block).filter(Boolean).join('\n\n')
-  if (!text.trim()) throw new Error('没有提取到正文。若是扫描件，请导入 PDF 阅读。')
-  return { ...blankPaper(text), figures }
+  const text = [...Array.from(dom.body.children, block), ...incoming.notes].filter(Boolean).join('\n\n')
+  const review = reviewFromWord(incoming.threads, text)
+  if (!text.trim() && !review) throw new Error('没有提取到正文。若是扫描件，请导入 PDF 阅读。')
+  return { ...blankPaper(text), figures, review }
 }

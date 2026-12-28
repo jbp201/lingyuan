@@ -1,4 +1,5 @@
 import { previewOf, saveWork } from './library'
+import { shiftReview } from './documents/review/notes'
 import { defaultNames, errorText, type StudioContent, type Work } from './model'
 
 type Snapshot = Pick<Work, 'title' | 'content'>
@@ -48,6 +49,15 @@ export class Draft {
 
   change = (content: StudioContent, group?: string) => {
     if (content.kind !== this.view.work.kind || content === this.view.work.content) return
+    const prior = this.view.work.content
+    if (
+      content.kind === 'document' &&
+      prior.kind === 'document' &&
+      prior.review &&
+      content.review === prior.review &&
+      prior.text !== content.text
+    )
+      content = { ...content, review: shiftReview(prior.review, prior.text, content.text) }
     this.record({ ...this.snapshot(), content }, group)
   }
 

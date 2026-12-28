@@ -1,6 +1,7 @@
+import { StylePick } from './CitationDialog'
 import { CheckCircle2, Copy } from 'lucide-react'
-import type { Paper, PaperLayout } from '../model'
-import { Button, Dialog, Empty, useCopy } from '../shared'
+import type { Paper, PaperLayout, PaperStyle } from '../model'
+import { Button, Dialog, Empty, useCopy, Tabs } from '../shared'
 import { coverOf, inspectPaper, layoutOf } from './layout'
 
 export function PageSetup({
@@ -178,6 +179,90 @@ export function PaperCheck({
             {issues.length > 250 && <small>这里显示前 250 项，复制清单可查看全部。</small>}
           </>
         )}
+      </div>
+    </Dialog>
+  )
+}
+
+export function PaperFormat({
+  value,
+  patch,
+  close,
+}: {
+  value: Paper
+  patch: (item: Partial<Paper>, group?: string) => void
+  close: () => void
+}) {
+  const { citationStyle } = value
+  return (
+    <Dialog
+      title="文稿排版"
+      onClose={close}
+      footer={
+        <Button tone="primary" onClick={close}>
+          完成
+        </Button>
+      }
+    >
+      <div className="lyx-stack">
+        <label className="lyx-field">
+          样式
+          <Tabs<PaperStyle>
+            label="文档样式"
+            value={value.style}
+            options={[
+              ['paper', '学位论文'],
+              ['report', '正式报告'],
+              ['memo', '简报'],
+            ]}
+            onChange={(style) =>
+              patch({ style, indent: style === 'paper', lineSpacing: style === 'paper' ? 1.5 : 1.4 })
+            }
+          />
+        </label>
+        <label className="lyx-field">
+          署名与页眉
+          <input
+            placeholder="作者或单位"
+            value={value.author}
+            onChange={(e) => patch({ author: e.target.value }, 'author')}
+          />
+        </label>
+        <label className="lyx-field">
+          行距
+          <select
+            value={value.lineSpacing}
+            onChange={(e) => patch({ lineSpacing: Number(e.target.value) })}
+          >
+            {[1, 1.25, 1.4, 1.5, 1.75, 2].map((n) => (
+              <option key={n} value={n}>
+                {n} 倍
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="lyx-check">
+          <input
+            type="checkbox"
+            checked={value.indent}
+            onChange={(e) => patch({ indent: e.target.checked })}
+          />
+          正文首行缩进 2 字符
+        </label>
+        <label className="lyx-check">
+          <input
+            type="checkbox"
+            checked={value.pageNumbers}
+            onChange={(e) => patch({ pageNumbers: e.target.checked })}
+          />
+          Word 文档底部添加页码
+        </label>
+        <PageSetup paper={value} update={(layout, group) => patch({ layout }, group)} />
+        <StylePick style={citationStyle} onSelect={(next) => patch({ citationStyle: next })} />
+        <p className="lyx-muted">
+          Word 使用 A4 纸张、分级标题和原生脚注。常见公式可在 Word
+          中继续编辑，不能转换的公式会保留源码并在导出前列出。请按学校要求复核版式和字体。
+        </p>
       </div>
     </Dialog>
   )

@@ -1,0 +1,142 @@
+.lyx-review-item,
+.lyx-version,
+.lyx-change-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--x-base);
+  border: 1px solid var(--x-line);
+  padding: 15px 16px;
+  border-radius: 14px;
+}
+.lyx-review-item p,
+.lyx-diff p,
+.lyx-review-quote p,
+.lyx-reply p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.lyx-review-quote {
+  background: var(--x-panel);
+  padding: 12px 14px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 28dvh;
+  overflow: auto;
+}
+.lyx-review-quote strong,
+.lyx-reply strong {
+  font-size: 12.5px;
+  color: var(--x-muted);
+  font-weight: 600;
+}
+.lyx-review-status {
+  border-radius: 7px;
+  background: var(--x-panel);
+  color: var(--x-muted);
+  font-size: 12px;
+  flex: none;
+  padding: 4px 8px;
+}
+.lyx-review-status[data-open='true'] {
+  color: var(--x-accent);
+  background: var(--x-tint);
+}
+.lyx-review-message {
+  font-size: 15px;
+}
+.lyx-review-quote .lyx-added {
+  color: var(--x-good);
+}
+.lyx-reply {
+  border-left: 3px solid var(--x-line);
+  padding: 1px 10px 1px 14px;
+}
+.lyx-reply small,
+.lyx-diff small {
+  color: var(--x-muted);
+  font-size: 12px;
+}
+.lyx-jump-note {
+  color: var(--x-accent) !important;
+  font-size: 12px !important;
+  padding: 3px 5px !important;
+}
+.lyx-diff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.lyx-diff > section {
+  min-width: 0;
+}
+.lyx-diff p {
+  max-height: 29dvh;
+  overflow: auto;
+  margin-top: 6px;
+}
+.lyx-diff del,
+.lyx-diff ins {
+  border-radius: 3px;
+  padding: 2px 0;
+}
+.lyx-diff del {
+  color: var(--x-error);
+  background: color-mix(in srgb, var(--x-error) 10%, transparent);
+}
+.lyx-diff ins {
+  color: var(--x-good);
+  background: color-mix(in srgb, var(--x-good) 13%, transparent);
+  text-decoration: none;
+}
+.lyx-change-item {
+  cursor: pointer;
+}
+.lyx-change-item[data-active='true'] {
+  border-color: var(--x-accent);
+}
+.lyx-diff-tools {
+  position: sticky;
+  top: 0;
+  background: var(--x-base);
+  padding: 9px 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--x-line);
+}
+.lyx-review-desk .lyx-tabs {
+  width: fit-content;
+  max-width: 100%;
+  overflow: auto;
+}
+.lyx-review-desk .lyx-tabs button {
+  flex: none;
+}
+@media (max-width: 570px) {
+  .lyx-review-item,
+  .lyx-change-item,
+  .lyx-version {
+    padding: 12px;
+    gap: 10px;
+  }
+  .lyx-review-quote {
+    padding: 11px;
+  }
+  .lyx-diff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyx-review-desk .lyx-tabs button {
+    font-size: 12.5px;
+    padding-inline: 7px;
+  }
+  .lyx-dialog-frame:has(.lyx-review-desk) > footer .lyx-flex {
+    flex-basis: 100%;
+  }
+  .lyx-dialog-frame:has(.lyx-review-desk) > footer .lyx-flex:empty {
+    display: none;
+  }
+}

@@ -4,6 +4,7 @@ import { defaultScope, flushStudioItem, loadAttachment, loadWork, createWork } f
 import { exactBuffer, checkZip, fileLimit } from './ingest'
 import { summaryOf, type StudioContent } from './model'
 import { isFigure } from './media'
+import { maxVersions, maxThreads, maxHistory } from './documents/review/notes'
 import { checkDimensions, sheetName } from './sheets/delimited'
 import { layouts, themes } from './slides/outline'
 import { citeLabels, sourceLabels } from './research/citations'
@@ -90,6 +91,52 @@ function checkSources(input: unknown) {
   }
 }
 
+function checkReview(raw: unknown) {
+  const book = object(raw)
+  const ids = new Set<string>()
+  let total = 0
+  const time = (value: unknown) => validNumber(value) && Number.isFinite(new Date(value).getTime())
+  for (const row of list(book.versions, maxVersions)) {
+    const v = object(row)
+    requireShape(text(v.id) && !ids.has(v.id) && text(v.name) && time(v.created) && text(v.text))
+    ids.add(v.id)
+    total += v.text.length
+    requireShape(total <= maxHistory && (v.checkpoint === undefined || typeof v.checkpoint === 'boolean'))
+  }
+  for (const row of list(book.threads, maxThreads)) {
+    const t = object(row),
+      anchor = object(t.anchor)
+    requireShape(
+      text(t.id) &&
+        !ids.has(t.id) &&
+        text(t.author) &&
+        text(t.message) &&
+        text(t.original) &&
+        time(t.created),
+    )
+    ids.add(t.id)
+    requireShape(
+      ['manual', 'word', 'tracked'].includes(String(t.origin)) &&
+        ['open', 'accepted', 'resolved', 'declined'].includes(String(t.status)),
+    )
+    requireShape(
+      text(anchor.quote) &&
+        text(anchor.before) &&
+        text(anchor.after) &&
+        validNumber(anchor.start) &&
+        Number.isInteger(anchor.start) &&
+        anchor.start >= 0,
+    )
+    requireShape(anchor.detached === undefined || typeof anchor.detached === 'boolean')
+    for (const key of ['suggestion', 'appliedFrom']) requireShape(t[key] === undefined || text(t[key]))
+    requireShape(t.decided === undefined || time(t.decided))
+    for (const part of list(t.replies, 1000)) {
+      const reply = object(part)
+      requireShape(text(reply.text) && text(reply.author) && time(reply.created))
+    }
+  }
+}
+
 function contentFrom(raw: unknown): StudioContent {
   const content = object(raw)
   switch (content.kind) {
@@ -122,6 +169,7 @@ function contentFrom(raw: unknown): StudioContent {
           requireShape(/^lyfig-[\w-]+$/.test(key) && isFigure(image))
       }
       checkSources(content.references)
+      if (content.review !== undefined) checkReview(content.review)
       break
     case 'research':
       requireShape(text(content.style) && Object.hasOwn(citeLabels, content.style))
