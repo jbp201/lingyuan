@@ -3,11 +3,9 @@ import {
   Cloud,
   CloudOff,
   Download,
-  FileText,
   History,
   Inbox,
   Laptop,
-  MessageSquare,
   Paperclip,
   RefreshCw,
   Send,
@@ -63,6 +61,7 @@ import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption }
 import { copyText } from '../core/clipboard'
 import { ShareHistory } from './ShareHistory'
 import LinkCheck from './LinkCheck'
+import ReceiptList from './ReceiptList'
 import { openDelivered, intake } from './Intake'
 
 interface ShareRequest {
@@ -433,6 +432,7 @@ async function saveOrOpen(item: InboxItem, open = false) {
 export function InboxPanel() {
   const { inbox, outgoing, status, inFlight } = useHub()
   const [selected, select] = useState<InboxItem>()
+  const [discard, askDiscard] = useState(false)
   const target = useData((s) =>
     selected?.thread
       ? s.threads.find((t) => t.id === selected.thread && !t.private && !t.origin)
@@ -489,29 +489,13 @@ export function InboxPanel() {
         </details>
       )}
       {inbox.length > 0 && (
-        <>
-          <h2 className="section-title">接收记录</h2>
-          <section className="group-list">
-            {inbox.map((m) => (
-              <Row
-                key={m.id}
-                icon={m.filename ? FileText : MessageSquare}
-                title={m.title}
-                note={
-                  m.peer.name +
-                  ' · ' +
-                  when(m.when) +
-                  ' · ' +
-                  (m.size ? formatBytes(m.size) : short(m.text))
-                }
-                onClick={() => {
-                  issue('')
-                  select(m)
-                }}
-              />
-            ))}
-          </section>
-        </>
+        <ReceiptList
+          items={inbox}
+          inspect={(item) => {
+            issue('')
+            select(item)
+          }}
+        />
       )}
       {selected && (
         <Modal
@@ -526,11 +510,7 @@ export function InboxPanel() {
                 label="删除本机记录"
                 icon={Trash2}
                 disabled={reading}
-                onClick={() =>
-                  void removeReceived(selected)
-                    .then(() => select(undefined))
-                    .catch(warn)
-                }
+                onClick={() => askDiscard(true)}
               />
               {selected.filename ? (
                 <>
@@ -570,6 +550,23 @@ export function InboxPanel() {
           <div className="share-message">
             {selected.filename ? formatBytes(selected.size || 0) : selected.text}
           </div>
+          {discard && (
+            <Confirm
+              title="删除这条接收记录？"
+              action="删除"
+              danger
+              close={() => askDiscard(false)}
+              confirm={async () => {
+                await removeReceived(selected)
+                select(undefined)
+              }}
+            >
+              {selected.filename
+                ? '接收的文件副本也会从此设备移除，请先另存需要的文件。'
+                : '此操作无法撤销。'}
+              不影响对方的原件和已另存的内容。
+            </Confirm>
+          )}
           {target && (
             <button
               className="text-btn"

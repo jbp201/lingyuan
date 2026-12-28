@@ -114,6 +114,7 @@ export type InboxItem = {
   read?: boolean
 }
 export const peerKey = (peer: PeerRef) => [peer.channel, peer.device, peer.linkId].join('/')
+export const inboxKey = (item: InboxItem) => peerKey(item.peer) + '/' + item.id
 export const copyPeer = ({ channel, device, name, linkId }: PeerRef): PeerRef => ({
   channel,
   device,

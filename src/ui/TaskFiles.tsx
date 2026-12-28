@@ -4,7 +4,8 @@ import { scope, toast, ui, useData, warn, when } from '../core/app'
 import { attachmentTypes, loadAttachments } from '../core/material'
 import { platform } from '../platform'
 import { formatBytes, type Packet } from '../shared/lan'
-import { openReceivedFile, useHub } from '../sync/coordinator'
+import { markReceived, openReceivedFile, useHub } from '../sync/coordinator'
+import { inboxKey } from '../sync/wire'
 import { downloadLocal, useLocal } from '../sync/local'
 import { openDelivered } from './Intake'
 import { IconButton, Modal, Spinner } from './primitives'
@@ -33,13 +34,17 @@ export function TaskFiles({ thread }: { thread: string }) {
   for (const file of inbox) {
     if (!file.filename || file.thread !== thread) continue
     files.push({
-      key: 'account/' + file.id,
+      key: inboxKey(file),
       name: file.filename,
       mime: file.mime || 'application/octet-stream',
       bytes: file.size || 0,
       sender: file.peer.name,
       at: file.when,
-      load: () => openReceivedFile(file),
+      load: async () => {
+        const bytes = await openReceivedFile(file)
+        void markReceived([file]).catch(warn)
+        return bytes
+      },
     })
   }
   const lan = (packet: Packet, device: string) => {

@@ -6,6 +6,7 @@ import {
   linkFor,
   parseWire,
   peerKey,
+  inboxKey,
   redactShare,
   remoteId,
   snapshotFor,
@@ -711,7 +712,19 @@ async function executeRequest(item: HandOff) {
   return tid
 }
 function addInbox(item: InboxItem) {
-  set({ inbox: [item, ...hub().inbox.filter((v) => v.id !== item.id)].slice(0, 120) })
+  // File contents live in separate encrypted chunks. Keep their index until
+  // the user removes the copy, even when newer messages fill the text feed.
+  let messages = 0
+  const key = inboxKey(item)
+  const entries = [{ ...item, read: false }, ...hub().inbox.filter((v) => inboxKey(v) !== key)]
+  set({ inbox: entries.filter((v) => v.filename || ++messages <= 120) })
+}
+export async function markReceived(items: InboxItem[]) {
+  const keys = new Set(items.map(inboxKey))
+  if (!hub().inbox.some((v) => v.read === false && keys.has(inboxKey(v)))) return
+  await patch({
+    inbox: hub().inbox.map((v) => (v.read === false && keys.has(inboxKey(v)) ? { ...v, read: true } : v)),
+  })
 }
 async function receipt(
   peer: PeerRef,
@@ -1464,7 +1477,7 @@ async function receiveFile(peer: Peer, wire: Wire, part: Extract<Message, { type
 }
 export async function openReceivedFile(item: InboxItem) {
   const owner = scope()
-  const key = peerKey(item.peer) + '/' + item.id
+  const key = inboxKey(item)
   const total = await readData(fileName(key, -2, owner), 0)
   if (!total || !item.size) throw new Error('文件没有完整接收')
   const bytes = new Uint8Array(item.size)
@@ -1481,12 +1494,12 @@ export async function openReceivedFile(item: InboxItem) {
 export async function removeReceived(item: InboxItem) {
   const owner = scope()
   if (item.filename) {
-    const key = peerKey(item.peer) + '/' + item.id
+    const key = inboxKey(item)
     const total = await readData(fileName(key, -2, owner), 0)
     for (let i = -2; i < total; i++) await writeData(fileName(key, i, owner), null)
   }
   if (owner !== scope()) return
-  await patch({ inbox: hub().inbox.filter((v) => v.id !== item.id) })
+  await patch({ inbox: hub().inbox.filter((v) => inboxKey(v) !== inboxKey(item)) })
 }
 export async function sendText(peer: PeerRef, text: string, title = '收到一段文字') {
   if (!text.trim() || text.length > 60000) throw new Error('一次可发送 1 到 60000 字')
