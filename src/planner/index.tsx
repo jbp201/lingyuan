@@ -24,7 +24,7 @@ import { Agenda, Board, Calendar } from './Panels'
 import { QuickMove, ReminderSettings, TaskEditor } from './TaskDialogs'
 import { BulkDialog, type Bulk } from './BulkDialog'
 import { addDays, dateKey, dateLabel, dateValid, dayOf, monthMove, overdue, reschedule } from './dates'
-import { calendarText } from './ical'
+import { calendarParts, encodePart, type CalendarPart } from './ical'
 import { finish, fresh, rank } from './tasks'
 import './planner.css'
 
@@ -46,6 +46,7 @@ const filters = {
 type Filter = keyof typeof filters
 type OpenTask = { task: Task; existing: boolean }
 type Note = { message: string; undo?: () => Promise<unknown>; danger?: boolean }
+type CalendarBatch = { tasks: Task[]; parts: CalendarPart[]; sent: number[]; date: string }
 
 function Exchange({
   close,
@@ -61,17 +62,49 @@ function Exchange({
   const [sending, wait] = useState(false)
   const [error, warn] = useState('')
   const [complete, include] = useState(true)
-  const out = complete ? tasks : tasks.filter((task) => task.state !== 'done')
+  const [bundle, prepare] = useState<CalendarBatch>()
+  const [index, pick] = useState(0)
+  const job = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => job.current?.abort(), [])
+  const out = bundle?.tasks ?? (complete ? tasks : tasks.filter((task) => task.state !== 'done'))
   async function save(share = false) {
+    if (job.current || !out.length) return
+    const ctrl = (job.current = new AbortController())
     wait(true)
+    warn('')
     try {
-      const bytes = new TextEncoder().encode(calendarText(out))
+      const batch: CalendarBatch = bundle ?? {
+        tasks: out,
+        parts: await calendarParts(out, ctrl.signal),
+        sent: [],
+        date: dateKey(),
+      }
+      ctrl.signal.throwIfAborted()
+      const { tasks, parts, date } = batch
+      if (parts.length > 1 && !bundle) {
+        prepare(batch)
+        return
+      }
+      const bytes = await encodePart(tasks, parts[index], ctrl.signal)
+      ctrl.signal.throwIfAborted()
       const perform = share && shareFile ? shareFile : saveFile
-      await perform('灵元日程-' + dateKey() + '.ics', 'text/calendar;charset=utf-8', bytes)
-      close()
+      const part =
+        parts.length > 1
+          ? '-' + String(index + 1).padStart(3, '0') + '-of-' + String(parts.length).padStart(3, '0')
+          : ''
+      await perform('灵元日程-' + date + part + '.ics', 'text/calendar;charset=utf-8', bytes)
+      if (ctrl.signal.aborted) return
+      if (parts.length === 1) close()
+      else {
+        const sent = [...new Set([...batch.sent, index])]
+        prepare({ ...batch, sent })
+        const next = parts.findIndex((_, i) => !sent.includes(i))
+        if (next >= 0) pick(next)
+      }
     } catch (reason) {
-      warn(safeError(reason))
+      if (!ctrl.signal.aborted) warn(safeError(reason))
     } finally {
+      job.current = undefined
       wait(false)
     }
   }
@@ -116,18 +149,43 @@ function Exchange({
           保存。不会导出关联对话、笔记、账号或本机提醒。
         </p>
         <label className="row">
-          <input type="checkbox" checked={complete} onChange={(e) => include(e.target.checked)} />
+          <input
+            type="checkbox"
+            disabled={sending}
+            checked={complete}
+            onChange={(e) => {
+              include(e.target.checked)
+              prepare(undefined)
+              pick(0)
+            }}
+          />
           包括已完成的事项
         </label>
+        {bundle && (
+          <label className="field">
+            <span>
+              分成 {bundle.parts.length} 份 · 已交给系统 {bundle.sent.length} 份
+            </span>
+            <select value={index} disabled={sending} onChange={(e) => pick(Number(e.target.value))}>
+              {bundle.parts.map((part, i) => (
+                <option key={part.from} value={i}>
+                  第 {i + 1} 份 · {part.from + 1}–{part.to} 项 · {(part.bytes / 1048576).toFixed(2)} MiB{' '}
+                  {bundle.sent.includes(i) ? '✓' : ''}
+                </option>
+              ))}
+            </select>
+            <small>每份可单独导入，请依次保存。可选择之前的分包重新导出，重复导入会核对日历编号。</small>
+          </label>
+        )}
         <div className="row wrap">
           <button className="btn sm primary" disabled={sending || !out.length} onClick={() => void save()}>
-            <Download size={15} />
-            导出 .ics
+            {sending ? <Spinner /> : <Download size={15} />}
+            {bundle ? '导出第 ' + (index + 1) + ' 份' : '导出 .ics'}
           </button>
           {shareFile && (
             <button className="btn sm" disabled={sending || !out.length} onClick={() => void save(true)}>
               <Share2 size={15} />
-              分享日历
+              {bundle ? '分享本份' : '分享日历'}
             </button>
           )}
         </div>
@@ -314,7 +372,7 @@ function Panel(props: PlannerProps) {
           <IconButton icon={Import} label="批量整理和导出" onClick={() => transfer(true)} />
           <IconButton
             icon={view.reminders ? BellRing : Bell}
-            label="日程提醒"
+            label={view.reminderError ? '日程提醒 · 需要重试' : '日程提醒'}
             active={view.reminders}
             onClick={() => settings(true)}
           />
@@ -459,7 +517,10 @@ function Panel(props: PlannerProps) {
           done={(entries) => {
             reset()
             reveal(entries[0])
-            alert({ message: '已添加 ' + entries.length + ' 项安排' })
+            alert({
+              message: '已添加 ' + entries.length + ' 项安排',
+              undo: () => store.removeBatch(entries),
+            })
           }}
         />
       )}
@@ -477,9 +538,15 @@ function Panel(props: PlannerProps) {
           openProject={openProject}
           ask={ask}
           renderSharing={props.renderSharing}
-          saved={(task) => {
+          saved={(task, created) => {
             if (calendar && task.start) choose(dayOf(task.start))
-            alert({ message: '已保存《' + task.title + '》' })
+            alert({
+              message:
+                created && created.length > 1
+                  ? '已创建 ' + created.length + ' 项独立安排'
+                  : '已保存《' + task.title + '》',
+              undo: created ? () => store.removeBatch(created) : undefined,
+            })
           }}
         />
       )}

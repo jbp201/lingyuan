@@ -1,6 +1,42 @@
 .ly-model-line {
   flex-wrap: wrap;
 }
+.ly-intake-file {
+  display: flex;
+  align-items: center;
+}
+.ly-intake-file label {
+  flex: 1;
+  min-width: 0;
+}
+.ly-intake-rename,
+.ly-intake-note,
+.ly-intake-text {
+  margin-bottom: 14px;
+}
+.ly-intake-text {
+  min-height: 110px;
+  max-height: 32dvh;
+  resize: vertical;
+}
+.ly-intake-rename p,
+.ly-intake-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-intake-rename input {
+  min-width: 0;
+  flex: 1;
+}
+.ly-intake-note p {
+  max-height: 21dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ly-intake-note summary {
+  cursor: pointer;
+}
 .file-tally {
   max-height: 25dvh;
   overflow: auto;

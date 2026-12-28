@@ -116,7 +116,7 @@ export function ExportMenu({ editor, stage, save, close }: MenuProps) {
       await step('准备导出')
       if (type === 'json') {
         await download(
-          safeTitle(scene.title) + '.ly3d.json',
+          safeTitle(scene.title) + '.ly3d',
           json,
           new TextEncoder().encode(JSON.stringify(scene)),
         )

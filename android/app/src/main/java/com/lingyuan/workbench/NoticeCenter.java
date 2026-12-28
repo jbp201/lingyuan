@@ -154,7 +154,7 @@ final class NoticeCenter {
     }
 
     void post(String kind, JSObject destination) throws Exception {
-        if (!enabled()) return;
+        if (!enabled()) throw new SecurityException("Notification permission unavailable");
         Text copy = text(kind);
         Target target = Target.from(destination);
         if (destination != null && target == null) return;

@@ -42,6 +42,7 @@ import { busy } from './core/runner'
 import { IncomingFiles, receiveShared, intake } from './ui/Intake'
 import { getWorkspace, useCode } from './core/workspace'
 import { usePrint } from './core/pdf'
+import { useAnalysis, addAnalysis, closeAnalysis } from './core/pick-data'
 import { defaultLayout, modes as deskModes, toolIds, tabLabel } from './ui/layout'
 import { askFromEditor, prepareProjectChat, showCodeThread, useProjectChat } from './core/project-chat'
 import { flushStorage } from './core/storage'
@@ -62,7 +63,7 @@ import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
-import { Library, Projects, SettingsPage, Tasks } from './ui/Personal'
+import { Projects, SettingsPage, Tasks } from './ui/Personal'
 import { SearchAll } from './ui/SearchAll'
 import { pages } from './ui/navigation'
 import { Empty, IconButton, Loading, Mark, Modal, Toast } from './ui/primitives'
@@ -85,8 +86,10 @@ const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
 const Vault = lazy(() => import('./vault'))
+const Notes = lazy(() => import('./notes'))
 const Samples = lazy(() => import('./ui/Samples'))
 const PdfOutput = lazy(() => import('./ui/PdfOutput'))
+const AnalysisPicker = lazy(() => import('./python/agent').then((m) => ({ default: m.AnalysisPicker })))
 const LayoutPanel = lazy(() => import('./ui/LayoutPanel'))
 const AppearancePanel = lazy(() => import('./ui/Appearance'))
 const Organize = lazy(() => import('./organize'))
@@ -361,10 +364,15 @@ function CodeView() {
   const workspace = useCode((s) => s.workspace)
   const trigger = useProjectChat((s) => s.focus)
   const renderAssistant = useCallback(
-    (close: () => void) =>
+    (close: () => void, onManageContext?: () => void, contextCount?: number) =>
       workspace ? (
         <Suspense fallback={<Loading />}>
-          <ProjectAssistant workspace={workspace} close={close} />
+          <ProjectAssistant
+            workspace={workspace}
+            close={close}
+            onManageContext={onManageContext}
+            contextCount={contextCount}
+          />
         </Suspense>
       ) : null,
     [workspace],
@@ -379,7 +387,7 @@ function CodeView() {
       renderAssistant={renderAssistant}
       assistantOpenKey={trigger}
       onAskContext={(prompt, mode, selection) => {
-        if (workspace.project) void askFromEditor(workspace.project, prompt, mode, selection).catch(warn)
+        if (workspace.project) return askFromEditor(workspace.project, prompt, mode, selection)
       }}
       openPython={(request) => go('python', { pythonRequest: request })}
       ask={(prompt) => newChat(prompt, { skillId: 'full-stack', mode: 'execute' })}
@@ -509,7 +517,7 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
     case 'spaces':
       return <Projects />
     case 'library':
-      return <Library />
+      return <Notes key={scope()} />
     case 'knowledge':
       return <EvidenceView />
     case 'models':
@@ -626,15 +634,18 @@ function useTheme() {
 export function App() {
   const platformTheme = useTheme()
   const print = usePrint((s) => s.request)
+  const analysis = useAnalysis((s) => s.request)
   const { ready, error, scope: owner } = useStoreStatus()
   const page = useUI((s) => s.page)
   const compact = useUI((s) => s.compact)
   const search = useUI((s) => s.search)
   const activeDialog = useUI((s) => s.activeDialog)
   const [bootError, setBootError] = useState('')
+  const [settingUp, setup] = useState(false)
   useEffect(() => {
     void init().catch((e) => setBootError(safeError(e)))
     const handle = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return
       if (document.querySelector('dialog[open]')) return
       if (e.ctrlKey || e.metaKey) {
         const k = e.key.toLowerCase()
@@ -663,7 +674,8 @@ export function App() {
     document.addEventListener('keydown', handle)
     const detach = platform.onBack?.(back)
     const native = window.lingyuan?.listen('desktop.command', async (payload) => {
-      const msg = payload as { op: string; token: string; page?: string }
+      const msg = payload as { op: string; token: string; page?: string; pending?: boolean }
+      if (msg.op === 'storage') setup(!!msg.pending)
       if (msg.op === 'navigate' && useStoreStatus.getState().ready) {
         if (msg.page === 'home') newChat()
         else if (msg.page === 'tasks' || msg.page === 'link') go(msg.page)
@@ -691,9 +703,13 @@ export function App() {
     void Promise.all([initLocal(), initHub(), restoreReceipts()]).catch(warn)
     const notice = platform.onNotice?.(followNotice)
     const reminders = startPlannerReminders(owner, async (n) => {
-      if (scope() !== n.scope || !data().notify) return
-      if (!document.hidden && document.hasFocus()) toast(n.body)
-      await platform.notify?.(n.title, n.body, { scope: n.scope, page: 'planner', taskId: n.taskId })
+      if (scope() !== n.scope || !data().notify) throw new Error('当前日程提醒已暂停。')
+      if (!document.hidden && document.hasFocus()) {
+        toast(n.body)
+        return
+      }
+      if (!platform.notify) throw new Error('当前设备无法显示通知。')
+      await platform.notify(n.title, n.body, { scope: n.scope, page: 'planner', taskId: n.taskId })
     })
     const shortcuts = platform.onShortcut?.((target) => (target === 'compose' ? newChat() : go(target)))
     const shared = platform.onShared?.(receiveShared)
@@ -739,6 +755,11 @@ export function App() {
       {isDesktop && <TrayActivity />}
       <div className="workspace-body">
         <Top />
+        {settingUp && (
+          <div className="ly-storage-setup" role="status">
+            首次设置本机加密存储，完成后会保存所做的更改…
+          </div>
+        )}
         <NoticeBanner />
         <main className="page-content">
           <Boundary key={page}>
@@ -763,6 +784,18 @@ export function App() {
       <AccountDialogs />
       <SendDialog />
       <IncomingFiles />
+      {analysis && analysis.owner === owner && (
+        <Suspense fallback={null}>
+          <AnalysisPicker
+            key={analysis.id}
+            scope={owner}
+            file={analysis.file}
+            workbookId={analysis.workbookId}
+            close={closeAnalysis}
+            choose={addAnalysis}
+          />
+        </Suspense>
+      )}
       {print && (
         <Suspense fallback={null}>
           <PdfOutput key={print.id} source={print.source} />

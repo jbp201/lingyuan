@@ -210,6 +210,11 @@
   color: var(--muted);
   padding: 2px;
 }
+.ly-pa-relate .ly-pa-context {
+  flex: none;
+  color: var(--accent);
+  min-height: 28px;
+}
 .ly-pa-relate .ly-pa-access {
   flex-shrink: 0;
   margin-left: auto;

@@ -30,30 +30,45 @@ export function startPlannerReminders(
     try {
       await store.load()
       if (!live()) return
+      if (store.pendingReceipts) await store.saveReceipts()
+      if (!live()) return
       const now = Date.now()
       store.tick()
       if (
         !store.read().reminders ||
         !data().notify ||
         !store.upcoming(now).some((task) => reminderAt(task) <= now)
-      )
+      ) {
+        store.reminderIssue()
+        retryAfter = 0
         return
-      // Reserve once on disk before invoking a native notification. A wake, remount, or
-      // second window cannot replay the same reminder. Forgotten alerts expire in one hour.
-      const due = await store.claim(now)
-      if (!live() || !due.length || !data().notify || !store.read().reminders) return
-      await notify({
-        scope: owner,
-        taskId: due[0].id,
-        title: '灵元 · 日程提醒',
-        body:
-          due.length === 1
-            ? '有一项日程需要关注，打开灵元查看。'
-            : '有 ' + due.length + ' 项日程需要关注，打开灵元查看。',
+      }
+      if (platform.notificationPermission && (await platform.notificationPermission()) !== 'granted')
+        throw new Error('通知权限未开启')
+      if (!live()) return
+      await store.deliverDue(async (due) => {
+        if (!live() || !data().notify) return false
+        await notify({
+          scope: owner,
+          taskId: due[0].id,
+          title: '灵元 · 日程提醒',
+          body:
+            due.length === 1
+              ? '有一项日程需要关注，打开灵元查看。'
+              : '有 ' + due.length + ' 项日程需要关注，打开灵元查看。',
+        })
+        return true
       })
+      retryAfter = 0
+      store.reminderIssue()
     } catch {
-      // Do not loop or request permission after a denied platform notification.
       retryAfter = Date.now() + 60000
+      if (live() && store.read().ready)
+        store.reminderIssue(
+          store.pendingReceipts
+            ? '已发送提醒，送达记录尚未保存。一分钟后只重试保存。'
+            : '有提醒未能确认送达。请检查系统通知权限，一分钟后自动重试。',
+        )
     } finally {
       working = false
       schedule()
@@ -67,6 +82,7 @@ export function startPlannerReminders(
     if (next.notify !== prev.notify) schedule()
   })
   const native = platform.onResume?.(() => void check())
+  const retry = () => void check()
   const stop = () => {
     if (disposed) return
     disposed = true
@@ -76,11 +92,13 @@ export function startPlannerReminders(
     native?.()
     document.removeEventListener('visibilitychange', resume)
     window.removeEventListener('focus', resume)
+    window.removeEventListener('lingyuan:retry-reminders', retry)
     window.removeEventListener('lingyuan:scope-leave', stop)
     window.removeEventListener('lingyuan:sign-out', stop)
   }
   document.addEventListener('visibilitychange', resume)
   window.addEventListener('focus', resume)
+  window.addEventListener('lingyuan:retry-reminders', retry)
   window.addEventListener('lingyuan:scope-leave', stop)
   window.addEventListener('lingyuan:sign-out', stop)
   void check()

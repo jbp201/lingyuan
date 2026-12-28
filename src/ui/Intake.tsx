@@ -4,40 +4,73 @@ import {
   BookOpen,
   Braces,
   CalendarDays,
+  Check,
   ChartScatter,
   FileBox,
   FileStack,
+  FileText,
   FolderTree,
   LockKeyhole,
   MessageCircle,
   Network,
   PackageOpen,
+  Pencil,
+  Plus,
   ScanLine,
   UsersRound,
+  X,
 } from 'lucide-react'
-import { go, id, newChat, openPlan, openStudio, safeError, scope, show, toast, update } from '../core/app'
+import {
+  go,
+  id,
+  newChat,
+  openPlan,
+  openStudio,
+  safeError,
+  scope,
+  show,
+  short,
+  toast,
+  ui,
+  update,
+  useUI,
+} from '../core/app'
 import { asMaterial } from '../core/material'
 import { getWorkspace } from '../core/workspace'
+import { selectAnalysis } from '../core/pick-data'
 import type { SharePayload } from '../platform/contracts'
 import type { Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
-import { Modal, Row, Spinner, errorCaption, type Glyph } from './primitives'
+import { IconButton, Modal, Row, Spinner, errorCaption, type Glyph } from './primitives'
 
-type Payload = { key: string; files: File[]; text: string; shared?: boolean }
-const useInbox = create<{ current?: Payload }>(() => ({}))
-const close = () => useInbox.setState({ current: undefined })
-window.addEventListener('lingyuan:scope-leave', close)
-export function intake(files: File[], text = '', shared = false) {
-  if (!files.length) {
-    if (text) newChat(text)
+type Payload = { key: string; files: File[]; text: string; shared?: boolean; issue?: string }
+const useInbox = create<{ current?: Payload; queue: Payload[] }>(() => ({ queue: [] }))
+const dismiss = (key: string) =>
+  useInbox.setState((s) => (s.current?.key === key ? { current: s.queue[0], queue: s.queue.slice(1) } : s))
+window.addEventListener('lingyuan:scope-leave', () => useInbox.setState({ current: undefined, queue: [] }))
+export function intake(files: File[], text = '', shared = false, issue?: string) {
+  if (!files.length && !text.trim()) {
+    if (issue) toast(issue, 'alert')
     return
   }
-  useInbox.setState({ current: { key: id(), files, text, shared } })
+  const batch = { key: id(), files, text, shared, issue }
+  useInbox.setState((s) => (s.current ? { queue: [...s.queue, batch] } : { current: batch }))
 }
 export function receiveShared(payload: SharePayload) {
   const items = payload.files?.length ? payload.files : payload.file ? [payload.file] : []
-  const files = items.map((f) => new File([Uint8Array.from(f.bytes)], f.name, { type: f.mime || '' }))
-  intake(files, payload.text, true)
+  const files = items.map(
+    (f) =>
+      new File([Uint8Array.from(f.bytes)], f.name, {
+        type: f.mime || '',
+        lastModified: f.modified ?? Date.now(),
+      }),
+  )
+  intake(
+    files,
+    payload.text,
+    items.some((f) => f.modified == null),
+    payload.issue,
+  )
 }
 async function source(files: File[]) {
   return Promise.all(
@@ -45,16 +78,111 @@ async function source(files: File[]) {
   )
 }
 export function IncomingFiles() {
-  const current = useInbox((s) => s.current)
-  return current ? (
-    <Intake key={current.key} text={current.text} files={current.files} shared={current.shared} />
-  ) : null
+  const { current, queue } = useInbox()
+  if (!current) return null
+  const { key, ...payload } = current
+  const props = { ...payload, after: queue.length, close: () => dismiss(key) }
+  return current.files.length ? <Intake key={key} {...props} /> : <SharedText key={key} {...props} />
 }
-function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
+type IntakeProps = Omit<Payload, 'key'> & { after: number; close: () => void }
+const queueHint = (n: number) => (n ? ' · 还有 ' + n + ' 批待处理' : '')
+function SharedText({ text: initial, issue, after, close }: IntakeProps) {
+  const [text, edit] = useState(initial)
+  const existing = useUI(
+    (s) => s.page === 'thread' || (s.page === 'home' && !!(s.draft.trim() || s.attachments.length)),
+  )
+  const act = (fn: () => void) => {
+    fn()
+    close()
+  }
+  return (
+    <Modal
+      title="接收分享的文字"
+      hint={'先检查内容，再选择去处。不会自动发送' + queueHint(after)}
+      close={close}
+    >
+      {issue && errorCaption(issue)}
+      <textarea
+        className="input ly-intake-text"
+        aria-label="分享的文字"
+        rows={6}
+        value={text}
+        onChange={(e) => edit(e.currentTarget.value)}
+      />
+      {!!text.trim() && (
+        <div className="group-list">
+          {existing && (
+            <Row
+              icon={Plus}
+              title="追加到当前输入框"
+              note="保留正在编辑的草稿与附件"
+              onClick={() => act(() => show({ draft: [ui().draft, text].filter(Boolean).join('\n\n') }))}
+            />
+          )}
+          <Row
+            icon={MessageCircle}
+            title="另起对话"
+            note="先存成草稿，确认后再发送"
+            onClick={() => act(() => newChat(text))}
+          />
+          <Row
+            icon={FileText}
+            title="保存为笔记"
+            note="在资料笔记中整理或摘录"
+            onClick={() =>
+              act(() => {
+                const note: Note = {
+                  id: id(),
+                  title: short(text.split('\n').find((l) => l.trim()) || '分享的文字', 48),
+                  content: text,
+                  created: Date.now(),
+                  updated: Date.now(),
+                  tags: ['分享'],
+                }
+                update((s) => ({ notes: [note, ...s.notes] }))
+                go('library', { noteId: note.id })
+              })
+            }
+          />
+          <Row
+            icon={BookOpen}
+            title="打开为文稿"
+            note="编辑或导出为 Word、PDF"
+            onClick={() => act(() => openStudio({ kind: 'document', text, title: short(text, 32) }))}
+          />
+        </div>
+      )}
+    </Modal>
+  )
+}
+function Intake({ files: sources, text, shared, issue, after, close }: IntakeProps) {
+  const [files, setFiles] = useState(sources)
+  const [renaming, rename] = useState<number>()
+  const [name, setName] = useState('')
   const [indices, toggle] = useState(() => new Set(files.map((_, i) => i)))
   const [problem, error] = useState('')
   const [busy, wait] = useState(false)
   const owner = scope()
+  const saveName = () => {
+    const proposed = name.trim()
+    if (renaming === undefined) return
+    if (
+      !proposed ||
+      proposed.length > 230 ||
+      /[\\/<>:"|?*\u0000-\u001f]/.test(proposed) ||
+      /[. ]$/.test(proposed)
+    ) {
+      error('请填写有效的文件名，并保留正确的扩展名。')
+      return
+    }
+    setFiles(
+      files.map((f, i) =>
+        i === renaming ? new File([f], proposed, { type: f.type, lastModified: f.lastModified }) : f,
+      ),
+    )
+    rename(undefined)
+    error('')
+  }
   const active = files.filter((_, i) => indices.has(i))
   const first = active[0],
     single = active.length === 1
@@ -68,7 +196,9 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
         f.type.startsWith('image/') ||
         /\.(jpe?g|png|webp|avif|heic|bmp|pdf)$/i.test(f.name),
     )
-  const office = match(/\.(lywork|docx|xlsx|pptx|pdf|md|txt|csv|tsv|ris|bib|bibtex)$/i)
+  const office =
+    match(/\.(lywork|docx|xlsx|pptx|pdf|md|markdown|txt|csv|tsv|ris|bib|bibtex|json)$/i) &&
+    !active.some((f) => /\.ly(3d|py)\.json$/i.test(f.name))
   const code = match(
     /\.(c|h|cpp|cs|java|py|js|mjs|cjs|jsx|ts|tsx|rs|html?|svg|css|json|yaml|yml|xml|kt|swift|md|go|rb|php|vue|sql|toml)$/i,
   )
@@ -76,7 +206,7 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
     active.length > 0 &&
     active.length <= 10 &&
     !zip &&
-    !active.some((f) => /\.(lywork|ly3d|obj|glb|lyboard|lyvault)$/i.test(f.name))
+    !active.some((f) => /\.(lywork|ly3d(?:\.json)?|lypy(?:\.json)?|obj|glb|lyboard|lyvault)$/i.test(f.name))
   const execute = async (fn: () => void | Promise<void>) => {
     wait(true)
     error('')
@@ -102,7 +232,9 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
       checkScope()
       try {
         const [input] = await source([file])
-        const item = await createStudioItem({ id: id(), kind: kindFromName(file.name), file: input }, owner)
+        const item = /\.lywork$/i.test(file.name)
+          ? await (await import('../studio/transfer')).restoreStudioItem(input.bytes, owner)
+          : await createStudioItem({ id: id(), kind: kindFromName(file.name), file: input }, owner)
         stored++
         checkScope()
         if (single) openStudio({ kind: item.kind, itemId: item.id })
@@ -127,7 +259,12 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
     }
   }
   const entry = (icon: Glyph, title: string, note: string, action: () => void | Promise<void>) => (
-    <Row icon={icon} title={title} note={note} onClick={busy ? undefined : () => void execute(action)} />
+    <Row
+      icon={icon}
+      title={title}
+      note={note}
+      onClick={busy || renaming !== undefined ? undefined : () => void execute(action)}
+    />
   )
   return (
     <Modal
@@ -138,7 +275,8 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
         ' / ' +
         files.length +
         ' 份，共 ' +
-        formatBytes(active.reduce((sum, f) => sum + f.size, 0))
+        formatBytes(active.reduce((sum, f) => sum + f.size, 0)) +
+        queueHint(after)
       }
       close={() => {
         if (!busy) close()
@@ -146,24 +284,76 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
     >
       <div className="file-tally">
         {files.map((file, i) => (
-          <label key={i}>
-            <input
-              type="checkbox"
-              checked={indices.has(i)}
+          <div key={i} className="ly-intake-file">
+            <label>
+              <input
+                type="checkbox"
+                checked={indices.has(i)}
+                disabled={busy}
+                onChange={() => {
+                  const next = new Set(indices)
+                  if (next.has(i)) next.delete(i)
+                  else next.add(i)
+                  toggle(next)
+                  error('')
+                }}
+              />
+              <span>{file.name}</span>
+              <small>{formatBytes(file.size)}</small>
+            </label>
+            <IconButton
+              icon={Pencil}
+              label={'修改副本名称 ' + file.name}
+              size={15}
               disabled={busy}
-              onChange={() => {
-                const next = new Set(indices)
-                if (next.has(i)) next.delete(i)
-                else next.add(i)
-                toggle(next)
+              onClick={() => {
+                rename(i)
+                setName(file.name)
                 error('')
               }}
             />
-            <span>{file.name}</span>
-            <small>{formatBytes(file.size)}</small>
-          </label>
+          </div>
         ))}
       </div>
+      {renaming !== undefined && (
+        <div className="ly-intake-rename">
+          <p>只修改这份副本的名称。文件格式和原件不变。</p>
+          <div className="row">
+            <input
+              className="input"
+              aria-label="打开时使用的文件名"
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+                if (e.key === 'Enter') saveName()
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  rename(undefined)
+                  error('')
+                }
+              }}
+            />
+            <IconButton icon={Check} label="采用名称" onClick={saveName} />
+            <IconButton
+              icon={X}
+              label="取消改名"
+              onClick={() => {
+                rename(undefined)
+                error('')
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {text.trim() && (
+        <details className="ly-intake-note">
+          <summary>查看随附文字 · {text.length} 字符</summary>
+          <p>{text}</p>
+        </details>
+      )}
+      {issue && errorCaption(issue)}
       {errorCaption(problem)}
       {busy && (
         <p className="footnote">
@@ -211,7 +401,7 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
               checkScope()
               go('board', { boardRequest: { id: id(), text: content } })
             })}
-          {(match(/\.(glb|obj|mtl|ly3d)$/i) || zip) &&
+          {(match(/\.(glb|obj|mtl|ly3d|ly3d\.json)$/i) || zip) &&
             entry(FileBox, '打开三维场景', '选择 GLB、OBJ 和材质文件或场景包', async () => {
               const { openFiles, disposeImports } = await import('../creative/io')
               const { saveScene, newScene } = await import('../creative/library')
@@ -225,7 +415,12 @@ function Intake({ files, text, shared }: Omit<Payload, 'key'>) {
                 disposeImports(opened.imports)
               }
             })}
-          {match(/\.(py|ipynb|lypy\.json|csv|tsv|xlsx)$/i) &&
+          {single &&
+            match(/\.(csv|tsv|xlsx)$/i) &&
+            entry(ChartScatter, '本机分析表格', '预览和选择分析列，原始数据留在本机', () =>
+              selectAnalysis({ file: first, fresh: true }),
+            )}
+          {match(/\.(py|ipynb|lypy|lypy\.json|csv|tsv|xlsx)$/i) &&
             entry(ChartScatter, 'Python 实验室', '先检查内容，点击运行才会执行脚本', async () => {
               const files = await source(active)
               checkScope()

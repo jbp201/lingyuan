@@ -1,4 +1,4 @@
-import type { NativeRequest, NativeReply, NoticeTarget } from './contracts'
+import type { NativeRequest, NativeReply, NoticeTarget, SharePayload } from './contracts'
 import type { HostAction, HostStatus } from '../shared/lan'
 
 export type NativeCalls = {
@@ -18,6 +18,7 @@ export type NativeCalls = {
   'desktop.notify': [{ title: string; body: string; target?: NoticeTarget }, void]
   'desktop.tray': [{ enabled: boolean; pending: number; running: number }, boolean]
   'desktop.version': [undefined, string]
+  'desktop.incoming': [undefined, SharePayload | undefined]
   'desktop.closeReady': [string, void]
   workspace: [unknown, unknown]
 }

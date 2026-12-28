@@ -1,5 +1,6 @@
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
 import { inputForTurn } from './history'
+import { analysisContext, analysisFiles } from '../python/agent/context'
 import { webCapability } from '../engine/web-sources'
 import {
   data,
@@ -178,6 +179,14 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const existing = threadById(input.thread)
   const prompt = input.text.trim()
   if (!prompt && !input.files?.length) throw new Error('先输入问题或添加资料。')
+  const tables = analysisFiles(input.files || [])
+  if (tables.length) {
+    if (input.mode !== 'execute') throw new Error('本机分析需要执行模式，发送前可先检查列名和授权范围。')
+    if (tables.some((t) => t.analysis.scope !== scope())) throw new Error('请重新选择当前账号下的表格。')
+    if (tables.length !== input.files?.length)
+      throw new Error('请单独使用本机分析表，普通附件会随请求发送。')
+    if (tables.length > 3) throw new Error('每次最多使用 3 份本机分析表。')
+  }
   if (existing?.origin) {
     if (existing.sourceUnavailable) throw new Error('原设备已停止共享，请刷新或复制到本机继续。')
     if (input.files?.length) throw new Error('跨设备回复暂时只支持文字，可从「设备接力」发送文件。')
@@ -203,7 +212,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const user: ChatEntry = {
     id: input.refId || id(),
     role: 'user',
-    text: prompt || '请阅读附件并整理要点。',
+    text: prompt || (tables.length ? '请对选中的表做本机描述统计。' : '请阅读附件并整理要点。'),
     at: Date.now(),
     mode: input.mode,
     skill: input.skill,
@@ -291,6 +300,7 @@ function system(thread: Thread, user: ChatEntry) {
     project && '当前项目为《' + project.title + '》。项目目标为 ' + project.goal,
     data().memories.length ? '用户希望记住的偏好\\n' + data().memories.join('\\n') : '',
     user.mode !== 'chat' &&
+      !user.attachments?.some((a) => a.analysis) &&
       work?.open &&
       '当前代码项目 ' +
         work.projectName +
@@ -387,16 +397,33 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
   try {
     if (thread.workspace && !work && user.mode !== 'chat')
       throw new Error('原项目已切换，已停止这条排队请求。')
+    const addArtifact = (a: NonNullable<ChatEntry['artifacts']>[number]) => {
+      if (!current()) return
+      artifacts.push(a)
+      flush()
+    }
     const tools: Tool[] = [
-      ...workTools(thread.project, (a) => {
-        artifacts.push(a)
-        flush()
-      }),
+      ...workTools(thread.project, addArtifact),
       ...plannerTools(account, { thread: tid, project: thread.project }),
       createSceneTool(account),
       createBoardTool(account),
       ...(work?.tools() ?? []),
     ]
+    const context = [system(thread, user)]
+    if (user.mode === 'execute' && user.attachments?.some((f) => f.work)) {
+      const change = (await import('../office/agent')).revisionTools(account, user.attachments, addArtifact)
+      tools.push(...change.tools)
+      context.push(change.instruction)
+    }
+    if (user.mode === 'execute' && user.attachments?.some((f) => f.analysis)) {
+      tools.splice(
+        0,
+        tools.length,
+        ...(await import('../python/agent')).analysisTools(account, user.attachments),
+      )
+      context.push(analysisContext(user.attachments))
+    }
+    control.signal.throwIfAborted()
     const r = await engine.run(
       {
         id: runId,
@@ -406,7 +433,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
         thinking: data().thinking,
         messages,
         materials,
-        instructions: system(thread, user),
+        instructions: context.filter(Boolean).join('\n\n'),
         maxRounds: 18,
         maxToolCalls: 42,
         stream: true,

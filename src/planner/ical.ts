@@ -9,17 +9,23 @@ interface Property {
 type EventBlock = { kind: 'VEVENT' | 'VTODO'; values: Map<string, Property>; alarm: boolean }
 
 function property(line: string) {
+  const head: string[] = []
   let quote = false,
+    from = 0,
     split = -1
   for (let i = 0; i < line.length; i++) {
     if (line[i] === '"') quote = !quote
-    if (!quote && line[i] === ':') {
-      split = i
-      break
+    if (!quote && (line[i] === ';' || line[i] === ':')) {
+      head.push(line.slice(from, i))
+      if (line[i] === ':') {
+        split = i
+        break
+      }
+      from = i + 1
     }
   }
   if (split <= 0) return
-  const [name, ...fields] = line.slice(0, split).split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+  const [name, ...fields] = head
   const params: Record<string, string> = Object.create(null)
   for (const field of fields) {
     const at = field.indexOf('=')
@@ -27,38 +33,15 @@ function property(line: string) {
   }
   return { name: name.toUpperCase(), params, value: line.slice(split + 1) }
 }
-function blocks(text: string) {
-  const found: EventBlock[] = []
-  let active: EventBlock | undefined,
-    depth = 0
-  for (const line of text
-    .replace(/^\uFEFF/, '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\n[ \t]/g, '')
-    .split('\n')) {
-    const field = property(line)
-    if (!field) continue
-    const kind = field.value.toUpperCase()
-    if (field.name === 'BEGIN') {
-      if (active) {
-        depth++
-        if (kind === 'VALARM') active.alarm = true
-      } else if (kind === 'VEVENT' || kind === 'VTODO') {
-        if (found.length >= 1000) throw new Error('一次最多导入 1,000 项日程，请分批选择。')
-        active = { kind, values: new Map(), alarm: false }
-        depth = 0
-      }
-    } else if (active && field.name === 'END') {
-      if (depth) depth--
-      else if (kind === active.kind) {
-        found.push(active)
-        active = undefined
-      }
-    } else if (active && !depth && !active.values.has(field.name)) active.values.set(field.name, field)
-  }
-  if (active) throw new Error('日历文件末尾不完整，请检查导出结果。')
-  if (!found.length) throw new Error('未找到 VEVENT 或 VTODO 日历条目。')
-  return found
+export const calendarLimits = {
+  fileBytes: 32 * 1024 * 1024,
+  fileItems: 20_000,
+  partBytes: 8 * 1024 * 1024,
+  partItems: 5000,
+}
+const encoder = new TextEncoder()
+const checkSize = (bytes: number) => {
+  if (bytes > calendarLimits.fileBytes) throw new Error('单个日历超过 32 MiB，请按时间段拆分后导入。')
 }
 
 const aliases = new Map([
@@ -144,18 +127,34 @@ function parseOne(entry: EventBlock) {
   if (event && !first) throw new Error('未提供开始时间。')
   const start = first ? readMoment(first) : undefined
   const end = event ? entry.values.get('DTEND') : undefined
-  const task = fresh(read(entry, 'SUMMARY').replace(/\s+/g, ' ') || '未命名日程', start)
+  const task = fresh(read(entry, 'SUMMARY').replace(/[\r\n]+/g, ' ') || '未命名日程', start)
   if (end) task.end = readMoment(end)
   else if (start && event && entry.values.has('DURATION'))
     task.end = duration(start, read(entry, 'DURATION'))
-  task.details = read(entry, 'DESCRIPTION')
+  task.details = unescapeText(entry.values.get('DESCRIPTION')?.value)
   task.location = read(entry, 'LOCATION') || undefined
   task.zone = first?.params.TZID
   task.uid = read(entry, 'UID') || undefined
   if (task.uid && (task.uid.length > 512 || /[\p{Cc}]/u.test(task.uid))) throw new Error('日历编号无效。')
-  const status = read(entry, 'X-LINGYUAN-STATE') || read(entry, 'STATUS')
-  if (status === 'COMPLETED' || (!event && entry.values.has('COMPLETED'))) task.state = 'done'
-  if (status === 'IN-PROCESS') task.state = 'doing'
+  const status = (read(entry, 'X-LINGYUAN-STATE') || read(entry, 'STATUS')).toUpperCase()
+  const completed = entry.values.get(event ? 'X-LINGYUAN-COMPLETED' : 'COMPLETED')
+  let inferred = ''
+  if (status === 'COMPLETED' || (!event && completed && !status)) {
+    task.state = 'done'
+    const stamp = completed ?? entry.values.get('LAST-MODIFIED') ?? entry.values.get('DTSTAMP')
+    if (stamp) {
+      const time = readMoment(stamp)
+      if (allDay(time)) throw new Error('完成时间缺少时分秒。')
+      const ms = read(entry, 'X-LINGYUAN-COMPLETED-MS')
+      task.completed = localInstant(time) + (completed && /^\d{1,3}$/.test(ms) ? Number(ms) : 0)
+    }
+    if (!completed) {
+      inferred =
+        '未提供完成时间，按' +
+        (entry.values.has('LAST-MODIFIED') ? '最后修改' : stamp ? '日历记录' : '导入') +
+        '时间记入'
+    }
+  } else if (status === 'IN-PROCESS') task.state = 'doing'
   const priority = Number(read(entry, 'PRIORITY'))
   if (priority > 0 && priority < 5) task.priority = 'high'
   if (priority > 5) task.priority = 'low'
@@ -171,53 +170,166 @@ function parseOne(entry: EventBlock) {
       throw new Error('步骤清单格式异常。')
     task.checklist = list.map((item) => step(item.title, item.done))
   }
-  return normalize(task)
+  const due = !event && entry.values.has('DUE') && entry.values.has('DTSTART')
+  return {
+    task: normalize(task),
+    warning: [
+      task.zone ? '已从 ' + task.zone + ' 换算为本地时间' : '',
+      due ? '按截止时间导入' : '',
+      inferred,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  }
 }
-export function parseCalendar(input: string): ImportSet {
-  if (input.length > 5 * 1024 * 1024) throw new Error('请选择 5 MiB 以内的日历文件。')
-  if (/^METHOD:CANCEL\s*$/im.test(input))
-    return { rows: [], issues: ['此日历为取消通知，未导入或删除任何事项。'] }
-  const entries = blocks(input)
-  const recurring = new Set(
-    entries
-      .filter(series)
-      .map((item) => read(item, 'UID'))
-      .filter(Boolean),
-  )
-  const result: ImportSet = { rows: [], issues: [] }
-  let repeats = 0,
-    cancelled = 0,
-    alarms = 0
-  entries.forEach((entry, i) => {
-    if (series(entry) || recurring.has(read(entry, 'UID'))) {
-      repeats++
+type Revision = { sequence: number; stamp: string; item?: ReturnType<typeof parseOne>; alarm: boolean }
+
+/** Carry only one physical and one unfolded property between byte chunks. A later
+ * recurrence exception can invalidate an earlier event with the same UID. */
+class CalendarReader {
+  #physical = ''
+  #logical = ''
+  #depth = 0
+  #active?: EventBlock
+  #count = 0
+  #cancel = false
+  #repeated = 0
+  #duplicates = 0
+  #series = new Set<string>()
+  #records = new Map<string | number, Revision>()
+  #issues: string[] = []
+  #record(entry: EventBlock) {
+    const name = read(entry, 'UID')
+    if (series(entry)) {
+      if (name) this.#series.add(name)
+      this.#repeated++
       return
     }
-    if (read(entry, 'STATUS') === 'CANCELLED') {
-      cancelled++
-      return
+    const key = name || this.#count
+    const sequence = Number(read(entry, 'SEQUENCE')) || 0
+    const stamp = read(entry, 'LAST-MODIFIED') || read(entry, 'DTSTAMP')
+    const old = this.#records.get(key)
+    if (old) {
+      this.#duplicates++
+      if (sequence < old.sequence || (sequence === old.sequence && stamp < old.stamp)) return
     }
+    const cancelled = read(entry, 'STATUS').toUpperCase() === 'CANCELLED'
     try {
-      const task = parseOne(entry)
-      if (entry.alarm) alarms++
-      const due = entry.kind === 'VTODO' && entry.values.has('DUE') && entry.values.has('DTSTART')
-      result.rows.push({
-        task,
-        warning: [task.zone ? '已从 ' + task.zone + ' 换算为本地时间' : '', due ? '按截止时间导入' : '']
-          .filter(Boolean)
-          .join(' · '),
-      })
+      const item = cancelled ? undefined : parseOne(entry)
+      this.#records.set(key, { sequence, stamp, item, alarm: entry.alarm })
     } catch (error) {
-      result.issues.push(
-        '第 ' + (i + 1) + ' 项 · ' + (error instanceof Error ? error.message : '格式无法识别。'),
+      this.#issues.push(
+        '第 ' + this.#count + ' 项 · ' + (error instanceof Error ? error.message : '格式无法识别。'),
       )
     }
-  })
-  if (repeats)
-    result.issues.unshift('不支持重复规则与例外日期，已跳过 ' + repeats + ' 项；不会把系列误当成单次日程。')
-  if (cancelled) result.issues.push('已忽略 ' + cancelled + ' 项已取消日程。')
-  if (alarms) result.issues.push('已忽略 ' + alarms + ' 项外部闹钟。需要提醒时请在灵元单独开启。')
-  return result
+  }
+  #consume(line: string) {
+    const field = property(line)
+    if (!field) return
+    const entry = this.#active
+    if (field.name === 'BEGIN') {
+      const kind = field.value.toUpperCase()
+      if (entry) {
+        this.#depth++
+        if (kind === 'VALARM') entry.alarm = true
+      } else if (kind === 'VEVENT' || kind === 'VTODO') {
+        if (++this.#count > calendarLimits.fileItems)
+          throw new Error('单个日历最多导入 20,000 项，请分批选择。')
+        this.#active = { kind, values: new Map(), alarm: false }
+        this.#depth = 0
+      }
+    } else if (!entry) {
+      if (field.name === 'METHOD' && field.value.trim().toUpperCase() === 'CANCEL') this.#cancel = true
+    } else if (field.name === 'END') {
+      if (this.#depth) this.#depth--
+      else if (field.value.toUpperCase() === entry.kind) {
+        this.#record(entry)
+        this.#active = undefined
+      }
+    } else if (!this.#depth && !entry.values.has(field.name)) entry.values.set(field.name, field)
+  }
+  feed(chunk: string) {
+    const text = this.#physical + chunk
+    let at = 0
+    for (const end of text.matchAll(/\r\n|\n|\r(?=[\s\S])/g)) {
+      const piece = text.slice(at, end.index!)
+      at = end.index! + end[0].length
+      if (piece[0] === ' ' || piece[0] === '\t') this.#logical += piece.slice(1)
+      else {
+        this.#consume(this.#logical)
+        this.#logical = piece
+      }
+      if (this.#logical.length > 262144) throw new Error('单个日历字段过长，请移除内嵌附件后导入。')
+    }
+    this.#physical = text.slice(at)
+    if (this.#physical.length > 262144) throw new Error('个别日历行过长，请检查换行符和附件。')
+  }
+  finish(): ImportSet {
+    this.feed('\n')
+    this.#consume(this.#logical)
+    if (this.#cancel) return { rows: [], issues: ['此日历为取消通知，未导入或删除任何事项。'] }
+    if (this.#active) throw new Error('日历文件末尾不完整，请检查导出结果。')
+    if (!this.#count) throw new Error('未找到 VEVENT 或 VTODO 日历条目。')
+    const result: ImportSet = { rows: [], issues: [] }
+    let cancelled = 0,
+      alarms = 0
+    for (const [key, record] of this.#records) {
+      if (typeof key === 'string' && this.#series.has(key)) this.#repeated++
+      else if (!record.item) cancelled++
+      else {
+        result.rows.push(record.item)
+        if (record.alarm) alarms++
+      }
+    }
+    if (this.#repeated) result.issues.push('不支持重复规则与例外日期，已跳过 ' + this.#repeated + ' 项。')
+    if (this.#duplicates)
+      result.issues.push('文件内有 ' + this.#duplicates + ' 项使用相同日历编号，按版本和修改时间合并。')
+    if (cancelled) result.issues.push('已忽略 ' + cancelled + ' 项已取消日程。')
+    if (alarms) result.issues.push('已忽略 ' + alarms + ' 项外部闹钟。需要提醒时请在灵元单独开启。')
+    result.issues.push(...this.#issues)
+    return result
+  }
+}
+
+export function parseCalendar(input: string): ImportSet {
+  checkSize(new Blob([input]).size)
+  const reader = new CalendarReader()
+  reader.feed(input.replace(/^\uFEFF/, ''))
+  return reader.finish()
+}
+
+export async function readCalendar(
+  source: Blob | Uint8Array,
+  signal?: AbortSignal,
+  progress?: (percent: number) => void,
+) {
+  const bytes = source instanceof Uint8Array ? source.byteLength : source.size
+  checkSize(bytes)
+  const reader = new CalendarReader()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const chunk = 128 * 1024
+  let updated = performance.now()
+  for (let at = 0; at < bytes; at += chunk) {
+    signal?.throwIfAborted()
+    const end = Math.min(bytes, at + chunk)
+    const part =
+      source instanceof Uint8Array ? source.subarray(at, end) : await source.slice(at, end).arrayBuffer()
+    signal?.throwIfAborted()
+    let text: string
+    try {
+      text = decoder.decode(part, { stream: end < bytes })
+    } catch {
+      throw new Error('日历文本编码无法识别，请先保存为 UTF-8。')
+    }
+    reader.feed(text)
+    if (performance.now() - updated > 20) {
+      progress?.(Math.floor((100 * end) / bytes))
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      updated = performance.now()
+    }
+  }
+  signal?.throwIfAborted()
+  return reader.finish()
 }
 
 const escapeText = (value: string) =>
@@ -233,7 +345,8 @@ const utcString = (date: Date) =>
 function propertyTime(name: string, stamp: string) {
   if (allDay(stamp)) return name + ';VALUE=DATE:' + stamp.replace(/-/g, '')
   if (stamp.endsWith('Z')) return name + ':' + utcString(new Date(stamp))
-  return name + ':' + stamp.replace(/[-:]/g, '')
+  const local = stamp.length === 16 ? stamp + ':00' : stamp.slice(0, 19)
+  return name + ':' + local.replace(/[-:]/g, '')
 }
 function folded(line: string) {
   let output = '',
@@ -251,35 +364,100 @@ function folded(line: string) {
   return output
 }
 
-export function calendarText(tasks: Task[], now = new Date()) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lingyuan//Planner//ZH', 'CALSCALE:GREGORIAN']
-  for (const task of tasks) {
-    const kind = task.start ? 'VEVENT' : 'VTODO'
-    lines.push(
-      'BEGIN:' + kind,
-      'UID:' + escapeText(uid(task)),
-      'DTSTAMP:' + utcString(now),
-      'LAST-MODIFIED:' + utcString(new Date(task.updated)),
-      'SUMMARY:' + escapeText(task.title),
-    )
-    if (task.start) {
-      lines.push(propertyTime('DTSTART', task.start))
-      const end = task.end ?? (allDay(task.start) ? addDays(task.start, 1) : undefined)
-      if (end) lines.push(propertyTime('DTEND', end))
-    }
-    if (task.details) lines.push('DESCRIPTION:' + escapeText(task.details))
-    if (task.location) lines.push('LOCATION:' + escapeText(task.location))
-    lines.push('PRIORITY:' + { high: '1', normal: '5', low: '9' }[task.priority])
-    const status = { todo: 'NEEDS-ACTION', doing: 'IN-PROCESS', done: 'COMPLETED' }[task.state]
-    lines.push((kind === 'VTODO' ? 'STATUS:' : 'X-LINGYUAN-STATE:') + status)
-    if (task.milestone) lines.push('X-LINGYUAN-MILESTONE:TRUE')
-    if (task.checklist.length)
-      lines.push(
-        'X-LINGYUAN-STEPS:' +
-          escapeText(JSON.stringify(task.checklist.map((row) => ({ title: row.title, done: row.done })))),
-      )
-    lines.push('END:' + kind)
+const beginning =
+  'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Lingyuan//Planner//ZH\r\nCALSCALE:GREGORIAN\r\n'
+const ending = 'END:VCALENDAR\r\n'
+function component(task: Task, stamp: string) {
+  const kind = task.start ? 'VEVENT' : 'VTODO'
+  const lines = [
+    'BEGIN:' + kind,
+    'UID:' + escapeText(uid(task)),
+    'DTSTAMP:' + stamp,
+    'LAST-MODIFIED:' + utcString(new Date(task.updated)),
+    'SUMMARY:' + escapeText(task.title),
+  ]
+  if (task.start) {
+    lines.push(propertyTime('DTSTART', task.start))
+    const end = task.end ?? (allDay(task.start) ? addDays(task.start, 1) : undefined)
+    if (end) lines.push(propertyTime('DTEND', end))
   }
-  lines.push('END:VCALENDAR')
+  if (task.details) lines.push('DESCRIPTION:' + escapeText(task.details))
+  if (task.location) lines.push('LOCATION:' + escapeText(task.location))
+  lines.push('PRIORITY:' + { high: '1', normal: '5', low: '9' }[task.priority])
+  const status = { todo: 'NEEDS-ACTION', doing: 'IN-PROCESS', done: 'COMPLETED' }[task.state]
+  lines.push((kind === 'VTODO' ? 'STATUS:' : 'X-LINGYUAN-STATE:') + status)
+  // RFC 5545 COMPLETED belongs to VTODO and only accepts UTC at second precision.
+  if (task.state === 'done' && task.completed != null) {
+    const date = new Date(task.completed)
+    lines.push((kind === 'VTODO' ? 'COMPLETED:' : 'X-LINGYUAN-COMPLETED:') + utcString(date))
+    if (date.getUTCMilliseconds()) lines.push('X-LINGYUAN-COMPLETED-MS:' + date.getUTCMilliseconds())
+  }
+  if (task.milestone) lines.push('X-LINGYUAN-MILESTONE:TRUE')
+  if (task.checklist.length)
+    lines.push(
+      'X-LINGYUAN-STEPS:' +
+        escapeText(JSON.stringify(task.checklist.map((row) => ({ title: row.title, done: row.done })))),
+    )
+  lines.push('END:' + kind)
   return lines.map(folded).join('\r\n') + '\r\n'
+}
+export function calendarText(tasks: Task[], now = new Date()) {
+  const stamp = utcString(now)
+  return beginning + tasks.map((task) => component(task, stamp)).join('') + ending
+}
+
+export interface CalendarPart {
+  from: number
+  to: number
+  bytes: number
+  stamp: string
+}
+const envelope = beginning.length + ending.length
+/** Plan on fully folded UTF-8 bytes. Never split a VEVENT or VTODO, and do not
+ * retain an extra copy of the entire collection while a user picks a part. */
+export async function calendarParts(tasks: Task[], signal?: AbortSignal) {
+  const stamp = utcString(new Date())
+  const parts: CalendarPart[] = []
+  let from = 0,
+    bytes = envelope,
+    updated = performance.now()
+  for (const [i, task] of tasks.entries()) {
+    signal?.throwIfAborted()
+    const length = encoder.encode(component(task, stamp)).length
+    if (length + envelope > calendarLimits.partBytes) throw new Error('事项过大，请缩短说明和执行清单。')
+    if (i - from >= calendarLimits.partItems || bytes + length > calendarLimits.partBytes) {
+      parts.push({ from, to: i, bytes, stamp })
+      from = i
+      bytes = envelope
+    }
+    bytes += length
+    if (performance.now() - updated > 22) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      updated = performance.now()
+    }
+  }
+  if (tasks.length) parts.push({ from, to: tasks.length, bytes, stamp })
+  return parts
+}
+export async function encodePart(tasks: Task[], part: CalendarPart, signal?: AbortSignal) {
+  const result = new Uint8Array(part.bytes)
+  let at = 0,
+    updated = performance.now()
+  const write = (value: string) => {
+    const { read, written } = encoder.encodeInto(value, result.subarray(at))
+    if (read !== value.length) throw new Error('日程内容已更改，请重新打开导出。')
+    at += written
+  }
+  write(beginning)
+  for (let i = part.from; i < part.to; i++) {
+    signal?.throwIfAborted()
+    write(component(tasks[i], part.stamp))
+    if (performance.now() - updated > 22) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      updated = performance.now()
+    }
+  }
+  write(ending)
+  if (at !== result.length) throw new Error('日程内容已更改，请重新打开导出。')
+  return result
 }

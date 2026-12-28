@@ -20,9 +20,9 @@ type Transfer = { id: string }
 type NoticePermission = 'granted' | 'prompt' | 'denied'
 type NoticeKind =
   'review' | 'request' | 'finished' | 'ended' | 'pair' | 'inbox' | 'budget' | 'update' | 'planner'
-type Shortcut = 'compose' | 'scan' | 'link'
+type Shortcut = 'compose' | 'scan' | 'link' | 'tasks'
 type SharedSource = Transfer & { name: string; size: number; mime?: string }
-type EventData = { text?: string; file?: SharedSource; files?: SharedSource[] }
+type EventData = { text?: string; file?: SharedSource; files?: SharedSource[]; issue?: string }
 type FileChunk = Transfer & { base64: string }
 type NetworkHeader = Omit<NativeReply, 'body'>
 type Native = {
@@ -203,17 +203,26 @@ async function receiveFile(file: SharedSource): Promise<Uint8Array> {
 async function receiveBatch(data: EventData, active: () => boolean): Promise<SharePayload | undefined> {
   const sources = data.files ?? (data.file ? [data.file] : [])
   const files: SharedFile[] = []
+  let unread = 0
   let index = 0
   try {
     while (index < sources.length && active()) {
       const source = sources[index++]
-      const bytes = await receiveFile(source)
-      files.push({ name: source.name, mime: source.mime, bytes })
+      try {
+        const bytes = await receiveFile(source)
+        files.push({ name: source.name, mime: source.mime, bytes })
+      } catch {
+        unread++
+      }
     }
     if (!active()) return
-    if (files.length > 1) return { text: data.text, files }
-    if (files.length) return { text: data.text, file: files[0] }
-    if (data.text) return { text: data.text }
+    const issue =
+      [data.issue, unread ? unread + ' 份文件未能读完，请从原应用重新分享。' : '']
+        .filter(Boolean)
+        .join(' ') || undefined
+    if (files.length > 1) return { text: data.text, files, issue }
+    if (files.length) return { text: data.text, file: files[0], issue }
+    if (data.text || issue) return { text: data.text, issue }
   } finally {
     // A cancelled listener or a failed read must release the rest of the native batch too.
     for (const item of sources.slice(index)) await bridge.releaseShare({ id: item.id }).catch(() => {})
@@ -341,7 +350,9 @@ export const android: PlatformBridge = {
           const payload = await receiveBatch(event, () => active)
           if (active && payload) callback(payload)
         })
-        .catch(() => {})
+        .catch(() => {
+          if (active) callback({ issue: '未能读完这批文件，请从原应用重新分享。' })
+        })
     })
     return () => {
       active = false

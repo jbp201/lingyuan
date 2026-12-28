@@ -8,6 +8,9 @@ import type { FileFormat } from './ingest'
 import type { Draft } from './session'
 import { Button, useStudio } from './shared'
 import { openPdfExport } from '../core/pdf'
+import { reviseInChat } from '../core/material'
+import { Sparkles } from 'lucide-react'
+import { selectAnalysis } from '../core/pick-data'
 
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
 const PaperExport = lazy(() => import('./documents/PaperExport'))
@@ -147,6 +150,36 @@ export function EditorHost({
             <ChevronDown size={14} />
           </summary>
           <div className="lyx-menu">
+            {kind === 'sheet' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (exportMenu.current) exportMenu.current.open = false
+                  run('正在准备本机分析', async () => {
+                    await draft.flush()
+                    selectAnalysis({ workbookId: id, fresh: true })
+                  })
+                }}
+              >
+                <span>本机分析表格</span>
+                <Sparkles size={15} />
+              </button>
+            )}
+            {['document', 'sheet', 'slides'].includes(kind) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (exportMenu.current) exportMenu.current.open = false
+                  run('正在准备修订', async () => {
+                    await draft.flush()
+                    await reviseInChat(id, draft.read().work.title)
+                  })
+                }}
+              >
+                <span>交给灵元修订副本</span>
+                <Sparkles size={15} />
+              </button>
+            )}
             {['document', 'sheet', 'slides', 'research'].includes(kind) && (
               <button
                 type="button"

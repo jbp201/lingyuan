@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
+  ChartScatter,
   ChevronDown,
   ChevronRight,
   FileText,
@@ -44,6 +45,7 @@ import {
 } from '../core/app'
 import { useHub } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
+import { selectAnalysis } from '../core/pick-data'
 import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../core/material'
 import { useBinding } from '../core/models'
 import { webCapability } from '../engine/web-sources'
@@ -125,8 +127,12 @@ function AttachPicker({ close }: { close: () => void }) {
               title={n.title}
               note={short(n.content, 48)}
               onClick={() => {
-                attachNote(n)
-                close()
+                try {
+                  attachNote(n)
+                  close()
+                } catch (error) {
+                  warn(error)
+                }
               }}
             />
           ))}
@@ -195,6 +201,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     working = busy(thread),
     isRemote = !!thread?.origin
   const space = projects.find((p) => p.id === project)
+  const analysis = attachments.some((a) => !!a.analysis)
   const query = isRemote ? undefined : draft.match(/^\/([^\s]*)$/)?.[1]
   const pendingStop = useHub(
     (s) => isRemote && !!working && s.reports.some((r) => waitingFor(r, 'stop/' + working.id)),
@@ -367,11 +374,21 @@ export function Composer({ thread }: { thread?: Thread }) {
             <FileText size={17} />
             引用本机资料
           </button>
+          <button
+            onClick={() => {
+              close()
+              selectAnalysis()
+            }}
+          >
+            <ChartScatter size={17} />
+            本机分析表格
+          </button>
           <button onClick={() => go('scan')}>
             <ScanLine size={17} />
             扫描与识字
           </button>
           <button
+            disabled={analysis}
             onClick={() =>
               go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'roles' } })
             }
@@ -380,6 +397,7 @@ export function Composer({ thread }: { thread?: Thread }) {
             邀请团队协作
           </button>
           <button
+            disabled={analysis}
             onClick={() =>
               go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'models' } })
             }
@@ -556,7 +574,10 @@ export function Composer({ thread }: { thread?: Thread }) {
               onClick={() => show({ attachments: attachments.filter((a) => a.id !== f.id) })}
             >
               {f.image ? <img src={f.image} alt="" /> : <FileText size={14} />}
-              <span>{short(f.name, 23)}</span>
+              <span>
+                {f.analysis ? '本机分析 · ' : f.work && mode === 'execute' ? '可修订 · ' : ''}
+                {short(f.name, 23)}
+              </span>
               <X size={13} />
             </button>
           ))}
@@ -566,6 +587,14 @@ export function Composer({ thread }: { thread?: Thread }) {
               读取材料…
             </span>
           )}
+        </div>
+      )}
+      {analysis && (
+        <div className="ly-analysis-info">
+          <ChartScatter size={14} />
+          {mode !== 'execute'
+            ? '切回执行模式后才能提交本机分析。'
+            : '仅发送列名、行数与问题。分析前需确认，按所选权限返回汇总。'}
         </div>
       )}
       <textarea
@@ -595,7 +624,7 @@ export function Composer({ thread }: { thread?: Thread }) {
           }
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
           if (visible && matches.length > 0) {
             const n = Math.min(matches.length, 7)
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -705,7 +734,7 @@ export function Composer({ thread }: { thread?: Thread }) {
             className="send"
             title="发送"
             aria-label="发送任务"
-            disabled={loading || (!draft.trim() && !attachments.length)}
+            disabled={loading || (analysis && mode !== 'execute') || (!draft.trim() && !attachments.length)}
             onClick={send}
           >
             <ArrowUp size={21} strokeWidth={2.4} />

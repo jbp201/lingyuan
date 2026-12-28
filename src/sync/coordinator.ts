@@ -53,6 +53,7 @@ import { platform, isAndroid, isDesktop } from '../platform'
 import { local, localSend, hostCommand, resumeLocal } from './local'
 import { remind } from '../core/notifications'
 import { sameTask } from './paths'
+import { joinLive, joinEarlier } from './older'
 import { builtin } from '../core/skills'
 import { ownedResult, packResult, importResult } from './works'
 import { refreshPlanLinks, startPlanLinks, stopPlanLinks, receivePlan } from './plan-bridge'
@@ -251,8 +252,8 @@ useData.subscribe((state, previous) => {
     return
   const next = hub().outgoing.filter((row) => {
     const packet = row.wire.body
-    if (packet.type !== 'thread') return true
-    const item = threadById(packet.thread)
+    if (packet.type !== 'thread' && packet.type !== 'history') return true
+    const item = threadById(packet.type === 'history' ? packet.snapshot.thread : packet.thread)
     return !!(state.syncConversations && item && !item.private)
   })
   if (next.length !== hub().outgoing.length) void patch({ outgoing: next }).catch(warn)
@@ -310,12 +311,14 @@ function drain() {
       set({ inFlight: mid })
       try {
         const target = addr(row.peer)
+        const source =
+          body.type === 'thread' ? body.thread : body.type === 'history' ? body.snapshot.thread : undefined
         const drop =
-          body.type === 'thread' &&
+          source &&
           (!data().syncConversations ||
             !target?.permission.share ||
-            !threadById(body.thread) ||
-            threadById(body.thread)?.private)
+            !threadById(source) ||
+            threadById(source)?.private)
         if (!drop) await transmit(row)
         if (serial !== generation) break
         if (hub().reports.some((r) => r.id === mid && r.stage === 'sending')) report(mid, { stage: 'sent' })
@@ -445,15 +448,7 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
   const tid = remoteId(peer, body.thread)
   const existing = threadById(tid)
   if (existing?.originAt && existing.originAt > body.updated) return
-  const prior = existing?.entries || []
-  const first = body.items[0]
-  const older =
-    body.partial && first
-      ? prior.filter(
-          (m) => m.at < first.at && m.state !== 'queued' && !body.items.some((r) => r.id === m.id),
-        )
-      : []
-  const entries = [...older, ...body.items]
+  const { entries, historyGaps } = joinLive(existing, body)
   for (const r of hub().reports.filter((r) => peerKey(r.peer) === peerKey(peer))) {
     const next = progressFor(r, entries, tid)
     if (next) report(r.id, next)
@@ -465,7 +460,13 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     title: existing?.localAlias || body.title,
     localAlias: existing?.localAlias,
     originAt: body.updated,
+    historyEnabled: body.historyEnabled,
     entries,
+    historyGaps,
+    historyWait:
+      existing?.historyWait && historyGaps.includes(existing.historyWait.before)
+        ? existing.historyWait
+        : undefined,
     origin: linkFor(peer, body.thread),
     originNode: body.sourceNode || existing?.originNode,
     archived: existing?.archived,
@@ -555,6 +556,46 @@ export async function refreshThread(t: Thread) {
     { type: 'refresh', thread: t.origin.originalId },
     'refresh/' + t.origin.originalId,
   )
+}
+export async function loadEarlier(t: Thread, before: string) {
+  const origin = t.origin
+  if (!origin || t.sourceUnavailable || !t.historyGaps?.includes(before)) return
+  if (!addr(origin)) throw new Error('原设备未连接，请检查配对状态。')
+  const nonce = id()
+  patchThread(t.id, () => ({ historyWait: { before, nonce, at: Date.now() } }))
+  try {
+    await forward(
+      origin,
+      { type: 'earlier', thread: origin.originalId, before, nonce },
+      'previous/' + origin.originalId,
+    )
+    await saveLocal()
+  } catch (e) {
+    if (threadById(t.id)?.historyWait?.nonce === nonce)
+      patchThread(t.id, () => ({ historyWait: undefined }))
+    throw e
+  }
+}
+function acceptHistory(peer: Peer, packet: Extract<Message, { type: 'history' }>) {
+  const { snapshot, before, nonce } = packet
+  const tid = remoteId(peer, snapshot.thread)
+  const current = threadById(tid)
+  if (
+    !current?.origin ||
+    current.sourceUnavailable ||
+    current.created !== snapshot.created ||
+    current.historyWait?.before !== before ||
+    current.historyWait.nonce !== nonce
+  )
+    return
+  if (snapshot.sourceNode && current.originNode && snapshot.sourceNode !== current.originNode) return
+  const joined = joinEarlier(current, before, snapshot)
+  if (!joined) return
+  const { added, ...change } = joined
+  patchThread(tid, () => change)
+  if (ui().thread === tid && added.length && !ui().draft && !document.hidden)
+    show({ focusEntry: added.at(-1)!.id })
+  toast(added.length ? '已取回 ' + added.length + ' 条较早的消息。' : '已与原设备核对，前面没有更多消息。')
 }
 export async function respond(item: HandOff, allow: boolean) {
   const serial = generation
@@ -659,7 +700,11 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
     stopEntry(thread, cmd.run)
     await receipt(peer, wire.id, '任务已停止。', 'stopped')
   } else if (cmd.kind === 'decision') {
-    if (!peer.permission.review || running.approval?.id !== cmd.id) {
+    if (
+      !peer.permission.review ||
+      running.approval?.name === 'analyze_table' ||
+      running.approval?.id !== cmd.id
+    ) {
       await receipt(peer, wire.id, '此设备没有审核权限或请求已结束。')
       return
     }
@@ -710,14 +755,33 @@ async function deliver(peer: Peer, wire: Wire) {
   const body = wire.body
   if (!addr(peer) || hub().noticed.includes(wire.id)) return
   if (body.type === 'thread') rememberSnapshot(peer, body)
-  else if (body.type === 'refresh') {
+  else if (body.type === 'history') acceptHistory(peer, body)
+  else if (body.type === 'earlier') {
+    const t = threadById(body.thread)
+    if (!t || t.origin || t.private || !data().syncConversations || !peer.permission.share) {
+      await forward(peer, { type: 'unavailable', thread: body.thread }, 'thread/' + body.thread)
+    } else {
+      const index = t.entries.findIndex((m) => m.id === body.before)
+      if (index < 0) await shareThread(peer, t)
+      else {
+        const snapshot = snapshotFor({ ...t, entries: t.entries.slice(0, index) }, peer)
+        snapshot.sourceNode = hub().nodeId
+        await forward(
+          peer,
+          { type: 'history', snapshot, before: body.before, nonce: body.nonce },
+          'history/' + body.thread + '/' + body.before,
+        )
+      }
+    }
+  } else if (body.type === 'refresh') {
     const t = threadById(body.thread)
     if (!t || t.origin || t.private || !data().syncConversations || !peer.permission.share)
       await forward(peer, { type: 'unavailable', thread: body.thread }, 'thread/' + body.thread)
     else await shareThread(peer, t)
   } else if (body.type === 'unavailable') {
     const tid = remoteId(peer, body.thread)
-    if (threadById(tid)?.origin) patchThread(tid, () => ({ sourceUnavailable: true }))
+    if (threadById(tid)?.origin)
+      patchThread(tid, () => ({ sourceUnavailable: true, historyWait: undefined }))
   } else if (body.type === 'schedule') await receivePlan(peer, body)
   else if (body.type === 'request-work') {
     const work = ownedResult(body.thread, body.entry, body.work)

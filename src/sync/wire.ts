@@ -14,6 +14,7 @@ export type Peer = PeerRef & {
 }
 export type Snapshot = {
   type: 'thread'
+  historyEnabled?: boolean
   sourceNode?: string
   title: string
   updated: number
@@ -30,6 +31,8 @@ export type Message =
   | { type: 'command'; thread: string; command: RemoteInput }
   | { type: 'withdraw'; ref: string }
   | { type: 'refresh'; thread: string }
+  | { type: 'earlier'; thread: string; before: string; nonce: string }
+  | { type: 'history'; snapshot: Snapshot; before: string; nonce: string }
   | { type: 'unavailable'; thread: string }
   | { type: 'request-work'; thread: string; entry: string; work: string }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
@@ -218,14 +221,19 @@ function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
         name,
         risk,
         status,
-        summary: redactShare(summary.slice(0, 280)),
+        summary: name === 'analyze_table' ? '原设备本机数据分析' : redactShare(summary.slice(0, 280)),
         args: {},
         startedAt,
         endedAt,
       }))
   if (m.approval) {
     const detail = m.approval.detail || ''
-    if (peer.permission.review && detail.length <= 32000 && redactShare(detail) === detail)
+    if (
+      m.approval.name !== 'analyze_table' &&
+      peer.permission.review &&
+      detail.length <= 32000 &&
+      redactShare(detail) === detail
+    )
       item.approval = { ...m.approval, summary: redactShare(m.approval.summary) }
     else item.info = '需要在原设备上查看并确认操作。'
   }
@@ -282,6 +290,7 @@ export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
   }
   return {
     type: 'thread',
+    historyEnabled: true,
     title: redactShare(thread.title.slice(0, 150)),
     thread: thread.id,
     mode: thread.mode,
@@ -407,6 +416,7 @@ export function parseWire(text: string): Wire | undefined {
       }
       v.body = {
         type: 'thread',
+        historyEnabled: body.historyEnabled === true,
         thread: body.thread,
         sourceNode: validId(body.sourceNode) ? body.sourceNode : undefined,
         updated: body.updated,
@@ -418,6 +428,20 @@ export function parseWire(text: string): Wire | undefined {
         partial: !!body.partial,
       }
       return v
+    }
+    case 'earlier':
+      if (validId(body.thread) && validId(body.before) && validId(body.nonce)) return v
+      return
+    case 'history': {
+      if (body.snapshot?.type !== 'thread' || !validId(body.before) || !validId(body.nonce)) return
+      const part = parseWire(JSON.stringify({ id: v.id, v: 1, time: v.time, body: body.snapshot }))
+      if (part?.body.type !== 'thread') return
+      return {
+        v: 1,
+        id: v.id,
+        time: v.time,
+        body: { type: 'history', snapshot: part.body, before: body.before, nonce: body.nonce },
+      }
     }
     case 'refresh':
     case 'unavailable':

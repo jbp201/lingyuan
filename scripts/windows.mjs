@@ -79,6 +79,7 @@ const files = await build({
       target: 'nsis',
     },
     nsis: {
+      include: join(root, 'scripts', 'workbench-open.nsh'),
       oneClick: false,
       perMachine: false,
       allowToChangeInstallationDirectory: true,

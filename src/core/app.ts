@@ -34,6 +34,7 @@ export const emptyData = (): Data => ({
   imports: [],
   threads: [],
   notes: [],
+  noteTrash: [],
   projects: [],
   favorites: [],
   skills: [],
@@ -183,7 +184,7 @@ export async function openScope(account: string) {
         ...(pendingLogin
           ? {
               draft: prev.draft,
-              attachments: prev.attachments,
+              attachments: prev.attachments.filter((f) => !f.analysis).map(({ work: _, ...f }) => f),
               skillId: prev.skillId,
               mode: prev.mode,
               localOnly: prev.localOnly || next.privateByDefault,
@@ -195,6 +196,8 @@ export async function openScope(account: string) {
     drafts.keep(ui())
     drafts.publish()
     useStoreStatus.setState({ scope: account, ready: true, error: '' })
+    if (pendingLogin && prev.attachments.some((f) => f.analysis || f.work))
+      toast('已切换资料空间。若需本机分析或修订作品，请在当前账号下重新选择。')
     if (recovered || profile.upgrade) queueMicrotask(queueSave)
   } catch (e) {
     useStoreStatus.setState({ ready: false, error: '无法打开本机加密资料。' + safeError(e) })

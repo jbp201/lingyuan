@@ -2,12 +2,13 @@ import { commitParts, readData, readParts, writeData } from './storage'
 import type { ChatEntry, Data, FlowProgress, Note, Thread } from './types'
 
 // The index is itself encrypted. Only random part IDs appear in the object store.
-type Settings = Omit<Data, 'threads' | 'notes' | 'workflowRuns'>
+type Settings = Omit<Data, 'threads' | 'notes' | 'noteTrash' | 'workflowRuns'>
 type Index = {
   format: 2
   settings: Settings
   threads: (Omit<Thread, 'entries'> & { entries: string[] })[]
   notes: string[]
+  trash?: string[]
   workflows: string[]
 }
 type Part = ChatEntry | Note | FlowProgress
@@ -32,7 +33,12 @@ export class Profile {
       return previous || {}
     }
     if (root.format !== 2) throw new Error('本机资料由更新的版本保存，请升级灵元。')
-    const refs = new Set([...root.workflows, ...root.notes, ...root.threads.flatMap((t) => t.entries)])
+    const refs = new Set([
+      ...root.workflows,
+      ...root.notes,
+      ...(root.trash ?? []),
+      ...root.threads.flatMap((t) => t.entries),
+    ])
     const rows = await readParts(this.key, [...refs])
     const get = <T extends Part>(ref: string) => {
       const value = rows.get(ref) as T
@@ -44,6 +50,7 @@ export class Profile {
       ...root.settings,
       threads: root.threads.map((t) => ({ ...t, entries: t.entries.map(get<ChatEntry>) })),
       notes: root.notes.map(get<Note>),
+      noteTrash: (root.trash || []).map(get<Note>),
       workflowRuns: root.workflows.map(get<FlowProgress>),
     }
   }
@@ -60,12 +67,13 @@ export class Profile {
       retained.set(part, name)
       return name
     }
-    const { threads, notes, workflowRuns, ...settings } = value
+    const { threads, notes, noteTrash = [], workflowRuns, ...settings } = value
     const manifest: Index = {
       format: 2,
       settings,
       threads: threads.map(({ entries, ...head }) => ({ ...head, entries: entries.map(ref) })),
       notes: notes.map(ref),
+      trash: noteTrash.map(ref),
       workflows: workflowRuns.map(ref),
     }
     for (const [part, name] of this.#parts) if (!retained.has(part)) changes.set(name, null)

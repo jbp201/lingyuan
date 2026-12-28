@@ -370,7 +370,7 @@ export function Scripts({ library, project, close, choose }: Props & { choose: (
         ))}
       </div>
       <p className="footnote">
-        可打开 .py、.ipynb 及 .lypy.json。本机读取笔记本的代码和注释，忽略历史输出。
+        可打开 .py、.ipynb、.lypy 及旧的 .lypy.json。笔记本仅导入代码和注释。
       </p>
       {removing && (
         <Confirm
@@ -402,7 +402,7 @@ export function ExportDialog({
     try {
       const bytes = bundle ? projectBytes(project) : new TextEncoder().encode(project.code)
       await saveFile(
-        baseName(project.title) + (bundle ? '.lypy.json' : '.py'),
+        baseName(project.title) + (bundle ? '.lypy' : '.py'),
         bundle ? 'application/json' : 'text/x-python;charset=utf-8',
         bytes,
       )
@@ -433,7 +433,7 @@ export function ExportDialog({
         <button className="lyp-choice" disabled={busy} onClick={() => void save(true)}>
           <FolderOpen size={18} />
           <div>
-            <strong>灵元分析项目 .lypy.json</strong>
+            <strong>灵元分析项目 .lypy</strong>
             <small>
               包含脚本、参数、标准输入及 {project.tables.length} 张原始数据表。可在另一台设备继续编辑。
             </small>

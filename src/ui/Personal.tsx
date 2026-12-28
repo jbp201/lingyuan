@@ -1,6 +1,5 @@
-import { useRef, useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
-  ArrowUpRight,
   CalendarDays,
   FileText,
   Folder,
@@ -15,16 +14,13 @@ import {
   Monitor,
   MonitorSmartphone,
   MoreHorizontal,
-  NotebookPen,
   Palette,
   PenLine,
   Plus,
   Search,
-  Share2,
   ShieldCheck,
   Sparkles,
   Trash2,
-  Upload,
   Wallet,
 } from 'lucide-react'
 import {
@@ -35,31 +31,25 @@ import {
   openPlan,
   newest,
   openThread,
-  scope,
   short,
   show,
-  toast,
-  ui,
   update,
   useData,
   useUI,
-  warn,
   when,
 } from '../core/app'
 import { useAccount, useBinding } from '../core/models'
-import type { Note, Project, Theme } from '../core/types'
+import type { Project, Theme } from '../core/types'
 import { busy, modeLabels } from '../core/runner'
-import { asMaterial, attachmentTypes, attachNote } from '../core/material'
-import { platform } from '../platform'
 import { IdentityRow, LogoutRow } from './Accounts'
-import { Confirm, Empty, Field, IconButton, Modal, Page, Row, Spinner } from './primitives'
+import { Confirm, Empty, Field, IconButton, Modal, Page, Row } from './primitives'
 import { PresenceSettings } from './Presence'
 import { DeviceActions } from './DeviceActions'
 import { PlanLinks } from './PlanLinks'
 import { DraftShelf } from './DraftShelf'
 import { useTasks } from './useTasks'
 import { ThreadMenu } from './Thread'
-import { RequestInbox, beginSend } from './Reach'
+import { RequestInbox } from './Reach'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
 const status: Record<string, string> = {
@@ -362,257 +352,6 @@ export function Projects() {
         >
           对话和笔记仍可在各自的列表里查看。
         </Confirm>
-      )}
-    </Page>
-  )
-}
-export function Library() {
-  const notes = useData((s) => s.notes),
-    projects = useData((s) => s.projects)
-  const [q, setQ] = useState('')
-  const [project, setProject] = useState(ui().project || '')
-  const [draft, setDraft] = useState<Note | undefined>(notes.find((n) => n.id === ui().noteId))
-  const selectedNote = useUI((s) => s.noteId)
-  useEffect(() => {
-    if (selectedNote && selectedNote !== draft?.id) {
-      const entry = notes.find((n) => n.id === selectedNote)
-      if (entry) setDraft(entry)
-    }
-  }, [selectedNote])
-  const [confirm, setConfirm] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const file = useRef<HTMLInputElement>(null)
-  const fresh = (): Note => ({
-    id: id(),
-    project: project || undefined,
-    title: '',
-    content: '',
-    tags: [],
-    created: Date.now(),
-    updated: Date.now(),
-  })
-  const store = () => {
-    if (!draft || !draft.content.trim()) return
-    const item = { ...draft, title: draft.title || short(draft.content, 28), updated: Date.now() }
-    update((s) => ({ notes: [item, ...s.notes.filter((n) => n.id !== draft.id)] }))
-    setDraft(undefined)
-    return item
-  }
-  const ingest = async (files: File[]) => {
-    const owner = scope()
-    setLoading(true)
-    try {
-      for (const f of files) {
-        if (owner !== scope()) return
-        const mat = await asMaterial(f)
-        if (owner !== scope()) return
-        const content =
-          mat.text ||
-          (mat.image && platform.recognizeText
-            ? await platform.recognizeText(new Uint8Array(await f.arrayBuffer()))
-            : '')
-        if (owner !== scope()) return
-        if (!content) throw new Error('没有可读的文字')
-        update((s) => ({ notes: [{ ...fresh(), title: f.name, content, source: f.name }, ...s.notes] }))
-      }
-      toast('已加入本机资料库')
-    } catch (e) {
-      warn(e)
-    } finally {
-      setLoading(false)
-    }
-  }
-  const list = newest(
-    notes.filter(
-      (n) =>
-        (!project || n.project === project) &&
-        (n.title + n.content + n.tags.join(',')).toLowerCase().includes(q.toLowerCase()),
-    ),
-  )
-  return (
-    <Page
-      title="资料库"
-      caption="全文查找本机笔记，挑选需要发送的内容。"
-      action={
-        <>
-          <input
-            type="file"
-            hidden
-            multiple
-            accept={attachmentTypes}
-            ref={file}
-            onChange={(e) => {
-              void ingest([...(e.target.files || [])])
-              e.target.value = ''
-            }}
-          />
-          <button className="btn" disabled={loading} onClick={() => file.current?.click()}>
-            {loading ? <Spinner /> : <Upload size={16} />}导入
-          </button>
-          <button className="btn primary" onClick={() => setDraft(fresh())}>
-            <Plus size={16} />
-            笔记
-          </button>
-          <button className="btn" onClick={() => go('knowledge')}>
-            知识库
-          </button>
-        </>
-      }
-    >
-      <div className="group-filter">
-        <div className="search-box">
-          <Search size={16} />
-          <input
-            type="search"
-            placeholder="搜索标题、正文或标签"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-        {projects.length > 0 && (
-          <select className="input" value={project} onChange={(e) => setProject(e.target.value)}>
-            <option value="">所有项目</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {list.length ? (
-        <div className="group-list">
-          {list.map((n) => (
-            <div className="binding-row" key={n.id}>
-              <button className="choose-binding" onClick={() => setDraft(n)}>
-                <span className="tone blue">
-                  <FileText size={19} />
-                </span>
-                <span className="row-data">
-                  <strong>{n.title}</strong>
-                  <small>{short(n.content.slice(Math.max(0, n.content.indexOf(q) - 25)), 72)}</small>
-                </span>
-              </button>
-              <IconButton
-                label="带入对话"
-                icon={ArrowUpRight}
-                onClick={() => {
-                  newChat('', { project: n.project })
-                  attachNote(n)
-                }}
-              />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Empty
-          title={q ? '没有找到匹配的资料' : '从笔记或文档开始'}
-          hint="支持 Word、Excel、PDF、PPT 和文本。资料保存在本机。"
-          icon={NotebookPen}
-          action={
-            <button className="btn" onClick={() => file.current?.click()}>
-              选择材料
-            </button>
-          }
-        />
-      )}
-      {draft && (
-        <Modal
-          title="编辑笔记"
-          wide
-          close={() => setDraft(undefined)}
-          foot={
-            <>
-              <IconButton icon={Trash2} label="删除笔记" onClick={() => setConfirm(true)} />
-              <IconButton
-                icon={CalendarDays}
-                label="把笔记加入日程"
-                disabled={!draft.content.trim()}
-                onClick={() => {
-                  const n = store()
-                  if (n) openPlan({ note: n.id, project: n.project, title: n.title, text: n.content })
-                }}
-              />
-              <IconButton
-                icon={Share2}
-                label="发送到设备"
-                onClick={() => {
-                  const n = store()
-                  if (n) beginSend({ note: { title: n.title, text: n.content } })
-                }}
-              />
-              <button
-                className="btn"
-                disabled={!draft.content.trim()}
-                onClick={() => {
-                  const n = store()
-                  if (n) {
-                    newChat('', { project: n.project })
-                    attachNote(n)
-                  }
-                }}
-              >
-                带入对话
-              </button>
-              <button className="btn primary" disabled={!draft.content.trim()} onClick={store}>
-                保存笔记
-              </button>
-            </>
-          }
-        >
-          <div className="form-stack">
-            <Field label="标题">
-              <input
-                value={draft.title}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                maxLength={160}
-              />
-            </Field>
-            <Field label="正文">
-              <textarea
-                rows={11}
-                value={draft.content}
-                onChange={(e) => setDraft({ ...draft, content: e.target.value })}
-              />
-            </Field>
-            <div className="field-pair">
-              <Field label="所属项目">
-                <select
-                  value={draft.project ?? ''}
-                  onChange={(e) => setDraft({ ...draft, project: e.target.value || undefined })}
-                >
-                  <option value="">所有资料</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="标签">
-                <input
-                  value={draft.tags.join('，')}
-                  placeholder="用逗号分隔"
-                  onChange={(e) => setDraft({ ...draft, tags: e.target.value.split(/[,，]/) })}
-                />
-              </Field>
-            </div>
-          </div>
-          {confirm && (
-            <Confirm
-              title="删除这份笔记？"
-              action="删除"
-              danger
-              close={() => setConfirm(false)}
-              confirm={() => {
-                update((s) => ({ notes: s.notes.filter((n) => n.id !== draft.id) }))
-                setDraft(undefined)
-              }}
-            >
-              原文件不会一并删除。
-            </Confirm>
-          )}
-        </Modal>
       )}
     </Page>
   )

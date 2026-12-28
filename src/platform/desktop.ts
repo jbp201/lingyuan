@@ -66,6 +66,29 @@ export const desktop: PlatformBridge = {
     if (!(await call('file.save', { name, bytes }))) throw new Error('已取消保存')
   },
   deviceName: () => call('desktop.name', undefined),
+  onShared: (listener) => {
+    let active = true
+    let tail = Promise.resolve()
+    const drain = () => {
+      tail = tail
+        .then(async () => {
+          if (!active) return
+          const batch = await call('desktop.incoming', undefined)
+          if (active && batch) listener(batch)
+        })
+        .catch(() => {
+          if (active) listener({ issue: '无法读取系统传入的文件，请在工具箱中重新选择。' })
+        })
+    }
+    const off = window.lingyuan!.listen('desktop.command', (data) => {
+      if ((data as { op: string }).op === 'files') drain()
+    })
+    drain()
+    return () => {
+      active = false
+      off()
+    }
+  },
   notify: (title, body, target) => call('desktop.notify', { title, body, target }),
   onNotice: (callback) =>
     window.lingyuan!.listen('desktop.command', (value) => {

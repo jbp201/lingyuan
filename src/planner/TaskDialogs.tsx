@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Bell, Check, Flag, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { data, safeError, useData } from '../core/app'
 import { Confirm, IconButton, Modal, Spinner } from '../ui/primitives'
@@ -11,13 +11,16 @@ import {
   dateKey,
   dateLabel,
   dayOf,
+  localInstant,
   lastDay,
   localZone,
   shortDay,
   timed,
   timeOf,
 } from './dates'
-import { leadLabel, leads, priorities, states, step } from './tasks'
+import { leadLabel, leads, priorities, staged, states, step } from './tasks'
+import { conflicts, copies, occurrences, type Period } from './repetition'
+import { RepeatFields, type Preview } from './RepeatFields'
 import type { TaskActions } from './actions'
 
 type Close = { close: () => void }
@@ -56,6 +59,21 @@ export function ReminderSettings({
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
   const notifications = useData((state) => state.notify)
+  const issue = store.read().reminderError
+  async function retry() {
+    if (busy) return
+    wait(true)
+    warn('')
+    try {
+      if (!store.pendingReceipts && enableNotifications && !(await enableNotifications()))
+        throw new Error('请先在系统设置中允许通知。')
+      if (store.active()) window.dispatchEvent(new Event('lingyuan:retry-reminders'))
+    } catch (reason) {
+      warn(safeError(reason))
+    } finally {
+      wait(false)
+    }
+  }
   async function toggle() {
     wait(true)
     try {
@@ -97,6 +115,14 @@ export function ReminderSettings({
         <p>仅在灵元运行时有效。系统暂停应用可能延迟通知，恢复时只补发最近一小时内的未提醒事项。</p>
         <p>通知只显示通用提示，点击后返回当前账号的安排。不会将事项上传到外部日历。</p>
         {!notifications && <p className="lyd-notice">应用通知目前已关闭。</p>}
+        {enabled && notifications && issue && (
+          <div className="lyd-notice" role="status">
+            <p>{issue}</p>
+            <button className="text-btn" disabled={busy} onClick={() => void retry()}>
+              {store.pendingReceipts ? '重试保存记录' : '检查权限并重试'}
+            </button>
+          </div>
+        )}
         {error && <p className="alert-panel">{error}</p>}
       </div>
     </Modal>
@@ -183,7 +209,7 @@ interface EditorProps
   enabled: boolean
   reminders: () => void
   store: PlannerStore
-  saved: (task: Task) => void
+  saved: (task: Task, created?: Task[]) => void
 }
 
 function values(task: Task) {
@@ -195,9 +221,9 @@ function values(task: Task) {
   }
 }
 function schedule(task: Task, next: ReturnType<typeof values>): Task {
-  if (JSON.stringify(values(task)) === JSON.stringify(next)) return task
   const { day, clock, end, until } = next
   if (!day) return { ...task, start: undefined, end: undefined, zone: undefined, remindBefore: undefined }
+  if (JSON.stringify(values(task)) === JSON.stringify(next)) return task
   const start = clock ? timed(day, clock) : day
   if (end && clock && !until) throw new Error('请填写结束时间，或取消设置结束日期。')
   const finish = end ? (clock ? timed(end, until) : addDays(end, 1)) : undefined
@@ -224,9 +250,39 @@ export function TaskEditor({
   const [pending, confirm] = useState<'discard' | 'remove'>()
   const [error, warn] = useState('')
   const [newStep, enter] = useState('')
+  const [period, repeat] = useState<Period>('once')
+  const [count, adjust] = useState(4)
+  const [skipped, exclude] = useState(new Set<string>())
+  const eligible = !existing && !!dates.day && draft.state !== 'done'
+  const rule = eligible ? period : 'once'
+  const items = store.read().items
+  const preview = useMemo<Preview>(() => {
+    try {
+      const first = schedule(task, dates)
+      if (first.start && first.end && localInstant(first.end) <= localInstant(first.start))
+        throw new Error('结束时间需要晚于开始时间。')
+      const slots = occurrences(first, rule, count)
+      const included = slots.map((slot, i) => !i || !skipped.has(slot.start!))
+      const selected = slots.filter((_, i) => included[i])
+      const clashes =
+        draft.state === 'done' || !first.start || allDay(first.start)
+          ? []
+          : conflicts(selected, items, task.id)
+      let at = 0
+      const rows = slots.map((slot, i) => ({
+        slot,
+        included: included[i],
+        warning: included[i] ? clashes[at++] : undefined,
+      }))
+      return { rows, selected }
+    } catch (reason) {
+      return { rows: [], selected: [], error: safeError(reason) }
+    }
+  }, [task, dates, rule, count, skipped, draft.state, items])
   const field = useRef<HTMLInputElement>(null)
   const today = dateKey()
   const changed =
+    rule !== 'once' ||
     !!newStep.trim() ||
     (draft !== task && JSON.stringify(draft) !== JSON.stringify(task)) ||
     JSON.stringify(dates) !== JSON.stringify(values(task))
@@ -244,7 +300,7 @@ export function TaskEditor({
     field.current?.focus()
   }
   async function save() {
-    if (busy) return
+    if (busy || preview.error) return
     wait(true)
     warn('')
     try {
@@ -252,8 +308,11 @@ export function TaskEditor({
       const value = newStep.trim()
         ? { ...next, checklist: [...draft.checklist, step(newStep.trim())] }
         : next
-      const result = await store.save(value, existing ? task.updated : null)
-      saved(result)
+      if (existing) saved(await store.save(value, task.updated))
+      else {
+        const created = await store.apply(staged(copies(value, preview.selected)))
+        saved(created[0], created)
+      }
       close()
     } catch (reason) {
       warn(safeError(reason))
@@ -262,6 +321,7 @@ export function TaskEditor({
     }
   }
   function move(day: string) {
+    if (!day) repeat('once')
     const end =
       dates.end && dates.day && day
         ? addDays(day, Math.round((Date.parse(dates.end) - Date.parse(dates.day)) / 86400000))
@@ -289,10 +349,13 @@ export function TaskEditor({
           <button
             className="btn primary"
             data-planner-save=""
-            disabled={!draft.title.trim() || busy || stale}
+            disabled={!draft.title.trim() || busy || stale || !!preview.error}
             onClick={() => void save()}
           >
-            {busy ? <Spinner /> : <Check size={15} />}保存
+            {busy ? <Spinner /> : <Check size={15} />}
+            {rule === 'once' || !preview.selected.length
+              ? '保存'
+              : '保存 ' + preview.selected.length + ' 项'}
           </button>
         </>
       }
@@ -316,7 +379,10 @@ export function TaskEditor({
           <select
             aria-label="任务状态"
             value={draft.state}
-            onChange={(e) => patch({ state: e.target.value as TaskState })}
+            onChange={(e) => {
+              if (e.target.value === 'done') repeat('once')
+              patch({ state: e.target.value as TaskState })
+            }}
           >
             {Object.entries(states).map(([key, label]) => (
               <option value={key} key={key}>
@@ -340,6 +406,11 @@ export function TaskEditor({
             里程碑
           </button>
         </div>
+        {draft.state === 'done' && draft.completed != null && (
+          <span className="footnote">
+            完成于 {new Date(draft.completed).toLocaleString('zh-CN', { hour12: false })}
+          </span>
+        )}
         <div className="field">
           <span>项目</span>
           <ProjectSelect projects={projects} id={draft.project} change={(project) => patch({ project })} />
@@ -400,6 +471,33 @@ export function TaskEditor({
             {task.zone ? ' · 原日历时区 ' + task.zone : ''}
           </small>
         </div>
+        {eligible && (
+          <RepeatFields
+            period={rule}
+            count={count}
+            preview={preview}
+            change={(value) => {
+              repeat(value)
+              exclude(new Set())
+            }}
+            adjust={adjust}
+            skip={(key) =>
+              exclude((previous) => {
+                const next = new Set(previous)
+                if (!next.delete(key)) next.add(key)
+                return next
+              })
+            }
+          />
+        )}
+        {preview.error && (
+          <p className="alert-panel" role="alert">
+            {preview.error}
+          </p>
+        )}
+        {rule === 'once' && preview.rows[0]?.warning && (
+          <p className="lyd-notice">与{preview.rows[0].warning}时间重叠。可调整时间或继续保存。</p>
+        )}
         {dates.day && (
           <div className="field">
             <span>提醒</span>

@@ -143,7 +143,11 @@ function message(r: Bag, attachments: boolean): ChatEntry {
     state: r.role === 'assistant' ? (r.state === 'done' ? 'done' : 'stopped') : undefined,
     attachments:
       attachments && r.role === 'user' && r.attachments !== undefined
-        ? list(r.attachments, 10, attachment)
+        ? list(
+            Array.isArray(r.attachments) ? r.attachments.filter((item) => !item?.analysis) : r.attachments,
+            10,
+            attachment,
+          )
         : undefined,
   }
 }

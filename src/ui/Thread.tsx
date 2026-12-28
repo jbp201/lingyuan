@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowRight,
   Bookmark,
   CalendarDays,
+  MonitorSmartphone,
   CheckCircle2,
   ChevronDown,
   Copy,
@@ -17,6 +18,7 @@ import {
   Presentation,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Table2,
   Trash2,
   X,
@@ -49,6 +51,8 @@ import {
 } from '../core/runner'
 import { skillById } from '../core/skills'
 import { openPdfExport } from '../core/pdf'
+import { ShareHistory } from './ShareHistory'
+import { reviseInChat } from '../core/material'
 import { usageCoverage } from '../core/receipts'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
@@ -57,12 +61,13 @@ import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })))
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
 import { Sources, sourceList } from './Sources'
 import { DispatchHistory } from './DispatchHistory'
 import { RemoteStrip, WorkTile } from './DeviceActions'
-import { useHub, withdrawRequest } from '../sync/coordinator'
+import { useHub, withdrawRequest, loadEarlier } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 
@@ -280,7 +285,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       </div>
       <p>{a.summary}</p>
       {a.detail &&
-        (a.name === 'edit_files' ? (
+        (['edit_files', 'revise_document', 'revise_slides'].includes(a.name) ? (
           <Suspense fallback={<pre>{a.detail}</pre>}>
             <ProjectPatch text={a.detail} />
           </Suspense>
@@ -521,25 +526,47 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         ))}
       {t.origin &&
         m.sharedWorks?.map((work) => <WorkTile thread={t} entry={m.id} work={work} key={work.id} />)}
+      {!t.origin &&
+        m.steps
+          ?.filter((s) => s.status === 'success' && s.reference?.startsWith('python:'))
+          .map((s) => (
+            <Suspense fallback={<Spinner />} key={s.id}>
+              <AnalysisResult scope={scope()} reference={s.reference!} />
+            </Suspense>
+          ))}
       {m.artifacts?.map((item) => (
-        <button
-          className="artifact-link"
-          key={item.id}
-          onClick={() => openStudio({ kind: item.kind, itemId: item.id })}
-        >
-          <FileText size={22} />
-          <span className="row-data">
-            <strong>{item.title}</strong>
-            <small>{kindLabels[item.kind]} · 打开编辑</small>
-          </span>
-          <ArrowRight size={16} />
-        </button>
+        <div className="ly-work-actions" key={item.id}>
+          <button
+            className="artifact-link"
+            onClick={() => openStudio({ kind: item.kind, itemId: item.id })}
+          >
+            <FileText size={22} />
+            <span className="row-data">
+              <strong>{item.title}</strong>
+              <small>{kindLabels[item.kind]} · 打开编辑</small>
+            </span>
+            <ArrowRight size={16} />
+          </button>
+          {['document', 'sheet', 'slides'].includes(item.kind) && (
+            <button
+              className="ly-revise-copy"
+              title="选择当前版本并准备修订要求，原件不变"
+              onClick={() => void reviseInChat(item.id, item.title).catch(warn)}
+            >
+              <Sparkles size={14} />
+              修订副本
+            </button>
+          )}
+        </div>
       ))}
       {!isWaiting(m) && <MessageActions entry={m} thread={t} edit={edit} />}
     </section>
   )
 }
 export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
+  const [choosing, select] = useState(false)
+  const peers = useHub((s) => s.peers.some((p) => p.permission.share))
+  const sharing = useData((s) => s.syncConversations)
   const [title, setTitle] = useState(t.title)
   const [ask, setAsk] = useState(false)
   const save = () => {
@@ -548,13 +575,14 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
   }
   return (
     <Modal title="对话选项" small close={close}>
+      {choosing && <ShareHistory task={t.id} close={close} />}
       <div className="inline-options">
         <input
           className="input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') save()
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) save()
           }}
           maxLength={160}
         />
@@ -595,6 +623,9 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             openPlan({ thread: t.id, project: t.project, title: t.title })
           }}
         />
+        {peers && sharing && !t.origin && !t.private && !t.archived && (
+          <Row title="同步到配对设备" icon={MonitorSmartphone} onClick={() => select(true)} />
+        )}
         {!t.origin && (
           <Row
             icon={ShieldCheck}
@@ -660,6 +691,32 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
         </Confirm>
       )}
     </Modal>
+  )
+}
+function Earlier({ thread, before }: { thread: ChatThread; before: string }) {
+  const [now, tick] = useState(() => Date.now())
+  const issued = thread.historyWait?.at
+  const waiting = !!issued && now - issued < 25000
+  useEffect(() => {
+    if (!issued || !waiting) return
+    const timer = setTimeout(() => tick(Date.now()), Math.max(25, issued + 25100 - Date.now()))
+    return () => clearTimeout(timer)
+  }, [issued, waiting])
+  if (!thread.historyEnabled)
+    return <div className="footnote">当前只收到近期消息。请升级原设备并刷新对话，才能取回更早记录。</div>
+  return (
+    <button className="btn" disabled={waiting} onClick={() => void loadEarlier(thread, before).catch(warn)}>
+      {waiting ? (
+        <>
+          <Spinner />
+          等待原设备返回记录
+        </>
+      ) : issued ? (
+        '重试获取更早记录'
+      ) : (
+        '从原设备取回更早记录'
+      )}
+    </button>
   )
 }
 export default function ThreadView() {
@@ -747,15 +804,20 @@ export default function ThreadView() {
               查看更早消息
             </button>
           )}
-          {thread.entries.slice(start, end).map((m) =>
-            m.id === focus ? (
-              <div ref={target} key={m.id} className="ly-found-message">
-                <Message entry={m} thread={thread} />
-              </div>
-            ) : (
-              <Message entry={m} key={m.id} thread={thread} />
-            ),
-          )}
+          {thread.entries.slice(start, end).map((m) => (
+            <Fragment key={m.id}>
+              {!thread.sourceUnavailable && thread.historyGaps?.includes(m.id) && (
+                <Earlier thread={thread} before={m.id} />
+              )}
+              {m.id === focus ? (
+                <div ref={target} key={m.id} className="ly-found-message">
+                  <Message entry={m} thread={thread} />
+                </div>
+              ) : (
+                <Message entry={m} key={m.id} thread={thread} />
+              )}
+            </Fragment>
+          ))}
           {end < thread.entries.length && (
             <button className="btn" onClick={() => extend(followingCount + 32)}>
               查看后续消息

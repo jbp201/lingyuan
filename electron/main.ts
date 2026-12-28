@@ -21,6 +21,7 @@ import { Requests } from './requests'
 import { createVault } from './vault'
 import { openLogin } from './login'
 import { presence, reveal } from './presence'
+import { Incoming, documentArguments } from './incoming'
 import { LinkHost } from './link/host'
 import { createWorkspaceService } from './workspace'
 import type { WorkspaceAction } from '../src/code/contracts'
@@ -63,8 +64,15 @@ protocol.registerSchemesAsPrivileged([
     privileges: { secure: true, standard: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
 ])
-if (!app.requestSingleInstanceLock()) app.quit()
-app.on('second-instance', () => {
+const incoming = new Incoming()
+const files = documentArguments(process.argv.slice(app.isPackaged ? 1 : 2), process.cwd())
+const ownsInstance = app.requestSingleInstanceLock({ files })
+if (!ownsInstance) app.quit()
+else incoming.add(files, process.cwd())
+app.on('second-instance', (_event, argv, cwd, payload) => {
+  const batch = (payload as { files?: unknown })?.files
+  if (incoming.add(Array.isArray(batch) ? batch : argv.slice(1), cwd))
+    emit('desktop.command', { op: 'files' })
   if (!hidden && main) reveal(main)
 })
 
@@ -119,7 +127,9 @@ function emit(topic: string, value?: unknown) {
 function mount(win: BrowserWindow) {
   const tray = presence(win, hidden, (data) => emit('desktop.command', data))
   const user = app.getPath('userData')
-  const vault = createVault(join(user, 'keystore'))
+  const vault = createVault(join(user, 'keystore'), (pending) =>
+    emit('desktop.command', { op: 'storage', pending }),
+  )
   const requests = new Requests()
   const makeHost = (profile: string) =>
     new LinkHost(
@@ -144,7 +154,7 @@ function mount(win: BrowserWindow) {
     if (closing) return
     if (tray.hideOnClose()) return
     closing = randomUUID()
-    timer = setTimeout(finish, 5500)
+    timer = setTimeout(finish, process.platform === 'win32' && process.uptime() < 16 ? 22000 : 5500)
     emit('desktop.command', { op: 'closing', token: closing })
   })
   const workspace = createWorkspaceService({
@@ -181,6 +191,7 @@ function mount(win: BrowserWindow) {
       if (process.platform !== 'darwin') win.setTitleBarOverlay(overlay(theme === 'dark'))
     },
     'desktop.tray': tray.configure,
+    'desktop.incoming': () => incoming.take(),
     'desktop.notify': ({ title, body, target }) => {
       if (!hidden && Notification.isSupported() && !win.isFocused()) {
         const n = new Notification({ title: title.slice(0, 80), body: body.slice(0, 210), silent: true })
@@ -304,6 +315,7 @@ function createMain() {
   })
 }
 void app.whenReady().then(() => {
+  if (!ownsInstance) return
   Menu.setApplicationMenu(null)
   installAssets()
   createMain()

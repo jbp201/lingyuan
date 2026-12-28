@@ -699,6 +699,13 @@ button.link-row:active,
 .modal-foot > .icon-btn:first-child {
   margin-right: auto;
 }
+.ly-storage-setup {
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 12px;
+  padding: 6px 16px;
+  text-align: center;
+}
 .toast {
   display: flex;
   align-items: center;
@@ -935,6 +942,12 @@ button.link-row:active,
   }
   .toast {
     bottom: calc(80px + var(--bottom));
+  }
+  .workspace[data-active-page='thread'] > .toast {
+    bottom: auto;
+    top: calc(61px + var(--top));
+    max-height: 28dvh;
+    overflow: auto;
   }
   .link-row {
     padding: 14px 13px;

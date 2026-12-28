@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLException;
 import okhttp3.Call;
 import okhttp3.Callback;
+import okhttp3.ConnectionPool;
 import okhttp3.OkHttpClient;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
@@ -34,6 +35,9 @@ final class NativeTransport implements AutoCloseable {
     private final java.util.concurrent.ExecutorService reads = Executors.newCachedThreadPool();
     private final OkHttpClient base = new OkHttpClient.Builder()
         .dns(NetworkTarget::publicAddresses)
+        // Keep rapid device updates on one connection, but retire idle sockets before a
+        // short-lived HTTP/1.1 gateway closes them. In-flight streams are never idle.
+        .connectionPool(new ConnectionPool(4, 3, TimeUnit.SECONDS))
         .proxy(Proxy.NO_PROXY)
         .followRedirects(false)
         .followSslRedirects(false)

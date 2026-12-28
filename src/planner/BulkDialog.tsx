@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, FileUp, Flag, Plus } from 'lucide-react'
 import type { Project } from '../core/types'
 import { safeError } from '../core/app'
@@ -7,7 +7,7 @@ import { addDays, dateKey, dateLabel, dateValid, dayOf, localZone, reschedule } 
 import { buildPlan, fromText, milestones } from './bulk'
 import { duplicates, staged } from './tasks'
 import { ProjectSelect } from './TaskDialogs'
-import { parseCalendar } from './ical'
+import { parseCalendar, readCalendar } from './ical'
 import type { PlannerStore } from './store'
 import type { Candidate, ImportSet, MilestonePreset, PlannerLinks, Task } from './contracts'
 
@@ -26,6 +26,7 @@ interface Props {
   close: () => void
   done: (tasks: Task[]) => void
 }
+const pageSize = 50
 export function BulkDialog({ plan, store, items, projects, close, done }: Props) {
   const [project, choose] = useState(plan.links.project)
   const [text, write] = useState(plan.source ?? '')
@@ -38,6 +39,10 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
   const [excluded, skip] = useState(new Set<string>())
   const [error, warn] = useState('')
   const [busy, work] = useState(false)
+  const [progress, report] = useState<number>()
+  const [page, turn] = useState(0)
+  const reading = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => reading.current?.abort(), [])
   const template = plan.kind === 'template'
   const typing = plan.kind === 'paste'
   const rows = useMemo(
@@ -46,6 +51,12 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
   )
   const blocked = useMemo(() => duplicates(items, rows, excluded), [items, rows, excluded])
   const selected = rows.filter((task, i) => !blocked[i] && !excluded.has(task.id))
+  const pages = Math.ceil(rows.length / pageSize)
+  const offset = page * pageSize
+  function cancel() {
+    if (reading.current) reading.current.abort()
+    else if (!busy) close()
+  }
   async function prepare() {
     if (busy) return
     work(true)
@@ -56,21 +67,32 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
       else if (typing) result = fromText(text)
       else {
         if (!source) throw new Error('请先选择文件。')
-        const length = source instanceof File ? source.size : source.bytes.length
-        if (length > 5 * 1024 * 1024) throw new Error('单个导入文件不能超过 5 MiB。')
-        const content =
-          source instanceof File ? await source.text() : new TextDecoder().decode(source.bytes)
-        result =
-          /\.ics$/i.test(source.name) || /BEGIN:VCALENDAR/i.test(content)
-            ? parseCalendar(content)
-            : fromText(content)
+        const input = source instanceof File ? source : source.bytes
+        if (
+          /\.(ics|ical)$/i.test(source.name) ||
+          (source instanceof File && source.type === 'text/calendar')
+        ) {
+          const controller = (reading.current = new AbortController())
+          report(0)
+          result = await readCalendar(input, controller.signal, report)
+          controller.signal.throwIfAborted()
+        } else {
+          const length = input instanceof File ? input.size : input.length
+          if (length > 5 * 1024 * 1024) throw new Error('文本清单不能超过 5 MiB，日历请使用 .ics 后缀。')
+          const content = input instanceof File ? await input.text() : new TextDecoder().decode(input)
+          result = /BEGIN:VCALENDAR/i.test(content) ? parseCalendar(content) : fromText(content)
+        }
       }
+      if (!store.active()) return
       if (!result.rows.length && !result.issues.length) throw new Error('没有识别出事项，请检查内容。')
+      turn(0)
       set(result)
       skip(new Set())
     } catch (reason) {
-      warn(safeError(reason))
+      if (!reading.current?.signal.aborted) warn(safeError(reason))
     } finally {
+      reading.current = undefined
+      report(undefined)
       work(false)
     }
   }
@@ -109,24 +131,22 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
               ? '每行一个事项，缩进内容作为执行步骤。仅用本机规则整理。'
               : '支持 .ics 日历和 UTF-8 清单。不会执行邀请、脚本或外部闹钟。'
       }
-      close={() => {
-        if (!busy) close()
-      }}
+      close={cancel}
       wide={!!batch}
       extra="lyd-modal"
       foot={
         <>
           <button
             className="btn"
-            disabled={busy}
+            disabled={busy && progress == null}
             onClick={() => {
               if (batch) {
                 set(undefined)
                 warn('')
-              } else close()
+              } else cancel()
             }}
           >
-            {batch ? '返回调整' : '取消'}
+            {batch ? '返回调整' : progress != null ? '停止读取' : '取消'}
           </button>
           {batch ? (
             <button
@@ -143,7 +163,8 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
               disabled={busy || (!template && (typing ? !text.trim() : !source))}
               onClick={() => void prepare()}
             >
-              {busy ? <Spinner /> : <CalendarDays size={15} />}预览安排
+              {busy ? <Spinner /> : <CalendarDays size={15} />}
+              {progress != null ? '读取 ' + progress + '%' : '预览安排'}
             </button>
           )}
         </>
@@ -221,12 +242,13 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
           <>
             <label className="lyd-file-pick">
               <FileUp size={22} />
-              <strong>{source?.name ?? '选择 .ics 或 .txt 文件'}</strong>
-              <small>最大 5 MiB · 重新选择</small>
+              <strong>{source?.name ?? '选择 .ics、.txt 或 .md 文件'}</strong>
+              <small>日历 32 MiB 以内 · 清单 5 MiB 以内</small>
               <input
                 type="file"
                 hidden
-                accept=".ics,.txt,.md"
+                disabled={busy}
+                accept=".ics,.ical,.txt,.md,text/calendar"
                 onChange={(event) => select(event.currentTarget.files?.[0])}
               />
             </label>
@@ -269,68 +291,96 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
                 {selected.length === available ? '取消全选' : '全选可添加项'}
               </button>
             </div>
-            <div className="lyd-imports">
-              {rows.map((row, i) => (
-                <div key={row.id} data-conflict={!!blocked[i]}>
-                  <input
-                    type="checkbox"
-                    aria-label={'导入 ' + row.title}
-                    checked={!blocked[i] && !excluded.has(row.id)}
-                    disabled={!!blocked[i]}
-                    onChange={(event) => {
-                      const next = new Set(excluded)
-                      if (event.target.checked) next.delete(row.id)
-                      else next.add(row.id)
-                      skip(next)
-                    }}
-                  />
-                  <div>
+            {pages > 1 && (
+              <nav className="lyd-pager" aria-label="日程导入分页">
+                <button className="btn sm" disabled={!page} onClick={() => turn(page - 1)}>
+                  上一页
+                </button>
+                <select
+                  className="input"
+                  aria-label="预览页码"
+                  value={page}
+                  onChange={(event) => turn(Number(event.target.value))}
+                >
+                  {Array.from({ length: pages }, (_, n) => (
+                    <option key={n} value={n}>
+                      第 {n + 1} / {pages} 页
+                    </option>
+                  ))}
+                </select>
+                <button className="btn sm" disabled={page + 1 >= pages} onClick={() => turn(page + 1)}>
+                  下一页
+                </button>
+              </nav>
+            )}
+            <div className="lyd-imports" key={page}>
+              {rows.slice(offset, offset + pageSize).map((row, n) => {
+                const i = offset + n
+                return (
+                  <div key={row.id} data-conflict={!!blocked[i]}>
                     <input
-                      className="lyd-import-name"
-                      aria-label={'第 ' + (i + 1) + ' 项名称'}
-                      maxLength={180}
-                      value={row.title}
-                      onChange={(event) =>
-                        revise(i, (prior) => ({
-                          ...prior,
-                          task: { ...prior.task, title: event.target.value },
-                        }))
-                      }
+                      type="checkbox"
+                      aria-label={'导入 ' + row.title}
+                      checked={!blocked[i] && !excluded.has(row.id)}
+                      disabled={!!blocked[i]}
+                      onChange={(event) => {
+                        const next = new Set(excluded)
+                        if (event.target.checked) next.delete(row.id)
+                        else next.add(row.id)
+                        skip(next)
+                      }}
                     />
-                    <small>
-                      {blocked[i] ||
-                        [
-                          dateLabel(row),
-                          row.checklist.length ? row.checklist.length + ' 步' : '',
-                          batch.rows[i].warning,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                    </small>
-                    {!!row.checklist.length && (
-                      <details>
-                        <summary>执行步骤</summary>
-                        {row.checklist.map((step) => (
-                          <p key={step.id}>
-                            {step.done ? '☑ ' : '□ '}
-                            {step.title}
-                          </p>
-                        ))}
-                      </details>
-                    )}
+                    <div>
+                      <input
+                        className="lyd-import-name"
+                        aria-label={'第 ' + (i + 1) + ' 项名称'}
+                        maxLength={180}
+                        value={row.title}
+                        onChange={(event) =>
+                          revise(i, (prior) => ({
+                            ...prior,
+                            task: { ...prior.task, title: event.target.value },
+                          }))
+                        }
+                      />
+                      <small>
+                        {blocked[i] ||
+                          [
+                            dateLabel(row, true),
+                            row.state === 'done' && row.completed != null
+                              ? '已完成 · ' + new Date(row.completed).toLocaleDateString('zh-CN')
+                              : '',
+                            row.checklist.length ? row.checklist.length + ' 步' : '',
+                            batch.rows[i].warning,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                      </small>
+                      {!!row.checklist.length && (
+                        <details>
+                          <summary>执行步骤</summary>
+                          {row.checklist.map((step) => (
+                            <p key={step.id}>
+                              {step.done ? '☑ ' : '□ '}
+                              {step.title}
+                            </p>
+                          ))}
+                        </details>
+                      )}
+                    </div>
+                    <input
+                      aria-label={'第 ' + (i + 1) + ' 项日期'}
+                      type="date"
+                      value={dayOf(row.start)}
+                      onChange={(event) => {
+                        const day = event.target.value
+                        if (!day || dateValid(day))
+                          revise(i, (prior) => ({ ...prior, task: reschedule(prior.task, day) }))
+                      }}
+                    />
                   </div>
-                  <input
-                    aria-label={'第 ' + (i + 1) + ' 项日期'}
-                    type="date"
-                    value={dayOf(row.start)}
-                    onChange={(event) => {
-                      const day = event.target.value
-                      if (!day || dateValid(day))
-                        revise(i, (prior) => ({ ...prior, task: reschedule(prior.task, day) }))
-                    }}
-                  />
-                </div>
-              ))}
+                )
+              })}
             </div>
           </>
         )}

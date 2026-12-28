@@ -18,6 +18,8 @@ async function loadKey() {
   const encoded = browser ? localStorage.getItem(key) : await platform.readSecret(key)
   let raw = encoded ? base64Decode(encoded) : null
   if (!raw) {
+    if (await (await db()).count('data'))
+      throw new Error('已有本机加密资料，但没有找到对应密钥。请保留资料目录并切回原系统账号。')
     raw = crypto.getRandomValues(new Uint8Array(32))
     if (browser) localStorage.setItem(key, base64Encode(raw))
     else await platform.writeSecret(key, base64Encode(raw))

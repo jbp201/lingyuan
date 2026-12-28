@@ -1,0 +1,74 @@
+.ly-range-peer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  word-break: break-all;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 11px 15px;
+  border-radius: 11px;
+  font-weight: 600;
+}
+.ly-range-filter {
+  display: flex;
+  align-items: center;
+  margin: 13px 0 6px;
+  gap: 8px;
+}
+.ly-range-filter .search-box {
+  flex: 1;
+  min-width: 0;
+}
+.ly-range-filter select {
+  width: min(39%, 160px);
+}
+.ly-range-select {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 13px;
+  margin: 6px 0;
+}
+.ly-range-select small {
+  color: var(--muted);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.ly-range-list {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.ly-range-list > p {
+  line-height: 1.8;
+  font-size: 13px;
+  padding: 19px;
+  color: var(--muted);
+}
+.ly-range-list label {
+  display: flex;
+  padding: 11px 12px;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.ly-range-list label + label {
+  border-top: 1px solid var(--line);
+}
+.ly-range-list label:has(:checked) {
+  background: var(--accent-soft);
+}
+.ly-range-list input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.ly-range-list svg {
+  color: var(--accent);
+}
+.ly-range-list > .text-btn {
+  margin: 10px;
+}

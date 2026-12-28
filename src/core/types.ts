@@ -7,6 +7,7 @@ import type { BoardRequest } from '../board/contracts'
 import type { ScanRequest } from '../scan/contract'
 import type { TeamRequest } from '../team/contracts'
 import type { PlannerRequest } from '../planner/contracts'
+import type { AnalysisTable } from '../python/agent/contracts'
 import type { OrganizeRequest } from '../organize/contracts'
 export type PageId =
   | 'home'
@@ -54,6 +55,13 @@ export type Project = {
   created: number
   done?: boolean
 }
+export type NoteSnapshot = {
+  title: string
+  content: string
+  tags: string[]
+  project?: string
+  at: number
+}
 export type Note = {
   id: string
   title: string
@@ -63,8 +71,13 @@ export type Note = {
   project?: string
   source?: string
   tags: string[]
+  pinned?: boolean
+  removed?: number
+  history?: NoteSnapshot[]
 }
 export type Attachment = {
+  analysis?: AnalysisTable
+  work?: { owner: string; kind: 'document' | 'sheet' | 'slides'; revision: number }
   id: string
   name: string
   size: number
@@ -127,6 +140,9 @@ export type Thread = {
   private?: boolean
   origin?: SourceLink
   originAt?: number
+  historyGaps?: string[]
+  historyEnabled?: boolean
+  historyWait?: { before: string; nonce: string; at: number }
   originNode?: string
   localAlias?: string
   sourceUnavailable?: boolean
@@ -161,6 +177,7 @@ export type Data = {
   imports: string[]
   threads: Thread[]
   notes: Note[]
+  noteTrash: Note[]
   projects: Project[]
   favorites: string[]
   skills: Skill[]

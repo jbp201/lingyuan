@@ -15,10 +15,12 @@ export interface PlannerView {
   items: Task[]
   now: number
   reminders: boolean
+  reminderError?: string
   error?: string
 }
 const empty = (): Disk => ({ items: [], reminders: false, delivered: {} })
-type Operation<T> = (disk: Disk) => { update?: Disk; value: T }
+type Commit<T> = { update?: Disk; value: T }
+type Operation<T> = (disk: Disk) => Commit<T> | Promise<Commit<T>>
 
 export class PlannerStore {
   readonly scope: string
@@ -30,6 +32,8 @@ export class PlannerStore {
   #disposed = false
   #channel?: BroadcastChannel
   #ledger: Record<string, string> = {}
+  // Remember OS acknowledgements even if persisting the receipt itself fails.
+  #posted = new Map<string, string>()
 
   constructor(owner: string) {
     this.scope = owner
@@ -70,6 +74,9 @@ export class PlannerStore {
   }
   #accept(disk: Disk) {
     this.#ledger = disk.delivered
+    for (const [id, when] of this.#posted) {
+      if (this.#ledger[id] === when) this.#posted.delete(id)
+    }
     this.#show({
       ready: true,
       items: disk.items,
@@ -118,9 +125,9 @@ export class PlannerStore {
         this.#ensure()
         const disk = await readData<Disk>(this.#key, empty())
         this.#ensure()
-        let action: ReturnType<Operation<T>>
+        let action: Commit<T>
         try {
-          action = operation(disk)
+          action = await operation(disk)
         } catch (error) {
           this.#accept(disk)
           throw error
@@ -171,37 +178,80 @@ export class PlannerStore {
     return this.save(finish(task, state), task.updated)
   }
   remove(task: Task) {
+    return this.removeBatch([task])
+  }
+  removeBatch(tasks: readonly Task[]) {
     return this.#write((disk) => {
-      const current = disk.items.find((row) => row.id === task.id)
-      if (current?.updated !== task.updated) throw new Error('事项已更新，请重新打开并核对。')
+      const expected = new Map(tasks.map((task) => [task.id, task.updated]))
       const delivered = { ...disk.delivered }
-      delete delivered[task.id]
+      const items = disk.items.filter((row) => {
+        if (expected.get(row.id) !== row.updated) return true
+        delete delivered[row.id]
+        return false
+      })
+      if (!tasks.length || disk.items.length - items.length !== tasks.length)
+        throw new Error('有事项已更新或已被移除，本次没有删除任何日程。')
       return {
         value: undefined,
-        update: { ...disk, delivered, items: disk.items.filter((row) => row.id !== task.id) },
+        update: { ...disk, delivered, items },
       }
     })
   }
   setReminders(enabled: boolean) {
     return this.#write((disk) => ({ value: undefined, update: { ...disk, reminders: enabled } }))
   }
-  upcoming(now: number) {
-    return this.#state.items.filter((task) => {
-      const when = reminderAt(task)
-      return when > now - 3600000 && Number.isFinite(when) && this.#ledger[task.id] !== String(when)
+  reminderIssue(message?: string) {
+    if (this.#state.reminderError !== message) this.#show({ reminderError: message })
+  }
+  get pendingReceipts() {
+    return this.#posted.size > 0
+  }
+  // If the notification succeeded but the subsequent disk write failed, retry only
+  // the receipt. A user may have moved or deleted the item since the last attempt.
+  saveReceipts() {
+    return this.#write<void>((disk) => {
+      const delivered = { ...disk.delivered }
+      const waiting = new Map(this.#posted)
+      for (const task of disk.items) {
+        const at = waiting.get(task.id)
+        if (at !== undefined && at === String(reminderAt(task))) {
+          delivered[task.id] = at
+          waiting.delete(task.id)
+        }
+      }
+      for (const id of waiting.keys()) this.#posted.delete(id)
+      return { value: undefined, update: this.pendingReceipts ? { ...disk, delivered } : undefined }
     })
   }
-  claim(now: number) {
-    return this.#write<Task[]>((disk) => {
-      if (!disk.reminders) return { value: [] }
+  #waiting(task: Task, now: number, delivered: Record<string, string>) {
+    const when = reminderAt(task)
+    return (
+      when > now - 3600000 &&
+      Number.isFinite(when) &&
+      delivered[task.id] !== String(when) &&
+      this.#posted.get(task.id) !== String(when)
+    )
+  }
+  upcoming(now: number) {
+    return this.#state.items.filter((task) => this.#waiting(task, now, this.#ledger))
+  }
+  // The same account lock covers the fresh eligibility check, native dispatch and receipt.
+  // An interrupted or rejected dispatch must not consume a reminder.
+  deliverDue(notify: (due: Task[]) => Promise<boolean>) {
+    return this.#write<void>(async (disk) => {
+      if (!disk.reminders) return { value: undefined }
+      const now = Date.now()
+      const pending = disk.items.filter(
+        (task) => reminderAt(task) <= now && this.#waiting(task, now, disk.delivered),
+      )
+      if (!pending.length || !(await notify(pending))) return { value: undefined }
       const delivered = { ...disk.delivered }
-      const pending = disk.items.filter((task) => {
-        const when = reminderAt(task)
-        if (when > now || when <= now - 3600000 || delivered[task.id] === String(when)) return false
-        delivered[task.id] = String(when)
-        return true
-      })
-      return { value: pending, update: pending.length ? { ...disk, delivered } : undefined }
+      for (const task of pending) {
+        const when = String(reminderAt(task))
+        delivered[task.id] = when
+        this.#posted.set(task.id, when)
+      }
+      return { value: undefined, update: { ...disk, delivered } }
     })
   }
   dispose() {

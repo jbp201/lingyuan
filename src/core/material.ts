@@ -1,4 +1,4 @@
-import { id, scope, show, toast, ui } from './app'
+import { id, scope, show, toast, ui, newChat } from './app'
 import type { Attachment, Note } from './types'
 import { base64Encode } from '../shared/lan'
 
@@ -6,6 +6,9 @@ export const attachmentTypes =
   '.docx,.pptx,.xlsx,.txt,.md,.csv,.tsv,.json,.py,.css,.js,.ts,.html,.tex,.bib,.ris,.pdf,.png,.jpg,.jpeg,.webp,.gif'
 export function selected(file: Attachment) {
   const current = ui().attachments
+  if (current.some((m) => !!m.analysis !== !!file.analysis))
+    throw new Error('本机分析表不能与普通上传文件混合，请单独发起。')
+  if (file.analysis && current.length >= 3) throw new Error('最多选择 3 张本机分析表。')
   if (current.some((c) => c.id === file.id)) return
   if (current.length >= 10) throw new Error('每次最多加入 10 份材料')
   show({ attachments: [...current, file], activeDialog: undefined })
@@ -19,11 +22,42 @@ export function attachNote(note: Note) {
     kind: 'note',
   })
 }
+export async function studioMaterial(itemId: string, name: string): Promise<Attachment> {
+  const owner = scope()
+  const { readStudioText, loadWork, flushStudioItem, contentText } = await import('../studio/library')
+  await flushStudioItem(itemId, owner)
+  const { content, revision } = await loadWork(itemId, owner)
+  const kind = content.kind
+  const full =
+    content.kind === 'document'
+      ? content.text
+      : content.kind === 'pdf'
+        ? await readStudioText(itemId, owner)
+        : contentText(content)
+  if (scope() !== owner) throw new Error('请在当前账号下重新选择作品。')
+  if (!full.trim()) throw new Error('该作品暂时没有可读取的文字')
+  const text =
+    full.length > 100000 ? full.slice(0, 100000) + '\n[材料较长，仅提供前 100000 个字符。]' : full
+  const work =
+    kind === 'document' || kind === 'sheet' || kind === 'slides'
+      ? ({ owner, revision, kind } as const)
+      : undefined
+  return { id: itemId, name, text, work, size: new Blob([text]).size, kind: 'studio' }
+}
 export async function attachStudio(itemId: string, name: string) {
-  const { readStudioText } = await import('../studio/library')
-  const text = await readStudioText(itemId, scope())
-  if (!text.trim()) throw new Error('该作品暂时没有可读取的文字')
-  selected({ id: itemId, name, text, size: new Blob([text]).size, kind: 'studio' })
+  const target = ui().thread
+  const file = await studioMaterial(itemId, name)
+  if (ui().thread !== target) throw new Error('对话已切换，请重新选择作品。')
+  selected(file)
+}
+export async function reviseInChat(itemId: string, title: string) {
+  const file = await studioMaterial(itemId, title)
+  if (!file.work) throw new Error('请选择文稿、工作簿或演示。')
+  const skillId =
+    file.work.kind === 'sheet' ? 'spreadsheet' : file.work.kind === 'slides' ? 'slides' : 'office-clerk'
+  const prompt = '请修订所选作品《' + title + '》，保留原件并先展示差异。我的具体要求是'
+  newChat(prompt, { mode: 'execute', skillId })
+  selected(file)
 }
 export async function asMaterial(file: File): Promise<Attachment> {
   const { name, size } = file

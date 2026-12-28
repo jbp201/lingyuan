@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronsDown,
   FileCode2,
+  Files,
   History,
   LockKeyhole,
   Maximize2,
@@ -42,7 +43,17 @@ const starters = [
   ['设计实现方案', '先阅读相关实现，列出可以独立交付的小步骤与验证方法。我的目标是：'],
 ]
 
-export function ProjectAssistant({ workspace, close }: { workspace: CodeWorkspace; close: () => void }) {
+export function ProjectAssistant({
+  workspace,
+  close,
+  onManageContext,
+  contextCount = 0,
+}: {
+  workspace: CodeWorkspace
+  close: () => void
+  onManageContext?: () => void
+  contextCount?: number
+}) {
   const project = useSyncExternalStore(workspace.subscribe, () => workspace.project)
   const path = useSyncExternalStore(workspace.subscribe, () => workspace.active?.path)
   const { session, focus } = useProjectChat()
@@ -248,6 +259,17 @@ export function ProjectAssistant({ workspace, close }: { workspace: CodeWorkspac
           <IconButton icon={ChevronsDown} label="滚动到项目回复" onClick={bottom} extra="ly-pa-bottom" />
         )}
         <div className="ly-pa-relate">
+          {onManageContext && (
+            <button
+              className="ly-pa-context"
+              onClick={onManageContext}
+              title="选择多个文件与代码片段"
+              aria-label="管理项目上下文"
+            >
+              <Files size={14} />
+              上下文{contextCount ? ' ' + contextCount : ''}
+            </button>
+          )}
           {path && (
             <button onClick={() => void include().catch(warn)} title="添加当前文件片段到输入框">
               <Plus size={13} />
@@ -287,7 +309,7 @@ export function ProjectAssistant({ workspace, close }: { workspace: CodeWorkspac
               editCodeDraft({ text: e.target.value, location: e.target.value ? draft.location : undefined })
             }
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
+              if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
               if (e.key === 'Enter' && !e.shiftKey && (!isAndroid || e.ctrlKey)) {
                 e.preventDefault()
                 void send()

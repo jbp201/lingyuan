@@ -54,7 +54,6 @@ import {
   sendText,
   setCloudEnabled,
   setPermission,
-  shareRecent,
   useHub,
 } from '../sync/coordinator'
 import { peerKey, type HandOff, type InboxItem, type Peer } from '../sync/wire'
@@ -62,6 +61,7 @@ import { formatBytes } from '../shared/lan'
 import type { CloudDevice } from '../sync/cloud'
 import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
+import { ShareHistory } from './ShareHistory'
 
 interface ShareRequest {
   file?: File
@@ -489,7 +489,7 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
           onClick={() => setHistory(true)}
         >
           <History size={15} />
-          同步最近任务
+          选择同步任务
         </button>
       </div>
       {access && (
@@ -505,20 +505,7 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
             : '新请求可能立即使用模型额度。需要写入或执行命令时仍须单独确认。'}
         </Confirm>
       )}
-      {askHistory && (
-        <Confirm
-          title="发送最近 20 个任务？"
-          action="同步"
-          close={() => setHistory(false)}
-          confirm={async () => {
-            const count = await shareRecent(peer)
-            toast(count ? '已加入队列，共 ' + count + ' 个任务' : '没有可同步的任务')
-          }}
-        >
-          将在「{peer.name}
-          」上保存本机最近对话的副本，仅同步每条的近期消息。已归档、仅本机和来自其他设备的任务不会发送。
-        </Confirm>
-      )}
+      {askHistory && <ShareHistory fixed={peer} close={() => setHistory(false)} />}
     </>
   )
 }
