@@ -33,6 +33,8 @@ function select(key){
 }
 for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>select(b.dataset.mode))
 const phoneCaptions={
+  mobileList:'在安卓任务中心查看电脑发来的对话和任务进度',
+  mobileHandoff:'将读书会对话中的两条消息交给工作室电脑继续',
   mobileTask:'在安卓端核对电脑准备创建的文稿',
   mobileProgress:'配对的工作室电脑正在整理模拟展览反馈',
   mobileRelay:'在安卓端选择 15、30、60 或 120 分钟的限时后台接力'
@@ -46,9 +48,12 @@ for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('cli
   document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
   if(matchMedia('(max-width:730px)').matches)image.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 })
-$('.zoom').onclick=()=>{
-  $('#zoom img').src=$('#screen').src;$('#zoom img').alt=$('#screen').alt;$('#zoom').showModal()
-}
+for(const zoom of document.querySelectorAll('.zoom,.relay-phone button'))zoom.addEventListener('click',()=>{
+  const screenshot=zoom.querySelector('img')
+  $('#zoom img').src=screenshot.src
+  $('#zoom img').alt=screenshot.alt
+  $('#zoom').showModal()
+})
 $('#zoom button').onclick=()=>$('#zoom').close()
 $('#zoom').onclick=e=>{if(e.target===$('#zoom'))$('#zoom').close()}
 const binary=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0))

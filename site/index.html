@@ -55,13 +55,15 @@
     </section>
     <section class="join" id="link">
       <div class="wrap join-inner">
-        <div class="relay-phone"><div class="phone-frame"><img id="relay-screen" loading="lazy" src="./media/mobileTask.webp" width="864" height="1920" alt="在灵元安卓端核对电脑准备创建的文稿"></div></div>
+        <div class="relay-phone"><button type="button" aria-label="放大手机画面" class="phone-frame"><img id="relay-screen" loading="lazy" src="./media/mobileList.webp" width="864" height="1920" alt="在安卓任务中心查看电脑发来的对话和任务进度"></button></div>
         <div>
           <p class="eyebrow">02　设备接力</p><h2>下一步，在手机上决定</h2>
           <p class="lede">手机上的对话可以回到电脑，电脑上的任务也能在手机上回复、补充要求或停止。原设备保持运行，才能继续执行任务。</p>
           <div class="device-shot-choice" role="group" aria-label="切换手机画面">
-            <button type="button" data-phone="mobileTask" aria-pressed="true">审核操作</button>
+            <button type="button" data-phone="mobileList" aria-pressed="true">任务中心</button>
             <button type="button" data-phone="mobileProgress" aria-pressed="false">跟进进度</button>
+            <button type="button" data-phone="mobileTask" aria-pressed="false">审核操作</button>
+            <button type="button" data-phone="mobileHandoff" aria-pressed="false">交接对话</button>
             <button type="button" data-phone="mobileRelay" aria-pressed="false">后台提醒</button>
           </div>
           <ol class="steps">
