@@ -12,6 +12,10 @@ import type {
   NearbyHost,
   NoticeTarget,
   PlatformBridge,
+  RelaySession,
+  RelayDuration,
+  RelaySource,
+  RelayAcknowledgement,
   SharedFile,
   SharePayload,
 } from './contracts'
@@ -26,6 +30,9 @@ type EventData = { text?: string; file?: SharedSource; files?: SharedSource[]; i
 type FileChunk = Transfer & { base64: string }
 type NetworkHeader = Omit<NativeReply, 'body'>
 type Native = {
+  relaySession(options: { minutes: RelayDuration; sources?: RelaySource[] }): Promise<RelaySession>
+  relayAck(options: RelayAcknowledgement): Promise<void>
+  relayStatus(): Promise<RelaySession>
   readSecret(options: { key: string }): Promise<{ value?: string }>
   writeSecret(options: { key: string; value: string | null }): Promise<void>
   openRequest(options: NativeRequest & Transfer & { staged?: boolean }): Promise<NetworkHeader>
@@ -55,6 +62,7 @@ type Native = {
   addListener(name: 'shared', callback: (data: EventData) => void): Promise<PluginListenerHandle>
   addListener(name: 'back', callback: () => void): Promise<PluginListenerHandle>
   addListener(name: 'resume', callback: () => void): Promise<PluginListenerHandle>
+  addListener(name: 'relayTick', callback: (state: RelaySession) => void): Promise<PluginListenerHandle>
   addListener(
     name: 'windowState',
     callback: (state: AndroidWindowState) => void,
@@ -323,6 +331,20 @@ export const android: PlatformBridge = {
   },
   openNotificationSettings: () => bridge.openNotificationSettings(),
   onNotice: observeNotices,
+  relaySession: (minutes, sources) => bridge.relaySession({ minutes, sources }),
+  relayAck: (ack) => bridge.relayAck(ack),
+  relayStatus: () => bridge.relayStatus(),
+  onRelayTick(callback) {
+    let active = true
+    const handler = bridge.addListener('relayTick', (value) => {
+      if (active) callback(value)
+    })
+    void handler.catch(() => {})
+    return () => {
+      active = false
+      void handler.then((h) => h.remove()).catch(() => {})
+    }
+  },
   onResume(callback) {
     let active = true
     const listener = bridge.addListener('resume', () => {

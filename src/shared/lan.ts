@@ -75,7 +75,7 @@ export type HostAction =
   | { op: 'send'; id: string; packet: PacketBody }
   | { op: 'remove'; id: string; deviceId: string }
 
-export type Channel = { name: string; access: Access; items: Packet[] }
+export type Channel = { name: string; access: Access; items: Packet[]; cursor?: string }
 
 export function isLanAddress(raw: string) {
   if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(raw)) return false

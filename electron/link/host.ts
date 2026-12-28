@@ -87,6 +87,10 @@ export class LinkHost {
   private identity?: HostIdentity
   private invite?: { code: string; expires: number; attempts: number }
   private requests = new Map<string, Decision>()
+  private watches = new Map<string, { device: string; expires: number }>()
+  private clearWatch(device: string) {
+    for (const [key, watch] of this.watches) if (watch.device === device) this.watches.delete(key)
+  }
   private book: DeviceBook
   private exchange = new Exchange()
   private boot?: Promise<void>
@@ -109,6 +113,7 @@ export class LinkHost {
     const now = Date.now()
     if (this.invite && this.invite.expires <= now) this.invite = undefined
     for (const [id, v] of this.requests) if (v.entry.expires <= now) this.requests.delete(id)
+    for (const [key, v] of this.watches) if (v.expires <= now) this.watches.delete(key)
   }
   snapshot(): HostStatus {
     this.prune()
@@ -180,6 +185,7 @@ export class LinkHost {
     return this.snapshot()
   }
   private async revoke(id: string) {
+    this.clearWatch(id)
     for (const [pairId, p] of this.requests) if (p.deviceId === id) this.requests.delete(pairId)
     await this.book.forget(id)
     this.exchange.remove(id)
@@ -274,6 +280,7 @@ export class LinkHost {
     this.invite = undefined
     this.identity = undefined
     this.requests.clear()
+    this.watches.clear()
     this.exchange.reset()
   }
   private authorize(req: IncomingMessage) {
@@ -346,11 +353,38 @@ export class LinkHost {
         return send(res, { state: 'approved', deviceId: pair.deviceId, key: pair.key })
       return send(res, { state: 'pending' })
     }
+    if (path === '/v1/relay/status' && (method === 'GET' || method === 'DELETE')) {
+      const match = /^Relay ([a-zA-Z0-9_-]{43})$/.exec(req.headers.authorization || '')
+      const key = match ? hash(match[1]) : ''
+      const grant = this.watches.get(key)
+      if (!grant || !this.book.get(grant.device)) throw new LinkFault(401, '限时提醒已停止')
+      if (method === 'DELETE') {
+        this.watches.delete(key)
+        return send(res, { ok: true })
+      }
+      return send(res, { cursor: this.exchange.cursor(grant.device) })
+    }
     const client = this.authorize(req)
     for (const [pid, entry] of this.requests) if (entry.deviceId === client.id) this.requests.delete(pid)
+    if (path === '/v1/relay/watch' && method === 'POST') {
+      const { minutes } = await body(req, 384)
+      const current = this.authorize(req)
+      if (typeof minutes !== 'number' || ![15, 30, 60, 120].includes(minutes))
+        throw new LinkFault(400, '请选择接力时长')
+      const ticket = token()
+      const expires = Date.now() + minutes * 60000
+      this.clearWatch(current.id)
+      this.watches.set(hash(ticket), { device: current.id, expires })
+      return send(res, { ticket, expires, cursor: this.exchange.cursor(current.id) })
+    }
     if (path === '/v1/channel' && method === 'GET') {
       const revision = this.run + '-' + this.revision
-      const value = { revision, access: client.access, name: this.identity?.name }
+      const value = {
+        revision,
+        access: client.access,
+        name: this.identity?.name,
+        cursor: this.exchange.cursor(client.id),
+      }
       return send(
         res,
         url.searchParams.get('revision') === revision

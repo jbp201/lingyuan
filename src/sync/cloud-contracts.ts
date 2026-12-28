@@ -82,6 +82,8 @@ export interface SendReceipt {
 }
 
 export interface PollResult extends CloudState {
+  /** Leave this and later messages unacknowledged until the foreground can process them. */
+  held?: boolean
   delivered: number
   skipped: number
   rejected: { id: string; reason: 'link' | 'cipher' }[]

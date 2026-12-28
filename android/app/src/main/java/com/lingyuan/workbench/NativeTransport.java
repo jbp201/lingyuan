@@ -17,6 +17,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import javax.net.ssl.SSLException;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -106,6 +107,51 @@ final class NativeTransport implements AutoCloseable {
         staged.remove(id);
         Exchange exchange = active.get(id);
         if (exchange != null) exchange.finish(true);
+    }
+
+    /** A bounded status lookup, separate from WebView streams. The caller owns cancellation. */
+    Runnable checkRelay(NetworkTarget target, BiConsumer<Integer, String> result) {
+        class Check implements Runnable {
+            private volatile boolean stopped;
+            private volatile Call request;
+
+            void cancel() {
+                stopped = true;
+                Call call = request;
+                if (call != null) call.cancel();
+            }
+
+            @Override public void run() {
+                int code = 0;
+                String data = null;
+                try {
+                    if (stopped) return;
+                    Call call = target.open(base);
+                    request = call;
+                    call.timeout().timeout(8, TimeUnit.SECONDS);
+                    if (stopped) {
+                        call.cancel();
+                        return;
+                    }
+                    try (Response response = call.execute()) {
+                        code = response.code();
+                        if (code == 200 && response.body() != null) {
+                            try (ResponseBody sample = response.peekBody(2049)) {
+                                if (sample.contentLength() <= 2048) data = sample.string();
+                            }
+                        }
+                    }
+                } catch (Exception offline) {
+                    // A later tick can retry. Never log an authorization header or response body.
+                } finally {
+                    request = null;
+                }
+                if (!stopped) result.accept(code, data);
+            }
+        }
+        Check check = new Check();
+        reads.execute(check);
+        return check::cancel;
     }
 
     private final class Exchange implements Callback {

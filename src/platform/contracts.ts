@@ -18,6 +18,12 @@ export type NativeReply = {
 export type NearbyHost = { name: string; host: string; port: number; id?: string }
 export type SharedFile = { name: string; bytes: Uint8Array; mime?: string; modified?: number }
 export type SharePayload = { text?: string; file?: SharedFile; files?: SharedFile[]; issue?: string }
+export type RelayDuration = 0 | 15 | 30 | 60 | 120
+export type RelaySession = { until: number }
+export type RelaySource = { ticket: string; expires: number; cursor: string } & (
+  { channel: 'account' } | { channel: 'lan'; host: string; port: number; pin: string }
+)
+export type RelayAcknowledgement = RelaySession & { channel: RelaySource['channel']; cursor: string }
 export type NoticeTarget = {
   scope: string
   page: 'thread' | 'tasks' | 'link' | 'usage' | 'planner'
@@ -41,6 +47,10 @@ export interface PlatformBridge {
   notify?(title: string, body: string, target?: NoticeTarget): Promise<void>
   onNotice?(callback: (target: NoticeTarget) => void): () => void
   onResume?(callback: () => void): () => void
+  relaySession?(minutes: RelayDuration, sources?: RelaySource[]): Promise<RelaySession>
+  relayAck?(options: RelayAcknowledgement): Promise<void>
+  relayStatus?(): Promise<RelaySession>
+  onRelayTick?(callback: (state: RelaySession) => void): () => void
   notificationPermission?(): Promise<'granted' | 'prompt' | 'denied'>
   requestNotificationPermission?(): Promise<boolean>
   openNotificationSettings?(): Promise<void>

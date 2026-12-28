@@ -108,6 +108,32 @@ final class NoticeCenter {
         return runtimeGranted() && manager.areNotificationsEnabled() && !channelBlocked();
     }
 
+    // One private hint per channel. A tap opens the task center and lets the normal client receive.
+    void relayMessage(String channel, long remaining) {
+        if (!enabled() || remaining <= 0) return;
+        PendingIntent open = PendingIntent.getActivity(context, Integer.MAX_VALUE, HomeShortcuts.launch(context, "tasks"),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        var notice = new NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.lingyuan_symbol)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText("配对设备有新消息，点此继续接收")
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(remaining)
+            .setContentIntent(open)
+            .build();
+        if (Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            manager.notify("relay-" + channel, 1, notice);
+        }
+    }
+
+    void clearRelayMessage(String channel) {
+        manager.cancel("relay-" + channel, 1);
+    }
+
     Intent settings() {
         if (runtimeGranted() && manager.areNotificationsEnabled() && channelBlocked()) {
             return new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

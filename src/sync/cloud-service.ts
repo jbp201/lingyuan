@@ -4,7 +4,8 @@ import { CloudError, type CloudOptions, type Device, type Invite, type SyncResul
 import { publicBytes, validId, validLink, type Identity } from './cloud-box'
 
 const root = 'https://tonkenbyg.com/lingyuan/api/v1'
-type Endpoint = '/devices' | '/pair' | '/answer' | '/forget' | '/send' | `/sync?after=${number}`
+type Endpoint =
+  '/devices' | '/pair' | '/answer' | '/forget' | '/send' | '/relay/watch' | `/sync?after=${number}`
 
 function requestError(error: unknown): CloudError {
   if (error instanceof CloudError) return error

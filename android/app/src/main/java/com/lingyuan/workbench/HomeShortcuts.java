@@ -22,6 +22,12 @@ final class HomeShortcuts {
         return context.getPackageName() + ".shortcut." + key;
     }
 
+    static Intent launch(Context context, String key) {
+        return new Intent(context, MainActivity.class)
+            .setAction(actionName(context, key))
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
     static String destination(Context context, Intent intent) {
         for (Action action : ACTIONS) {
             if (actionName(context, action.key()).equals(intent.getAction())) return action.key();
@@ -44,13 +50,10 @@ final class HomeShortcuts {
                 int rank = i;
                 changed |= existing.stream().noneMatch(item -> item.getId().equals(action.key())
                     && label.contentEquals(item.getShortLabel()) && item.getRank() == rank);
-                Intent launch = new Intent(context, MainActivity.class)
-                    .setAction(actionName(context, action.key()))
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 shortcuts.add(new ShortcutInfo.Builder(context, action.key())
                     .setShortLabel(label)
                     .setIcon(Icon.createWithResource(context, action.icon()))
-                    .setIntent(launch)
+                    .setIntent(launch(context, action.key()))
                     .setRank(i)
                     .build());
             }

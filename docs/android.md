@@ -59,3 +59,17 @@ $env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
 - 点“拍照扫描”才会请求相机权限并启动系统相机。扫描底图和修订内容保存在当前空间的本机加密存储中。PDF 以图像方式导出，文字可另存、送到科研办公或带入对话。
 - 图片识字使用随包发布的 [ML Kit 中文识别模型](https://developers.google.com/ml-kit/vision/text-recognition/v2/android)。它同时支持中文和拉丁文字，首次使用无需额外下载模型。处理时会按照片方向旋转，限制解码尺寸，结束后删除临时文件。根据 [ML Kit 数据处理说明](https://developers.google.com/ml-kit/terms)，图片和识别结果在设备上处理，SDK 仍可能连接 Google 获取更新，并发送性能和功能使用指标。
 - 语音输入可选普通话或英语。点开始听写时才申请麦克风权限，离开听写窗口会停止录音。Android 12 及以上优先使用设备端识别。没有设备端模型时，可选择系统语音服务。[系统的离线偏好](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) 由识别服务自行处理，仍可能联网。灵元不保存录音，确认后仅将识别出的文字插入输入框。
+
+## 限时后台接力
+
+先配对一台允许对话接力的设备，保持电脑端灵元运行。在手机前台进入“设备接力 → 限时后台接力”，选择 15、30、60 或 120 分钟，再点“开启”。灵元要求先允许通知，方便随时查看接力状态和停止按钮。若系统已允许通知却仍无法启动，请在灵元的通知设置中检查“灵元任务”和“限时后台接力”两个频道。
+
+切换应用或锁屏后，手机会尝试收发本人已配对设备之间的加密文字消息与任务进度。新任务等你确认，文件和日程留到前台处理。通知显示截止时间，点通知可打开任务中心，展开后点“停止接力”即可结束。当系统允许单独划掉这条通知时，划掉也会结束接力。切换账号、解除配对、从最近任务中移除应用或工作台进程结束后，不会自动恢复。
+
+这项功能使用 Android [跨设备消息前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types#remote-messaging)，只在用户手动开启的时段内运行。应用声明 [前台服务权限](https://developer.android.com/develop/background-work/services/fgs/declare) `FOREGROUND_SERVICE` 和 `FOREGROUND_SERVICE_REMOTE_MESSAGING`。服务复用当前工作台的加密消息通道，退到后台时立即尝试收发，随后约每 12 秒触发一次。服务不额外保存账号、配对凭据或聊天记录。
+
+Android 可能[暂停后台页面的网络回调](https://developer.chrome.com/docs/web-platform/page-lifecycle-api#frozen)。如果电脑或账号服务支持限时提醒，手机会在开启时为对应通道申请只读的短期票据。某个通道超过 24 秒没有确认收发时，原生服务会在系统允许的情况下核对该通道的最新收件序号。序号增加时只提示“配对设备有新消息，点此继续接收”。同一通道的提醒会合并，最多每分钟一次。点通知回到应用后，工作台才继续接收和处理消息。
+
+序号检查不读取正文、不标记已读。局域网仍需校验已配对电脑的证书指纹，账号提醒只访问固定的灵元服务地址。手机仅在内存中保留本次提醒票据。停止接力会取消进行中的检查并清除票据。票据失效后，该通道的序号检查也会停止。
+
+接力会使用电量和流量。通知中的时间表示本次会话的上限，不能保证对端在线或消息实时送达。灵元不申请电池优化豁免，也不持有唤醒锁。[系统休眠](https://developer.android.com/training/monitoring-device-state/doze-standby)、网络中断、厂商省电策略或 WebView 暂停都可能延迟收发。休眠中到期时，系统恢复调度后会先检查截止时间并结束过期会话。回到前台后可查看最新消息。

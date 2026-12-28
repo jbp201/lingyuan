@@ -155,6 +155,15 @@ export async function pair(invite: Invite, pending: (value: PendingPair) => void
   }
 }
 const auth = (c: MobileConnection) => 'Bearer ' + c.deviceId + '.' + c.key
+export const issueWatch = (c: MobileConnection, minutes: number, signal: AbortSignal) =>
+  request<{ ticket: string; expires: number; cursor: string }>(
+    c,
+    '/v1/relay/watch',
+    'POST',
+    { minutes },
+    auth(c),
+    signal,
+  )
 export const readChannel = (c: MobileConnection, rev?: string, signal?: AbortSignal) =>
   request<Channel & { revision: string }>(
     c,

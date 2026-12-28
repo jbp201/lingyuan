@@ -87,6 +87,24 @@ final class NetworkTarget {
         }
     }
 
+    // Background status requests cannot supply a URL, method, redirects, cookies or extra headers.
+    // Reuse the same DNS restrictions and paired desktop certificate checks as interactive traffic.
+    NetworkTarget(boolean lan, String host, int port, String pin, char[] ticket) {
+        local = lan;
+        if (lan && (host == null || !isLocal(host) || port < 1 || port > 65535 ||
+                pin == null || !pin.matches("[0-9a-f]{64}"))) {
+            throw new IllegalArgumentException("Invalid paired endpoint");
+        }
+        url = new HttpUrl.Builder().scheme("https").host(lan ? host : STATION).port(lan ? port : 443)
+            .encodedPath(lan ? "/v1/relay/status" : "/lingyuan/api/v1/relay/status").build();
+        expected = lan ? pin : null;
+        probe = false;
+        method = "GET";
+        body = null;
+        headers = new JSObject().put("Accept", "application/json")
+            .put("Authorization", "Relay " + new String(ticket));
+    }
+
     static boolean isLocal(String host) {
         String[] fields = host.split("\\.", -1);
         if (fields.length != 4) return false;

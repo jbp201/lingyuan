@@ -35,6 +35,10 @@ function clip(value: unknown, max = 128) {
 export class Exchange {
   private packets: Envelope[] = []
   private blobs = new Map<string, string>()
+  private cursors = new Map<string, number>()
+  cursor(deviceId: string) {
+    return String(this.cursors.get(deviceId) ?? 0)
+  }
   private used = 0
   list() {
     return this.packets.slice()
@@ -109,6 +113,8 @@ export class Exchange {
         (p) => p.deviceId !== deviceId || p.kind !== kind || p.from !== side || p.ref !== ref,
       )
     this.packets.push(packet)
+    if (side === 'desktop' && ['chat', 'review', 'progress', 'result', 'text'].includes(kind))
+      this.cursors.set(deviceId, (this.cursors.get(deviceId) ?? 0) + 1)
     let total = 0
     for (let i = this.packets.length - 1; i >= 0; i--) {
       const p = this.packets[i]
@@ -133,6 +139,7 @@ export class Exchange {
   }
   reset() {
     this.packets = []
+    this.cursors.clear()
     this.blobs.clear()
     this.used = 0
   }

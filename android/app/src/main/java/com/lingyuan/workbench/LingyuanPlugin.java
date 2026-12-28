@@ -8,13 +8,17 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
+import androidx.lifecycle.Lifecycle;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.WebViewListener;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
@@ -35,6 +39,9 @@ public final class LingyuanPlugin extends Plugin {
     private final List<PluginCall> noticeRequests = new ArrayList<>();
     private boolean paused;
     private volatile boolean closed;
+    private RelayService.Session relay;
+    private volatile long relayUntil;
+    private WebViewListener relayLifecycle;
     private Boolean keyboardVisible;
     private boolean splitWindow;
     // Save a rotated account token without waiting for a large document provider to finish.
@@ -54,6 +61,7 @@ public final class LingyuanPlugin extends Plugin {
         noticeCenter = new NoticeCenter(getContext());
         files = new MobileFiles(getContext());
         network = new NativeTransport();
+        relay = new RelayService.Session(getContext(), network, noticeCenter, this::relayChanged);
         getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (hasListeners("back")) notifyListeners("back", new JSObject());
@@ -439,6 +447,63 @@ public final class LingyuanPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod public void relaySession(PluginCall call) {
+        Object value = call.getData().opt("minutes");
+        int minutes = value instanceof Number n && n.doubleValue() == n.intValue() ? n.intValue() : -1;
+        if (minutes != 0 && minutes != 15 && minutes != 30 && minutes != 60 && minutes != 120) {
+            call.reject("请选择 15、30、60 或 120 分钟。", "RELAY_DURATION");
+            return;
+        }
+        if (minutes != 0 && !hasListeners("relayTick")) {
+            call.reject("接力通道尚未就绪，请稍后重试。", "RELAY_UNAVAILABLE");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            if (minutes == 0) {
+                relay.stop();
+                call.resolve(new JSObject().put("until", 0));
+            } else if (closed || paused || getActivity().isFinishing() ||
+                    !getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
+                call.reject("请在灵元打开时手动开启后台接力。", "RELAY_FOREGROUND");
+            } else if (!noticeCenter.enabled()) {
+                call.reject("请先允许灵元通知，再开启后台接力。", "NOTICE_PERMISSION");
+            } else {
+                relay.start(call, minutes);
+            }
+        });
+    }
+
+    @PluginMethod public void relayStatus(PluginCall call) {
+        getActivity().runOnUiThread(() -> call.resolve(new JSObject().put("until", relay.status())));
+    }
+
+    @PluginMethod public void relayAck(PluginCall call) {
+        Object value = call.getData().opt("until");
+        long until = value instanceof Number n && n.doubleValue() == n.longValue() ? n.longValue() : 0;
+        String channel = call.getString("channel", "");
+        String cursor = call.getString("cursor", "");
+        getActivity().runOnUiThread(() -> {
+            if (!closed) relay.acknowledge(until, channel, cursor);
+            call.resolve();
+        });
+    }
+
+    private void relayChanged(long until) {
+        relayUntil = until;
+        if (closed) return;
+        // Never retain timer events. A delayed WebView must not replay an expired session.
+        getBridge().execute(() -> {
+            if (closed || until != relayUntil) return;
+            if (hasListeners("relayTick")) {
+                notifyListeners("relayTick", new JSObject().put("until", until));
+            } else if (until > 0) {
+                getActivity().runOnUiThread(() -> {
+                    if (relayUntil == until) relay.stop();
+                });
+            }
+        });
+    }
+
     private String noticePermissionState() {
         if (noticeCenter.enabled()) return "granted";
         if (!noticeCenter.runtimeGranted() && getPermissionState("notices") != PermissionState.DENIED) {
@@ -533,7 +598,23 @@ public final class LingyuanPlugin extends Plugin {
     }
 
     @Override protected void handleOnStart() {
+        if (relayLifecycle == null) {
+            relayLifecycle = new WebViewListener() {
+                @Override public void onPageStarted(WebView view) { relay.stop(); }
+
+                @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                    relay.stop();
+                    return false;
+                }
+            };
+            getBridge().addWebViewListener(relayLifecycle);
+        }
+        relay.background(false);
         if (!disk.isShutdown()) disk.execute(files::cleanExpired);
+    }
+
+    @Override protected void handleOnStop() {
+        relay.background(true);
     }
 
     void trimIdle() {
@@ -546,6 +627,8 @@ public final class LingyuanPlugin extends Plugin {
 
     @Override protected void handleOnDestroy() {
         closed = true;
+        relay.stop();
+        if (relayLifecycle != null) getBridge().removeWebViewListener(relayLifecycle);
         if (discovery != null) discovery.finish(true);
         waiting.clear();
         noticeRequests.clear();

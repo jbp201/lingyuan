@@ -281,6 +281,23 @@ export class CloudClient {
     return page
   }
 
+  watch(minutes: number, signal?: AbortSignal) {
+    return this.#operate(signal, async (active, s) => {
+      const value = await active.service.call('/relay/watch', 'POST', { minutes }, s)
+      if (
+        typeof value.ticket !== 'string' ||
+        typeof value.cursor !== 'string' ||
+        typeof value.expires !== 'number'
+      )
+        throw new CloudError('response', '未能启用原生提醒。')
+      return {
+        channel: 'account' as const,
+        ticket: value.ticket,
+        cursor: value.cursor,
+        expires: value.expires,
+      }
+    })
+  }
   refresh(signal?: AbortSignal): Promise<CloudState> {
     return this.#operate(signal, async (active, s) => {
       await this.#pull(active, s)
@@ -391,7 +408,10 @@ export class CloudClient {
   }
 
   // Do not hold the state queue while delivering. A handler may send a reply before acknowledging.
-  async poll(deliver: (message: Delivery) => Promise<void>, signal?: AbortSignal): Promise<PollResult> {
+  async poll(
+    deliver: (message: Delivery) => Promise<void | false>,
+    signal?: AbortSignal,
+  ): Promise<PollResult> {
     const active = this.#require()
     if (active.polling) throw new CloudError('busy', '正在接收上一批消息。')
     active.polling = true
@@ -413,13 +433,23 @@ export class CloudClient {
             rejected.push({ id: message.id, reason: origin ? 'cipher' : 'link' })
             skipped++
           } else {
-            await deliver({
+            const handled = await deliver({
               id: message.id,
               from: message.from,
               linkId: message.linkId,
               at: message.at,
               text,
             })
+            if (handled === false) {
+              return {
+                ...structuredClone(active.state),
+                more: false,
+                held: true,
+                delivered,
+                skipped,
+                rejected,
+              }
+            }
             delivered++
           }
           check(s)
