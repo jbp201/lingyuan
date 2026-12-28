@@ -1,0 +1,71 @@
+.ly-diagnostics .modal-scroll > section {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  overflow: hidden;
+  margin: 4px 0 14px;
+}
+.ly-diagnostic-row {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  gap: 13px;
+  padding: 13px 15px;
+}
+.ly-diagnostic-row + .ly-diagnostic-row {
+  border-top: 1px solid var(--line);
+}
+.ly-diagnostics button.ly-diagnostic-row:hover {
+  background: var(--panel);
+}
+.ly-diagnostic-row > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.ly-diagnostic-row strong {
+  font-size: 14px;
+}
+.ly-diagnostic-row small,
+.ly-diagnostics .row small,
+.ly-diagnostics .modal-scroll > p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ly-diagnostic-row > svg {
+  color: var(--muted);
+  flex: none;
+}
+.ly-diagnostic-row[data-kind='pass'] > svg:first-child {
+  color: var(--success);
+}
+.ly-diagnostic-row[data-kind='issue'] > svg:first-child {
+  color: var(--danger);
+}
+.ly-diagnostics h3 {
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 10px;
+}
+.ly-diagnostics details {
+  margin-top: 15px;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ly-diagnostics summary {
+  cursor: pointer;
+}
+.ly-diagnostics pre {
+  font-size: 12px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}

@@ -14,6 +14,7 @@ import {
   Monitor,
   MonitorSmartphone,
   Palette,
+  Activity,
   PenLine,
   Plus,
   ReceiptText,
@@ -46,6 +47,7 @@ import { PresenceSettings } from './Presence'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
 const TaskUsage = lazy(() => import('./TaskUsage'))
+const Diagnostics = lazy(() => import('./Diagnostics'))
 
 export function Projects() {
   const { projects, threads, notes, bindings } = useData()
@@ -286,6 +288,7 @@ export function Projects() {
   )
 }
 export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: Theme) => void }) {
+  const [diagnostics, inspect] = useState(false)
   const [downloads, setDownloads] = useState(false)
   const { snapshot } = useAccount(),
     binding = useBinding()
@@ -364,6 +367,12 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       <h2 className="section-title">帮助与数据</h2>
       <div className="group-list">
         <Row
+          icon={Activity}
+          title="连接检查"
+          note="检查站点、配对和通知状态，不调用模型"
+          onClick={() => inspect(true)}
+        />
+        <Row
           icon={BookOpenText}
           title="灵元使用手册"
           note="离线查找功能与操作步骤，电脑端可按 F1"
@@ -402,6 +411,11 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
         {snapshot?.profile && <LogoutRow />}
       </div>
       {expanded && <Preferences close={() => setExpanded(false)} />}
+      {diagnostics && (
+        <Suspense fallback={null}>
+          <Diagnostics close={() => inspect(false)} />
+        </Suspense>
+      )}
       {downloads && <DownloadBox close={() => setDownloads(false)} />}
     </Page>
   )
