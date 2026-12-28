@@ -6,6 +6,7 @@
 <p align="center">
   <a href="https://tonkenbyg.com/lingyuan/#download">下载工作台</a>　·　
   <a href="https://github.com/jbp201/lingyuan/releases">GitHub 版本</a>　·　
+  <a href="./CHANGELOG.md">版本记录</a>　·
   <a href="https://tonkenbyg.com/lingyuan/guide.html">使用指南</a>　·　
   <a href="https://tonkenbyg.com/lingyuan/workshop.html">体验三维工坊</a>　·　
   <a href="https://tonkenbyg.com/lingyuan/privacy.html">数据与隐私</a>
