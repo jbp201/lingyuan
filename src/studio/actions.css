@@ -1,0 +1,69 @@
+.lyx-actions-list {
+  display: grid;
+  min-width: 0;
+}
+.lyx-actions-list > p,
+.lyx-actions-list > small {
+  color: var(--x-muted, var(--muted));
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  padding-bottom: 8px;
+}
+.lyx-actions-list > small {
+  font-size: 12px;
+  padding: 12px 0 0;
+}
+.lyx-action-choice {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 8px;
+  text-align: left;
+  border-radius: 12px;
+  width: 100%;
+  min-width: 0;
+  transition: background 0.16s;
+}
+.lyx-action-choice:hover {
+  background: var(--x-hover);
+}
+.lyx-action-choice > span:first-child {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  width: 39px;
+  height: 39px;
+  background: var(--x-tint);
+  color: var(--x-accent);
+  flex: none;
+}
+.lyx-action-choice > span:nth-child(2) {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.lyx-action-choice strong {
+  font-size: 15px;
+  font-weight: 630;
+}
+.lyx-action-choice > svg {
+  flex: none;
+  color: var(--muted);
+}
+.lyx-action-choice small {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 450px) {
+  .lyx-action-choice {
+    gap: 10px;
+    padding: 12px 0;
+  }
+  .lyx-action-choice small {
+    font-size: 12px;
+  }
+}

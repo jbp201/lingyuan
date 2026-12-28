@@ -378,6 +378,33 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
+.lyx-editor-top .lyx-smart-open {
+  color: var(--x-accent);
+  background: var(--x-tint);
+  gap: 6px;
+  flex: none;
+  white-space: nowrap;
+  font-weight: 600;
+}
+@container lyx (max-width:640px) {
+  .lyx-editor-top .lyx-smart-open {
+    width: 35px;
+    padding: 0;
+    justify-content: center;
+  }
+  .lyx-smart-open span {
+    display: none;
+  }
+}
+@container lyx (max-width:365px) {
+  .lyx-editor-top .lyx-history .lyx-btn {
+    min-width: 28px;
+    padding-inline: 4px;
+  }
+  .lyx-editor-top .lyx-export .lyx-primary > svg:last-child {
+    display: none;
+  }
+}
 .lyx-export {
   position: relative;
 }

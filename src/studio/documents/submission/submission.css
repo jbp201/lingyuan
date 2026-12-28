@@ -1,0 +1,192 @@
+.lysub-root {
+  overflow-wrap: anywhere;
+  --lysub-warn: var(--warning, #a76318);
+}
+.lysub-root p {
+  margin: 0;
+  line-height: 1.7;
+}
+.lysub-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--x-tint);
+  color: var(--x-accent);
+  padding: 12px 14px;
+  border-radius: 11px;
+}
+.lysub-intro > div,
+.lysub-word label span {
+  min-width: 0;
+}
+.lysub-intro p {
+  margin-top: 4px;
+}
+.lysub-removed,
+.lysub-details,
+.lysub-warning,
+.lysub-context,
+.lysub-paging {
+  font-size: 13px;
+}
+.lysub-removed p {
+  color: var(--x-muted);
+  margin-top: 5px;
+}
+.lysub-options {
+  display: grid;
+  gap: 4px;
+}
+.lysub-root .lyx-check {
+  min-width: 0;
+  min-height: 38px;
+  line-height: 1.55;
+  gap: 10px;
+}
+.lysub-root .lyx-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.lysub-root .lyx-field textarea {
+  max-height: 32dvh;
+  min-height: 96px;
+  line-height: 1.65;
+}
+.lysub-root .lyx-field input {
+  width: 100%;
+}
+.lysub-warning {
+  color: var(--lysub-warn);
+  background: color-mix(in srgb, var(--lysub-warn) 8%, var(--x-base));
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+.lysub-word {
+  padding: 10px 13px;
+  border: 1px solid var(--x-line);
+  border-radius: 11px;
+}
+.lysub-word[data-chosen='true'] {
+  border-color: var(--x-accent);
+  background: color-mix(in srgb, var(--x-tint) 45%, var(--x-base));
+}
+.lysub-word .lyx-check {
+  flex: 1;
+}
+.lysub-word strong,
+.lysub-word small {
+  display: block;
+  line-height: 1.65;
+}
+.lysub-word strong {
+  font-size: 14px;
+}
+.lysub-context {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--x-line);
+}
+.lysub-context p,
+.lysub-details > p {
+  margin-top: 5px;
+  white-space: pre-wrap;
+  max-height: 24dvh;
+  overflow: auto;
+}
+.lysub-context mark {
+  color: var(--x-accent);
+  font-weight: 650;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-bottom: 1px solid currentColor;
+  padding-inline: 2px;
+}
+.lysub-context .lyx-line .lyx-btn {
+  font-size: 12px;
+  color: var(--x-accent);
+}
+.lysub-details {
+  background: var(--x-panel);
+  border-radius: 10px;
+  padding: 0 13px;
+}
+.lysub-details[open] {
+  padding-bottom: 12px;
+}
+.lysub-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 11px 0;
+}
+.lysub-paging {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  align-items: center;
+  color: var(--x-muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 8px;
+}
+.lysub-picture {
+  margin-top: 9px;
+  overflow: auto;
+  max-height: 40dvh;
+  min-height: 48px;
+  border: 1px solid var(--x-line);
+  background: var(--x-panel);
+  border-radius: 9px;
+}
+.lysub-picture img {
+  display: block;
+  margin: auto;
+  background: white;
+  max-width: 100%;
+  height: auto;
+}
+.lysub-problem {
+  flex-basis: 100%;
+  max-height: 6em;
+  overflow: auto;
+  font-size: 13px;
+}
+@media (max-width: 550px) {
+  .lysub-root.lyx-stack {
+    gap: 11px;
+  }
+  .lysub-root .lyx-check,
+  .lysub-root .lyx-btn,
+  .lyx-dialog-frame:has(.lysub-root) > footer .lyx-btn {
+    min-height: 41px;
+  }
+  .lysub-root .lyx-field :is(input, textarea) {
+    font-size: 16px;
+  }
+  .lysub-root .lyx-line,
+  .lysub-root .lyx-wrap {
+    flex-wrap: wrap;
+  }
+  .lysub-word {
+    padding-inline: 10px;
+  }
+  .lysub-word .lyx-check {
+    min-width: min(140px, 100%);
+  }
+}
+@media (max-height: 460px) {
+  .lyx-dialog-frame:has(.lysub-root) {
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 8px);
+  }
+  .lyx-dialog-frame:has(.lysub-root) > :is(header, footer) {
+    padding-block: 6px;
+  }
+}
+@media (max-height: 290px) {
+  .lyx-dialog-frame:has(.lysub-root) {
+    overflow: auto;
+  }
+  .lyx-dialog-content:has(.lysub-root) {
+    flex: none;
+    overflow: visible;
+  }
+}

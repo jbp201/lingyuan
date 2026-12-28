@@ -1,7 +1,7 @@
 import type { PageId } from '../core/types'
 
 const sources = import.meta.glob<string>(
-  '../../docs/{getting-started,devices,materials,accounts,skills,backup,bilingual,coding,creative,knowledge,organize,pdf-assemble,pdf-export,planner,python,scan,studio}.md',
+  '../../docs/{getting-started,devices,materials,accounts,skills,backup,bilingual,coding,creative,knowledge,organize,pdf-assemble,pdf-export,planner,python,scan,studio,submission}.md',
   { query: '?raw', import: 'default', eager: true },
 )
 
@@ -13,6 +13,7 @@ const entries: [string, string, string, PageId, string][] = [
   ['materials', '发送与引用', '附件、选段与追问范围', 'home', '回到对话'],
   ['skills', '技能与工作流', '专题包、个人技能、团队', 'skills', '浏览技能市场'],
   ['studio', '科研与办公', '论文、文献、Word、Excel、PPT', 'studio', '打开科研办公'],
+  ['submission', '论文送审检查', '匿名副本、身份线索与批注', 'studio', '打开科研办公'],
   ['knowledge', '知识库与综述', '检索摘录、来源与证据矩阵', 'knowledge', '检索本机资料'],
   ['bilingual', '双语精读', '对照翻译、审校与术语', 'bilingual', '打开双语精读'],
   ['python', '数据分析', '离线 Python、图表和复现', 'python', '打开 Python 实验室'],

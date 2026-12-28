@@ -2,17 +2,16 @@ import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } fro
 import { ArrowLeft, Check, ChevronDown, Download, Redo2, Save, Send, Undo2 } from 'lucide-react'
 import type { StudioLocator, StudioProps } from './contract'
 import { defaultNames, kindNames, summaryOf } from './model'
-import { registerSave, loadAttachment } from './library'
-import { go, id as newId, scope as activeScope } from '../core/app'
+import { registerSave } from './library'
 import { exportsFor, formatNames, renderFile } from './files'
 import type { FileFormat } from './ingest'
 import type { Draft } from './session'
 import { Button, useStudio } from './shared'
 import { openPdfExport } from '../core/pdf'
-import { reviseInChat } from '../core/material'
-import { FileStack, Languages, LibraryBig, Sparkles } from 'lucide-react'
-import { selectAnalysis } from '../core/pick-data'
+import { Sparkles } from 'lucide-react'
 
+const StudioActions = lazy(() => import('./StudioActions'))
+const SubmissionCheck = lazy(() => import('./documents/submission'))
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
 const PaperExport = lazy(() => import('./documents/PaperExport'))
 const SheetEditor = lazy(() => import('./sheets/SheetEditor'))
@@ -43,6 +42,7 @@ export function EditorHost({
   const [exporting, setExporting] = useState<'word' | 'review' | 'latex'>()
   useEffect(() => registerSave(scope, id, draft.flush), [scope, id, draft])
   const [slidesPreview, reviewDeck] = useState(false)
+  const [tools, showTools] = useState<'actions' | 'submission'>()
   const [issueLocation, locate] = useState<StudioLocator>()
   const editor = { title, id, locator: issueLocation || locator, change: draft.change }
   const frame = useRef<HTMLDivElement>(null)
@@ -124,7 +124,8 @@ export function EditorHost({
               if (!title.trim()) draft.rename(defaultNames[kind])
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229)
+                e.currentTarget.blur()
             }}
           />
           <small className={status === 'error' ? 'lyx-error' : ''}>
@@ -137,6 +138,14 @@ export function EditorHost({
           <Button label="重做" icon={Redo2} onClick={draft.redo} disabled={!redo} />
           <Button label="保存到本机" icon={status === 'ready' ? Check : Save} onClick={saveNow} />
         </div>
+        <Button
+          className="lyx-smart-open"
+          label="灵元工具"
+          icon={Sparkles}
+          onClick={() => showTools('actions')}
+        >
+          <span>灵元工具</span>
+        </Button>
         <details
           className="lyx-export"
           ref={exportMenu}
@@ -151,92 +160,6 @@ export function EditorHost({
             <ChevronDown size={14} />
           </summary>
           <div className="lyx-menu">
-            <button
-              type="button"
-              onClick={() => {
-                if (exportMenu.current) exportMenu.current.open = false
-                run('正在建立本机索引', async () => {
-                  await draft.flush()
-                  const { chatAbout } = await import('../knowledge/start-chat')
-                  await chatAbout(id, scope)
-                })
-              }}
-            >
-              <span>加入知识库并提问</span>
-              <LibraryBig size={15} />
-            </button>
-            {(kind === 'pdf' || kind === 'document') && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (exportMenu.current) exportMenu.current.open = false
-                  run('正在准备双语精读', async () => {
-                    await draft.flush()
-                    if (scope !== activeScope()) return
-                    const current = draft.read().work.content
-                    go('bilingual', {
-                      bilingualRequest: {
-                        id: newId(),
-                        itemId: id,
-                        page: current.kind === 'pdf' ? current.page : undefined,
-                      },
-                    })
-                  })
-                }}
-              >
-                <span>打开双语精读</span>
-                <Languages size={15} />
-              </button>
-            )}
-            {kind === 'pdf' && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (exportMenu.current) exportMenu.current.open = false
-                  run('正在打开 PDF 组卷', async () => {
-                    await draft.flush()
-                    const bytes = await loadAttachment(id, scope)
-                    if (scope !== activeScope()) return
-                    const name = draft.read().work.title.replace(/\.pdf$/i, '') + '.pdf'
-                    const file = new File([Uint8Array.from(bytes)], name, { type: 'application/pdf' })
-                    go('assemble', { assembleRequest: { id: newId(), files: [file] } })
-                  })
-                }}
-              >
-                <span>到 PDF 组卷编排原件</span>
-                <FileStack size={15} />
-              </button>
-            )}
-            {kind === 'sheet' && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (exportMenu.current) exportMenu.current.open = false
-                  run('正在准备本机分析', async () => {
-                    await draft.flush()
-                    selectAnalysis({ workbookId: id, fresh: true })
-                  })
-                }}
-              >
-                <span>本机分析表格</span>
-                <Sparkles size={15} />
-              </button>
-            )}
-            {['document', 'sheet', 'slides'].includes(kind) && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (exportMenu.current) exportMenu.current.open = false
-                  run('正在准备修订', async () => {
-                    await draft.flush()
-                    await reviseInChat(id, draft.read().work.title)
-                  })
-                }}
-              >
-                <span>交给灵元修订副本</span>
-                <Sparkles size={15} />
-              </button>
-            )}
             {['document', 'sheet', 'slides', 'research'].includes(kind) && (
               <button
                 type="button"
@@ -294,6 +217,25 @@ export function EditorHost({
             重试
           </Button>
         </div>
+      )}
+      {tools === 'actions' && (
+        <Suspense fallback={null}>
+          <StudioActions
+            draft={draft}
+            close={() => showTools(undefined)}
+            review={() => showTools('submission')}
+          />
+        </Suspense>
+      )}
+      {tools === 'submission' && content.kind === 'document' && (
+        <Suspense fallback={null}>
+          <SubmissionCheck
+            title={title}
+            paper={content}
+            close={() => showTools(undefined)}
+            locate={locate}
+          />
+        </Suspense>
       )}
       {slidesPreview && content.kind === 'slides' && (
         <Suspense fallback={null}>
