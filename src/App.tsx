@@ -58,7 +58,8 @@ import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
-import { Library, Projects, SearchAll, SettingsPage, Tasks } from './ui/Personal'
+import { Library, Projects, SettingsPage, Tasks } from './ui/Personal'
+import { SearchAll } from './ui/SearchAll'
 import { extras, mobileIds, mobileLabels, pages, sidebarIds } from './ui/navigation'
 import { Empty, IconButton, Loading, Mark, Modal, Toast } from './ui/primitives'
 const Studio = lazy(() => import('./studio'))
@@ -177,7 +178,7 @@ function Nav() {
         <button
           className="search-button"
           title="搜索"
-          onClick={() => show({ search: true, sidebar: false })}
+          onClick={() => show({ search: true, sidebar: false, searchWithin: undefined })}
         >
           <Search size={17} />
           <span>搜索</span>
@@ -257,6 +258,11 @@ function Top() {
       <div className="top-tools">
         {t ? (
           <>
+            <IconButton
+              label="在对话中搜索"
+              icon={Search}
+              onClick={() => show({ search: true, searchWithin: t.id })}
+            />
             <IconButton label="对话选项" icon={Ellipsis} onClick={() => setMenu(true)} />
             <IconButton label="新对话" icon={SquarePen} onClick={() => newChat()} />
           </>
@@ -270,7 +276,7 @@ function Top() {
               label="搜索"
               icon={Search}
               extra="phone-only"
-              onClick={() => show({ search: true })}
+              onClick={() => show({ search: true, searchWithin: undefined })}
             />
             <IconButton
               label="设备接力"
@@ -585,7 +591,11 @@ export function App() {
         const k = e.key.toLowerCase()
         if (k === 'k') {
           e.preventDefault()
-          show({ search: true })
+          show({ search: true, searchWithin: undefined })
+        }
+        if (k === 'f' && ui().page === 'thread' && ui().thread) {
+          e.preventDefault()
+          show({ search: true, searchWithin: ui().thread })
         }
         if (k === 'n') {
           e.preventDefault()

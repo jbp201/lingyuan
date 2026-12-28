@@ -253,6 +253,8 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   const base: Partial<UiState> = {
     page,
     vaultFile: undefined,
+    focusEntry: undefined,
+    searchWithin: undefined,
     thread: undefined,
     sidebar: false,
     search: false,
@@ -278,9 +280,9 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   }
   show({ ...base, ...extra, page })
 }
-export function openThread(thread: string) {
+export function openThread(thread: string, focusEntry?: string) {
   const t = threadById(thread)
-  if (t) go('thread', { thread, project: t.project })
+  if (t) go('thread', { thread, project: t.project, focusEntry })
 }
 export function newChat(prompt = '', extra: { skillId?: string; mode?: Mode; project?: string } = {}) {
   go('home', {

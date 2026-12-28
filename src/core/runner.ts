@@ -170,7 +170,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     await remote(existing.origin, { kind: 'reply', text: prompt, id: id() })
     if (scope() !== owner) return
     if (ui().thread === existing.id && ui().draft.trim() === prompt) {
-      show({ draft: '', attachments: [] })
+      show({ draft: '', attachments: [], focusEntry: undefined })
       discardDraft(existing.id)
     }
     toast('已加入发送队列 · ' + existing.origin.name)
@@ -222,7 +222,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   thread.mode = input.mode
   replaceThread(thread)
   if (!input.quiet) {
-    show({ draft: '', attachments: [], web: 'off' })
+    show({ draft: '', attachments: [], web: 'off', focusEntry: undefined })
     discardDraft(existing?.id)
     if (ui().thread !== thread.id) openThread(thread.id)
     show({ skillId: input.skill, mode: input.mode, draft: '', attachments: [] })

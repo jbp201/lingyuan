@@ -625,11 +625,16 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
 export default function ThreadView() {
   const tid = useUI((s) => s.thread)
   const thread = useData((s) => s.threads.find((t) => t.id === tid))
+  const focus = useUI((s) => s.focusEntry)
+  const center = focus ? (thread?.entries.findIndex((m) => m.id === focus) ?? -1) : -1
+  const target = useRef<HTMLDivElement>(null)
+  const [followingCount, extend] = useState(14)
   const scroller = useRef<HTMLDivElement>(null)
   const following = useRef(true)
   const [below, setBelow] = useState(false)
   const [limit, setLimit] = useState(32)
   const goBottom = () => {
+    if (focus) show({ focusEntry: undefined })
     const p = scroller.current
     if (p) {
       p.scrollTop = p.scrollHeight
@@ -638,11 +643,19 @@ export default function ThreadView() {
     }
   }
   useLayoutEffect(() => {
+    setLimit(32)
+    extend(14)
+    if (focus && target.current) {
+      following.current = false
+      setBelow(false)
+      target.current.scrollIntoView({ block: 'center' })
+      return
+    }
     following.current = true
     goBottom()
-  }, [tid])
+  }, [tid, focus])
   useLayoutEffect(() => {
-    if (following.current) goBottom()
+    if (following.current && !focus) goBottom()
   }, [thread?.updated])
   if (!thread)
     return (
@@ -653,8 +666,22 @@ export default function ThreadView() {
         </button>
       </div>
     )
+  const end =
+    center >= 0 ? Math.min(thread.entries.length, center + 1 + followingCount) : thread.entries.length
+  const start = Math.max(0, (center >= 0 ? center + 15 : end) - limit)
   return (
     <div className="thread-view">
+      {center >= 0 && (
+        <div className="ly-found-row">
+          第 {center + 1} 条消息
+          <button className="text-btn" onClick={() => show({ search: true, searchWithin: tid })}>
+            继续查找
+          </button>
+          <button className="text-btn" onClick={goBottom}>
+            回到最新
+          </button>
+        </div>
+      )}
       {thread.origin && <RemoteStrip thread={thread} />}
       <div
         className="message-scroll"
@@ -666,7 +693,7 @@ export default function ThreadView() {
         }}
       >
         <div className="message-inner">
-          {thread.entries.length > limit && (
+          {start > 0 && (
             <button
               className="btn"
               onClick={() => {
@@ -680,14 +707,27 @@ export default function ThreadView() {
               查看更早消息
             </button>
           )}
-          {thread.entries.slice(-limit).map((m) => (
-            <Message entry={m} key={m.id} thread={thread} />
-          ))}
+          {thread.entries.slice(start, end).map((m) =>
+            m.id === focus ? (
+              <div ref={target} key={m.id} className="ly-found-message">
+                <Message entry={m} thread={thread} />
+              </div>
+            ) : (
+              <Message entry={m} key={m.id} thread={thread} />
+            ),
+          )}
+          {end < thread.entries.length && (
+            <button className="btn" onClick={() => extend(followingCount + 32)}>
+              查看后续消息
+            </button>
+          )}
         </div>
       </div>
       <div className="compose-dock">
         {thread.origin && <DispatchHistory thread={thread.id} compact />}
-        {below && <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />}
+        {below && !focus && (
+          <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
+        )}
         {thread.sourceUnavailable ? (
           <p className="hint">原设备已停止共享，当前显示最后一次同步的记录。</p>
         ) : (

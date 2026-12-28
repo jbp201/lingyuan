@@ -1,0 +1,227 @@
+.sheet-modal.ly-find {
+  width: min(650px, calc(100vw - 32px));
+  height: min(680px, 80dvh);
+}
+.ly-find .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+}
+.ly-find .modal-title {
+  align-items: center;
+}
+.ly-find .modal-title h2 {
+  font-size: 16px;
+}
+.ly-find-top {
+  padding: 5px 22px 8px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.ly-find-top .search-box {
+  border-radius: 12px;
+  padding-inline: 13px;
+  min-height: 46px;
+}
+.ly-find-top input {
+  font-size: 15px;
+}
+.ly-find-filters,
+.ly-find-within {
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  overflow: auto;
+  scrollbar-width: none;
+  margin-top: 12px;
+}
+.ly-find-filters button {
+  font-size: 13px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  flex: none;
+  color: var(--muted);
+}
+.ly-find-filters button:hover {
+  background: var(--panel);
+}
+.ly-find-filters button[aria-pressed='true'] {
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-find-within {
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.ly-find-within b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 550;
+}
+.ly-find-within .text-btn {
+  flex: none;
+}
+.ly-find-results {
+  padding: 8px 10px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.ly-find-results > button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 10px 12px;
+  width: 100%;
+  border-radius: 11px;
+  min-height: 54px;
+}
+.ly-find-results > button[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.ly-find-results > button:not([aria-selected='true']) .ly-find-label {
+  margin-right: 26px;
+}
+.ly-find-results .row-data strong,
+.ly-find-results .row-data small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ly-find-label {
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+}
+.ly-find-results mark {
+  background: transparent;
+  color: var(--accent);
+  font-weight: 720;
+}
+.ly-find-glyph {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 10px;
+}
+.ly-find-glyph:is([data-kind='对话'], [data-kind='技能']) {
+  color: var(--accent);
+}
+.ly-find-glyph:is([data-kind='项目'], [data-kind='作品']) {
+  color: var(--success);
+}
+.ly-find-enter {
+  color: var(--accent);
+  flex: none;
+}
+.ly-find-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 23px;
+  border-top: 1px solid var(--line);
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-find-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 34px 14px;
+}
+.ly-find-empty strong {
+  font-size: 15px;
+  color: var(--text);
+}
+.ly-find-empty .btn {
+  margin-top: 6px;
+}
+.ly-found-message {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 16px;
+  padding: 14px;
+  min-width: 0;
+}
+.ly-found-row {
+  padding: 5px 10px;
+  background: var(--accent-soft);
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.ly-found-row .text-btn {
+  min-height: 30px;
+  padding: 0 4px;
+}
+@media (max-width: 670px) {
+  .sheet-modal[open].ly-find {
+    width: 100%;
+    max-width: 100%;
+    height: calc(91dvh - var(--top));
+  }
+  .ly-find-top {
+    padding: 4px 14px 8px;
+  }
+  .ly-find-top .search-box {
+    min-height: 42px;
+  }
+  .ly-find-filters button {
+    min-height: 34px;
+  }
+  .ly-find-bottom {
+    padding: 10px 16px calc(10px + var(--bottom));
+  }
+  .ly-find-bottom span + span,
+  .ly-find-enter {
+    display: none;
+  }
+  .ly-find-results {
+    padding: 7px;
+  }
+  .ly-find-results > button {
+    gap: 9px;
+    padding-inline: 8px;
+  }
+  .ly-find-results > button:not([aria-selected='true']) .ly-find-label {
+    margin-right: 0;
+  }
+}
+@media (max-height: 490px) {
+  .ly-find .modal-title {
+    padding-block: 8px 3px;
+  }
+  .ly-find-filters {
+    margin-top: 4px;
+  }
+  .ly-find-bottom {
+    display: none;
+  }
+  .ly-find-top {
+    padding-bottom: 4px;
+  }
+}

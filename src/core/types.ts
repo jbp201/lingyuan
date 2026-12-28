@@ -176,6 +176,8 @@ export type UiState = {
   sidebar: boolean
   compact: boolean
   search: boolean
+  searchWithin?: string
+  focusEntry?: string
   activeDialog?: 'login' | 'route' | 'account' | 'skill' | 'attach' | 'help'
   draft: string
   web?: WebMode

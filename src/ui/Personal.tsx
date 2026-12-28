@@ -45,12 +45,9 @@ import {
 import { useAccount, useBinding } from '../core/models'
 import type { Note, Project, Theme } from '../core/types'
 import { busy, modeLabels } from '../core/runner'
-import { allSkills, skillSearch } from '../core/skills'
 import { asMaterial, attachmentTypes, attachNote } from '../core/material'
 import { platform } from '../platform'
-import { pages } from './navigation'
 import { IdentityRow, LogoutRow } from './Accounts'
-import { invokeSkill } from './Composer'
 import { Confirm, Empty, Field, IconButton, Modal, Page, Row, Spinner } from './primitives'
 import { PresenceSettings } from './Presence'
 import { DeviceActions } from './DeviceActions'
@@ -746,79 +743,6 @@ function Preferences({ close }: { close: () => void }) {
             onChange={(e) => setNotes(e.target.value)}
           />
         </Field>
-      </div>
-    </Modal>
-  )
-}
-export function SearchAll() {
-  const [q, setQ] = useState('')
-  const val = q.toLowerCase().trim()
-  const { notes, threads, projects } = useData()
-  return (
-    <Modal title="搜索和跳转" close={() => show({ search: false })}>
-      <div className="search-box">
-        <Search size={17} />
-        <input
-          type="search"
-          autoFocus
-          placeholder="搜索对话、资料、项目、技能和工具"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-      <div className="group-list">
-        {threads
-          .filter((t) => (t.title + t.entries.map((e) => e.text).join(' ')).toLowerCase().includes(val))
-          .slice(0, 5)
-          .map((t) => (
-            <Row
-              key={t.id}
-              title={t.title}
-              icon={MessageSquare}
-              note="对话"
-              onClick={() => openThread(t.id)}
-            />
-          ))}
-        {Object.entries(pages)
-          .filter(([k, [name]]) => k !== 'thread' && (k + name).includes(val))
-          .map(([k, [name, Icon]]) => (
-            <Row key={k} icon={Icon} title={name} onClick={() => go(k as keyof typeof pages)} />
-          ))}
-        {projects
-          .filter((p) => p.title.toLowerCase().includes(val))
-          .slice(0, 5)
-          .map((p) => (
-            <Row
-              key={p.id}
-              title={p.title}
-              icon={Folder}
-              note="项目"
-              onClick={() => go('spaces', { project: p.id })}
-            />
-          ))}
-        {notes
-          .filter((n) => (n.title + n.content).toLowerCase().includes(val))
-          .slice(0, 5)
-          .map((n) => (
-            <Row
-              key={n.id}
-              title={n.title}
-              note="资料"
-              icon={FileText}
-              onClick={() => go('library', { noteId: n.id })}
-            />
-          ))}
-        {skillSearch(allSkills(), val)
-          .slice(0, 6)
-          .map((s) => (
-            <Row
-              key={s.id}
-              icon={Sparkles}
-              title={s.name}
-              note={'/' + s.id}
-              onClick={() => invokeSkill(s)}
-            />
-          ))}
       </div>
     </Modal>
   )
