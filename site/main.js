@@ -1,0 +1,110 @@
+const repo='https://github.com/jbp201/lingyuan'
+const $=(q)=>document.querySelector(q)
+const reference=(title,url,style)=>{
+  const a=document.createElement('a')
+  a.href=url;a.textContent=title;a.rel='noreferrer'
+  if(style)a.className=style
+  return a
+}
+const examples={
+  python:{title:'带着数据，\n离线跑一次分析。',text:'Python 环境、NumPy 和 pandas 都在安装包里。从附带的样本开始，或选择本机数据。查看趋势与结果，保存为 Excel 文件。',type:'PYTHON　CSV　XLSX',alt:'在灵元 Python 实验室运行两组观测值趋势分析'},
+  office:{title:'同一份课题，\n从开题写到答辩。',text:'导入 PDF 或 Word，整理文献和批注。用表格做统计和批量通知，再用演示稿逐页计时演练。',type:'DOCX　XLSX　PPTX',alt:'灵元办公模板和作品库'},
+  evidence:{title:'每段摘录，\n都能回到原文。',text:'在本机查找笔记、论文和表格。按课题筛选来源，选中相关片段后再提问。点击引文核对原始页码和上下文。',type:'PDF　DOI　BibTeX',alt:'使用模拟参考资料在知识库检索证据'},
+  code:{title:'左边改代码，\n右边看效果。',text:'从模板或项目开始。查看文件与差异，审阅智能体准备执行的操作。手机上也可以运行内置的网页与 JavaScript 示例。',type:'HTML　CSS　JS',alt:'灵元代码编辑和专注时钟预览'},
+  creative:{title:'从一个几何体到\n可交付的模型。',text:'编辑部件、材质、色彩和灯光。用触屏旋转观察，从任意视角导出透明图或三维模型，交给其他工具继续制作。',type:'GLB　OBJ　PNG',alt:'三维工坊中的原创星湾观测站'}
+}
+function select(key){
+  const item=examples[key]
+  if(!item)return
+  $('#screen').src='./media/'+key+'.webp'
+  $('#screen').alt=item.alt
+  const [first,second]=item.title.split('\n')
+  $('#heading').replaceChildren(first,document.createElement('br'),second)
+  $('#type').textContent=item.type
+  $('#description').textContent=item.text
+  $('#guide').href='./guide.html#'+key
+  document.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.mode===key?'true':'false'))
+  $('.feature').classList.remove('changing')
+  requestAnimationFrame(()=>requestAnimationFrame(()=>$('.feature').classList.add('changing')))
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>select(b.dataset.mode))
+$('.zoom').onclick=()=>{
+  $('#zoom img').src=$('#screen').src;$('#zoom img').alt=$('#screen').alt;$('#zoom').showModal()
+}
+$('#zoom button').onclick=()=>$('#zoom').close()
+$('#zoom').onclick=e=>{if(e.target===$('#zoom'))$('#zoom').close()}
+const binary=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0))
+async function verified(path){
+  const r=await fetch(path,{credentials:'omit',cache:'no-store',redirect:'error'})
+  if(!r.ok)throw Error('unavailable')
+  const envelope=await r.json()
+  const keys=await fetch('./signers.json',{credentials:'omit'}).then(x=>x.json())
+  const key=await crypto.subtle.importKey('spki',binary(keys[envelope.signer]),{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
+  if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,binary(envelope.signature),new TextEncoder().encode(envelope.payload)))throw Error('invalid')
+  return JSON.parse(envelope.payload)
+}
+function saveSkill(s){
+  const payload=['---','name: '+s.id,'description: '+JSON.stringify(s.description),'metadata:',
+    '  lingyuan-title: '+JSON.stringify(s.name),'  lingyuan-group: '+JSON.stringify(s.group),
+    '  lingyuan-prompts: '+JSON.stringify(s.examples),'---','','# '+s.name,'',s.system,''].join('\n')
+  const url=URL.createObjectURL(new Blob([payload],{type:'text/markdown;charset=utf-8'}))
+  const a=reference('',url);a.download=s.id+'-SKILL.md';a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+let catalog
+function render(){
+  if(!catalog)return
+  const q=$('#skill-query').value.toLocaleLowerCase()
+  const items=catalog.filter(s=>[s.name,s.group,s.id,s.description].join(' ').toLowerCase().includes(q))
+  $('#skill-list').replaceChildren(...items.map(s=>{
+    const article=document.createElement('article'),name=document.createElement('strong'),desc=document.createElement('p'),button=document.createElement('button')
+    name.textContent=s.name;desc.textContent=s.description;button.textContent='下载 SKILL.md'
+    button.type='button';button.onclick=()=>saveSkill(s);article.append(name,desc,button)
+    return article
+  }))
+  $('#catalog-state').textContent='共 '+items.length+' 项。在应用内打开「技能市场 → 灵元精选」可以直接安装。下载文件后，也可选择「导入技能」使用。'
+}
+$('#skill-query').oninput=render
+$('#show-skills').onclick=async()=>{
+  const panel=$('#catalog')
+  panel.hidden=!panel.hidden
+  $('#show-skills').textContent=panel.hidden?'浏览灵元精选 ↓':'收起技能 ↑'
+  if(panel.hidden)return
+  panel.scrollIntoView({block:'start'})
+  if(catalog)return
+  try{
+    const data=await verified('./skills/catalog.json')
+    if(!Array.isArray(data.skills))throw Error('invalid')
+    catalog=data.skills
+    $('#skill-count').textContent=String(catalog.length)
+    render()
+  }catch{$('#catalog-state').textContent='没有获取到可验证的技能目录。你仍可使用客户端里的内置技能。'}
+}
+function packageItem(r,f){
+  const github=repo+'/releases/download/v'+r.version+'/'+f.name
+  const url=f.local?'./downloads/'+f.name:github
+  const title=f.type==='apk'?'下载 Android APK':f.type==='exe'?'下载安装版':'下载免安装版'
+  const link=reference(title+'　↓',url,f.type==='zip'?'':'cta')
+  link.download=f.name
+  const meta=document.createElement('div')
+  meta.className='package-info'
+  const detail=document.createElement('details'), label=document.createElement('summary'),code=document.createElement('code')
+  label.textContent=(f.bytes/1048576).toFixed(1)+' MB · 查看 SHA-256'
+  code.textContent=f.sha256;detail.append(label,code)
+  meta.append(link)
+  if(f.local)meta.append(reference('GitHub 备用下载 ↗',github))
+  meta.append(detail)
+  return meta
+}
+try{
+  const r=await verified('./release.json')
+  if(r.app!=='lingyuan'||!/^\d+\.\d+\.\d+(?:-(?:beta|preview|rc)\.\d+)?$/.test(r.version))throw Error('version')
+  const files=r.files.filter(f=>['exe','apk','zip'].includes(f.type)&&/^[A-Za-z0-9_.-]+$/.test(f.name)&&/^[a-f0-9]{64}$/.test(f.sha256))
+  if(!files.some(f=>f.type==='exe')||!files.some(f=>f.type==='apk'))throw Error('files')
+  $('#version').textContent='灵元 '+r.version+'　'+r.date
+  $('#release-note').textContent=r.notes.join(' ')
+  $('#windows').replaceChildren(...files.filter(f=>f.type!=='apk').map(f=>packageItem(r,f)))
+  $('#android').replaceChildren(...files.filter(f=>f.type==='apk').map(f=>packageItem(r,f)))
+}catch{
+  $('#version').textContent='请在 GitHub 发布页查看当前可下载的版本'
+}

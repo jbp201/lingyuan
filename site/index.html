@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f8ff">
+  <title>灵元 · Windows 和 Android 上的智能工作台</title>
+  <meta name="description" content="电脑端写代码、看论文和做表格。手机端可独立使用，或用局域网和灵元账号接续桌面任务。下载灵元 Windows 客户端和安卓 App。">
+  <link rel="icon" href="./media/mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="preload" href="./media/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <nav class="nav wrap" aria-label="主导航">
+    <a class="logo" href="./"><img alt="" width="38" height="38" src="./media/mark.svg"><strong>灵元</strong><span>Lingyuan</span></a>
+    <div><a href="#showcase">工作台</a><a href="#link">设备接力</a><a href="#skills">技能市场</a><a href="./guide.html">使用指南</a><a href="https://github.com/jbp201/lingyuan" rel="noreferrer">GitHub ↗</a></div>
+    <a class="cta small" href="#download">下载灵元
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+    </a>
+  </nav>
+  <main>
+    <section class="hero wrap">
+      <div class="intro">
+        <p class="eyebrow"><i></i> WINDOWS & ANDROID</p>
+        <h1>电脑上的任务，<br>拿起手机<span>继续。</span></h1>
+        <p class="lede">在灵元里查文献、写文稿、做表格和改代码。离开工位后，打开安卓 App 就能查看进度，回复问题，确认下一步。</p>
+        <div class="actions"><a href="#download" class="cta">获取灵元 <span>↓</span></a><a href="./guide.html" class="cta outline">快速上手 <span>↗</span></a></div>
+        <p class="hint">配对可选。手机和电脑都能单独使用。</p>
+      </div>
+      <div class="dual">
+        <div class="aura"></div>
+        <svg class="orbital" viewBox="0 0 800 480" aria-hidden="true"><path d="M12 426C-122 313 532-82 750 16Q890 111 534 275"/><path d="M130 420C206 548 861 251 763 109"/></svg>
+        <div class="desktop-frame"><span class="mock-bar"><i></i><i></i><i></i></span><img src="./media/home.webp" width="1440" height="926" alt="灵元桌面工作台的任务输入、技能和常用工具"></div>
+        <div class="phone-frame"><img fetchpriority="high" src="./media/phone.webp" width="864" height="1920" alt="灵元安卓端深色模式"></div>
+        <svg class="glint" viewBox="0 0 80 80" aria-hidden="true"><path fill="#57d6be" d="M31 10q4 24 25 27-22 5-25 28Q27 43 6 37q21-4 25-27"/><path fill="#8070ef" d="M62 1q2 14 15 16-13 3-15 16-2-13-15-16Q60 14 62 1"/></svg>
+      </div>
+    </section>
+    <section class="showcase wrap" id="showcase">
+      <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>按任务打开工具。对话生成的内容，可以在原地接着编辑。</p></div>
+      <div class="switches" role="group" aria-label="切换功能预览">
+        <button type="button" aria-pressed="true" data-mode="office">科研办公</button><button type="button" aria-pressed="false" data-mode="evidence">证据检索</button>
+        <button type="button" aria-pressed="false" data-mode="code">编写代码</button><button type="button" aria-pressed="false" data-mode="python">Python 分析</button><button type="button" aria-pressed="false" data-mode="creative">3D 创作</button>
+      </div>
+      <div class="feature">
+        <figure><button class="zoom" aria-label="放大截图"><img id="screen" src="./media/office.webp" width="1440" height="926" loading="lazy" alt="从灵元办公模板创建文档、表格、演示稿或研究资料"></button></figure>
+        <div class="describe"><span class="feature-type" id="type">DOCX　XLSX　PPTX</span>
+          <h3 id="heading">同一份课题，<br>从开题写到答辩。</h3>
+          <p id="description">导入 PDF 或 Word，整理文献和批注。用表格做统计和批量通知，再用演示稿逐页计时演练。</p>
+          <a href="./guide.html#office" id="guide">查看操作方法 ↗</a>
+        </div>
+      </div>
+    </section>
+    <section class="join" id="link">
+      <div class="wrap join-inner">
+        <div class="relay-phone"><div class="phone-frame"><img loading="lazy" src="./media/mobileTask.webp" width="864" height="1920" alt="安卓端查看待确认的桌面操作和回传意见的示例"></div></div>
+        <div>
+          <p class="eyebrow">02　设备接力</p><h2>下一步，在手机上决定</h2>
+          <p class="lede">手机上的对话可以回到电脑，电脑上的任务也能在手机上回复、补充要求或停止。原设备保持运行，才能继续执行任务。</p>
+          <ol class="steps">
+            <li><strong>同一网络</strong><p>在桌面端开启局域网连接，用手机扫码，或输入地址和一次性配对码。核对两端数字后确认。</p></li>
+            <li><strong>不在同一网络</strong><p>两端登录同一灵元账号，核对设备校验码。对话和文件由两端加密，再经灵元设备服务传递。</p></li>
+            <li><strong>按设备授权</strong><p>自动接收任务和远程审批分开设置。可以随时解除配对，或将某次对话设为仅本机。</p></li>
+          </ol>
+          <a class="light-link" href="./guide.html#link">查看配对与权限说明 ↗</a>
+        </div>
+      </div>
+    </section>
+    <section class="wrap skills" id="skills">
+      <div class="skill-poster">
+        <p class="eyebrow">03　技能市场</p>
+        <h2>让熟悉的搭档<br>加入这次工作</h2>
+        <p>内置 32 个专业技能，另有 <span id="skill-count">24</span> 个在线扩展。在输入框键入 <b>/</b>，搜索、选择并修改示例。</p>
+        <button id="show-skills" class="cta clear" type="button">浏览灵元精选 <span>↓</span></button>
+      </div>
+      <section id="catalog" class="catalog" hidden>
+        <div class="catalog-header"><h3>在线扩展</h3><input type="search" placeholder="按名字或任务搜索" aria-label="搜索技能" id="skill-query"></div>
+        <p id="catalog-state" role="status">正在读取已签名目录…</p>
+        <div id="skill-list" class="skill-list"></div>
+      </section>
+    </section>
+    <section class="wrap downloads" id="download">
+      <div class="headline"><div><p class="eyebrow">04　下载</p><h2>选择你的设备</h2></div>
+        <p class="version" id="version">版本信息来自灵元发布清单</p>
+      </div>
+      <div id="packages" class="packages">
+        <article><div class="device-label"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 5h26v18H3zM16 23v5m-6 0h12"/></svg>Windows</div>
+          <h3>桌面工作台</h3><p>适用于 Windows 10 / 11 x64。可选择常规安装，或解压后直接运行。</p>
+          <div id="windows"><a class="cta" href="https://github.com/jbp201/lingyuan/releases">查看 GitHub 发布页 ↗</a></div>
+        </article>
+        <article><div class="device-label"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="3"/><path d="M14 26h4"/></svg>Android</div>
+          <h3>灵元安卓 App</h3><p>适用于 Android 8.0 及以上版本。扫码在手机上打开本页，下载 APK。</p>
+          <div id="android"><a class="cta" href="https://github.com/jbp201/lingyuan/releases">查看 GitHub 发布页 ↗</a></div>
+          <img class="qr" src="./media/mobile.png" width="104" height="104" alt="在手机上打开灵元下载页的二维码">
+        </article>
+      </div>
+      <p id="release-note" class="hint"></p>
+      <p class="hint">Windows 版本尚未进行代码签名。Android 使用项目发行密钥签名。下载后可对照 SHA-256 校验值。安装和使用办公工具无需单独的 AI 桌面端。调用模型或联网服务可能产生费用。</p>
+    </section>
+    <section class="wrap faq">
+      <h2>常见问题</h2>
+      <details><summary>一定要同时安装电脑端和手机端吗？</summary><p>只安装一端就能使用。要把手机任务交给电脑、接收文件或远程确认修改时，再安装另一端并配对。</p></details>
+      <details><summary>怎样登录和选择模型？</summary><p>使用灵元账号在站点窗口完成登录，也可用个人访问令牌。打开「模型与分组」，选择可用的分组、模型和 API 令牌。还可使用自己的 DeepSeek 密钥或兼容模型地址。</p></details>
+      <details><summary>哪些工作可以离线做？</summary><p>文稿、表格、演示、已导入资料的检索、图片识字、3D 编辑和内置代码示例均可在设备上处理。外部模型、公共文献索引和跨网接力需要联网。编译已有的开发项目可能仍需项目自身的工具链。</p></details>
+      <details><summary>能完整保留学校发来的文档格式吗？</summary><p>常规导入侧重可编辑内容。复杂分页、域、版式、宏和动画等可能不同。请保留原件，正式提交前用学校指定的软件确认版式。</p></details>
+      <details><summary>资料会被发送到哪里？</summary><p>对话和原始文稿保存在设备上。发起模型任务时，请求内容和选中的材料会发给对应服务。跨设备接力按你的配对与共享设置工作。详见<a href="./privacy.html">数据与隐私说明</a>。</p></details>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="logo" href="./"><img width="30" height="30" src="./media/mark.svg" alt=""><strong>灵元</strong></a>
+    <div><a href="./guide.html">使用指南</a><a href="./privacy.html">数据与隐私</a><a href="https://github.com/jbp201/lingyuan/issues">反馈</a><a href="/">灵元站点 ↗</a></div>
+  </footer>
+  <dialog id="zoom"><button type="button" aria-label="关闭放大图">×</button><img alt="工作台界面"></dialog>
+</body>
+</html>
