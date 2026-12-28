@@ -1,0 +1,61 @@
+.ly-samples-intro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 18px 22px;
+  border-radius: 16px;
+}
+.ly-samples-intro p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.ly-samples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 11px 0 18px;
+}
+.ly-samples section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 16px 18px;
+}
+.ly-samples section h3 {
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 640;
+}
+.ly-samples section p {
+  flex: 1;
+  color: var(--muted);
+  line-height: 1.63;
+  font-size: 13px;
+}
+.ly-samples section small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-samples .row:last-child {
+  min-height: 36px;
+}
+@media (max-width: 660px) {
+  .ly-samples {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  .ly-samples-intro {
+    align-items: flex-start;
+    padding: 14px;
+  }
+  .ly-samples section {
+    padding: 14px;
+  }
+}

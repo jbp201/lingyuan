@@ -32,6 +32,7 @@ export type PageId =
   | 'team'
   | 'transfer'
   | 'vault'
+  | 'samples'
   | 'organize'
 export type Theme = 'system' | 'dark' | 'light'
 export type HomeMode = 'daily' | 'research' | 'office' | 'coding' | 'design'

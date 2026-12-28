@@ -44,6 +44,7 @@ const descriptions: Partial<Record<PageId, [string, string]>> = {
   scan: ['校正、遮挡与识字', 'teal'],
   transfer: ['交付或恢复作品', 'blue'],
   organize: ['归类、改名与去重', 'amber'],
+  samples: ['论文与办公样例', 'indigo'],
   models: ['选择分组和令牌', 'violet'],
   usage: ['费用、预算和回执', 'teal'],
   link: ['手机与电脑同步', 'amber'],

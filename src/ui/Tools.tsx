@@ -23,6 +23,7 @@ export default function Tools() {
     'team',
     'transfer',
     'organize',
+    'samples',
     'library',
     'knowledge',
     'code',

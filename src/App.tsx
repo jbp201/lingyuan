@@ -84,6 +84,7 @@ const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
 const Vault = lazy(() => import('./vault'))
+const Samples = lazy(() => import('./ui/Samples'))
 const PdfOutput = lazy(() => import('./ui/PdfOutput'))
 const LayoutPanel = lazy(() => import('./ui/LayoutPanel'))
 const AppearancePanel = lazy(() => import('./ui/Appearance'))
@@ -478,6 +479,8 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       return <DeliveryView />
     case 'vault':
       return <Vault key={scope()} />
+    case 'samples':
+      return <Samples />
     case 'organize':
       return (
         <Organize

@@ -5,6 +5,7 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  GraduationCap,
   Inbox,
   Layers3,
   LayoutGrid,
@@ -682,6 +683,12 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       </div>
       <h2 className="section-title">帮助与数据</h2>
       <div className="group-list">
+        <Row
+          icon={GraduationCap}
+          title="练习材料"
+          note="下载论文、批注、答辩演示和 Excel 练习"
+          onClick={() => go('samples')}
+        />
         <Row
           icon={LockKeyhole}
           title="资料加密备份"
