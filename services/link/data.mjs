@@ -80,6 +80,16 @@ export function openLedger(filename){
     }
     return sync(me,0,false)
   }
+  // Read-only native notification fallback. This query does not acknowledge
+  // a message, read its payload, or make a suspended device appear online.
+  function observation(userId,id) {
+    const device=get("SELECT COALESCE(ack,0) AS ack FROM peers WHERE account=? AND id=? AND platform='android'",userId,id)
+    check(device,403,'原设备已断开')
+    const links=list('SELECT id FROM links WHERE owner=? AND (a=? OR b=?) ORDER BY id',userId,id,id)
+    check(links.length,403,'请先配对设备')
+    const latest=get('SELECT seq FROM mail WHERE target=? ORDER BY seq DESC LIMIT 1',id)
+    return {membership:JSON.stringify(links.map(r=>r.id)),cursor:String(Math.max(device.ack,latest?.seq??0))}
+  }
   function sync(me,after=0,include=true){
     check(Number.isSafeInteger(after)&&after>=0,400,'同步位置无效')
     if(include&&after>0)run('UPDATE peers SET ack=MAX(ack,?) WHERE id=?',after,me.id)
@@ -156,5 +166,5 @@ export function openLedger(filename){
     run('DELETE FROM mail WHERE at<? OR (at<? AND seq<=(SELECT ack FROM peers WHERE id=target))',now-7*86400,now-3600)
     run('DELETE FROM peers WHERE last_seen<? AND NOT EXISTS(SELECT 1 FROM links WHERE a=peers.id OR b=peers.id)',now-30*86400)
   }
-  return {verify,upsert,sync,invite,answer,forget,remove,send,cleanup,close:()=>db.close()}
+  return {verify,upsert,sync,observation,invite,answer,forget,remove,send,cleanup,close:()=>db.close()}
 }

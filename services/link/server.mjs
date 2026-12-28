@@ -51,6 +51,10 @@ async function json(req,limit){
 export function createRelay({file,verifyAccount=principal,clock=()=>Math.floor(Date.now()/1000)}){
   const ledger=openLedger(file)
   const tokens=new Map()
+  const watches=new Map()
+  function clearWatch(device) {
+    for(const [key,entry] of watches) if(entry.id===device)watches.delete(key)
+  }
   const counters=new Map()
   let nextCleanup=0
   function limit(key,now,n){
@@ -61,6 +65,7 @@ export function createRelay({file,verifyAccount=principal,clock=()=>Math.floor(D
   function maintain(now){
     if(now<nextCleanup)return
     for(const [key,session] of tokens)if(session.expires<=now)tokens.delete(key)
+    for(const [key,watch] of watches)if(watch.expires<=now)watches.delete(key)
     for(const [key,c] of counters)if(c.until<=now)counters.delete(key)
     ledger.cleanup(now)
     nextCleanup=now+300
@@ -69,7 +74,7 @@ export function createRelay({file,verifyAccount=principal,clock=()=>Math.floor(D
     const url=new URL(req.url,'http://link')
     check(url.pathname.startsWith(prefix),404,'服务地址有误')
     const op=req.method+' '+url.pathname.slice(prefix.length)
-    if(op==='GET health')return {version:1,service:'lingyuan-link'}
+    if(op==='GET health')return {version:1,service:'lingyuan-link',features:['message-cursor']}
     const now=clock()
     maintain(now)
     const ip=req.headers['x-real-ip']||req.socket.remoteAddress||'none'
@@ -81,6 +86,20 @@ export function createRelay({file,verifyAccount=principal,clock=()=>Math.floor(D
       const token=randomBytes(32).toString('base64url'),expires=now+1200
       tokens.set(digest(token),{userId,expires})
       return {userId,token,expires}
+    }
+    if(op==='GET relay/status'||op==='DELETE relay/status'){
+      const bearer=/^Relay ([0-9a-zA-Z_-]{43})$/.exec(req.headers.authorization||'')
+      const key=bearer&&digest(bearer[1])
+      const watch=key&&watches.get(key)
+      check(watch&&watch.expires>now,401,'提醒已结束')
+      if(op==='DELETE relay/status'){
+        watches.delete(key)
+        return {ok:true}
+      }
+      limit('watch:'+watch.id,now,30)
+      const state=ledger.observation(watch.userId,watch.id)
+      check(state.membership===watch.membership,403,'配对关系已更新')
+      return {cursor:state.cursor}
     }
     const match=/^Bearer ([0-9a-zA-Z_-]{43})$/.exec(req.headers.authorization||'')
     const auth=match?tokens.get(digest(match[1])):null
@@ -94,10 +113,22 @@ export function createRelay({file,verifyAccount=principal,clock=()=>Math.floor(D
     if(op==='POST devices')return ledger.upsert(me,await json(req,4096))
     ledger.verify(me)
     if(op==='GET sync')return ledger.sync(me,Number(url.searchParams.get('after')||0))
-    if(op==='DELETE devices')return ledger.remove(me)
+    if(op==='DELETE devices'){
+      clearWatch(id)
+      return ledger.remove(me)
+    }
     const data=await json(req,op==='POST send'?1050000:4096)
     // A paired device may have been removed while a large body was being read.
     ledger.verify(me)
+    if(op==='POST relay/watch'){
+      check([15,30,60,120].includes(data.minutes),400,'请选择接力时长')
+      const {membership,cursor}=ledger.observation(userId,id)
+      const ticket=randomBytes(32).toString('base64url')
+      const expires=now+data.minutes*60
+      clearWatch(id)
+      watches.set(digest(ticket),{id,userId,expires,membership})
+      return {ticket,expires:expires*1000,cursor}
+    }
     if(op==='POST send')return ledger.send(me,data)
     if(op==='POST pair')return ledger.invite(me,data.to)
     if(op==='POST answer')return ledger.answer(me,data.id,data.allow)

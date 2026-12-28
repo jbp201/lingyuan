@@ -1,7 +1,7 @@
 services:
   lingyuan-link:
     build: .
-    image: lingyuan/link:3.0.0
+    image: lingyuan/link:3.0.1
     restart: unless-stopped
     read_only: true
     init: true
