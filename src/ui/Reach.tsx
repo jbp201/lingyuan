@@ -57,7 +57,7 @@ import {
   useHub,
 } from '../sync/coordinator'
 import { peerKey, type HandOff, type InboxItem, type Peer } from '../sync/wire'
-import { formatBytes } from '../shared/lan'
+import { formatBytes, MAX_TRANSFER } from '../shared/lan'
 import type { CloudDevice } from '../sync/cloud'
 import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
@@ -67,6 +67,7 @@ import { openDelivered, intake } from './Intake'
 
 interface ShareRequest {
   file?: File
+  remoteTask?: string
   item?: StudioSummary
   note?: { title: string; text: string }
   peer?: string
@@ -90,7 +91,10 @@ function SendContent({ request }: { request: ShareRequest }) {
   const [text, setText] = useState(request.task?.text || request.note?.text || '')
   const [file, setFile] = useState<File | undefined>(request.file)
   const [tab, setTab] = useState<'text' | 'task' | 'file'>(
-    request.task ? 'task' : request.file ? 'file' : 'text',
+    request.task ? 'task' : request.file || request.remoteTask ? 'file' : 'text',
+  )
+  const linked = useData((s) =>
+    request.remoteTask ? s.threads.find((t) => t.id === request.remoteTask) : undefined,
   )
   const [mode, setMode] = useState<Mode>(request.task?.mode || 'chat')
   const [skill, selectSkill] = useState(request.task?.skill || '')
@@ -108,12 +112,14 @@ function SendContent({ request }: { request: ShareRequest }) {
         const bytes = await exportStudioItem(item.id, scope())
         await sendFile(peer, item.title + '.lywork', 'application/zip', bytes, progress)
       } else if (tab === 'file' && file) {
+        if (!file.size || file.size > MAX_TRANSFER) throw new Error('请选择 1 字节至 16 MB 的文件。')
         await sendFile(
           peer,
           file.name,
           file.type || 'application/octet-stream',
           new Uint8Array(await file.arrayBuffer()),
           progress,
+          request.remoteTask,
         )
       } else if (tab === 'task') {
         await newRemoteTask(peer, text, mode, skill)
@@ -131,14 +137,22 @@ function SendContent({ request }: { request: ShareRequest }) {
   }
   return (
     <Modal
-      title={item ? '发送作品' : '发送到其他设备'}
-      hint="可在同一局域网或已配对的账号设备间传递。"
+      title={request.remoteTask ? '发文件给原设备' : item ? '发送作品' : '发送到其他设备'}
+      hint={
+        request.remoteTask
+          ? '单独发送文件，不会提交给模型或自动执行任务。'
+          : '可在同一局域网或已配对的账号设备间传递。'
+      }
       close={closeSend}
       foot={
         peer ? (
           <button
             className="btn primary"
-            disabled={busy || (!item && (tab === 'file' ? !file : !text.trim()))}
+            disabled={
+              busy ||
+              (!!request.remoteTask && (!linked?.origin || linked.sourceUnavailable)) ||
+              (!item && (tab === 'file' ? !file : !text.trim()))
+            }
             onClick={() => void send()}
           >
             {busy ? <Spinner /> : <Send size={16} />}
@@ -163,7 +177,11 @@ function SendContent({ request }: { request: ShareRequest }) {
       ) : (
         <div className="form-stack">
           <Field label="接收设备">
-            <select value={peer ? peerKey(peer) : ''} onChange={(e) => setKey(e.target.value)}>
+            <select
+              disabled={!!request.remoteTask || busy}
+              value={peer ? peerKey(peer) : ''}
+              onChange={(e) => setKey(e.target.value)}
+            >
               {!peer && <option value="">请重新选择</option>}
               {peers.map((p) => (
                 <option key={peerKey(p)} value={peerKey(p)}>
@@ -180,17 +198,24 @@ function SendContent({ request }: { request: ShareRequest }) {
             </div>
           ) : (
             <>
-              <div className="switch-tabs">
-                {(['text', 'task', 'file'] as const).map((t, i) => (
-                  <button key={t} data-active={t === tab} onClick={() => setTab(t)}>
-                    {['发文字', '交办任务', '发文件'][i]}
-                  </button>
-                ))}
-              </div>
+              {request.remoteTask ? (
+                <div className="soft-box">
+                  <strong>{linked?.title || '原对话不可用'}</strong>
+                  <p>将发送完整文件，请检查其中的个人资料。对方可在原对话或「设备接力」中接收。</p>
+                </div>
+              ) : (
+                <div className="switch-tabs">
+                  {(['text', 'task', 'file'] as const).map((t, i) => (
+                    <button key={t} data-active={t === tab} onClick={() => setTab(t)}>
+                      {['发文字', '交办任务', '发文件'][i]}
+                    </button>
+                  ))}
+                </div>
+              )}
               {tab === 'file' ? (
                 <>
                   <input type="file" hidden ref={picker} onChange={(e) => setFile(e.target.files?.[0])} />
-                  <button className="btn" onClick={() => picker.current?.click()}>
+                  <button className="btn" disabled={busy} onClick={() => picker.current?.click()}>
                     <Paperclip size={15} />
                     {file ? short(file.name, 26) : '选择 16 MB 内的文件'}
                   </button>
@@ -408,6 +433,11 @@ async function saveOrOpen(item: InboxItem, open = false) {
 export function InboxPanel() {
   const { inbox, outgoing, status, inFlight } = useHub()
   const [selected, select] = useState<InboxItem>()
+  const target = useData((s) =>
+    selected?.thread
+      ? s.threads.find((t) => t.id === selected.thread && !t.private && !t.origin)
+      : undefined,
+  )
   const [reading, read] = useState(false)
   const [problem, issue] = useState('')
   const proceed = async (item: InboxItem, open = false) => {
@@ -540,6 +570,17 @@ export function InboxPanel() {
           <div className="share-message">
             {selected.filename ? formatBytes(selected.size || 0) : selected.text}
           </div>
+          {target && (
+            <button
+              className="text-btn"
+              onClick={() => {
+                select(undefined)
+                openThread(target.id)
+              }}
+            >
+              回到对话 · {short(target.title, 24)}
+            </button>
+          )}
           {!selected.filename && (
             <button
               className="text-btn"

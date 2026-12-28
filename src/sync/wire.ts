@@ -51,6 +51,7 @@ export type Message =
   | {
       type: 'bundle'
       id: string
+      thread?: string
       title: string
       mime: string
       total: number
@@ -103,6 +104,7 @@ export type DispatchRecord = {
 export type InboxItem = {
   peer: PeerRef
   id: string
+  thread?: string
   when: number
   title: string
   text: string
@@ -543,6 +545,7 @@ export function parseWire(text: string): Wire | undefined {
     case 'bundle':
       if (
         validId(body.id) &&
+        (body.thread === undefined || validId(body.thread)) &&
         Number.isSafeInteger(body.part) &&
         Number.isSafeInteger(body.total) &&
         body.part >= 0 &&

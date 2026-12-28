@@ -47,6 +47,8 @@ import {
   toast,
 } from '../core/app'
 import { useHub } from '../sync/coordinator'
+import { peerKey } from '../sync/wire'
+import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
@@ -296,7 +298,10 @@ export function Composer({ thread }: { thread?: Thread }) {
   }
   const upload = async (files: FileList | null) => {
     if (!files?.length) return
-    if (isRemote) return toast('请从设备接力发送文件，或在本机继续对话。', 'alert')
+    if (thread?.origin) {
+      if (files.length !== 1) return toast('请每次给原设备发送一个文件。', 'alert')
+      return beginSend({ remoteTask: thread.id, peer: peerKey(thread.origin), file: files[0] })
+    }
     if (analysis) return toast('本机分析表需单独提交。请先移除表格，或新开对话添加普通文件。', 'alert')
     const items = [...files]
     close()
@@ -790,9 +795,19 @@ export function Composer({ thread }: { thread?: Thread }) {
             </button>
           </>
         ) : (
-          <span className="remote-compose">
-            <SendHorizontal size={14} />由 {thread?.origin?.name} 执行
-          </span>
+          <>
+            <IconButton
+              icon={Paperclip}
+              label="发文件给原设备"
+              onClick={() =>
+                thread?.origin && beginSend({ remoteTask: thread.id, peer: peerKey(thread.origin) })
+              }
+            />
+            <span className="remote-compose">
+              <SendHorizontal size={14} />
+              <span>由 {thread?.origin?.name} 执行</span>
+            </span>
+          </>
         )}
         {working && (
           <IconButton

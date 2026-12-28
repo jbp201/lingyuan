@@ -65,7 +65,7 @@ import type { RelaySource } from '../platform/contracts'
 import { builtin } from '../core/skills'
 import { ownedResult, packResult, importResult } from './works'
 import { refreshPlanLinks, startPlanLinks, stopPlanLinks, receivePlan } from './plan-bridge'
-import { base64Encode, base64Decode, MAX_TRANSFER } from '../shared/lan'
+import { base64Encode, base64Decode, MAX_TRANSFER, type Packet } from '../shared/lan'
 
 type Out = {
   peer: PeerRef
@@ -1096,6 +1096,23 @@ function dispatch(peer: Peer, wire: Wire) {
   delivery = op.catch(() => {})
   return op
 }
+function linkedTask(peer: Peer | undefined, tid?: string) {
+  if (!tid || !peer?.permission.share || !data().syncConversations) return
+  const task = threadById(tid)
+  if (task && !task.origin && !task.private) return task
+}
+function notifyTaskFile(t: Thread) {
+  toast('收到任务文件 · ' + short(t.title, 24))
+  remind('灵元设备接力', '配对设备为一条对话发来了文件。', 'thread', t.id)
+}
+function noticeLocalFile(peer: Peer | undefined, packet: Packet) {
+  const seen = 'file/' + packet.id
+  if (packet.kind !== 'file' || hub().noticed.includes(seen)) return
+  const t = linkedTask(peer, packet.ref)
+  if (!t) return
+  void patch({ noticed: [seen, ...hub().noticed].slice(0, 4096) }).catch(warn)
+  notifyTaskFile(t)
+}
 async function onLocal() {
   if (!hub().loaded) return
   if (inBackground() && !standbyActive()) return
@@ -1103,6 +1120,11 @@ async function onLocal() {
   const { host, room, pc } = local()
   if (isDesktop && host?.active) {
     for (const m of host.packets) {
+      if (m.kind === 'file' && m.from === 'phone' && m.ref)
+        noticeLocalFile(
+          hub().peers.find((p) => p.channel === 'lan' && p.device === m.deviceId),
+          m,
+        )
       if (m.kind !== 'chat' || m.from !== 'phone' || hub().noticed.includes(m.id)) continue
       const p = hub().peers.find((p) => p.channel === 'lan' && p.device === m.deviceId)
       const wire = parseWire(m.text)
@@ -1112,6 +1134,7 @@ async function onLocal() {
     const p = hub().peers.find((p) => p.channel === 'lan' && p.device === pc.id)
     if (p)
       for (const m of room.items) {
+        if (m.kind === 'file' && m.from === 'desktop' && m.ref) noticeLocalFile(p, m)
         if (m.kind !== 'chat' || m.from !== 'desktop' || hub().noticed.includes(m.id)) continue
         const wire = parseWire(m.text)
         if (wire && inBackground() && foregroundOnly(wire.body)) continue
@@ -1420,8 +1443,10 @@ async function receiveFile(peer: Peer, wire: Wire, part: Extract<Message, { type
   if (seen.length === part.total) {
     await writeData(path(-2), part.total)
     if (serial !== generation) return
+    const t = linkedTask(addr(peer), part.thread)
     addInbox({
       id: part.id,
+      thread: t?.id,
       peer: copyPeer(peer),
       when: wire.time,
       title: part.title.slice(0, 180),
@@ -1430,8 +1455,11 @@ async function receiveFile(peer: Peer, wire: Wire, part: Extract<Message, { type
       size: part.size,
       mime: part.mime.slice(0, 140),
     })
-    toast('收到文件 ' + short(part.title, 34))
-    remind('灵元设备接力', '收到一个新文件。', 'link')
+    if (t) notifyTaskFile(t)
+    else {
+      toast('收到文件 ' + short(part.title, 34))
+      remind('灵元设备接力', '收到一个新文件。', 'link')
+    }
   }
 }
 export async function openReceivedFile(item: InboxItem) {
@@ -1470,13 +1498,22 @@ export async function sendFile(
   mime: string,
   bytes: Uint8Array,
   progress?: (sent: number, total: number) => void,
+  remoteTask?: string,
 ) {
   if (!bytes.length || bytes.length > MAX_TRANSFER) throw new Error('当前单个文件需在 16 MB 以内。')
+  const task = remoteTask ? threadById(remoteTask) : undefined
+  const thread = task?.origin?.originalId
+  if (
+    remoteTask &&
+    (!task?.origin || task.sourceUnavailable || peerKey(task.origin) !== peerKey(peer) || !addr(peer))
+  )
+    throw new Error('原设备连接已变化，请回到对话重新选择。')
   const fid = id()
   if (peer.channel === 'lan') {
     await localSend(peer.device, {
       id: fid,
       kind: 'file',
+      ref: thread,
       filename: title,
       title,
       mime,
@@ -1493,6 +1530,7 @@ export async function sendFile(
     if (serial !== generation || !addr(peer)) throw new Error('配对已更改，停止发送')
     const body: Message = {
       type: 'bundle',
+      thread,
       title,
       mime,
       id: fid,

@@ -76,6 +76,7 @@ import { Sources, sourceList } from './Sources'
 import { DispatchHistory } from './DispatchHistory'
 import { RemoteStrip, WorkTile } from './DeviceActions'
 import { useThreadPrivacy } from './ThreadPrivacy'
+import { TaskFiles } from './TaskFiles'
 import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
@@ -855,6 +856,7 @@ export default function ThreadView() {
         </div>
       )}
       {thread.origin && <RemoteStrip thread={thread} />}
+      {!thread.origin && !thread.private && <TaskFiles key={thread.id} thread={thread.id} />}
       <div
         className="message-scroll"
         ref={scroller}

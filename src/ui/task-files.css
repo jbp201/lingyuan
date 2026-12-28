@@ -1,0 +1,41 @@
+.ly-task-files {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 9px;
+  justify-content: center;
+  width: 100%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 8px 15px;
+  font-size: 13px;
+}
+.ly-task-files strong,
+.ly-task-files svg {
+  flex: none;
+}
+.ly-task-files span {
+  max-width: min(55%, 360px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ly-task-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.ly-task-file:last-child {
+  border-bottom: none;
+}
+.ly-task-file .row-data {
+  flex: 1 1 195px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-task-file .row {
+  margin-inline-start: auto;
+}

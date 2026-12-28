@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import QRCode from 'qrcode'
-import { id, newChat, toast, warn, when, safeError, update, useData, scope } from '../core/app'
+import { id, newChat, openThread, toast, warn, when, safeError, update, useData, scope } from '../core/app'
 import { openDelivered, intake } from './Intake'
 import { platform, isAndroid, isDesktop } from '../platform'
 import {
@@ -417,6 +417,7 @@ function PhoneLink() {
 }
 export function LocalTransfers() {
   const { host, pc, room, connected } = useLocal()
+  const threads = useData((s) => s.threads)
   const [target, choose] = useState('')
   const [text, edit] = useState('')
   const [sending, setSending] = useState(false)
@@ -514,6 +515,15 @@ export function LocalTransfers() {
             >
               {p.kind === 'file' ? (
                 <>
+                  {p.ref &&
+                    p.from === (isAndroid ? 'desktop' : 'phone') &&
+                    threads.some((t) => t.id === p.ref && !t.private && !t.origin) && (
+                      <IconButton
+                        icon={ArrowRight}
+                        label="回到关联对话"
+                        onClick={() => openThread(p.ref!)}
+                      />
+                    )}
                   {reading === p.id ? (
                     <Spinner />
                   ) : (

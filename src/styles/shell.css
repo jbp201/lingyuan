@@ -660,11 +660,20 @@
 }
 .remote-compose {
   display: flex;
+  min-width: 0;
   gap: 7px;
   align-items: center;
   color: var(--accent);
   font-size: 12px;
   margin-right: auto;
+}
+.remote-compose svg {
+  flex: none;
+}
+.remote-compose span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 [data-theme='dark'] .home-surface {
   background: radial-gradient(ellipse at top, #6355de0c, transparent 55%);
