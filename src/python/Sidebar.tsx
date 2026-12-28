@@ -5,6 +5,7 @@ import {
   ChartScatter,
   Droplets,
   FilePlus2,
+  FlaskConical,
   FolderOpen,
   GitCompareArrows,
   Plus,
@@ -34,6 +35,7 @@ interface Props {
   guide: () => void
   attach: () => void
   recipe: (kind: Recipe) => void
+  analyze: () => void
   newScript: () => void
   library: () => void
 }
@@ -99,6 +101,10 @@ export function Sidebar(props: Props) {
         <div className="lyp-side-head">
           <strong>分析模板</strong>
         </div>
+        <button className="lyp-example lyp-science-side" disabled={props.disabled} onClick={props.analyze}>
+          <FlaskConical size={16} />
+          科研分析
+        </button>
         {(Object.keys(samples) as Recipe[]).map((kind) => {
           const Icon = glyphs[kind]
           return (

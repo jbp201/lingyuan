@@ -13,6 +13,8 @@ import { IconButton, Spinner } from '../ui/primitives'
 import type { DataView, Field, PythonFile, PythonStudioProps, RunSummary } from './contracts'
 import { checkedCsv, tableFile, workbookFile, type Dataset } from './data'
 import { Figure } from './Figure'
+import { Summary, type Snapshot } from './research/Summary'
+import { concise } from './research/records'
 
 export interface Running {
   status: 'working' | 'cancelled' | 'failed' | 'complete'
@@ -21,6 +23,7 @@ export interface Running {
   err: string
   result?: RunSummary
   selected?: boolean
+  research?: Snapshot
 }
 export type ResultProps = Pick<PythonStudioProps, 'saveFile' | 'openTable'> & {
   warn: (reason: unknown) => void
@@ -46,7 +49,7 @@ export function Grid({ columns, values }: { columns: string[]; values: Field[][]
                 const text = value == null ? '' : String(value)
                 return (
                   <td key={col} title={text}>
-                    {text || <span className="subtle">—</span>}
+                    {typeof value === 'number' ? concise(value) : text || <span className="subtle">—</span>}
                   </td>
                 )
               })}
@@ -208,8 +211,9 @@ interface Props extends ResultProps {
   preview: () => void
   help: () => void
   jump: (n: number) => void
+  report: () => void
 }
-export function Output({ state, stale, active, preview, help, jump, ...actions }: Props) {
+export function Output({ state, stale, active, preview, help, jump, report, ...actions }: Props) {
   const [tab, switchTo] = useState<Tab>('results')
   const scroll = useRef<HTMLPreElement>(null)
   const result = state?.result
@@ -270,6 +274,7 @@ export function Output({ state, stale, active, preview, help, jump, ...actions }
       <div className="lyp-output-body">
         {tab === 'results' && (
           <>
+            {state?.research && <Summary snapshot={state.research} report={report} />}
             {display.length ? (
               display.map((data, i) =>
                 data.type === 'figure' ? (

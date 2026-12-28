@@ -7,6 +7,7 @@ import type { Figure as Model, PythonStudioProps } from './contracts'
 type Props = Pick<PythonStudioProps, 'openTable' | 'saveFile'> & {
   figure: Model
   warn: (reason: unknown) => void
+  printable?: boolean
 }
 const palette = ['#6053df', '#029785', '#d66833', '#4285cc', '#ba4f88', '#928135']
 const chart = { width: 540, height: 306, left: 76, top: 36, right: 516, bottom: 236 }
@@ -62,15 +63,24 @@ function png(svg: Blob): Promise<Uint8Array> {
   })
 }
 
-export function Figure({ figure, saveFile, openTable, warn }: Props) {
+export function Figure({ figure, saveFile, openTable, warn, printable = false }: Props) {
   const { kind, labels, series, title } = figure
   const [focus, select] = useState<number>()
+  const [chosen, choose] = useState(0)
   const ref = useRef<SVGSVGElement>(null)
   const bars = kind === 'bar' || kind === 'histogram'
   const scatter = kind === 'scatter'
+  const dual = kind === 'dots' || kind === 'paired'
   const continuous =
-    scatter || (!bars && labels.length > 1 && labels.every((label) => typeof label === 'number'))
+    scatter || (!bars && !dual && labels.length > 1 && labels.every((label) => typeof label === 'number'))
   const ys = series.flatMap((row) => row.values.filter((n) => n !== null))
+  const reference =
+    scatter && figure.guide
+      ? [Math.min(...labels.map(Number)), Math.max(...labels.map(Number))]
+          .map((value) => ({ x: value, y: figure.guide![0] + figure.guide![1] * value }))
+          .filter((point) => Number.isFinite(point.y))
+      : []
+  ys.push(...reference.map((point) => point.y))
   const [low, high] = range(ys, bars)
   const [xmin, xmax] = range(continuous ? labels.map(Number) : [0, labels.length - 1])
   const slot = plotWidth / Math.max(1, labels.length)
@@ -82,6 +92,9 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
         ? (index + 0.5) * slot
         : (index / (labels.length - 1)) * plotWidth)
   const y = (n: number) => chart.bottom - ((n - low) / (high - low)) * plotHeight
+  const groupX = (group: number) => chart.left + plotWidth * (group ? 0.73 : 0.27)
+  const pointX = (group: number, i: number) =>
+    groupX(group) + (kind === 'dots' ? (((i * 43 + group * 17) % 107) / 106 - 0.5) * 90 : 0)
   const ticks = Math.min(6, labels.length)
   const every = Array.from({ length: ticks }, (_, i) =>
     Math.round((i * (labels.length - 1)) / Math.max(1, ticks - 1)),
@@ -98,10 +111,23 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
     await saveFile(baseName(title) + '.' + format, vector ? 'image/svg+xml' : 'image/png', data)
   }
   const dataFile = () =>
-    tableFile(title, [
-      [figure.xTitle, ...series.map((row) => row.name)],
-      ...labels.map((value, i) => [String(value), ...series.map((row) => String(row.values[i] ?? ''))]),
-    ])
+    tableFile(
+      title,
+      kind === 'dots'
+        ? [
+            ['组别', figure.yTitle],
+            ...series.flatMap((row) =>
+              row.values.flatMap((n) => (n === null ? [] : [[row.name, String(n)]])),
+            ),
+          ]
+        : [
+            [figure.xTitle, ...series.map((row) => row.name)],
+            ...labels.map((value, i) => [
+              String(value),
+              ...series.map((row) => String(row.values[i] ?? '')),
+            ]),
+          ],
+    )
   function inspect(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
     const px = ((event.clientX - rect.x) * chart.width) / rect.width,
@@ -112,6 +138,23 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
     }
     let point = 0,
       best = Infinity
+    if (dual) {
+      let group = 0
+      series.forEach((row, j) =>
+        row.values.forEach((n, i) => {
+          if (n === null) return
+          const distance = (pointX(j, i) - px) ** 2 + (y(n) - py) ** 2
+          if (distance < best) {
+            best = distance
+            point = i
+            group = j
+          }
+        }),
+      )
+      choose(group)
+      select(point)
+      return
+    }
     for (let i = 0; i < labels.length; i++) {
       const value = series[0]?.values[i]
       const distance = (x(i) - px) ** 2 + (scatter && value != null ? (y(value) - py) ** 2 : 0)
@@ -124,32 +167,43 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
   }
   return (
     <article className="lyp-figure">
-      <div className="lyp-result-heading">
-        <strong title={title}>
-          {{ line: '折线图', scatter: '散点图', bar: '柱状图', histogram: '直方图' }[kind]} ·{' '}
-          {labels.length} 项
-        </strong>
-        {openTable && (
+      {!printable && (
+        <div className="lyp-result-heading">
+          <strong title={title}>
+            {
+              {
+                line: '折线图',
+                scatter: '散点图',
+                bar: '柱状图',
+                histogram: '直方图',
+                dots: '两组点图',
+                paired: '配对变化',
+              }[kind]
+            }{' '}
+            · {kind === 'dots' ? ys.length : labels.length} {kind === 'paired' ? '对' : '项'}
+          </strong>
+          {openTable && (
+            <IconButton
+              icon={Table2}
+              label="图表数据转到表格"
+              size={15}
+              onClick={() => run(() => openTable(dataFile()))}
+            />
+          )}
           <IconButton
-            icon={Table2}
-            label="图表数据转到表格"
+            icon={ImageDown}
+            label="保存图表 PNG"
             size={15}
-            onClick={() => run(() => openTable(dataFile()))}
+            onClick={() => run(() => exportGraph('png'))}
           />
-        )}
-        <IconButton
-          icon={ImageDown}
-          label="保存图表 PNG"
-          size={15}
-          onClick={() => run(() => exportGraph('png'))}
-        />
-        <IconButton
-          icon={Download}
-          label="保存图表 SVG"
-          size={15}
-          onClick={() => run(() => exportGraph('svg'))}
-        />
-      </div>
+          <IconButton
+            icon={Download}
+            label="保存图表 SVG"
+            size={15}
+            onClick={() => run(() => exportGraph('svg'))}
+          />
+        </div>
+      )}
       <svg
         ref={ref}
         role="img"
@@ -176,7 +230,7 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
       >
         <rect width="100%" height="100%" fill="#fff" />
         <text x={chart.left} y={20} fontSize="14" fontWeight="600" fill="#24283a">
-          {tick(title, 24)}
+          {tick(title, 18)}
         </text>
         <text x={chart.right} y={20} textAnchor="end" fill="#5a6176">
           {tick(figure.yTitle, 11)}
@@ -194,6 +248,35 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
         })}
         {low < 0 && high > 0 && (
           <line x1={chart.left} x2={chart.right} y1={y(0)} y2={y(0)} stroke="#9da5b7" />
+        )}
+        {kind === 'paired' &&
+          labels.map((_, i) => {
+            const left = series[0]?.values[i],
+              right = series[1]?.values[i]
+            return left != null && right != null ? (
+              <line
+                key={i}
+                x1={groupX(0)}
+                x2={groupX(1)}
+                y1={y(left)}
+                y2={y(right)}
+                stroke={left <= right ? '#0b9c88' : '#d66833'}
+                strokeWidth={1.6}
+                strokeOpacity={labels.length < 35 ? 0.5 : 0.2}
+              />
+            ) : null
+          })}
+        {reference.length === 2 && (
+          <line
+            data-fit=""
+            x1={chart.left + ((reference[0].x - xmin) / (xmax - xmin)) * plotWidth}
+            y1={y(reference[0].y)}
+            x2={chart.left + ((reference[1].x - xmin) / (xmax - xmin)) * plotWidth}
+            y2={y(reference[1].y)}
+            stroke="#da763c"
+            strokeWidth="2.5"
+            strokeDasharray={figure.guide?.[1] === 0 ? '6 3' : undefined}
+          />
         )}
         {series.map(({ name, values }, j) => {
           const color = palette[j % palette.length]
@@ -214,7 +297,7 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
                   strokeLinecap="round"
                 />
               )}
-              {(bars || scatter || values.length <= 40) &&
+              {(dual || bars || scatter || values.length <= 40) &&
                 values.map((n, i) => {
                   if (n === null) return null
                   if (bars)
@@ -231,10 +314,10 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
                   return (
                     <circle
                       key={i}
-                      cx={x(i)}
+                      cx={dual ? pointX(j, i) : x(i)}
                       cy={y(n)}
-                      r={scatter ? 3.6 : 3.9}
-                      opacity={scatter ? 0.73 : 1}
+                      r={dual ? 4.4 : scatter ? 3.6 : 3.9}
+                      opacity={scatter || dual ? 0.78 : 1}
                       stroke="white"
                       strokeWidth={scatter ? 0.3 : 1.2}
                     />
@@ -243,32 +326,70 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
             </g>
           )
         })}
-        {(continuous ? [0, 1, 2, 3, 4] : every).map((i) => (
-          <text
-            key={i}
-            x={continuous ? chart.left + (i * plotWidth) / 4 : x(i)}
-            y={chart.bottom + 19}
-            textAnchor="middle"
-            fill="#626a83"
-          >
-            {continuous ? number(xmin + ((xmax - xmin) * i) / 4) : tick(labels[i], 7)}
-          </text>
-        ))}
-        <text x={chart.right} y={chart.bottom + 39} textAnchor="end" fill="#626a83">
-          {tick(figure.xTitle, 14)}
-        </text>
-        {series.map((item, j) => (
-          <g
-            key={item.name + j}
-            transform={`translate(${30 + (j % 3) * 154},${271 + Math.floor(j / 3) * 19})`}
-          >
-            <circle cx={0} cy={0} r={5} fill={palette[j]} />
-            <text x={12} y={4} fill="#3c4560">
-              {tick(item.name, 10)}
+        {!dual &&
+          (continuous ? [0, 1, 2, 3, 4] : every).map((i) => (
+            <text
+              key={i}
+              x={continuous ? chart.left + (i * plotWidth) / 4 : x(i)}
+              y={chart.bottom + 19}
+              textAnchor="middle"
+              fill="#626a83"
+            >
+              {continuous ? number(xmin + ((xmax - xmin) * i) / 4) : tick(labels[i], 7)}
             </text>
+          ))}
+        {!dual && (
+          <text x={chart.right} y={chart.bottom + 39} textAnchor="end" fill="#626a83">
+            {tick(figure.xTitle, 14)}
+          </text>
+        )}
+        {dual
+          ? series.map((row, j) => (
+              <g key={j}>
+                <text
+                  x={groupX(j)}
+                  y={chart.bottom + 24}
+                  fontWeight="600"
+                  fontSize="14"
+                  textAnchor="middle"
+                  fill={palette[j]}
+                >
+                  {tick(row.name, 13)}
+                </text>
+                <text x={groupX(j)} y={chart.bottom + 44} textAnchor="middle" fill="#626a83">
+                  显示 {row.values.filter((n) => n !== null).length} 个观测
+                </text>
+              </g>
+            ))
+          : series.map((item, j) => (
+              <g
+                key={item.name + j}
+                transform={`translate(${30 + (j % 3) * 154},${271 + Math.floor(j / 3) * 19})`}
+              >
+                <circle cx={0} cy={0} r={5} fill={palette[j]} />
+                <text x={12} y={4} fill="#3c4560">
+                  {tick(item.name, 10)}
+                </text>
+              </g>
+            ))}
+        {focus !== undefined && dual && (
+          <g data-chart-guide="">
+            {series.map((row, j) =>
+              row.values[focus] != null && (kind === 'paired' || chosen === j) ? (
+                <circle
+                  key={j}
+                  cx={pointX(j, focus)}
+                  cy={y(row.values[focus]!)}
+                  r={6}
+                  stroke="white"
+                  strokeWidth={2}
+                  fill={palette[j]}
+                />
+              ) : null,
+            )}
           </g>
-        ))}
-        {focus !== undefined && (
+        )}
+        {focus !== undefined && !dual && (
           <g data-chart-guide="">
             <line
               x1={x(focus)}
@@ -295,13 +416,18 @@ export function Figure({ figure, saveFile, openTable, warn }: Props) {
           </g>
         )}
       </svg>
-      <div className="lyp-point">
-        {focus === undefined
-          ? '在图中轻触或移动指针查看数值'
-          : [labels[focus], ...series.map((row) => row.name + ' ' + (row.values[focus] ?? '缺失'))].join(
-              ' · ',
-            )}
-      </div>
+      {!printable && (
+        <div className="lyp-point">
+          {focus === undefined
+            ? '在图中轻触或移动指针查看数值'
+            : kind === 'dots'
+              ? series[chosen]?.name + ' · ' + series[chosen]?.values[focus]
+              : [
+                  labels[focus],
+                  ...series.map((row) => row.name + ' ' + (row.values[focus] ?? '缺失')),
+                ].join(' · ')}
+        </div>
+      )}
     </article>
   )
 }

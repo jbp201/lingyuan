@@ -74,11 +74,11 @@ def _make_studio():
                     view['file'] = path.name
             views.append(view)
 
-        def plot(data, x=None, y=None, kind='line', title='数据图', bins=10):
+        def plot(data, x=None, y=None, kind='line', title='数据图', bins=10, guide=None, axis=None):
             if len(views) >= 12:
                 raise ValueError('一次最多展示 12 张图表。')
-            if kind not in {'line', 'bar', 'scatter', 'histogram'}:
-                raise ValueError('kind 应为 line、bar、scatter 或 histogram。')
+            if kind not in {'line', 'bar', 'scatter', 'histogram', 'paired', 'dots'}:
+                raise ValueError('kind 应为 line、bar、scatter、histogram、paired 或 dots。')
             data = frame(data)
             if data.empty:
                 raise ValueError('请先提供非空数据。')
@@ -88,6 +88,12 @@ def _make_studio():
                 keys = list(y) if isinstance(y, (list, tuple)) else [y]
             if not 1 <= len(keys) <= 6:
                 raise ValueError('请为 y 指定 1 到 6 个数值列。')
+            if kind in {'paired', 'dots'} and (len(keys) != 2 or len(data) > 250):
+                raise ValueError('双列点图需要两列，每列最多 250 条。')
+            if guide is not None:
+                guide = list(map(float, guide))
+                if kind != 'scatter' or len(guide) != 2 or not all(math.isfinite(v) for v in guide):
+                    raise ValueError('散点参考线需设置为 (截距, 斜率)。')
             if kind == 'histogram':
                 values = pd.to_numeric(data[keys[0]], errors='coerce').dropna().to_numpy(dtype=float)
                 values = values[np.isfinite(values)]
@@ -116,7 +122,7 @@ def _make_studio():
                 xtitle = str(x) if x is not None else str(data.index.name or '序号')
                 ytitle = str(keys[0]) if len(keys) == 1 else '数值'
             views.append(dict(type='figure', kind=kind, title=str(title)[:100], xTitle=xtitle[:70],
-                              yTitle=ytitle[:70], labels=labels, series=series))
+                              yTitle=str(axis or ytitle)[:70], labels=labels, series=series, guide=guide))
 
         env = dict(__name__='__main__', __file__=filename, files=files, params=params)
         if not _standard_only:

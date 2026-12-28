@@ -73,7 +73,10 @@ function display(value: Display): Display {
       file: value.file && validName(value.file) ? value.file : undefined,
     }
   }
-  if (value.type !== 'figure' || !['line', 'bar', 'scatter', 'histogram'].includes(value.kind))
+  if (
+    value.type !== 'figure' ||
+    !['line', 'bar', 'scatter', 'histogram', 'paired', 'dots'].includes(value.kind)
+  )
     throw new Error('图表类型不可用。')
   return {
     type: 'figure',
@@ -86,6 +89,10 @@ function display(value: Display): Display {
       name: short(item.name),
       values: item.values.slice(0, 2000).map((v) => (finite(v) ? v : null)),
     })),
+    guide:
+      Array.isArray(value.guide) && value.guide.length === 2 && value.guide.every(finite)
+        ? value.guide
+        : undefined,
   }
 }
 

@@ -15,10 +15,11 @@ export interface PythonStudioProps {
   request?: PythonRequest
   onConsumed?: () => void
   openTable?: (file: PythonFile) => void | Promise<void>
+  openReport?: (title: string, markdown: string) => void
 }
 
 export type Field = string | number | boolean | null
-export type FigureKind = 'line' | 'bar' | 'scatter' | 'histogram'
+export type FigureKind = 'line' | 'bar' | 'scatter' | 'histogram' | 'dots' | 'paired'
 export interface DataView {
   type: 'table'
   title: string
@@ -35,6 +36,7 @@ export interface Figure {
   yTitle: string
   labels: (number | string)[]
   series: { name: string; values: (number | null)[] }[]
+  guide?: [number, number]
 }
 export type Display = Figure | DataView
 export interface RunInput {

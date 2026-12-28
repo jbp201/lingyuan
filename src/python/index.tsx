@@ -6,6 +6,7 @@ import {
   Database,
   Download,
   FileCode2,
+  FlaskConical,
   FolderOpen,
   HelpCircle,
   Play,
@@ -24,6 +25,10 @@ import { runPython } from './runner'
 import { CodePanel, type CodeActions } from './CodePanel'
 import { Output, type Running } from './Output'
 import { Sidebar } from './Sidebar'
+import { Builder, type Launch } from './research/Builder'
+import { reportFor } from './research/analysis'
+import { ReportDialog } from './research/ReportDialog'
+import './research/research.css'
 import {
   AskDialog,
   ExportDialog,
@@ -37,8 +42,21 @@ import './python.css'
 
 export type { PythonStudioProps, PythonRequest, PythonFile } from './contracts'
 type Tab = 'data' | 'code' | 'result'
-type Dialog = 'scripts' | 'preview' | 'remove' | 'recipe' | 'settings' | 'ask' | 'help' | 'export'
-type WorkProps = Pick<PythonStudioProps, 'ask' | 'saveFile' | 'openTable'> & {
+type Dialog =
+  | 'scripts'
+  | 'preview'
+  | 'remove'
+  | 'recipe'
+  | 'settings'
+  | 'ask'
+  | 'help'
+  | 'export'
+  | 'analysis'
+  | 'report'
+type WorkProps = Pick<PythonStudioProps, 'ask' | 'saveFile' | 'openTable' | 'openReport'> & {
+  createAnalysis: Launch
+  requested?: Project
+  consumed: () => void
   library: ScriptLibrary
   project: Project
   status: SaveState
@@ -60,7 +78,19 @@ async function filesFrom(picked: File[]) {
   )
 }
 
-function Workbench({ library, project, status, busy, openTable, saveFile, ask }: WorkProps) {
+function Workbench({
+  library,
+  project,
+  status,
+  busy,
+  openTable,
+  saveFile,
+  ask,
+  openReport,
+  createAnalysis,
+  requested,
+  consumed,
+}: WorkProps) {
   const [tab, panel] = useState<Tab>('code')
   const [dialog, show] = useState<Dialog>()
   const [selected, choose] = useState<Dataset>()
@@ -170,6 +200,10 @@ function Workbench({ library, project, status, busy, openTable, saveFile, ask }:
         project.timeout,
       )
       next.status = next.result.error ? 'failed' : 'complete'
+      if (!selection) {
+        const report = reportFor(input, next.result)
+        if (report) next.research = { report, project, input, at: Date.now() }
+      }
     } catch (error) {
       next.status = active.signal.aborted ? 'cancelled' : 'failed'
       next.err += (active.signal.aborted ? '已停止执行。' : errorText(error)) + '\n'
@@ -180,6 +214,20 @@ function Workbench({ library, project, status, busy, openTable, saveFile, ask }:
       }
     }
   }
+  useEffect(() => {
+    // Only a click on the analysis dialog's explicit Run button creates this in-memory ticket.
+    // Imported projects and reopened scripts never get one, even if they share a title.
+    if (!requested || requested !== project || disabled) return
+    let live = true
+    queueMicrotask(() => {
+      if (!live) return
+      consumed()
+      void run()
+    })
+    return () => {
+      live = false
+    }
+  }, [requested, project, disabled])
   useEffect(() => {
     const close = (event: Event) => {
       const job = importing.current
@@ -269,6 +317,17 @@ function Workbench({ library, project, status, busy, openTable, saveFile, ask }:
             disabled={disabled || status === 'saving'}
           />
           <IconButton icon={Download} label="导出脚本" onClick={() => show('export')} disabled={disabled} />
+          <button
+            className="btn sm lyp-analysis-launch"
+            onClick={() => show('analysis')}
+            disabled={disabled || running}
+            data-open-research=""
+            title="科研分析"
+            aria-label="科研分析"
+          >
+            <FlaskConical size={16} />
+            <span>科研分析</span>
+          </button>
           <i />
           <button
             className="btn sm lyp-ask"
@@ -316,6 +375,7 @@ function Workbench({ library, project, status, busy, openTable, saveFile, ask }:
           guide={() => show('help')}
           attach={() => table.current?.click()}
           recipe={openRecipe}
+          analyze={() => show('analysis')}
           newScript={() => void library.create(blank())}
           library={() => show('scripts')}
         />
@@ -337,6 +397,7 @@ function Workbench({ library, project, status, busy, openTable, saveFile, ask }:
           preview={() => chosen && view(chosen)}
           help={() => show('help')}
           jump={jump}
+          report={() => show('report')}
         />
       </div>
       <footer className="lyp-foot">
@@ -365,6 +426,26 @@ function Workbench({ library, project, status, busy, openTable, saveFile, ask }:
         ))}
       </nav>
       {dialog === 'scripts' && <Scripts {...shared} choose={() => script.current?.click()} />}
+      {dialog === 'analysis' && (
+        <Builder
+          project={project}
+          close={close}
+          start={(next, run) => {
+            close()
+            createAnalysis(next, run)
+          }}
+        />
+      )}
+      {dialog === 'report' && state?.research && state.result && (
+        <ReportDialog
+          snapshot={state.research}
+          result={state.result}
+          stale={stale}
+          close={close}
+          openReport={openReport}
+          saveFile={saveFile}
+        />
+      )}
       {dialog === 'preview' && selected && <PreviewDialog {...exports} data={selected} close={close} />}
       {dialog === 'settings' && <Parameters {...shared} />}
       {dialog === 'export' && <ExportDialog project={project} close={close} saveFile={saveFile} />}
@@ -388,6 +469,12 @@ function Workbench({ library, project, status, busy, openTable, saveFile, ask }:
 
 function Studio({ scope, request, onConsumed, ...props }: PythonStudioProps) {
   const [library] = useState(() => new ScriptLibrary(scope))
+  const [requested, order] = useState<Project>()
+  const createAnalysis: Launch = (next, run) => {
+    void library.create(next).then(() => {
+      if (run && library.get().project === next && library.get().status === 'saved') order(next)
+    })
+  }
   const state = useSyncExternalStore(library.subscribe, library.get)
   useEffect(() => {
     if (!request && library.get().project) return
@@ -432,6 +519,9 @@ function Studio({ scope, request, onConsumed, ...props }: PythonStudioProps) {
           status={state.status}
           library={library}
           busy={state.busy}
+          createAnalysis={createAnalysis}
+          requested={requested}
+          consumed={() => order(undefined)}
         />
       )}
       {state.busy && (
