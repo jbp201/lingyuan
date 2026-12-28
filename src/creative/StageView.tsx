@@ -17,7 +17,8 @@ import { IconButton } from '../ui/primitives'
 import type { SceneEditor } from './editor'
 import { Stage, type StageOptions } from './stage'
 import { PREVIEW_FACES } from './software'
-import { branchFlag, type ToolMode } from './scene'
+import { branchFlag, type ToolMode, type Transform } from './scene'
+import type { MotionClip } from './motion'
 
 export interface Controls extends Omit<StageOptions, 'selected'> {}
 export const modes = [
@@ -32,6 +33,11 @@ type Props = {
   controls: Controls
   update: (options: Partial<Controls>) => void
   select: (id?: string) => void
+  move: (id: string, transform: Transform) => void
+  clip?: MotionClip
+  animation: boolean
+  frame: number
+  playing: boolean
   focusProps: () => void
   failed: (message: string) => void
 }
@@ -83,13 +89,26 @@ function ToolShelf({
   )
 }
 
-export function StageView({ editor, stage, controls, update, select, focusProps, failed }: Props) {
+export function StageView({
+  editor,
+  stage,
+  controls,
+  update,
+  select,
+  move,
+  animation,
+  clip,
+  frame,
+  playing,
+  focusProps,
+  failed,
+}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [stats, setStats] = useState({ triangles: 0, objects: 0 })
   const [offline, problem] = useState(false)
   const [software, showSoftware] = useState(false)
   const [retry, forceSoftware] = useState(false)
-  const latest = useRef({ select, failed })
+  const latest = useRef({ select, move, failed })
   const { scene, selected } = editor.getState()
   const bg = scene.lighting.background
   const luminance = [0.2126, 0.7152, 0.0722].reduce(
@@ -98,8 +117,8 @@ export function StageView({ editor, stage, controls, update, select, focusProps,
   )
   const active = editor.active
   useEffect(() => {
-    latest.current = { select, failed }
-  }, [select, failed])
+    latest.current = { select, move, failed }
+  }, [select, move, failed])
   useEffect(() => {
     const el = canvas.current
     if (!el) return
@@ -113,7 +132,7 @@ export function StageView({ editor, stage, controls, update, select, focusProps,
         {
           select: (id) => latest.current.select(id),
           camera: editor.camera,
-          move: editor.transform,
+          move: (id, change) => latest.current.move(id, change),
           stats: setStats,
         },
         retry,
@@ -140,6 +159,9 @@ export function StageView({ editor, stage, controls, update, select, focusProps,
     }
   }, [scene, editor, stage, retry])
   useEffect(() => stage.current?.options({ ...controls, selected }), [controls, selected, stage, retry])
+  useEffect(() => {
+    stage.current?.pose(clip, frame, playing)
+  }, [clip, frame, playing, scene.parts, scene.title, stage, retry])
 
   return (
     <div
@@ -176,13 +198,19 @@ export function StageView({ editor, stage, controls, update, select, focusProps,
             ))}
           </nav>
           <div className="lyg-view-tools lyg-glass">
-            <IconButton label="全部入镜" icon={Focus} onClick={() => stage.current?.focus()} />
             <IconButton
-              label={controls.spin ? '暂停旋转' : '自动旋转'}
-              icon={controls.spin ? Pause : Play}
-              active={controls.spin}
-              onClick={() => update({ spin: !controls.spin, mode: 'orbit' })}
+              label={clip?.tracks.length ? '动作入镜' : '全部入镜'}
+              icon={Focus}
+              onClick={() => stage.current?.focus()}
             />
+            {!animation && (
+              <IconButton
+                label={controls.spin ? '暂停旋转' : '自动旋转'}
+                icon={controls.spin ? Pause : Play}
+                active={controls.spin}
+                onClick={() => update({ spin: !controls.spin, mode: 'orbit' })}
+              />
+            )}
             <IconButton
               label="线框显示"
               icon={Waypoints}
@@ -190,29 +218,33 @@ export function StageView({ editor, stage, controls, update, select, focusProps,
               onClick={() => update({ wire: !controls.wire })}
             />
           </div>
-          <div className="lyg-counts">
-            <span>
-              <Box size={12} />
-              {stats.objects} 个物体
-            </span>
-            <span>
-              <Triangle size={12} />
-              {stats.triangles.toLocaleString('zh-CN')} 面
-            </span>
-          </div>
-          {editor.active && (
+          {!animation && (
+            <div className="lyg-counts">
+              <span>
+                <Box size={12} />
+                {stats.objects} 个物体
+              </span>
+              <span>
+                <Triangle size={12} />
+                {stats.triangles.toLocaleString('zh-CN')} 面
+              </span>
+            </div>
+          )}
+          {editor.active && !animation && (
             <button className="lyg-target lyg-glass" onClick={focusProps}>
               {editor.active.name}
             </button>
           )}
-          {software ? (
+          {playing || (animation && !clip) ? null : software ? (
             <div
               className="lyg-software lyg-glass"
               title="此设备无法使用 WebGL 2。预览与 PNG 会简化光影和贴图，模型导出保留原始几何体。"
             >
               {stats.triangles > PREVIEW_FACES
                 ? '兼容预览 · 复杂网格显示为包围盒'
-                : '兼容预览 · 在属性面板调整物体'}
+                : animation
+                  ? '兼容预览'
+                  : '兼容预览 · 在属性面板调整物体'}
             </div>
           ) : (
             <ToolShelf

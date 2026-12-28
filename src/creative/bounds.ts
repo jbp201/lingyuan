@@ -1,6 +1,7 @@
 import { Box3, Mesh, Object3D, Vector3 } from 'three'
 import { branchFlag, descendants, type SceneData, type Vec3 } from './scene'
 import { ModelGraph, triple, type Imports } from './geometry'
+import { pruneClips } from './motion'
 
 // Transform actual vertices. Rotating a precomputed local box overestimates a sloped surface.
 export function visibleBounds(object: Object3D) {
@@ -35,7 +36,7 @@ export function visibleScene(scene: SceneData, ids?: string[]): SceneData {
   }
   const parts = scene.parts.filter((p) => keep.has(p.id))
   const assets = scene.assets.filter((a) => parts.some((p) => p.asset === a.id))
-  return { ...scene, parts, assets }
+  return { ...scene, parts, assets, animations: pruneClips(scene.animations, keep, true) }
 }
 
 export function measure(scene: SceneData, imports: Imports) {
@@ -60,5 +61,25 @@ export function offsetModel(scene: SceneData, box: Box3, pivot: Pivot, meter: nu
     const scale: Vec3 = [part.scale[0] * meter, part.scale[1] * meter, part.scale[2] * meter]
     return { ...part, position, scale }
   })
-  return { scene: { ...scene, parts }, offset: triple(offset) }
+  // The static parent scale converts every child's local units. Only root offsets
+  // need conversion here. Pivot translation belongs solely to the base pose.
+  const roots = new Set(parts.filter((p) => !p.parent).map((p) => p.id))
+  const animations =
+    meter === 1
+      ? scene.animations
+      : scene.animations?.map((clip) => ({
+          ...clip,
+          tracks: clip.tracks.map((track) =>
+            roots.has(track.part)
+              ? {
+                  ...track,
+                  keys: track.keys.map((key) => ({
+                    ...key,
+                    offset: key.offset.map((n) => n * meter) as Vec3,
+                  })),
+                }
+              : track,
+          ),
+        }))
+  return { scene: { ...scene, parts, animations }, offset: triple(offset) }
 }

@@ -25,12 +25,21 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { ModelGraph, readTransform, relativeTransform, triple, type Imports } from './geometry'
+import {
+  ModelGraph,
+  readTransform,
+  relativeTransform,
+  setTransform,
+  triple,
+  type Imports,
+} from './geometry'
+import { animatedPose, type MotionClip } from './motion'
 import { fitCamera } from './io'
 import { SoftwareViewport } from './software'
 import {
   branchFlag,
   type Lens,
+  type Part,
   type SceneData,
   type ToolMode,
   type Transform,
@@ -94,6 +103,10 @@ export class Stage {
   readonly #compact = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4
   #orbiting = false
   #sceneData?: SceneData
+  #parts = new Map<string, Part>()
+  #action?: MotionClip
+  #poseFrame = 0
+  #playing = false
   #view: StageOptions = { mode: 'orbit', snap: false, local: false, spin: false, wire: false }
   #selected?: Object3D
   #radius = 4
@@ -326,11 +339,51 @@ export class Stage {
     this.#sceneData = scene
     if (old?.parts !== scene.parts || old.title !== scene.title) {
       this.#model.sync(scene, imports)
+      this.#parts = new Map(scene.parts.map((p) => [p.id, p]))
       this.listener.stats(this.#model.stats())
     }
     if (old?.parts !== scene.parts || old.lighting !== scene.lighting) this.#lighting(scene)
     if (old?.camera !== scene.camera) this.#viewFrom(scene.camera)
     this.options(this.#view)
+  }
+
+  /** Motion only touches the preview graph. Playback must not rebuild geometry,
+   * move the shadow floor with the subject, or add frames to the undo stack. */
+  pose(clip?: MotionClip, frame = 0, playing = false) {
+    if (this.#disposed || (!clip && !this.#action && !this.#playing)) return
+    const wasPlaying = this.#playing
+    if (this.#action && clip !== this.#action) {
+      for (const track of this.#action.tracks) {
+        const base = this.#parts.get(track.part)
+        const object = this.#model.objects.get(track.part)
+        if (base && object) setTransform(object, base)
+      }
+    }
+    this.#action = clip
+    this.#playing = playing
+    this.#poseFrame = frame
+    this.#applyPose(clip, frame)
+    if (wasPlaying !== playing) this.options(this.#view)
+    else this.draw()
+  }
+
+  #applyPose(clip: MotionClip | undefined, frame: number) {
+    if (clip)
+      for (const track of clip.tracks) {
+        const base = this.#parts.get(track.part)
+        const object = this.#model.objects.get(track.part)
+        if (base && object) setTransform(object, animatedPose(base, track, frame))
+      }
+    this.#model.root.updateMatrixWorld(true)
+  }
+
+  previewPart(id: string, transform: Transform) {
+    if (this.#disposed || !this.#action || this.#playing) return
+    const object = this.#model.objects.get(id)
+    if (!object) return
+    setTransform(object, transform)
+    object.updateMatrixWorld(true)
+    this.draw()
   }
 
   #lighting(scene: SceneData) {
@@ -386,7 +439,32 @@ export class Stage {
   }
   focus(id?: string) {
     const object = id ? this.#model.objects.get(id) : this.#model.root
-    if (object) this.listener.camera(fitCamera(bounds(object), this.camera))
+    if (!object) return
+    const box = bounds(object)
+    const clip = this.#action
+    if (!id && clip?.tracks.length) {
+      // Include key poses plus intermediate angles. Keep the cost bounded on phones.
+      const times = new Set<number>()
+      const steps = Math.min(40, clip.frames)
+      for (let i = 0; i <= steps; i++) times.add((i * clip.frames) / steps)
+      const keyed = [...new Set(clip.tracks.flatMap((track) => track.keys.map((k) => k.frame)))].sort(
+        (a, b) => a - b,
+      )
+      const stride = Math.ceil(keyed.length / 60)
+      for (let i = 0; i < keyed.length; i += stride) times.add(keyed[i])
+      try {
+        for (const frame of times) {
+          this.#applyPose(clip, frame)
+          box.union(bounds(object))
+        }
+      } finally {
+        this.#applyPose(clip, this.#poseFrame)
+      }
+    }
+    const lens = fitCamera(box, this.camera)
+    const distance = new Vector3(...lens.position).distanceTo(new Vector3(...lens.target))
+    this.#orbit.maxDistance = Math.max(this.#orbit.maxDistance, distance * 1.2)
+    this.listener.camera(lens)
   }
   viewSide(side: ViewSide) {
     const current = this.camera
@@ -423,7 +501,7 @@ export class Stage {
     const data = this.#sceneData
     const node = data?.parts.find((item) => item.id === view.selected)
     const visible = !!node && !!data && !branchFlag(node, data.parts, 'hidden')
-    const target = visible ? this.#model.objects.get(node.id) : undefined
+    const target = visible && !this.#playing ? this.#model.objects.get(node.id) : undefined
     this.#selected = target
     this.#selection.visible = !!target && !bounds(target).isEmpty()
     if (target && this.#selection.visible) this.#selection.setFromObject(target)
@@ -517,6 +595,7 @@ export class Stage {
     this.#gizmo.dispose()
     this.#orbit.dispose()
     this.#model.dispose()
+    this.#parts.clear()
     this.#floor.geometry.dispose()
     this.#floor.material.dispose()
     this.#grid.dispose()

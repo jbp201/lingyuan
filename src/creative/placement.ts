@@ -12,6 +12,7 @@ import {
 import { measure, visibleBounds, visibleScene } from './bounds'
 import { ModelGraph, triple, type Imports } from './geometry'
 import { validateHierarchy } from './parse'
+import { copyTracks, type MotionClip } from './motion'
 
 type Axis = 'x' | 'y' | 'z'
 type Plane = 'xz' | 'xy' | 'yz'
@@ -41,6 +42,7 @@ export type Contact = {
 }
 export type Placement = {
   parts: Part[]
+  animations?: MotionClip[]
   preview: SceneData
   selected: string
   summary: string
@@ -166,8 +168,10 @@ export function repeat(scene: SceneData, origin: Part, p: Pattern): Placement {
   const parts = scene.parts.map((n) => (n === origin && folder ? { ...n, ...main(0) } : n))
   if (folder) parts.push(folder)
   const roots = [origin.id]
+  const copies: Map<string, string>[] = []
   for (let i = 1; i < count; i++) {
     const ids = new Map(prototype.map((n) => [n.id, crypto.randomUUID()]))
+    copies.push(ids)
     for (const n of prototype) {
       const id = ids.get(n.id)
       if (!id) throw new Error('缺失阵列对象。')
@@ -180,9 +184,11 @@ export function repeat(scene: SceneData, origin: Part, p: Pattern): Placement {
     }
   }
   validateHierarchy(parts)
+  const animations = copyTracks(scene.animations, copies)
   return {
     parts,
-    preview: visibleScene({ ...scene, parts }, folder ? [folder.id] : roots),
+    animations,
+    preview: visibleScene({ ...scene, parts, animations }, folder ? [folder.id] : roots),
     selected: folder?.id ?? origin.id,
     summary: `${count} 份 · 新增 ${total - scene.parts.length} 个图层 · 共 ${total} / ${MAX_PARTS}`,
   }

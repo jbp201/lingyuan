@@ -86,7 +86,8 @@ export function Collection({ scope, current, open, create, close, copy, importFi
               <div>
                 <strong>{card.title}</strong>
                 <small>
-                  {card.count} 个图层 · {stamp(card.updated)}
+                  {card.count} 个图层{card.actions ? ' · ' + card.actions + ' 个动作' : ''} ·{' '}
+                  {stamp(card.updated)}
                   {card.id === current ? ' · 当前' : ''}
                 </small>
               </div>
@@ -133,12 +134,27 @@ const draftExample = JSON.stringify(
     parts: [
       { name: '底座', kind: 'cylinder', size: [3, 0.25, 3], position: [0, 0.125, 0], color: '#526987' },
       {
+        id: 'crystal',
         name: '晶石',
         kind: 'gem',
         size: [1.6, 1.6, 1.6],
         position: [0, 1.13, 0],
         rotation: [12, 20, 7],
         color: '#4dc5bc',
+      },
+    ],
+    animations: [
+      {
+        name: '晶石巡转',
+        frames: 120,
+        loop: true,
+        tracks: [
+          {
+            part: 'crystal',
+            easing: 'linear',
+            keys: [{ frame: 0 }, { frame: 120, rotation: [0, 360, 0] }],
+          },
+        ],
       },
     ],
   },
@@ -174,7 +190,9 @@ export function GenerateMenu({
     <Modal
       title="创建三维场景"
       hint={
-        manual ? '输入纯 JSON 结构，不会执行脚本。' : '在灵元对话中使用场景工具，创建前可以核对完整结构。'
+        manual
+          ? '输入场景 JSON，不会执行脚本。示例含转动轨道，创建后点「动画」预览。'
+          : '在灵元对话中使用场景工具，创建前可以核对完整结构。'
       }
       extra="lyg-modal"
       close={close}

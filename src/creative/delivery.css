@@ -75,6 +75,49 @@
 .lyg-delivery .lyg-model-split {
   gap: 18px;
 }
+.lyg-delivery .lyg-model-split .lyg-deliver-motion {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  gap: 8px;
+  background: color-mix(in srgb, var(--accent-soft) 40%, var(--surface));
+}
+@media (min-width: 701px), (min-width: 550px) and (max-height: 525px) {
+  .lyg-deliver-motion {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lyg-deliver-motion + .lyg-deliver-inspection {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .lyg-deliver-motion ~ .lyg-deliver-files {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+.lyg-deliver-motion label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyg-deliver-motion select {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px;
+}
+.lyg-deliver-motion .lyg-exports button {
+  padding-inline: 0;
+}
+.lyg-deliver-motion .lyg-exports svg {
+  color: var(--accent);
+}
 .lyg-export-options {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -152,6 +195,10 @@
 .lyg-delivery .lyg-exports button:first-child {
   background: var(--accent-soft);
   color: var(--accent);
+}
+.lyg-deliver-motion ~ .lyg-deliver-files .lyg-exports button:first-child:not(:hover) {
+  color: var(--text);
+  background: var(--panel);
 }
 .lyg-delivery .lyg-exports button > svg {
   flex-shrink: 0;

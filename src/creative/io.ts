@@ -22,6 +22,7 @@ import {
   type Lens,
 } from './scene'
 import { parseScene } from './parse'
+import { visibleScene } from './bounds'
 import type { Detail } from './detail'
 
 export type Opened = { scene: SceneData; imports: Imports }
@@ -382,20 +383,25 @@ export function objBundle(root: Object3D, name: string) {
 export async function exportAsset(
   scene: SceneData,
   imports: Imports,
-  type: 'glb' | 'obj',
+  type: 'glb' | 'obj' | 'animation',
   level: Detail = 0,
+  clipId?: string,
 ) {
   const graph = new ModelGraph()
   try {
-    graph.sync(scene, imports, level)
+    const source = type === 'animation' ? visibleScene(scene) : scene
+    graph.sync(source, imports, level)
     if (!graph.stats().objects) throw new Error('没有可导出的可见部件。')
     if (type === 'obj') {
       const { zipSync } = await import('fflate')
       return zipSync(objBundle(graph.root, 'scene'), { level: 3 })
     }
     const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js')
+    const animations =
+      type === 'animation' ? (await import('./motion-export')).exportClips(source, graph, clipId) : []
     const data = await new GLTFExporter().parseAsync(graph.root, {
       binary: true,
+      animations,
       onlyVisible: true,
       trs: true,
       maxTextureSize: 2048,

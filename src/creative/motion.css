@@ -1,0 +1,659 @@
+.lyg-root .lyg-animation-trigger {
+  min-height: 33px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 570;
+  border-radius: 9px;
+  color: var(--text);
+}
+.lyg-animation-trigger b {
+  display: inline-grid;
+  place-items: center;
+  padding-inline: 4px;
+  min-width: 17px;
+  min-height: 17px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 5px;
+  font: 600 10px var(--mono);
+}
+.lyg-motion {
+  --lyg-label: clamp(174px, 19cqw, 255px);
+  --lyg-pad: 18px;
+  --lyg-row: 35px;
+  position: relative;
+  flex: none;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.lyg-transport,
+.lyg-motion-ruler,
+.lyg-lane {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.lyg-transport {
+  grid-template-columns: minmax(208px, 1fr) auto minmax(155px, 1fr);
+  gap: 12px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lyg-actions-menu,
+.lyg-playback,
+.lyg-transport-end,
+.lyg-motion-time,
+.lyg-new-motion {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.lyg-actions-menu > svg,
+.lyg-new-motion > svg {
+  color: var(--accent);
+  margin-inline: 2px;
+}
+.lyg-root .lyg-motion :is(input[type='number'], select) {
+  color: var(--text);
+  height: 32px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 0 6px;
+  text-overflow: ellipsis;
+}
+.lyg-actions-menu select {
+  flex: 1;
+  max-width: 220px;
+  font-weight: 600;
+}
+.lyg-transport .icon-btn {
+  width: 32px;
+  flex: none;
+}
+.lyg-transport-end {
+  justify-content: flex-end;
+}
+.lyg-root .lyg-play,
+.lyg-root .lyg-play:hover:not(:disabled) {
+  border-radius: 50%;
+  width: 33px;
+  height: 33px;
+  flex: none;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.lyg-root .lyg-play:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+.lyg-transport-time,
+.lyg-motion-time {
+  color: var(--muted);
+  white-space: nowrap;
+  font: 11px var(--mono);
+}
+.lyg-motion-time {
+  margin-inline: 3px;
+}
+.lyg-root .lyg-motion .lyg-motion-time input {
+  width: 52px;
+  text-align: center;
+  font: 600 12px var(--mono);
+  background: var(--panel);
+  border-color: transparent;
+  appearance: textfield;
+}
+.lyg-motion-time input::-webkit-inner-spin-button,
+.lyg-motion-time input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.lyg-transport-time {
+  text-align: center;
+  min-width: 6.5ch;
+}
+.lyg-root .lyg-motion .lyg-record {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.lyg-root .lyg-motion .lyg-record[data-keyed='true'] {
+  color: var(--muted);
+  background: var(--panel);
+}
+.lyg-root .lyg-motion .lyg-record[data-keyed='true']:hover:not(:disabled) {
+  color: var(--danger);
+}
+.lyg-workbench[data-animating='true'] .lyg-software {
+  left: 12px;
+  bottom: 12px;
+  transform: none;
+  padding: 5px 10px;
+  font-size: 11px;
+}
+.lyg-motion-ruler,
+.lyg-lane {
+  grid-template-columns: var(--lyg-label) minmax(0, 1fr);
+}
+.lyg-motion-ruler {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  background: var(--panel);
+  min-height: 39px;
+  border-bottom: 1px solid var(--line);
+}
+.lyg-motion-info {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+  padding-inline: 14px 8px;
+  color: var(--muted);
+  font-size: 11px;
+  border-right: 1px solid var(--line);
+}
+.lyg-motion-info select {
+  display: none;
+}
+.lyg-scrub,
+.lyg-track-bed {
+  position: relative;
+  margin-inline: var(--lyg-pad);
+  height: 100%;
+  min-width: 0;
+}
+.lyg-scrub > div {
+  display: flex;
+  position: absolute;
+  inset: 4px 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  pointer-events: none;
+}
+.lyg-scrub small {
+  font: 10px var(--mono);
+}
+.lyg-scrub small:not(:first-child, :last-child) {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+}
+.lyg-scrub small:nth-child(2) {
+  left: 25%;
+}
+.lyg-scrub small:nth-child(4) {
+  left: 75%;
+}
+.lyg-scrub input {
+  position: absolute;
+  left: -7px;
+  bottom: 0;
+  appearance: none;
+  background: none;
+  padding: 0;
+  width: calc(100% + 14px);
+  height: 23px;
+  cursor: ew-resize;
+  accent-color: var(--accent);
+}
+.lyg-scrub input::-webkit-slider-runnable-track {
+  border-radius: 3px;
+  height: 3px;
+  background: linear-gradient(to right, var(--accent) var(--lyg-time), var(--line) var(--lyg-time));
+}
+.lyg-scrub input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 16px;
+  margin-top: -6px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 66%, 50% 100%, 0 66%);
+}
+.lyg-motion-lanes {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: calc(var(--lyg-row) * 4);
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.lyg-motion-lanes > p {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyg-lane {
+  height: var(--lyg-row);
+}
+.lyg-lane:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.lyg-lane[data-active='true'] {
+  background: color-mix(in srgb, var(--accent-soft) 62%, var(--surface));
+}
+.lyg-root .lyg-lane .lyg-track-name {
+  height: 100%;
+  justify-content: flex-start;
+  padding: 0 11px 0 15px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text);
+  border-right: 1px solid var(--line);
+}
+.lyg-root .lyg-lane[data-active='true'] .lyg-track-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+.lyg-lane[data-hidden='true'] {
+  opacity: 0.55;
+}
+.lyg-track-name > span {
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyg-track-name > small {
+  margin-left: auto;
+  font: 10px var(--mono);
+  color: var(--muted);
+}
+.lyg-root .lyg-lane .lyg-mobile-pose {
+  display: none;
+}
+.lyg-track-bed {
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--line) 45%, transparent) 1px, transparent 1px);
+  background-size:
+    25% 100%,
+    6.25% 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.lyg-track-bed::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: var(--line);
+}
+.lyg-time-stick {
+  position: absolute;
+  inset: 0 auto 0 var(--lyg-time);
+  width: 1.5px;
+  margin-left: -0.75px;
+  z-index: 2;
+  background: var(--accent);
+  pointer-events: none;
+}
+.lyg-root .lyg-track-bed .lyg-key-point,
+.lyg-root .lyg-track-bed .lyg-key-point:hover:not(:disabled) {
+  position: absolute;
+  width: 16px;
+  height: 100%;
+  top: 0;
+  translate: -50%;
+  background: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.lyg-key-point::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+  background: var(--subtle);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.lyg-lane[data-active='true'] .lyg-key-point::before {
+  background: var(--accent);
+}
+.lyg-key-point:hover::before,
+.lyg-key-point[aria-pressed='true']::before {
+  width: 10px;
+  height: 10px;
+  box-shadow:
+    0 0 0 1.5px var(--surface),
+    0 0 0 2.5px var(--accent);
+}
+.lyg-key-point[aria-pressed='true'] {
+  z-index: 3;
+}
+.lyg-motion-ghost {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  translate: -50% -50%;
+  font: 600 11px var(--mono);
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 4px 6px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.lyg-new-motion {
+  padding: 12px;
+  gap: 10px;
+}
+.lyg-new-motion > div {
+  margin-right: auto;
+  min-width: 0;
+}
+.lyg-new-motion > div p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyg-motion-heading h3 span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyg-action-fields h3,
+.lyg-action-fields .lyg-fields > small {
+  overflow-wrap: anywhere;
+}
+.lyg-motion-heading h3 span {
+  min-width: 0;
+}
+.lyg-vector[data-scrub='true'] label > b {
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 100%;
+  border-radius: 7px 0 0 7px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ew-resize;
+  user-select: none;
+}
+.lyg-vector[data-scrub='true'] label > b:is(:hover, :active) {
+  background: color-mix(in srgb, currentColor 17%, transparent);
+}
+.lyg-root .lyg-vector[data-scrub='true'] label input[type='number'] {
+  padding-left: 26px;
+}
+.lyg-root .lyg-action-fields button:not(.icon-btn) {
+  border-radius: 8px;
+  background: var(--panel);
+  min-height: 32px;
+  color: var(--text);
+  font-size: 12px;
+  padding-inline: 7px;
+}
+.lyg-root .lyg-action-fields button.lyg-key-action {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyg-key-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.lyg-retime,
+.lyg-retime label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.lyg-retime label {
+  flex: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.lyg-retime input {
+  width: 75px;
+  flex: 1;
+}
+.lyg-duration {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.lyg-duration button {
+  background: var(--panel);
+  padding: 8px 2px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyg-clip-dialog .row {
+  font-size: 13px;
+}
+.lyg-clip-dialog .field small {
+  overflow-wrap: anywhere;
+}
+@media (max-height: 760px) {
+  .lyg-motion-lanes {
+    max-height: calc(var(--lyg-row) * 3);
+  }
+}
+@media (max-height: 620px) {
+  .lyg-motion-lanes {
+    max-height: calc(var(--lyg-row) * 2);
+  }
+}
+@container modeldesk (min-width:820px) and (max-width:1130px) {
+  .lyg-vector[data-scrub='true'] label > b {
+    width: 17px;
+  }
+  .lyg-root .lyg-vector[data-scrub='true'] label input[type='number'] {
+    font-size: 10px;
+    padding: 8px 2px 8px 18px;
+  }
+}
+@container modeldesk (max-width:985px) {
+  .lyg-transport-time {
+    display: none;
+  }
+  .lyg-actions-menu > svg {
+    display: none;
+  }
+}
+@container modeldesk (max-width:819px) {
+  .lyg-root .lyg-top .lyg-animation-trigger {
+    display: none;
+  }
+  .lyg-motion {
+    --lyg-label: clamp(102px, 32cqw, 185px);
+    --lyg-pad: 14px;
+    --lyg-row: 38px;
+  }
+  .lyg-transport {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 7px;
+    row-gap: 2px;
+    padding: 4px 9px;
+  }
+  .lyg-playback {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-content: center;
+    gap: 7px;
+  }
+  .lyg-transport .icon-btn,
+  .lyg-root .lyg-motion :is(select, input[type='number'], .lyg-record) {
+    min-height: 36px;
+  }
+  .lyg-transport .icon-btn {
+    width: 36px;
+    min-width: 36px;
+  }
+  .lyg-actions-menu select {
+    max-width: none;
+  }
+  .lyg-motion-info {
+    padding-inline: 5px;
+  }
+  .lyg-motion-info span,
+  .lyg-lane:not([data-active='true']),
+  .lyg-root .lyg-lane .lyg-track-name {
+    display: none;
+  }
+  .lyg-root .lyg-motion-info select {
+    width: 100%;
+    display: block;
+    font-size: 11.5px;
+    min-height: 32px;
+  }
+  .lyg-root .lyg-lane .lyg-mobile-pose {
+    display: inline-flex;
+    height: 100%;
+    border-right: 1px solid var(--line);
+    color: var(--accent);
+    font-size: 12px;
+  }
+  .lyg-root .lyg-action-fields button:not(.icon-btn) {
+    min-height: 37px;
+  }
+  .lyg-workbench:not([data-current-panel='']) .lyg-motion-lanes {
+    display: none;
+  }
+  .lyg-motion-ruler,
+  .lyg-motion-lanes {
+    scrollbar-gutter: auto;
+  }
+  .lyg-workbench[data-animating='true'] .lyg-inspector[data-open='true'] {
+    height: min(51%, 375px);
+  }
+  .lyg-motion-heading {
+    padding-block: 8px;
+    gap: 2px;
+  }
+  .lyg-action-fields .lyg-fields {
+    padding-block: 9px;
+    gap: 9px;
+  }
+  .lyg-vector[data-scrub='true'] label > b {
+    width: 30px;
+    font-size: 12px;
+  }
+  .lyg-root .lyg-vector[data-scrub='true'] label input[type='number'] {
+    padding-left: 32px;
+  }
+  .lyg-workbench[data-animating='true'] .lyg-software {
+    bottom: 7px;
+    padding: 5px 10px;
+  }
+}
+@container modeldesk (max-width:440px) {
+  .lyg-transport {
+    padding-inline: 6px;
+    column-gap: 4px;
+  }
+  .lyg-transport :is(.lyg-playback, .lyg-actions-menu, .lyg-transport-end) {
+    gap: 2px;
+  }
+  .lyg-root .lyg-motion .lyg-record {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .lyg-playback {
+    justify-content: space-evenly;
+  }
+  .lyg-scrub small:nth-child(2),
+  .lyg-scrub small:nth-child(4) {
+    display: none;
+  }
+  .lyg-root .lyg-playback select {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .lyg-new-motion > svg {
+    display: none;
+  }
+  .lyg-new-motion {
+    padding: 10px;
+    gap: 6px;
+  }
+  .lyg-new-motion p {
+    font-size: 11px;
+  }
+}
+@container modeldesk (max-width:350px) {
+  .lyg-vector[data-scrub='true'] label > b {
+    width: 25px;
+  }
+  .lyg-root .lyg-vector[data-scrub='true'] label input[type='number'] {
+    padding-inline: 26px 3px;
+    font-size: 12px;
+  }
+  .lyg-transport .lyg-record span {
+    display: none;
+  }
+  .lyg-root .lyg-transport .lyg-record {
+    min-width: 36px;
+  }
+  .lyg-transport .icon-btn {
+    min-width: 33px;
+    width: 33px;
+  }
+  .lyg-motion-time {
+    font-size: 10px;
+    gap: 2px;
+    margin-inline: 0;
+  }
+}
+@media (max-height: 520px) {
+  .lyg-workbench[data-animating='true'] .lyg-stage .lyg-tool-shelf,
+  .lyg-workbench[data-animating='true'] .lyg-stage .lyg-software,
+  .lyg-workbench[data-animating='true'] .lyg-stage .lyg-views {
+    display: none;
+  }
+  .lyg-motion-lanes {
+    max-height: var(--lyg-row);
+  }
+  @container modeldesk (max-width:819px) {
+    .lyg-workbench[data-animating='true'] .lyg-bottom button {
+      flex-direction: row;
+      min-height: 34px;
+    }
+    .lyg-transport {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      padding-block: 2px;
+    }
+    .lyg-playback {
+      grid-area: auto;
+      gap: 2px;
+    }
+    .lyg-workbench[data-animating='true'] :is(.lyg-inspector, .lyg-navigator)[data-open='true'] {
+      height: 66%;
+    }
+  }
+  @container modeldesk (max-width:670px) {
+    .lyg-transport {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .lyg-playback {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+  }
+}
+@media (max-height: 425px) {
+  .lyg-workbench[data-animating='true']:not([data-current-panel='']) .lyg-motion-lanes,
+  .lyg-workbench[data-animating='true']:not([data-current-panel='']) .lyg-motion-ruler {
+    display: none;
+  }
+}
+@media (max-height: 360px) {
+  .lyg-workbench[data-animating='true'][data-current-panel='edit']:has(.lyg-inspector input:focus)
+    :is(.lyg-motion, .lyg-bottom, .lyg-stage) {
+    display: none;
+  }
+  .lyg-workbench[data-animating='true'][data-current-panel='edit']:has(.lyg-inspector input:focus)
+    .lyg-inspector[data-open='true'] {
+    height: 100%;
+  }
+}

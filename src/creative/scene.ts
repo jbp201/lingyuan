@@ -1,4 +1,5 @@
 import { curveDefaults, type ProfilePoint } from './curve-data'
+import { copyTracks, pruneClips, type MotionClip } from './motion'
 
 export type Vec3 = [number, number, number]
 export const shapes = {
@@ -82,6 +83,7 @@ export interface SceneData {
   camera: Lens
   lighting: Lighting
   assets: Asset[]
+  animations?: MotionClip[]
 }
 export type CreativeRequest =
   { id: string; title?: string; json: string } | { id: string; projectId: string }
@@ -182,7 +184,10 @@ export function cloneBranch(scene: SceneData, source: string): { scene: SceneDat
       }
       return copy
     })
-  return { scene: { ...scene, parts: [...scene.parts, ...made] }, id: ids.get(source)! }
+  return {
+    scene: { ...scene, parts: [...scene.parts, ...made], animations: copyTracks(scene.animations, [ids]) },
+    id: ids.get(source)!,
+  }
 }
 
 export function dropBranch(scene: SceneData, id: string): SceneData {
@@ -191,6 +196,7 @@ export function dropBranch(scene: SceneData, id: string): SceneData {
   return {
     ...scene,
     parts,
+    animations: pruneClips(scene.animations, new Set(parts.map((p) => p.id))),
     assets: scene.assets.filter((asset) => parts.some((node) => node.asset === asset.id)),
   }
 }

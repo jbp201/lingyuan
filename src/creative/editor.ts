@@ -18,6 +18,17 @@ import { rememberScene, saveScene, type Project } from './library'
 import type { Imports } from './geometry'
 import { disposeImports } from './io'
 import type { Placement } from './placement'
+import {
+  animatedPose,
+  checkCapacity,
+  keyFromPose,
+  mergeClips,
+  nearestRotation,
+  pruneClips,
+  putKey,
+  trackFor,
+  type MotionClip,
+} from './motion'
 
 interface Frame {
   scene: SceneData
@@ -146,6 +157,52 @@ export class SceneEditor {
     this.#edit(next, combine ? id + '.' + Object.keys(change).join() : '')
   }
   transform = (id: string, change: Transform) => this.patch(id, change, false)
+  putClip(clip: MotionClip, combine = '') {
+    const all = this.scene.animations ?? []
+    const name = clip.name.trim()
+    if (
+      !name ||
+      name.length > 60 ||
+      /[\p{Cc}]/u.test(name) ||
+      all.some((c) => c.id !== clip.id && c.name === name)
+    )
+      throw new Error('请使用不重复的动作名称，最多 60 个字符。')
+    const previous = all.find((c) => c.id === clip.id)
+    if (previous === clip) return
+    const available = new Set(this.scene.parts.map((p) => p.id))
+    if (clip.tracks.some((t) => !available.delete(t.part)))
+      throw new Error('动作中的图层已移除或重复，请重新选择。')
+    const next = name === clip.name ? clip : { ...clip, name }
+    const animations = previous ? all.map((c) => (c === previous ? next : c)) : [...all, next]
+    checkCapacity(animations)
+    this.#edit({ ...this.scene, animations }, combine)
+  }
+  removeClip(id: string) {
+    const animations = this.scene.animations?.filter((c) => c.id !== id)
+    if (!animations || animations.length === this.scene.animations?.length) return
+    this.#edit({ ...this.scene, animations: animations.length ? animations : undefined })
+  }
+  recordPose(
+    clipId: string,
+    id: string,
+    frame: number,
+    patch: Partial<Transform>,
+    source: 'field' | 'gizmo' | 'key' = 'key',
+  ) {
+    const node = this.scene.parts.find((p) => p.id === id)
+    const clip = this.scene.animations?.find((c) => c.id === clipId)
+    if (!node || !clip) throw new Error('请先选择动作和目标图层。')
+    if (branchFlag(node, this.scene.parts, 'locked') || branchFlag(node, this.scene.parts, 'hidden'))
+      throw new Error('请先显示并解锁此图层及所属组。')
+    const current = animatedPose(node, trackFor(clip, id), frame)
+    const pose = { ...current, ...patch }
+    if (source === 'gizmo') pose.rotation = nearestRotation(current.rotation, pose.rotation)
+    const key = keyFromPose(node, pose, frame)
+    this.putClip(
+      putKey(clip, id, key),
+      source === 'field' ? ['motion', clipId, id, frame, ...Object.keys(patch)].join('.') : '',
+    )
+  }
   add(kind: Exclude<Kind, 'mesh'>, drop?: Vec3) {
     if (this.scene.parts.length >= MAX_PARTS) throw new Error('已达到场景对象上限。')
     const parent =
@@ -194,6 +251,7 @@ export class SceneEditor {
     const next = {
       ...this.scene,
       parts,
+      animations: mergeClips(this.scene.animations, source.animations, ids),
       camera: this.scene.parts.length ? this.scene.camera : source.camera,
       assets: [
         ...this.scene.assets,
@@ -235,11 +293,16 @@ export class SceneEditor {
         selected ??= node.id
         return { ...node, ...relative(node.id, item.parent), parent: item.parent }
       })
-    this.#edit({ ...this.scene, parts }, '', selected ?? null)
+    const animations = pruneClips(this.scene.animations, new Set(parts.map((p) => p.id)))
+    this.#edit({ ...this.scene, parts, animations }, '', selected ?? null)
   }
   arrange(result: Placement) {
     validateHierarchy(result.parts)
-    this.#edit({ ...this.scene, parts: result.parts }, '', result.selected)
+    this.#edit(
+      { ...this.scene, parts: result.parts, animations: result.animations ?? this.scene.animations },
+      '',
+      result.selected,
+    )
   }
   remove() {
     const node = this.active

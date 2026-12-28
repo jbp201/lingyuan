@@ -11,6 +11,7 @@ import {
   type Vec3,
 } from './scene'
 import { readPath, readProfile } from './curve-data'
+import { readClips } from './motion'
 
 type Row = Record<string, unknown>
 function fields(input: unknown): Row {
@@ -146,6 +147,7 @@ export function parseScene(value: unknown, allowAssets = false): SceneData {
   if (new Set(assets.map((asset) => asset.id)).size !== assets.length) throw new Error('内嵌模型标识重复。')
   const parts = row.parts.map((value) => readPart(value, assets))
   validateHierarchy(parts)
+  const animations = readClips(row.animations, parts)
   const base = emptyScene(word(row.title, '新场景'))
   const light = fields(row.lighting ?? {})
   const lens = fields(row.camera ?? {})
@@ -159,6 +161,7 @@ export function parseScene(value: unknown, allowAssets = false): SceneData {
     throw new Error('相机与目标位置过近。')
   return {
     ...base,
+    ...(animations?.length ? { animations } : {}),
     parts,
     assets,
     camera,

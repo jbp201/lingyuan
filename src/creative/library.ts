@@ -7,6 +7,7 @@ export interface SceneCard {
   title: string
   updated: number
   count: number
+  actions?: number
   cover?: string
 }
 export interface Project {
@@ -74,6 +75,7 @@ export function saveScene(scope: string, project: Project, cover?: string): Prom
       title: scene.title,
       updated: revision,
       count: scene.parts.length,
+      actions: scene.animations?.filter((c) => c.tracks.length).length,
       cover: cover ?? previous?.cover,
     }
     await writeData(location, { id: project.id, scene, revision })

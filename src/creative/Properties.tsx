@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Copy, Eye, EyeOff, Focus, Lock, LockOpen, RotateCcw, Trash2 } from 'lucide-react'
 import { IconButton } from '../ui/primitives'
 import type { SceneEditor } from './editor'
@@ -21,6 +21,7 @@ function Scalar({ label, value, min, max, step, change }: ScalarProps) {
   return (
     <input
       aria-label={label}
+      title={String(value)}
       value={draft ?? Number(value.toFixed(4))}
       min={min}
       max={max}
@@ -37,7 +38,7 @@ function Scalar({ label, value, min, max, step, change }: ScalarProps) {
       onBlur={(e) => {
         const raw = e.currentTarget.value.trim()
         const next = Number(raw)
-        if (raw && Number.isFinite(next)) {
+        if (draft !== undefined && raw && Number.isFinite(next)) {
           const valid = Math.max(min, Math.min(max, next))
           if (valid !== value) change(valid)
         }
@@ -50,31 +51,88 @@ function Scalar({ label, value, min, max, step, change }: ScalarProps) {
   )
 }
 
-function Triplet({
+export function Triplet({
   name,
   value,
   change,
+  preview,
   positive = false,
   step = 0.05,
 }: {
   name: string
   value: Vec3
-  change: (v: Vec3) => void
+  change: (v: Vec3, dragged?: boolean) => void
+  preview?: (v: Vec3) => void
   positive?: boolean
   step?: number
 }) {
+  const drag = useRef<{ id: number; x: number; origin: Vec3; next?: Vec3; restore: () => void } | null>(
+    null,
+  )
+  const [shown, display] = useState<Vec3>()
+  const min = positive ? 0.001 : -100000
+  const max = positive ? 1000 : 100000
+  useEffect(
+    () => () => {
+      drag.current?.restore()
+    },
+    [],
+  )
+  function finish(commit: boolean) {
+    const gesture = drag.current
+    if (!gesture) return
+    drag.current = null
+    display(undefined)
+    if (!gesture.next) return
+    gesture.restore()
+    if (commit && gesture.next.some((n, i) => n !== gesture.origin[i])) change(gesture.next, true)
+  }
   return (
-    <div className="lyg-vector">
+    <div className="lyg-vector" data-scrub={!!preview}>
       <span>{name}</span>
       <div>
         {(['X', 'Y', 'Z'] as const).map((axis, i) => (
           <label key={axis}>
-            <b>{axis}</b>
+            <b
+              title={preview ? '左右拖动调整 ' + name + axis + '，按住 Shift 精调' : undefined}
+              onPointerDown={(event) => {
+                if (!preview || event.button !== 0 || !event.isPrimary) return
+                event.preventDefault()
+                if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+                event.currentTarget.setPointerCapture(event.pointerId)
+                drag.current = {
+                  id: event.pointerId,
+                  x: event.clientX,
+                  origin: value,
+                  restore: () => preview(value),
+                }
+              }}
+              onPointerMove={(event) => {
+                const gesture = drag.current
+                if (!gesture || gesture.id !== event.pointerId || !preview) return
+                const dx = event.clientX - gesture.x
+                if (Math.abs(dx) < 3 && !gesture.next) return
+                const next: Vec3 = [...gesture.origin]
+                const shift = (dx * step) / (event.shiftKey ? 50 : 5)
+                next[i] = Math.min(max, Math.max(min, Number((next[i] + shift).toFixed(5))))
+                gesture.next = next
+                display(next)
+                preview(next)
+              }}
+              onPointerUp={() => finish(true)}
+              onPointerCancel={() => finish(false)}
+              onLostPointerCapture={() => finish(false)}
+              onClick={(event) => {
+                if (preview) event.preventDefault()
+              }}
+            >
+              {axis}
+            </b>
             <Scalar
               label={name + axis}
-              value={value[i]}
-              min={positive ? 0.001 : -100000}
-              max={positive ? 1000 : 100000}
+              value={(shown ?? value)[i]}
+              min={min}
+              max={max}
               step={step}
               change={(next) => {
                 const v: Vec3 = [...value]
@@ -384,6 +442,9 @@ export function PartProperties({
           </select>
         </label>
         {locked && <small>对象或所属分组已锁定。</small>}
+        {editor.scene.animations?.some((clip) => clip.tracks.some((t) => t.part === item.id)) && (
+          <small>此图层有动画。此处编辑基础造型，删除或解组会移除此图层的轨道。</small>
+        )}
       </div>
       <fieldset disabled={locked}>
         <div className="lyg-fields">

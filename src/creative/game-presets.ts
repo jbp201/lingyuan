@@ -15,6 +15,11 @@ function mount(a: Assembly, scene: SceneData, position: Vec3, scale: number, hea
     rotation: [0, heading, 0],
   })
   for (const piece of scene.parts) a.scene.parts.push({ ...piece, parent: piece.parent ?? id })
+  if (scene.animations?.length)
+    a.scene.animations = [
+      ...(a.scene.animations ?? []),
+      ...scene.animations.map((clip) => ({ ...clip, name: scene.title + ' · ' + clip.name })),
+    ]
 }
 
 function landing(a: Assembly) {
@@ -234,8 +239,8 @@ export function port() {
 }
 
 export const gamePresets = [
-  { id: 'lamp', name: '霁火引航灯', category: '游戏道具 · 灯具', build: lamp },
-  { id: 'cargo', name: '脉冲补给匣', category: '游戏道具 · 装备', build: cargo },
-  { id: 'drone', name: '云雀测绘艇', category: '游戏道具 · 机械', build: drone },
-  { id: 'port', name: '雾航补给台', category: '游戏场景 · 浮岛', build: port },
+  { id: 'lamp', name: '霁火引航灯', category: '游戏道具 · 提手动画', build: lamp },
+  { id: 'cargo', name: '脉冲补给匣', category: '游戏道具 · 开合动画', build: cargo },
+  { id: 'drone', name: '云雀测绘艇', category: '游戏道具 · 飞行动画', build: drone },
+  { id: 'port', name: '雾航补给台', category: '游戏场景 · 组合动画', build: port },
 ] as const

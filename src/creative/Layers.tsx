@@ -198,10 +198,12 @@ export function Layers({
   editor,
   add,
   focus,
+  onPick,
 }: {
   editor: SceneEditor
   add: AddShape
   focus: (id: string) => void
+  onPick?: () => void
 }) {
   const [filter, search] = useState('')
   const [expanded, toggle] = useState(new Set<string>())
@@ -261,7 +263,10 @@ export function Layers({
           )}
           <button
             className="lyg-pick"
-            onClick={() => editor.select(item.id)}
+            onClick={() => {
+              editor.select(item.id)
+              onPick?.()
+            }}
             onDoubleClick={() => focus(item.id)}
             title={item.name}
           >

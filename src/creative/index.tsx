@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Box,
   Boxes,
+  Clapperboard,
   ChevronDown,
   Download,
   FileUp,
@@ -27,8 +28,12 @@ import { Layers, PartsPalette, type AddShape } from './Layers'
 import { PartProperties, SceneProperties } from './Properties'
 import { Collection, ExportMenu, GenerateMenu } from './ProjectDialogs'
 import type { Stage } from './stage'
+import { useMotion } from './motion-session'
+import { MotionTimeline } from './MotionTimeline'
+import { MotionProperties } from './MotionProperties'
 import './creative.css'
 import './modelling.css'
+import './motion.css'
 
 export type { CreativeProps, CreativeRequest, SceneData } from './scene'
 
@@ -67,6 +72,9 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
     file.current?.click()
   }
   const stage = useRef<Stage | null>(null)
+  const inspector = useRef<HTMLDivElement>(null)
+  const motion = useMotion(editor, stage, warn)
+  const [exportAction, chooseExportAction] = useState<string>()
   const root = useRef<HTMLDivElement>(null)
   const [sheet, show] = useState<Sheet>()
   const [panel, focus] = useState<Panel>()
@@ -85,8 +93,31 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
   }
   const close = () => show(undefined)
   const disabled = !active || branchFlag(active, state.scene.parts, 'locked')
+  useEffect(() => {
+    if (inspector.current) inspector.current.scrollTop = 0
+  }, [active?.id, motion.visible])
   const small = () => (root.current?.clientWidth ?? window.innerWidth) < 820
+  useEffect(() => {
+    if (motion.playing && small()) focus(undefined)
+  }, [motion.playing])
+  function toggleAnimation() {
+    focus(undefined)
+    update({ mode: 'orbit', spin: false })
+    if (motion.visible) motion.close()
+    else motion.open()
+  }
+  function exportMenu(clipId?: string) {
+    motion.pause()
+    chooseExportAction(clipId)
+    show('export')
+  }
+  function history(redo = false) {
+    motion.pause()
+    if (redo) editor.redo()
+    else editor.undo()
+  }
   const select = (id?: string) => {
+    motion.pause()
     editor.select(id)
     if (!id) update({ mode: 'orbit' })
     if (id && controls.spin) update({ spin: false })
@@ -94,6 +125,7 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
   }
   const add: AddShape = (kind) =>
     run(() => {
+      motion.pause()
       editor.add(kind, stage.current?.dropPosition())
       update({ mode: 'translate', spin: false })
       focus(small() ? undefined : 'edit')
@@ -105,11 +137,18 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
     })
   useEffect(() => {
     const back = (event: Event) => {
-      if (event.defaultPrevented || sheet || !panel || !small() || document.querySelector('dialog[open]'))
+      if (
+        event.defaultPrevented ||
+        sheet ||
+        (!panel && !motion.visible) ||
+        !small() ||
+        document.querySelector('dialog[open]')
+      )
         return
       event.preventDefault()
       event.stopImmediatePropagation()
-      focus(undefined)
+      if (panel) focus(undefined)
+      else toggleAnimation()
     }
     const key = (event: KeyboardEvent) => {
       if (
@@ -123,21 +162,36 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
         return
       if (
         event.target instanceof HTMLElement &&
-        event.target.closest('input,textarea,select,[contenteditable]')
+        event.target.closest('input:not([data-motion-scrub]),textarea,select,[contenteditable]')
       )
         return
       const k = event.key.toLowerCase()
       if (event.ctrlKey || event.metaKey) {
         if (k === 's') save()
-        else if (k === 'z' && !event.shiftKey) editor.undo()
-        else if (k === 'y' || (k === 'z' && event.shiftKey)) editor.redo()
-        else if (k === 'd' && active) run(() => editor.duplicate())
-        else return
-      } else if (k === 'f') stage.current?.focus(active?.id)
+        else if (k === 'z' && !event.shiftKey) history()
+        else if (k === 'y' || (k === 'z' && event.shiftKey)) history(true)
+        else if (k === 'd' && active) {
+          motion.pause()
+          run(() => editor.duplicate())
+        } else return
+      } else if (motion.visible && k === ' ') {
+        if (!event.repeat) motion.toggle()
+      } else if (motion.visible && k === 'k') motion.addKey()
+      else if (motion.visible && k === 'delete') motion.deleteKey()
+      else if (motion.visible && (k === 'arrowleft' || k === 'arrowright')) {
+        if (event.shiftKey) motion.jump(k === 'arrowleft')
+        else motion.seek(motion.live.current + (k === 'arrowleft' ? -1 : 1))
+      } else if (motion.visible && (k === 'home' || k === 'end'))
+        motion.seek(k === 'home' ? 0 : (motion.clip?.frames ?? 0))
+      else if (k === 'f') stage.current?.focus(active?.id)
       else if (k === 'delete' && !disabled) editor.remove()
       else if (k === 'escape') {
-        focus(undefined)
-        select(undefined)
+        if (panel && small()) focus(undefined)
+        else if (motion.visible) toggleAnimation()
+        else {
+          focus(undefined)
+          select(undefined)
+        }
       } else {
         const tool = modes.find((row) => row.shortcut.toLowerCase() === k)
         if (!tool || (tool.key !== 'orbit' && disabled)) return
@@ -190,7 +244,12 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
     failed: '保存失败',
   }[state.status]
   return (
-    <div className="lyg-workbench" ref={root} data-current-panel={panel ?? ''}>
+    <div
+      className="lyg-workbench"
+      ref={root}
+      data-current-panel={panel ?? ''}
+      data-animating={motion.visible}
+    >
       <input
         type="file"
         hidden
@@ -207,7 +266,10 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
           className="lyg-library-trigger"
           title="我的创作与模板"
           aria-label="我的创作与模板"
-          onClick={() => show('library')}
+          onClick={() => {
+            motion.pause()
+            show('library')
+          }}
           data-open-scenes=""
         >
           <Boxes size={18} />
@@ -230,8 +292,8 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
         />
         <small>{stateText}</small>
         <div className="lyg-action-group">
-          <IconButton icon={Undo2} label="撤销" disabled={!state.canUndo} onClick={() => editor.undo()} />
-          <IconButton icon={Redo2} label="重做" disabled={!state.canRedo} onClick={() => editor.redo()} />
+          <IconButton icon={Undo2} label="撤销" disabled={!state.canUndo} onClick={() => history()} />
+          <IconButton icon={Redo2} label="重做" disabled={!state.canRedo} onClick={() => history(true)} />
           <i />
           <IconButton
             icon={Save}
@@ -242,14 +304,31 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
           <IconButton
             icon={FileUp}
             label="新项目导入 GLB、OBJ、MTL、ZIP 或场景文件"
-            onClick={() => chooseFile()}
+            onClick={() => {
+              motion.pause()
+              chooseFile()
+            }}
             disabled={busy}
           />
+          <button
+            className="lyg-animation-trigger lyg-desktop"
+            title="动画时间轴"
+            aria-label="动画时间轴"
+            aria-pressed={motion.visible}
+            onClick={toggleAnimation}
+          >
+            <Clapperboard size={16} />
+            动画
+            {!!state.scene.animations?.length && <b>{state.scene.animations.length}</b>}
+          </button>
           <button
             className="lyg-generate"
             title="用灵元创建场景"
             aria-label="用灵元创建场景"
-            onClick={() => show('generate')}
+            onClick={() => {
+              motion.pause()
+              show('generate')
+            }}
           >
             <Sparkles size={16} />
             <span>灵元生成</span>
@@ -258,7 +337,7 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
             className="lyg-export"
             title="导出作品"
             aria-label="导出作品"
-            onClick={() => show('export')}
+            onClick={() => exportMenu()}
             disabled={busy}
           >
             <Download size={16} />
@@ -274,11 +353,23 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
       <div className="lyg-studio">
         <aside className="lyg-navigator" data-open={panel === 'layers' || panel === 'parts'}>
           <div className="lyg-segments">
-            <button aria-pressed={layers === 'layers'} onClick={() => focus('layers')}>
+            <button
+              aria-pressed={layers === 'layers'}
+              onClick={() => {
+                motion.pause()
+                focus('layers')
+              }}
+            >
               <Layers3 size={15} />
               图层 <small>{state.scene.parts.length}</small>
             </button>
-            <button aria-pressed={layers === 'parts'} onClick={() => focus('parts')}>
+            <button
+              aria-pressed={layers === 'parts'}
+              onClick={() => {
+                motion.pause()
+                focus('parts')
+              }}
+            >
               <Plus size={15} />
               添加部件
             </button>
@@ -300,22 +391,51 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
                 }
               />
             ) : (
-              <Layers editor={editor} add={add} focus={(id) => stage.current?.focus(id)} />
+              <Layers
+                editor={editor}
+                add={add}
+                focus={(id) => stage.current?.focus(id)}
+                onPick={
+                  motion.visible
+                    ? () => {
+                        motion.pause()
+                        focus(small() ? undefined : 'edit')
+                      }
+                    : undefined
+                }
+              />
             )}
           </div>
           <div className="lyg-tip lyg-desktop">
-            <Box size={16} />
-            <span>
-              双击图层聚焦物体
-              <br />
-              选中分组后可在组内添加部件
-            </span>
+            {motion.visible ? <Clapperboard size={16} /> : <Box size={16} />}
+            {motion.visible ? (
+              <span>
+                空格播放，方向键逐帧，K 记帧
+                <br />
+                拖动菱形可调整关键帧时间
+              </span>
+            ) : (
+              <span>
+                双击图层聚焦物体
+                <br />
+                选中分组后可在组内添加部件
+              </span>
+            )}
           </div>
         </aside>
         <StageView
           editor={editor}
-          controls={controls}
+          controls={
+            motion.visible
+              ? { ...controls, spin: false, mode: motion.playing || !motion.clip ? 'orbit' : controls.mode }
+              : controls
+          }
           update={update}
+          move={motion.moveObject}
+          animation={motion.visible}
+          clip={motion.clip}
+          frame={motion.frame}
+          playing={motion.playing}
           stage={stage}
           select={select}
           failed={warn}
@@ -323,9 +443,16 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
         />
         <aside className="lyg-inspector" data-open={panel === 'edit' || panel === 'scene'}>
           <div className="lyg-segments">
-            <button aria-pressed={right === 'edit'} disabled={!active} onClick={() => focus('edit')}>
+            <button
+              aria-pressed={right === 'edit'}
+              disabled={!active}
+              onClick={() => {
+                motion.pause()
+                focus('edit')
+              }}
+            >
               <SlidersHorizontal size={15} />
-              属性
+              {motion.visible ? '姿态' : '属性'}
             </button>
             <button aria-pressed={right === 'scene'} onClick={() => focus('scene')}>
               <Sun size={15} />
@@ -335,8 +462,15 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
               <X size={16} />
             </button>
           </div>
-          <div className="lyg-scroll">
-            {active && right === 'edit' ? (
+          <div className="lyg-scroll" ref={inspector}>
+            {active && right === 'edit' && motion.visible ? (
+              <MotionProperties
+                key={motion.clip?.id + '@' + active.id + '@' + motion.frame}
+                editor={editor}
+                stage={stage}
+                session={motion}
+              />
+            ) : active && right === 'edit' ? (
               <PartProperties
                 key={active.id}
                 editor={editor}
@@ -352,18 +486,40 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
           </div>
         </aside>
       </div>
+      {motion.visible && (
+        <MotionTimeline
+          editor={editor}
+          stage={stage}
+          session={motion}
+          close={toggleAnimation}
+          pose={() => focus('edit')}
+          addPart={() => focus('parts')}
+          exportClip={() => exportMenu(motion.clip?.id)}
+        />
+      )}
       <nav className="lyg-bottom">
         {panels.map(([id, name, Icon]) => (
           <button
             key={id}
             disabled={id === 'edit' && !active}
             aria-pressed={panel === id}
-            onClick={() => focus(id === panel ? undefined : id)}
+            onClick={() => {
+              motion.pause()
+              focus(id === panel ? undefined : id)
+            }}
           >
             <Icon size={18} />
-            {name}
+            {motion.visible && id === 'edit' ? '姿态' : name}
           </button>
         ))}
+        <button
+          onClick={() => (motion.visible && panel ? focus(undefined) : toggleAnimation())}
+          aria-label="动画时间轴"
+          aria-pressed={motion.visible && !panel}
+        >
+          <Clapperboard size={18} />
+          动画
+        </button>
       </nav>
       {sheet === 'library' && (
         <Collection
@@ -382,7 +538,9 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
         />
       )}
       {sheet === 'generate' && <GenerateMenu close={close} generate={generate} create={create} />}
-      {sheet === 'export' && <ExportMenu editor={editor} stage={stage} save={saveFile} close={close} />}
+      {sheet === 'export' && (
+        <ExportMenu editor={editor} stage={stage} save={saveFile} close={close} clipId={exportAction} />
+      )}
     </div>
   )
 }
