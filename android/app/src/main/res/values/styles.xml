@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#5349DF</color>
+    <style name="Lingyuan" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorAccent">@color/brand</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/brand</item>
+    </style>
+    <style name="Lingyuan.Launch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/lingyuan_symbol</item>
+        <item name="postSplashScreenTheme">@style/Lingyuan</item>
+    </style>
+</resources>

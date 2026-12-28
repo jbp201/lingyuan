@@ -14,10 +14,12 @@ type Native = {
   abort(options: Transfer): Promise<void>
   login(): Promise<{ refresh: string }>
   scanPairing(): Promise<{ value: string }>
+  dictate(): Promise<{ value: string }>
+  recognizeText(options: Transfer): Promise<{ text: string }>
   findHosts(): Promise<{ hosts: NearbyHost[] }>
   deviceName(): Promise<{ value: string }>
   openUrl(options: { url: string }): Promise<void>
-  beginFile(options: Transfer & { name: string; mime: string; size: number; share: boolean }): Promise<void>
+  beginFile(options: Transfer & { name: string; mime: string; size: number; mode: FileMode }): Promise<void>
   appendFile(options: FileChunk): Promise<void>
   finishFile(options: Transfer): Promise<void>
   discardFile(options: Transfer): Promise<void>
@@ -30,6 +32,7 @@ type Native = {
 }
 
 const bridge = registerPlugin<Native>('Lingyuan')
+type FileMode = 'share' | 'save' | 'recognize'
 const block = 96 * 1024
 const cancelled = () => new DOMException('已取消请求。', 'AbortError')
 
@@ -85,7 +88,12 @@ async function transport(request: NativeRequest, signal: AbortSignal): Promise<N
     reading = true
     if (request.stream) return { ...reply, body: chunks() }
     const parts: string[] = []
-    for await (const chunk of chunks()) parts.push(chunk)
+    let length = 0
+    for await (const chunk of chunks()) {
+      length += chunk.length
+      if (length > 48 * 1024 * 1024) throw new Error('响应内容过大，请缩小范围后重试。')
+      parts.push(chunk)
+    }
     return { ...reply, body: parts.join('') }
   } catch (error) {
     check(signal)
@@ -104,14 +112,20 @@ function base64(bytes: Uint8Array): string {
   return btoa(text)
 }
 
-async function writeFile(name: string, mime: string, bytes: Uint8Array, share: boolean): Promise<void> {
+async function stageFile<T>(
+  name: string,
+  mime: string,
+  bytes: Uint8Array,
+  mode: FileMode,
+  finish: (id: string) => Promise<T>,
+): Promise<T> {
   const id = crypto.randomUUID()
-  await bridge.beginFile({ id, name, mime, size: bytes.byteLength, share })
+  await bridge.beginFile({ id, name, mime, size: bytes.byteLength, mode })
   try {
     for (let offset = 0; offset < bytes.length; offset += block) {
       await bridge.appendFile({ id, base64: base64(bytes.subarray(offset, offset + block)) })
     }
-    await bridge.finishFile({ id })
+    return await finish(id)
   } catch (error) {
     await bridge.discardFile({ id }).catch(() => {})
     throw error
@@ -142,8 +156,20 @@ export const android: PlatformBridge = {
   writeSecret: (key, value) => bridge.writeSecret({ key, value }),
   transport,
   login: () => bridge.login(),
-  saveFile: (name, mime, bytes) => writeFile(name, mime, bytes, false),
-  shareFile: (name, mime, bytes) => writeFile(name, mime, bytes, true),
+  saveFile: (name, mime, bytes) => stageFile(name, mime, bytes, 'save', (id) => bridge.finishFile({ id })),
+  shareFile: (name, mime, bytes) =>
+    stageFile(name, mime, bytes, 'share', (id) => bridge.finishFile({ id })),
+  recognizeText: (bytes) =>
+    stageFile(
+      'ocr-image',
+      'application/octet-stream',
+      bytes,
+      'recognize',
+      async (id) => (await bridge.recognizeText({ id })).text,
+    ),
+  async dictate() {
+    return (await bridge.dictate()).value
+  },
   openUrl: (url) => bridge.openUrl({ url }),
   async scanPairing() {
     return (await bridge.scanPairing()).value

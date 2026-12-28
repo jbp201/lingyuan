@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">灵元</string>
+    <string name="title_activity_main">灵元</string>
+    <string name="package_name">com.lingyuan.workbench</string>
+    <string name="custom_url_scheme">com.lingyuan.workbench</string>
+    <string name="account_title">登录灵元</string>
+    <string name="camera_title">连接电脑</string>
+    <string name="share_title">分享文件</string>
+    <string name="notifications">灵元任务</string>
+    <string name="dictation_title">语音输入</string>
+</resources>

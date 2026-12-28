@@ -1,0 +1,68 @@
+apply plugin: 'com.android.application'
+
+def signingPath = providers.environmentVariable('LINGYUAN_ANDROID_SIGNING')
+    .orElse(providers.gradleProperty('lingyuanSigningFile')).orNull
+def signingFile = signingPath ? rootProject.file(signingPath) : null
+def signing = new Properties()
+if (signingFile != null) {
+    signingFile.withInputStream { signing.load(it) }
+}
+
+android {
+    namespace = "com.lingyuan.workbench"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId = "com.lingyuan.workbench"
+        minSdk = rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode = 30000
+        versionName = "3.0.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    androidResources {
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+    packaging {
+        // Compress the four bundled OCR libraries in the sideload APK. Only the device's
+        // matching architecture is extracted at install time.
+        jniLibs.useLegacyPackaging = true
+    }
+    signingConfigs {
+        if (signingFile != null) {
+            release {
+                storeFile = new File(signingFile.parentFile, signing.getProperty('storeFile'))
+                storePassword = signing.getProperty('storePassword')
+                keyAlias = signing.getProperty('keyAlias')
+                keyPassword = signing.getProperty('keyPassword')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingFile != null) {
+                signingConfig = signingConfigs.release
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.activity:activity:$rootProject.ext.androidxActivityVersion"
+    implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation "androidx.webkit:webkit:$rootProject.ext.androidxWebkitVersion"
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'com.google.zxing:core:3.5.4'
+    // One bundled recognizer covers both Han characters and Latin text without a model download.
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+}
+
+apply from: 'capacitor.build.gradle'

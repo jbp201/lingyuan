@@ -1,0 +1,54 @@
+# 灵元 Android
+
+应用包为 `com.lingyuan.workbench`，首版 `3.0.0` 的版本号为 `30000`。应用把 React 资源打包在本机，手机端可独立登录和使用模型。电脑配对由用户单独发起。
+
+## 本地构建
+
+按 [Capacitor 9 Android 要求](https://capacitorjs.com/docs/updating/9-0) 准备 Node.js 24、JDK 21 或兼容版本、Android SDK Platform 37 和 Build Tools 36.0.0。设置 `JAVA_HOME` 和 `ANDROID_HOME`。最低系统为 Android 8.0，建议先更新 Android System WebView。应用使用 Gradle Wrapper，首次构建会下载依赖。
+
+在仓库根目录运行以下 PowerShell 命令。
+
+```powershell
+npm ci
+npm run android:sync
+.\android\gradlew.bat -p android :app:assembleDebug
+```
+
+调试 APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。修改前端后重新执行 `npm run android:sync`，确保打包使用当前的 `dist`。应用在设备上使用本地 HTTPS 源，开发机地址不会写入正式版。
+
+## 发布签名
+
+保留应用原签名以便后续更新。首次创建独立发行版时，在仓库外的受限目录内用 `keytool` 生成 PKCS12 文件。通过交互提示输入密码，避免把密码写进命令行历史。
+
+```powershell
+keytool -genkeypair -keystore lingyuan-release.p12 -storetype PKCS12 -alias lingyuan -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 12000
+```
+
+在密钥文件旁创建 `signing.properties`，将下面两处占位内容替换为实际口令。`storeFile` 使用相对于配置所在目录的文件名。签名文件与配置都应离线备份，避免同步到代码托管平台。
+
+```properties
+storeFile=lingyuan-release.p12
+keyAlias=lingyuan
+storePassword=<keystore password>
+keyPassword=<key password>
+```
+
+回到仓库根目录，设置外部配置路径并构建。仅在需要应用商店用的 AAB 时添加 `-Bundle`。
+
+```powershell
+$env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
+.\scripts\android-release.ps1 -Bundle
+```
+
+脚本会校验产物签名并输出 SHA-256 校验值。APK 位于 `android/app/build/outputs/apk/release/app-release.apk`，AAB 位于 `android/app/build/outputs/bundle/release/app-release.aab`。发布更新要保持包名、签名一致，并提高 `android/app/build.gradle` 中的 `versionCode`。调试签名无法直接覆盖正式版，卸载前请先备份本机数据。
+
+## 设备行为
+
+- 登录在独立窗口打开 `https://tonkenbyg.com/sign-in`。页面没有工作台 JavaScript 桥。仅读取当前站点对刷新路径生效、带 HttpOnly 属性的 `new_api_refresh`，退出窗口会清理该登录环境。过旧的 WebView 缺少 Cookie 属性检查能力时，可更新 WebView 或使用访问令牌。
+- 存储通过 [Android Keystore](https://developer.android.com/privacy-and-security/keystore) 生成设备专属 AES 密钥，每条记录使用独立随机 IV 与 GCM 认证。密钥不可随工作台备份转移。更换设备后需要重新登录和配对。
+- 首次查找或连接电脑时，Android 17 会请求[局域网权限](https://developer.android.com/privacy-and-security/local-network-permission)。拒绝后仍可使用公网服务。扫描二维码需要相机权限，也可以选择相册图片。
+- 自动发现使用 `_lingyuan._tcp.`。手动探测仅发送不含业务凭据的 `GET /v1/hello`。发现结果不能证明身份，请与电脑显示的指纹核对。配对后每个请求都会校验桌面端证书的 SHA-256 指纹，证书变化应重新配对。
+- 公网请求使用系统 HTTPS 信任库。模型和站点请求均关闭自动跳转与自动重试。流式响应按需读取，停止时关闭底层连接。
+- 保存文件通过系统文档选择器。分享只向用户选中的目标授予临时只读权限，接收分享时使用应用缓存，不申请整个文件系统的访问权。相册二维码识别在本机完成。
+- 图片识字使用随包发布的 [ML Kit 中文识别模型](https://developers.google.com/ml-kit/vision/text-recognition/v2/android)。它同时支持中文和拉丁文字，首次使用无需额外下载模型。处理时会按照片方向旋转，限制解码尺寸，结束后删除临时文件。根据 [ML Kit 数据处理说明](https://developers.google.com/ml-kit/terms)，图片和识别结果在设备上处理，SDK 仍可能连接 Google 获取更新，并发送性能和功能使用指标。
+- 语音输入可选普通话或英语。点开始听写时才申请麦克风权限，离开听写窗口会停止录音。Android 12 及以上优先使用设备端识别。没有设备端模型时，可选择系统语音服务。[系统的离线偏好](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) 由识别服务自行处理，仍可能联网。灵元不保存录音，确认后仅将识别出的文字插入输入框。

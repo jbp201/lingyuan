@@ -1,0 +1,393 @@
+package com.lingyuan.workbench;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResult;
+import androidx.core.app.NotificationCompat;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@CapacitorPlugin(name = "Lingyuan", permissions = {
+    @Permission(alias = "lan", strings = {"android.permission.ACCESS_LOCAL_NETWORK"}),
+    @Permission(alias = "notices", strings = {Manifest.permission.POST_NOTIFICATIONS})
+})
+public final class LingyuanPlugin extends Plugin {
+    private static final String LAN = "android.permission.ACCESS_LOCAL_NETWORK";
+    private static final String CHANNEL = "lingyuan-jobs";
+    private final AtomicInteger notices = new AtomicInteger();
+    private final ExecutorService disk = Executors.newSingleThreadExecutor();
+    private final ExecutorService recognition = Executors.newSingleThreadExecutor();
+    private final List<PendingLan> waiting = new ArrayList<>();
+    private DeviceVault vault;
+    private MobileFiles files;
+    private NativeTransport network;
+    private DesktopDiscovery discovery;
+    private boolean activityOpen;
+
+    @Override public void load() {
+        vault = new DeviceVault(getContext());
+        files = new MobileFiles(getContext());
+        network = new NativeTransport();
+        getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (hasListeners("back")) notifyListeners("back", new JSObject());
+                else getActivity().moveTaskToBack(true);
+            }
+        });
+    }
+
+    @Override public Boolean shouldOverrideLoad(Uri url) {
+        // The sign-in site and external links are never loaded into this privileged WebView.
+        return !"https".equals(url.getScheme()) || !"localhost".equals(url.getHost())
+            || (url.getPort() != -1 && url.getPort() != 443);
+    }
+
+    @PluginMethod public void readSecret(PluginCall call) {
+        disk.execute(() -> {
+            try {
+                String value = vault.read(call.getString("key", ""));
+                JSObject result = new JSObject();
+                if (value != null) result.put("value", value);
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("无法解密本机记录，请重新登录或解锁设备。", "STORAGE");
+            }
+        });
+    }
+
+    @PluginMethod public void writeSecret(PluginCall call) {
+        disk.execute(() -> {
+            try {
+                vault.write(call.getString("key", ""), call.getString("value"));
+                call.resolve();
+            } catch (Exception error) {
+                call.reject("未能安全保存本机记录，请检查设备存储空间。", "STORAGE");
+            }
+        });
+    }
+
+    @PluginMethod public void stageBody(PluginCall call) { network.stage(call); }
+    @PluginMethod public void nextChunk(PluginCall call) { network.read(call); }
+
+    @PluginMethod public void abort(PluginCall call) {
+        network.cancel(call.getString("id", ""));
+        call.resolve();
+    }
+
+    @PluginMethod public void openRequest(PluginCall call) {
+        try {
+            if (network.prepare(call)) requireLan(call, () -> network.send(call));
+            else network.send(call);
+        } catch (Exception problem) {
+            call.reject("请使用有效的 HTTPS 地址。连接电脑时请核对配对信息。", "INVALID_REQUEST");
+        }
+    }
+
+    @PluginMethod public void findHosts(PluginCall call) {
+        requireLan(call, () -> {
+            if (discovery != null) {
+                call.reject("正在查找附近的电脑。", "BUSY");
+                return;
+            }
+            discovery = new DesktopDiscovery(getContext(), call, () -> discovery = null);
+            discovery.start();
+        });
+    }
+
+    private record PendingLan(PluginCall call, Runnable operation) {}
+
+    private void requireLan(PluginCall call, Runnable operation) {
+        getActivity().runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT < 37 || getContext().checkSelfPermission(LAN) == PackageManager.PERMISSION_GRANTED) {
+                operation.run();
+                return;
+            }
+            waiting.add(new PendingLan(call, operation));
+            if (waiting.size() == 1) requestPermissionForAlias("lan", call, "lanPermission");
+        });
+    }
+
+    @PermissionCallback private void lanPermission(PluginCall ignored) {
+        boolean granted = getContext().checkSelfPermission(LAN) == PackageManager.PERMISSION_GRANTED;
+        List<PendingLan> pending = new ArrayList<>(waiting);
+        waiting.clear();
+        for (PendingLan item : pending) {
+            if (granted) {
+                item.operation().run();
+            } else {
+                network.cancel(item.call().getString("id", ""));
+                item.call().reject("连接电脑需要局域网权限。请在系统设置中允许灵元访问附近设备。", "LAN_DENIED");
+            }
+        }
+    }
+
+    @PluginMethod public void deviceName(PluginCall call) {
+        String model = Build.MODEL;
+        if (!model.toLowerCase(java.util.Locale.ROOT).startsWith(Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT))) {
+            model = Build.MANUFACTURER + " " + model;
+        }
+        call.resolve(new JSObject().put("value", model.trim()));
+    }
+
+    @PluginMethod public void login(PluginCall call) {
+        launch(call, new Intent(getContext(), LoginActivity.class), "loginResult");
+    }
+
+    @PluginMethod public void scanPairing(PluginCall call) {
+        launch(call, new Intent(getContext(), PairScannerActivity.class), "scanResult");
+    }
+
+    @PluginMethod public void dictate(PluginCall call) {
+        launch(call, new Intent(getContext(), DictationActivity.class), "dictationResult");
+    }
+
+    @ActivityCallback private void dictationResult(PluginCall call, ActivityResult result) {
+        activityOpen = false;
+        if (call == null) return;
+        Intent data = result.getData();
+        String value = data == null ? null : data.getStringExtra("value");
+        if (result.getResultCode() == Activity.RESULT_OK && value != null) {
+            call.resolve(new JSObject().put("value", value));
+        } else if (data != null && data.hasExtra("reason")) {
+            call.reject(data.getStringExtra("reason"), "VOICE_UNAVAILABLE");
+        } else {
+            call.reject("已取消语音输入。", "CANCELLED");
+        }
+    }
+
+    @PluginMethod public void recognizeText(PluginCall call) {
+        String id = call.getString("id", "");
+        recognition.execute(() -> {
+            try {
+                String text = ImageText.read(files.recognitionInput(id));
+                if (text.isEmpty()) call.reject("未发现清晰文字，请换用正向、清晰的图片。", "NO_TEXT");
+                else call.resolve(new JSObject().put("text", text));
+            } catch (Exception problem) {
+                call.reject("图片识别失败，请尝试 JPG 或 PNG 格式的清晰图片。", "OCR");
+            } finally {
+                files.discard(id);
+            }
+        });
+    }
+
+    private void launch(PluginCall call, Intent intent, String callback) {
+        getActivity().runOnUiThread(() -> {
+            if (activityOpen) {
+                call.reject("请先完成正在进行的操作。", "BUSY");
+                return;
+            }
+            activityOpen = true;
+            try {
+                startActivityForResult(call, intent, callback);
+            } catch (RuntimeException error) {
+                activityOpen = false;
+                call.reject("无法打开所需的系统窗口。", "ACTIVITY");
+            }
+        });
+    }
+
+    @ActivityCallback private void loginResult(PluginCall call, ActivityResult result) {
+        activityOpen = false;
+        if (call == null) return;
+        Intent data = result.getData();
+        String value = data == null ? null : data.getStringExtra("refresh");
+        if (result.getResultCode() == Activity.RESULT_OK && value != null && !value.isEmpty()) {
+            call.resolve(new JSObject().put("refresh", value));
+        } else if (data != null && data.hasExtra("reason")) {
+            call.reject(data.getStringExtra("reason"), "LOGIN");
+        } else {
+            call.reject("已取消登录。", "CANCELLED");
+        }
+    }
+
+    @ActivityCallback private void scanResult(PluginCall call, ActivityResult result) {
+        activityOpen = false;
+        if (call == null) return;
+        Intent data = result.getData();
+        String value = data == null ? null : data.getStringExtra("value");
+        if (result.getResultCode() == Activity.RESULT_OK && value != null) {
+            call.resolve(new JSObject().put("value", value));
+        } else {
+            call.reject("已取消扫码。", "CANCELLED");
+        }
+    }
+
+    @PluginMethod public void openUrl(PluginCall call) {
+        Uri uri = Uri.parse(call.getString("url", ""));
+        if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))
+            || uri.getHost() == null || uri.getUserInfo() != null) {
+            call.reject("不支持该链接。", "ADDRESS");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                call.resolve();
+            } catch (RuntimeException error) {
+                call.reject("无法打开外部浏览器。", "BROWSER");
+            }
+        });
+    }
+
+    @PluginMethod public void background(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            getActivity().moveTaskToBack(true);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod public void beginFile(PluginCall call) {
+        disk.execute(() -> {
+            try {
+                files.begin(call);
+                call.resolve();
+            } catch (Exception error) {
+                call.reject("无法准备导出文件。", "FILE");
+            }
+        });
+    }
+
+    @PluginMethod public void appendFile(PluginCall call) {
+        disk.execute(() -> {
+            try {
+                files.append(call);
+                call.resolve();
+            } catch (Exception error) {
+                call.reject("文件写入失败，请检查可用空间。", "FILE");
+            }
+        });
+    }
+
+    @PluginMethod public void finishFile(PluginCall call) {
+        String id = call.getString("id", "");
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent intent = files.delivery(id);
+                if (Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) {
+                    launch(call, intent, "saveResult");
+                } else {
+                    getActivity().startActivity(intent);
+                    files.handedOff(id);
+                    call.resolve();
+                }
+            } catch (Exception error) {
+                files.discard(id);
+                call.reject("无法导出或分享文件。", "FILE");
+            }
+        });
+    }
+
+    @ActivityCallback private void saveResult(PluginCall call, ActivityResult result) {
+        activityOpen = false;
+        if (call == null) return;
+        String id = call.getString("id", "");
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
+            files.discard(id);
+            call.reject("已取消保存。", "CANCELLED");
+            return;
+        }
+        disk.execute(() -> {
+            try {
+                files.save(id, uri);
+                call.resolve();
+            } catch (Exception error) {
+                call.reject("文件未能保存到所选位置。", "FILE");
+            }
+        });
+    }
+
+    @PluginMethod public void discardFile(PluginCall call) {
+        files.discard(call.getString("id", ""));
+        call.resolve();
+    }
+
+    @Override protected void handleOnNewIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        disk.execute(() -> {
+            try {
+                JSObject event = files.receive(intent);
+                if (event.length() > 0) getActivity().runOnUiThread(() -> notifyListeners("shared", event, true));
+            } catch (Exception error) {
+                getActivity().runOnUiThread(() -> Toast.makeText(getContext(),
+                    "无法读取分享内容，请选择 64 MB 以内的文件。", Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    @PluginMethod public void readShare(PluginCall call) {
+        disk.execute(() -> {
+            try {
+                call.resolve(files.read(call.getString("id", ""), call.getInt("offset", 0)));
+            } catch (Exception error) {
+                call.reject("无法读取分享文件。", "FILE");
+            }
+        });
+    }
+
+    @PluginMethod public void releaseShare(PluginCall call) {
+        files.release(call.getString("id", ""));
+        call.resolve();
+    }
+
+    @PluginMethod public void notify(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            getContext().checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            getActivity().runOnUiThread(() -> requestPermissionForAlias("notices", call, "postNotice"));
+        } else {
+            postNotice(call);
+        }
+    }
+
+    @PermissionCallback private void postNotice(PluginCall call) {
+        if (call == null) return;
+        NotificationManager manager = getContext().getSystemService(NotificationManager.class);
+        if (!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 33 &&
+            getContext().checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)) {
+            call.reject("请先在系统设置中允许灵元发送通知。", "NOTIFICATIONS_DENIED");
+            return;
+        }
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+            getContext().getString(R.string.notifications), NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent tap = PendingIntent.getActivity(getContext(), 0, open,
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        manager.notify(notices.incrementAndGet(), new NotificationCompat.Builder(getContext(), CHANNEL)
+            .setSmallIcon(R.drawable.lingyuan_symbol)
+            .setContentTitle(call.getString("title", "灵元"))
+            .setContentText(call.getString("body", ""))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .build());
+        call.resolve();
+    }
+
+    @Override protected void handleOnDestroy() {
+        if (discovery != null) discovery.finish(true);
+        waiting.clear();
+        network.close();
+        recognition.shutdown();
+        disk.shutdown();
+    }
+}
