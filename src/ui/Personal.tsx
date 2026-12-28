@@ -55,6 +55,7 @@ import { Confirm, Empty, Field, IconButton, Modal, Page, Row, Spinner } from './
 import { PresenceSettings } from './Presence'
 import { DeviceActions } from './DeviceActions'
 import { PlanLinks } from './PlanLinks'
+import { DraftShelf } from './DraftShelf'
 import { ThreadMenu } from './Thread'
 import { RequestInbox, beginSend } from './Reach'
 import { DownloadBox } from './Download'
@@ -107,6 +108,7 @@ export function Tasks() {
       <RequestInbox />
       <PlanLinks />
       <DeviceActions />
+      <DraftShelf />
       <div className="stack">
         <div className="search-box">
           <Search size={16} />

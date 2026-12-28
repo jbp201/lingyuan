@@ -16,6 +16,7 @@ import { skillById } from '../core/skills'
 import { useAccount } from '../core/models'
 import { Composer, invokeSkill } from './Composer'
 import { DeviceActions } from './DeviceActions'
+import { DraftShelf } from './DraftShelf'
 import type { Glyph } from './primitives'
 
 function Flight() {
@@ -128,10 +129,13 @@ export function Home() {
         </div>
         <div className="launch-title">
           <h2>常用工具</h2>
-          <button className="text-btn subtle" onClick={() => go('tools')}>
-            所有工具
-            <ArrowUpRight size={14} />
-          </button>
+          <div className="row">
+            <DraftShelf small />
+            <button className="text-btn subtle" onClick={() => go('tools')}>
+              所有工具
+              <ArrowUpRight size={14} />
+            </button>
+          </div>
         </div>
         <div className="quick-grid">
           {quick.map(({ icon: Icon, title, desc, tone, fn }) => (

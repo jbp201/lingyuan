@@ -5,6 +5,7 @@ import type { StudioRequest } from '../studio/contract'
 import type { PlannerRequest } from '../planner/contracts'
 import { deviceScope, flushStorage } from './storage'
 import { Profile } from './profile'
+import { Drafts } from './drafts'
 
 export const id = () => crypto.randomUUID()
 export const safeError = (e: unknown) =>
@@ -88,6 +89,7 @@ let needFlush = false
 let suspended = false
 let activeWrite: Promise<void> | undefined
 let currentProfile = new Profile(deviceScope())
+let drafts = new Drafts(deviceScope(), warn)
 export const profile = () => currentProfile
 export function saveLocal() {
   if (flushTimer) {
@@ -111,25 +113,37 @@ function queueSave() {
   if (!flushTimer) flushTimer = setTimeout(() => void saveLocal().catch(() => {}), 300)
 }
 useData.subscribe(queueSave)
-addEventListener('visibilitychange', () => {
-  if (document.hidden) void saveLocal().catch(() => {})
+function flushApp() {
+  void saveLocal().catch(() => {})
+  void drafts.flush().catch(warn)
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) flushApp()
 })
-addEventListener('pagehide', () => void saveLocal().catch(() => {}))
+addEventListener('pagehide', flushApp)
+addEventListener('lingyuan:flush', (event) =>
+  (event as CustomEvent<{ waitUntil: (p: Promise<void>) => void }>).detail.waitUntil(drafts.flush()),
+)
+useUI.subscribe((s) => {
+  if (!suspended && useStoreStatus.getState().ready) drafts.keep(s)
+})
 let serial = 0
 export async function openScope(account: string) {
   const change = ++serial
   const prev = ui()
   window.dispatchEvent(new CustomEvent('lingyuan:scope-leave'))
-  await saveLocal()
+  await Promise.all([saveLocal(), drafts.flush()])
   await flushStorage()
   if (change !== serial) return
   suspended = true
   useStoreStatus.setState({ ready: false, error: '' })
   try {
     const profile = new Profile(account)
-    const saved = await profile.load()
+    const book = new Drafts(account, warn)
+    const [saved] = await Promise.all([profile.load(), book.load()])
     if (change !== serial) return
     currentProfile = profile
+    drafts = book
     activeWrite = undefined
     needFlush = false
     const next = { ...emptyData(), ...saved }
@@ -153,16 +167,20 @@ export async function openScope(account: string) {
     })
     localStorage.setItem('ly.dataScope', account)
     update(next, true)
+    const pendingLogin = prev.activeDialog === 'login' && prev.page === 'home' && !!prev.draft
+    if (pendingLogin && drafts.get()?.draft !== prev.draft) drafts.stashHome()
     show(
       {
         ...uiDefault(),
         mode: next.defaultMode,
-        ...(prev.activeDialog === 'login' && prev.page === 'home'
+        ...(pendingLogin
           ? { draft: prev.draft, skillId: prev.skillId, mode: prev.mode }
-          : {}),
+          : (drafts.get() ?? {})),
       },
       true,
     )
+    drafts.keep(ui())
+    drafts.publish()
     useStoreStatus.setState({ scope: account, ready: true, error: '' })
     if (recovered || profile.upgrade) queueMicrotask(queueSave)
   } catch (e) {
@@ -181,15 +199,30 @@ export function replaceThread(thread: Thread) {
 export function patchThread(threadId: string, fn: (value: Thread) => Partial<Thread>) {
   update((s) => ({ threads: s.threads.map((t) => (t.id === threadId ? { ...t, ...fn(t) } : t)) }))
 }
-const drafts = new Map<string, Pick<UiState, 'draft' | 'attachments' | 'skillId' | 'mode' | 'web'>>()
-window.addEventListener('lingyuan:scope-leave', () => drafts.clear())
 export function rememberDraft() {
-  const { page, thread, draft, attachments, skillId, mode, web } = ui()
-  if (page === 'home' || page === 'thread')
-    drafts.set(thread || 'new', { draft, attachments, skillId, mode, web })
+  if (!suspended && useStoreStatus.getState().ready) drafts.keep(ui())
 }
 export function discardDraft(thread?: string) {
-  drafts.delete(thread || 'new')
+  drafts.discard(thread)
+}
+export function removeDraft(key: string) {
+  const item = drafts.byId(key)
+  if (
+    item &&
+    ((ui().page === 'home' && key === 'start') || (ui().page === 'thread' && item.thread === ui().thread))
+  )
+    show({ draft: '', attachments: [] })
+  drafts.remove(key)
+}
+export function resumeDraft(key: string) {
+  const item = drafts.byId(key)
+  if (!item) return
+  if (item.thread && threadById(item.thread)) openThread(item.thread)
+  else {
+    go('home', item.value)
+    if (key !== 'start') drafts.remove(key)
+  }
+  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())
 }
 const history: Pick<UiState, 'page' | 'thread' | 'project' | 'noteId' | 'currentTool'>[] = []
 window.addEventListener('lingyuan:scope-leave', () => {
@@ -209,6 +242,14 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
     if (history.length > 40) history.shift()
   }
   rememberDraft()
+  if (page === 'home' && 'draft' in extra) {
+    const old = drafts.get()
+    if (
+      old &&
+      (old.draft !== extra.draft || (old.attachments.length && old.attachments !== extra.attachments))
+    )
+      drafts.stashHome()
+  }
   const base: Partial<UiState> = {
     page,
     vaultFile: undefined,
@@ -232,7 +273,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
         skillId: item?.skill,
         project: item?.project,
       },
-      drafts.get(extra.thread || 'new'),
+      drafts.get(extra.thread),
     )
   }
   show({ ...base, ...extra, page })

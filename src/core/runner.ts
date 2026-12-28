@@ -15,6 +15,7 @@ import {
   toast,
   warn,
   openThread,
+  go,
   short,
   discardDraft,
 } from './app'
@@ -108,15 +109,10 @@ export function removeThread(threadId: string) {
   if (running && !t?.origin) active.get(running.id)?.abort()
   update((s) => ({ threads: s.threads.filter((t) => t.id !== threadId) }))
   discardDraft(threadId)
-  if (ui().thread === threadId)
-    show({
-      page: 'home',
-      thread: undefined,
-      draft: '',
-      skillId: undefined,
-      attachments: [],
-      mode: data().defaultMode,
-    })
+  if (ui().thread === threadId) {
+    show({ draft: '', attachments: [] })
+    go('home', {}, true)
+  }
 }
 function localDecision(tid: string, request: ApprovalRequest, signal: AbortSignal) {
   return new Promise<{ allow: boolean; note?: string }>((resolve) => {
