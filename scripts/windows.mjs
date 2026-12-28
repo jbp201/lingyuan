@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir, cp, mkdtemp, stat, unlink } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
 import builder from 'electron-builder'
 
 const { Platform, Arch, build } = builder
@@ -9,7 +10,10 @@ const version = process.env.LINGYUAN_VERSION || manifest.version
 if (!/^\d+\.\d+\.\d+(?:-(?:beta|rc|preview)\.\d+)?$/.test(version))
   throw Error('Use a semantic release version')
 const electronVersion = manifest.devDependencies.electron
-const runtime = resolve(root, 'node_modules/electron/dist')
+// Electron installs its binary on first use. A fresh checkout can go straight to build:win.
+const executable = createRequire(import.meta.url)('electron')
+const runtime = dirname(executable)
+await stat(join(runtime, 'electron.exe'))
 const runtimeVersion = (await readFile(join(runtime, 'version'), 'utf8')).replace(/^v/, '').trim()
 if (runtimeVersion !== electronVersion) throw Error('Check the installed Electron version')
 for (const path of [
