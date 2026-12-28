@@ -206,6 +206,7 @@ export type UiState = {
   vaultFile?: File
   noteId?: string
   focusSkill?: string
+  flowDraft?: Flow
   currentTool?: string
   notice?: { id: number; text: string; type: 'alert' | 'ok' }
 }

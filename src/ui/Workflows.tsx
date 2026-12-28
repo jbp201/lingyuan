@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronRight, Plus, Workflow } from 'lucide-react'
-import { data, id, newest, openStudio, scope, update, useData, warn } from '../core/app'
+import { data, id, newest, openStudio, scope, update, useData, warn, ui } from '../core/app'
 import { chooseRoute, engine, getBinding } from '../core/models'
 import { allSkills, skillById } from '../core/skills'
 import { defaultSystem } from '../core/runner'
@@ -45,7 +45,7 @@ const presets: Flow[] = (
 export default function Workflows() {
   const { workflowRuns, flows, bindings } = useData()
   const [current, set] = useState<string>()
-  const [draft, edit] = useState<Flow>()
+  const [draft, edit] = useState<Flow | undefined>(() => ui().flowDraft)
   const [busy, setBusy] = useState<AbortController>()
   const item = workflowRuns.find((r) => r.id === current)
   const change = (progress: FlowProgress) => {
@@ -303,6 +303,11 @@ export default function Workflows() {
                     patch(i, { role: e.target.value, title: skillById(e.target.value)!.name })
                   }
                 >
+                  {!skillById(s.role) && (
+                    <option disabled value={s.role}>
+                      请重新选择技能
+                    </option>
+                  )}
                   {allSkills().map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}

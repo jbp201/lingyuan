@@ -20,6 +20,7 @@ import { SkillIcon, invokeSkill } from './Composer'
 import { Confirm, Empty, Field, IconButton, Modal, Spinner, Row, errorCaption } from './primitives'
 import { icons } from './navigation'
 import { useMarket, install, loadCatalog } from '../catalog/market'
+import { Bundles } from './SkillBundles'
 
 export function serializeSkill(s: Skill) {
   return [
@@ -313,6 +314,7 @@ export default function Skills() {
               </button>
             </div>
             {errorCaption(error)}
+            {catalog && group === '全部' && !query.trim() && <Bundles catalog={catalog.skills} />}
           </>
         )}
         <div className="skill-grid">

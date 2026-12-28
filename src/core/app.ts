@@ -260,6 +260,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
     search: false,
     activeDialog: undefined,
     focusSkill: undefined,
+    flowDraft: undefined,
     currentTool: undefined,
     noteId: undefined,
   }

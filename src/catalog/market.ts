@@ -93,3 +93,21 @@ export function install(item: Skill) {
   toast((old ? '已更新 ' : '已安装 ') + fresh.name)
   return fresh
 }
+export function installBundle(items: Listing[]) {
+  const known = new Map(allSkills().map((s) => [s.id, s]))
+  const snapshot = useMarket.getState().catalog
+  const add: Listing[] = []
+  for (const item of items) {
+    const listed = snapshot?.skills.find((s) => s.id === item.id && s.version === item.version)
+    if (!listed) throw new Error('目录已经更新，请重新选择技能。')
+    const old = known.get(item.id)
+    if (old && old.source !== 'catalog')
+      throw new Error('「' + listed.name + '」与已有指令冲突，请取消勾选或先更名。')
+    if (!old || (old.version || 0) < listed.version) add.push(listed)
+  }
+  if (add.length) {
+    const ids = new Set(add.map((s) => s.id))
+    update((s) => ({ skills: [...add, ...s.skills.filter((s) => !ids.has(s.id))] }))
+  }
+  return add.length
+}
