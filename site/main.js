@@ -7,11 +7,13 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  bilingual:{title:'左边核对原文，\n右边修订译稿。',text:'从 PDF 选页，按段对照中英文，集中整理课题组常用术语。需要模型翻译时，先确认本次发送的段落与批次。',type:'对照阅读　术语表　校改',alt:'在双语精读中对照采样间隔练习的中英文段落'},
+  notes:{title:'留住原话，\n也记下下一步。',text:'用 Markdown 写下会议重点和研究记录。回看前一版，或把一条笔记转成日程、文稿和可检索的资料。',type:'笔记　版本　待办',alt:'桌面端编辑和预览虚构课题的组会备忘'},
   python:{title:'带着数据，\n离线跑一次分析。',text:'Python 环境、NumPy 和 pandas 都在安装包里。从附带的样本开始，或选择本机数据。查看趋势与结果，保存为 Excel 文件。',type:'PYTHON　CSV　XLSX',alt:'在灵元 Python 实验室运行两组观测值趋势分析'},
   office:{title:'同一份课题，\n从开题写到答辩。',text:'导入 PDF 或 Word，整理文献和批注。用表格做统计和批量通知，再用演示稿逐页计时演练。',type:'DOCX　XLSX　PPTX',alt:'灵元办公模板和作品库'},
   evidence:{title:'每段摘录，\n都能回到原文。',text:'在本机查找笔记、论文和表格。按课题筛选来源，选中相关片段后再提问。点击引文核对原始页码和上下文。',type:'PDF　DOI　BibTeX',alt:'使用模拟参考资料在知识库检索证据'},
   code:{title:'左边改代码，\n右边看效果。',text:'从模板或项目开始。查看文件与差异，审阅智能体准备执行的操作。手机上也可以运行内置的网页与 JavaScript 示例。',type:'HTML　CSS　JS',alt:'灵元代码编辑和专注时钟预览'},
-  creative:{title:'从一个几何体到\n可交付的模型。',text:'编辑部件、材质、色彩和灯光。用触屏旋转观察，从任意视角导出透明图或三维模型，交给其他工具继续制作。',type:'GLB　OBJ　PNG',alt:'三维工坊中的原创星湾观测站'}
+  creative:{title:'从搭建场景，\n到编排动作。',text:'编辑原创道具的部件、材质和灯光。在时间轴修改箱盖和拉扣的关键帧，导出动画 GLB 或保留可编辑项目。',type:'GLB　OBJ　PNG',alt:'灵元创作工坊中的雾航补给台与动画时间轴'}
 }
 function select(key){
   const item=examples[key]
@@ -23,11 +25,27 @@ function select(key){
   $('#type').textContent=item.type
   $('#description').textContent=item.text
   $('#guide').href='./guide.html#'+key
+  const demo=$('#try-workshop')
+  if(demo)demo.hidden=key!=='creative'
   document.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.mode===key?'true':'false'))
   $('.feature').classList.remove('changing')
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('.feature').classList.add('changing')))
 }
 for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>select(b.dataset.mode))
+const phoneCaptions={
+  mobileTask:'在安卓端核对电脑准备创建的文稿',
+  mobileProgress:'配对的工作室电脑正在整理模拟展览反馈',
+  mobileRelay:'在安卓端选择 15、30、60 或 120 分钟的限时后台接力'
+}
+for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('click',()=>{
+  const mode=b.dataset.phone
+  if(!Object.hasOwn(phoneCaptions,mode))return
+  const image=$('#relay-screen')
+  image.src='./media/'+mode+'.webp'
+  image.alt=phoneCaptions[mode]
+  document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
+  if(matchMedia('(max-width:730px)').matches)image.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+})
 $('.zoom').onclick=()=>{
   $('#zoom img').src=$('#screen').src;$('#zoom img').alt=$('#screen').alt;$('#zoom').showModal()
 }

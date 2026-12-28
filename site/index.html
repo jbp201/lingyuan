@@ -14,7 +14,7 @@
 <body>
   <nav class="nav wrap" aria-label="主导航">
     <a class="logo" href="./"><img alt="" width="38" height="38" src="./media/mark.svg"><strong>灵元</strong><span>Lingyuan</span></a>
-    <div><a href="#showcase">工作台</a><a href="#link">设备接力</a><a href="#skills">技能市场</a><a href="./guide.html">使用指南</a><a href="https://github.com/jbp201/lingyuan" rel="noreferrer">GitHub ↗</a></div>
+    <div><a href="#showcase">工作台</a><a href="#link">设备接力</a><a href="#skills">技能市场</a><a href="./workshop.html">三维体验</a><a href="./guide.html">使用指南</a><a href="https://github.com/jbp201/lingyuan" rel="noreferrer">GitHub ↗</a></div>
     <a class="cta small" href="#download">下载灵元
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
     </a>
@@ -26,7 +26,7 @@
         <h1>电脑上的任务，<br>拿起手机<span>继续。</span></h1>
         <p class="lede">在灵元里查文献、写文稿、做表格和改代码。离开工位后，打开安卓 App 就能查看进度，回复问题，确认下一步。</p>
         <div class="actions"><a href="#download" class="cta">获取灵元 <span>↓</span></a><a href="./guide.html" class="cta outline">快速上手 <span>↗</span></a></div>
-        <p class="hint">两端都能单独使用。<a href="./samples.html">下载七份练习材料 ↗</a></p>
+        <p class="hint">两端都能单独使用。<a href="./samples.html">查看随包提供的七份练习材料 ↗</a></p>
       </div>
       <div class="dual">
         <div class="aura"></div>
@@ -40,6 +40,7 @@
       <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>按任务打开工具。对话生成的内容，可以在原地接着编辑。</p></div>
       <div class="switches" role="group" aria-label="切换功能预览">
         <button type="button" aria-pressed="true" data-mode="office">科研办公</button><button type="button" aria-pressed="false" data-mode="evidence">证据检索</button>
+        <button type="button" aria-pressed="false" data-mode="bilingual">双语精读</button><button type="button" aria-pressed="false" data-mode="notes">资料笔记</button>
         <button type="button" aria-pressed="false" data-mode="code">编写代码</button><button type="button" aria-pressed="false" data-mode="python">Python 分析</button><button type="button" aria-pressed="false" data-mode="creative">3D 创作</button>
       </div>
       <div class="feature">
@@ -48,15 +49,21 @@
           <h3 id="heading">同一份课题，<br>从开题写到答辩。</h3>
           <p id="description">导入 PDF 或 Word，整理文献和批注。用表格做统计和批量通知，再用演示稿逐页计时演练。</p>
           <a href="./guide.html#office" id="guide">查看操作方法 ↗</a>
+          <a id="try-workshop" href="./workshop.html" hidden>试转模型与下载动作 ↗</a>
         </div>
       </div>
     </section>
     <section class="join" id="link">
       <div class="wrap join-inner">
-        <div class="relay-phone"><div class="phone-frame"><img loading="lazy" src="./media/mobileTask.webp" width="864" height="1920" alt="安卓端查看待确认的桌面操作和回传意见的示例"></div></div>
+        <div class="relay-phone"><div class="phone-frame"><img id="relay-screen" loading="lazy" src="./media/mobileTask.webp" width="864" height="1920" alt="在灵元安卓端核对电脑准备创建的文稿"></div></div>
         <div>
           <p class="eyebrow">02　设备接力</p><h2>下一步，在手机上决定</h2>
           <p class="lede">手机上的对话可以回到电脑，电脑上的任务也能在手机上回复、补充要求或停止。原设备保持运行，才能继续执行任务。</p>
+          <div class="device-shot-choice" role="group" aria-label="切换手机画面">
+            <button type="button" data-phone="mobileTask" aria-pressed="true">审核操作</button>
+            <button type="button" data-phone="mobileProgress" aria-pressed="false">跟进进度</button>
+            <button type="button" data-phone="mobileRelay" aria-pressed="false">后台提醒</button>
+          </div>
           <ol class="steps">
             <li><strong>同一网络</strong><p>在桌面端开启局域网连接，用手机扫码，或输入地址和一次性配对码。核对两端数字后确认。</p></li>
             <li><strong>不在同一网络</strong><p>两端登录同一灵元账号，核对设备校验码。对话和文件由两端加密，再经灵元设备服务传递。</p></li>
@@ -70,7 +77,7 @@
       <div class="skill-poster">
         <p class="eyebrow">03　技能市场</p>
         <h2>让熟悉的搭档<br>加入这次工作</h2>
-        <p>内置 32 个专业技能，另有 <span id="skill-count">64</span> 个在线扩展。在输入框键入 <b>/</b>，搜索、选择并修改示例。</p>
+        <p>32 个内置技能，<span id="skill-count">64</span> 个可选扩展。用 <b>/</b> 调用，也可以从 10 个专题包开始编排工作流。</p>
         <button id="show-skills" class="cta clear" type="button">浏览灵元精选 <span>↓</span></button>
       </div>
       <section id="catalog" class="catalog" hidden>
@@ -108,6 +115,7 @@
     </section>
     <section class="wrap faq">
       <h2>常见问题</h2>
+      <details><summary>手机锁屏后还能收到进度吗？</summary><p>先配对设备，再于手机端开启「限时后台接力」。原生提醒可以提示有新消息，回到灵元后继续接收正文。可选择 15 分钟到两小时，随时从通知栏停止。电脑休眠、网络波动或系统省电可能延迟提醒。</p></details>
       <details><summary>一定要同时安装电脑端和手机端吗？</summary><p>只安装一端就能使用。要把手机任务交给电脑、接收文件或远程确认修改时，再安装另一端并配对。</p></details>
       <details><summary>怎样登录和选择模型？</summary><p>使用灵元账号在站点窗口完成登录，也可用个人访问令牌。打开「模型与分组」，选择可用的分组、模型和 API 令牌。还可使用自己的 DeepSeek 密钥或兼容模型地址。</p></details>
       <details><summary>哪些工作可以离线做？</summary><p>文稿、表格、演示、已导入资料的检索、图片识字、3D 编辑和内置代码示例均可在设备上处理。外部模型、公共文献索引和跨网接力需要联网。编译已有的开发项目可能仍需项目自身的工具链。</p></details>

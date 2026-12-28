@@ -1,3 +1,10 @@
+.device-shot-choice{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:20px}
+.device-shot-choice button{border-radius:24px;background:transparent;border:1px solid #ffffff46;color:#e2e3ff;min-height:37px;font-size:13px;font-weight:600;padding:6px 13px}
+.device-shot-choice button[aria-pressed=true]{background:#baf3e7;border-color:#baf3e7;color:#122a46}
+.device-shot-choice button:hover{border-color:#baf3e7}
+#try-workshop[hidden]{display:none}
+#try-workshop:not([hidden]){display:block;margin-top:14px}
+@media(max-width:400px){.device-shot-choice button{font-size:12px;padding-inline:9px}}
 .verify-download:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:18px;border:1px solid var(--line);border-radius:20px;padding:18px 24px;background:#f8f9fd;}
 .verify-download>div{flex:1;min-width:min(265px,100%);overflow-wrap:anywhere}
 .verify-download h3{font-size:17px;margin:0 0 7px;}

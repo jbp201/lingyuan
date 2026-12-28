@@ -1,68 +1,74 @@
 <p align="center">
-  <img src="./public/lingyuan.svg" width="88" alt="灵元" />
+  <img src="./public/lingyuan.svg" width="82" alt="灵元" />
 </p>
 <h1 align="center">灵元 Lingyuan</h1>
-<p align="center">电脑上发起任务，手机上跟进。两台设备都可以单独使用。</p>
-
+<p align="center">电脑上发起任务，手机上接着做。两端都能独立使用。</p>
 <p align="center">
-  <a href="https://tonkenbyg.com/lingyuan/#download">下载灵元</a>　·　
+  <a href="https://tonkenbyg.com/lingyuan/#download">下载工作台</a>　·　
   <a href="https://github.com/jbp201/lingyuan/releases">GitHub 版本</a>　·　
   <a href="https://tonkenbyg.com/lingyuan/guide.html">使用指南</a>　·　
-  <a href="https://tonkenbyg.com/lingyuan/samples.html">练习材料</a>　·　
+  <a href="https://tonkenbyg.com/lingyuan/workshop.html">体验三维工坊</a>　·　
   <a href="https://tonkenbyg.com/lingyuan/privacy.html">数据与隐私</a>
 </p>
 
-![灵元桌面工作台](./site/media/home.webp)
+![灵元工作台的对话、技能、常用工具与离线手册](./site/media/home.webp)
 
-灵元是一款面向 Windows 和 Android 的个人智能工作台。两个客户端共用智能体、对话和作品编辑能力，模型可连接灵元站点、个人 DeepSeek 或兼容服务。内置智能体无需单独的 AI 桌面端或命令行工具。
+灵元是面向 Windows 和 Android 的个人智能工作台。两个客户端共用自研智能体、设备协议和作品编辑器。可使用灵元账号、个人 DeepSeek 或兼容的模型服务，无需另外安装 AI 桌面端或命令行客户端。
 
-**第一次体验**　安装后打开「科研办公」并选一个模板，或在「Python 实验室」运行内置的观测数据示例。两者都可以离线使用。选择「登录」后可在「模型与分组」里选择令牌和模型并启用方案，在线调用由对应服务计费。
+**先用一份练习材料试试。** 在「练习材料」打开有导师批注的论文，核对建议，在「灵元工具」准备一份送审副本，或从表格生成答辩演示。从选材到导出都可以在本机完成。按 F1 或从设置打开离线手册。
 
-## 一份工作，两种入口
-
-| 场景 | 在灵元里完成 |
-| --- | --- |
-| 日常对话 | 保留草稿与附件，在长对话中定位原句，联网查证后保存来源，比较多个模型或让不同角色协作。 |
-| 智能体任务 | 选择对话、规划或执行。运行命令和写入项目之前可以查看差异、确认或拒绝。 |
-| 科研论文 | 逐篇筛选研究，摘录原句与页码，核对引用，导出综述矩阵。支持导师批注、版本对照、可编辑公式与 LaTeX 源项目。 |
-| 办公与教学 | 导出可编辑的 Word、Excel、PPT 和可检索的中文 PDF。支持名单套打、批量归档、工作表转演示和答辩计时。 |
-| 编程与数据 | 编辑真实项目或本机沙盒，查看网页预览，运行 JavaScript，使用随包的 Python、NumPy、pandas 分析数据。 |
-| 三维与创作 | 编辑曲线与车削轮廓、排布部件、检查网格，导出模型、配色包、多视图或细节分级资源。 |
-| 日程和扫描 | 从回复创建待办，跟踪里程碑，处理日历文件。照片与 PDF 可选页、遮挡、手写标注和本机识字。 |
-| 灵元账号 | 切换分组、模型和令牌，按上下文与调用次数比价，核对流水、账单与预算提醒。 |
-| 技能与工作流 | 32 个内置技能、64 个可安装扩展和 10 个专题包。可导入 `SKILL.md`、创建个人副本和组合多步任务。 |
-
-## 设备接力
+## 在两台设备之间继续工作
 
 <table>
 <tr>
 <td width="33%"><img src="./site/media/phone.webp" alt="灵元安卓工作台"></td>
-<td width="33%"><img src="./site/media/mobileTask.webp" alt="手机上审核模拟的桌面任务"></td>
-<td width="33%"><img src="./site/media/mobileCreative.webp" alt="在手机中调整三维模型"></td>
+<td width="33%"><img src="./site/media/mobileProgress.webp" alt="安卓端跟进电脑整理模拟观众反馈的进度"></td>
+<td width="33%"><img src="./site/media/mobileTask.webp" alt="安卓端审核电脑准备创建的会议纪要"></td>
 </tr>
 </table>
 
-**局域网**　电脑打开「设备接力」，点击「开始配对」。手机端扫码，或手动填写地址、核对指纹并输入临时配对码。两端数字一致后在电脑确认。可在没有灵元账号时使用。
+**同一个局域网**　电脑打开「设备接力」，点击「开始配对」。手机扫码，或手动填写地址、核对指纹并输入临时配对码。两端数字一致后在电脑确认。可以免账号使用。
 
-**不同网络**　在两台设备登录同一个灵元账号，分别开启账号连接。主动邀请并核验设备后，客户端将消息加密并通过独立设备服务转发。可在手机回复桌面任务，也可在电脑继续手机对话。
+**不同网络**　两端登录同一个灵元账号，分别开启账号连接，核对设备校验码并确认邀请。消息由客户端加密，通过独立的设备服务转发。
 
-**任务和成果**　选择目标设备与技能，在任务中心查看回执、补充要求、取回未执行的排队消息或停止任务。收到作品卡片后可以申请可编辑副本，发送方逐次确认。单条待办也能邀请另一台设备联动，遇到冲突时手动选取保留的版本。
+**任务同步**　手机能回复电脑任务，电脑也能接到手机对话。可查看用量和进度、补充要求、取回排队中的消息、审核修改和停止任务。长对话可以分批取回历史。希望换设备执行时，选取要交接的片段，让对方新开独立任务。日程待办可以单独邀请另一台设备联动。
 
-**权限**　默认接收新任务时需要确认。自动执行请求和代为审批可以逐设备设置。对话接力不自动携带原始附件，发送文件时请自行核对。原设备需保持运行，离线、睡眠或系统挂起会影响任务处理。
+**设备权限**　新任务默认需接收方确认。按需取回最近对话、自动执行和代为审批需要分别授权。附件原件不会随对话自动转发。Android 可主动开启限时后台接力，通知栏可随时停止。原设备需保持运行，系统休眠、应用被关闭或网络中断都可能延迟收发。
 
-## 可以带走的成果
+[配对与接力步骤](docs/devices.md) · [账号与费用](docs/accounts.md) · [准备对话材料](docs/materials.md) · [第一次使用](docs/getting-started.md)
 
-![从模板准备论文、表格与演示](./site/media/office.webp)
+## 科研、论文和日常办公
 
-[科研与办公](docs/studio.md) · [知识库与综述](docs/knowledge.md) · [可复现分析](docs/python.md) · [导出 PDF](docs/pdf-export.md) · [扫描与遮挡](docs/scan.md)
+![论文、演示、工作簿和办公模板](./site/media/office.webp)
 
-[日程联动](docs/planner.md) · [文件整理](docs/organize.md) · [加密备份](docs/backup.md) · [三维创作](docs/creative.md) · [技能市场](https://tonkenbyg.com/lingyuan/#skills) · [产品调研](docs/research.md) · [视觉素材](docs/art.md)
+| 我想完成的工作 | 从这里开始 |
+| --- | --- |
+| 开题与综述 | 在[知识库](docs/knowledge.md)筛选来源，核对题录和原始页码，建立综述矩阵。提问前选择摘录，从回答里的资料编号回查原文。 |
+| 外文精读 | 在[双语精读](docs/bilingual.md)选择 PDF 页面或文稿段落，整理术语，人工校改，按需确认模型翻译批次。 |
+| 论文送审 | 在[文稿](docs/studio.md)编辑公式、脚注、引文和导师批注，比较版本，导出 Word 与 LaTeX 源项目。[送审检查](docs/submission.md)可排查指定身份线索并另存 Word。 |
+| 统计与复现 | [Python 实验室](docs/python.md)随包提供 Python、NumPy 和 pandas。选列后可在本机分析，查看排除记录和图表，保留复现资料。 |
+| 表格与汇报 | 编辑工作簿、批量生成个性化通知、生成可编辑的 PPT 图表、写逐页讲稿并计时演练。 |
+| 文件交付 | [扫描与遮挡](docs/scan.md)、[PDF 组卷](docs/pdf-assemble.md)、[可检索中文 PDF](docs/pdf-export.md)、[批量整理](docs/organize.md)和[资料加密备份](docs/backup.md)。 |
 
-常规导入以可编辑内容为主，复杂格式、原始公式、宏和动画可能变化。请保留原件，正式交稿前复核文献、模型输出和图片识别结果。已有软件项目的编译或版本控制仍需该项目的工具链。
+办公导入以可编辑内容为主。复杂分页、原始公式、宏和动画可能变化，请保留原件。论文匿名、引文、统计解释和图中信息需要人工复核。
 
-## 开发
+## 编程与创作
 
-开发使用 Node.js 24 和 npm。首次构建需联网拉取锁定依赖和离线 Python 所需的已校验资源，应用安装完成后无需在线安装 Python 包。
+<table>
+<tr><td width="50%"><img src="./site/media/code.webp" alt="编程工作台实时预览内置网页示例"></td><td width="50%"><img src="./site/media/creative.webp" alt="原创雾航补给台和关键帧轨道"></td></tr>
+</table>
+
+- [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。将多文件选区、Git 差异和诊断位置加入草稿。核对变更与命令后再执行。内置网页和 JavaScript 示例可以独立运行，已有项目的编译和版本控制仍可能需要其工具链。
+- [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
+- [技能市场](docs/skills.md)内置 32 项技能，另有 64 项可选扩展和 10 个专题包。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
+
+## 灵元账号
+
+使用站点登录窗口或个人访问令牌。选择分组、模型、协议和 API 令牌后保存为方案。可以给项目或某条对话单独固定方案。使用记录支持分组比价、逐轮回执、站点明细、预算提醒与按项目核对。模型请求由对应服务计费，团队、翻译和工作流可能产生多次请求。
+
+## 开发与部署
+
+使用 Node.js 24 和 npm。首次构建需要联网拉取锁定依赖与经过校验的资源。
 
 ```sh
 npm ci
@@ -71,9 +77,10 @@ npm run build
 npm start
 ```
 
-- Windows 打包使用 `npm run build:win`。安装版及免安装版尚未做 Windows 代码签名。请核对发布页的 SHA-256。
-- Android 构建和签名见 [Android 文档](docs/android.md)。签名配置、访问令牌和发布密钥需保存在仓库外。
-- 部署跨网接力见 [设备服务说明](services/link/README.md)。服务通过 New API 身份接口验证账号，不需要数据库口令或管理员令牌。
-- 最新开发代码可能含已发布版本之后的更改。重建已发布版本时请使用对应 Git 标签。
+- Windows 使用 `npm run build:win` 打包。安装版及免安装版尚未做 Windows 代码签名。可在下载页或工作台内以签名清单核对文件。
+- Android 构建和签名见 [Android 文档](docs/android.md)。签名配置、发布密钥和个人令牌保存在仓库外。
+- [跨网接力服务](services/link/README.md)在 Docker 中运行，仅通过 New API 身份接口验证账号，不需要数据库口令或管理员令牌。
+- [三维体验页](docs/workshop.md)部署前运行 `npm run workshop:build` 和 `npm run workshop:check`。下载校验脚本可用 `npm run build:checker` 重建。
+- 使用 Git 标签复现指定版本。主分支可能包含后续改动。[产品调研](docs/research.md) · [视觉素材](docs/art.md) · [七份练习材料](https://tonkenbyg.com/lingyuan/samples.html)
 
-灵元的应用代码采用 [MIT 许可证](LICENSE)，依赖遵循其各自的许可。界面示例使用演示资料。报告问题时请在[反馈页](https://github.com/jbp201/lingyuan/issues)提供系统、版本和已脱敏的操作步骤。
+灵元应用代码采用 [MIT 许可证](LICENSE)，依赖遵循各自的许可。截图与练习采用演示资料。提交[问题反馈](https://github.com/jbp201/lingyuan/issues)时请提供版本、平台和可复现步骤，并移除个人信息、凭据和文件路径。
