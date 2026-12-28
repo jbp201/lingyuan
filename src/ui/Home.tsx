@@ -1,15 +1,5 @@
-import {
-  ArrowUpRight,
-  BookOpen,
-  ChartNoAxesCombined,
-  Code2,
-  FileText,
-  FlaskConical,
-  MonitorSmartphone,
-  PenLine,
-  Presentation,
-} from 'lucide-react'
-import { go, newest, openStudio, openThread, useData, useUI, when, scope, openPlan } from '../core/app'
+import { ArrowUpRight, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { go, show, useData, useUI, scope, openPlan } from '../core/app'
 import { usePlannerStatus } from '../planner/status'
 import { PlannerCompact } from '../planner/PlannerCompact'
 import { skillById } from '../core/skills'
@@ -17,7 +7,10 @@ import { useAccount } from '../core/models'
 import { Composer, invokeSkill } from './Composer'
 import { DeviceActions } from './DeviceActions'
 import { DraftShelf } from './DraftShelf'
-import type { Glyph } from './primitives'
+import { HomeGlyph } from './HomeGlyph'
+import { Attention, ContinueWork } from './Continuity'
+import { defaultLayout, modes, promptNames, shortcut, starters } from './layout'
+import { icons } from './navigation'
 
 function Flight() {
   return (
@@ -58,36 +51,13 @@ function Flight() {
     </svg>
   )
 }
-type Shortcut = { title: string; desc: string; icon: Glyph; tone: string; fn: () => void }
-const quick: Shortcut[] = [
-  {
-    title: '研究文献',
-    desc: '检索、精读和引用',
-    icon: BookOpen,
-    tone: 'indigo',
-    fn: () => openStudio({ kind: 'research', title: '文献笔记' }),
-  },
-  { title: '写作办公', desc: '从文稿到演示', icon: FileText, tone: 'blue', fn: () => openStudio() },
-  { title: '编写代码', desc: '打开项目或网页', icon: Code2, tone: 'teal', fn: () => go('code') },
-  {
-    title: '设备接力',
-    desc: '手机与电脑同步',
-    icon: MonitorSmartphone,
-    tone: 'amber',
-    fn: () => go('link'),
-  },
-]
-const prompts = [
-  ['research-team', '研究课题', '帮我把以下研究方向拆成可验证的问题、文献检索计划和时间表。我的方向是'],
-  ['office-clerk', '起草文档', '请把以下要点整理为一份结构清晰的工作简报，未确定的事项单独列出。'],
-  ['statistics', '分析数据', '请检查这组数据的质量和适用的分析方法，然后给出可复算的结论。'],
-  ['full-stack', '开发应用', '帮我设计并实现一个能离线使用的网页应用。主要功能是'],
-  ['slides', '制作演示', '根据下面的材料做一份可演练的演示稿，每页有讲者备注。'],
-]
 export function Home() {
   const role = skillById(useUI((s) => s.skillId))
-  const threads = useData((s) => s.threads)
-  const recent = newest(threads.filter((t) => !t.archived)).slice(0, 3)
+  const layout = useData((s) => s.layout) || defaultLayout
+  const favorites = useData((s) => s.favorites)
+  const prompts = [...new Set([...favorites.slice(0, 4), ...modes[layout.preset].roles])]
+    .filter((k) => !!skillById(k))
+    .slice(0, 5)
   const due = usePlannerStatus((s) => s.overdue + s.today)
   const name = useAccount((s) => s.snapshot?.profile?.displayName)
   return (
@@ -104,11 +74,9 @@ export function Home() {
               </>
             )}
           </h1>
-          <p>{role ? role.description : '从一个想法开始，或把手头的材料交给灵元。'}</p>
+          <p>{role ? role.description : modes[layout.preset].note}</p>
         </div>
         <Composer />
-        <DeviceActions home />
-        {due > 0 && <PlannerCompact scope={scope()} open={openPlan} />}
         <div className="prompt-row">
           {role
             ? role.examples.map((prompt) => (
@@ -117,20 +85,34 @@ export function Home() {
                   <ArrowUpRight size={13} />
                 </button>
               ))
-            : prompts.map(([role, name, text], i) => {
-                const Icon = [FlaskConical, PenLine, ChartNoAxesCombined, Code2, Presentation][i]
+            : prompts.map((key) => {
+                const skill = skillById(key)
+                if (!skill) return null
+                const Icon = icons[skill.icon] || Sparkles
                 return (
-                  <button key={role} onClick={() => invokeSkill(skillById(role)!, text)}>
+                  <button key={key} onClick={() => invokeSkill(skill, starters[key] || skill.examples[0])}>
                     <Icon size={15} />
-                    {name}
+                    {promptNames[key] || skill.name}
                   </button>
                 )
               })}
         </div>
+        <Attention />
+        <DeviceActions home />
+        {layout.showAgenda && due > 0 && <PlannerCompact scope={scope()} open={openPlan} />}
         <div className="launch-title">
           <h2>常用工具</h2>
           <div className="row">
             <DraftShelf small />
+            <button
+              className="text-btn subtle"
+              aria-label="编辑常用工具"
+              title="编辑常用工具"
+              onClick={() => show({ activeDialog: 'layout' })}
+            >
+              <SlidersHorizontal size={14} />
+              <span>编辑</span>
+            </button>
             <button className="text-btn subtle" onClick={() => go('tools')}>
               所有工具
               <ArrowUpRight size={14} />
@@ -138,39 +120,22 @@ export function Home() {
           </div>
         </div>
         <div className="quick-grid">
-          {quick.map(({ icon: Icon, title, desc, tone, fn }) => (
-            <button key={title} onClick={fn}>
-              <span className={'tone ' + tone}>
-                <Icon size={22} strokeWidth={1.75} />
-              </span>
-              <div>
-                <strong>{title}</strong>
-                <small>{desc}</small>
-              </div>
-            </button>
-          ))}
+          {layout.quick.map((key) => {
+            const tool = shortcut(key)
+            if (!tool) return null
+            return (
+              <button key={key} onClick={tool.open} data-tone={tool.tone}>
+                <HomeGlyph tool={tool} />
+                <div>
+                  <strong>{tool.title}</strong>
+                  <small>{tool.desc}</small>
+                </div>
+                <ArrowUpRight className="ly-launch-arrow" size={15} />
+              </button>
+            )
+          })}
         </div>
-        {recent.length > 0 && (
-          <section className="home-recent">
-            <div className="launch-title">
-              <h2>继续工作</h2>
-              <button className="text-btn subtle" onClick={() => go('tasks')}>
-                全部任务
-                <ArrowUpRight size={14} />
-              </button>
-            </div>
-            {recent.map((t) => (
-              <button className="recent-item" key={t.id} onClick={() => openThread(t.id)}>
-                <span className="small-dot" data-state={t.entries.at(-1)?.state} />
-                <span>{t.title}</span>
-                <small>
-                  {t.origin ? t.origin.name + ' · ' : ''}
-                  {when(t.updated)}
-                </small>
-              </button>
-            ))}
-          </section>
-        )}
+        {layout.showRecent && <ContinueWork />}
       </div>
     </div>
   )

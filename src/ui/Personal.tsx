@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Inbox,
   Layers3,
+  LayoutGrid,
   Link2,
   LockKeyhole,
   MessageSquare,
@@ -14,6 +15,7 @@ import {
   MonitorSmartphone,
   MoreHorizontal,
   NotebookPen,
+  Palette,
   PenLine,
   Plus,
   Search,
@@ -632,6 +634,12 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       </div>
       <h2 className="section-title">使用偏好</h2>
       <div className="group-list">
+        <Row
+          title="工作台布局"
+          icon={LayoutGrid}
+          note="常用工具、桌面侧栏和手机底栏"
+          onClick={() => show({ activeDialog: 'layout' })}
+        />
         <Row title="外观" icon={Monitor}>
           <div className="switch-tabs">
             {(['system', 'light', 'dark'] as Theme[]).map((v, i) => (
@@ -641,6 +649,12 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
             ))}
           </div>
         </Row>
+        <Row
+          title="配色与阅读"
+          icon={Palette}
+          note="主题色、对话字号、行距与动效"
+          onClick={() => show({ activeDialog: 'appearance' })}
+        />
         <Row title="默认模式" icon={Sparkles}>
           <div className="switch-tabs">
             {(['chat', 'plan', 'execute'] as const).map((v) => (

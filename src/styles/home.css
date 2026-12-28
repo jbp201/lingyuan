@@ -1,0 +1,317 @@
+.ly-choose-layout {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  margin-left: -8px;
+}
+.title-label.ly-choose-layout svg {
+  margin: 0;
+}
+.ly-choose-layout:hover {
+  background: var(--panel);
+}
+.home-surface {
+  background:
+    radial-gradient(
+      ellipse 520px 290px at 50% 7%,
+      color-mix(in srgb, var(--accent-soft) 53%, transparent),
+      transparent 100%
+    ),
+    var(--bg);
+}
+[data-theme='dark'] .home-surface {
+  background:
+    radial-gradient(
+      ellipse 530px 300px at 50% 0,
+      color-mix(in srgb, var(--accent-soft) 39%, transparent),
+      transparent 100%
+    ),
+    var(--bg);
+}
+.home-inner {
+  padding-top: clamp(38px, 8dvh, 94px);
+  width: min(815px, 100% - 68px);
+}
+.home-hero {
+  padding-bottom: 27px;
+}
+.flight {
+  margin-bottom: 9px;
+  height: 69px;
+}
+.home-inner .launch-title {
+  margin-top: 37px;
+}
+.home-inner .launch-title > .row {
+  gap: 15px;
+}
+.home-inner .launch-title .text-btn {
+  color: var(--muted);
+}
+.home-inner .launch-title .text-btn:hover {
+  color: var(--accent);
+}
+.quick-grid > button {
+  --wash: #7767ef;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 135px;
+  gap: 11px;
+  justify-content: space-between;
+  padding: 14px 18px 16px;
+  background: linear-gradient(
+    128deg,
+    color-mix(in srgb, var(--wash) 6%, var(--surface)),
+    var(--surface) 82%
+  );
+  border-color: color-mix(in srgb, var(--wash) 12%, var(--line));
+}
+.quick-grid > button[data-tone='teal'] {
+  --wash: #12ae8e;
+}
+.quick-grid > button[data-tone='blue'] {
+  --wash: #3f90f3;
+}
+.quick-grid > button[data-tone='amber'] {
+  --wash: #e89b43;
+}
+.quick-grid > button[data-tone='rose'] {
+  --wash: #ea7180;
+}
+.quick-grid > button[data-tone='green'] {
+  --wash: #58aa59;
+}
+.quick-grid > button[data-tone='violet'] {
+  --wash: #955be4;
+}
+.quick-grid > button:hover {
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--wash) 10%, transparent);
+  border-color: color-mix(in srgb, var(--wash) 40%, var(--line));
+}
+.ly-home-glyph {
+  width: 67px;
+  height: 50px;
+  margin-left: -5px;
+  filter: drop-shadow(0 3px 3px color-mix(in srgb, var(--wash) 23%, transparent));
+  transition: transform 0.28s cubic-bezier(0.2, 0.72, 0.2, 1.35);
+}
+.quick-grid > button:is(:hover, :focus-visible) .ly-home-glyph {
+  transform: translateY(-3px) rotate(-4deg) scale(1.05);
+}
+.quick-grid > button .ly-launch-arrow {
+  position: absolute;
+  right: 14px;
+  top: 15px;
+  color: var(--wash);
+  opacity: 0.45;
+  transition:
+    transform 0.23s,
+    opacity 0.23s;
+}
+.quick-grid > button:hover .ly-launch-arrow {
+  transform: translate(2px, -2px);
+  opacity: 1;
+}
+.quick-grid strong {
+  letter-spacing: 0.01em;
+  font-size: 15px;
+}
+.quick-grid small {
+  margin-top: 3px;
+}
+.ly-recents-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: auto;
+  margin-left: 14px;
+}
+.ly-recents-tabs button {
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.ly-recents-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 620;
+}
+.home-inner .home-recent .launch-title {
+  margin: 28px 2px 9px;
+}
+.ly-recent {
+  color: var(--text);
+  text-align: left;
+  padding: 9px 7px;
+  min-height: 46px;
+}
+.ly-recent svg {
+  color: var(--muted);
+}
+.ly-recent small {
+  max-width: 22%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.ly-recent time {
+  min-width: 72px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-next-review {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  margin-top: 16px;
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 13px;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+}
+.ly-next-review b {
+  text-align: left;
+  font-weight: 600;
+  flex: 1;
+}
+.ly-next-review span {
+  font-size: 12px;
+}
+@media (min-width: 761px) and (max-height: 775px) {
+  .home-inner {
+    padding-top: 27px;
+  }
+  .home-hero {
+    padding-bottom: 20px;
+  }
+  .home-inner .launch-title {
+    margin-top: 29px;
+  }
+  .quick-grid > button {
+    min-height: 118px;
+    padding: 12px 16px;
+    gap: 9px;
+  }
+  .ly-home-glyph {
+    width: 59px;
+    height: 44px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1040px) {
+  .home-inner {
+    width: calc(100% - 46px);
+  }
+  .quick-grid > button {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 95px;
+    padding: 13px;
+  }
+  .quick-grid .ly-launch-arrow {
+    display: none;
+  }
+  .ly-home-glyph {
+    height: 43px;
+    width: 56px;
+  }
+}
+@media (max-width: 760px) {
+  .home-inner {
+    width: 100%;
+    padding: clamp(16px, 4dvh, 42px) 17px 32px;
+  }
+  .home-hero {
+    padding-bottom: 21px;
+  }
+  .home-surface .flight {
+    height: 57px;
+    margin-bottom: 9px;
+  }
+  .home-hero h1 {
+    font-size: clamp(25px, 6vw, 31px);
+  }
+  .home-inner .launch-title {
+    margin-top: 23px;
+  }
+  .home-inner .launch-title > .row {
+    gap: 11px;
+  }
+  .home-inner .launch-title .text-btn {
+    min-height: 34px;
+    padding: 0;
+  }
+  .home-inner .launch-title button[aria-label='编辑常用工具'] span {
+    display: none;
+  }
+  .ly-choose-layout svg:last-child {
+    display: inline-block;
+  }
+  .ly-choose-layout {
+    padding: 7px 1px;
+    margin-left: 0;
+    gap: 3px;
+  }
+  .ly-choose-layout svg:first-child {
+    display: none;
+  }
+  .quick-grid > button {
+    min-height: 98px;
+    gap: 6px;
+    padding: 10px 14px 13px;
+    justify-content: space-between;
+  }
+  .quick-grid .ly-home-glyph {
+    width: 54px;
+    height: 41px;
+  }
+  .quick-grid > button .ly-launch-arrow {
+    width: 13px;
+    height: 13px;
+    right: 11px;
+    top: 12px;
+  }
+  .quick-grid strong {
+    font-size: 14px;
+  }
+  .ly-recents-tabs {
+    gap: 1px;
+    margin-left: 4px;
+  }
+  .ly-recents-tabs button {
+    padding: 6px;
+  }
+  .ly-recent small {
+    display: none;
+  }
+  .ly-recent time {
+    min-width: 50px;
+  }
+  .home-inner .home-recent .launch-title {
+    margin-top: 21px;
+  }
+}
+@media (max-width: 355px) {
+  .ly-recents-tabs button:nth-child(1) {
+    display: none;
+  }
+  .launch-title .row .text-btn svg {
+    display: none;
+  }
+  .launch-title .row .text-btn[aria-label='编辑常用工具'] svg {
+    display: block;
+  }
+}
+@media (max-height: 490px) and (max-width: 760px) {
+  .home-inner {
+    padding-top: 6px;
+  }
+}

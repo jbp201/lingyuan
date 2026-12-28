@@ -34,6 +34,15 @@ export type PageId =
   | 'vault'
   | 'organize'
 export type Theme = 'system' | 'dark' | 'light'
+export type HomeMode = 'daily' | 'research' | 'office' | 'coding' | 'design'
+export type Layout = {
+  preset: HomeMode
+  quick: string[]
+  side: PageId[]
+  tabs: PageId[]
+  showAgenda: boolean
+  showRecent: boolean
+}
 export type Project = {
   id: string
   title: string
@@ -145,6 +154,7 @@ export type FlowProgress = {
   project?: string
 }
 export type Data = {
+  layout?: Layout
   imports: string[]
   threads: Thread[]
   notes: Note[]
@@ -178,7 +188,7 @@ export type UiState = {
   search: boolean
   searchWithin?: string
   focusEntry?: string
-  activeDialog?: 'login' | 'route' | 'account' | 'skill' | 'attach' | 'help'
+  activeDialog?: 'login' | 'route' | 'account' | 'skill' | 'attach' | 'help' | 'layout' | 'appearance'
   draft: string
   web?: WebMode
   skillId?: string

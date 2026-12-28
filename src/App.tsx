@@ -41,6 +41,7 @@ import { generate, init, useAccount } from './core/models'
 import { busy } from './core/runner'
 import { IncomingFiles, receiveShared, intake } from './ui/Intake'
 import { getWorkspace, useCode } from './core/workspace'
+import { defaultLayout, modes as deskModes, toolIds, tabLabel } from './ui/layout'
 import { askFromEditor, prepareProjectChat, showCodeThread, useProjectChat } from './core/project-chat'
 import { flushStorage } from './core/storage'
 import type { PageId, Theme } from './core/types'
@@ -60,7 +61,7 @@ import Thread, { ThreadMenu } from './ui/Thread'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
 import { Library, Projects, SettingsPage, Tasks } from './ui/Personal'
 import { SearchAll } from './ui/SearchAll'
-import { extras, mobileIds, mobileLabels, pages, sidebarIds } from './ui/navigation'
+import { pages } from './ui/navigation'
 import { Empty, IconButton, Loading, Mark, Modal, Toast } from './ui/primitives'
 const Studio = lazy(() => import('./studio'))
 const Knowledge = lazy(() => import('./knowledge'))
@@ -81,6 +82,8 @@ const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
 const Vault = lazy(() => import('./vault'))
+const LayoutPanel = lazy(() => import('./ui/LayoutPanel'))
+const AppearancePanel = lazy(() => import('./ui/Appearance'))
 const Organize = lazy(() => import('./organize'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
@@ -112,7 +115,13 @@ class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   }
 }
 function Nav() {
-  const { page, compact, sidebar, thread } = useUI()
+  const layout = useData((s) => s.layout) || defaultLayout
+  const sidebarIds: PageId[] = ['home', 'tasks', ...layout.side]
+  const extras = toolIds.filter((k) => !sidebarIds.includes(k))
+  const page = useUI((s) => s.page)
+  const compact = useUI((s) => s.compact)
+  const sidebar = useUI((s) => s.sidebar)
+  const thread = useUI((s) => s.thread)
   const threads = useData((s) => s.threads)
   const [menu, setMenu] = useState<string>()
   const [more, setMore] = useState(false)
@@ -232,6 +241,7 @@ function Nav() {
   )
 }
 function Top() {
+  const preset = useData((s) => s.layout?.preset) || 'daily'
   const page = useUI((s) => s.page)
   const active = useUI((s) => s.thread)
   const t = useData((s) => s.threads.find((i) => i.id === active))
@@ -251,10 +261,24 @@ function Top() {
         extra="top-rail-btn"
         onClick={() => (page === 'thread' ? back() : show({ sidebar: true }))}
       />
-      <div className="title-label">
-        <Icon size={16} />
-        {t?.title || (isAndroid && page === 'home' ? '灵元' : name)}
-      </div>
+      {page === 'home' ? (
+        <button
+          className="title-label ly-choose-layout"
+          title="工作台布局"
+          aria-label="工作台布局"
+          onClick={() => show({ activeDialog: 'layout' })}
+        >
+          <Icon size={16} />
+          {isAndroid ? '灵元' : name}
+          {preset !== 'daily' && <> · {deskModes[preset].name}</>}
+          <ChevronDown size={14} />
+        </button>
+      ) : (
+        <div className="title-label">
+          <Icon size={16} />
+          {t?.title || name}
+        </div>
+      )}
       <div className="top-tools">
         {t ? (
           <>
@@ -298,17 +322,19 @@ function Top() {
 }
 function MobileNav() {
   const page = useUI((s) => s.page)
+  const tabs = useData((s) => s.layout?.tabs) ?? defaultLayout.tabs
+  const mobileIds: PageId[] = ['home', 'tasks', ...tabs, 'settings']
   if (['thread', 'code', 'creative', 'python', 'board', 'scan'].includes(page)) return null
   return (
     <nav className="bottom-nav">
-      {mobileIds.map((item, i) => {
+      {mobileIds.map((item) => {
         const Icon = pages[item][1]
         return (
           <button key={item} data-active={page === item} onClick={() => go(item)}>
             <span>
               <Icon size={21} strokeWidth={page === item ? 2.15 : 1.75} />
             </span>
-            {mobileLabels[i]}
+            {tabLabel(item)}
           </button>
         )
       })}
@@ -491,6 +517,7 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
           onConsumed={() => show({ pythonRequest: undefined })}
           ask={(prompt) => newChat(prompt, { skillId: 'statistics', mode: 'chat' })}
           openTable={(file) => openStudio({ kind: 'sheet', file })}
+          openReport={(title, text) => openStudio({ kind: 'document', title, text })}
         />
       )
     case 'board':
@@ -581,7 +608,10 @@ function useTheme() {
 export function App() {
   const platformTheme = useTheme()
   const { ready, error, scope: owner } = useStoreStatus()
-  const { page, search, activeDialog, compact } = useUI()
+  const page = useUI((s) => s.page)
+  const compact = useUI((s) => s.compact)
+  const search = useUI((s) => s.search)
+  const activeDialog = useUI((s) => s.activeDialog)
   const [bootError, setBootError] = useState('')
   useEffect(() => {
     void init().catch((e) => setBootError(safeError(e)))
@@ -700,6 +730,16 @@ export function App() {
         <MobileNav />
       </div>
       {search && <SearchAll />}
+      {activeDialog === 'appearance' && (
+        <Suspense fallback={null}>
+          <AppearancePanel />
+        </Suspense>
+      )}
+      {activeDialog === 'layout' && (
+        <Suspense fallback={null}>
+          <LayoutPanel />
+        </Suspense>
+      )}
       <AccountDialogs />
       <SendDialog />
       <IncomingFiles />
