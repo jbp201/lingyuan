@@ -3,7 +3,7 @@
 .lyv-tools,
 .lyv-caption,
 .lyv-examples,
-.lyv-filters {
+.lyv-preview-filters {
   display: flex;
   align-items: center;
   flex: none;
@@ -327,13 +327,13 @@
   color: var(--accent);
   flex: none;
 }
-.lyv-filters,
+.lyv-preview-filters,
 .lyv-examples {
   flex-wrap: wrap;
   gap: 6px;
   margin: 10px 0;
 }
-.lyc-root .lyv-filters .lyc-button {
+.lyc-root .lyv-preview-filters .lyc-button {
   min-height: 30px;
   padding: 4px 7px;
   gap: 2px;

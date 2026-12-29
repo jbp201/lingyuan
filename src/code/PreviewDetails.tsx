@@ -407,7 +407,7 @@ function FindingsList({ data, focus }: { data: Inspection; focus: (node: number)
         </p>
       )}
       {available.length > 1 && (
-        <div className="lyv-filters">
+        <div className="lyv-preview-filters">
           <button className="lyc-button" aria-pressed={!current} onClick={() => show(undefined)}>
             全部 {report.items.length}
           </button>
