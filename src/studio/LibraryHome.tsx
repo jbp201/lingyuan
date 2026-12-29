@@ -35,7 +35,7 @@ const names: Record<StudioKind, string> = {
   research: '文献库',
   pdf: '打开 PDF',
 }
-const coverKeys = ['article', 'meeting', 'budget', 'notice', 'defense', 'review']
+const coverKeys = ['article', 'meeting', 'budget', 'notice', 'defense', 'review', 'monthly']
 
 function Cover({ index }: { index: number }) {
   return (
@@ -108,6 +108,18 @@ function Cover({ index }: { index: number }) {
             <em />
             <i />
             <i />
+          </>
+        )}
+        {index === 6 && (
+          <>
+            <b>单位月报</b>
+            <div className="lyx-mini-bars">
+              {[62, 58, 73, 76, 86, 84].map((height, n) => (
+                <i key={n} style={{ height: height + '%' }} />
+              ))}
+            </div>
+            <i />
+            <em />
           </>
         )}
       </div>

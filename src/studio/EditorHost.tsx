@@ -34,6 +34,7 @@ export function EditorHost({
   const { work, status, error, undo, redo } = useSyncExternalStore(draft.subscribe, draft.read)
   const { scope, run, save, notify } = useStudio()
   const { title, kind, content, id } = work
+  const hasReports = content.kind === 'sheet' && content.sheets.some((sheet) => sheet.pivot)
   const formats: FileFormat[] =
     content.kind === 'document' && content.references.length
       ? [...exportsFor[kind], 'bib', 'ris', 'json']
@@ -175,9 +176,11 @@ export function EditorHost({
             {formats.map((format) => (
               <button key={format} type="button" onClick={() => exportNow(format)}>
                 <span>
-                  {kind === 'pdf' && format !== 'pdf'
-                    ? '阅读笔记 · ' + formatNames[format]
-                    : formatNames[format]}
+                  {hasReports && format === 'xlsx'
+                    ? 'Excel 整本（含明细）'
+                    : kind === 'pdf' && format !== 'pdf'
+                      ? '阅读笔记 · ' + formatNames[format]
+                      : formatNames[format]}
                 </span>
                 <small>.{format}</small>
               </button>
@@ -189,7 +192,7 @@ export function EditorHost({
               </button>
             )}
             <button type="button" onClick={() => exportNow('lywork')}>
-              <span>灵元作品包</span>
+              <span>{hasReports ? '作品包（含明细和设置）' : '灵元作品包'}</span>
               <small>.lywork</small>
             </button>
             {share && (

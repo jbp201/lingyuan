@@ -263,7 +263,7 @@ export function portableFormula(raw: string, book: Workbook): string | null {
 }
 
 /** Spreadsheet expressions are data. The grammar has no object access, external links or executable source. */
-export function calculator(book: Workbook) {
+export function calculator(book: Workbook, onRead?: (sheet: number) => void) {
   const cache = new Map<string, Atom | FormulaError>()
   const evaluating = new Set<string>()
   const parsed = new Map<string, Formula>()
@@ -315,6 +315,7 @@ export function calculator(book: Workbook) {
   function cell(index: number, row: number, col: number): Atom {
     if (row >= maxRows || col >= maxCols || row < 0 || col < 0 || !book.sheets[index])
       fail('#REF!', '已超出工作表范围')
+    onRead?.(index)
     const raw = book.sheets[index].rows[row]?.[col] ?? ''
     if (!raw.startsWith('=')) return rawAtom(raw)
     const key = index + ':' + address(row, col)

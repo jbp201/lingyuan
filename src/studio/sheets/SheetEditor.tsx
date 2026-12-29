@@ -3,6 +3,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ChartNoAxesCombined,
+  TableProperties,
+  ListFilter,
+  RefreshCw,
+  Unlink,
+  X,
   Grid2X2,
   Presentation,
   Check,
@@ -32,15 +37,33 @@ import {
 } from './delimited'
 import { calculator, displayCell } from './formula'
 import { DataAnalysis } from './DataAnalysis'
+import type { PivotDraft } from './PivotReport'
+import { usePivotColumns } from './usePivotColumns'
+import { metricTitle } from './pivot-fields'
 import { MailMerge } from './SheetTools'
 import { RangeDialog } from './RangeDialog'
 import { parseRange, rangeData, rangeName, rectangle } from './ranges'
+import {
+  copyPage,
+  detachPivot,
+  editWorksheet,
+  removeWorksheet,
+  renamedSource,
+  reportStatus,
+  sourceIndex,
+} from './pivot-workbook'
 import './sheet.css'
 const CreateDeck = lazy(() => import('../slides/CreateDeck'))
+const PivotReport = lazy(() => import('./PivotReport'))
 
 type Tool =
   | 'presentation'
   | 'analysis'
+  | 'pivot'
+  | 'pivot-refresh'
+  | 'pivot-detail'
+  | 'pivot-resume'
+  | 'pivot-detach'
   | 'message'
   | 'rename'
   | 'delete'
@@ -63,18 +86,20 @@ const formulaRows = [
   ['处理错误', 'IFERROR(B2/A2,0)'],
 ] as const
 
-export default function SheetEditor({ value: book, change, title, locator }: EditorProps<Workbook>) {
+export default function SheetEditor({ value: book, change, title, locator, id }: EditorProps<Workbook>) {
   const { notify } = useStudio()
   const copy = useCopy()
   const { sheets, active } = book
   const sheet = sheets[active]
   const { rows } = sheet
   const area = useRef<HTMLDivElement>(null)
+  const selectedTab = useRef<HTMLButtonElement>(null)
   const bar = useRef<HTMLInputElement>(null)
   const [row, setRow] = useState(() => Math.max(0, Math.min(rows.length - 1, (locator?.row || 1) - 1)))
   const [col, setColumn] = useState(0)
   const [expanded, setExpanded] = useState(0)
   const [tool, setTool] = useState<Tool>()
+  const [pendingPivot, rememberPivot] = useState<PivotDraft>()
   const [editing, setEditing] = useState(false)
   const [field, setField] = useState('')
   const [go, setGo] = useState<string | null>(null)
@@ -90,6 +115,57 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
   const raw = rows[row]?.[col] ?? ''
   const evaluate = useMemo(() => calculator(book), [book])
   const result = evaluate(row, col)
+  const pivot = sheet.pivot
+  const dimensions = pivot?.recipe.rows.length ?? 0
+  usePivotColumns(area, dimensions, columns - dimensions)
+  const repeatHeader = dimensions > 0 && firstRow > 0
+  function reportHeading(label: string, x: number) {
+    if (!pivot?.modified && pivot?.recipe.columns && x >= dimensions) {
+      const list = pivot.recipe.metrics
+      const name = metricTitle(list[(x - dimensions) % list.length])
+      const end = ' · ' + name
+      if (label.endsWith(end))
+        return (
+          <span className="lyx-report-group">
+            <small>{label.slice(0, -end.length)}</small>
+            <b>{name}</b>
+          </span>
+        )
+    }
+    return <span className="lyx-report-heading">{label}</span>
+  }
+  const canResume =
+    !!pendingPivot &&
+    pendingPivot.source === active &&
+    !pivot &&
+    (pendingPivot.sheetId
+      ? pendingPivot.sheetId === sheet.sheetId
+      : !sheet.sheetId && pendingPivot.sourceName === sheet.name)
+  useEffect(() => {
+    if (pendingPivot && tool !== 'pivot-resume' && !canResume) rememberPivot(undefined)
+  }, [pendingPivot, tool, canResume])
+  const source = pivot ? sourceIndex(book, pivot) : -1
+  const reports = useMemo(
+    () =>
+      sheet.sheetId
+        ? sheets.flatMap((entry, index) =>
+            entry.pivot?.dependencies.includes(sheet.sheetId!) ? [{ entry, index }] : [],
+          )
+        : [],
+    [sheets, sheet.sheetId],
+  )
+  const subtotals = useMemo(() => new Set(pivot?.layout.subtotals), [pivot])
+  const traceable =
+    !!pivot &&
+    !pivot.stale &&
+    !pivot.modified &&
+    source >= 0 &&
+    row > 0 &&
+    col >= pivot.recipe.rows.length &&
+    col < (rows[row]?.length ?? 0)
+  useEffect(() => {
+    selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active, sheets.length])
   useEffect(() => {
     if (!locator?.row) return
     const frame = requestAnimationFrame(() =>
@@ -105,7 +181,22 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
     setProblem('')
     setEditing(false)
   }
-  const close = () => setTool(undefined)
+  const close = () => {
+    if (tool === 'pivot-resume') rememberPivot(undefined)
+    setTool(undefined)
+  }
+  function resumePivot() {
+    if (!canResume || !pendingPivot) return
+    const owner = pendingPivot.ownerId
+      ? sheets.findIndex((page) => page.sheetId === pendingPivot.ownerId && page.pivot)
+      : active
+    if (owner < 0) {
+      notify('原报表已不存在，请重新选择数据。', true)
+      return
+    }
+    open('pivot-resume')
+    if (active !== owner) change({ ...book, active: owner }, 'active-sheet')
+  }
 
   function move(y: number, x: number, focus = true) {
     const nextRow = Math.max(0, Math.min(maxRows - 1, y))
@@ -144,7 +235,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
       0,
     )
     if (size > 250000) throw new Error('工作簿超过 25 万格，请拆分后导入。')
-    change({ ...book, sheets: sheets.map((entry, i) => (i === active ? next : entry)) }, group)
+    change(editWorksheet(book, next), group)
   }
   function update(values: string[][], group?: string, y = row, x = col) {
     replaceSheet(writeCells(sheet, y, x, values), group)
@@ -240,12 +331,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
       notify('复制后工作簿会超过 25 万格，请先缩小表格。', true)
       return
     }
-    const duplicate: Worksheet = {
-      ...sheet,
-      name: sheetName(sheet.name.slice(0, 28) + ' 副本', sheets),
-      rows: rows.map((line) => line.slice()),
-      percentFormats: sheet.percentFormats && { ...sheet.percentFormats },
-    }
+    const duplicate = copyPage(sheet, sheets)
     change({ ...book, sheets: [...sheets, duplicate], active: sheets.length })
     move(0, 0, false)
   }
@@ -265,6 +351,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
     const next = sheets.map((page, i) => ({
       ...page,
       name: i === active ? name : page.name,
+      pivot: renamedSource(page, sheet.sheetId, name),
       rows: page.rows.map((line) =>
         line.map((raw) =>
           !raw.startsWith('=')
@@ -319,6 +406,9 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
         <Button icon={ChartNoAxesCombined} onClick={() => open('analysis')} tone="soft">
           分析
         </Button>
+        <Button icon={TableProperties} onClick={() => open('pivot')} tone="soft">
+          透视报表
+        </Button>
         <Button icon={Presentation} onClick={() => open('presentation')}>
           生成汇报
         </Button>
@@ -341,6 +431,52 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
           表格助手
         </Button>
       </Toolstrip>
+      {pivot ? (
+        <div className="lyx-pivot-bar" data-attention={pivot.modified || pivot.stale || source < 0}>
+          <button
+            type="button"
+            className="lyx-pivot-source"
+            title={source < 0 ? '重新指定来源' : '查看明细表 ' + sheets[source].name}
+            onClick={() => (source < 0 ? open('pivot') : switchSheet(source))}
+          >
+            <strong>{source < 0 ? pivot.sourceName : sheets[source].name}</strong>
+            <small>{reportStatus(book, pivot)}</small>
+          </button>
+          <Button
+            icon={ListFilter}
+            label="查看当前报表单元格明细"
+            disabled={!traceable}
+            title={traceable ? '查看此项包含的原始记录' : '请先刷新报表并选中数值区域'}
+            onClick={() => open('pivot-detail')}
+          >
+            明细
+          </Button>
+          <Button icon={RefreshCw} label="刷新报表" tone="soft" onClick={() => open('pivot-refresh')}>
+            刷新
+          </Button>
+          <Button icon={Unlink} label="转为普通表" onClick={() => open('pivot-detach')} />
+        </div>
+      ) : (
+        (reports.length > 0 || canResume) && (
+          <div className="lyx-pivot-links">
+            {canResume && (
+              <>
+                <button type="button" onClick={resumePivot}>
+                  返回透视预览
+                </button>
+                <Button icon={X} label="清除临时报表设置" onClick={() => rememberPivot(undefined)} />
+              </>
+            )}
+            {!!reports.length && <small>关联报表</small>}
+            {reports.map(({ entry, index }) => (
+              <button key={entry.sheetId} type="button" onClick={() => switchSheet(index)}>
+                {entry.name}
+                {entry.pivot?.stale ? ' · 待刷新' : ''}
+              </button>
+            ))}
+          </div>
+        )
+      )}
       <div className="lyx-formula">
         <input
           aria-label="单元格地址或区域"
@@ -398,12 +534,17 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
           }
         }}
       >
-        <table className="lyx-cells" aria-label={sheet.name}>
+        <table className="lyx-cells" aria-label={sheet.name} data-report-axes={dimensions || undefined}>
           <thead>
             <tr>
-              <th>行</th>
+              <th data-pinned={dimensions ? true : undefined}>行</th>
               {Array.from({ length: columns }, (_, x) => (
-                <th key={x} data-active={x === col}>
+                <th
+                  key={x}
+                  data-active={x === col}
+                  data-report-axis={x < dimensions ? x : undefined}
+                  data-pinned={x < dimensions ? true : undefined}
+                >
                   {columnName(x)}
                 </th>
               ))}
@@ -418,10 +559,22 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
             </tr>
           </thead>
           <tbody>
-            {Array.from({ length: lastRow - firstRow }, (_, i) => {
-              const y = firstRow + i
+            {Array.from({ length: lastRow - firstRow + Number(repeatHeader) }, (_, i) => {
+              const y = repeatHeader && i === 0 ? 0 : firstRow + i - Number(repeatHeader)
               return (
-                <tr key={y}>
+                <tr
+                  key={y}
+                  data-report-header={dimensions && y === 0 ? 'true' : undefined}
+                  data-report-row={
+                    pivot && !pivot.modified
+                      ? y === pivot.layout.totalRow
+                        ? 'total'
+                        : subtotals.has(y)
+                          ? 'subtotal'
+                          : undefined
+                      : undefined
+                  }
+                >
                   <th scope="row" data-active={row === y}>
                     {y + 1}
                   </th>
@@ -434,6 +587,16 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
                       <td
                         key={x}
                         data-cell={name}
+                        data-report-axis={x < dimensions ? x : undefined}
+                        data-report-side={
+                          pivot &&
+                          !pivot.modified &&
+                          pivot.layout.totalColumn !== undefined &&
+                          x >= pivot.layout.totalColumn &&
+                          x < (rows[0]?.length ?? 0)
+                            ? 'true'
+                            : undefined
+                        }
                         tabIndex={selected ? 0 : -1}
                         data-selected={selected}
                         data-range={
@@ -471,6 +634,8 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
                             onChange={(e) => edit(e.target.value)}
                             onBlur={() => setEditing(false)}
                           />
+                        ) : dimensions && y === 0 ? (
+                          reportHeading(label, x)
                         ) : (
                           label
                         )}
@@ -489,6 +654,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
             <button
               type="button"
               key={index}
+              ref={index === active ? selectedTab : undefined}
               aria-pressed={index === active}
               onClick={() => switchSheet(index)}
               onDoubleClick={() => open('rename')}
@@ -553,6 +719,60 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
           }}
         />
       )}
+      {(tool === 'pivot' ||
+        tool === 'pivot-refresh' ||
+        tool === 'pivot-detail' ||
+        tool === 'pivot-resume') && (
+        <Suspense fallback={null}>
+          <PivotReport
+            workId={id}
+            resume={tool === 'pivot-resume' ? pendingPivot : undefined}
+            book={book}
+            selection={end ? range : undefined}
+            close={close}
+            mode={tool === 'pivot' ? 'edit' : tool === 'pivot-detail' ? 'detail' : 'refresh'}
+            initial={{ row, col }}
+            apply={(next) => {
+              rememberPivot(undefined)
+              change(next)
+              close()
+              setExpanded(0)
+              move(0, 0, false)
+            }}
+            locate={(index, sourceRow, column, draft) => {
+              if (index !== active) change({ ...book, active: index }, 'active-sheet')
+              close()
+              rememberPivot(draft)
+              move(sourceRow, column)
+            }}
+          />
+        </Suspense>
+      )}
+      {tool === 'pivot-detach' && pivot && (
+        <Dialog
+          title="转为普通表"
+          onClose={close}
+          footer={
+            <>
+              <Button onClick={close}>取消</Button>
+              <Button
+                tone="primary"
+                onClick={() => {
+                  change(detachPivot(book))
+                  close()
+                }}
+              >
+                保留结果并解除关联
+              </Button>
+            </>
+          }
+        >
+          <p>
+            保留「{sheet.name}
+            」当前单元格和手动修改，移除透视配置。转换后不再跟随明细刷新，本次编辑会话内可以撤销。
+          </p>
+        </Dialog>
+      )}
       {tool === 'message' && (
         <MailMerge
           {...tools}
@@ -574,11 +794,7 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
               <Button
                 tone="danger"
                 onClick={() => {
-                  change({
-                    ...book,
-                    sheets: sheets.filter((_, i) => i !== active),
-                    active: Math.max(0, active - 1),
-                  })
+                  change(removeWorksheet(book))
                   close()
                   move(0, 0, false)
                 }}
@@ -589,6 +805,12 @@ export default function SheetEditor({ value: book, change, title, locator }: Edi
           }
         >
           <p>删除「{sheet.name}」会使其他表中引用它的公式失效。可以在当前编辑会话内撤销。</p>
+          {!!reports.length && (
+            <p>
+              受影响的报表会保留上次结果。刷新前需要核对或重新绑定数据来源。涉及{' '}
+              {reports.map((item) => item.entry.name).join('、')}。
+            </p>
+          )}
         </Dialog>
       )}
       {tool === 'rename' && (

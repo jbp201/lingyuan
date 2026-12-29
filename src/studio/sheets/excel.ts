@@ -1,17 +1,22 @@
 import ExcelJS from 'exceljs'
 import type { Workbook, Worksheet } from '../model'
+import type { PivotLayout } from './pivot-model'
 import { exactBuffer } from '../ingest'
 import { calculator, portableFormula, rawAtom } from './formula'
 import { address, checkDimensions, sheetName, widthOf } from './delimited'
 import { isPercentFormat, percentLiteral } from './percent'
 import { assembleWorkbook, preservePercentEscapes, spreadsheetNamespaceCopy } from './xlsx-xml'
 
+function literalCell(value: string) {
+  return value.startsWith('=') || value.startsWith("'") ? "'" + value : value
+}
+
 function importedValue(cell: ExcelJS.Cell, percent: boolean): string {
   const value = cell.value
   if (cell.isMerged && cell.master.address !== cell.address) return ''
   if (cell.formula) return '=' + cell.formula
   if (value === null || value === undefined) return ''
-  if (typeof value === 'string') return value.startsWith('=') || value.startsWith("'") ? "'" + value : value
+  if (typeof value === 'string') return literalCell(value)
   if (value instanceof Date)
     return value
       .toISOString()
@@ -20,8 +25,8 @@ function importedValue(cell: ExcelJS.Cell, percent: boolean): string {
       .replace(/\.000Z$/, '')
   if (typeof value === 'number' && percent) return percentLiteral(value)
   if (typeof value === 'object') {
-    if ('richText' in value) return value.richText.map((r) => r.text).join('')
-    if ('text' in value) return value.text
+    if ('richText' in value) return literalCell(value.richText.map((r) => r.text).join(''))
+    if ('text' in value) return literalCell(value.text)
     if ('error' in value) return value.error
   }
   return String(value)
@@ -70,26 +75,56 @@ export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
   return { kind: 'sheet', sheets, active: 0 }
 }
 
-export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
+type ReportStyle = { dimensions: number; layout: PivotLayout }
+
+/** A report delivery contains exactly one values-only sheet. A formula must
+ * never be reconstructed from a grouping label or the source workbook. */
+export function writeReport(data: Pick<Worksheet, 'name' | 'rows' | 'percentFormats'> & ReportStyle) {
+  const { name, rows, percentFormats, dimensions, layout } = data
+  if (rows.some((line) => line.some((cell) => cell.startsWith('='))))
+    throw new Error('报表交付版只允许数值和文字，请重新生成。')
+  const sheet: Worksheet = { name: sheetName(name), rows, percentFormats }
+  return workbookBytes({ kind: 'sheet', active: 0, sheets: [sheet] }, { dimensions, layout })
+}
+
+export function writeWorkbook(book: Workbook): Promise<Uint8Array> {
+  return workbookBytes(book)
+}
+
+async function workbookBytes(book: Workbook, single?: ReportStyle) {
   const excel = new ExcelJS.Workbook()
   excel.creator = '灵元'
   excel.lastModifiedBy = '灵元'
   excel.calcProperties.fullCalcOnLoad = true
   const calculate = calculator(book)
   book.sheets.forEach((input, index) => {
+    const report =
+      single ??
+      (input.pivot && !input.pivot.modified
+        ? { dimensions: input.pivot.recipe.rows.length, layout: input.pivot.layout }
+        : undefined)
+    const subtotals = new Set(report?.layout.subtotals)
     const sheet = excel.addWorksheet(input.name, {
-      views: [{ state: 'frozen', ySplit: 1 }],
+      views: [{ state: 'frozen', ySplit: 1, ...(report ? { xSplit: report.dimensions } : {}) }],
       pageSetup: { fitToPage: true, fitToWidth: 1, fitToHeight: 0, orientation: 'landscape' },
     })
+    if (report) {
+      sheet.properties.tabColor = { argb: input.pivot?.stale ? 'FFC58719' : 'FF4C41B0' }
+      sheet.pageSetup.printTitlesRow = '1:1'
+      sheet.pageSetup.printTitlesColumn = report.dimensions === 2 ? 'A:B' : 'A:A'
+    }
     const columns = widthOf(input.rows)
     if (columns > 0) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns } }
     const widths: number[] = Array(columns).fill(12)
     input.rows.forEach((line, rowIndex) => {
       const row = sheet.getRow(rowIndex + 1)
       const header = rowIndex === 0
-      row.height = header ? 28 : 22
+      const subtotal = subtotals.has(rowIndex)
+      const total = rowIndex === report?.layout.totalRow
+      row.height = header ? (report ? 38 : 28) : subtotal || total ? 26 : 22
       line.forEach((raw, column) => {
-        if (!raw) return
+        const side = report?.layout.totalColumn !== undefined && column >= report.layout.totalColumn
+        if (!raw && !total && !subtotal && !side) return
         const cell = row.getCell(column + 1)
         const result = calculate(rowIndex, column, index)
         const formula = raw.startsWith('=') && !result.error ? portableFormula(raw, book) : null
@@ -103,25 +138,59 @@ export async function writeWorkbook(book: Workbook): Promise<Uint8Array> {
           (n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1),
           2,
         )
-        widths[column] = Math.max(widths[column], Math.min(54, width))
+        widths[column] = Math.max(widths[column], Math.min(header && report ? 26 : 54, width))
         const format = input.percentFormats?.[address(rowIndex, column)]
         if (format) cell.numFmt = format
         else if (!raw.startsWith('=') && raw.trim().endsWith('%') && typeof result.value === 'number')
           cell.numFmt = '0.00%'
+        else if (
+          report &&
+          column >= report.dimensions &&
+          typeof result.value === 'number' &&
+          Number.isInteger(result.value)
+        )
+          cell.numFmt = '#,##0'
         cell.font = {
           name: 'Microsoft YaHei',
           size: 11,
-          bold: header,
-          color: { argb: header ? 'FFFFFFFF' : result.error ? 'FFAF3737' : 'FF222534' },
+          bold: header || subtotal || total || side,
+          color: {
+            argb:
+              header || total
+                ? 'FFFFFFFF'
+                : result.error
+                  ? 'FFAF3737'
+                  : subtotal
+                    ? 'FF473995'
+                    : side
+                      ? 'FF155B58'
+                      : 'FF222534',
+          },
         }
-        if (header || rowIndex % 2 === 0) {
+        if (header || total || subtotal || side || rowIndex % 2 === 0) {
           cell.fill = {
             type: 'pattern',
             pattern: 'solid',
-            fgColor: { argb: header ? 'FF554AC0' : 'FFF3F5FA' },
+            fgColor: {
+              argb: total
+                ? 'FF354277'
+                : header
+                  ? side
+                    ? 'FF19635F'
+                    : 'FF554AC0'
+                  : subtotal
+                    ? 'FFEAE8FA'
+                    : side
+                      ? 'FFE9F7F3'
+                      : 'FFF3F5FA',
+            },
           }
         }
-        cell.alignment = { vertical: 'middle', wrapText: true }
+        cell.alignment = {
+          vertical: 'middle',
+          wrapText: true,
+          ...(report && header ? { horizontal: 'center' as const } : {}),
+        }
       })
     })
     widths.forEach((width, i) => {

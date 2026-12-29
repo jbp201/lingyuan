@@ -1,4 +1,5 @@
 import type { StudioKind, StudioSummary } from './contract'
+import type { PivotDefinition } from './sheets/pivot-model'
 
 export type CitationStyle = 'gb' | 'apa' | 'ieee'
 export type PaperStyle = 'paper' | 'report' | 'memo'
@@ -138,6 +139,9 @@ export type Paper = {
 export type Worksheet = {
   name: string
   rows: string[][]
+  /** Assigned only when linked to a refreshable report. Legacy sheets have no ID. */
+  sheetId?: string
+  pivot?: PivotDefinition
   message?: string
   /** Native Excel number formats indexed by A1 address. Formula text stays in rows. */
   percentFormats?: Record<string, string>

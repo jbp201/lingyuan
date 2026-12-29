@@ -1,6 +1,92 @@
 .lyx-spreadsheet {
   background: var(--x-base);
 }
+.lyx-pivot-bar,
+.lyx-pivot-links {
+  display: flex;
+  gap: 7px;
+  flex: none;
+  min-width: 0;
+  align-items: center;
+  border-bottom: 1px solid var(--x-line);
+  background: color-mix(in srgb, var(--x-tint) 48%, var(--x-base));
+  padding: 5px 12px;
+}
+.lyx-pivot-source {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 13px;
+}
+.lyx-pivot-source strong,
+.lyx-pivot-source small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyx-pivot-source strong,
+.lyx-pivot-links button {
+  color: var(--x-accent);
+}
+.lyx-pivot-source small,
+.lyx-pivot-links small {
+  font-size: 11.5px;
+  color: var(--x-muted);
+}
+.lyx-pivot-bar[data-attention='true'] small {
+  color: var(--warning, var(--x-error));
+}
+.lyx-pivot-links {
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.lyx-pivot-links > * {
+  flex: none;
+}
+.lyx-pivot-links button {
+  font-size: 12px;
+  padding: 5px 9px;
+  background: var(--x-base);
+  border-radius: 7px;
+}
+.lyx-cells td[data-report-side='true']:not([data-selected='true']):not([data-range='true']) {
+  color: var(--x-good);
+  background: color-mix(in srgb, var(--x-good) 7%, var(--x-base));
+  font-weight: 600;
+}
+.lyx-cells tr[data-report-row] td:not([data-selected='true']):not([data-range='true']) {
+  color: var(--x-accent);
+  background: color-mix(in srgb, var(--x-tint) 64%, var(--x-base));
+  font-weight: 600;
+}
+.lyx-cells tr[data-report-row='total'] td:not([data-selected='true']):not([data-range='true']) {
+  color: var(--x-ink);
+  background: var(--x-tint);
+  border-top: 1px solid var(--x-accent);
+}
+@container lyx (max-width:600px) {
+  .lyx-pivot-bar,
+  .lyx-pivot-links {
+    padding: 4px 8px;
+    gap: 3px;
+  }
+  .lyx-pivot-source {
+    display: block;
+    font-size: 12px;
+  }
+  .lyx-pivot-bar .lyx-btn {
+    padding-inline: 7px;
+    min-height: 37px;
+    font-size: 12px;
+  }
+  .lyx-pivot-links button {
+    min-height: 34px;
+  }
+}
 .lyx-formula {
   flex: none;
   display: flex;
@@ -167,11 +253,104 @@
   gap: 2px;
 }
 .lyx-sheet-tabs > button[aria-pressed] {
+  flex: none;
   white-space: nowrap;
   border-bottom: 3px solid transparent;
   font-size: 13px;
   padding: 10px 14px;
   color: var(--x-muted);
+}
+.lyx-cells[data-report-axes] {
+  --report-index: 48px;
+  --report-first: 122px;
+  --report-second: 102px;
+  --report-top: 33px;
+}
+.lyx-cells [data-report-axis] {
+  position: sticky;
+  left: var(--report-index);
+  z-index: 2;
+  width: var(--report-first);
+  min-width: var(--report-first);
+  max-width: var(--report-first);
+}
+.lyx-cells [data-report-axis='1'] {
+  left: calc(var(--report-index) + var(--report-first));
+  width: var(--report-second);
+  min-width: var(--report-second);
+  max-width: var(--report-second);
+}
+.lyx-cells
+  tbody
+  td[data-report-axis]:where(:not([data-head]):not([data-selected='true']):not([data-range='true'])) {
+  background-color: var(--x-base);
+}
+.lyx-cells tr[data-report-header] > * {
+  position: sticky;
+  top: var(--pv-heading, var(--report-top));
+  z-index: 3;
+  background: var(--x-panel);
+}
+.lyx-cells tr[data-report-header] [data-report-axis],
+.lyx-cells tr[data-report-header] th:first-child {
+  z-index: 4;
+}
+.lyx-cells[data-report-axes] thead th {
+  z-index: 5;
+}
+.lyx-cells[data-report-axes] thead th[data-report-axis] {
+  z-index: 6;
+}
+.lyx-cells[data-report-axes] thead th:first-child {
+  z-index: 7;
+}
+.lyx-report-heading {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  max-height: 32px;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.lyx-grid-scroll:has(.lyx-cells[data-report-axes='2']) {
+  scroll-padding: 78px 12px 10px 276px;
+}
+.lyx-grid-scroll:has(.lyx-cells[data-report-axes='1']) {
+  scroll-padding: 78px 12px 10px 174px;
+}
+.lyx-cells[data-report-axes] td:not([data-report-axis]),
+.lyx-cells[data-report-axes] thead th:not([data-report-axis], :first-child, :last-child) {
+  width: var(--pv-cell, 128px);
+  min-width: var(--pv-cell, 128px);
+  max-width: var(--pv-cell, 128px);
+}
+.lyx-cells[data-report-axes] thead th:not([data-report-axis], :first-child, :last-child) {
+  scroll-snap-align: none start;
+}
+@container lyx (max-width:600px) {
+  .lyx-cells[data-report-axes] {
+    --report-first: 86px;
+    --report-second: 64px;
+    --report-top: 38px;
+  }
+  .lyx-cells[data-report-axes] :is(th, td) {
+    font-size: 12px;
+  }
+  .lyx-cells[data-report-axes] td {
+    padding-inline: 7px;
+  }
+  .lyx-grid-scroll:has(.lyx-cells[data-report-axes='2']) {
+    scroll-padding: 84px 6px 10px 201px;
+  }
+  .lyx-grid-scroll:has(.lyx-cells[data-report-axes='1']) {
+    scroll-padding: 84px 6px 10px 137px;
+  }
+}
+.lyx-grid-scroll:has(.lyx-cells[data-report-axes]) {
+  scroll-padding-inline: var(--pv-frozen, 0) 0;
+  scroll-snap-type: x mandatory;
 }
 .lyx-sheet-tabs > button[aria-pressed='true'] {
   color: var(--x-accent);
@@ -259,6 +438,20 @@
   .lyx-metrics div {
     padding: 9px;
   }
+}
+.lyx-report-group > small,
+.lyx-report-group > b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 16px;
+}
+.lyx-report-group > small {
+  font: 500 11px/16px var(--x-mono);
+}
+.lyx-report-group > b {
+  font-weight: 600;
 }
 
 .lyx-analysis-selects {

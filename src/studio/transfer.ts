@@ -8,6 +8,7 @@ import { maxVersions, maxThreads, maxHistory } from './documents/review/notes'
 import { validThesis } from './documents/thesis/schema'
 import { checkDimensions, parseAddress, sheetName } from './sheets/delimited'
 import { isPercentFormat } from './sheets/percent'
+import { matchesPivotLayout, validPivot, validSheetId } from './sheets/pivot-model'
 import { layouts, themes } from './slides/outline'
 import { citeLabels, sourceLabels } from './research/citations'
 
@@ -205,12 +206,19 @@ function contentFrom(raw: unknown): StudioContent {
       )
       let total = 0
       const names = new Set<string>()
+      const ids = new Set<string>()
+      const reports = new Set<string>()
+      const dependencies = new Set<string>()
       for (const rawSheet of sheets) {
         const sheet = object(rawSheet)
         requireShape(
           text(sheet.name) && sheetName(sheet.name) === sheet.name && !names.has(sheet.name.toLowerCase()),
         )
         names.add(sheet.name.toLowerCase())
+        if (sheet.sheetId !== undefined) {
+          requireShape(validSheetId(sheet.sheetId) && !ids.has(sheet.sheetId))
+          ids.add(sheet.sheetId)
+        }
         requireShape(sheet.message === undefined || text(sheet.message))
         const rows = list(sheet.rows, 10000)
         for (const rawRow of rows) {
@@ -218,6 +226,13 @@ function contentFrom(raw: unknown): StudioContent {
           requireShape(row.every(text))
           total += row.length
           checkDimensions(rows.length, row.length, total)
+        }
+        if (sheet.pivot !== undefined) {
+          requireShape(validSheetId(sheet.sheetId) && validPivot(sheet.pivot, sheet.sheetId))
+          reports.add(sheet.sheetId)
+          for (const id of sheet.pivot.dependencies) dependencies.add(id)
+          if (!sheet.pivot.modified && !matchesPivotLayout(sheet.pivot, rows))
+            sheet.pivot = { ...sheet.pivot, modified: true }
         }
         if (sheet.percentFormats !== undefined) {
           for (const [cell, format] of Object.entries(object(sheet.percentFormats))) {
@@ -228,6 +243,7 @@ function contentFrom(raw: unknown): StudioContent {
           }
         }
       }
+      for (const id of reports) requireShape(!dependencies.has(id))
       break
     }
     case 'slides': {

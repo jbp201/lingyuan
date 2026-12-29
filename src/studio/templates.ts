@@ -1,5 +1,6 @@
 import { blankPaper, type AuthoringKind, type StudioContent } from './model'
 import { workbookFromText } from './sheets/delimited'
+import { monthlyReport } from './sheets/pivot-template'
 import { deckFromText } from './slides/outline'
 
 export interface StudioTemplate {
@@ -144,5 +145,12 @@ export const templates: StudioTemplate[] = [
     kind: 'research',
     hint: '检索、筛选、精读与比较',
     create: () => ({ kind: 'research', sources: [], style: 'gb' }),
+  },
+  {
+    id: 'unit-monthly',
+    title: '单位月报',
+    kind: 'sheet',
+    hint: '多指标交叉汇总，可刷新',
+    create: monthlyReport,
   },
 ]
