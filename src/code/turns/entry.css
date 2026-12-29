@@ -1,0 +1,63 @@
+.lyc-turn-probe {
+  font-size: 13px;
+  min-height: 38px;
+}
+.lyc-turn-entry {
+  width: 100%;
+  max-width: 650px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 13px;
+  padding: 11px 14px;
+  text-align: left;
+  margin: 11px 0;
+  line-height: 1.5;
+  font-size: 14px;
+  color: var(--text);
+}
+.lyc-turn-entry:hover {
+  background: var(--hover);
+}
+.lyc-turn-entry > svg {
+  color: var(--accent);
+  flex: none;
+}
+.lyc-turn-entry > span:first-of-type {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.lyc-turn-entry strong {
+  font-weight: 590;
+  overflow-wrap: anywhere;
+}
+.lyc-turn-entry small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyc-turn-entry > span:last-of-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 13px;
+  color: var(--accent);
+}
+@media (max-width: 540px) {
+  .lyc-turn-entry {
+    gap: 8px;
+    padding: 10px 11px;
+    font-size: 13px;
+  }
+  .lyc-turn-entry > span:last-of-type {
+    font-size: 12px;
+    gap: 1px;
+  }
+}

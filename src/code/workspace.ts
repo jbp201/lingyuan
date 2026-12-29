@@ -27,6 +27,7 @@ import type {
 import { conflict, relativeName, validateText } from './files'
 import type { ProjectSources, SymbolScan } from './compiler/project'
 import type { DraftFile } from './draft-edits'
+import type { TurnPlan, TurnQuery, TurnSelection } from './turns/contracts'
 import { validateContext, type ContextPart } from './context-parts'
 import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
@@ -142,6 +143,7 @@ export class CodeWorkspace {
   }
   #detach?: () => void
   #running?: AbortController
+  #turnPlans = new WeakMap<TurnPlan, { lease: string; id: string; paths: string[] }>()
   #redoing?: AbortController
   #opening = false
   #recentRequest = 0
@@ -535,6 +537,55 @@ export class CodeWorkspace {
   backup(id: string, path: string, lease = this.#lease()) {
     return this.#call({ type: 'backup', lease, id, path: relativeName(path) })
   }
+  turnHistory(query: TurnQuery, lease: string, focus?: string, compare = false) {
+    return this.#call({ type: 'turnHistory', query, lease, focus, compare })
+  }
+  turnBlocker(path: string) {
+    const key = path.toLowerCase()
+    for (const tab of this.#state.tabs) {
+      if (tab.path.toLowerCase() !== key) continue
+      if (tab.path !== path) return '编辑器打开了仅大小写不同的路径，请先核对。'
+      if (dirty(tab)) return '编程台有未保存的草稿，请先处理草稿。'
+    }
+    return ''
+  }
+  #checkTurn(lease: string, paths: string[]) {
+    this.assertCurrent(lease)
+    this.#available()
+    for (const path of paths) {
+      const reason = this.turnBlocker(path)
+      if (reason) throw Error(path + ' · ' + reason)
+    }
+  }
+  async turnPreview(selection: TurnSelection, lease: string) {
+    const request = structuredClone(selection)
+    this.#checkTurn(lease, request.paths)
+    const plan = await this.#call({ type: 'turnPreview', lease, selection: request })
+    const paths = plan.files.map((file) => file.path)
+    try {
+      if (
+        plan.lease !== lease ||
+        plan.mode !== request.mode ||
+        paths.length !== request.paths.length ||
+        paths.some((path, i) => path !== request.paths[i])
+      )
+        throw Error('预览文件与所选内容不符，请重新核对。')
+      this.#checkTurn(lease, paths)
+      this.#turnPlans.set(plan, { lease, id: plan.id, paths })
+      return plan
+    } catch (error) {
+      void this.discard(plan).catch(() => {})
+      throw error
+    }
+  }
+  turnCommit(plan: TurnPlan) {
+    const prepared = this.#turnPlans.get(plan)
+    if (!prepared) throw Error('请重新预览本次更改。')
+    this.#turnPlans.delete(plan)
+    const { id, paths, lease } = prepared
+    this.#checkTurn(lease, paths)
+    return this.commit({ type: 'turnCommit', lease, planId: id })
+  }
   isDirty(path: string) {
     return this.#state.tabs.some((item) => item.path === path && dirty(item))
   }
@@ -841,7 +892,9 @@ export class CodeWorkspace {
     if (this.project?.lease === plan.lease)
       await this.#call({ type: 'discard', lease: plan.lease, planId: plan.id })
   }
-  private async commit(action: Extract<WorkspaceAction, { type: 'apply' | 'undo' }>): Promise<WriteResult> {
+  private async commit(
+    action: Extract<WorkspaceAction, { type: 'apply' | 'undo' | 'turnCommit' }>,
+  ): Promise<WriteResult> {
     if (this.#state.writing || this.#state.running || this.#opening)
       throw new Error('请先等待正在执行的操作。')
     const initial = this.#state.tabs
@@ -880,12 +933,14 @@ export class CodeWorkspace {
     const plan = await this.prepareOpen()
     return this.apply(plan, undefined, true)
   }
-  undo(id: string, lease = this.#lease()) {
+  undo(id: string, lease = this.#lease(), reviewed?: string[]) {
     this.assertCurrent(lease)
     const row = this.#state.history.find((item) => item.id === id)
     if (!row || row.undone) throw new Error('此撤销记录不可用。')
-    if (row.paths.some((path) => this.isDirty(path))) throw new Error('相关文件有未保存修改，无法撤销。')
-    return this.commit({ type: 'undo', lease, id })
+    const paths = reviewed ?? row.paths.filter((path) => !row.undonePaths?.includes(path))
+    if (paths.some((path) => this.turnBlocker(path)))
+      throw new Error('相关文件有未保存修改或同名草稿，无法撤销。')
+    return this.commit({ type: 'undo', lease, id, reviewed: paths })
   }
 
   async prepareCommand(

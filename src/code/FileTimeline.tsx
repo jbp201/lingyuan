@@ -25,7 +25,7 @@ type Props = {
 }
 type Item = { key: string; title: string; at: number } & (
   | { kind: 'saved' }
-  | { kind: 'backup'; record: Checkpoint; sequence: number }
+  | { kind: 'backup'; record: Checkpoint; sequence: number; returned: boolean }
   | { kind: 'git'; id: string; index: number; short: string }
 )
 type VersionData = { key: string; before: string | null; after: string | null }
@@ -199,7 +199,7 @@ function VersionList({
                 {row.kind === 'backup' && (
                   <small>
                     记录 {row.sequence} · {row.record.paths.length} 个文件
-                    {row.record.undone ? ' · 已撤销' : ''}
+                    {row.returned ? ' · 已撤销' : ''}
                   </small>
                 )}
                 {row.kind === 'git' && <small>{row.short}</small>}
@@ -344,6 +344,7 @@ function TimelineBody(props: BodyProps) {
       .map((record, index, records) => ({
         kind: 'backup',
         sequence: records.length - index,
+        returned: !!record.undone || !!record.undonePaths?.includes(snapshot.path),
         title: record.title,
         at: record.at,
         key: record.id,
@@ -446,7 +447,7 @@ function TimelineBody(props: BodyProps) {
                   {time(item.at)}
                   {item.kind === 'git'
                     ? ' · ' + item.short
-                    : item.kind === 'backup' && item.record.undone
+                    : item.kind === 'backup' && item.returned
                       ? ' · 已撤销'
                       : ''}
                 </small>

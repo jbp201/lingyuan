@@ -432,6 +432,7 @@ function ProjectSearch({ workspace, open, review, state, section }: Props) {
 
 function Changes({ state, open, workspace, openTask, stageChange, timeline }: Props) {
   const [pending, ask] = useState<Checkpoint>()
+  const remaining = pending?.paths.filter((path) => !pending.undonePaths?.includes(path))
   const [shown, compare] = useState<Comparison>()
   const drafts = state.tabs.filter(dirty)
   const current = state.active ?? state.history[0]?.paths[0] ?? state.files[0]?.path
@@ -531,7 +532,13 @@ function Changes({ state, open, workspace, openTask, stageChange, timeline }: Pr
         <article className="lyc-checkpoint" key={row.id} data-code-change={row.id}>
           <small>
             {new Date(row.at).toLocaleString()}{' '}
-            {row.undone ? '· 已撤销' : row.pending ? '· 上次写入待核对' : ''}
+            {row.undone
+              ? '· 已撤销'
+              : row.pending
+                ? '· 上次写入待核对'
+                : row.undonePaths?.length
+                  ? '· 已退回 ' + row.undonePaths.length + ' 项'
+                  : ''}
           </small>
           <b>{row.title}</b>
           {row.paths.map((path) => (
@@ -541,7 +548,10 @@ function Changes({ state, open, workspace, openTask, stageChange, timeline }: Pr
               title={'查看本次变更 · ' + path}
               onClick={() => void view(row, path).catch((error) => workspace.notice(error))}
             >
-              <span>{path}</span>
+              <span>
+                {path}
+                {row.undonePaths?.includes(path) ? ' · 已退回' : ''}
+              </span>
               <ChevronRight size={13} />
             </button>
           ))}
@@ -549,7 +559,7 @@ function Changes({ state, open, workspace, openTask, stageChange, timeline }: Pr
             {!row.undone && (
               <button className="lyc-button" disabled={state.writing} onClick={() => ask(row)}>
                 <Undo2 />
-                撤销
+                {row.undonePaths?.length ? '撤销其余文件' : '撤销'}
               </button>
             )}
             {row.runId && openTask && (
@@ -583,11 +593,11 @@ function Changes({ state, open, workspace, openTask, stageChange, timeline }: Pr
           action="撤销变更"
           close={() => ask(undefined)}
           confirm={async () => {
-            await workspace.undo(pending.id)
+            await workspace.undo(pending.id, state.project?.lease, remaining)
           }}
         >
           将还原修改前的版本，并移除本次新建的文件。已在外部改动的文件不会被覆盖。
-          <pre className="lyc-readout">{pending.paths.join('\n')}</pre>
+          <pre className="lyc-readout">{remaining?.join('\n')}</pre>
         </Confirm>
       )}
     </div>

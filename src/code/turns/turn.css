@@ -1,0 +1,490 @@
+.sheet-modal.lyc-turn-modal[open] {
+  width: min(1060px, calc(100vw - 36px));
+  height: min(760px, 91dvh);
+  max-height: 91dvh;
+}
+.lyc-turn-modal > .modal-scroll,
+.lyc-turn-files,
+.lyc-turn-detail,
+.lyc-turn-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+}
+.lyc-turn-modal > .modal-scroll {
+  padding-top: 4px;
+  padding-bottom: 16px;
+  flex: 1;
+}
+.lyc-turn-modal > .modal-title p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.lyc-turn-modal > .modal-foot {
+  gap: 9px;
+}
+.lyc-turn-modal > .modal-foot > .btn {
+  font-size: 13px;
+  min-height: 39px;
+  white-space: nowrap;
+}
+.lyc-root .lyc-turn-modal .btn.primary {
+  color: var(--on-accent);
+}
+.lyc-turn-modal svg {
+  flex: none;
+}
+.lyc-turn-modal .text-btn {
+  font-size: 13px;
+  gap: 5px;
+  min-height: 32px;
+}
+.lyc-turn-modal .text-btn:disabled {
+  color: var(--muted);
+}
+.lyc-turn-total,
+.lyc-turn-note,
+.lyc-turn-modal .lyc-turn-empty,
+.lyc-turn-bulk small,
+.lyc-turn-absent,
+.lyc-turn-steps,
+.lyc-turn-navigation small {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lyc-turn-note,
+.lyc-turn-absent,
+.lyc-turn-alert,
+.lyc-turn-done {
+  margin: 0;
+}
+.lyc-turn-total {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.lyc-turn-confirm,
+.lyc-turn-path,
+.lyc-turn-toolbar,
+.lyc-turn-toolbar > div,
+.lyc-turn-bulk,
+.lyc-turn-list > div,
+.lyc-turn-list > div > button,
+.lyc-turn-navigation,
+.lyc-turn-navigation > div,
+.lyc-turn-count,
+.lyc-turn-list small,
+.lyc-turn-alert,
+.lyc-turn-steps,
+.lyc-turn-list label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lyc-turn-confirm {
+  margin-right: auto;
+  cursor: pointer;
+  font-size: 13px;
+  min-height: 39px;
+}
+.lyc-turn-alert,
+.lyc-turn-done {
+  flex: none;
+  padding: 8px 11px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--warning);
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface));
+  border-radius: 9px;
+}
+.lyc-turn-done {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 7%, var(--surface));
+}
+.lyc-turn-alert > .text-btn {
+  margin-left: auto;
+  white-space: nowrap;
+  flex: none;
+}
+.lyc-turn-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 24px 10px;
+  min-height: 100px;
+  margin: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.lyc-turn-toolbar,
+.lyc-turn-bulk,
+.lyc-turn-path,
+.lyc-turn-navigation {
+  justify-content: space-between;
+  flex: none;
+}
+.lyc-turn-toolbar > div {
+  background: var(--panel);
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.lyc-turn-toolbar > div button {
+  padding: 7px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lyc-turn-toolbar > div button[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 590;
+  background: var(--surface);
+  box-shadow: 0 1px 4px #0001;
+}
+.lyc-turn-layout {
+  display: grid;
+  flex: 1;
+  gap: 18px;
+  grid-template-columns: minmax(202px, 27%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 295px;
+}
+.lyc-turn-files {
+  gap: 7px;
+}
+.lyc-turn-files .search-box {
+  min-width: 0;
+  flex: none;
+}
+.lyc-turn-files .search-box input {
+  min-width: 0;
+  font-size: 13px;
+}
+.lyc-turn-bulk {
+  padding-inline: 3px;
+}
+.lyc-turn-bulk .text-btn {
+  padding: 0;
+  min-height: 30px;
+}
+.lyc-turn-modal input[type='checkbox'] {
+  accent-color: var(--accent);
+  flex: none;
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+}
+.lyc-turn-modal input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}
+.lyc-turn-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.lyc-turn-list > div {
+  gap: 0;
+  border-radius: 10px;
+  flex: none;
+  border: 1px solid transparent;
+}
+.lyc-turn-list > div:hover {
+  background: var(--hover);
+}
+.lyc-turn-list > div[data-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyc-turn-list > div:focus-within {
+  border-color: var(--accent);
+}
+.lyc-turn-list > div > button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.lyc-turn-list label {
+  align-self: stretch;
+  padding: 9px 8px;
+  cursor: pointer;
+}
+.lyc-turn-list > div > button {
+  text-align: left;
+  flex: 1;
+  line-height: 1.45;
+  padding: 9px 8px 9px 4px;
+  gap: 4px;
+}
+.lyc-turn-list > div > button:first-child {
+  padding-left: 10px;
+}
+.lyc-turn-list > div > button > span {
+  min-width: 0;
+  flex: 1;
+}
+.lyc-turn-list b {
+  font: 520 12.5px/1.6 var(--mono);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.lyc-turn-list small {
+  font-size: 11.5px;
+  margin-top: 3px;
+  gap: 5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lyc-turn-list b > span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lyc-turn-format {
+  font: 11px/1.6 var(--mono);
+  padding: 4px 9px;
+  background: var(--panel);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lyc-turn-list em {
+  color: var(--warning);
+  font-style: normal;
+  margin-left: 4px;
+}
+.lyc-turn-list > div > button > svg {
+  color: var(--muted);
+}
+.lyc-turn-list > div[data-selected='true'] > button > svg {
+  color: var(--accent);
+}
+.lyc-turn-detail {
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  gap: 7px;
+  overflow: auto;
+}
+.lyc-turn-path b {
+  font: 570 13px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.lyc-turn-path > .text-btn {
+  flex: none;
+  white-space: nowrap;
+}
+.lyc-turn-steps {
+  flex: none;
+}
+.lyc-turn-steps > span {
+  flex: none;
+}
+.lyc-turn-steps select {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.lyc-turn-comparison {
+  flex: 1;
+  min-height: 182px;
+  gap: 7px;
+}
+.lyc-turn-count {
+  font: 13px/1.6 var(--mono);
+}
+.lyc-turn-count b {
+  font-weight: 540;
+}
+.lyc-turn-count b:first-child {
+  color: var(--danger);
+}
+.lyc-turn-count b:last-child {
+  color: var(--success);
+}
+.lyc-turn-navigation > div {
+  font-size: 12px;
+  color: var(--muted);
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.lyc-turn-navigation small {
+  margin-left: auto;
+}
+.lyc-turn-navigation .icon-btn {
+  width: 30px;
+  height: 30px;
+}
+.lyc-turn-absent {
+  padding: 15px 12px;
+}
+.lyc-turn-comparison .lyc-time-pair {
+  gap: 9px;
+}
+.lyc-turn-comparison .lyc-time-pair header .text-btn {
+  font-size: 12px;
+  padding: 0;
+}
+.lyc-turn-comparison .lyc-time-code > div > div {
+  grid-template-columns: 5ch minmax(0, 1fr);
+  gap: 6px;
+}
+@media (max-width: 730px) {
+  .sheet-modal.lyc-turn-modal[open] {
+    width: 100%;
+    max-width: 100vw;
+    margin: auto 0 0;
+    height: calc(100dvh - var(--top) - 8px);
+    max-height: calc(100dvh - var(--top) - 8px);
+    border-bottom: 0;
+    border-radius: 17px 17px 0 0;
+  }
+  .lyc-turn-modal > .modal-title {
+    padding: 15px 15px 10px;
+  }
+  .lyc-turn-modal > .modal-title p {
+    font-size: 12px;
+  }
+  .lyc-turn-modal > .modal-scroll {
+    padding: 3px 13px 12px;
+    gap: 7px;
+  }
+  .lyc-turn-modal > .modal-foot {
+    padding: 9px 12px calc(9px + var(--bottom));
+    gap: 6px;
+  }
+  .lyc-turn-modal > .modal-foot > .btn {
+    padding-inline: 10px;
+    min-height: 42px;
+  }
+  .lyc-turn-confirm {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .lyc-turn-toolbar .icon-btn,
+  .lyc-turn-navigation .icon-btn {
+    min-width: 38px;
+    height: 38px;
+  }
+  .lyc-turn-toolbar > div button {
+    min-height: 36px;
+    padding: 7px 11px;
+  }
+  .lyc-turn-layout {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 10px;
+    min-height: 0;
+  }
+  .lyc-turn-files {
+    gap: 2px;
+  }
+  .lyc-turn-list {
+    max-height: clamp(112px, 22dvh, 195px);
+    flex: 0 1 auto;
+  }
+  .lyc-turn-list label {
+    padding-inline: 11px;
+  }
+  .lyc-turn-list > div > button {
+    padding-block: 7px;
+    min-height: 50px;
+  }
+  .lyc-turn-list small {
+    margin: 0;
+  }
+  .lyc-turn-detail {
+    padding: 6px 0 0;
+    gap: 5px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+  .lyc-turn-path b {
+    font-size: 12px;
+  }
+  .lyc-turn-note,
+  .lyc-turn-steps,
+  .lyc-turn-total,
+  .lyc-turn-alert,
+  .lyc-turn-done {
+    font-size: 12px;
+  }
+  .lyc-turn-steps select,
+  .lyc-turn-modal .text-btn {
+    min-height: 36px;
+  }
+  .lyc-turn-comparison {
+    min-height: 0;
+    flex: none;
+    gap: 5px;
+  }
+  .lyc-turn-comparison .lyc-time-pair {
+    min-height: 0;
+    grid-template-rows: auto auto;
+    flex: none;
+    gap: 7px;
+  }
+  .lyc-turn-comparison .lyc-time-code[data-full='true'] {
+    flex: none;
+    padding-block: 4px;
+  }
+  .lyc-turn-comparison .lyc-time-code[data-full='true'] > div {
+    flex: none;
+    max-height: clamp(95px, 25dvh, 208px);
+  }
+  .lyc-turn-comparison .lyc-time-code > div > div {
+    font-size: 11.5px;
+    padding: 2px 8px 2px 2px;
+  }
+  .lyc-turn-comparison .lyc-time-pair header {
+    padding-block: 0;
+    min-height: 34px;
+  }
+  .lyc-turn-comparison .lyc-time-pair header .text-btn {
+    min-height: 34px;
+  }
+}
+@media (max-width: 365px) {
+  .lyc-turn-modal > .modal-foot > .btn {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .lyc-turn-modal > .modal-foot > .btn > svg {
+    display: none;
+  }
+  .lyc-turn-confirm,
+  .lyc-turn-total {
+    font-size: 11.5px;
+  }
+}

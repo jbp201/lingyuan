@@ -96,7 +96,12 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       await verifyRoot(root)
       requireScope(owner)
       clear()
-      current = { root, owner, journal: new Journal(options.vault, root), git: new LocalGitReview(root) }
+      current = {
+        root,
+        owner,
+        journal: new Journal(options.vault, root, () => validate(root.project.lease)),
+        git: new LocalGitReview(root),
+      }
       return presentFolder(root.project)
     }
     if (action.type === 'close' && current?.root.project.lease === action.lease) return clear()
@@ -130,6 +135,12 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         return journal.history()
       case 'backup':
         return journal.backup(action.id, action.path)
+      case 'turnHistory':
+        return journal.turnHistory(action.query, action.focus, action.compare)
+      case 'turnPreview':
+        return journal.turnPreview(action.selection)
+      case 'turnCommit':
+        return journal.turnCommit(action.planId)
       case 'gitStatus':
         return gitSummary(root)
       case 'gitPatch':
@@ -175,12 +186,13 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         return journal.apply(plan, action.paths)
       }
       case 'discard':
+        journal.discardTurn(action.planId)
         edits.delete(action.planId)
         commands.delete(action.planId)
         git.discard(action.planId)
         return
       case 'undo':
-        return journal.undo(action.id)
+        return journal.undo(action.id, action.reviewed)
       case 'prepareCommand': {
         const command = await planCommand(root, action.command, action.runId)
         remember(commands, command.plan.id, command)

@@ -58,6 +58,7 @@ import { skillById } from '../core/skills'
 import { effortNames } from '../engine/effort'
 import { WorkActions } from '../delivery/FileActions'
 import { FileSetCard } from '../delivery/FileSetCard'
+import { TurnEntry } from '../code/turns/TurnEntry'
 import { replyFiles } from '../delivery/files'
 import { openPdfExport } from '../core/pdf'
 import { markSeen } from '../core/activity'
@@ -534,7 +535,13 @@ function DeliveryText({ entry, thread }: { entry: ChatEntry; thread: ChatThread 
       )}
       {!thread.origin &&
         outputs.map((set) => (
-          <FileSetCard set={set} key={set.id} thread={thread} fromText={!!recovered || !native} />
+          <FileSetCard
+            set={set}
+            key={set.id}
+            thread={thread}
+            runId={entry.id}
+            fromText={!!recovered || !native}
+          />
         ))}
     </>
   )
@@ -623,6 +630,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           </details>
         ))}
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
+      {!t.origin && <TurnEntry entry={m} thread={t} />}
       {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (
         <button className="ly-writing-review-jump" onClick={() => showResult(t, m)}>

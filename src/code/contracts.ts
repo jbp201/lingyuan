@@ -1,3 +1,5 @@
+import type { TurnPlan, TurnQuery, TurnReport, TurnSelection } from './turns/contracts'
+
 /** Wire contract shared by Electron's trusted renderer and its project service.
  * Each selected root gets a fresh, non-persistent lease. All paths below are relative. */
 export type ProjectKind = 'desktop' | 'sandbox'
@@ -68,6 +70,10 @@ export interface Checkpoint {
   runId?: string
   at: number
   paths: string[]
+  /** The preceding retained write from this conversation turn, when known. */
+  priorInRun?: string
+  /** Present only when a subset of this batch has been returned. */
+  undonePaths?: string[]
   undone?: number
   pending?: boolean
 }
@@ -198,13 +204,16 @@ interface Calls {
   discard: [Bound & { planId: string }, void]
   history: [Bound, Checkpoint[]]
   backup: [Bound & { id: string; path: string }, BackupView]
+  turnHistory: [Bound & { query: TurnQuery; focus?: string; compare?: boolean }, TurnReport]
+  turnPreview: [Bound & { selection: TurnSelection }, TurnPlan]
+  turnCommit: [Bound & { planId: string }, WriteResult]
   gitStatus: [Bound, GitSummary]
   gitPatch: [Bound & { path: string; layer: GitLayer }, GitPatch]
   gitFileHistory: [Bound & { path: string }, GitFileHistory]
   gitFileSnapshot: [Bound & { path: string; id: string; index: number }, SourceFile]
   gitPrepare: [Bound & { intent: GitIntent }, GitPlan]
   gitApply: [Bound & { id: string; message?: GitMessage }, GitReceipt]
-  undo: [Bound & { id: string }, WriteResult]
+  undo: [Bound & { id: string; reviewed?: string[] }, WriteResult]
   prepareCommand: [Bound & { command: WorkspaceCommand; runId?: string }, CommandPlan]
   run: [Bound & { planId: string; requestId: string }, CommandResult]
   stop: [Bound & { requestId: string }, void]

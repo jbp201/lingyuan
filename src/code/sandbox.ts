@@ -1,4 +1,12 @@
 import { readData, writeData } from '../core/storage'
+import {
+  inspectTurn,
+  priorInRun,
+  returnedPath,
+  verifyRemaining,
+  TurnPlans,
+  type TurnArchive,
+} from './turns/history'
 import type {
   ChangePlan,
   Checkpoint,
@@ -28,6 +36,8 @@ interface Revision {
     path: string
     afterText?: string
     afterSize?: number
+    afterBom?: boolean
+    afterEol?: FileSnapshot['eol']
   }[]
 }
 export interface LocalCard {
@@ -81,6 +91,10 @@ function apply(project: Project, plan: ChangePlan, paths?: string[]): WriteResul
     title: plan.title,
     at: Date.now(),
     runId: plan.runId,
+    priorInRun: priorInRun(
+      project.revisions.map((row) => row.info),
+      plan.runId,
+    ),
     paths: selected.map((f) => f.path),
   }
   const revision: Revision = { info, files: [] }
@@ -96,6 +110,8 @@ function apply(project: Project, plan: ChangePlan, paths?: string[]): WriteResul
       after: next.version,
       afterText: next.text,
       afterSize: next.size,
+      afterBom: next.bom,
+      afterEol: next.eol,
     })
     files.set(next.path, next)
     changed.push(next)
@@ -110,13 +126,15 @@ function apply(project: Project, plan: ChangePlan, paths?: string[]): WriteResul
   return { checkpoint: info, files: changed, removed: [] }
 }
 
-function undo(project: Project, id: string): WriteResult {
+function undo(project: Project, id: string, reviewed?: string[]): WriteResult {
   const entry = project.revisions.find((item) => item.info.id === id)
   if (!entry || entry.info.undone) throw new Error('此撤销记录不可用。')
+  verifyRemaining(entry.info, reviewed)
   const files = new Map(project.files.map((file) => [file.path, file]))
   const restored: FileSnapshot[] = []
   const removed: string[] = []
   for (const { path, before, after } of entry.files) {
+    if (returnedPath(entry.info, path)) continue
     if (files.get(path)?.version !== after) throw conflict(path)
     if (before) {
       files.set(path, before)
@@ -129,12 +147,14 @@ function undo(project: Project, id: string): WriteResult {
   project.files = [...files.values()]
   checkProject(project.files)
   entry.info.undone = Date.now()
+  delete entry.info.undonePaths
   return { checkpoint: entry.info, files: restored, removed }
 }
 
 export class Sandbox {
   private active?: WorkspaceProject
   private plans = new Map<string, ChangePlan>()
+  private turns = new TurnPlans()
 
   private readonly prefix: string
   private pending = Promise.resolve()
@@ -188,6 +208,7 @@ export class Sandbox {
     const { card } = await this.load(id)
     this.active = { id, lease: crypto.randomUUID(), kind: 'sandbox', name: card.name }
     this.plans.clear()
+    this.turns.clear()
     return { ...this.active }
   }
   async remove(id: string): Promise<void> {
@@ -201,17 +222,22 @@ export class Sandbox {
   dispose() {
     this.active = undefined
     this.plans.clear()
+    this.turns.clear()
   }
   private require(lease: string): WorkspaceProject {
     if (!this.active || this.active.lease !== lease) throw new Error('项目已更改，请重新发起操作。')
     return this.active
   }
-  private async mutate(lease: string, operation: (project: Project) => WriteResult): Promise<WriteResult> {
+  private async mutate(
+    lease: string,
+    operation: (project: Project) => WriteResult | Promise<WriteResult>,
+  ): Promise<WriteResult> {
     const project = this.require(lease)
     return this.serialized(async () => {
       const current = await this.load(project.id)
       this.require(lease)
-      const result = operation(current)
+      const result = await operation(current)
+      this.require(lease)
       current.card.updated = Date.now()
       current.card.count = current.files.length
       await writeData(this.prefix + 'project/' + project.id, current)
@@ -225,6 +251,59 @@ export class Sandbox {
     return this.handle(action) as Promise<WorkspaceReply<A>>
   }
 
+  private archive(project: Project, lease: string): TurnArchive<FileSnapshot> {
+    const current = new Map(project.files.map((file) => [file.path.toLowerCase(), file]))
+    const revisions = new Map(project.revisions.map((row) => [row.info.id, row]))
+    return {
+      project: this.require(lease),
+      history: project.revisions.map((r) => r.info),
+      valid: () => this.require(lease),
+      read: (path) => {
+        const file = current.get(path.toLowerCase())
+        if (file && file.path !== path) throw conflict(path)
+        return file ?? null
+      },
+      copy: (id, path) => {
+        const revision = revisions.get(id)
+        const saved = revision?.files.find((item) => item.path === path)
+        if (!saved || !revision) return
+        const { before, after: written, afterText: text } = saved
+        if (text === undefined) return { before, written }
+        const eol = saved.afterEol ?? before?.eol ?? 'lf'
+        const bom =
+          saved.afterBom ??
+          before?.bom ??
+          saved.afterSize === sourceBytes(text, { eol, bom: false }).length + 3
+        const size = sourceBytes(text, { eol, bom }).length
+        if (saved.afterSize !== undefined && saved.afterSize !== size) return { before, written }
+        return {
+          before,
+          written,
+          after: { path, text, eol, bom, size, version: written, modified: revision.info.at },
+        }
+      },
+    }
+  }
+  private async turnCommit(project: Project, lease: string, id: string): Promise<WriteResult> {
+    const plan = await this.turns.consume(this.archive(project, lease), id)
+    const files = new Map(project.files.map((file) => [file.path, file]))
+    const result: WriteResult = { checkpoint: plan.checkpoint, files: [], removed: [] }
+    for (const { path, to } of plan.changes) {
+      if (to) {
+        const next = { ...to, modified: Date.now() }
+        files.set(path, next)
+        result.files.push(next)
+      } else {
+        files.delete(path)
+        result.removed.push(path)
+      }
+    }
+    project.files = [...files.values()]
+    checkProject(project.files)
+    for (const row of project.revisions) row.info = plan.stamps.get(row.info.id) ?? row.info
+    return result
+  }
+
   private async handle(action: WorkspaceAction): Promise<WorkspaceReply<WorkspaceAction>> {
     if (!('lease' in action)) throw new Error('请创建沙盒项目，或导入 ZIP。')
     const current = this.require(action.lease)
@@ -236,6 +315,7 @@ export class Sandbox {
     }
     if (action.type === 'discard') {
       this.plans.delete(action.planId)
+      this.turns.discard(action.planId)
       return
     }
     if (action.type === 'apply') {
@@ -244,7 +324,10 @@ export class Sandbox {
       this.plans.delete(plan.id)
       return this.mutate(action.lease, (data) => apply(data, plan, action.paths))
     }
-    if (action.type === 'undo') return this.mutate(action.lease, (data) => undo(data, action.id))
+    if (action.type === 'undo')
+      return this.mutate(action.lease, (data) => undo(data, action.id, action.reviewed))
+    if (action.type === 'turnCommit')
+      return this.mutate(action.lease, (data) => this.turnCommit(data, action.lease, action.planId))
     const project = await this.load(current.id)
     this.require(action.lease)
     const files = new Map(project.files.map((file) => [file.path, file]))
@@ -274,6 +357,14 @@ export class Sandbox {
       }
       case 'history':
         return project.revisions.map((entry) => entry.info)
+      case 'turnHistory':
+        return inspectTurn(this.archive(project, action.lease), action.query, action.focus, action.compare)
+      case 'turnPreview':
+        return this.turns.prepare(
+          this.archive(project, action.lease),
+          action.selection,
+          crypto.randomUUID(),
+        )
       case 'backup': {
         const path = relativeName(action.path)
         const saved = project.revisions

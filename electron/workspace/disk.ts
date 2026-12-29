@@ -14,7 +14,7 @@ import {
 } from '../../src/code/files'
 
 export type Root = { base: string; node: string; project: WorkspaceProject }
-export type DiskFile = { document: FileSnapshot; bytes: Buffer; mode: number }
+export type DiskFile = { document: FileSnapshot; bytes: Buffer; mode: number; proof: string }
 export const digest = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
 
 function missing(error: unknown): boolean {
@@ -126,6 +126,7 @@ export async function readDisk(root: Root, path: string): Promise<DiskFile | nul
     if (opened.size !== end.size || opened.mtimeNs !== end.mtimeNs) throw conflict(path)
     return {
       bytes,
+      proof: [end.dev, end.ino, end.mtimeNs, end.ctimeNs, end.mode].join('/'),
       mode: Number(opened.mode & 0o777n),
       document: {
         ...decodeFile(bytes),
@@ -236,8 +237,11 @@ export async function replaceDisk(
   expected: string | null,
   next: Uint8Array | null,
   mode: number,
+  expectedProof?: string,
+  valid?: () => void,
 ): Promise<void> {
   await verifyRoot(root)
+  valid?.()
   const destination = await targetPath(root, path, next !== null)
   if (!destination) throw conflict(path)
   const temp = join(dirname(destination), '.ly-write-' + randomUUID())
@@ -258,11 +262,19 @@ export async function replaceDisk(
     }
     const prior = await readDisk(root, path)
     if ((prior?.document.version ?? null) !== expected) throw conflict(path)
+    if (expectedProof !== undefined && prior?.proof !== expectedProof) throw conflict(path)
+    valid?.()
     if (prior) {
       await rename(destination, original)
       moved = true
       const captured = await info(original)
-      if (!captured?.isFile() || captured.isSymbolicLink() || captured.size !== BigInt(prior.bytes.length))
+      if (
+        !captured?.isFile() ||
+        captured.isSymbolicLink() ||
+        captured.nlink !== 1n ||
+        !prior.proof.startsWith(captured.dev + '/' + captured.ino + '/') ||
+        captured.size !== BigInt(prior.bytes.length)
+      )
         throw conflict(path)
       const handle = await open(original, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
       try {
@@ -271,6 +283,7 @@ export async function replaceDisk(
         await handle.close()
       }
     }
+    valid?.()
     if (next !== null) await installExclusive(temp, destination)
     published = true
   } finally {

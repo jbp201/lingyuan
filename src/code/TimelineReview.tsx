@@ -33,7 +33,7 @@ function location(region: Region) {
     : '第 ' + region.line + ' 行'
 }
 
-function VersionLines({
+export function VersionLines({
   text,
   region,
   side,

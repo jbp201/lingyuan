@@ -60,10 +60,12 @@ type Review = { workspace: CodeWorkspace; plan: ChangePlan }
 export function FileSetCard({
   set,
   thread,
+  runId,
   fromText = false,
 }: {
   set: FileSet
   thread: Thread
+  runId?: string
   fromText?: boolean
 }) {
   const [preview, show] = useState<Source>()
@@ -123,7 +125,7 @@ export function FileSetCard({
       }
       if (!valid()) return
       if (!next.length) return toast('内容已与项目文件一致。')
-      const plan = await workspace.prepare('写入「' + folder!.name + '」', next, undefined, lease)
+      const plan = await workspace.prepare('写入「' + folder!.name + '」', next, runId, lease)
       if (!valid()) {
         await workspace.discard(plan)
         return
