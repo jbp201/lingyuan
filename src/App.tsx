@@ -250,7 +250,9 @@ function Nav() {
                     ) : (
                       <span
                         className="small-dot"
-                        data-state={t.sourceUnavailable ? 'unavailable' : busy(t)?.state || t.entries.at(-1)?.state}
+                        data-state={
+                          t.sourceUnavailable ? 'unavailable' : busy(t)?.state || t.entries.at(-1)?.state
+                        }
                       />
                     )}
                     <button title={t.title} onClick={() => openThread(t.id)}>
@@ -805,7 +807,11 @@ export function App() {
       if (!platform.notify) throw new Error('当前设备无法显示通知。')
       await platform.notify(n.title, n.body, { scope: n.scope, page: 'planner', taskId: n.taskId })
     })
-    const shortcuts = platform.onShortcut?.((target) => (target === 'compose' ? newChat() : go(target)))
+    const shortcuts = platform.onShortcut?.((target) => {
+      if (target === 'compose') newChat()
+      else if (target === 'note') go('library', { newNoteRequest: id(), project: undefined })
+      else go(target)
+    })
     const shared = platform.onShared?.(receiveShared)
     const drop = (event: DragEvent) => {
       if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return

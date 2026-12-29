@@ -24,12 +24,19 @@ type Transfer = { id: string }
 type NoticePermission = 'granted' | 'prompt' | 'denied'
 type NoticeKind =
   'review' | 'request' | 'finished' | 'ended' | 'pair' | 'inbox' | 'budget' | 'update' | 'planner'
-type Shortcut = 'compose' | 'scan' | 'link' | 'tasks'
+type Shortcut = 'compose' | 'scan' | 'link' | 'tasks' | 'note'
 type SharedSource = Transfer & { name: string; size: number; mime?: string }
-type EventData = { text?: string; file?: SharedSource; files?: SharedSource[]; issue?: string }
+type EventData = {
+  text?: string
+  file?: SharedSource
+  files?: SharedSource[]
+  issue?: string
+  selection?: boolean
+}
 type FileChunk = Transfer & { base64: string }
 type NetworkHeader = Omit<NativeReply, 'body'>
 type Native = {
+  requestWidgetPin(): Promise<{ status: 'requested' | 'unsupported' }>
   relaySession(options: {
     minutes: RelayDuration
     sources?: RelaySource[]
@@ -234,7 +241,7 @@ async function receiveBatch(data: EventData, active: () => boolean): Promise<Sha
         .join(' ') || undefined
     if (files.length > 1) return { text: data.text, files, issue }
     if (files.length) return { text: data.text, file: files[0], issue }
-    if (data.text || issue) return { text: data.text, issue }
+    if (data.text || issue) return { text: data.text, issue, selection: data.selection === true }
   } finally {
     // A cancelled listener or a failed read must release the rest of the native batch too.
     for (const item of sources.slice(index)) await bridge.releaseShare({ id: item.id }).catch(() => {})
@@ -314,6 +321,7 @@ export const android: PlatformBridge = {
     const file = await bridge.capturePage()
     return { name: file.name, bytes: await receiveFile(file) }
   },
+  requestWidgetPin: () => bridge.requestWidgetPin(),
   onShortcut(callback) {
     const listener = bridge.addListener('shortcut', ({ action }) => callback(action))
     return () => {

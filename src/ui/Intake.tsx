@@ -44,14 +44,21 @@ import type { Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { IconButton, Modal, Row, Spinner, errorCaption, type Glyph } from './primitives'
 
-type Payload = { key: string; files: File[]; text: string; shared?: boolean; issue?: string }
+type Payload = {
+  key: string
+  files: File[]
+  text: string
+  shared?: boolean
+  issue?: string
+  selection?: boolean
+}
 const useInbox = create<{ current?: Payload; queue: Payload[] }>(() => ({ queue: [] }))
 const dismiss = (key: string) =>
   useInbox.setState((s) => (s.current?.key === key ? { current: s.queue[0], queue: s.queue.slice(1) } : s))
 window.addEventListener('lingyuan:scope-leave', () => useInbox.setState({ current: undefined, queue: [] }))
-export function intake(files: File[], text = '', shared = false, issue?: string) {
+export function intake(files: File[], text = '', shared = false, issue?: string, selection = false) {
   if (!files.length && !text.trim() && !issue) return
-  const batch = { key: id(), files, text, shared, issue }
+  const batch = { key: id(), files, text, shared, issue, selection }
   useInbox.setState((s) => (s.current ? { queue: [...s.queue, batch] } : { current: batch }))
 }
 export async function openDelivered(
@@ -88,6 +95,7 @@ export function receiveShared(payload: SharePayload) {
     payload.text,
     items.some((f) => f.modified == null),
     payload.issue,
+    payload.selection,
   )
 }
 async function source(files: File[]) {
@@ -104,10 +112,14 @@ export function IncomingFiles() {
     return (
       <Modal
         key={key}
-        title="无法打开分享内容"
+        title={payload.selection ? '没有收到选中的文字' : '无法打开分享内容'}
         small
         close={props.close}
-        hint={'请回到来源应用重新选择文件。' + queueHint(queue.length)}
+        hint={
+          (payload.selection
+            ? '请回到来源应用重新选中文字，再选择「交给灵元」。'
+            : '请回到来源应用重新选择文件。') + queueHint(queue.length)
+        }
         foot={
           <button className="btn primary" onClick={props.close}>
             {queue.length ? '查看下一批' : '知道了'}
@@ -121,7 +133,7 @@ export function IncomingFiles() {
 }
 type IntakeProps = Omit<Payload, 'key'> & { after: number; close: () => void }
 const queueHint = (n: number) => (n ? ' · 还有 ' + n + ' 批待处理' : '')
-function SharedText({ text: initial, issue, after, close }: IntakeProps) {
+function SharedText({ text: initial, issue, selection, after, close }: IntakeProps) {
   const [text, edit] = useState(initial)
   const existing = useUI(
     (s) => s.page === 'thread' || (s.page === 'home' && !!(s.draft.trim() || s.attachments.length)),
@@ -132,8 +144,12 @@ function SharedText({ text: initial, issue, after, close }: IntakeProps) {
   }
   return (
     <Modal
-      title="接收分享的文字"
-      hint={'先检查内容，再选择去处。不会自动发送' + queueHint(after)}
+      title={selection ? '接收选中的文字' : '接收分享的文字'}
+      hint={
+        (selection
+          ? '原文保持不变。先核对文字，再选择去处，不会自动发送。'
+          : '先检查内容，再选择去处。不会自动发送') + queueHint(after)
+      }
       close={close}
     >
       {issue && errorCaption(issue)}
@@ -144,6 +160,20 @@ function SharedText({ text: initial, issue, after, close }: IntakeProps) {
         value={text}
         onChange={(e) => edit(e.currentTarget.value)}
       />
+      {!!text.trim() && (
+        <div className="ly-selected-prompts" role="group" aria-label="准备一份提问草稿">
+          {[
+            ['解释', '用通俗的中文解释这段文字，列出关键概念及理解时要注意的前提。'],
+            ['校对', '校对下文，保留事实、数字和含义。给出修改后的版本，并单列需要我核实的地方。'],
+            ['整理待办', '从原文中提取待办，逐条列出负责人、截止时间和依据。原文没有说明的请标为待确认。'],
+          ].map(([name, prompt]) => (
+            <button key={name} onClick={() => act(() => newChat(prompt + '\n\n' + text))}>
+              {name}
+            </button>
+          ))}
+          <small>点选后先生成草稿</small>
+        </div>
+      )}
       {!!text.trim() && (
         <div className="group-list">
           {existing && (
@@ -178,6 +208,20 @@ function SharedText({ text: initial, issue, after, close }: IntakeProps) {
                 go('library', { noteId: note.id })
               })
             }
+          />
+          <Row
+            icon={Languages}
+            title="双语精读"
+            note="逐段对照与校改，确认后才会调用模型"
+            onClick={() =>
+              act(() => go('bilingual', { bilingualRequest: { id: id(), text, title: short(text, 32) } }))
+            }
+          />
+          <Row
+            icon={CalendarDays}
+            title="记录为待办"
+            note="在日程里核对标题、说明与截止日期"
+            onClick={() => act(() => openPlan({ title: short(text.split('\n')[0] || text, 60), text }))}
           />
           <Row
             icon={BookOpen}

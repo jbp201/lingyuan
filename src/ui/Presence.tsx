@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, PanelBottomClose, LockKeyhole } from 'lucide-react'
+import { Bell, PanelBottomClose, LockKeyhole, PanelsTopLeft } from 'lucide-react'
 import { toast, update, useData, warn } from '../core/app'
 import { isDesktop, platform } from '../platform'
 import { call } from '../platform/desktop'
@@ -57,6 +57,21 @@ export function PresenceSettings() {
   const notify = useData((s) => s.notify)
   const tray = useData((s) => s.keepTray)
   const privateChat = useData((s) => !!s.privateByDefault)
+  const [pinning, pin] = useState(false)
+  const [widget, explain] = useState('')
+  const requestWidget = async () => {
+    if (!platform.requestWidgetPin || pinning) return
+    pin(true)
+    const manual = '长按手机主屏空白处，打开「小组件 → 灵元」，添加「灵元快捷办公」。'
+    try {
+      const result = await platform.requestWidgetPin()
+      explain(result.status === 'requested' ? '已请求桌面添加，请在系统提示中确认。' : manual)
+    } catch {
+      explain(manual)
+    } finally {
+      pin(false)
+    }
+  }
   const [permission, setPermission] = useState<'granted' | 'prompt' | 'denied' | null>(() =>
     platform.notificationPermission ? null : 'granted',
   )
@@ -128,6 +143,17 @@ export function PresenceSettings() {
           onChange={(privateByDefault) => update({ privateByDefault })}
         />
       </Row>
+      {platform.requestWidgetPin && (
+        <Row
+          title="灵元快捷办公"
+          icon={PanelsTopLeft}
+          note={widget || '在手机主屏直接开始对话、扫描、新建笔记或查看任务。'}
+        >
+          <button className="btn sm" disabled={pinning} onClick={() => void requestWidget()}>
+            添加到主屏
+          </button>
+        </Row>
+      )}
       {isDesktop && (
         <Row
           title="关闭窗口后留在托盘"

@@ -17,7 +17,13 @@ export type NativeReply = {
 }
 export type NearbyHost = { name: string; host: string; port: number; id?: string }
 export type SharedFile = { name: string; bytes: Uint8Array; mime?: string; modified?: number }
-export type SharePayload = { text?: string; file?: SharedFile; files?: SharedFile[]; issue?: string }
+export type SharePayload = {
+  text?: string
+  file?: SharedFile
+  files?: SharedFile[]
+  issue?: string
+  selection?: boolean
+}
 export type RelayDuration = 0 | 15 | 30 | 60 | 120
 export type RelaySession = { until: number }
 export type RelaySource = { ticket: string; expires: number; cursor: string } & (
@@ -61,7 +67,8 @@ export interface PlatformBridge {
   recognizeText?(bytes: Uint8Array): Promise<string>
   dictate?(): Promise<string>
   capturePage?(): Promise<{ name: string; bytes: Uint8Array }>
-  onShortcut?(callback: (action: 'compose' | 'scan' | 'link' | 'tasks') => void): () => void
+  onShortcut?(callback: (action: 'compose' | 'scan' | 'link' | 'tasks' | 'note') => void): () => void
+  requestWidgetPin?(): Promise<{ status: 'requested' | 'unsupported' }>
   workspace?<A extends WorkspaceAction>(action: A): Promise<WorkspaceReply<A>>
   onWorkspaceOutput?(listener: (event: WorkspaceOutput) => void): () => void
 }

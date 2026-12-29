@@ -1,3 +1,23 @@
+.ly-selected-prompts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 14px;
+}
+.ly-selected-prompts button {
+  border-radius: 12px;
+  padding: 9px 14px;
+  font-size: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 550;
+}
+.ly-selected-prompts small {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
 .ly-model-line {
   flex-wrap: wrap;
 }

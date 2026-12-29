@@ -290,6 +290,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
     flowDraft: undefined,
     currentTool: undefined,
     noteId: undefined,
+    newNoteRequest: undefined,
   }
   if (page === 'thread' || page === 'home') {
     const item = threadById(extra.thread)

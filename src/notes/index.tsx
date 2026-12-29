@@ -27,6 +27,7 @@ export default function Notes() {
   const trash = useData((s) => s.noteTrash)
   const projects = useData((s) => s.projects)
   const requested = useUI((s) => s.noteId)
+  const createRequest = useUI((s) => s.newNoteRequest)
   const [project, chooseProject] = useState(() => ui().project || '')
   const [q, search] = useState('')
   const [tag, tagBy] = useState('')
@@ -86,6 +87,17 @@ export default function Notes() {
     choose('all')
     if (project && existing.project !== project) chooseProject(existing.project || '')
   }, [requested])
+  useEffect(() => {
+    if (!createRequest || ui().newNoteRequest !== createRequest) return
+    const row = fresh()
+    chooseProject('')
+    choose('all')
+    search('')
+    tagBy('')
+    pick(false)
+    display(row)
+    show({ noteId: row.id, newNoteRequest: undefined })
+  }, [createRequest])
   useEffect(() => {
     const stop = () => task.current?.abort()
     window.addEventListener('lingyuan:scope-leave', stop)

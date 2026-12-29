@@ -250,6 +250,7 @@ export type UiState = {
   archive?: File
   vaultFile?: File
   noteId?: string
+  newNoteRequest?: string
   focusSkill?: string
   flowDraft?: Flow
   currentTool?: string
