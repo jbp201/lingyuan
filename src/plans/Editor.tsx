@@ -95,12 +95,14 @@ const examples: Template[] = [
 
 export default function PlanEditor({
   thread,
+  copy,
   origin,
   initial,
   project,
   close,
 }: {
   thread?: Thread
+  copy?:boolean
   origin?: string
   initial?: WorkPlan
   project?: string
@@ -111,7 +113,7 @@ export default function PlanEditor({
   const [expanded, expand] = useState(form.steps[0]?.id)
   const [issue, fail] = useState('')
   const [space, select] = useState(project || '')
-  const [local, only] = useState(!!data().privateByDefault)
+  const [local, only] = useState(copy || !!data().privateByDefault)
   const spaces = useData((s) => s.projects)
   const history = thread && origin && existing ? summarize(thread, origin, existing) : undefined
   const [templating, showExamples] = useState(!initial && !existing)
@@ -148,7 +150,7 @@ export default function PlanEditor({
       fail(safeError(e))
     }
   }
-  const locked = (id: string) => !!history?.rows.find((r) => r.step.id === id)?.attempts.length
+  const locked = (id: string) => history?.rows.some(r=>r.step.id===id&&(!!r.attempts.length||r.result.state==='recorded'))||false
   const add = () => {
     const step = emptyPart()
     update({ steps: [...form.steps, step] })
@@ -158,7 +160,7 @@ export default function PlanEditor({
   }
   return (
     <Modal
-      title={existing ? '调整任务计划' : initial ? '把回答整理成计划' : '新建任务计划'}
+      title={existing ? '调整任务计划' : copy?'另存为新计划': initial ? '把回答整理成计划' : '新建任务计划'}
       hint="先保存，再决定怎么执行。编辑和保存计划不调用模型。"
       close={close}
       extra="ly-plan-editor"
@@ -335,7 +337,7 @@ export default function PlanEditor({
           添加一步
         </button>
       )}
-      {initial && !existing && (
+      {initial && !existing && !copy && (
         <p className="footnote">
           由回答中的标题或列表提取，最多保留前 {maxParts} 步。请核对内容并选择实际交付类型。
         </p>

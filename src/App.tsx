@@ -507,6 +507,7 @@ function BilingualView() {
 }
 function DeliveryView() {
   const archive = useUI((s) => s.archive)
+  const delivery = useUI((s) => s.delivery)
   const notes = useData((s) => s.notes),
     projects = useData((s) => s.projects)
   return (
@@ -516,7 +517,8 @@ function DeliveryView() {
       projects={projects}
       saveFile={platform.saveFile}
       archive={archive}
-      onConsumed={() => show({ archive: undefined })}
+      preset={delivery}
+      onConsumed={() => show({ archive: undefined, delivery: undefined })}
       openStudio={openStudio}
       openBoard={(v) => go('board', { boardRequest: { id: id(), ...v } })}
       openNote={(noteId) => go('library', { noteId })}

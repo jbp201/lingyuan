@@ -9,6 +9,7 @@ import {
   type Wire,
 } from './wire'
 import type { RemoteInput } from '../core/runner'
+import { dispatchKey } from '../plans/transfer'
 
 export const terminal = (stage: DispatchStage) =>
   ['done', 'failed', 'declined', 'confirmed', 'stopped', 'unpaired'].includes(stage)
@@ -23,7 +24,9 @@ export const mutableKey = (c: RemoteInput) =>
 export const waitingFor = (record: DispatchRecord, key: string) =>
   record.key === key && !terminal(record.stage) && record.at > Date.now() - 180000
 export const timeLimit = (body: Message) =>
-  (body.type === 'command' && body.command.kind !== 'reply') || body.type === 'withdraw'
+  (body.type === 'command' && body.command.kind !== 'reply') ||
+  body.type === 'withdraw' ||
+  body.type === 'run-step'
     ? 180000
     : 7 * 86400000
 
@@ -34,6 +37,14 @@ export function queuedReport(
 ): DispatchRecord | undefined {
   const { body, id, time } = wire
   const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'run-step')
+    return {
+      ...base,
+      thread: remoteId(peer, body.thread),
+      key: dispatchKey(body.part),
+      title: '推进计划',
+      text: '请原设备执行已核对的下一步',
+    }
   if (body.type === 'request-recent')
     return {
       ...base,

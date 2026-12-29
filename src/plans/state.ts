@@ -36,7 +36,16 @@ export const operations: Record<Exclude<Product, 'answer' | 'inspect'>, string> 
 export const stepMode = (product: Product): Mode =>
   product === 'answer' ? 'chat' : product === 'inspect' ? 'plan' : 'execute'
 export type PlanState =
-  'todo' | 'running' | 'question' | 'approval' | 'review' | 'completed' | 'manual' | 'skipped' | 'paused'
+  | 'todo'
+  | 'running'
+  | 'question'
+  | 'approval'
+  | 'review'
+  | 'completed'
+  | 'manual'
+  | 'skipped'
+  | 'paused'
+  | 'recorded'
 export const stateLabels: Record<PlanState, string> = {
   todo: '待开始',
   running: '正在执行',
@@ -44,6 +53,7 @@ export const stateLabels: Record<PlanState, string> = {
   approval: '待审批',
   review: '待核对',
   completed: '已完成',
+  recorded: '先前完成',
   manual: '手动完成',
   skipped: '已跳过',
   paused: '已暂停',
@@ -86,6 +96,9 @@ export type PlanSummary = {
   total: number
 }
 
+export const completedPart = (state: PlanState) =>
+  state === 'completed' || state === 'recorded' || state === 'manual'
+export const settledPart = (state: PlanState) => completedPart(state) || state === 'skipped'
 export function assess(step: PlanPart, entry?: ChatEntry): StepResult {
   if (entry?.state === 'running') return { state: 'running', message: entry.id }
   if (entry?.state === 'review')
@@ -97,6 +110,7 @@ export function assess(step: PlanPart, entry?: ChatEntry): StepResult {
       message: entry.id,
     }
   if (step.mark) return { state: step.mark, message: entry?.id }
+  if (step.result?.state === 'recorded' && (!entry || entry.id === step.result.message)) return step.result
   if (!entry) return step.result || { state: 'todo' }
   const message = entry.id
   if (entry.state !== 'done')
@@ -129,31 +143,45 @@ export function assess(step: PlanPart, entry?: ChatEntry): StepResult {
   return { state: 'completed', message, note: action.summary }
 }
 
-export function summarize(t: Thread, origin: string, plan: WorkPlan): PlanSummary {
+const runIndex = new WeakMap<Thread, Map<string, ChatEntry[]>>()
+function indexFor(t: Thread) {
+  const cached = runIndex.get(t)
+  if (cached) return cached
   const runs = new Map<string, ChatEntry[]>()
   if (!t.origin)
     for (const e of t.entries) {
-      if (e.role !== 'assistant' || e.planStep?.origin !== origin) continue
-      const group = runs.get(e.planStep.id) || []
+      if (e.role !== 'assistant' || !e.planStep) continue
+      const key = e.planStep.origin + '/' + e.planStep.id
+      const group = runs.get(key) || []
       group.push(e)
-      runs.set(e.planStep.id, group)
+      runs.set(key, group)
     }
+  runIndex.set(t, runs)
+  return runs
+}
+export function summarize(t: Thread, origin: string, plan: WorkPlan): PlanSummary {
+  const runs = indexFor(t)
   const rows = plan.steps.map((step) => {
-    const attempts = runs.get(step.id) ?? []
+    const attempts = runs.get(origin + '/' + step.id) ?? []
     const result = t.origin ? (step.result ?? { state: 'todo' as const }) : assess(step, attempts.at(-1))
     return { step, attempts, result }
   })
-  const finished = rows.filter((r) => r.result.state === 'completed' || r.result.state === 'manual').length
+  const finished = rows.filter((r) => completedPart(r.result.state)).length
   const skipped = rows.filter((r) => r.result.state === 'skipped').length
   return {
     rows,
     finished,
     skipped,
     total: rows.length,
-    next: rows.find((r) => !['completed', 'manual', 'skipped'].includes(r.result.state)),
+    next: rows.find((r) => !settledPart(r.result.state)),
   }
 }
 export function latestPlan(t: Thread) {
+  if (t.origin && t.sharedPlan) {
+    const { origin, plan } = t.sharedPlan
+    const summary = summarize(t, origin, plan)
+    if (summary.next) return { origin, plan, summary }
+  }
   for (let i = t.entries.length - 1; i >= 0; i--) {
     const item = t.entries[i]
     if (!item.plan) continue

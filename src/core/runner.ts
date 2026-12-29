@@ -34,6 +34,8 @@ import { createSceneTool } from '../creative/agent'
 import { createBoardTool } from '../board/agent'
 import { plannerTools } from '../planner/tools'
 import { sameTask } from '../sync/paths'
+import { copyPlan, remapStep } from '../plans/transfer'
+import { codeProduct } from '../plans/state'
 import { forStep, planTool, toolsForStep, planInstruction } from '../plans/tools'
 import {
   pendingQuestion,
@@ -46,7 +48,7 @@ import {
 export const modeLabels: Record<Mode, string> = { chat: '对话', plan: '规划', execute: '执行' }
 export const modeHelp: Record<Mode, string> = {
   chat: '使用已选材料直接回答',
-  plan: '可查看当前项目，只读分析',
+  plan: '只读分析，拟定可逐步执行的任务计划',
   execute: '可创建作品、编辑项目，执行前由你确认',
 }
 export const defaultSystem =
@@ -265,6 +267,8 @@ export async function submit(input: Submission): Promise<string | undefined> {
     return existing.id
   }
   const target = existing?.workspace || input.workspace
+  if (input.planStep && codeProduct(input.planStep.product) && !target)
+    throw new Error('请先在原对话关联一个代码项目，再执行这一步。')
   if (target && input.mode !== 'chat' && target.id !== useCode.getState().workspace?.project?.id)
     throw new Error('请先在编程台打开原项目「' + target.name + '」，再继续规划或执行。')
   const route =
@@ -328,7 +332,8 @@ export async function submit(input: Submission): Promise<string | undefined> {
     if (!input.quiet) toast('已加入队列，当前任务结束后继续')
     return thread.id
   }
-  if (input.planStep) await run(thread.id, user, route)
+  // Keep the receiver free to process peer approvals while a remote step is running.
+  if (input.planStep && !input.sentBy) await run(thread.id, user, route)
   else void run(thread.id, user, route).catch(warn)
   return thread.id
 }
@@ -635,10 +640,8 @@ export function forkThread(thread: Thread, entry?: string) {
     entries: parts.map((m) => ({
       ...m,
       id: ids.get(m.id)!,
-      planStep:
-        m.planStep && ids.has(m.planStep.origin)
-          ? { ...m.planStep, origin: ids.get(m.planStep.origin)! }
-          : undefined,
+      planStep: remapStep(m.planStep, ids),
+      plan: copyPlan(m.plan, ids),
       materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),
       state: isWaiting(m) ? 'stopped' : m.state,
       approval: undefined,

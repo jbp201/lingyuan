@@ -97,7 +97,7 @@ function match(t: Thread, tab: Tab) {
     case '其他设备':
       return !!t.origin
     case '任务计划':
-      return t.entries.some((e) => !!e.plan)
+      return !!t.sharedPlan || t.entries.some((e) => !!e.plan)
     case '已置顶':
       return !!t.pinned
     case '未完成':

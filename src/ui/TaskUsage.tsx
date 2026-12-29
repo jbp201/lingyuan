@@ -36,10 +36,15 @@ export default function TaskUsage({ target, title, close }: Props) {
   const active = useRef<AbortController | null>(null)
   const [focus, choose] = useState('')
   const rows = useMemo(() => taskCharges(records, data().threads, target), [records])
-  const list = focus ? rows.filter((r) => r.thread === focus) : rows
+  const byPlan = 'thread' in target && !!target.plan
+  const list = focus ? rows.filter((r) => (byPlan ? r.planSection?.id : r.thread) === focus) : rows
   const grouped = chargeSummary(list, costs)
   const pending = list.filter((a) => a.eligible && !costs.has(a.r.id))
-  const names = new Map(rows.map((m) => [m.thread, m.title]))
+  const names = new Map<string, string>()
+  for (const row of byPlan ? [...rows].reverse() : rows) {
+    if (byPlan && row.planSection) names.set(row.planSection.id, row.planSection.title)
+    else names.set(row.thread, row.title)
+  }
   const payable = !!site?.profile && scope() === owner && owner === 'account-' + site.profile.id
   const matched = useMemo(
     () => Array.from(costs.values()).filter((c) => c.state === 'matched').length,
@@ -96,7 +101,7 @@ export default function TaskUsage({ target, title, close }: Props) {
   }
   return (
     <Modal
-      title={'project' in target ? '项目对话用量' : '对话用量'}
+      title={byPlan ? '计划用量' : 'project' in target ? '项目对话用量' : '对话用量'}
       hint={title}
       close={close}
       extra="ly-cost"
@@ -114,6 +119,11 @@ export default function TaskUsage({ target, title, close }: Props) {
         </div>
       ) : (
         <>
+          {byPlan && (
+            <p className="footnote">
+              统计生成这份计划的回复及各步的调用，包括重试。可按步骤核对，未调用模型的手动标记不产生记录。
+            </p>
+          )}
           {names.size > 1 && (
             <select
               className="input"
@@ -123,9 +133,9 @@ export default function TaskUsage({ target, title, close }: Props) {
                 more(15)
               }}
               disabled={running}
-              aria-label="选择项目对话"
+              aria-label={byPlan ? '选择计划步骤' : '选择项目对话'}
             >
-              <option value="">全部 {names.size} 条对话</option>
+              <option value="">{byPlan ? '整份计划' : '全部 ' + names.size + ' 条对话'}</option>
               {Array.from(names, ([id, name]) => (
                 <option key={id} value={id}>
                   {name}
@@ -227,6 +237,7 @@ export default function TaskUsage({ target, title, close }: Props) {
                   <summary>
                     <span>
                       <b>{r.model}</b>
+                      {line.planSection && <small>{line.planSection.title}</small>}
                       <small>
                         {new Date(r.at).toLocaleString('zh-CN', { hour12: false })} · 第 {r.round} 轮
                       </small>

@@ -14,15 +14,18 @@ import {
   FileDown,
   FilePenLine,
   ListChecks,
+  PackageOpen,
   Pause,
   Play,
+  ReceiptText,
   RotateCcw,
   SkipForward,
   SquarePen,
 } from 'lucide-react'
-import { openPlan, openThread, show, toast, ui, warn } from '../core/app'
+import { go, id, openPlan, openThread, show, toast, ui, warn } from '../core/app'
 import { copyText } from '../core/clipboard'
 import { earlierMaterials } from '../core/history'
+import RemoteStep from './RemoteStep'
 import { useConversationModel } from '../core/conversation-model'
 import { busy } from '../core/runner'
 import type { Thread, ChatEntry } from '../core/types'
@@ -31,6 +34,8 @@ import { IconButton, Modal, Spinner, Toggle } from '../ui/primitives'
 import { executePlan, markPart, pausePlan, planBlock, usePlanJobs } from './actions'
 import {
   latestPlan,
+  completedPart,
+  settledPart,
   products,
   planBody,
   roughPlan,
@@ -43,6 +48,7 @@ import {
 import './plan.css'
 
 const Editor = lazy(() => import('./Editor'))
+const TaskUsage = lazy(() => import('../ui/TaskUsage'))
 export function NewPlan({ project }: { project?: string }) {
   const [open, set] = useState(false)
   return (
@@ -80,9 +86,7 @@ type RunProps = { thread: Thread; plan: WorkPlan; summary: PlanSummary; origin: 
 function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
   const { saved, problem, binding } = useConversationModel(thread)
   const [all, together] = useState(false)
-  const candidates = summary.rows.filter(
-    (r) => !['completed', 'skipped', 'manual'].includes(r.result.state),
-  )
+  const candidates = summary.rows.filter((r) => !settledPart(r.result.state))
   const next = candidates[0]
   const repeat = !!next?.attempts.length
   const available = all && !repeat ? candidates : candidates.slice(0, 1)
@@ -231,6 +235,7 @@ function Receipt({
         </button>
         {!thread.origin &&
           result.state !== 'completed' &&
+          result.state !== 'recorded' &&
           (step.mark ? (
             <button className="text-btn" disabled={locked} onClick={() => mark()}>
               <RotateCcw size={14} />
@@ -253,12 +258,63 @@ function Receipt({
   )
 }
 
+function PlanFiles({ plan, summary }: { plan: WorkPlan; summary: PlanSummary }) {
+  const files = new Set<string>()
+  for (const row of summary.rows) {
+    const last = row.attempts.at(-1)
+    if (!last || row.result.state === 'skipped') continue
+    for (const item of last.artifacts ?? []) files.add(item.kind + ':' + item.id)
+    for (const action of last.steps ?? []) {
+      if (action.status === 'success' && action.reference && /^(?:note|board):/.test(action.reference))
+        files.add(action.reference)
+    }
+  }
+  if (!files.size) return null
+  return (
+    <button
+      className="text-btn"
+      onClick={() =>
+        go('transfer', {
+          archive: undefined,
+          delivery: { id: id(), title: plan.title, keys: [...files], from: '任务计划' },
+        })
+      }
+    >
+      <PackageOpen size={15} />
+      打包成果 · {files.size}
+    </button>
+  )
+}
+
+export function StepFollowUp({ thread, entry }: Ref) {
+  const ref = entry.planStep
+  if (!ref || entry.state === 'running' || entry.state === 'review') return null
+  const anchor = thread.entries.find((m) => m.id === ref.origin)
+  if (!anchor?.plan) return null
+  const summary = summarize(thread, ref.origin, anchor.plan)
+  const row = summary.rows.find((r) => r.step.id === ref.id)
+  if (row?.result.message !== entry.id) return null
+  const warning = row.result.state === 'review' || row.result.state === 'paused'
+  return (
+    <div className="ly-step-result" data-held={warning}>
+      <b>{warning ? '等待核对' : stateLabels[row.result.state]}</b>
+      {warning && <span>{row.result.note}</span>}
+      <button className="text-btn" onClick={() => openThread(thread.id, ref.origin)}>
+        <ListChecks size={15} />
+        查看计划
+      </button>
+      {!thread.origin && !summary.next && <PlanFiles plan={anchor.plan} summary={summary} />}
+    </div>
+  )
+}
+
 export function PlanCard({ thread, entry }: Ref) {
   const plan = entry.plan!
   const origin = entry.id
   const job = usePlanJobs((s) => s.active[thread.id])
+  const paused = usePlanJobs(s=>s.messages[origin])
   const [opened, display] = useState<string>()
-  const [panel, pick] = useState<'edit' | 'start' | 'more' | 'edit-copy'>()
+  const [panel, pick] = useState<'edit' | 'start' | 'more' | 'edit-copy' | 'usage'>()
   const locked = !!job || !!busy(thread)
   const summary = summarize(thread, origin, plan)
   const { next, rows, total, finished, skipped } = summary
@@ -308,7 +364,7 @@ export function PlanCard({ thread, entry }: Ref) {
         {rows.map((r, i) => {
           const { result, step } = r
           const waiting = result.state === 'approval' || result.state === 'question'
-          const done = result.state === 'completed' || result.state === 'manual'
+          const done = completedPart(result.state)
           return (
             <div
               className="ly-plan-line"
@@ -347,6 +403,7 @@ export function PlanCard({ thread, entry }: Ref) {
           )
         })}
       </div>
+      {next && paused && !job && paused!==next.result.note && <p className="ly-pause-cause">{paused}</p>}
       <div className="ly-plan-foot">
         {!thread.origin && (
           <button className="text-btn" disabled={locked} onClick={() => pick('edit')}>
@@ -354,6 +411,7 @@ export function PlanCard({ thread, entry }: Ref) {
             调整计划
           </button>
         )}
+        {!thread.origin && <PlanFiles plan={plan} summary={summary} />}
         {!next ? (
           <span className="ly-plan-confirmed">
             <CircleCheck size={16} />
@@ -370,7 +428,7 @@ export function PlanCard({ thread, entry }: Ref) {
             {next.attempts.length ? '核对与重试' : finished || skipped ? '继续计划' : '执行计划'}
           </button>
         ) : (
-          <small>进度来自 {thread.origin.name}</small>
+          <RemoteStep key={origin + next.step.id} thread={thread} origin={origin} plan={plan} next={next} />
         )}
       </div>
       {panel === 'edit' && (
@@ -381,9 +439,20 @@ export function PlanCard({ thread, entry }: Ref) {
       {panel === 'start' && (
         <StartPlan thread={thread} origin={origin} plan={plan} summary={summary} close={close} />
       )}
+      {panel === 'usage' && (
+        <Suspense fallback={<Spinner />}>
+          <TaskUsage target={{ thread: thread.id, plan: origin }} title={plan.title} close={close} />
+        </Suspense>
+      )}
       {panel === 'more' && (
         <Modal title="计划选项" hint={plan.title} small close={close}>
           <div className="ly-plan-options">
+            {!thread.origin && (
+              <button className="btn" onClick={() => pick('usage')}>
+                <ReceiptText size={15} />
+                按步骤核对用量
+              </button>
+            )}
             <button className="btn" onClick={copy}>
               <Copy size={15} />
               复制计划正文
@@ -405,6 +474,7 @@ export function PlanCard({ thread, entry }: Ref) {
       {panel === 'edit-copy' && (
         <Suspense fallback={<Spinner />}>
           <Editor
+            copy
             initial={{
               ...plan,
               title: (plan.title + ' · 副本').slice(0, 100),
@@ -428,6 +498,31 @@ export function PlanCard({ thread, entry }: Ref) {
 export function PlanBar({ thread }: { thread: Thread }) {
   const active = latestPlan(thread)
   const job = usePlanJobs((s) => s.active[thread.id])
+  const [showRemote, preview] = useState(false)
+  const head = thread.sharedPlan
+  if (!active?.summary.next && head && thread.origin)
+    return (
+      <div className="ly-plan-strip">
+        <button onClick={() => preview(true)}>
+          <ClipboardList size={15} />
+          查看计划 · {head.plan.title}
+        </button>
+        {showRemote && (
+          <Modal title="原设备计划" close={() => preview(false)}>
+            <PlanCard
+              thread={thread}
+              entry={{
+                id: head.origin,
+                role: 'assistant',
+                text: '',
+                at: head.plan.updated,
+                plan: head.plan,
+              }}
+            />
+          </Modal>
+        )}
+      </div>
+    )
   if (!active?.summary.next) return null
   const { origin, summary, plan } = active
   const { next } = summary
@@ -441,7 +536,11 @@ export function PlanBar({ thread }: { thread: Thread }) {
       : origin
   return (
     <div className="ly-plan-strip">
-      <button title={plan.title} onClick={() => openThread(thread.id, jump)}>
+      <button
+        className="ly-plan-jump"
+        title={plan.title}
+        onClick={() => (head && jump === head.origin ? preview(true) : openThread(thread.id, jump))}
+      >
         <ClipboardList size={15} />
         <b>
           {summary.finished + summary.skipped} / {summary.total}
@@ -450,6 +549,14 @@ export function PlanBar({ thread }: { thread: Thread }) {
         <small>{next && stateLabels[next.result.state]}</small>
         <ArrowRight size={14} />
       </button>
+      {showRemote && head && (
+        <Modal title="原设备计划" close={() => preview(false)}>
+          <PlanCard
+            thread={thread}
+            entry={{ id: head.origin, role: 'assistant', text: '', at: head.plan.updated, plan: head.plan }}
+          />
+        </Modal>
+      )}
       {job?.all && (
         <button onClick={() => pausePlan(thread.id)} disabled={job.pause} className="text-btn">
           <Pause size={14} />

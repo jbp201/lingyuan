@@ -1,13 +1,14 @@
 import type { PageId } from '../core/types'
 
 const sources = import.meta.glob<string>(
-  '../../docs/{getting-started,devices,materials,accounts,skills,backup,bilingual,coding,creative,knowledge,organize,pdf-assemble,pdf-export,planner,python,scan,studio,submission}.md',
+  '../../docs/{getting-started,devices,materials,accounts,skills,backup,bilingual,coding,creative,knowledge,organize,pdf-assemble,pdf-export,planner,python,scan,studio,submission,task-plans}.md',
   { query: '?raw', import: 'default', eager: true },
 )
 
 type Chapter = { name: string; title: string; examples: string; page: PageId; action: string }
 const entries: [string, string, string, PageId, string][] = [
   ['getting-started', '第一次使用', '安装、练习与快捷键', 'samples', '试用练习材料'],
+  ['task-plans', '任务计划与交付', '拆分步骤、补答、审批、用量与打包', 'tasks', '打开任务中心'],
   ['devices', '手机与电脑接力', '配对、同步、后台提醒', 'link', '打开设备接力'],
   ['accounts', '账号与费用', '登录、分组、令牌和用量', 'models', '选择模型与分组'],
   ['materials', '发送与引用', '附件、选段与追问范围', 'home', '回到对话'],

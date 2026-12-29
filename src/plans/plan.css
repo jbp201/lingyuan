@@ -1,3 +1,34 @@
+.ly-pause-cause{padding:11px 12px;font-size:13px;border-radius:12px;color:var(--warning);background:var(--panel)}
+.ly-step-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  border-left: 3px solid var(--success);
+  padding: 8px 13px;
+  background: var(--panel);
+  margin: 12px 0;
+  border-radius: 0 10px 10px 0;
+  overflow-wrap: anywhere;
+}
+.ly-step-result b {
+  font-weight: 600;
+  color: var(--success);
+  font-size: 13px;
+}
+.ly-step-result span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-step-result[data-held='true'] {
+  border-left-color: var(--warning);
+}
+.ly-step-result[data-held='true'] b {
+  color: var(--warning);
+}
+.ly-step-result .text-btn {
+  font-size: 13px;
+}
 .ly-task-plan,
 .ly-plan-editor,
 .ly-plan-check {
@@ -56,7 +87,7 @@
 .ly-task-plan [data-part] {
   --tone: var(--muted);
 }
-.ly-task-plan :is([data-part='manual'], [data-part='completed']) {
+.ly-task-plan :is([data-part='manual'], [data-part='completed'], [data-part='recorded']) {
   --tone: var(--success);
 }
 .ly-task-plan :is([data-next='true'], [data-part='running']) {

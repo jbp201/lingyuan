@@ -1,5 +1,36 @@
 import type { Attachment, ChatEntry } from './types'
 import { answeredText } from './questions'
+import { planBody, products } from '../plans/state'
+
+export function entryText(entry: ChatEntry) {
+  return [
+    answeredText(entry),
+    entry.plan && planBody(entry.plan),
+    entry.plan && entry.role === 'user' ? '' : entry.text,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+function forFollowUp(m: ChatEntry) {
+  const plan = m.plan
+  const outline = plan
+    ? [
+        '计划《' + plan.title + '》',
+        plan.goal,
+        ...plan.steps.map(
+          (s, i) =>
+            i +
+            1 +
+            '. ' +
+            s.title +
+            ' · ' +
+            products[s.product] +
+            (s.mark === 'skipped' ? '（已跳过）' : ''),
+        ),
+      ].join('\n')
+    : ''
+  return [answeredText(m), m.role === 'user' && plan ? '' : m.text, outline].filter(Boolean).join('\n\n')
+}
 
 type EntryFile = { entry: string; file: Attachment }
 
@@ -38,7 +69,7 @@ export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string, c
   const files = (user.attachments ?? []).filter((f) => !f.analysis)
   const messages = [...prior, user].map((m) => ({
     role: m.role,
-    content: [answeredText(m), m.text].filter(Boolean).join('\n\n'),
+    content: forFollowUp(m),
     reasoning: m.role === 'assistant' && m.model === model ? m.thinking : undefined,
     images: m.id === user.id ? files.flatMap((f) => (f.image ? [f.image] : [])) : undefined,
   }))

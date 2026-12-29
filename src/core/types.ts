@@ -14,6 +14,7 @@ import type { KnowledgeHit } from '../knowledge/contract'
 import type { BilingualRequest } from '../bilingual/contract'
 import type { TaskQuestion } from './questions'
 import type { PlanLink, WorkPlan } from '../plans/state'
+import type { SharedPlan } from '../plans/transfer'
 export type PageId =
   | 'home'
   | 'thread'
@@ -167,6 +168,7 @@ export type Thread = {
   historyEnabled?: boolean
   historyWait?: { before: string; nonce: string; at: number }
   originNode?: string
+  sharedPlan?: SharedPlan
   localAlias?: string
   sourceUnavailable?: boolean
 }
@@ -254,6 +256,7 @@ export type UiState = {
   assembleRequest?: AssembleRequest
   bilingualRequest?: BilingualRequest
   archive?: File
+  delivery?: { id: string; title: string; keys: string[]; from: string }
   vaultFile?: File
   noteId?: string
   newNoteRequest?: string

@@ -44,6 +44,7 @@ import {
 import { readData, writeData } from '../core/storage'
 import { activityFor } from '../core/activity'
 import { pendingQuestion } from '../core/questions'
+import { resolveStep, type StepRequest } from '../plans/transfer'
 import {
   busy,
   answerQuestion,
@@ -328,6 +329,18 @@ export function cloudDevices() {
 }
 const time = () => Date.now()
 useData.subscribe((state, previous) => {
+  if(hub().loaded&&hub().requests.some(r=>r.part)&&(state.threads!==previous.threads||state.syncConversations!==previous.syncConversations)){
+    const stale=hub().requests.filter(r=>{
+      if(!r.part)return false
+      const original=threadById(r.thread)
+      if(original?.entries.some(e=>e.role==='user'&&e.id===r.id))return false
+      return !state.syncConversations || !resolveStep(original,r.part)
+    })
+    if(stale.length){
+      void patch({requests:hub().requests.filter(r=>!stale.includes(r))}).catch(warn)
+      for(const row of stale)void receipt(row.peer,row.id,'原计划或任务进度已更新，旧请求已失效，请刷新。').catch(warn)
+    }
+  }
   if (hub().loaded && state.syncConversations !== previous.syncConversations) {
     for (const t of state.threads) {
       if (t.origin || t.private || !busy(t)) continue
@@ -400,7 +413,8 @@ function expireQueue() {
     (r) =>
       !terminal(r.stage) &&
       (r.stage === 'sending' || r.stage === 'sent' || !!r.key || !!r.work) &&
-      t - r.at > (r.key ? 180000 : ttl),
+      t - r.at >
+        (r.key && !(r.key.startsWith('plan/') && !['sending', 'sent'].includes(r.stage)) ? 180000 : ttl),
   )
   if (keep.length === hub().outgoing.length && !expired.length) return
   for (const r of expired) report(r.id, { stage: 'failed', note: '未收到确认。请在原设备核对状态后重试。' })
@@ -617,6 +631,9 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
   const existing = threadById(tid)
   if (existing?.originAt && existing.originAt > body.updated) return
   const { entries, historyGaps } = joinLive(existing, body)
+  const head = body.sharedPlan
+  const anchor = head ? entries.findIndex((e) => e.id === head.origin) : -1
+  if (head && anchor >= 0) entries[anchor] = { ...entries[anchor], plan: head.plan }
   for (const r of hub().reports.filter((r) => peerKey(r.peer) === peerKey(peer))) {
     const next = progressFor(r, entries, tid)
     if (next) report(r.id, next)
@@ -628,6 +645,7 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     title: existing?.localAlias || body.title,
     localAlias: existing?.localAlias,
     originAt: body.updated,
+    sharedPlan: anchor >= 0 ? undefined : head,
     historyEnabled: body.historyEnabled,
     entries,
     historyGaps,
@@ -706,9 +724,13 @@ async function executeRequest(item: HandOff) {
     throw new Error('原始对话已删除或停止共享。')
   const bound = selectConversation(original, original?.project, undefined, true)
   if (!bound) throw new Error('原设备的对话方案不可用，请在本机检查模型、分组和令牌。')
+  const action = item.part && resolveStep(original, item.part)
+  if (item.part && !action) throw new Error('原计划已变化，请拒绝这次旧请求，再让对方刷新。')
   const tid = await submit({
     thread: original?.id,
-    text: item.text,
+    text: action?.text ?? item.text,
+    planStep: action?.planStep,
+    carryFiles: action ? false : undefined,
     files: item.excerpt
       ? [
           {
@@ -721,7 +743,7 @@ async function executeRequest(item: HandOff) {
           },
         ]
       : undefined,
-    mode: original?.mode || item.mode,
+    mode: action?.mode ?? original?.mode ?? item.mode,
     binding: bound,
     quiet: true,
     project: original?.project,
@@ -805,7 +827,11 @@ function acceptHistory(peer: Peer, packet: Extract<Message, { type: 'history' }>
   const joined = joinEarlier(current, before, snapshot)
   if (!joined) return
   const { added, ...change } = joined
-  patchThread(tid, () => change)
+  const header = current.sharedPlan
+  const recovered = header ? change.entries.findIndex((e) => e.id === header.origin) : -1
+  if (header && recovered >= 0)
+    change.entries[recovered] = { ...change.entries[recovered], plan: header.plan }
+  patchThread(tid, () => ({ ...change, sharedPlan: recovered >= 0 ? undefined : header }))
   if (ui().thread === tid && added.length && !ui().draft && !document.hidden)
     show({ focusEntry: added.at(-1)!.id })
   toast(added.length ? '已取回 ' + added.length + ' 条较早的消息。' : '已与原设备核对，前面没有更多消息。')
@@ -813,6 +839,38 @@ function acceptHistory(peer: Peer, packet: Extract<Message, { type: 'history' }>
 export async function requestRecent(peer: PeerRef, limit: 5 | 10 | 20) {
   if (!data().syncConversations) throw new Error('请先开启本机任务接力。')
   return forward(peer, { type: 'request-recent', limit }, 'request-recent')
+}
+export async function requestPlanStep(thread: Thread, part: StepRequest) {
+  const origin = thread.origin
+  if (!origin || thread.sourceUnavailable || !addr(origin)) throw new Error('请重新连接原设备。')
+  if (!data().syncConversations) throw new Error('请先开启本机任务接力。')
+  if (threadById(thread.id)?.originAt !== part.seen) throw new Error('任务进度已变化，请重新查看。')
+  return forward(origin, { type: 'run-step', thread: origin.originalId, part })
+}
+async function receiveStep(peer: Peer, wire: Wire, body: Extract<Message, { type: 'run-step' }>) {
+  const task = threadById(body.thread)
+  const part = resolveStep(task, body.part)
+  if (!task || !part || busy(task) || Math.abs(Date.now() - wire.time) > 180000) {
+    await receipt(peer, wire.id, '计划已变化、已执行或请求已过期，请刷新后再核对。')
+    if (task && !task.origin) scheduleThread(task.id, true)
+    return
+  }
+  if (
+    hub().requests.some(
+      (r) =>
+        r.thread === body.thread && r.part?.origin === body.part.origin && r.part.step === body.part.step,
+    )
+  )
+    return receipt(peer, wire.id, '原设备已收到这一步的请求，请等待确认。')
+  await takeTask({
+    id: wire.id,
+    when: wire.time,
+    peer: copyPeer(peer),
+    thread: task.id,
+    part: body.part,
+    text: part.text,
+    mode: part.mode,
+  })
 }
 async function takeRecent(peer: Peer, wire: Wire, limit: 5 | 10 | 20) {
   if (!data().syncConversations || !peer.permission.share)
@@ -1068,7 +1126,7 @@ async function deliver(peer: Peer, wire: Wire) {
       const index = t.entries.findIndex((m) => m.id === body.before)
       if (index < 0) await shareThread(peer, t)
       else {
-        const snapshot = snapshotFor({ ...t, entries: t.entries.slice(0, index) }, peer)
+        const snapshot = snapshotFor({ ...t, entries: t.entries.slice(0, index) }, peer, t)
         snapshot.sourceNode = hub().nodeId
         await forward(
           peer,
@@ -1086,7 +1144,8 @@ async function deliver(peer: Peer, wire: Wire) {
     const tid = remoteId(peer, body.thread)
     if (threadById(tid)?.origin)
       patchThread(tid, () => ({ sourceUnavailable: true, historyWait: undefined }))
-  } else if (body.type === 'request-recent') await takeRecent(peer, wire, body.limit)
+  } else if (body.type === 'run-step') await receiveStep(peer, wire, body)
+  else if (body.type === 'request-recent') await takeRecent(peer, wire, body.limit)
   else if (body.type === 'schedule') await receivePlan(peer, body)
   else if (body.type === 'request-work') {
     const work = ownedResult(body.thread, body.entry, body.work)

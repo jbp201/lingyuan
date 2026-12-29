@@ -15,6 +15,7 @@ import {
 import { busy, notifyThread, submit } from '../core/runner'
 import { selectConversation } from '../core/conversation-model'
 import { useCode } from '../core/workspace'
+import { settledPart } from './state'
 import type { Thread, Binding } from '../core/types'
 import {
   isProduct,
@@ -155,7 +156,7 @@ export async function executePlan(tid: string, choice: RunSelection, selected: B
   }
   const live = () => scope() === owner && jobs().active[tid]?.token === job.token
   const fixed = JSON.stringify(selected.route)
-  set((s) => ({ active: { ...s.active, [tid]: job }, messages: { ...s.messages, [tid]: '' } }))
+  set((s) => ({ active: { ...s.active, [tid]: job }, messages: { ...s.messages, [choice.origin]: '' } }))
   let completed = 0
   let message = ''
   try {
@@ -177,7 +178,7 @@ export async function executePlan(tid: string, choice: RunSelection, selected: B
         throw Error('已有新的要求，连续执行已暂停。')
       const { rows } = summarize(source, choice.origin, now)
       const row = rows[index]
-      if (['completed', 'manual', 'skipped'].includes(row.result.state)) continue
+      if (settledPart(row.result.state)) continue
       if (index !== first && row.attempts.length)
         throw Error('下一步已有执行记录，请先核对后再决定是否重试。')
       const step = row.step
@@ -229,7 +230,7 @@ export async function executePlan(tid: string, choice: RunSelection, selected: B
       set((s) => {
         const active = { ...s.active }
         delete active[tid]
-        return { active, messages: { ...s.messages, [tid]: message } }
+        return { active, messages: { ...s.messages, [choice.origin]: message } }
       })
       if (message) toast(message, 'alert')
       else if (completed) toast('「' + plan.title + '」本次完成 ' + completed + ' 步。')

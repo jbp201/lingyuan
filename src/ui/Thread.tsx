@@ -78,8 +78,8 @@ import { RemoteStrip, WorkTile } from './DeviceActions'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { TaskFiles } from './TaskFiles'
 import { Questions } from './Questions'
-import { answeredText } from '../core/questions'
-import { PlanCard, PlanBar, StepTag, AnswerToPlan } from '../plans/PlanCard'
+import { entryText } from '../core/history'
+import { PlanCard, PlanBar, StepTag, AnswerToPlan, StepFollowUp } from '../plans/PlanCard'
 import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
@@ -499,6 +499,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </Suspense>
       )}
       <Sources entry={m} />
+      {m.planStep && <StepFollowUp entry={m} thread={t} />}
       {m.steps
         ?.filter((step) => step.status === 'success' && step.reference?.startsWith('planner:'))
         .map((step) => (
@@ -731,7 +732,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
                           '## ' +
                           (e.role === 'user' ? '我' : '灵元') +
                           '\n\n' +
-                          [answeredText(e), e.text].filter(Boolean).join('\n\n') +
+                          entryText(e) +
                           sourceList(e),
                       )
                       .join('\n\n'),
@@ -747,14 +748,9 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           note="保存本机已收到的对话正文和来源"
           onClick={() => {
             const text = t.entries
-              .filter((m) => (m.text || answeredText(m)) && m.state !== 'queued')
+              .filter((m) => entryText(m) && m.state !== 'queued')
               .map(
-                (m) =>
-                  '## ' +
-                  (m.role === 'user' ? '我' : '灵元') +
-                  '\n\n' +
-                  [answeredText(m), m.text].filter(Boolean).join('\n\n') +
-                  sourceList(m),
+                (m) => '## ' + (m.role === 'user' ? '我' : '灵元') + '\n\n' + entryText(m) + sourceList(m),
               )
               .join('\n\n')
             close()

@@ -15,7 +15,8 @@ import {
   Sparkles,
   SquarePen,
 } from 'lucide-react'
-import { answeredText, pendingQuestion } from '../core/questions'
+import { pendingQuestion } from '../core/questions'
+import { entryText } from '../core/history'
 import {
   data,
   go,
@@ -336,9 +337,10 @@ export function find(
           ...(m.attachments || []).map((a) => a.name),
           ...(m.artifacts || []).map((a) => a.title),
         ].join(' ')
-        const body = m.questions?.length
-          ? [pendingQuestion(m)?.title, answeredText(m), m.text].filter(Boolean).join('\n')
-          : m.text
+        const body =
+          m.questions?.length || m.plan
+            ? [pendingQuestion(m)?.title, entryText(m)].filter(Boolean).join('\n')
+            : m.text
         const score = match('', words, files, body)
         if (!score || (!body && !files)) continue
         const snippet = sample(body, words)

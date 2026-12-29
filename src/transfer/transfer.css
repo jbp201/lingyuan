@@ -2,6 +2,31 @@
 @import './picker.css';
 @import './review.css';
 
+.lypack-preset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  padding: 13px 16px;
+  background: var(--accent-soft);
+  margin-bottom: 18px;
+  color: var(--accent);
+}
+.lypack-preset span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 3px;
+}
+.lypack-preset b {
+  font-weight: 600;
+  font-size: 14px;
+}
+.lypack-preset small {
+  font-size: 12px;
+  color: var(--muted);
+}
 .lypack-root {
   height: 100%;
   width: 100%;

@@ -2,17 +2,36 @@ import type { LogRow, StationSnapshot, UsagePage } from '../engine'
 import type { Receipt } from './receipts'
 import type { Thread } from './types'
 
-export type ScopeKey = { thread: string } | { project: string }
-export type TurnCost = { r: Receipt; thread: string; title: string; eligible: boolean; duplicate: boolean }
+export type ScopeKey = { thread: string; plan?: string } | { project: string }
+export type TurnCost = {
+  r: Receipt
+  thread: string
+  title: string
+  eligible: boolean
+  duplicate: boolean
+  planSection?: { id: string; title: string }
+}
 export type CheckedCharge =
   | { state: 'missing' | 'ambiguous' }
   | { state: 'matched'; row: Pick<LogRow, 'requestId' | 'quota' | 'model' | 'group' | 'at' | 'token'> }
 
 export function taskCharges(receipts: Receipt[], threads: Thread[], target: ScopeKey): TurnCost[] {
   const mine = new Map<string, Thread>()
+  const parts = new Map<string, NonNullable<TurnCost['planSection']>>()
+  const plan = 'thread' in target ? target.plan : undefined
   for (const t of threads) {
     if (t.origin || ('thread' in target ? t.id !== target.thread : t.project !== target.project)) continue
-    for (const m of t.entries) if (m.role === 'assistant') mine.set(m.id, t)
+    for (const m of t.entries) {
+      if (m.role !== 'assistant') continue
+      if (plan && m.id !== plan && m.planStep?.origin !== plan) continue
+      mine.set(m.id, t)
+      if (m.planStep)
+        parts.set(m.id, {
+          id: m.planStep.id,
+          title: '第 ' + (m.planStep.index + 1) + ' 步 · ' + m.planStep.title,
+        })
+      else if (plan) parts.set(m.id, { id: 'source', title: '生成计划或原回复' })
+    }
   }
   const ids = new Map<string, number>()
   for (const r of receipts)
@@ -23,7 +42,7 @@ export function taskCharges(receipts: Receipt[], threads: Thread[], target: Scop
     if (!t) continue
     const duplicate = !!(r.request && r.provider === 'station' && (ids.get(r.request) || 0) > 1)
     const eligible = !!(r.provider === 'station' && r.request?.trim() && !duplicate)
-    list.push({ r, thread: t.id, title: t.title, eligible, duplicate })
+    list.push({ r, thread: t.id, title: t.title, eligible, duplicate, planSection: parts.get(r.runId) })
   }
   return list
 }
@@ -128,10 +147,12 @@ export function chargeTable(
   detail = false,
 ) {
   const unit = snapshot?.currency || '未换算'
+  const hasParts = detail && rows.some((r) => r.planSection)
   return [
     [
       '时间（本机）',
       ...(detail ? ['任务标题', '令牌名称', '请求编号'] : []),
+      ...(hasParts ? ['计划步骤'] : []),
       '本机方案来源',
       '分组',
       '模型',
@@ -156,6 +177,7 @@ export function chargeTable(
       return [
         new Date(r.at).toLocaleString('zh-CN', { hour12: false }),
         ...(detail ? [line.title, r.token || '', r.request || ''] : []),
+        ...(hasParts ? [line.planSection?.title || ''] : []),
         source,
         r.group || '',
         r.model,

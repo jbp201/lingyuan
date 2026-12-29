@@ -4,6 +4,7 @@ import type { StudioKind, StudioLocator, StudioProps, StudioRequest } from '../s
 
 export interface TransferProps {
   archive?: File
+  preset?: { id: string; title: string; keys: string[]; from: string }
   onConsumed?: () => void
   scope: string
   notes: readonly Note[]

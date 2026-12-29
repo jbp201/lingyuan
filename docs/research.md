@@ -22,3 +22,9 @@
 - 桌面窗口遵循 [Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)，秘密由系统密钥存储提供保护。项目文件操作和远端内容分别处理。
 
 这些资料用于理解用户任务及公开协议。灵元的工程、智能体、界面与配对服务独立开发。各依赖的署名及许可归其作者。
+
+## 2026 年 12 月 29 日的迭代
+
+- [Claude Code 的交互式问题](https://code.claude.com/docs/en/tools-reference#askuserquestion-tool-behavior)提供了选择与自填并用的参考。灵元把补答和具体操作的审批分成不同请求，配对手机可以只回答问题，实际写入仍单独确认。
+- [DeepSeek 工具调用](https://api-docs.deepseek.com/guides/tool_calls/)将模型提出的调用交给客户端执行。灵元以实际工具回执核对计划中每个交付步骤，将成功创建的作品带到交付页。没有收到文件创建结果时保留为待核对。
+- Android 的[处理选中文本接口](https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT)允许用户从其他应用交出文字。灵元先显示确认页，按用户选择进入笔记、对话或双语精读。

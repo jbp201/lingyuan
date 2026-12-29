@@ -2,6 +2,16 @@ import type { Artifact, ChatEntry, SourceLink, Thread } from '../core/types'
 import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
 import type { RemoteInput } from '../core/runner'
+import {
+  missingPlan,
+  projectPlan,
+  readPlan,
+  readSharedPlan,
+  readStepLink,
+  validStepRequest,
+  type SharedPlan,
+  type StepRequest,
+} from '../plans/transfer'
 import { answerLimit, readQuestions, pendingQuestion } from '../core/questions'
 import { readPlanPacket, type PlanPacket } from './plan-wire'
 
@@ -15,6 +25,7 @@ export type Peer = PeerRef & {
 }
 export type Snapshot = {
   type: 'thread'
+  sharedPlan?: SharedPlan
   historyEnabled?: boolean
   sourceNode?: string
   title: string
@@ -39,6 +50,7 @@ export type Message =
   | { type: 'unavailable'; thread: string }
   | { type: 'request-recent'; limit: 5 | 10 | 20 }
   | { type: 'request-work'; thread: string; entry: string; work: string }
+  | { type: 'run-step'; thread: string; part: StepRequest }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
   | { type: 'handoff'; mode: Mode; text: string; excerpt: string; skill?: string }
   | {
@@ -63,6 +75,7 @@ export type Message =
 export type Wire = { v: 1; id: string; time: number; body: Message }
 export type HandOff = {
   peer: PeerRef
+  part?: StepRequest
   id: string
   when: number
   thread?: string
@@ -191,7 +204,7 @@ function references(values: WebSource[], length: number) {
   }
   return result
 }
-function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
+function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
   const item: ChatEntry = {
     id: m.id,
     role: m.role,
@@ -208,6 +221,8 @@ function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
     origin: m.origin,
     canWithdraw: (m.state === 'queued' && m.sentBy === peerKey(peer)) || undefined,
   }
+  if (m.plan) item.plan = projectPlan(thread, m.id, m.plan, redactShare)
+  if (m.planStep) item.planStep = readStepLink(m.planStep, redactShare)
   if (m.attachments?.length)
     item.info = [item.info, '含 ' + m.attachments.length + ' 个本机附件，原件未同步。']
       .filter(Boolean)
@@ -275,7 +290,7 @@ function fitEntry(item: ChatEntry, limit: number) {
   return compact
 }
 
-export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
+export function snapshotFor(thread: Thread, peer: Peer, complete: Thread = thread): Snapshot {
   let chars = 0
   const items: ChatEntry[] = []
   for (let i = thread.entries.length - 1; i >= 0; i--) {
@@ -288,7 +303,7 @@ export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
           ? 145000 - chars
           : 117000
     if (cap < 1000) break
-    const incoming = syncEntry(raw, peer)
+    const incoming = syncEntry(raw, peer, complete)
     if (
       raw.state !== 'queued' &&
       items.some((r) => r.state !== 'queued') &&
@@ -305,6 +320,10 @@ export function snapshotFor(thread: Thread, peer: Peer): Snapshot {
   return {
     type: 'thread',
     historyEnabled: true,
+    sharedPlan:
+      complete === thread && items.length < thread.entries.length
+        ? missingPlan(thread, items, redactShare)
+        : undefined,
     title: redactShare(thread.title.slice(0, 150)),
     thread: thread.id,
     mode: thread.mode,
@@ -371,6 +390,8 @@ export function parseWire(text: string): Wire | undefined {
           return
         const item: ChatEntry = {
           id: m.id,
+          plan: readPlan(m.plan, redactShare),
+          planStep: readStepLink(m.planStep, redactShare),
           role: m.role,
           at: m.at,
           text: m.text,
@@ -448,6 +469,7 @@ export function parseWire(text: string): Wire | undefined {
       v.body = {
         type: 'thread',
         historyEnabled: body.historyEnabled === true,
+        sharedPlan: readSharedPlan(body.sharedPlan, redactShare),
         thread: body.thread,
         sourceNode: validId(body.sourceNode) ? body.sourceNode : undefined,
         updated: body.updated,
@@ -489,6 +511,16 @@ export function parseWire(text: string): Wire | undefined {
     case 'request-work':
       if (validId(body.thread) && validId(body.entry) && validId(body.work)) return v
       return
+    case 'run-step': {
+      if (!validId(body.thread) || !validStepRequest(body.part)) return
+      const { origin, step, revision, seen } = body.part
+      return {
+        v: 1,
+        id: v.id,
+        time: v.time,
+        body: { type: 'run-step', thread: body.thread, part: { origin, step, revision, seen } },
+      }
+    }
     case 'handoff':
       if (
         typeof body.text === 'string' &&

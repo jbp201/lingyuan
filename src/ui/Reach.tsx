@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Cloud,
   CloudOff,
@@ -285,6 +285,12 @@ export function RequestInbox() {
   )
   const [busy, wait] = useState(false)
   const [issue, problem] = useState('')
+  useEffect(()=>{
+    if(current?.part&&!busy&&!requests.some(r=>r.id===current.id)) {
+      select(undefined)
+      toast('这项计划请求已结束，请查看最新进度。')
+    }
+  },[current,busy,requests])
   if (!requests.length && !current) return null
   const send = async (allow: boolean) => {
     if (!current) return
@@ -313,11 +319,13 @@ export function RequestInbox() {
               ? '请求同步已有任务'
               : r.work
                 ? '申请取回作品'
-                : r.thread
-                  ? '继续对话'
-                  : r.excerpt
-                    ? '交接对话'
-                    : '新任务')
+                : r.part
+                  ? '执行计划下一步'
+                  : r.thread
+                    ? '继续对话'
+                    : r.excerpt
+                      ? '交接对话'
+                      : '新任务')
           }
           note={short(r.text, 72)}
           onClick={() => {
@@ -371,6 +379,11 @@ export function RequestInbox() {
             }
           >
             <p className="share-message">{current.text}</p>
+            {current.part && (
+              <p className="footnote">
+                只按本机保存的计划执行上面这一步，不会启动后续步骤或自动附带历史文件。涉及写入与命令仍需另行确认。
+              </p>
+            )}
             {current.excerpt && (
               <details className="fold">
                 <summary>查看接力对话摘录 · {current.excerpt.length.toLocaleString()} 字符</summary>

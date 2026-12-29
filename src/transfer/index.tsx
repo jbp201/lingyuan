@@ -41,7 +41,8 @@ export default function Transfer(api: TransferProps) {
 
 function TransferPage({ api }: { api: TransferProps }) {
   const { scope, notes } = api
-  const [resume] = useState(() => (returning?.scope === scope ? returning : undefined))
+  const [from, preset] = useState<TransferProps['preset']>()
+  const [resume] = useState(() => (!api.preset && returning?.scope === scope ? returning : undefined))
   useEffect(() => {
     returning = undefined
   }, [])
@@ -162,6 +163,17 @@ function TransferPage({ api }: { api: TransferProps }) {
     readFile(api.archive)
     api.onConsumed?.()
   }, [api.archive])
+  useEffect(() => {
+    if (!api.preset || api.archive) return
+    preset(api.preset)
+    pick(new Set(api.preset.keys))
+    choose('delivery')
+    rename(api.preset.title)
+    inspect(false)
+    setReview(undefined)
+    finish(undefined)
+    api.onConsumed?.()
+  }, [api.preset])
   function switchMode(next: Flow) {
     if (next === flow || task.current) return
     inspect(false)
@@ -305,6 +317,23 @@ function TransferPage({ api }: { api: TransferProps }) {
                   )
                 })}
               </nav>
+              {from && !restoring && !pending && !reviewing && (
+                <div className="lypack-preset">
+                  <PackageOpen size={18} />
+                  <span>
+                    <b>
+                      {from.from} · {from.title}
+                    </b>
+                    <small>
+                      已找到 {items.filter((i) => from.keys.includes(i.key)).length} / {from.keys.length}{' '}
+                      项本机成果，核对后可增减选择。未找到的作品可能已移除。
+                    </small>
+                  </span>
+                  <button onClick={() => preset(undefined)} aria-label="关闭来源说明">
+                    <X size={16} />
+                  </button>
+                </div>
+              )}
               <div className="lypack-grid">
                 <Summary
                   flow={flow}

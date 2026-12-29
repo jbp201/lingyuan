@@ -1,6 +1,7 @@
 import type { Attachment, ChatEntry, Data, Flow, Note, Project, Skill, Thread } from '../core/types'
 import { redactShare } from '../sync/wire'
 import { readQuestions } from '../core/questions'
+import { copyPlan, projectPlan, readPlan, readStepLink, remapStep } from '../plans/transfer'
 
 export type Choices = {
   chats: boolean
@@ -143,6 +144,8 @@ function message(r: Bag, attachments: boolean): ChatEntry {
     at: stamp(r.at),
     text: plain(r.text, 8000000),
     questions: r.role === 'assistant' ? readQuestions(r.questions, redactShare) : undefined,
+    plan: readPlan(r.plan as ChatEntry['plan'], redactShare),
+    planStep: readStepLink(r.planStep as ChatEntry['planStep'], redactShare),
     mode: 'chat',
     state: r.role === 'assistant' ? (r.state === 'done' ? 'done' : 'stopped') : undefined,
     attachments:
@@ -155,10 +158,30 @@ function message(r: Bag, attachments: boolean): ChatEntry {
         : undefined,
   }
 }
+function remapPlans(entries: ChatEntry[], ids: Map<string, string>) {
+  return entries.map((m) => ({ ...m, plan: copyPlan(m.plan, ids), planStep: remapStep(m.planStep, ids) }))
+}
+function recoveredEntries(entries: ChatEntry[], attachments: boolean) {
+  const ids = new Map(entries.map((m) => [m.id, uid()]))
+  return remapPlans(
+    entries.map((m) => ({
+      ...m,
+      id: ids.get(m.id)!,
+      attachments: attachments ? m.attachments : undefined,
+    })),
+    ids,
+  )
+}
 function thread(r: Bag, attachments: boolean): Thread {
+  const ids = new Map<string, string>()
+  const entries = list(r.entries, 50000, (m) => {
+    const value = message(m, attachments)
+    if (typeof m.id === 'string') ids.set(m.id, value.id)
+    return value
+  })
   return {
     ...header(r),
-    entries: list(r.entries, 50000, (m) => message(m, attachments)),
+    entries: remapPlans(entries, ids),
     usePriorMaterials: r.usePriorMaterials !== false,
     project: ref(r.project),
     pinned: r.pinned === true,
@@ -208,12 +231,19 @@ export function selected(data: Data, choose: Choices) {
   return { threads, notes, projects, skills, flows, favorites, preferences }
 }
 export function makeContents(data: Data, choices: Choices) {
+  const chosen = selected(data, choices)
   const raw = {
     format: 'lingyuan.portable',
     v: 1,
     uid: uid(),
     created: Date.now(),
-    ...selected(data, choices),
+    ...chosen,
+    threads: chosen.threads.map((t) => ({
+      ...t,
+      entries: t.entries.map((m) =>
+        m.plan ? { ...m, plan: projectPlan(t, m.id, m.plan, redactShare) } : m,
+      ),
+    })),
   }
   return readContents(raw, choices.attachments)
 }
@@ -251,11 +281,7 @@ export function mergeContent(data: Data, c: Contents, builtins: Skill[], choices
         ...t,
         id: uid(),
         project: map(t.project),
-        entries: t.entries.map((m) => ({
-          ...m,
-          id: uid(),
-          attachments: choices.attachments ? m.attachments : undefined,
-        })),
+        entries: recoveredEntries(t.entries, choices.attachments),
       }))
     : []
   const notes = choices.notes ? c.notes.map((n) => ({ ...n, id: uid(), project: map(n.project) })) : []
