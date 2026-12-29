@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import {
   ArrowRight,
   BookCopy,
@@ -54,13 +54,16 @@ const group = (pattern: Pattern) => skillById(pattern.role)?.group || '待关联
 
 export default function FormLibrary() {
   const list = useData((s) => s.taskForms)
-  const focus = useUI.getState().focusForm
+  const focus = useUI((s) => s.focusForm)
   const [filter, choose] = useState('全部')
   const [search, find] = useState('')
-  const [panel, show] = useState<Panel | undefined>(() => {
-    const item = list.find((item) => item.id === focus)
-    if (item) return { mode: 'fill', item }
-  })
+  const [panel, show] = useState<Panel>()
+  useEffect(() => {
+    if (!focus) return
+    const item = list.find((t) => t.id === focus) || templates.find((t) => t.id === focus)
+    if (item) show({ mode: 'fill', item })
+    useUI.setState({ focusForm: undefined })
+  }, [list, focus])
   const file = useRef<HTMLInputElement>(null)
   const all = [...list]
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated)

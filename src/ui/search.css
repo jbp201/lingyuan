@@ -69,6 +69,30 @@
 .ly-find-within .text-btn {
   flex: none;
 }
+.ly-result-line {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  min-width: 0;
+}
+.ly-result-line > [role='option'] {
+  flex: 1;
+  min-width: 0;
+}
+.ly-result-pin {
+  padding: 0;
+  color: var(--subtle);
+  width: 34px;
+  height: 38px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.ly-result-pin:is(:hover, :focus-visible, [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
 .ly-find-results {
   padding: 8px 10px;
   flex: 1;
@@ -77,7 +101,7 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
-.ly-find-results > button {
+.ly-result-line > [role='option'] {
   display: flex;
   align-items: center;
   text-align: left;
@@ -87,10 +111,10 @@
   border-radius: 11px;
   min-height: 54px;
 }
-.ly-find-results > button[aria-selected='true'] {
+.ly-result-line > [role='option'][aria-selected='true'] {
   background: var(--accent-soft);
 }
-.ly-find-results > button:not([aria-selected='true']) .ly-find-label {
+.ly-result-line > [role='option']:not([aria-selected='true']) .ly-find-label {
   margin-right: 26px;
 }
 .ly-find-results .row-data strong,
@@ -203,11 +227,11 @@
   .ly-find-results {
     padding: 7px;
   }
-  .ly-find-results > button {
+  .ly-result-line > [role='option'] {
     gap: 9px;
     padding-inline: 8px;
   }
-  .ly-find-results > button:not([aria-selected='true']) .ly-find-label {
+  .ly-result-line > [role='option']:not([aria-selected='true']) .ly-find-label {
     margin-right: 0;
   }
 }

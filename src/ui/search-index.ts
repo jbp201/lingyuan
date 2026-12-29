@@ -32,6 +32,7 @@ import {
 } from '../core/app'
 import { allSkills, skillCommand } from '../core/skills'
 import { kindLabels } from '../core/tools'
+import { pinChat, pinForm } from './pins'
 import { useDraftList } from '../core/drafts'
 import type { Thread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
@@ -41,10 +42,22 @@ import { invokeSkill } from './Composer'
 import { pages } from './navigation'
 import type { Glyph } from './primitives'
 
-export const groups = ['全部', '对话', '作品', '草稿', '项目', '笔记', '日程', '技能', '工具'] as const
+export const groups = [
+  '全部',
+  '对话',
+  '作品',
+  '草稿',
+  '项目',
+  '笔记',
+  '日程',
+  '模板',
+  '技能',
+  '工具',
+] as const
 export type Group = (typeof groups)[number]
 export type Result = {
   key: string
+  homeKey?: string
   group: Exclude<Group, '全部'>
   title: string
   note: string
@@ -58,7 +71,8 @@ const hints: Record<string, string> = {
   home: '开始 聊天 新建',
   planner: '日历 calendar ics 计划 提醒',
   tasks: '对话进度 历史 审核 手机任务',
-  studio: 'office word 论文 毕业答辩 文稿 报告 电子表格 excel ppt 幻灯片 pdf 文献 引文',
+  studio:
+    'office word 论文 毕业答辩 文稿 报告 电子表格 excel ppt 幻灯片 pdf 文献 引文 学术海报 月报 透视 返修 并排写作',
   team: '角色辩论 讨论 交叉评审 多模型 对比 compare',
   library: '资料库 收藏',
   code: 'code 编辑器 git 运行 项目 预览 javascript typescript',
@@ -71,7 +85,7 @@ const hints: Record<string, string> = {
   python: 'csv 数据分析 numpy pandas 统计 代码 画图',
   creative: '3d glb obj 建模 渲染 设计 游戏',
   board: '白板 思维导图 流程图 甘特图 画布',
-  scan: '扫描 ocr 识字 pdf 选页 手写 照片 遮挡',
+  scan: '扫描 ocr 识字 pdf 选页 手写 照片 遮挡 可检索 pdf',
   tools: '工具箱 二维码 智能打开',
   transfer: '打包 导入 恢复 zip',
   vault: '加密备份 换机 密码 恢复',
@@ -189,11 +203,35 @@ export function baseIndex(): Result[] {
       icon: ClipboardList,
       open: () => go('workflow'),
     })
+  for (const form of d.taskForms) {
+    collect.push({
+      key: pinForm(form.id),
+      group: '模板',
+      title: form.title,
+      icon: ClipboardList,
+      note: '个人任务模板 · ' + form.roleName,
+      words: form.fields.map((f) => f.name).join(' '),
+      at: form.updated,
+      open: () => go('skills', { focusForm: form.id }),
+    })
+  }
   return collect
 }
 export async function moreIndex(scope: string): Promise<Result[]> {
   const more: Result[] = []
   await Promise.allSettled([
+    import('../guides/forms/presets').then(({ templates }) => {
+      for (const form of templates)
+        more.push({
+          key: 'preset/' + form.id,
+          group: '模板',
+          title: form.title,
+          icon: ClipboardList,
+          note: '内置任务模板 · ' + form.roleName,
+          words: form.fields.map((f) => f.name).join(' '),
+          open: () => go('skills', { focusForm: form.id }),
+        })
+    }),
     import('../studio/library').then(async ({ listStudioItems }) => {
       for (const item of await listStudioItems(scope))
         more.push({
@@ -322,6 +360,7 @@ export function find(
           item: {
             group: '对话',
             key: t.id,
+            homeKey: pinChat(t.id),
             title: t.title,
             note: (t.origin ? t.origin.name + ' · ' : '') + when(t.updated),
             at: t.updated,
@@ -349,6 +388,7 @@ export function find(
           item: {
             group: '对话',
             key: t.id + '/' + m.id,
+            homeKey: pinChat(t.id, m.id),
             at: m.at,
             icon: MessageSquare,
             title: within ? snippet || files : t.title,

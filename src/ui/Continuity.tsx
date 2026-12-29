@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ArrowRight, ArrowUpRight, CircleCheckBig, FileCode2, MessageSquareText } from 'lucide-react'
-import { go, newest, openThread, scope, when } from '../core/app'
+import { go, newest, openThread, when } from '../core/app'
 import { useTasks } from './useTasks'
 import { busy } from '../core/runner'
 import { pendingQuestion } from '../core/questions'
 import { useHub } from '../sync/coordinator'
 import { usePlanLinks } from '../sync/plan-bridge'
-import { moreIndex, type Result } from './search-index'
+import type { Result } from './search-index'
 
 export function Attention() {
   const requests = useHub((s) => s.requests.length)
@@ -37,29 +37,10 @@ export function Attention() {
   )
 }
 const labels = ['全部', '对话', '作品'] as const
-export function ContinueWork() {
-  const [works, fill] = useState<Result[]>([])
+export function ContinueWork({ index }: { index: Result[] }) {
+  const works = index.filter((r) => r.group === '作品')
   const [view, pick] = useState<(typeof labels)[number]>('全部')
   const threads = useTasks()
-  useEffect(() => {
-    const owner = scope()
-    let active = true
-    const load = () =>
-      void moreIndex(owner)
-        .then((rows) => {
-          if (active && scope() === owner) fill(rows.filter((r) => r.group === '作品'))
-        })
-        .catch(() => {})
-    const timer = setTimeout(load, 300)
-    window.addEventListener('lingyuan:studio-changed', load)
-    window.addEventListener('lingyuan:board-change', load)
-    return () => {
-      active = false
-      clearTimeout(timer)
-      window.removeEventListener('lingyuan:studio-changed', load)
-      window.removeEventListener('lingyuan:board-change', load)
-    }
-  }, [])
   const recent = newest(threads.filter((t) => !t.archived))
     .slice(0, 8)
     .map((t) => {

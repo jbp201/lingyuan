@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState, useEffect } from 'react'
 import {
   ArrowRight,
   ChevronRight,
@@ -239,6 +239,10 @@ export default function Skills() {
   const [group, setGroup] = useState('全部')
   const [tab, setTab] = useState(useUI.getState().focusForm ? '任务模板' : '发现')
   const forms = tab === '任务模板'
+  const focusForm = useUI((s) => s.focusForm)
+  useEffect(() => {
+    if (focusForm) setTab('任务模板')
+  }, [focusForm])
   const [pick, setPick] = useState<Skill | undefined>(() => skillById(useUI.getState().focusSkill))
   const [editing, setEditing] = useState<{ skill: Skill; previous?: string }>()
   const [confirm, setConfirm] = useState(false)

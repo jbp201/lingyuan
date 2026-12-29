@@ -228,6 +228,7 @@ export type Data = {
   bindings: Binding[]
   flows: Flow[]
   taskForms: Pattern[]
+  homePins?: string[]
   planTemplates?: (WorkPlan & { id: string })[]
   workflowRuns: FlowProgress[]
   defaultMode: Mode

@@ -1,0 +1,233 @@
+.ly-pin-rail,
+.ly-pin-rail button,
+.ly-pin-rail > span,
+.ly-pin-selected header,
+.ly-pin-list > button,
+.ly-pin-chosen,
+.ly-pin-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ly-pin-rail {
+  justify-content: center;
+  margin: 16px 0 0;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-pin-rail > span {
+  flex: none;
+  gap: 5px;
+}
+@media (min-width: 761px) {
+  .ly-pin-rail:has(.ly-pin-more[aria-expanded='false']) {
+    flex-wrap: nowrap;
+  }
+  .ly-pin-rail .ly-pin-more {
+    flex: none;
+  }
+}
+.ly-pin-rail button {
+  min-width: 0;
+  max-width: min(235px, 100%);
+  padding: 7px 11px;
+  color: var(--text);
+  border-radius: 10px;
+  font-size: 13px;
+  background: var(--panel);
+  line-height: 1.45;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.ly-pin-rail svg {
+  flex-shrink: 0;
+}
+.ly-pin-rail button svg {
+  color: var(--accent);
+}
+.ly-pin-rail button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-pin-rail button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ly-pin-rail .ly-pin-more {
+  background: none;
+  color: var(--muted);
+  gap: 2px;
+}
+.ly-pin-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
+  gap: 17px;
+  align-items: start;
+  min-width: 0;
+}
+.ly-pin-selected,
+.ly-pin-library {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+.ly-pin-selected {
+  padding: 14px;
+  background: var(--panel);
+  border-radius: 15px;
+}
+.ly-pin-panel :is(header, div, button) {
+  min-width: 0;
+}
+.ly-pin-panel .icon-btn {
+  flex-shrink: 0;
+  width: 28px;
+  height: 32px;
+}
+.ly-pin-selected header {
+  justify-content: space-between;
+}
+.ly-pin-selected header b {
+  font-size: 14px;
+  font-weight: 630;
+}
+.ly-pin-panel small {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.ly-pin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+  max-height: min(48dvh, 500px);
+  overscroll-behavior: contain;
+}
+.ly-pin-library .categories {
+  gap: 2px;
+}
+.ly-pin-library .categories button {
+  padding-inline: 10px;
+  flex: none;
+}
+.ly-pin-chosen,
+.ly-pin-list > button {
+  min-height: 55px;
+  flex: none;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  text-align: left;
+}
+.ly-pin-list > button {
+  cursor: pointer;
+  gap: 10px;
+  color: var(--text);
+}
+.ly-pin-list > button:hover {
+  background: var(--panel);
+}
+.ly-pin-list > button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-pin-list > button svg {
+  flex: none;
+  color: var(--accent);
+}
+.ly-pin-list > button:not([aria-pressed='true']) svg:last-of-type {
+  color: var(--muted);
+}
+.ly-pin-list .row-data {
+  flex: 1;
+  min-width: 0;
+}
+.ly-pin-list .row-data :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ly-pin-list strong {
+  font-size: 14px;
+  font-weight: 560;
+}
+.ly-pin-chosen {
+  gap: 2px;
+  padding-inline: 7px 4px;
+  background: var(--surface);
+}
+.ly-pin-index {
+  min-width: 18px;
+  color: var(--subtle);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-pin-empty {
+  justify-content: center;
+  flex-direction: column;
+  min-height: 92px;
+  color: var(--subtle);
+}
+@media (max-width: 760px) {
+  .ly-pin-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .ly-pin-selected {
+    padding: 12px;
+  }
+  .ly-pin-selected .ly-pin-list {
+    max-height: 29dvh;
+  }
+  .ly-pin-library .ly-pin-list {
+    max-height: 42dvh;
+  }
+  .ly-pin-panel .icon-btn {
+    width: 30px;
+    height: 35px;
+  }
+  .ly-pin-rail {
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .ly-pin-rail > span {
+    display: none;
+  }
+  .ly-pin-rail .ly-pin-more {
+    flex: 1 0 100%;
+    max-width: 100%;
+    justify-content: center;
+    min-height: 26px;
+    padding-block: 2px;
+  }
+  .ly-pin-rail button {
+    max-width: calc(50% - 4px);
+    font-size: 12px;
+    min-height: 35px;
+  }
+  .home-inner .launch-title button.ly-manage-pins span {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  .ly-pin-chosen {
+    padding-inline: 6px;
+  }
+  .ly-pin-panel .icon-btn {
+    width: 27px;
+  }
+  .ly-pin-index {
+    display: none;
+  }
+  .home-inner .launch-title button.ly-manage-pins svg {
+    display: block;
+  }
+}

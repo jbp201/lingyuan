@@ -1,36 +1,26 @@
-.ly-home-forms {
-  display: flex;
-  align-items: center;
-  justify-content: safe center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  max-width: 100%;
-  overflow-x: auto;
-  margin: 14px auto 0;
-  scrollbar-width: none;
+.home-hero h1 {
+  text-wrap: balance;
 }
-.ly-home-forms button {
-  flex-shrink: 0;
-  max-width: min(220px, 60vw);
+.home-hero h1 .ly-home-name,
+.home-hero h1 .ly-home-question {
+  color: inherit;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 13px;
-  padding: 6px 10px;
-  color: var(--text);
-  background: var(--panel);
-  border-radius: 8px;
 }
-.ly-home-forms button:first-child {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: none;
-  color: var(--muted);
-  padding-left: 0;
+.home-hero h1 .ly-home-name::after {
+  content: '，';
 }
-.ly-home-forms button:hover {
-  color: var(--accent);
+@media (max-width: 560px) {
+  .home-hero h1 .ly-home-name {
+    display: block;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 520;
+    letter-spacing: 0;
+    margin: 0 0 3px;
+  }
+  .home-hero h1 .ly-home-name::after {
+    content: '';
+  }
 }
 .ly-choose-layout {
   display: flex;

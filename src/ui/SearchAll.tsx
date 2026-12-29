@@ -1,11 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { CornerDownLeft, Search, X } from 'lucide-react'
+import { CornerDownLeft, Search, X, Pin, PinOff } from 'lucide-react'
 import { data, newChat, scope, show, useUI, short } from '../core/app'
 import { Modal, Spinner } from './primitives'
 import { hub } from '../sync/coordinator'
 import { visibleThreads } from '../sync/paths'
 import { baseIndex, find, groups, moreIndex, type Group, type Result } from './search-index'
 import './search.css'
+import { pinKey, togglePin, useHomePins } from './pins'
 
 function Painted({ text, query }: { text: string; query: string }) {
   const token = query.replace(/^[/>]/, '').trim().toLowerCase().split(/\s+/)[0]
@@ -56,6 +57,8 @@ export function SearchAll() {
     [term, group, current, base, more, threads],
   )
   const choice = Math.max(0, Math.min(rows.length - 1, active))
+  const pins = useHomePins()
+  const itemKey = pinKey(rows[choice])
   const selectedGroup = term.startsWith('/') ? '技能' : term.startsWith('>') ? '工具' : group
   useEffect(() => {
     const box = filters.current
@@ -102,6 +105,11 @@ export function SearchAll() {
             }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                e.preventDefault()
+                if (itemKey && query === term && !e.repeat) togglePin(itemKey)
+                return
+              }
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault()
                 jump(choice + (e.key === 'ArrowDown' ? 1 : -1))
@@ -168,32 +176,52 @@ export function SearchAll() {
       <div className="ly-find-results" id="ly-results" role="listbox" aria-label="搜索结果" ref={area}>
         {rows.map((item, i) => {
           const Icon = item.icon
+          const key = pinKey(item)
+          const fixed = key && pins.includes(key)
+          const title = fixed
+            ? '从首页取消'
+            : key?.startsWith('thread/') && key.split('/').length === 3
+              ? '固定消息到首页'
+              : '固定到首页'
           return (
-            <button
-              id={'ly-result-' + i}
-              key={item.group + item.key}
-              type="button"
-              role="option"
-              aria-selected={i === choice}
-              onPointerMove={(e) => {
-                if (e.pointerType === 'mouse') move(i)
-              }}
-              onClick={() => open(item)}
-            >
-              <span className="ly-find-glyph" data-kind={item.group}>
-                <Icon size={17} />
-              </span>
-              <span className="row-data">
-                <strong>
-                  <Painted text={item.title} query={term} />
-                </strong>
-                <small>
-                  <Painted text={item.note} query={term} />
-                </small>
-              </span>
-              <small className="ly-find-label">{item.group}</small>
-              {i === choice && <CornerDownLeft size={14} className="ly-find-enter" />}
-            </button>
+            <div key={item.group + item.key} className="ly-result-line" role="presentation">
+              <button
+                id={'ly-result-' + i}
+                type="button"
+                role="option"
+                aria-selected={i === choice}
+                onPointerMove={(e) => {
+                  if (e.pointerType === 'mouse') move(i)
+                }}
+                onClick={() => open(item)}
+              >
+                <span className="ly-find-glyph" data-kind={item.group}>
+                  <Icon size={17} />
+                </span>
+                <span className="row-data">
+                  <strong>
+                    <Painted text={item.title} query={term} />
+                  </strong>
+                  <small>
+                    <Painted text={item.note} query={term} />
+                  </small>
+                </span>
+                <small className="ly-find-label">{item.group}</small>
+                {i === choice && <CornerDownLeft size={14} className="ly-find-enter" />}
+              </button>
+              {key && (
+                <button
+                  className="ly-result-pin"
+                  type="button"
+                  title={title}
+                  aria-pressed={!!fixed}
+                  aria-label={title + ' · ' + item.title}
+                  onClick={() => togglePin(key)}
+                >
+                  {fixed ? <PinOff size={15} /> : <Pin size={15} />}
+                </button>
+              )}
+            </div>
           )
         })}
         {!busy && !rows.length && (
@@ -218,6 +246,7 @@ export function SearchAll() {
       <div className="ly-find-bottom">
         <span>{rows.length === 100 ? '显示前 100 条' : rows.length + ' 项'} · 仅搜索本机</span>
         <span>{current ? '↑ ↓ 选择 · Enter 定位' : '/ 调用技能　> 找工具　↑ ↓ 选择'}</span>
+        {itemKey && <span>Ctrl + D 固定</span>}
       </div>
     </Modal>
   )

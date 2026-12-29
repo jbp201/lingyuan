@@ -1,4 +1,7 @@
-import { ArrowUpRight, BookOpenText, GraduationCap, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUpRight, BookOpenText, GraduationCap, SlidersHorizontal, Sparkles, Pin } from 'lucide-react'
+import HomePins, { useHomeLibrary } from './HomePins'
+import { useHomePins } from './pins'
 import { go, show, useData, useUI, scope, openPlan } from '../core/app'
 import { usePlannerStatus } from '../planner/status'
 import { PlannerCompact } from '../planner/PlannerCompact'
@@ -55,9 +58,9 @@ export function Home() {
   const role = skillById(useUI((s) => s.skillId))
   const layout = useData((s) => s.layout) || defaultLayout
   const favorites = useData((s) => s.favorites)
-  const fixed = useData((s) => s.taskForms)
-    .filter((t) => t.pinned)
-    .sort((a, b) => b.updated - a.updated)
+  const fixed = useHomePins()
+  const [managing, manage] = useState(false)
+  const index = useHomeLibrary(managing || layout.showRecent || fixed.length > 0)
   const prompts = [...new Set([...favorites.slice(0, 4), ...modes[layout.preset].roles])]
     .filter((k) => !!skillById(k))
     .slice(0, 5)
@@ -74,7 +77,10 @@ export function Home() {
               role.name
             ) : (
               <>
-                {name && name.length <= 8 ? name + '，' : ''}今天想完成<span>什么？</span>
+                {name && name.length <= 8 && <span className="ly-home-name">{name}</span>}
+                <span className="ly-home-question">
+                  今天想完成<span>什么？</span>
+                </span>
               </>
             )}
           </h1>
@@ -101,20 +107,8 @@ export function Home() {
                 )
               })}
         </div>
-        {!role && fixed.length > 0 && (
-          <nav className="ly-home-forms" aria-label="固定任务模板">
-            <button onClick={() => go('skills', { focusForm: 'all' })}>
-              任务模板 <ArrowUpRight size={14} />
-            </button>
-            {fixed.slice(0, 4).map((t) => (
-              <button key={t.id} title={t.title} onClick={() => go('skills', { focusForm: t.id })}>
-                {t.title}
-              </button>
-            ))}
-            {fixed.length > 4 && (
-              <button onClick={() => go('skills', { focusForm: 'all' })}>全部 {fixed.length} 项</button>
-            )}
-          </nav>
+        {(!!fixed.length || managing) && (
+          <HomePins pins={fixed} manage={managing} hide={!!role} close={() => manage(false)} more={index} />
         )}
         <Attention />
         <DeviceActions home />
@@ -123,6 +117,15 @@ export function Home() {
           <h2>常用工具</h2>
           <div className="row">
             <DraftShelf small />
+            <button
+              className="text-btn subtle ly-manage-pins"
+              aria-label="管理首页固定项"
+              title="管理首页固定项"
+              onClick={() => manage(true)}
+            >
+              <Pin size={14} />
+              <span>固定</span>
+            </button>
             <button
               className="text-btn subtle"
               aria-label="编辑常用工具"
@@ -167,7 +170,7 @@ export function Home() {
             </button>
           </nav>
         )}
-        {layout.showRecent && <ContinueWork />}
+        {layout.showRecent && <ContinueWork index={index || []} />}
       </div>
     </div>
   )
