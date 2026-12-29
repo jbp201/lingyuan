@@ -26,7 +26,7 @@
 .ly-book .book-heading span {
   font-size: 13px;
   font-weight: 680;
-  color: var(--accent, #5447d5);
+  color: var(--accent, #096658);
 }
 .book-query {
   display: flex;
@@ -37,10 +37,10 @@
 }
 .book-query input,
 .book-query button {
-  border: 1px solid #dcdff0;
+  border: 1px solid #dce4e0;
   border-radius: 12px;
   background: white;
-  color: #343b64;
+  color: #263831;
   min-height: 45px;
   font: inherit;
   font-size: 14px;
@@ -50,7 +50,7 @@
   min-width: 0;
   flex: 1 1 220px;
   font-size: 16px;
-  background: #f7f8fe;
+  background: #f6f9f7;
 }
 .book-query button {
   font-weight: 600;
@@ -61,24 +61,24 @@
   cursor: default;
 }
 .book-query #book-expand {
-  background: #5045c7;
+  background: #116452;
   color: white;
-  border-color: #5045c7;
+  border-color: #116452;
 }
 .ly-book :is(summary, input, button):focus-visible {
-  outline: 2px solid #5045c7;
+  outline: 2px solid #116452;
   outline-offset: 2px;
 }
 #book-count {
   display: block;
-  color: #6a728c;
+  color: #5b6863;
   font-size: 13px;
   margin-bottom: 20px;
 }
 .ly-book .book-entry {
   scroll-margin-top: 24px;
   margin: 0 0 12px;
-  border: 1px solid #e0e3f0;
+  border: 1px solid #dde4e1;
   border-radius: 17px;
   background: white;
   overflow: hidden;
@@ -101,7 +101,7 @@
 }
 .ly-book .book-entry[open] summary,
 .ly-book .book-entry summary:hover {
-  background: #f6f6ff;
+  background: #f2f7f4;
 }
 .book-entry .book-num {
   display: grid;
@@ -109,23 +109,23 @@
   font-size: 13px;
   line-height: 36px;
   border-radius: 11px;
-  background: #eeedff;
-  color: #4e43bd;
+  background: #e2f0ea;
+  color: #105b4e;
   font-weight: 700;
 }
 .book-entry .book-title {
   display: grid;
   gap: 4px;
-  color: #202442;
+  color: #1b2522;
   font-size: 17px;
   line-height: 1.45;
 }
 .book-entry .book-title small {
-  color: #5b637c;
+  color: #55635e;
   font-size: 13px;
 }
 .book-entry .book-toggle {
-  color: #5751be;
+  color: #146453;
   font-size: 24px;
   line-height: 20px;
   text-align: center;
@@ -135,7 +135,7 @@
 }
 .book-match {
   grid-column: 2 / -1;
-  color: #50549b;
+  color: #375e54;
   font-size: 14px;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -145,7 +145,7 @@
 }
 .ly-book .book-body {
   padding: 5px clamp(16px, 3vw, 28px) 22px;
-  color: #303759;
+  color: #263730;
   overflow-wrap: anywhere;
 }
 .ly-book .book-body h4 {
@@ -169,7 +169,7 @@
 .ly-book .book-body pre {
   white-space: pre-wrap;
   padding: 14px;
-  background: #f5f6ff;
+  background: #f3f7f6;
   border-radius: 12px;
   font-size: 13px;
 }
@@ -180,7 +180,7 @@
   border-collapse: collapse;
 }
 .ly-book .book-body :is(td, th) {
-  border: 1px solid #e2e6f2;
+  border: 1px solid #dde5e1;
   padding: 8px 11px;
   vertical-align: top;
   text-align: left;
@@ -192,13 +192,13 @@
   text-align: center;
 }
 .ly-book .book-body th {
-  background: #f5f7fe;
+  background: #f2f6f4;
 }
 .ly-book .book-body blockquote {
-  border-left: 3px solid #7569df;
+  border-left: 3px solid #127663;
   margin: 18px 0;
   padding: 4px 20px;
-  background: #f8f8ff;
+  background: #f3f7f6;
 }
 .ly-book .book-top {
   display: inline-block;

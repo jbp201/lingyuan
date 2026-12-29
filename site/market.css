@@ -33,13 +33,13 @@
   padding: 7px 13px;
   border: 1px solid #ffffff4f;
   border-radius: 12px;
-  background: #121e4bbd;
+  background: #112922bd;
   color: #fff;
   font-size: 14px;
   font-weight: 650;
   white-space: nowrap;
 }
-.skill-poster .classroom-link:hover {background:#242866}
+.skill-poster .classroom-link:hover {background:#193c33}
 @media(max-width:600px){.skill-poster .classroom-link{font-size:13px;min-height:42px}}
 
 .market-entry {
@@ -127,7 +127,7 @@
 #market-top:hover,
 #market-reset:hover,
 #market-retry:hover {
-  color: #3528b7;
+  color: #075b4d;
   text-decoration: underline;
 }
 .market-intro {
@@ -152,17 +152,17 @@
   gap: 16px;
 }
 .market-search {
-  border: 1px solid #d8deec;
-  background: #f9faff;
+  border: 1px solid #d6dfdb;
+  background: #f8fbfa;
   border-radius: 12px;
   padding: 0 12px;
   gap: 8px;
   height: 45px;
-  color: #646e89;
+  color: #58665f;
 }
 .market-search:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px #5649d81a;
+  box-shadow: 0 0 0 3px #13544216;
   background: white;
 }
 #catalog .market-search input {
@@ -175,7 +175,7 @@
   border: none;
 }
 .market-search input::placeholder {
-  color: #6a728b;
+  color: #606c68;
 }
 #market-groups {
   display: flex;
@@ -190,7 +190,7 @@
   gap: 5px;
   font-size: 14px;
   font-weight: 650;
-  color: #535b76;
+  color: #4e5b55;
   border-radius: 10px;
   padding: 8px 10px;
   min-height: 38px;
@@ -200,14 +200,14 @@
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 580;
-  color: #6e7796;
+  color: #5e6b65;
 }
 .market-chip[aria-pressed='true'] {
   color: #fff;
   background: var(--accent);
 }
 .market-chip[aria-pressed='true'] small {
-  color: #eeeaff;
+  color: #e0eee9;
 }
 .market-chip:not([aria-pressed='true']):hover {
   color: var(--accent);
@@ -225,7 +225,7 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 7px 11px;
-  color: #3d4963;
+  color: #354941;
 }
 .market-filter input {
   flex: none;
@@ -251,7 +251,7 @@
 }
 #catalog .market-meta #catalog-state {
   font-size: 13px;
-  color: #59627d;
+  color: #54635c;
   margin: 0;
 }
 #market-feedback {
@@ -263,7 +263,7 @@
   gap: 9px 22px;
   flex-wrap: wrap;
   margin: -1px 0 20px;
-  background: linear-gradient(102deg, #f0f9fb, #f7f7ff);
+  background: linear-gradient(102deg, #f2f8f5, #f5f8f6);
   border-radius: 13px;
   padding: 9px 16px;
   font-size: 13.5px;
@@ -271,14 +271,14 @@
 #market-picks > span {
   font-weight: 660;
   font-size: 13px;
-  color: #3d5369;
+  color: #354e45;
 }
 .market-pick {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-height: 32px;
-  color: #325478;
+  color: #2c5247;
   font-weight: 590;
   line-height: 1.5;
 }
@@ -303,7 +303,7 @@
   flex-direction: column;
   gap: 12px;
   border: 1px solid var(--line);
-  box-shadow: 0 2px 6px #253c6604;
+  box-shadow: 0 2px 6px #1d392f09;
   border-radius: 17px;
   background: white;
   transition:
@@ -313,8 +313,8 @@
 }
 #catalog .skill-list article:hover,
 #catalog .skill-list article:focus-within {
-  border-color: #afa9ed;
-  box-shadow: 0 10px 29px #493f9e0d;
+  border-color: #93b7aa;
+  box-shadow: 0 10px 29px #18372e0d;
 }
 #skill-list article > .market-row:first-child {
   display: grid;
@@ -342,8 +342,8 @@
   height: 43px;
   width: 43px;
   border-radius: 13px;
-  background: #eeefff;
-  color: #5145cf;
+  background: #e9f4f0;
+  color: #075f51;
 }
 .market-icon[data-tone='teal'] {
   background: #dcf7f6;
@@ -500,7 +500,7 @@
 }
 #market-empty {
   text-align: center;
-  background: #f8f9fd;
+  background: #f6f8f7;
   padding: 34px 14px;
   border-radius: 16px;
   line-height: 1.7;

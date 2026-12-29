@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f7f8ff">
+  <meta name="theme-color" content="#f7f9f8">
   <title>灵元 · Windows 和 Android 上的智能工作台</title>
   <meta name="description" content="电脑端写代码、看论文和做表格。手机端可独立使用，或用局域网和灵元账号接续桌面任务。下载灵元 Windows 客户端和安卓 App。">
   <link rel="icon" href="./media/mark.svg">
@@ -24,18 +24,37 @@
     <section class="hero wrap">
       <div class="intro">
         <p class="eyebrow"><i></i> WINDOWS & ANDROID</p>
-        <h1>电脑上的任务，<br>拿起手机<span>继续。</span></h1>
-        <p class="lede">把论文、报表或代码任务放进同一个项目。让灵元按步骤做，离开工位后，用安卓 App 回复问题、核对结果、继续下一步。</p>
-        <div class="actions"><a href="#download" class="cta">获取灵元 <span>↓</span></a><a href="./guide.html" class="cta outline">快速上手 <span>↗</span></a></div>
-        <p class="hint">两端都能单独使用。<a href="./samples.html">试用练习材料 ↗</a>　<a href="#view-voice">看看课堂工具 ↗</a>　<a href="./manual.html">搜索完整手册 ↗</a></p>
+        <h1>发一句话，<br>拿到<span>文件。</span></h1>
+        <p class="lede">在灵元的对话里做演示、整理表格、修改项目代码。离开电脑，用手机拍下资料，回复问题，接着做同一件事。</p>
+        <div class="actions"><a href="#download" class="cta">下载灵元 <span>↓</span></a><a href="#examples" class="cta outline">看看成品 <span>↓</span></a></div>
+        <p class="hint">电脑和手机都可独立使用。<a href="./guide.html">快速上手 ↗</a>　<a href="./manual.html">使用手册 ↗</a></p>
       </div>
       <div class="dual">
-        <div class="aura"></div>
-        <svg class="orbital" viewBox="0 0 800 480" aria-hidden="true"><path d="M12 426C-122 313 532-82 750 16Q890 111 534 275"/><path d="M130 420C206 548 861 251 763 109"/></svg>
-        <div class="desktop-frame"><span class="mock-bar"><i></i><i></i><i></i></span><img src="./media/home.webp" width="1440" height="926" alt="灵元桌面工作台的任务输入、技能和常用工具"></div>
-        <div class="phone-frame"><img fetchpriority="high" src="./media/phone.webp" width="864" height="1920" alt="灵元安卓端深色模式"></div>
-        <svg class="glint" viewBox="0 0 80 80" aria-hidden="true"><path fill="#57d6be" d="M31 10q4 24 25 27-22 5-25 28Q27 43 6 37q21-4 25-27"/><path fill="#8070ef" d="M62 1q2 14 15 16-13 3-15 16-2-13-15-16Q60 14 62 1"/></svg>
+        <button type="button" class="desktop-frame" aria-label="放大 Windows 首页"><img src="./media/desk-start.png" width="1440" height="927" alt="灵元 Windows 首页可直接选择文件夹、模型、思考强度和电脑操作"></button>
+        <button type="button" class="phone-frame" aria-label="放大 Android 首页"><img fetchpriority="high" src="./media/mobile-start.png" width="864" height="1920" alt="灵元 Android 首页的拍照、相册、文件和录音快捷入口"></button>
       </div>
+    </section>
+    <section class="examples wrap" id="examples" aria-labelledby="example-title">
+      <div class="example-tabs" role="group" aria-label="切换交付示例">
+        <h2 id="example-title">试试这样说</h2>
+        <button type="button" data-result="slides" aria-pressed="true">做演示</button>
+        <button type="button" data-result="code" aria-pressed="false">写网页</button>
+        <button type="button" data-result="sheet" aria-pressed="false">整理报表</button>
+      </div>
+      <div class="example-view">
+        <div class="example-prompt">
+          <p id="say-this" aria-live="polite">给大一新生做一份 4 页 PPT《从纸笔到共享笔记》。要有封面、工具对照、三步入门和行动小结，文字和表格都能编辑。</p>
+          <button type="button" id="copy-prompt">复制这句话</button>
+        </div>
+        <a id="example-download" href="./samples/shared-notes.pptx" download>
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M9 13h6M9 17h4"/>
+          </svg>
+          <span><strong id="example-name">从纸笔到共享笔记</strong><small id="example-format">PPTX　·　4 页　·　下载示例</small></span>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+        </a>
+      </div>
+      <p id="example-note">可直接下载查看。打开灵元后粘贴任务，换成你自己的主题再发送。</p>
     </section>
     <section class="showcase wrap" id="showcase">
       <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>切换下方工具，查看灵元实际界面。截图中的账号、材料和用量均为演示数据。</p></div>
@@ -96,6 +115,8 @@
           <p class="eyebrow">02　设备接力</p><h2>下一步，在手机上决定</h2>
           <p class="lede">手机上的对话可以回到电脑，电脑上的任务也能在手机上回复、补充要求或停止。原设备保持运行，才能继续执行任务。</p>
           <div class="device-shot-choice" role="group" aria-label="切换手机画面">
+            <button type="button" data-phone="mobileDay" aria-pressed="false">拍照与录音</button>
+            <button type="button" data-phone="mobileAdd" aria-pressed="false">添加材料</button>
             <button type="button" data-phone="mobileList" aria-pressed="true">任务中心</button>
             <button type="button" data-phone="mobileProgress" aria-pressed="false">跟进进度</button>
             <button type="button" data-phone="mobileTask" aria-pressed="false">审核操作</button>

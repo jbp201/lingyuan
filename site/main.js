@@ -109,7 +109,58 @@ $('#scene-link').addEventListener('click',async event=>{
 })
 addEventListener('hashchange',routeExample)
 routeExample()
+const workSamples={
+  slides:{
+    prompt:$('#say-this').textContent,
+    name:'从纸笔到共享笔记', format:'PPTX　·　4 页　·　下载示例',file:'shared-notes.pptx',
+    note:$('#example-note').textContent
+  },
+  code:{
+    prompt:'为校园读书社做一个「周末交换书单」活动网页。写清时间、地点和参加方式，兼顾电脑和手机。只用本地 HTML 和 CSS，打包成 ZIP。',
+    name:'周末交换书单',format:'ZIP　·　2 个源文件　·　下载示例',file:'reading-club.zip',
+    note:'示例为虚构活动。解压后打开 index.html 查看，修改 style.css 调整样式。'
+  },
+  sheet:{
+    prompt:'把服务站三个月的模拟记录整理成 Excel 月报。按月对比任务量和完成率，保留可以回查的明细。',
+    name:'服务站月报',format:'XLSX　·　含练习明细　·　下载示例',file:'service-month.xlsx',
+    note:'示例取自灵元的练习项目。要复算自己的月报，请在灵元中附上有权使用的原始表格。'
+  },
+}
+const copyPrompt=$('#copy-prompt')
+let resetStatus
+for(const item of document.querySelectorAll('[data-result]'))item.addEventListener('click',()=>{
+  const example=workSamples[item.dataset.result]
+  if(!example)return
+  for(const peer of document.querySelectorAll('[data-result]'))peer.setAttribute('aria-pressed',String(item===peer))
+  $('#say-this').textContent=example.prompt
+  $('#example-name').textContent=example.name
+  $('#example-format').textContent=example.format
+  $('#example-download').href='./samples/'+example.file
+  $('#example-note').textContent=example.note
+  copyPrompt.textContent='复制这句话'
+})
+copyPrompt.addEventListener('click',async()=>{
+  const text=$('#say-this').textContent
+  clearTimeout(resetStatus)
+  try{
+    await navigator.clipboard.writeText(text)
+    if(text!==$('#say-this').textContent)return
+    copyPrompt.textContent='已复制'
+  }catch{
+    if(text!==$('#say-this').textContent)return
+    const selection=window.getSelection()
+    const range=document.createRange()
+    range.selectNodeContents($('#say-this'))
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    copyPrompt.textContent='请复制选中文本'
+  }
+  resetStatus=setTimeout(()=>{copyPrompt.textContent='复制这句话'},2200)
+})
+
 const phoneCaptions={
+  mobileDay:'灵元手机端可直接拍照、选图、导入文件或录音',
+  mobileAdd:'对话里添加照片和文档、选技能或查找知识库证据',
   mobileTable:'安卓端离线识表，核对模拟表格中的汉字、负金额与空白单元格',
   mobileList:'在安卓任务中心查看电脑发来的对话和任务进度',
   mobileHandoff:'将读书会对话中的两条消息交给工作室电脑继续',
@@ -121,12 +172,12 @@ for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('cli
   const mode=b.dataset.phone
   if(!Object.hasOwn(phoneCaptions,mode))return
   const image=$('#relay-screen')
-  image.src='./media/'+mode+'.webp'
+  image.src='./media/'+mode+(['mobileDay','mobileAdd'].includes(mode)?'.png':'.webp')
   image.alt=phoneCaptions[mode]
   document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
   if(matchMedia('(max-width:730px)').matches)image.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 })
-for(const zoom of document.querySelectorAll('.zoom,.relay-phone button'))zoom.addEventListener('click',()=>{
+for(const zoom of document.querySelectorAll('.zoom,.relay-phone button,.dual button'))zoom.addEventListener('click',()=>{
   const screenshot=zoom.querySelector('img')
   $('#zoom img').src=screenshot.src
   $('#zoom img').alt=screenshot.alt

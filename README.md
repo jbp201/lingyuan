@@ -13,7 +13,7 @@
   <a href="https://tonkenbyg.com/lingyuan/privacy.html">数据与隐私</a>
 </p>
 
-![灵元工作台的对话、技能、常用工具与离线手册](./site/media/home.webp)
+![灵元工作台的对话、技能、常用工具与离线手册](./site/media/desk-start.png)
 
 灵元是面向 Windows 和 Android 的个人智能工作台。两个客户端共用自研智能体、设备协议和作品编辑器。可使用灵元账号、个人 DeepSeek 或兼容的模型服务，无需另外安装 AI 桌面端或命令行客户端。
 
@@ -22,6 +22,8 @@
 **在手机上随手记录**　拍照、选图、导入文件或录音。可以先在本机提取文字，只把确认过的部分交给模型。跨设备时，从「任务」跟进另一台设备正在做的事。
 
 **先用一份练习材料试试。** 在「练习材料」打开有导师批注的论文，核对建议，在「灵元工具」准备一份送审副本，或从表格生成答辩演示。也可以选择「服务站月报交付」，在一个可刷新的工作簿、[Word 简报](site/samples/service-brief.docx)和[五页演示](site/samples/service-review.pptx)之间核对同一组记录。从选材到导出都可以在本机完成。按 F1 或从设置打开离线手册。
+
+可以先下载三份示例。打开[四页演示](site/samples/shared-notes.pptx)查看表格和讲者备注，在[读书会网页源码](site/samples/reading-club.zip)中编辑文字和样式，或用[服务站工作簿](site/samples/service-month.xlsx)练习复核数据。官网的[任务示例](https://tonkenbyg.com/lingyuan/#examples)可以复制相应的提问。
 
 ## 从一份任务单开始
 
@@ -55,7 +57,7 @@
 
 <table>
 <tr>
-<td width="33%"><img src="./site/media/phone.webp" alt="灵元安卓工作台"></td>
+<td width="33%"><img src="./site/media/mobile-start.png" alt="灵元安卓工作台"></td>
 <td width="33%"><img src="./site/media/mobileProgress.webp" alt="安卓端跟进电脑整理模拟观众反馈的进度"></td>
 <td width="33%"><img src="./site/media/mobileTask.webp" alt="安卓端审核电脑准备创建的会议纪要"></td>
 </tr>
