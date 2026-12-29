@@ -1,4 +1,5 @@
-import { BookOpenText, FolderOpen, ListChecks } from 'lucide-react'
+import { BookOpenText, FolderOpen, ListChecks, Files, BookOpenCheck } from 'lucide-react'
+import { openTour } from '../onboarding/tour'
 import { go, openStudio, show } from '../core/app'
 import { shortcut, type Shortcut } from './layout'
 import { pages } from './navigation'
@@ -10,6 +11,12 @@ const groups: Group[] = [
   {
     name: '文档办公',
     items: [
+      [
+        'outputs',
+        '对话文件',
+        '打开、保存或找回聊天生成的文件',
+        '导出 下载 作品 文件夹 生成结果 对话附件 Word Excel PPT PDF 源码 ZIP SVG',
+      ],
       [
         'word',
         'Word 文稿',
@@ -122,6 +129,7 @@ const groups: Group[] = [
   {
     name: '智能助手',
     items: [
+      ['intro', '新手引导', '六步了解灵元主要操作', '欢迎 入门 媒体 引导 新人 帮助 教程 怎么开始'],
       [
         'skills',
         '技能市场',
@@ -161,6 +169,8 @@ function entry([key, title, desc, aliases]: Item): Entry {
   const own: Record<string, Pick<Shortcut, 'icon' | 'open' | 'tone'>> = {
     local: { icon: FolderOpen, open: () => openStudio(), tone: 'blue' },
     guide: { icon: BookOpenText, open: () => show({ activeDialog: 'manual' }), tone: 'indigo' },
+    outputs: { icon: Files, open: () => show({ activeDialog: 'outputs' }), tone: 'teal' },
+    intro: { icon: BookOpenCheck, open: () => openTour(true), tone: 'green' },
     forms: { icon: ListChecks, open: () => go('skills', { focusForm: '@templates' }), tone: 'violet' },
     tasks: { icon: pages.tasks[1], open: () => go('tasks'), tone: 'rose' },
     settings: { icon: pages.settings[1], open: () => go('settings'), tone: 'indigo' },

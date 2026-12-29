@@ -445,7 +445,7 @@ export async function sendDraft() {
     !thread?.origin && ownsComputer(owner, s.thread) && useComputer.getState().status === 'active'
   const mode = modeForDraft(s, !!folder, granted)
   if (granted && mode !== 'chat' && busy(thread)) {
-    toast('电脑操作需要现场确认。请等待当前任务结束，或撤销授权后排队。', 'alert')
+    toast('电脑操作需在本机确认。请在当前任务结束后再发送，草稿已保留。', 'alert')
     return
   }
   if (folder && !thread?.origin && mode !== 'chat' && !s.attachments.some((a) => a.analysis)) {

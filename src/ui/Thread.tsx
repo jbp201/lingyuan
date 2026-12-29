@@ -445,7 +445,13 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
           disabled={isSending}
           onClick={() => decide(thread, entry.id, a.id, true, note)}
         >
-          {isSending ? '已提交，等待确认' : '允许本次操作'}
+          {isSending
+            ? '已提交，等待确认'
+            : localWindow
+              ? a.name === 'computer_observe'
+                ? '同意发送预览'
+                : '批准这一步'
+              : '允许本次操作'}
         </button>
       </div>
     </section>

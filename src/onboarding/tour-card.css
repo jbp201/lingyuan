@@ -1,0 +1,65 @@
+.ly-tour-intro {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 100%;
+  width: fit-content;
+  margin-inline: auto;
+}
+.ly-tour-intro button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  line-height: 1.45;
+  border-radius: 12px;
+}
+.ly-tour-intro button:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+.ly-tour-open {
+  gap: 10px;
+  min-width: 0;
+  padding-inline: 10px;
+}
+.ly-tour-open strong {
+  color: var(--text);
+  font-weight: 590;
+  white-space: nowrap;
+}
+.ly-tour-open span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ly-tour-open svg:first-child {
+  color: var(--accent);
+}
+.ly-tour-close {
+  min-width: 34px;
+}
+@media (max-width: 760px) {
+  .ly-tour-intro {
+    width: 100%;
+    background: var(--surface);
+    border-radius: 16px;
+  }
+  .ly-tour-intro .ly-tour-open {
+    flex: 1;
+    justify-content: flex-start;
+    padding: 5px 6px 5px 14px;
+  }
+  .ly-tour-intro button {
+    min-height: 48px;
+  }
+  .ly-tour-close {
+    width: 44px;
+  }
+  .ly-tour-open svg:last-child {
+    display: none;
+  }
+}

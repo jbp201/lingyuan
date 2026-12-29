@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { openTour } from '../onboarding/tour'
 import {
   BookOpenText,
   FolderOpen,
@@ -106,6 +107,12 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       </div>
       <h2 className="section-title">帮助与数据</h2>
       <div className="group-list">
+        <Row
+          icon={GraduationCap}
+          title="新手引导"
+          note="六步了解模型、材料、操作确认与双端接力"
+          onClick={() => openTour(true)}
+        />
         <Row
           icon={Activity}
           title="连接检查"

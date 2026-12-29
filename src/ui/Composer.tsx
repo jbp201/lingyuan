@@ -533,6 +533,15 @@ export function Composer({ thread }: { thread?: Thread }) {
             引用本机资料
           </button>
           <button
+            onClick={() => {
+              close()
+              show({ activeDialog: 'outputs' })
+            }}
+          >
+            <FolderOpen size={17} />
+            对话文件
+          </button>
+          <button
             disabled={analysis}
             onClick={() => {
               close()
@@ -845,7 +854,9 @@ export function Composer({ thread }: { thread?: Thread }) {
               : isRemote
                 ? '回复 ' + thread?.origin?.name + ' 上的任务…'
                 : working
-                  ? '补充要求，将在当前任务结束后继续…'
+                  ? ownsWindow
+                    ? '可以先写下一条，当前电脑任务结束后再发送'
+                    : '补充要求，将在当前任务结束后继续…'
                   : role
                     ? '交给' + role.name + '处理…'
                     : linked

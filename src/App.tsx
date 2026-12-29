@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Ellipsis,
+  Files,
   Grid2x2,
   HelpCircle,
   Menu as MenuIcon,
@@ -105,6 +106,8 @@ const Organize = lazy(() => import('./organize'))
 const Assemble = lazy(() => import('./assemble'))
 const Bilingual = lazy(() => import('./bilingual'))
 const Manual = lazy(() => import('./manual'))
+const Tour = lazy(() => import('./onboarding/Walkthrough'))
+const OutputShelf = lazy(() => import('./outputshelf'))
 const PhotoSheet = lazy(() => import('./mobile/PhotoSheet'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
@@ -368,6 +371,14 @@ function Top({ settingUp }: { settingUp: boolean }) {
         {t ? (
           <>
             <WritingToggle thread={t} />
+            {!t.origin && (
+              <IconButton
+                label="对话文件"
+                icon={Files}
+                extra="mobile-hide"
+                onClick={() => show({ activeDialog: 'outputs' })}
+              />
+            )}
             <IconButton
               label="在对话中搜索"
               icon={Search}
@@ -382,6 +393,7 @@ function Top({ settingUp }: { settingUp: boolean }) {
               <Grid2x2 size={16} />
               工具箱
             </button>
+            <IconButton label="对话文件" icon={Files} onClick={() => show({ activeDialog: 'outputs' })} />
             <IconButton
               icon={HelpCircle}
               label="使用手册 F1"
@@ -940,6 +952,20 @@ export function App() {
         </Suspense>
       )}
       <AccountDialogs />
+      {activeDialog === 'intro' && (
+        <Suspense fallback={null}>
+          <Tour />
+        </Suspense>
+      )}
+      {activeDialog === 'outputs' && (
+        <Suspense fallback={null}>
+          <OutputShelf
+            key={owner}
+            close={() => show({ activeDialog: undefined })}
+            threadId={page === 'thread' ? ui().thread : undefined}
+          />
+        </Suspense>
+      )}
       <FolderDialog />
       {photo && (
         <Suspense fallback={<Loading />}>

@@ -22,6 +22,7 @@ import { defaultLayout, modes, promptNames, shortcut, starters } from './layout'
 import { icons } from './navigation'
 import { isAndroid } from '../platform'
 import { useMedia } from './media'
+import TourCard from '../onboarding/TourCard'
 import { CaptureShortcuts, PhoneStarters } from '../mobile/CaptureShortcuts'
 
 function StartActions({ role }: { role: ReturnType<typeof skillById> }) {
@@ -150,6 +151,7 @@ export function Home() {
               })}
             </div>
           </section>
+          {!role && <TourCard />}
           {!mobile && !hasHistory && !role && (
             <nav className="ly-start-help" aria-label="第一次使用">
               <button onClick={() => show({ activeDialog: 'manual' })}>

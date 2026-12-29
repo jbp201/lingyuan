@@ -284,7 +284,17 @@ export type UiState = {
   searchWithin?: string
   focusEntry?: string
   activeDialog?:
-    'login' | 'route' | 'account' | 'skill' | 'attach' | 'help' | 'manual' | 'layout' | 'appearance'
+    | 'login'
+    | 'route'
+    | 'account'
+    | 'skill'
+    | 'attach'
+    | 'help'
+    | 'manual'
+    | 'layout'
+    | 'appearance'
+    | 'intro'
+    | 'outputs'
   draft: string
   localOnly?: boolean
   web?: WebMode

@@ -1,0 +1,166 @@
+.ly-tour-track {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ly-tour-track button {
+  flex: 1;
+  height: 28px;
+  position: relative;
+}
+.ly-tour-track button::before {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--hover);
+  content: '';
+}
+.ly-tour-track button[data-touched='true']::before {
+  background: var(--accent);
+}
+.ly-tour-track span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  margin-left: 8px;
+}
+.ly-tour-step {
+  display: grid;
+  gap: 15px;
+  padding: 22px 1px 14px;
+  min-height: 275px;
+  align-content: start;
+}
+.ly-tour-step > svg {
+  color: var(--accent);
+}
+.ly-tour-step h3 {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  line-height: 1.4;
+  margin: 0;
+}
+.ly-tour-step p {
+  font-size: 15px;
+  line-height: 1.84;
+  color: var(--muted);
+  margin: 0;
+}
+.ly-tour-box,
+.ly-tour-demo {
+  padding: 14px 17px;
+  font-size: 14px;
+  background: var(--panel);
+  border-radius: 16px;
+  margin-top: 6px;
+}
+.ly-tour-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ly-tour-box strong {
+  flex: 1;
+  min-width: 105px;
+  overflow-wrap: anywhere;
+}
+.ly-tour-step .text-btn {
+  min-height: 36px;
+}
+.ly-tour-demo {
+  display: grid;
+  gap: 10px;
+}
+.ly-tour-demo small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-tour-demo .row {
+  flex-wrap: wrap;
+}
+.ly-tour-picks {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.ly-tour-picks button {
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.ly-tour-picks button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 630;
+}
+.ly-tour-example {
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 12px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ly-tour-step {
+    animation: tour-enter var(--motion-panel) var(--ease-out);
+  }
+}
+@keyframes tour-enter {
+  from {
+    opacity: 0.35;
+    transform: translateX(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@media (max-width: 760px) {
+  dialog.ly-tour {
+    margin: 0 auto;
+    top: auto;
+    bottom: 0;
+    border: 0;
+    border-radius: 28px 28px 0 0;
+    max-height: calc(100dvh - var(--top) - 8px);
+    width: 100%;
+    max-width: 100%;
+    padding-bottom: var(--bottom);
+  }
+  .ly-tour-step {
+    min-height: 263px;
+    padding-top: 16px;
+  }
+  .ly-tour-step .text-btn,
+  .ly-tour-picks button,
+  .ly-tour-track button,
+  .ly-tour .modal-foot > button {
+    min-height: 43px;
+  }
+  .ly-tour-track button::before {
+    top: 19px;
+  }
+  .ly-tour .modal-foot {
+    padding: 15px;
+    gap: 7px;
+  }
+  .ly-tour .modal-foot button {
+    font-size: 14px;
+  }
+  .ly-tour .modal-foot .btn {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .ly-tour .modal-foot .btn svg {
+    display: none;
+  }
+  .ly-tour .modal-foot .btn {
+    padding-inline: 9px;
+  }
+}

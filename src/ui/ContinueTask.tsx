@@ -117,7 +117,9 @@ export default function ContinueTask({
             )}
             {!!uncertain.length && (
               <p className="ly-recovery-warn">
-                中断的操作可能已经生效。请在原项目或作品列表中检查，避免重复修改。
+                {uncertain.some((step) => step.name === 'computer_act')
+                  ? '窗口操作可能已经生效。请在原应用窗口中核对，避免重复操作。'
+                  : '中断的操作可能已经生效。请在原项目或作品列表中检查，避免重复修改。'}
               </p>
             )}
             <label className="field">
