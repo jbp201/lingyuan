@@ -88,20 +88,10 @@ final class MobileFiles {
         }
     }
 
-    private static String safeName(String input) {
-        String name = input.replaceAll("[\\p{Cc}\\p{Cf}<>:\"/\\\\|?*]", "_").trim();
-        if (name.isEmpty() || name.equals(".") || name.equals("..")) return "灵元文件";
-        if (name.codePointCount(0, name.length()) > 60) {
-            int suffix = name.offsetByCodePoints(name.length(), -12);
-            name = name.substring(0, name.offsetByCodePoints(0, 47)) + "…" + name.substring(suffix);
-        }
-        return name;
-    }
-
     private static File temporary(File root, String name) throws IOException {
         File folder = new File(root, UUID.randomUUID().toString());
         if (!folder.mkdirs()) throw new IOException("Temporary folder unavailable");
-        File file = new File(folder, safeName(name));
+        File file = new File(folder, DocumentInfo.safeName(name));
         try {
             if (!file.createNewFile()) throw new IOException("Temporary file unavailable");
             return file;
@@ -194,13 +184,15 @@ final class MobileFiles {
 
     private static final class TooLarge extends IOException {
         final boolean started;
+        boolean audio;
         TooLarge(boolean started) { this.started = started; }
     }
 
     private static void copy(InputStream source, OutputStream destination, int limit) throws IOException {
         byte[] buffer = new byte[64 * 1024];
         int count;
-        while ((count = source.read(buffer)) != -1) {
+        // A pipe may not report its length. Read at most one byte beyond the remaining budget.
+        while ((count = source.read(buffer, 0, limit >= buffer.length ? buffer.length : limit + 1)) != -1) {
             limit -= count;
             if (limit < 0) throw new TooLarge(true);
             destination.write(buffer, 0, count);
@@ -245,6 +237,24 @@ final class MobileFiles {
         }
     }
 
+    private static String declaredType(Intent intent, Set<Uri> sources) {
+        String declared = intent.getType();
+        // A recorder can share audio/* and put the exact type only on its single clip.
+        if (sources.size() != 1 || Intent.ACTION_VIEW.equals(intent.getAction())
+                || DocumentInfo.concreteType(declared) != null) return declared;
+        ClipData clip = intent.getClipData();
+        if (clip == null || clip.getItemCount() != 1 || !sources.contains(clip.getItemAt(0).getUri())
+                || clip.getDescription() == null) return declared;
+        String candidate = null;
+        for (int i = 0; i < clip.getDescription().getMimeTypeCount(); i++) {
+            String type = DocumentInfo.concreteType(clip.getDescription().getMimeType(i));
+            if (!DocumentInfo.isAudioOrCaption(type)) continue;
+            if (candidate != null && !candidate.equals(type)) return declared;
+            candidate = type;
+        }
+        return candidate == null ? declared : candidate;
+    }
+
     private static String selectionText(Intent intent) {
         try {
             // Android may provide styled text. Drop spans without resolving links, streams or
@@ -283,18 +293,20 @@ final class MobileFiles {
         }
 
         String title = sources.size() == 1 ? title(intent) : "";
+        String declared = declaredType(intent, sources);
         List<Imported> imported = new ArrayList<>();
         int remaining = INCOMING_LIMIT, index = 0;
-        boolean tooLarge = false, unreadable = false;
+        boolean tooLarge = false, largeAudio = false, unreadable = false;
         for (Uri uri : sources) {
             if (index >= FILE_LIMIT) break;
             index++;
             try {
-                Imported next = importFile(uri, title, intent.getType(), sources.size() == 1 ? 0 : index, remaining);
+                Imported next = importFile(uri, title, declared, sources.size() == 1 ? 0 : index, remaining);
                 imported.add(next);
                 remaining -= (int) next.file().length();
             } catch (TooLarge e) {
                 tooLarge = true;
+                largeAudio |= e.audio;
                 // A pipe without a declared length has already consumed our remaining read budget.
                 if (e.started) break;
             } catch (IOException | RuntimeException problem) {
@@ -303,7 +315,14 @@ final class MobileFiles {
         }
         if (imported.size() != sources.size()) {
             String issue = "有 " + (sources.size() - imported.size()) + " 份文件未读入。";
-            if (tooLarge || sources.size() > FILE_LIMIT) issue += "请分批分享，每批最多 48 份、共 64 MB。";
+            String limit = INCOMING_LIMIT / (1024 * 1024) + " MB";
+            if (tooLarge && sources.size() == 1) {
+                issue = "文件超过灵元单次接收上限（" + limit + "）。";
+                if (!largeAudio) issue += "请缩小文件后重试。";
+            } else if (tooLarge || sources.size() > FILE_LIMIT) {
+                issue += "请分批分享，每批最多 " + FILE_LIMIT + " 份、共 " + limit + "。";
+            }
+            if (largeAudio) issue += "较大的音频请在「录音整理」中点「选择音频」，仍超限时请先分段。";
             if (unreadable) issue += "请确认文件可访问，或下载到本机后重试。";
             event.put("issue", issue);
         }
@@ -336,6 +355,7 @@ final class MobileFiles {
             if (expected >= 0 && file.length() != expected) throw new IOException("Incomplete document");
         } catch (IOException | RuntimeException error) {
             remove(file);
+            if (error instanceof TooLarge e) e.audio = info.isAudio();
             throw error;
         }
         return new Imported(file, info.mime());
