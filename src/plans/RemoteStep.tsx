@@ -113,6 +113,12 @@ export default function RemoteStep({
               {next.step.check && <p>核对要求　{next.step.check}</p>}
             </div>
           </div>
+          {!!next.step.sourceCount && (
+            <p className="alert-panel">
+              原设备上的这一步关联了 {next.step.sourceCount}{' '}
+              份资料，需在原设备确认使用。原文不随请求传输，回答可能引用其中的内容。
+            </p>
+          )}
           <p className="footnote">
             这一步由对方使用其当前模型方案执行，可能产生费用。若对方未开启自动执行，需要在原设备接收。不会自动附带原始文件或继续后续步骤。涉及修改仍需单独审核。
           </p>

@@ -1,5 +1,6 @@
 import type { ChatEntry, Thread } from '../core/types'
 import type { Mode } from '../engine'
+import type { LocalText } from '../materials/text'
 
 export const products = {
   answer: '文字答复',
@@ -72,6 +73,10 @@ export interface PlanPart {
   /** Undefined follows the conversation. An empty role explicitly uses no skill. */
   role?: string
   binding?: string
+  /** Undefined includes future additions. An explicit list selects exactly these texts. */
+  sourceIds?: string[]
+  /** Shared plans can announce a dependency without exposing a filename or content. */
+  sourceCount?: number
   mark?: 'manual' | 'skipped'
   result?: StepResult
 }
@@ -88,7 +93,20 @@ export type WorkPlan = {
   goal: string
   updated: number
   steps: PlanPart[]
+  materials?: LocalText[]
   createdBy: 'assistant' | 'user'
+}
+export function stepSources(plan: WorkPlan, step: PlanPart) {
+  return (plan.materials ?? []).filter((item) => !step.sourceIds || step.sourceIds.includes(item.id))
+}
+export function missingSources(plan: WorkPlan, step: PlanPart) {
+  return (step.sourceCount ?? 0) > 0 && stepSources(plan, step).length === 0
+}
+export function selectedTexts(entries: ChatEntry[], link?: PlanLink) {
+  if (!link) return []
+  const plan = entries.find((e) => e.id === link.origin)?.plan
+  const step = plan?.steps.find((s) => s.id === link.id)
+  return plan && step ? stepSources(plan, step) : []
 }
 export type PlanRow = { step: PlanPart; result: StepResult; attempts: ChatEntry[] }
 export type PlanSummary = {

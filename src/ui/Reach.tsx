@@ -33,6 +33,8 @@ import { useAccount } from '../core/models'
 import { applyLabels } from '../core/conversation-model'
 import { useActors } from '../plans/actors'
 import { resolveStep } from '../plans/transfer'
+import { PreviewSources } from '../plans/Sources'
+import { missingSources } from '../plans/state'
 import { modeLabels } from '../core/runner'
 import { builtin, skillById } from '../core/skills'
 import type { Mode } from '../engine'
@@ -282,7 +284,9 @@ export function RequestInbox() {
   const part = current?.part && resolveStep(original, current.part)
   const plan = useActors(original).choose(part?.step)
   const stale = !!current?.part && !part
-  const editPlan = stale || (!!part && (plan.missingRole || (!!part.step.binding && !plan.binding)))
+  const lacksSources = part && missingSources(part.plan, part.step)
+  const editPlan =
+    stale || lacksSources || (!!part && (plan.missingRole || (!!part.step.binding && !plan.binding)))
   const needsModel = !!current && !current.recent && !current.work
   const [choosing, choose] = useState(false)
   const target = useHub((s) =>
@@ -386,6 +390,14 @@ export function RequestInbox() {
             }
           >
             <p className="share-message">{current.text}</p>
+            {part && !!part.sources.length && (
+              <>
+                <p className="alert-panel">
+                  执行时会把以下文字副本提交给本机所选模型，回复可能引用原文并同步到配对设备。
+                </p>
+                <PreviewSources items={part.sources} label="计划指定资料" />
+              </>
+            )}
             {current.part && (
               <p className="footnote">
                 只按本机保存的计划执行上面这一步，不会启动后续步骤或自动附带历史文件。涉及写入与命令仍需另行确认。
@@ -414,7 +426,11 @@ export function RequestInbox() {
               ) : (
                 <div className="ly-task-price">
                   <strong>
-                    {stale ? '原计划已变化，请刷新后核对。' : plan.problem || '本机尚未选择模型方案'}
+                    {stale
+                      ? '原计划已变化，请刷新后核对。'
+                      : lacksSources
+                        ? '请重新选择原计划的材料。'
+                        : plan.problem || '本机尚未选择模型方案'}
                   </strong>
                   <button
                     className="text-btn"

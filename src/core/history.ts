@@ -1,6 +1,6 @@
 import type { Attachment, ChatEntry } from './types'
 import { answeredText } from './questions'
-import { planBody, products } from '../plans/state'
+import { planBody, products, selectedTexts } from '../plans/state'
 
 export function entryText(entry: ChatEntry) {
   return [
@@ -73,9 +73,11 @@ export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string, c
     reasoning: m.role === 'assistant' && m.model === model ? m.thinking : undefined,
     images: m.id === user.id ? files.flatMap((f) => (f.image ? [f.image] : [])) : undefined,
   }))
-  const attached = files.filter((f) => f.text).map((file) => ({ entry: user.id, file }))
+  const explicit = selectedTexts(log, user.planStep)
+  const attached: EntryFile[] = files.filter((f) => f.text).map((file) => ({ entry: user.id, file }))
+  if (user.planStep) for (const file of explicit) attached.push({ entry: user.planStep.origin, file })
   if (carry && user.usePriorMaterials !== false)
-    attached.push(...earlierMaterials(prior, user.attachments || []))
+    attached.push(...earlierMaterials(prior, [...(user.attachments || []), ...explicit]))
   const materials = attached.map(({ entry, file: f }) => ({
     id: f.id,
     name:

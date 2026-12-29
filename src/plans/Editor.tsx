@@ -6,6 +6,7 @@ import { Field, IconButton, Modal, Toggle, errorCaption } from '../ui/primitives
 import { addPlan, putPlan } from './actions'
 import { useActors } from './actors'
 import { Assign, MyTemplates, SaveTemplate } from './Assignments'
+import { AllocateSources, PlanSources } from './Sources'
 import {
   emptyPart,
   maxParts,
@@ -325,6 +326,15 @@ export default function PlanEditor({
           </>
         )}
       </div>
+      <PlanSources
+        form={form}
+        thread={thread}
+        origin={origin}
+        update={(part) => {
+          showExamples(false)
+          update(part)
+        }}
+      />
       <div className="row spread ly-plan-count">
         <b>执行步骤</b>
         <small>
@@ -387,6 +397,7 @@ export default function PlanEditor({
                     </select>
                   </Field>
                   <Assign catalog={catalog} step={step} change={(patch) => change(step.id, patch)} />
+                  <AllocateSources plan={form} step={step} change={(patch) => change(step.id, patch)} />
                   <Field label="执行要求">
                     <textarea
                       disabled={fixed}

@@ -152,9 +152,13 @@ export function FollowUp({
 export function AnswerText({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
   const [slot, choose] = useState<number>()
   const refs = thread.origin ? undefined : entry.materialRefs
-  const files = refs?.map((r) =>
-    thread.entries.find((m) => m.id === r.entry)?.attachments?.find((f) => f.id === r.file),
-  )
+  const files = refs?.map((r) => {
+    const message = thread.entries.find((m) => m.id === r.entry)
+    return (
+      message?.attachments?.find((f) => f.id === r.file) ??
+      message?.plan?.materials?.find((f) => f.id === r.file)
+    )
+  })
   const selected = slot && files?.[slot - 1]
   const preview = slot && refs?.[slot - 1]
   const canOpen = files?.flatMap((file, i) => (file && refs?.[i].lengths.some((n) => n > 0) ? [i + 1] : []))

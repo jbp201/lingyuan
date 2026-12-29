@@ -8,6 +8,7 @@ import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
 
 type Props = {
   file: Attachment
+  snapshot?: boolean
   close: () => void
   change?: (value: Attachment) => void
   position?: number
@@ -26,7 +27,7 @@ function mask(text: string) {
     .replace(/(?:Bearer\s+|sk-|nap_)[\w._~-]{8,}/gi, '[访问凭据]')
 }
 
-export default function MaterialPreview({ file, change, close, position, lengths }: Props) {
+export default function MaterialPreview({ file, change, close, position, lengths, snapshot }: Props) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [name, rename] = useState(file.name)
   const [value, set] = useState(file.text || '')
@@ -73,7 +74,15 @@ export default function MaterialPreview({ file, change, close, position, lengths
   const valid = !!name.trim() && (!file.text || !!value.trim())
   const table = file.analysis
   const editable = !!change
-  const preview = position ? '资料 D' + position : editable ? '发送前检查' : '消息附件'
+  const preview = position
+    ? '资料 D' + position
+    : snapshot
+      ? editable
+        ? '编辑文字副本'
+        : '查看文字副本'
+      : editable
+        ? '发送前检查'
+        : '消息附件'
   function replace(next: string) {
     set(next)
     select(range)
@@ -141,11 +150,13 @@ export default function MaterialPreview({ file, change, close, position, lengths
     ? '原始表格只在本机分析。'
     : file.image
       ? '图片只随当前问题提交。'
-      : editable
-        ? '这里只调整本次提交的副本，原始材料不变。'
-        : position
-          ? '这里显示的是该轮模型请求包含的材料范围。'
-          : '这里显示加入对话时的本机副本。'
+      : snapshot
+        ? '这里是提取的文字副本。原始材料不变。'
+        : editable
+          ? '这里只调整本次提交的副本，原始材料不变。'
+          : position
+            ? '这里显示的是该轮模型请求包含的材料范围。'
+            : '这里显示加入对话时的本机副本。'
   return (
     <Modal
       extra="ly-material-view"
@@ -161,7 +172,7 @@ export default function MaterialPreview({ file, change, close, position, lengths
               </button>
               <button className="btn primary" disabled={!valid} onClick={apply}>
                 <Check size={16} />
-                应用到草稿
+                {snapshot ? '保存文字副本' : '应用到草稿'}
               </button>
             </>
           ) : (
@@ -179,10 +190,12 @@ export default function MaterialPreview({ file, change, close, position, lengths
                     <Copy size={15} />
                     {selected ? '复制选段' : '复制'}
                   </button>
-                  <button className="btn" onClick={saveNote}>
-                    <FileText size={15} />
-                    存为笔记
-                  </button>
+                  {!snapshot && (
+                    <button className="btn" onClick={saveNote}>
+                      <FileText size={15} />
+                      存为笔记
+                    </button>
+                  )}
                 </>
               )}
               <button className="btn primary" onClick={close}>
@@ -363,7 +376,7 @@ export default function MaterialPreview({ file, change, close, position, lengths
               </>
             )}
           </div>
-          {editable && (
+          {editable && !snapshot && (
             <div className="ly-material-options">
               <Row title="追问时继续带入" note="关闭后不会再次自动附上这份文字。对话正文仍可包含相关内容。">
                 <Toggle label="追问时继续带入" value={reuse} onChange={later} />

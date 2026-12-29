@@ -22,6 +22,7 @@ import {
   isProduct,
   codeProduct,
   maxParts,
+  missingSources,
   stepText,
   stepMode,
   summarize,
@@ -218,6 +219,7 @@ export async function executePlan(
       if (index !== first && row.attempts.length)
         throw Error('下一步已有执行记录，请先核对后再决定是否重试。')
       const step = row.step
+      if (missingSources(now, step)) throw Error('这一步缺少原计划的材料，请在调整计划里重新选择。')
       const problem = planBlock(source, step)
       if (problem) throw Error(problem)
       const actor = currentActor(source, step)

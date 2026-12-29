@@ -46,6 +46,7 @@ import { activityFor } from '../core/activity'
 import { pendingQuestion } from '../core/questions'
 import { resolveStep, type StepRequest } from '../plans/transfer'
 import { currentActor } from '../plans/actors'
+import { missingSources } from '../plans/state'
 import { planBlock, usePlanJobs } from '../plans/actions'
 import {
   busy,
@@ -718,7 +719,7 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
 function findRequest(originId: string) {
   return data().threads.find((t) => !t.origin && t.entries.some((e) => e.id === originId))
 }
-async function executeRequest(item: HandOff) {
+async function executeRequest(item: HandOff, confirmed = false) {
   const existing = findRequest(item.id)
   if (existing) {
     scheduleThread(existing.id, true)
@@ -733,6 +734,8 @@ async function executeRequest(item: HandOff) {
   if (item.part && !action) throw new Error('原计划已变化，请拒绝这次旧请求，再让对方刷新。')
   const actor = action && original && currentActor(original, action.step)
   if (action && original) {
+    if (missingSources(action.plan, action.step)) throw Error('请先在原计划重新选择缺少的资料。')
+    if (action.sources.length && !confirmed) throw Error('计划需在本机确认使用文字资料。')
     if (usePlanJobs.getState().active[original.id])
       throw Error('本机正在执行这个计划，请稍后核对最新进度。')
     const message = planBlock(original, action.step) || actor?.problem
@@ -962,7 +965,7 @@ export async function respond(item: HandOff, allow: boolean) {
     if (serial === generation) await patch({ requests: hub().requests.filter((r) => r.id !== item.id) })
     return
   }
-  const tid = allow ? await executeRequest(item) : undefined
+  const tid = allow ? await executeRequest(item, true) : undefined
   if (serial !== generation) return
   await patch({ requests: hub().requests.filter((r) => r.id !== item.id) })
   await receipt(
@@ -998,7 +1001,9 @@ async function takeTask(item: HandOff) {
     !item.work &&
     !inBackground() &&
     peer.permission.autoStart &&
-    (item.part || selectConversation(threadById(item.thread), undefined, undefined, true)) &&
+    (item.part
+      ? !resolveStep(threadById(item.thread), item.part)?.sources.length
+      : selectConversation(threadById(item.thread), undefined, undefined, true)) &&
     Math.abs(Date.now() - item.when) < 300000
   ) {
     try {

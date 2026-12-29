@@ -118,7 +118,9 @@ function Backup() {
     [result, complete] = useState('')
   const bundle = selected(value, choose)
   const count = bundle.threads.reduce(
-    (n, t) => n + t.entries.reduce((a, m) => a + (m.attachments?.length || 0), 0),
+    (n, t) =>
+      n +
+      t.entries.reduce((a, m) => a + (m.attachments?.length || 0) + (m.plan?.materials?.length || 0), 0),
     0,
   )
   const patch = (edit: Partial<Choices>) => {
@@ -200,7 +202,7 @@ function Backup() {
             <Row
               icon={Paperclip}
               title={'对话附件 · ' + count}
-              note="包含图片和读取过的附件文字，请核对私人信息。"
+              note="包含图片、附件文字和计划资料副本，请核对私人信息。"
             >
               <Toggle
                 value={choose.attachments}

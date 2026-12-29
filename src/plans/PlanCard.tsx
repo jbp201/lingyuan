@@ -27,6 +27,7 @@ import { copyText } from '../core/clipboard'
 import { earlierMaterials } from '../core/history'
 import RemoteStep from './RemoteStep'
 import { useActors } from './actors'
+import { PreviewSources } from './Sources'
 import { skillById } from '../core/skills'
 import { busy } from '../core/runner'
 import type { Thread, ChatEntry } from '../core/types'
@@ -35,6 +36,8 @@ import { IconButton, Modal, Spinner, Toggle } from '../ui/primitives'
 import { executePlan, markPart, pausePlan, planBlock, usePlanJobs } from './actions'
 import {
   latestPlan,
+  missingSources,
+  stepSources,
   completedPart,
   settledPart,
   products,
@@ -104,7 +107,15 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
   const combinations = new Set(actors.map((a) => a.id).filter(Boolean))
   const files = thread.usePriorMaterials === false ? [] : earlierMaterials(thread.entries, [])
   const [reuse, allow] = useState(files.length > 0)
-  const blocked = available.map((r) => planBlock(thread, r.step)).find(Boolean)
+  const blocked = available
+    .map(
+      (r) =>
+        planBlock(thread, r.step) ||
+        (missingSources(plan, r.step)
+          ? '请返回「调整计划」，为「' + r.step.title + '」重新指定原计划缺失的资料。'
+          : ''),
+    )
+    .find(Boolean)
   const start = () => {
     if (!next) return
     if (needsChoice) {
@@ -176,6 +187,7 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
               <span>{actors[i].problem || actors[i].label}</span>
             </div>
             <p>{step.task}</p>
+            <PreviewSources items={stepSources(plan, step)} />
             {step.check && <p>验收要点　{step.check}</p>}
           </div>
         ))}
@@ -242,7 +254,9 @@ function Receipt({
         <p>
           <b>上次执行</b>　
           {[
-            receipt.skill ? receipt.skillName || skillById(receipt.skill)?.name || '已移除技能' : '灵元通用',
+            receipt.skill
+              ? receipt.skillName || skillById(receipt.skill)?.name || '已移除技能'
+              : '灵元通用',
             receipt.routeName,
             receipt.model,
           ]
@@ -399,6 +413,7 @@ export function PlanCard({ thread, entry }: Ref) {
       </div>
       <h3>{plan.title}</h3>
       {!!plan.goal && <p className="ly-plan-goal">{plan.goal}</p>}
+      {!thread.origin && plan.materials && <PreviewSources label="计划资料" items={plan.materials} />}
       <div className="ly-plan-progress" aria-hidden="true">
         {rows.map((r) => (
           <span key={r.step.id} data-part={r.result.state} />
@@ -522,11 +537,14 @@ export function PlanCard({ thread, entry }: Ref) {
             copy
             initial={{
               ...plan,
+              materials: undefined,
               title: (plan.title + ' · 副本').slice(0, 100),
               createdBy: 'user',
               steps: plan.steps.map((s) => ({
                 ...s,
                 id: crypto.randomUUID(),
+                sourceIds: undefined,
+                sourceCount: stepSources(plan, s).length || s.sourceCount,
                 result: undefined,
                 mark: undefined,
               })),

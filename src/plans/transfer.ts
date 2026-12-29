@@ -7,6 +7,7 @@ import {
   stateLabels,
   summarize,
   stepMode,
+  stepSources,
   stepText,
   type PlanLink,
   type PlanPart,
@@ -47,7 +48,14 @@ export function resolveStep(t: Thread | undefined, ref: StepRequest) {
     title: step.title,
     product: step.product,
   }
-  return { step, planStep, mode: stepMode(step.product), text: stepText(plan, step, index) }
+  return {
+    plan,
+    step,
+    sources: stepSources(plan, step),
+    planStep,
+    mode: stepMode(step.product),
+    text: stepText(plan, step, index),
+  }
 }
 
 export function readStepLink(item: PlanLink | undefined, clean: Clean): PlanLink | undefined {
@@ -104,6 +112,13 @@ export function readPlan(raw: WorkPlan | undefined, clean: Clean): WorkPlan | un
       check: clean(s.check.slice(0, 260)),
     }
     if (s.mark === 'manual' || s.mark === 'skipped') step.mark = s.mark
+    if (
+      typeof s.sourceCount === 'number' &&
+      Number.isInteger(s.sourceCount) &&
+      s.sourceCount > 0 &&
+      s.sourceCount <= 10
+    )
+      step.sourceCount = s.sourceCount
     if (s.result && typeof s.result.state === 'string' && Object.hasOwn(stateLabels, s.result.state)) {
       step.result = {
         state: s.result.state,
@@ -124,7 +139,17 @@ export function readPlan(raw: WorkPlan | undefined, clean: Clean): WorkPlan | un
 
 export function projectPlan(t: Thread, origin: string, plan: WorkPlan, clean: Clean) {
   const rows = summarize(t, origin, plan).rows
-  return readPlan({ ...plan, steps: rows.map((r) => ({ ...r.step, result: r.result })) }, clean)
+  return readPlan(
+    {
+      ...plan,
+      steps: rows.map((r) => ({
+        ...r.step,
+        result: r.result,
+        sourceCount: stepSources(plan, r.step).length || r.step.sourceCount,
+      })),
+    },
+    clean,
+  )
 }
 
 export function missingPlan(t: Thread, recent: ChatEntry[], clean: Clean): SharedPlan | undefined {

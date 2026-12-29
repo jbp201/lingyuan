@@ -2,6 +2,8 @@ import type { Attachment, ChatEntry, Data, Flow, Note, Project, Skill, Thread } 
 import { redactShare } from '../sync/wire'
 import { readQuestions } from '../core/questions'
 import { copyPlan, projectPlan, readPlan, readStepLink, remapStep } from '../plans/transfer'
+import { stepSources, type WorkPlan } from '../plans/state'
+import { selectionLimit, snapshotText, textLimit } from '../materials/text'
 
 export type Choices = {
   chats: boolean
@@ -136,6 +138,63 @@ function attachment(r: Bag): Attachment {
     image: typeof image === 'string' ? image : undefined,
   }
 }
+// Shared plans contain counts only. An explicitly selected attachment backup
+// can additionally carry the text and its per-step selection, with fresh IDs.
+function readStoredPlan(value: unknown, attachments: boolean) {
+  const plan = readPlan(value as WorkPlan | undefined, redactShare)
+  if (!plan || !attachments) return plan
+  const raw = read(value)
+  if (raw.materials === undefined) return plan
+  const ids = new Map<string, string>()
+  const materials = list(raw.materials, selectionLimit, (f) => {
+    const old = plain(f.id, 165)
+    if (!old || ids.has(old)) return invalid()
+    const text = plain(f.text, textLimit + 150)
+    if (!text.trim()) return invalid()
+    const item = snapshotText({
+      id: '',
+      name: plain(f.name, 512),
+      text,
+      kind: 'file',
+      size: text.length,
+      excerpt: f.excerpt === true,
+    })
+    ids.set(old, item.id)
+    return item
+  })
+  const rawSteps = list(raw.steps, 10, (s) => s)
+  const steps = plan.steps.map((s, i) => {
+    const selected = rawSteps[i].sourceIds
+    const sourceIds =
+      selected === undefined
+        ? undefined
+        : tags(selected, selectionLimit, 165).map((key) => ids.get(key) ?? invalid())
+    const count = sourceIds?.length ?? materials.length
+    if (count && s.sourceCount !== count) return invalid()
+    return { ...s, sourceIds, sourceCount: count || s.sourceCount }
+  })
+  return { ...plan, steps, materials }
+}
+function encodeStoredPlan(original: WorkPlan, safe: WorkPlan | undefined, attachments: boolean) {
+  if (!safe || !attachments || !original.materials?.length) return safe
+  return {
+    ...safe,
+    materials: original.materials,
+    steps: safe.steps.map((s, i) => ({ ...s, sourceIds: original.steps[i].sourceIds })),
+  }
+}
+function withoutSources(plan?: WorkPlan) {
+  if (!plan?.materials?.length) return plan
+  return {
+    ...plan,
+    materials: undefined,
+    steps: plan.steps.map((step) => ({
+      ...step,
+      sourceIds: undefined,
+      sourceCount: stepSources(plan, step).length || step.sourceCount,
+    })),
+  }
+}
 function message(r: Bag, attachments: boolean): ChatEntry {
   if (r.role !== 'user' && r.role !== 'assistant') return invalid()
   return {
@@ -144,7 +203,7 @@ function message(r: Bag, attachments: boolean): ChatEntry {
     at: stamp(r.at),
     text: plain(r.text, 8000000),
     questions: r.role === 'assistant' ? readQuestions(r.questions, redactShare) : undefined,
-    plan: readPlan(r.plan as ChatEntry['plan'], redactShare),
+    plan: readStoredPlan(r.plan, attachments),
     planStep: readStepLink(r.planStep as ChatEntry['planStep'], redactShare),
     mode: 'chat',
     state: r.role === 'assistant' ? (r.state === 'done' ? 'done' : 'stopped') : undefined,
@@ -168,6 +227,7 @@ function recoveredEntries(entries: ChatEntry[], attachments: boolean) {
       ...m,
       id: ids.get(m.id)!,
       attachments: attachments ? m.attachments : undefined,
+      plan: attachments ? m.plan : withoutSources(m.plan),
     })),
     ids,
   )
@@ -241,7 +301,16 @@ export function makeContents(data: Data, choices: Choices) {
     threads: chosen.threads.map((t) => ({
       ...t,
       entries: t.entries.map((m) =>
-        m.plan ? { ...m, plan: projectPlan(t, m.id, m.plan, redactShare) } : m,
+        m.plan
+          ? {
+              ...m,
+              plan: encodeStoredPlan(
+                m.plan,
+                projectPlan(t, m.id, m.plan, redactShare),
+                choices.attachments,
+              ),
+            }
+          : m,
       ),
     })),
   }

@@ -1,0 +1,175 @@
+.ly-local-picker {
+  width: min(560px, 100%);
+}
+.ly-source-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr 1fr;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.ly-source-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 10px 4px;
+}
+.ly-source-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 1px 6px #1a20331a;
+}
+.ly-source-drop {
+  display: flex;
+  width: 100%;
+  min-height: 176px;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--accent-soft) 38%, var(--surface));
+  border: 1px dashed color-mix(in srgb, var(--accent) 34%, var(--line));
+  border-radius: 16px;
+  text-align: center;
+  padding: 18px;
+  font-size: 14px;
+}
+.ly-source-drop svg {
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+.ly-source-drop :is(span, small) {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ly-source-count {
+  margin: 14px 0 9px;
+  font-size: 13px;
+}
+.ly-source-count small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-source-files {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-block: 8px;
+  min-width: 0;
+}
+.ly-source-files > div + div,
+.ly-source-rows button + button {
+  border-top: 1px solid var(--line);
+}
+.ly-source-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+}
+.ly-source-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  text-align: left;
+  flex: 1;
+  padding: 5px;
+}
+.ly-source-name svg {
+  color: var(--accent);
+  flex: none;
+}
+.ly-source-name span {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.ly-source-name b,
+.ly-source-rows b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 570;
+  font-size: 13px;
+}
+.ly-source-name small,
+.ly-source-rows span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-source-remove {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding: 8px 14px;
+  color: var(--warning);
+}
+.ly-source-filter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 13px;
+  color: var(--muted);
+}
+.ly-source-filter input {
+  background: transparent;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  color: var(--text);
+  outline: none;
+}
+.ly-source-filter:focus-within {
+  border-color: var(--accent);
+}
+.ly-source-rows {
+  max-height: min(32dvh, 300px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 10px;
+}
+.ly-source-rows button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+}
+.ly-source-rows span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) {
+  .ly-source-name:hover b,
+  .ly-source-rows button:hover b {
+    color: var(--accent);
+  }
+  .ly-source-drop:hover {
+    border-color: var(--accent);
+  }
+}
+@media (max-width: 500px) {
+  .ly-source-tabs button {
+    flex-direction: column;
+    font-size: 12px;
+    padding-block: 8px;
+  }
+  .ly-source-filter input {
+    font-size: 16px;
+  }
+}
