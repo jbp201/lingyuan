@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Box,
   Boxes,
@@ -7,6 +7,7 @@ import {
   Download,
   FileUp,
   Layers3,
+  PackageOpen,
   Plus,
   Redo2,
   Save,
@@ -16,7 +17,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
-import { IconButton, Spinner } from '../ui/primitives'
+import { IconButton, Modal, Spinner } from '../ui/primitives'
 import { type CreativeProps, type SceneData, branchFlag } from './scene'
 import { SceneEditor } from './editor'
 import { loadScene, lastScene, newScene, rememberScene, type Project } from './library'
@@ -37,7 +38,8 @@ import './motion.css'
 
 export type { CreativeProps, CreativeRequest, SceneData } from './scene'
 
-type Sheet = 'library' | 'generate' | 'export'
+const Explode = lazy(() => import('./explode'))
+type Sheet = 'library' | 'generate' | 'export' | 'explode'
 type Panel = 'layers' | 'parts' | 'edit' | 'scene'
 const panels = [
   ['layers', '图层', Layers3],
@@ -110,6 +112,11 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
     motion.pause()
     chooseExportAction(clipId)
     show('export')
+  }
+  function explode() {
+    motion.pause()
+    update({ spin: false })
+    show('explode')
   }
   function history(redo = false) {
     motion.pause()
@@ -322,6 +329,16 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
             {!!state.scene.animations?.length && <b>{state.scene.animations.length}</b>}
           </button>
           <button
+            className="lyg-animation-trigger lyg-desktop"
+            title="部件拆解"
+            aria-label="部件拆解"
+            disabled={busy}
+            onClick={explode}
+          >
+            <PackageOpen size={16} />
+            拆解
+          </button>
+          <button
             className="lyg-generate"
             title="用灵元创建场景"
             aria-label="用灵元创建场景"
@@ -520,6 +537,10 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
           <Clapperboard size={18} />
           动画
         </button>
+        <button onClick={explode} aria-label="部件拆解" disabled={busy}>
+          <PackageOpen size={18} />
+          拆解
+        </button>
       </nav>
       {sheet === 'library' && (
         <Collection
@@ -538,6 +559,25 @@ function Workbench({ editor, scope, open, busy, saveFile, generate, warn }: View
         />
       )}
       {sheet === 'generate' && <GenerateMenu close={close} generate={generate} create={create} />}
+      {sheet === 'explode' && (
+        <Suspense
+          fallback={
+            <Modal title="部件拆解" close={close}>
+              <Spinner /> 准备预览…
+            </Modal>
+          }
+        >
+          <Explode
+            scene={state.scene}
+            imports={editor.imports}
+            account={scope}
+            active={active?.id}
+            save={saveFile}
+            open={load}
+            close={close}
+          />
+        </Suspense>
+      )}
       {sheet === 'export' && (
         <ExportMenu editor={editor} stage={stage} save={saveFile} close={close} clipId={exportAction} />
       )}

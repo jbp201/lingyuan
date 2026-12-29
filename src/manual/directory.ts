@@ -31,6 +31,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['coding', '编程助手', '项目文件、选区与差异', 'code', '进入编程工作台'],
   ['preview', '响应式调试预览', '点页面找源码、设备宽度、无障碍与布局', 'code', '打开编程工作台'],
   ['creative', '三维创作', '部件、材料与动作', 'creative', '进入创作工坊'],
+  ['explode', '三维拆解与复装', '联动移动组件、演示步骤、编号图与逐步 PDF', 'creative', '打开创作工坊'],
   ['planner', '日程待办', '提醒、重复、日历与联动', 'planner', '管理日程'],
   ['scan', '扫描与识字', '照片校正、遮挡与提取', 'scan', '开始扫描'],
   ['listen', '录音整理与校对', '离线转写、时间回听、智能标记与待办', 'listen', '打开录音整理'],

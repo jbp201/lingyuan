@@ -20,6 +20,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  type Camera,
   type WebGLRenderTarget,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -62,6 +63,7 @@ interface Listener {
   move: (id: string, transform: Transform) => void
   camera: (lens: Lens) => void
   stats: (stats: { objects: number; triangles: number }) => void
+  rendered?: (camera: Camera) => void
 }
 const toRad = Math.PI / 180
 
@@ -307,7 +309,7 @@ export class Stage {
     // Scale the near plane with the orbit distance so small inlays do not flicker through
     // the shell when previewing a full object on a mobile depth buffer.
     this.#camera.near = Math.max(0.00001, Math.min(this.#radius * 0.02, distance * 0.008))
-    this.#camera.far = Math.max(100, this.#radius * 500 + distance)
+    this.#camera.far = Math.max(100, this.#radius * 500 + distance, distance * 2)
     if (this.#camera === this.#perspective) {
       this.#camera.aspect = aspect
       this.#camera.fov = fov / toRad
@@ -334,7 +336,7 @@ export class Stage {
     this.draw()
   }
 
-  setScene(scene: SceneData, imports: Imports) {
+  setScene(scene: SceneData, imports: Imports, motionBounds?: Box3) {
     const old = this.#sceneData
     this.#sceneData = scene
     if (old?.parts !== scene.parts || old.title !== scene.title) {
@@ -343,6 +345,13 @@ export class Stage {
       this.listener.stats(this.#model.stats())
     }
     if (old?.parts !== scene.parts || old.lighting !== scene.lighting) this.#lighting(scene)
+    if (motionBounds) {
+      this.#orbit.minDistance = 0.005
+      this.#orbit.maxDistance = Math.max(
+        this.#radius * 70,
+        motionBounds.getSize(new Vector3()).length() * 20,
+      )
+    }
     if (old?.camera !== scene.camera) this.#viewFrom(scene.camera)
     this.options(this.#view)
   }
@@ -422,7 +431,9 @@ export class Stage {
     })
     cam.updateProjectionMatrix()
     this.#orbit.minDistance = Math.max(0.005, radius * 0.04)
-    this.#orbit.maxDistance = radius * 70
+    // A saved animation camera can frame much more than the closed model.
+    const distance = new Vector3(...scene.camera.position).distanceTo(new Vector3(...scene.camera.target))
+    this.#orbit.maxDistance = Math.max(radius * 70, distance * 1.2)
   }
 
   #viewFrom(lens: Lens) {
@@ -549,17 +560,23 @@ export class Stage {
       this.#frame = 0
       if (this.#selected) this.#selection.update()
       this.#renderer.render(this.#scene, this.#camera)
+      this.listener.rendered?.(this.#camera)
       if (this.#view.spin) this.draw()
     })
   }
 
-  capture(clear = false, cover = false): HTMLCanvasElement {
+  capture(
+    clear = false,
+    cover = false,
+    overlay?: (canvas: HTMLCanvasElement, camera: Camera) => void,
+    size?: { width: number; height: number },
+  ): HTMLCanvasElement {
     const output = document.createElement('canvas')
     const renderer = this.#renderer
     const { clientWidth, clientHeight } = this.canvas
     const ratio = Math.max(0.45, Math.min(2.8, clientWidth / Math.max(1, clientHeight)))
-    output.width = cover ? 400 : Math.round(Math.min(2048, 2048 * ratio))
-    output.height = cover ? 270 : Math.round(output.width / ratio)
+    output.width = size?.width ?? (cover ? 400 : Math.round(Math.min(2048, 2048 * ratio)))
+    output.height = size?.height ?? (cover ? 270 : Math.round(output.width / ratio))
     const prior = [this.#selection, this.#grid, this.#gizmo.getHelper(), this.#floor].map(
       (item) => [item, item.visible] as const,
     )
@@ -574,6 +591,7 @@ export class Stage {
       if (renderer instanceof SoftwareViewport) renderer.render(this.#scene, this.#camera, !cover)
       else renderer.render(this.#scene, this.#camera)
       output.getContext('2d')!.drawImage(renderer.domElement, 0, 0)
+      overlay?.(output, this.#camera)
       return output
     } finally {
       this.#scene.background = null

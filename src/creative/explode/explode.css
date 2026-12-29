@@ -1,0 +1,939 @@
+.sheet-modal.lyex-room[open] {
+  width: min(1390px, calc(100vw - 40px));
+  height: min(895px, calc(100dvh - var(--top) - var(--bottom) - 36px));
+  max-height: none;
+  max-width: 100%;
+  border-radius: 16px;
+  font-size: 13px;
+  --lyex-tone: color-mix(in srgb, var(--success) 76%, var(--text));
+  --lyex-soft: color-mix(in srgb, var(--success) 9%, var(--surface));
+}
+.lyex-room > .modal-title {
+  padding: 12px 20px 9px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.lyex-room .modal-title h2 {
+  font-size: 17px;
+}
+.lyex-room > .modal-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+.lyex-main,
+.lyex-view,
+.lyex-side,
+.lyex-model,
+.lyex-scroll,
+.lyex-transport,
+.lyex-row span,
+.lyex-files span {
+  min-width: 0;
+  min-height: 0;
+}
+.lyex-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(347px, 32vw, 425px);
+}
+.lyex-view {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.lyex-model {
+  position: relative;
+  overflow: hidden;
+}
+.lyex-model canvas {
+  position: absolute;
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.lyex-model canvas:first-child {
+  cursor: grab;
+}
+.lyex-model canvas:first-child:active {
+  cursor: grabbing;
+}
+.lyex-model canvas[aria-hidden] {
+  pointer-events: none;
+}
+.lyex-model > p {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  color: #fff;
+  background: #173346d9;
+  border-radius: 6px;
+  white-space: nowrap;
+  max-width: 95%;
+  font-size: 11px;
+  pointer-events: none;
+}
+.lyex-model > p {
+  white-space: normal;
+  bottom: 45%;
+}
+.lyex-room select,
+.lyex-room input:not([type='checkbox'], [type='range'], [type='file']) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 8px;
+  height: 36px;
+  text-overflow: ellipsis;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.lyex-room :is(input, select):disabled {
+  opacity: 0.65;
+}
+.lyex-tools,
+.lyex-play,
+.lyex-time,
+.lyex-stats,
+.lyex-tabs,
+.lyex-actions,
+.lyex-sequence,
+.lyex-heading,
+.lyex-range,
+.lyex-room .lyex-row,
+.lyex-line,
+.lyex-files button,
+.lyex-prompt h3,
+.lyex-notice,
+.lyex-review summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lyex-tools {
+  padding: 6px 12px;
+  gap: 5px;
+  border-bottom: 1px solid var(--line);
+}
+.lyex-room .lyex-tools select {
+  width: 85px;
+  height: 32px;
+  font-size: 12px;
+}
+.lyex-room .lyex-tools select + select {
+  width: 117px;
+}
+.lyex-tools > span,
+.lyex-stats > i {
+  flex: 1;
+}
+.lyex-room .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+.lyex-transport {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--line);
+}
+.lyex-time {
+  gap: 10px;
+  min-height: 23px;
+}
+.lyex-time b {
+  color: var(--lyex-tone);
+  flex: none;
+}
+.lyex-time span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.lyex-time output {
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+.lyex-progress {
+  position: relative;
+}
+.lyex-progress span {
+  position: absolute;
+  inset: auto 8px 0;
+  height: 4px;
+  pointer-events: none;
+}
+.lyex-progress i {
+  position: absolute;
+  width: 1px;
+  height: 3px;
+  background: var(--muted);
+  opacity: 0.68;
+}
+.lyex-model canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lyex-main[data-large='true'] .lyex-time span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: auto;
+}
+.lyex-room input[type='range'] {
+  width: 100%;
+  height: 25px;
+  cursor: pointer;
+  display: block;
+}
+.lyex-play {
+  justify-content: center;
+  gap: 7px;
+  padding-top: 5px;
+}
+.lyex-play > button:not(.icon-btn),
+.lyex-actions button,
+.lyex-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: var(--panel);
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.lyex-room .lyex-primary,
+.lyex-room .lyex-start {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: transparent;
+  min-height: 39px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lyex-room .lyex-start {
+  border-radius: 50%;
+  width: 40px;
+  min-height: 40px;
+}
+.lyex-room .lyex-primary > span {
+  margin-left: auto;
+  opacity: 0.9;
+  font-size: 12px;
+}
+.lyex-room :is(.lyex-primary, .lyex-start):not(:disabled):hover {
+  color: var(--on-accent);
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+.lyex-side {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+}
+.lyex-stats {
+  flex: none;
+  gap: 11px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyex-stats b {
+  font: 700 14px var(--mono);
+  color: var(--text);
+}
+.lyex-tabs {
+  flex: none;
+  padding: 6px 9px;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.lyex-tabs button {
+  flex: 1;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 35px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.lyex-notice {
+  padding: 8px 13px;
+  gap: 5px;
+  background: var(--lyex-soft);
+  color: var(--lyex-tone);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lyex-notice span {
+  flex: 1;
+  max-height: 100px;
+  overflow: auto;
+}
+.lyex-notice[data-error='true'] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+.lyex-notice button {
+  flex: none;
+}
+.lyex-scroll {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.lyex-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 18px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lyex-heading,
+.lyex-range {
+  justify-content: space-between;
+}
+.lyex-heading h3,
+.lyex-prompt h3 {
+  font-size: 14px;
+}
+.lyex-heading:not(:first-child) {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.lyex-line {
+  align-self: flex-start;
+  min-height: 28px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.lyex-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+.lyex-wide {
+  grid-column: 1/-1;
+}
+.lyex-body label {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.lyex-body label:not(:has(input[type='checkbox'])) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.lyex-range b {
+  color: var(--lyex-tone);
+  font-weight: 550;
+}
+.lyex-hint,
+.lyex-review p,
+.lyex-warn {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.lyex-warn,
+.lyex-flag,
+.lyex-review[data-flag='true'] summary {
+  color: var(--warning);
+}
+.lyex-review {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.lyex-review summary {
+  cursor: pointer;
+  color: var(--lyex-tone);
+  font-size: 12px;
+  padding: 4px 0;
+  list-style: none;
+  gap: 6px;
+}
+.lyex-review summary svg:last-child,
+.lyex-room .lyex-row > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.lyex-review[open] summary svg:last-child,
+.lyex-entry[data-active='true'] > .lyex-row > svg:last-child {
+  transform: rotate(180deg);
+}
+.lyex-review p {
+  margin-top: 5px;
+}
+.lyex-list {
+  padding: 11px 12px 15px;
+  gap: 6px;
+}
+.lyex-list > .lyex-hint {
+  padding: 3px 3px 5px;
+}
+.lyex-entry {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lyex-entry[data-active='true'] {
+  border-color: color-mix(in srgb, var(--lyex-tone) 40%, var(--line));
+}
+.lyex-row,
+.lyex-files button {
+  width: 100%;
+  text-align: left;
+  padding: 10px 10px;
+}
+.lyex-row > span,
+.lyex-files button > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+.lyex-row :is(strong, small),
+.lyex-files button small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lyex-row small,
+.lyex-files button small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.lyex-row b {
+  display: inline-block;
+  min-width: 40px;
+  text-align: center;
+  color: var(--lyex-tone);
+  background: var(--lyex-soft);
+  border-radius: 5px;
+  padding: 5px 4px;
+  font: 600 12px var(--mono);
+}
+.lyex-entry[data-active='true'] > .lyex-row {
+  background: var(--lyex-soft);
+}
+.lyex-entry[data-active='true'] > .lyex-row b {
+  color: var(--surface);
+  background: var(--lyex-tone);
+}
+.lyex-row i {
+  display: inline-block;
+  vertical-align: middle;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  border: 1px solid #80808055;
+}
+.lyex-detail {
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.lyex-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lyex-actions button {
+  padding: 4px 7px;
+}
+.lyex-actions:empty {
+  display: none;
+}
+.lyex-actions label,
+.lyex-sequence label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  min-height: 32px;
+  cursor: pointer;
+}
+.lyex-actions input,
+.lyex-sequence input {
+  width: 16px;
+  height: 16px;
+}
+.lyex-sequence {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lyex-sequence label:last-child {
+  margin-left: auto;
+}
+.lyex-body .lyex-sequence label:first-child {
+  display: flex;
+  flex-direction: row;
+}
+.lyex-room .lyex-sequence select {
+  width: 64px;
+  height: 32px;
+}
+.lyex-find {
+  position: relative;
+}
+.lyex-room .lyex-find input[type='search'] {
+  padding-left: 32px;
+}
+.lyex-find svg {
+  position: absolute;
+  left: 11px;
+  top: 11px;
+  pointer-events: none;
+}
+.lyex-occurrence {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  text-align: left;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.lyex-occurrence b {
+  font-family: var(--mono);
+}
+.lyex-occurrence span {
+  overflow-wrap: anywhere;
+}
+.lyex-members summary {
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--lyex-tone);
+}
+.lyex-members button {
+  width: 100%;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin-top: 5px;
+}
+.lyex-link-picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.lyex-link-picker > header {
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.lyex-link-picker > header > div,
+.lyex-link-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+.lyex-link-picker .lyex-line {
+  flex: none;
+  min-height: 36px;
+}
+.lyex-link-picker .lyex-primary {
+  flex: none;
+  padding-inline: 10px;
+}
+.lyex-link-picker input[aria-label='联动组名称'] {
+  flex: 1;
+}
+.lyex-link-picker .lyex-find {
+  min-width: 0;
+  flex: 1;
+}
+.lyex-link-picker .lyex-actions small {
+  margin-left: auto;
+  font: 600 12px var(--mono);
+  color: var(--lyex-tone);
+}
+.lyex-link-picker .lyex-actions {
+  gap: 6px;
+}
+.lyex-link-picker .lyex-scroll {
+  padding: 5px 9px;
+}
+.lyex-link-picker .lyex-hint,
+.lyex-link-picker .lyex-warn {
+  line-height: 1.55;
+}
+.lyex-link-row {
+  border-bottom: 1px solid var(--line);
+}
+.lyex-link-row .lyex-row {
+  padding: 7px;
+  border-radius: 6px;
+}
+.lyex-room .lyex-link-row [aria-pressed='true'] {
+  background: var(--lyex-soft);
+  color: var(--lyex-tone);
+}
+.lyex-link-row [aria-pressed='true'] b {
+  background: var(--lyex-tone);
+  color: var(--surface);
+}
+.lyex-link-row .lyex-row:hover {
+  background: var(--hover);
+}
+@media (max-height: 360px) {
+  .lyex-link-picker > header {
+    gap: 3px;
+    padding-block: 4px;
+  }
+  .lyex-link-picker .lyex-actions button {
+    min-height: 32px;
+  }
+}
+.lyex-files {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lyex-files button + button {
+  border-top: 1px solid var(--line);
+}
+.lyex-files button > svg:first-child {
+  color: var(--lyex-tone);
+  margin-inline: 2px 3px;
+}
+.lyex-files button:first-child {
+  background: var(--lyex-soft);
+}
+.lyex-files button > svg:last-child {
+  color: var(--muted);
+}
+.lyex-guide {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.lyex-guide summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 0;
+}
+.lyex-guide summary svg:first-child {
+  color: var(--lyex-tone);
+}
+.lyex-guide summary svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.lyex-guide[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.lyex-guide > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.lyex-guide > label input {
+  width: 16px;
+  height: 16px;
+}
+.lyex-guide .lyex-primary {
+  width: 100%;
+  margin: 10px 0 13px;
+}
+.lyex-room
+  :is(
+    .lyex-line,
+    .lyex-row,
+    .lyex-play > button:not(.icon-btn),
+    .lyex-files button,
+    .lyex-tabs button:not([aria-pressed='true']),
+    .lyex-actions button:not(.lyex-primary),
+    .lyex-occurrence
+  ):not(:disabled):hover {
+  background: var(--hover);
+}
+.lyex-mask {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: #0a192d69;
+}
+.lyex-prompt {
+  max-width: min(100%, 405px);
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 19px;
+  box-shadow: var(--shadow-float);
+}
+.lyex-prompt p {
+  line-height: 1.7;
+  padding: 11px 0;
+  color: var(--muted);
+}
+.lyex-prompt > .lyex-line {
+  margin-top: 12px;
+}
+.lyex-prompt .lyex-actions {
+  justify-content: flex-end;
+}
+.lyex-prompt .lyex-actions button {
+  min-height: 35px;
+}
+@media (max-width: 900px) {
+  .sheet-modal.lyex-room[open] {
+    width: calc(100vw - 18px);
+    height: calc(100dvh - var(--top) - var(--bottom) - 18px);
+  }
+  .lyex-main {
+    grid-template-columns: minmax(0, 1fr) 337px;
+  }
+  .lyex-tools,
+  .lyex-transport {
+    padding-inline: 11px;
+  }
+  .lyex-body {
+    padding-inline: 12px;
+  }
+  .lyex-room .lyex-play {
+    gap: 4px;
+  }
+  .lyex-play > button:not(.icon-btn) {
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 760px), (max-height: 505px) {
+  .sheet-modal.lyex-room[open] {
+    width: 100%;
+    max-width: 100%;
+    height: calc(100dvh - var(--top));
+    max-height: calc(100dvh - var(--top));
+    padding: 0 var(--right) var(--bottom) var(--left);
+    margin: auto auto 0;
+    border-width: 1px 0 0;
+    border-radius: 15px 15px 0 0;
+  }
+  .lyex-room > .modal-title {
+    padding: 6px 14px 5px;
+  }
+  .lyex-room .modal-title h2 {
+    font-size: 16px;
+  }
+  .lyex-tools,
+  .lyex-stats,
+  .lyex-tabs {
+    gap: 4px;
+    padding: 3px 9px;
+  }
+  .lyex-stats {
+    gap: 10px;
+  }
+  .lyex-tabs button {
+    min-height: 36px;
+  }
+  .lyex-tools .icon-btn,
+  .lyex-stats .icon-btn {
+    height: 34px;
+    width: 34px;
+  }
+  .lyex-transport {
+    padding: 4px 12px 6px;
+  }
+  .lyex-transport input[type='range'] {
+    height: 22px;
+  }
+  .lyex-time {
+    gap: 7px;
+    font-size: 12px;
+    min-height: 20px;
+  }
+  .lyex-time output {
+    font-size: 11px;
+  }
+  .lyex-play {
+    padding-top: 1px;
+  }
+  .lyex-play > button:not(.icon-btn) {
+    min-height: 34px;
+  }
+  .lyex-room .lyex-start {
+    width: 36px;
+    min-height: 36px;
+  }
+  .lyex-main {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 44%);
+  }
+  .lyex-room :is(.lyex-sequence, .lyex-actions) :is(button, label) {
+    min-height: 35px;
+  }
+  .lyex-list {
+    padding: 10px;
+  }
+}
+@media (max-width: 760px) and (min-height: 506px), (max-width: 590px) {
+  .lyex-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 46% minmax(0, 1fr);
+  }
+  .lyex-side {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 675px) {
+  .lyex-tools {
+    gap: 3px;
+    padding-inline: 7px;
+  }
+  .lyex-room .lyex-tools select {
+    width: 75px;
+    padding-inline: 4px;
+  }
+  .lyex-room .lyex-tools select + select {
+    width: 96px;
+  }
+  .lyex-room .lyex-play {
+    gap: 3px;
+  }
+  .lyex-play > button:not(.icon-btn) {
+    padding: 4px 7px;
+  }
+  .lyex-transport {
+    padding-inline: 8px;
+  }
+  .lyex-body {
+    gap: 10px;
+  }
+}
+@media (max-height: 510px) {
+  :root[data-ly-android] dialog.lyex-room[open] > .modal-scroll {
+    padding: 0;
+  }
+  .lyex-room .modal-title {
+    padding: 3px 14px;
+  }
+}
+@media (max-width: 590px) and (max-height: 520px) {
+  .lyex-main {
+    grid-template-rows: 48% minmax(0, 1fr);
+  }
+  .lyex-time,
+  .lyex-stats {
+    display: none;
+  }
+  .lyex-main[data-large='true'] .lyex-time {
+    display: flex;
+  }
+}
+@media (max-width: 590px) and (max-height: 425px) {
+  .lyex-main[data-large='false'] .lyex-view {
+    position: relative;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .lyex-main[data-large='false'] .lyex-tools {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    z-index: 2;
+    padding: 0;
+    border-radius: 7px;
+    border: 0;
+    background: var(--surface);
+  }
+  .lyex-main[data-large='false'] .lyex-tools > :not(:last-child) {
+    display: none;
+  }
+  .lyex-link-picker {
+    overflow: auto;
+  }
+  .lyex-link-picker > .lyex-scroll {
+    flex: none;
+    overflow: visible;
+  }
+}
+@media (max-height: 360px), (max-width: 350px) {
+  .lyex-room .lyex-tools select + select {
+    width: 90px;
+  }
+  .lyex-play > button:not(.icon-btn) svg {
+    display: none;
+  }
+  .lyex-tools > .icon-btn {
+    min-width: 30px;
+    width: 30px;
+  }
+  .lyex-fields {
+    gap: 9px 7px;
+  }
+  .lyex-detail {
+    padding: 9px;
+  }
+  .lyex-stats {
+    gap: 7px;
+  }
+  .lyex-tabs button {
+    font-size: 12px;
+    gap: 3px;
+  }
+}
+.lyex-main[data-large='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.lyex-main[data-large='true'] .lyex-side {
+  display: none;
+}
+@media (max-height: 320px) {
+  :root[data-ly-android] dialog.sheet-modal.lyex-room[open] > .modal-scroll {
+    min-height: 265px;
+    flex: 1;
+    overflow: hidden;
+  }
+}
+@media (max-height: 510px) {
+  :root[data-ly-ime] .lyex-main:has(.lyex-side input:focus) {
+    display: flex;
+  }
+  :root[data-ly-ime] .lyex-main:has(.lyex-side input:focus) .lyex-view {
+    display: none;
+  }
+  :root[data-ly-ime] .lyex-main:has(.lyex-side input:focus) .lyex-side {
+    flex: 1;
+  }
+}
