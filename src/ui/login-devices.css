@@ -1,0 +1,106 @@
+.ly-login-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-login-summary button {
+  min-height: 44px;
+}
+.ly-login-device {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.ly-login-device summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  min-height: 76px;
+  cursor: pointer;
+  padding: 12px 4px;
+  list-style: none;
+}
+.ly-login-device summary::-webkit-details-marker {
+  display: none;
+}
+.ly-login-device summary > svg {
+  color: var(--muted);
+}
+.ly-login-device[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.ly-login-device summary span {
+  display: grid;
+  gap: 5px;
+}
+.ly-login-device summary strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 15px;
+  font-weight: 620;
+}
+.ly-login-device summary em {
+  font-size: 12px;
+  color: var(--accent);
+  font-style: normal;
+}
+.ly-login-device summary small,
+.ly-login-tip {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ly-login-device dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 18px;
+  margin: 0 0 12px;
+}
+.ly-login-device dl,
+.ly-login-device .footnote {
+  padding-inline: 38px;
+}
+.ly-login-device .footnote {
+  margin: 0 0 14px;
+}
+.ly-login-device dt {
+  color: var(--muted);
+}
+.ly-login-device dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ly-login-device .btn {
+  margin: 0 0 16px 38px;
+  min-height: 42px;
+}
+.ly-login-tip {
+  display: flex;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 18px 0 4px;
+}
+.ly-login-tip svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.ly-login-tip p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .ly-login-device dl,
+  .ly-login-device .footnote {
+    padding-inline: 6px;
+  }
+  .ly-login-device .btn {
+    margin-left: 6px;
+    min-height: 46px;
+  }
+  .ly-login-device summary {
+    gap: 9px;
+  }
+}

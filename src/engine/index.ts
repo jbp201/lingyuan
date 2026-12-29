@@ -19,6 +19,8 @@ export function createEngine(host: EngineOptions): Engine {
   const account: StationClient = {
     login: (login, signal) => station.login(login, signal),
     logout: () => station.logout(),
+    loginDevices: (signal) => station.loginDevices(signal),
+    signOutDevice: (handle, signal) => station.signOutDevice(handle, signal),
     linkSession: (signal) => station.linkSession(signal),
     snapshot: (signal) => station.snapshot(signal),
     models: (group, signal) => station.models(group, signal),

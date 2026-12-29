@@ -243,8 +243,11 @@ export async function logout() {
   change({ busy: true, authBusy: true, snapshot: undefined, online: false, reauth: false, error: '' })
   try {
     window.dispatchEvent(new Event('lingyuan:sign-out'))
-    await Promise.all([engine.station.logout(), openScope('guest')])
-    toast('已退出账号。本机资料在重新登录后可用。')
+    const [result] = await Promise.all([engine.station.logout(), openScope('guest')])
+    if (result === 'unconfirmed')
+      toast('本机已退出，站点未确认。可重新登录，在设置的「登录设备」中核对旧记录。', 'alert')
+    else if (result === 'local') toast('本机已退出。个人访问令牌仍由站点管理。')
+    else toast('站点已确认退出。本机资料在重新登录后可用。')
   } catch (e) {
     warn(e)
   } finally {

@@ -1,6 +1,7 @@
 import type { HttpRequest, LinkSession, StationLogin, Transport } from './contracts'
 import { EngineError, check, identifier, jsonRequest, num, object, str } from './common'
 import { readLogExport } from './export-log'
+import { LoginDirectory } from './login-devices'
 
 export const STATION_ORIGIN = 'https://tonkenbyg.com'
 export const STATION_SECRET = 'ly.station'
@@ -127,6 +128,25 @@ export class Session {
     const expiry = num(bundle.access_expires_at)
     this.expiresAt = expiry > 10_000_000_000 ? expiry : expiry * 1000
     await this.onRotation(this)
+  }
+
+  private readonly devices = new LoginDirectory()
+  async loginDevices(signal?: AbortSignal) {
+    const reply = await this.request('/api/user/sessions', signal)
+    check(signal)
+    return this.devices.list(reply.data, this.login.kind === 'web' ? this.login.sid : undefined)
+  }
+  async signOutDevice(handle: string, signal?: AbortSignal) {
+    check(signal)
+    const sid = this.devices.take(handle, this.login.kind === 'web' ? this.login.sid : undefined)
+    try {
+      await this.request('/api/user/sessions/' + encodeURIComponent(sid), signal, 'DELETE')
+    } catch (error) {
+      check(signal)
+      if (error instanceof EngineError && error.status === 401)
+        throw new EngineError('请重新登录后再管理设备。', 'login', 401)
+      throw new EngineError('站点未确认这次退出。请刷新列表核对该设备，再决定是否重试。', 'logout')
+    }
   }
 
   async logout(): Promise<void> {

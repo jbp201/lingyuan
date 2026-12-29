@@ -27,10 +27,12 @@ import { PresenceSettings } from './Presence'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
 const Diagnostics = lazy(() => import('./Diagnostics'))
+const LoginDevices = lazy(() => import('./LoginDevices'))
 
 export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: Theme) => void }) {
   const [diagnostics, inspect] = useState(false)
   const [downloads, setDownloads] = useState(false)
+  const [devices, manageDevices] = useState<string>()
   const { snapshot } = useAccount(),
     binding = useBinding()
   const { instructions, defaultMode } = useData()
@@ -51,6 +53,14 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
           note="查看用量、消费明细和请求回执"
           onClick={() => go('usage')}
         />
+        {snapshot?.sessionId && snapshot.profile && (
+          <Row
+            icon={ShieldCheck}
+            title="登录设备"
+            note="核对最近活动，退出指定登录"
+            onClick={() => manageDevices(snapshot.sessionId!)}
+          />
+        )}
         <Row
           icon={MonitorSmartphone}
           title="设备接力"
@@ -158,6 +168,11 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
         {snapshot?.profile && <LogoutRow />}
       </div>
       {expanded && <Preferences close={() => setExpanded(false)} />}
+      {devices && devices === snapshot?.sessionId && (
+        <Suspense fallback={null}>
+          <LoginDevices close={() => manageDevices(undefined)} session={devices} />
+        </Suspense>
+      )}
       {diagnostics && (
         <Suspense fallback={null}>
           <Diagnostics close={() => inspect(false)} />

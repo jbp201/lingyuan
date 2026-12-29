@@ -175,9 +175,22 @@ export interface LinkSession {
   userId: number
 }
 
+export type LogoutResult = 'closed' | 'local' | 'unconfirmed'
+export interface LoginDevice {
+  handle: string
+  current: boolean
+  device: string
+  method: string
+  network: string
+  created: number
+  active: number
+  expires: number
+}
 export interface StationClient {
   login(login: StationLogin, signal?: AbortSignal): Promise<StationSnapshot>
-  logout(): Promise<void>
+  logout(): Promise<LogoutResult>
+  loginDevices(signal?: AbortSignal): Promise<LoginDevice[]>
+  signOutDevice(handle: string, signal?: AbortSignal): Promise<void>
   linkSession(signal?: AbortSignal): Promise<LinkSession>
   snapshot(signal?: AbortSignal): Promise<StationSnapshot>
   models(group: string, signal?: AbortSignal): Promise<string[]>

@@ -1,5 +1,6 @@
 import type {
   EngineOptions,
+  LogoutResult,
   NewToken,
   Page,
   StationClient,
@@ -198,14 +199,26 @@ export class Station implements StationClient {
       return this.publish(snapshot)
     })
   }
-  logout(): Promise<void> {
+  logout(): Promise<LogoutResult> {
     this.active?.revoke()
-    return this.schedule(async () => {
+    return this.schedule<LogoutResult>(async () => {
       await this.restore().catch(() => undefined)
       const retiring = this.active
       await this.clear()
-      await retiring?.logout().catch(() => undefined)
+      if (!retiring || retiring.kind !== 'web') return 'local'
+      try {
+        await retiring.logout()
+        return 'closed'
+      } catch {
+        return 'unconfirmed'
+      }
     })
+  }
+  loginDevices(signal?: AbortSignal) {
+    return this.signed(signal, (session) => session.loginDevices(signal))
+  }
+  signOutDevice(handle: string, signal?: AbortSignal) {
+    return this.signed(signal, (session) => session.signOutDevice(handle, signal))
   }
   linkSession(signal?: AbortSignal) {
     return this.schedule(async () => {
