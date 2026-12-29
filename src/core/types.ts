@@ -38,6 +38,7 @@ export type PageId =
   | 'python'
   | 'board'
   | 'scan'
+  | 'listen'
   | 'team'
   | 'transfer'
   | 'vault'
@@ -274,6 +275,7 @@ export type UiState = {
   pythonRequest?: PythonRequest
   boardRequest?: BoardRequest
   scanRequest?: ScanRequest
+  listenRequest?: { id: string; file?: File; record?: string }
   teamRequest?: TeamRequest
   plannerRequest?: PlannerRequest
   organizeRequest?: OrganizeRequest

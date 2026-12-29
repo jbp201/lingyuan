@@ -162,6 +162,7 @@ export default function PlanEditor({
   origin,
   initial,
   fromFlow,
+  privateFirst,
   materials,
   project,
   close,
@@ -171,6 +172,7 @@ export default function PlanEditor({
   origin?: string
   initial?: WorkPlan
   fromFlow?: boolean | 'skill' | 'guide'
+  privateFirst?: boolean
   materials?: LocalText[]
   project?: string
   close: () => void
@@ -184,7 +186,7 @@ export default function PlanEditor({
   const [space, select] = useState(project || '')
   const catalog = useActors(thread, space)
   const [saving, saveAs] = useState(false)
-  const [local, only] = useState(copy || !!data().privateByDefault)
+  const [local, only] = useState(copy || !!privateFirst || !!data().privateByDefault)
   const spaces = useData((s) => s.projects)
   const history = thread && origin && existing ? summarize(thread, origin, existing) : undefined
   const [templating, showExamples] = useState(!initial && !existing)

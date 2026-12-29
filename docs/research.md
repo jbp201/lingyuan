@@ -1,6 +1,6 @@
 # 灵元设计参考
 
-2026 年 12 月 28 日
+2026 年 12 月 29 日
 
 我们把一项工作的连续性放在第一位。学生在路上收集的 PDF 能回到课题中，办公室收到的名单能成为通知，开发者在手机上可以看清电脑准备改动哪些内容。这里记录研究来源和设计取舍，功能是否交付以各版本发布说明为准。
 
@@ -24,6 +24,11 @@
 这些资料用于理解用户任务及公开协议。灵元的工程、智能体、界面与配对服务独立开发。各依赖的署名及许可归其作者。
 
 ## 2026 年 12 月 29 日的迭代
+
+- [Vosk 模型清单](https://alphacephei.com/vosk/models)、[Vosk 浏览器端实现](https://github.com/ccoreilly/vosk-browser)和 [Mediabunny](https://github.com/Vanilagy/mediabunny)用于评估普通话识别、离线打包和分段读取。灵元使用独立的本机工作线程加载小型中文模型，按停顿、时长和字数切段，并保留原始时间。没有训练或收集用户语音。
+- [pinyin-pro](https://github.com/zh-lx/pinyin-pro)提供拼音转换。灵元把候选改词和原文并排，允许逐处回听后采纳。听辨提示、常用词和模型校对各自独立，原件不参与在线校对。
+- [Electron Session](https://www.electronjs.org/docs/latest/api/session) 提供权限检查和请求处理。电脑端把麦克风许可限定到当前前台的录音操作，窗口失焦、暂停和结束时释放输入。
+- [PRISMA 流程图](https://www.prisma-statement.org/prisma-2020-flow-diagram)和 [Cochrane 文献查找与选择章节](https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-04)提示了对去重、筛选和排除依据分开计数的需要。灵元保留分歧和来源行，供审阅者复核。
 
 - [Claude Code 的交互式问题](https://code.claude.com/docs/en/tools-reference#askuserquestion-tool-behavior)提供了选择与自填并用的参考。灵元把补答和具体操作的审批分成不同请求，配对手机可以只回答问题，实际写入仍单独确认。
 - [DeepSeek 工具调用](https://api-docs.deepseek.com/guides/tool_calls/)将模型提出的调用交给客户端执行。灵元以实际工具回执核对计划中每个交付步骤，将成功创建的作品带到交付页。没有收到文件创建结果时保留为待核对。

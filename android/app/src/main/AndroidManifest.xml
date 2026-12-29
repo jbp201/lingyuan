@@ -111,6 +111,8 @@
         <activity android:name=".DictationActivity" android:exported="false"
             android:label="@string/dictation_title"
             android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|uiMode"/>
+        <activity android:name=".RecordingActivity" android:exported="false"
+            android:label="@string/recording_title" android:theme="@style/Lingyuan.Recording"/>
         <service android:name=".RelayService" android:exported="false"
             android:foregroundServiceType="remoteMessaging" android:stopWithTask="true"/>
         <receiver android:name=".OfficeWidget" android:exported="false"

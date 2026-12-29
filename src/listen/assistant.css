@@ -1,0 +1,124 @@
+.lya-ai-controls,
+.lya-ai-pages,
+.lya-ai-data > div,
+.lya-proposal header,
+.lya-proposal label {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  justify-content: space-between;
+}
+.lya-ai-controls {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.lya-ai-pages {
+  margin-bottom: 14px;
+  gap: 5px;
+}
+.lya-ai-pages button {
+  flex: none;
+  gap: 4px;
+  font-size: 13px;
+}
+.lya-ai-pages select {
+  width: min(270px, 55%);
+  min-width: 0;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  padding: 7px 9px;
+}
+.lya-review .field select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.lya-review .lya-ai-tip {
+  line-height: 1.7;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--panel);
+  border-radius: 10px;
+  margin: 10px 0 13px;
+  padding: 10px 13px;
+  overflow-wrap: anywhere;
+}
+.lya-ai-data {
+  max-height: 39dvh;
+  overflow: auto;
+  margin-block: 9px;
+}
+.lya-ai-data > div,
+.lya-proposal label {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.lya-ai-data > div {
+  padding: 9px;
+  border-top: 1px solid var(--line);
+}
+.lya-ai-data small {
+  min-width: 25px;
+  color: var(--accent);
+  font-weight: 640;
+}
+.lya-ai-data p,
+.lya-proposal p,
+.lya-proposal label span {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.lya-proposal {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  margin-block: 12px;
+}
+.lya-proposal b,
+.lya-ai-next b {
+  font-size: 14px;
+  font-weight: 620;
+}
+.lya-proposal label {
+  cursor: pointer;
+  padding: 9px;
+  border-radius: 11px;
+  background: var(--panel);
+}
+.lya-proposal label:has(input:checked) {
+  background: var(--accent-soft);
+}
+.lya-proposal label > span {
+  display: grid;
+  gap: 3px;
+}
+.lya-proposal label b {
+  color: var(--accent);
+  font-size: 13px;
+}
+.lya-proposal label input[type='checkbox'] {
+  margin-top: 4px;
+}
+@media (max-width: 500px) {
+  .lya-ai-pages button.text-btn {
+    font-size: 12px;
+    padding: 5px 0;
+  }
+  .lya-ai-pages select {
+    width: 51%;
+    padding: 6px;
+  }
+  .lya-proposal {
+    padding: 10px;
+  }
+  .lya-review .modal-foot {
+    flex-wrap: wrap;
+  }
+  .lya-review .modal-foot .btn {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}

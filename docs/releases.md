@@ -19,7 +19,9 @@ Android APK 使用应用发行密钥签名。Windows 安装程序和可执行文
 
 ## 从源码生成客户端
 
-选定版本标签，在 Windows x64 上使用 Node.js 24 和 npm。首次构建需要联网下载依赖、运行环境和数据分析资源。
+选定版本标签，在 Windows x64 上使用 Node.js 24 和 npm。首次构建需要联网下载依赖、运行环境、普通话转写模型和数据分析资源。
+
+语音构建使用 [Vosk 的小型中文模型](https://alphacephei.com/vosk/models)。可预先下载 `vosk-model-small-cn-0.22.zip` 并通过 `LINGYUAN_SPEECH_MODEL` 指定本机 ZIP 的路径。默认缓存目录为 `.cache/speech`。打包前检查模型、运行时和加载器的 SHA-256。成品里的 `speech/NOTICE.txt` 与 `licenses/components.txt` 记录依赖和源码地址。安装完成后，转写不需要再下载文件。
 
 ```powershell
 npm ci

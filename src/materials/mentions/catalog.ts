@@ -4,7 +4,7 @@ import type { StudioSummary } from '../../studio/contract'
 import { useCode } from '../../core/workspace'
 import { snapshotText, textLimit } from '../text'
 
-export const kinds = ['全部', '本项目', '笔记', '作品', '回复', '代码'] as const
+export const kinds = ['全部', '本项目', '笔记', '作品', '回复', '代码', '文字稿'] as const
 export type Group = (typeof kinds)[number]
 export type Source = {
   key: string

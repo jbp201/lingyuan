@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { create } from 'zustand'
 import {
   BookOpen,
+  AudioLines,
   Braces,
   CalendarDays,
   Check,
@@ -326,6 +327,8 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
   const zip = single && match(/\.zip$/i)
   const formFile = single && match(/\.lytask\.json$/i)
   const proofFile = single && match(/\.lyproof\.json$/i)
+  const forListening =
+    single && match(/\.(wav|m4a|aac|mp3|opus|weba|webm|mp4|mov|flac|ogg|srt|vtt|lytranscript\.json)$/i)
   const media =
     active.length > 0 &&
     active.every(
@@ -501,6 +504,10 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
       {first && (
         <div className="group-list">
           {!busy && renaming === undefined && <QuickEntry open={() => send('')} />}
+          {forListening &&
+            entry(AudioLines, '录音整理', '在本机打开音轨或字幕，检查后再开始转写。', () =>
+              go('listen', { listenRequest: { id: id(), file: first } }),
+            )}
           {formFile &&
             entry(FileStack, '核对任务模板', '检查固定要求和填空，再决定是否另存到技能市场。', () =>
               reviewFile(first),

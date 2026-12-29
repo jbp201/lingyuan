@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_title">本机录音</string>
+    <string name="recording_privacy">仅在此页使用麦克风，声音暂存在本机，不会自动上传。</string>
+    <string name="recording_consent">录音前，请先征得在场人员同意。</string>
+    <string name="recording_behavior">录音时屏幕保持常亮。离开此页或锁屏会暂停，返回后需手动继续。</string>
+    <string name="recording_format">单声道 WAV  ·  16 kHz  ·  每分钟约 1.9 MB</string>
+    <string name="recording_discard">放弃本次录音？</string>
+    <string name="recording_discard_note">已录的内容将从临时缓存中移除，放弃后无法恢复。</string>
+    <color name="recording_bg">#F5F6FB</color>
+    <color name="recording_panel">#FFFFFF</color>
+    <color name="recording_ink">#1D2135</color>
+    <color name="recording_muted">#5C617B</color>
+    <color name="recording_brand">#5043D5</color>
+    <color name="recording_live">#BB3045</color>
+    <color name="recording_on_action">#FFFFFF</color>
+    <color name="recording_border">#DFE1EF</color>
+    <color name="recording_accent">#EAE8FC</color>
+    <style name="Lingyuan.Recording" parent="Lingyuan">
+        <item name="android:windowBackground">@color/recording_bg</item>
+        <item name="colorAccent">@color/recording_brand</item>
+    </style>
+    <style name="RecordingAction" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+    <style name="RecordingInfo">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/recording_muted</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingMultiplier">1.22</item>
+    </style>
+</resources>

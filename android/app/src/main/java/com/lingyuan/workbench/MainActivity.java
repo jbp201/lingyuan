@@ -33,6 +33,7 @@ public final class MainActivity extends BridgeActivity {
         // Android delivers the new action separately through onNewIntent, including repeat opens.
         if (state != null) setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
         registerPlugin(LingyuanPlugin.class);
+        registerPlugin(RecordingPlugin.class);
         super.onCreate(state);
         // Keep task-switcher thumbnails private without disabling user-initiated screenshots.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="recording_bg">#14161E</color>
+    <color name="recording_panel">#202330</color>
+    <color name="recording_ink">#F1F2FB</color>
+    <color name="recording_muted">#BBC0D5</color>
+    <color name="recording_brand">#BAB1FF</color>
+    <color name="recording_live">#FF9C9B</color>
+    <color name="recording_on_action">#161627</color>
+    <color name="recording_border">#383B51</color>
+    <color name="recording_accent">#312F50</color>
+</resources>

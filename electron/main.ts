@@ -21,6 +21,7 @@ import { Requests } from './requests'
 import { createVault } from './vault'
 import { openLogin } from './login'
 import { presence, reveal } from './presence'
+import { installMicrophone } from './microphone'
 import { Incoming, documentArguments } from './incoming'
 import { LinkHost } from './link/host'
 import { createWorkspaceService } from './workspace'
@@ -125,6 +126,7 @@ function emit(topic: string, value?: unknown) {
   if (main && !main.isDestroyed() && !main.webContents.isDestroyed()) main.webContents.send(topic, value)
 }
 function mount(win: BrowserWindow) {
+  const discardRecording = installMicrophone(win, startPage, process.platform === 'win32' && !hidden)
   const tray = presence(win, hidden, (data) => emit('desktop.command', data))
   const user = app.getPath('userData')
   const vault = createVault(join(user, 'keystore'), (pending) =>
@@ -153,6 +155,7 @@ function mount(win: BrowserWindow) {
     e.preventDefault()
     if (closing) return
     if (tray.hideOnClose()) return
+    discardRecording()
     closing = randomUUID()
     timer = setTimeout(finish, process.platform === 'win32' && process.uptime() < 16 ? 22000 : 5500)
     emit('desktop.command', { op: 'closing', token: closing })
@@ -235,6 +238,7 @@ function mount(win: BrowserWindow) {
     'host.profile': async (name) => {
       if (!/^(guest|account-[0-9]+)$/.test(name)) throw new Error('设备配置不可用')
       if (profileName !== name) {
+        discardRecording()
         await link.action({ op: 'stop' })
         profileName = name
         link = makeHost(name)

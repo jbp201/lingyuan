@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { DesktopAPI } from '../src/platform/desktop-contract'
+import { recordingBridge } from './microphone-preload'
 
 const events = new Set(['host.changed', 'desktop.command', 'workspace.event'])
 const api: DesktopAPI = {
+  ...(process.isMainFrame && process.platform === 'win32' ? { recording: recordingBridge() } : {}),
   request: (topic, args) => ipcRenderer.invoke('lingyuan', topic, args),
   listen(topic, callback) {
     if (!events.has(topic)) throw new Error('未注册的工作台事件')

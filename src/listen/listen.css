@@ -1,0 +1,1034 @@
+.lya-plan {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 14px;
+  padding: 14px;
+}
+.lya-plan b {
+  font-size: 14px;
+  font-weight: 640;
+}
+.lya-plan span small {
+  margin-top: 3px;
+}
+.lya-file-info {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  background: var(--accent-soft);
+  border-radius: 13px;
+  color: var(--accent);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lya-file-info svg {
+  flex: none;
+}
+.lya-file-storage {
+  display: grid;
+  gap: 8px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.lya-file-storage strong {
+  font-size: 14px;
+}
+@container (max-width:400px) {
+  .lya-top .text-btn > span {
+    display: none;
+  }
+  .lya-top .text-btn {
+    width: 31px;
+    height: 34px;
+    justify-content: center;
+  }
+}
+.ly-audio-room {
+  --a-wave: light-dark(#067b74, #67d7c9);
+  --a-note: light-dark(#86531a, #fed89b);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  color: var(--text);
+  container-type: inline-size;
+}
+.ly-audio-room :is(div, section, main, article, header, button, span) {
+  min-width: 0;
+}
+.ly-audio-room :is(h2, h3, p),
+.lya-form p {
+  margin: 0;
+}
+.ly-audio-room svg,
+.lya-form svg {
+  flex: none;
+}
+.ly-audio-room :is(time, output),
+.lya-form time {
+  font-variant-numeric: tabular-nums;
+}
+.ly-audio-room small,
+.lya-library small,
+.lya-form small {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lya-home {
+  padding: clamp(20px, 5cqw, 56px) clamp(15px, 4cqw, 42px) 70px;
+  overflow: auto;
+  flex: 1 1 0;
+  background: radial-gradient(
+    ellipse at 50% 0,
+    color-mix(in srgb, var(--accent) 7%, transparent),
+    transparent 68%
+  );
+}
+.lya-welcome,
+.lya-guide,
+.lya-home-notice,
+.lya-lib-top,
+.lya-saved,
+.lya-saved > button:first-child,
+.lya-saved > button:first-child > span,
+.lya-primary,
+.lya-relink,
+.lya-unsaved,
+.lya-top,
+.lya-right-group,
+.lya-deck,
+.lya-clock,
+.lya-speed,
+.lya-source-ready,
+.lya-notice,
+.lya-actions,
+.lya-tools,
+.lya-tags,
+.lya-tags button,
+.lya-select,
+.lya-select label,
+.lya-meta,
+.lya-time,
+.lya-title-button,
+.lya-cue,
+.lya-verified,
+.lya-controls,
+.lya-choices,
+.lya-choices button,
+.lya-pager,
+.lya-blank,
+.lya-split summary,
+.lya-send-excerpt summary,
+.lya-review-batch label,
+.lya-drop {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lya-home > :is(.lya-welcome, .lya-home-notice, .lya-library) {
+  max-width: 835px;
+  margin-inline: auto;
+}
+.lya-welcome {
+  flex-direction: column;
+  text-align: center;
+  gap: 13px;
+  padding: clamp(19px, 4cqw, 38px) 22px 24px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 25px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line));
+  box-shadow: 0 7px 36px #202c6b07;
+}
+.lya-welcome:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 40%;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 50% 20%,
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    transparent 68%
+  );
+}
+.lya-motif {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 83px;
+  gap: 4px;
+  width: 100%;
+  position: relative;
+}
+.lya-motif i {
+  width: 4px;
+  border-radius: 12px;
+  background: var(--accent);
+  opacity: 0.86;
+}
+.lya-motif i:nth-child(n + 25) {
+  background: var(--a-wave);
+}
+.lya-motif i:nth-child(odd) {
+  opacity: 0.66;
+}
+.lya-motif i:nth-child(24) {
+  height: 82% !important;
+  width: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lya-welcome:hover .lya-motif i {
+    animation: lya-wave 1.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes lya-wave {
+  0% {
+    transform: scaleY(0.73);
+  }
+  100% {
+    transform: scaleY(1.12);
+  }
+}
+.lya-welcome h2 {
+  font-size: clamp(24px, 3.1cqw, 32px);
+  font-weight: 660;
+  letter-spacing: -0.9px;
+  text-wrap: balance;
+}
+.lya-welcome p,
+.lya-source-ready p {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--muted);
+  max-width: 34em;
+  text-wrap: balance;
+}
+.lya-primary {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 12px;
+}
+.lya-primary .btn {
+  min-height: 43px;
+  gap: 7px;
+}
+.lya-guide {
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.lya-guide button {
+  font-size: 13px;
+}
+.lya-home-notice {
+  margin-top: 14px;
+  border-radius: 13px;
+  padding: 12px 16px;
+  color: var(--a-wave);
+  background: color-mix(in srgb, var(--a-wave) 7%, var(--surface));
+  font-size: 13px;
+  line-height: 1.61;
+}
+.lya-library {
+  margin-top: 26px;
+}
+.lya-library .search-box {
+  margin-bottom: 8px;
+}
+.lya-lib-top {
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.lya-lib-top b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+}
+.lya-library p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.lya-saved {
+  border-top: 1px solid var(--line);
+  gap: 3px;
+}
+.lya-saved > button:first-child {
+  flex: 1;
+  text-align: left;
+  gap: 12px;
+  padding: 12px 5px;
+  overflow: hidden;
+}
+.lya-saved > button:first-child:hover b {
+  color: var(--accent);
+}
+.lya-saved > button:first-child > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+.lya-saved > button:first-child > span:nth-child(2) {
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  overflow: hidden;
+}
+.lya-saved b {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lya-top,
+.lya-work,
+.lya-notice {
+  width: min(1080px, 100%);
+  margin-inline: auto;
+}
+.lya-top {
+  padding: 7px 24px;
+  min-height: 46px;
+  flex: none;
+}
+.lya-top .text-btn {
+  gap: 6px;
+  color: var(--muted);
+}
+.lya-top .lya-right-group {
+  margin-left: auto;
+}
+.lya-right-group {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.lya-work {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 17px;
+  display: flex;
+  flex-direction: column;
+}
+.lya-transport {
+  flex: none;
+}
+.lya-deck,
+.lya-relink {
+  padding: 11px 15px;
+  border-radius: 15px;
+  gap: 15px;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--accent) 8%, var(--surface)),
+    color-mix(in srgb, var(--a-wave) 7%, var(--surface))
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--line));
+}
+.lya-relink span {
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--muted);
+}
+.lya-deck time {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lya-deck time span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.lya-clock {
+  gap: 3px;
+}
+.lya-play {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 37px;
+  height: 37px;
+  background: var(--accent);
+  color: var(--on-accent);
+  flex: none;
+}
+.lya-track {
+  position: relative;
+  flex: 1 1 0;
+  height: 38px;
+  color: var(--a-wave);
+}
+.lya-track canvas,
+.lya-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.lya-track input {
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  border-radius: 0;
+}
+.lya-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 33px;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.lya-speed {
+  gap: 4px;
+}
+.lya-speed select,
+.lya-tools select,
+.lya-pager select {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  min-width: 0;
+  max-width: 180px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.lya-unsaved,
+.ly-audio-room .lya-notice {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--a-note);
+  padding: 10px 15px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--a-note) 8%, var(--surface));
+  overflow-wrap: anywhere;
+  justify-content: space-between;
+}
+.lya-unsaved {
+  margin-top: 7px;
+}
+.lya-unsaved span,
+.lya-notice span {
+  flex: 1;
+}
+.lya-unsaved .btn,
+.lya-notice .text-btn {
+  flex: none;
+}
+.lya-source-ready,
+.lya-processing {
+  width: min(100%, 720px);
+  margin: 24px auto auto;
+  padding: 24px 22px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--surface);
+  overflow: auto;
+}
+.lya-source-ready {
+  flex-direction: column;
+  justify-content: flex-start;
+  text-align: center;
+  gap: 14px;
+}
+.lya-source-ready > span {
+  padding: 13px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lya-source-ready h2 {
+  font-size: 20px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.lya-source-ready small {
+  max-width: 42em;
+}
+.lya-processing strong {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.lya-processing progress {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  margin: 16px 0 6px;
+}
+.lya-processing progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 99px;
+}
+.lya-processing progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 99px;
+  transition: width 0.18s;
+}
+.lya-live {
+  padding: 9px 0;
+  margin: 14px 0;
+  min-height: 80px;
+}
+.lya-live p {
+  font-size: 15px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.lya-live time {
+  font-size: 12px;
+  color: var(--a-wave);
+  margin-right: 10px;
+}
+.lya-interim {
+  color: var(--muted);
+}
+.lya-processing .footnote {
+  margin-top: 12px;
+}
+.lya-texts {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lya-actions {
+  justify-content: space-between;
+  padding: 17px 3px 11px;
+  flex-wrap: wrap;
+}
+.lya-actions > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.lya-actions .btn {
+  font-size: 13px;
+}
+.lya-title-button {
+  color: var(--text);
+  text-align: left;
+  max-width: 100%;
+  font-size: 19px;
+  font-weight: 630;
+}
+.lya-title-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lya-title-button svg {
+  color: var(--muted);
+}
+.lya-tools {
+  padding: 2px 0 8px;
+  flex-wrap: wrap;
+}
+.lya-tools .search-box {
+  flex: 1;
+  min-width: 145px;
+  min-height: 37px;
+  padding-block: 5px;
+}
+.lya-tools select {
+  max-width: 130px;
+}
+.lya-tags {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lya-tags button {
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--panel);
+  gap: 5px;
+  white-space: nowrap;
+  flex: none;
+}
+.lya-tags button span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lya-tags button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+.lya-filter {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-height: 36px;
+  flex: none;
+}
+.lya-select {
+  justify-content: flex-start;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 10px 4px;
+  flex-wrap: wrap;
+}
+.lya-select label {
+  cursor: pointer;
+  gap: 7px;
+}
+.lya-select .text-btn {
+  font-size: 13px;
+  padding: 3px;
+}
+.lya-select .lya-follow {
+  margin-left: auto;
+  color: var(--muted);
+}
+.lya-select .lya-follow[aria-pressed='true'] {
+  color: var(--a-wave);
+}
+.ly-audio-room input[type='checkbox'],
+.lya-form input[type='checkbox'] {
+  accent-color: var(--accent);
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  cursor: pointer;
+}
+.lya-results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+  scrollbar-gutter: stable;
+}
+.lya-cue {
+  gap: 16px;
+  padding: 15px 9px;
+  border-bottom: 1px solid var(--line);
+  align-items: flex-start;
+  scroll-margin-block: 10px;
+}
+.lya-cue > input[type='checkbox'] {
+  margin-top: 5px;
+}
+.lya-cue[data-current='true'] {
+  background: color-mix(in srgb, var(--a-wave) 7%, var(--surface));
+}
+.lya-cue[data-marked='true'] {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+.lya-cue-main {
+  flex: 1;
+}
+.lya-meta {
+  min-height: 21px;
+  flex-wrap: wrap;
+  gap: 6px 11px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+}
+.lya-time {
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+  color: var(--a-wave);
+  font-weight: 570;
+}
+.lya-time:disabled {
+  opacity: 1;
+}
+.lya-meta b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.lya-meta span[data-type],
+.lya-verified {
+  color: var(--accent);
+  font-size: 12px;
+  gap: 4px;
+}
+.lya-meta span[data-type='action'] {
+  color: var(--a-wave);
+}
+.lya-meta .lya-attention {
+  font-size: 12px;
+  color: var(--a-note);
+}
+.lya-body {
+  display: block;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.84;
+  color: var(--text);
+  padding: 5px 0 2px;
+  user-select: text;
+}
+.lya-body:hover {
+  color: var(--accent);
+}
+.lya-cue-main .lya-person {
+  font-size: 13px;
+  color: var(--a-wave);
+  margin-top: 3px;
+}
+.lya-cue-main .lya-note {
+  display: block;
+  padding: 4px 0;
+  white-space: pre-wrap;
+}
+.lya-controls {
+  gap: 3px;
+}
+.lya-pager {
+  justify-content: center;
+  padding-top: 5px;
+  flex: none;
+}
+.lya-blank {
+  flex-direction: column;
+  justify-content: center;
+  padding: 50px 20px;
+  text-align: center;
+  font-size: 14px;
+  gap: 10px;
+}
+.lya-choices {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lya-choices button {
+  padding: 12px 14px;
+  color: var(--text);
+  border-radius: 11px;
+  text-align: left;
+  font-size: 14px;
+}
+.lya-choices button:hover {
+  background: var(--panel);
+}
+.lya-choices .lya-remove,
+.lya-remove {
+  color: var(--danger);
+}
+.lya-form .form-stack {
+  min-width: 0;
+}
+.lya-form small {
+  display: block;
+}
+.lya-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 13px;
+}
+.lya-times input {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lya-split,
+.lya-send-excerpt {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.lya-split summary,
+.lya-send-excerpt summary {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.67;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.lya-split p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.67;
+  padding: 8px 0;
+}
+.lya-send-excerpt pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24dvh;
+  overflow: auto;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  user-select: text;
+}
+.lya-review-batch {
+  max-height: 40dvh;
+  overflow: auto;
+}
+.lya-review-batch label {
+  align-items: flex-start;
+  padding: 10px 2px;
+  border-top: 1px solid var(--line);
+}
+.lya-review-batch label > span {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.lya-review-batch b {
+  color: var(--accent);
+  font-weight: 500;
+}
+.lya-drop {
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed var(--accent);
+  background: var(--accent-soft);
+  border-radius: 16px;
+  pointer-events: none;
+  justify-content: center;
+}
+@container (max-width:660px) {
+  .lya-home {
+    padding: 12px 14px 50px;
+  }
+  .lya-welcome {
+    gap: 9px;
+    padding: 19px 12px;
+    border-radius: 17px;
+  }
+  .lya-welcome .lya-motif {
+    height: 63px;
+    gap: 3px;
+    width: 95%;
+  }
+  .lya-welcome .lya-motif i {
+    min-width: 1px;
+  }
+  .lya-guide {
+    gap: 8px;
+  }
+  .lya-welcome .btn {
+    padding-inline: 10px;
+    min-height: 39px;
+  }
+  .lya-primary {
+    margin-top: 4px;
+    gap: 7px;
+  }
+  .lya-welcome h2 {
+    font-size: 23px;
+  }
+  .lya-welcome p {
+    font-size: 13px;
+  }
+  .lya-top {
+    padding: 4px 12px;
+    min-height: 40px;
+  }
+  .lya-work {
+    padding: 0 12px 9px;
+  }
+  .lya-deck {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 7px 9px 3px;
+  }
+  .lya-relink {
+    gap: 7px;
+    padding: 7px 11px;
+  }
+  .lya-clock {
+    gap: 1px;
+  }
+  .lya-clock .icon-btn {
+    width: 29px;
+    height: 31px;
+  }
+  .lya-play {
+    width: 33px;
+    height: 33px;
+  }
+  .lya-track {
+    flex: 1 0 100%;
+    height: 24px;
+    order: 3;
+  }
+  .lya-track input::-webkit-slider-thumb {
+    height: 21px;
+  }
+  .lya-speed select {
+    padding-inline: 4px;
+  }
+  .lya-speed .icon-btn {
+    width: 28px;
+  }
+  .lya-deck time,
+  .lya-deck time span {
+    font-size: 11px;
+  }
+  .lya-actions {
+    padding: 9px 0 5px;
+    gap: 5px;
+  }
+  .lya-actions > div:first-child {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+  }
+  .lya-actions > div:first-child small {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .lya-title-button {
+    font-size: 15px;
+  }
+  .lya-right-group .icon-btn {
+    width: 31px;
+    height: 33px;
+  }
+  .lya-actions .lya-right-group {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .lya-actions .lya-right-group .btn {
+    min-width: fit-content;
+  }
+  .lya-actions .lya-right-group button:nth-child(3) {
+    margin-left: auto;
+  }
+  .lya-tools {
+    gap: 6px;
+    padding: 4px 0 6px;
+  }
+  .lya-tools .text-btn {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .lya-tools .search-box {
+    min-width: 108px;
+    font-size: 13px;
+  }
+  .lya-tools .search-box input {
+    font-size: 13px;
+  }
+  .lya-tools select {
+    max-width: 102px;
+  }
+  .lya-tags button {
+    padding: 7px 10px;
+  }
+  .lya-filter {
+    scrollbar-width: none;
+  }
+  .lya-select {
+    padding: 7px 2px;
+    gap: 5px 9px;
+    font-size: 12px;
+  }
+  .lya-select .text-btn {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .lya-cue {
+    gap: 10px;
+    padding: 11px 4px;
+  }
+  .lya-controls {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lya-controls .icon-btn {
+    width: 28px;
+    height: 30px;
+  }
+  .lya-body {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .lya-meta {
+    gap: 6px;
+  }
+  .lya-source-ready,
+  .lya-processing {
+    padding: 17px 15px;
+    margin-top: 14px;
+  }
+  .lya-source-ready h2 {
+    font-size: 17px;
+  }
+  .lya-source-ready small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 610px) {
+  .lya-work {
+    overflow: auto;
+  }
+  .lya-texts {
+    min-height: 380px;
+  }
+  .lya-results {
+    min-height: 195px;
+  }
+  .lya-home {
+    padding-top: 12px;
+  }
+  .lya-top {
+    padding-block: 2px;
+  }
+  .lya-motif {
+    height: 42px;
+  }
+  .lya-source-ready,
+  .lya-processing {
+    overflow: visible;
+  }
+}
+@media (max-width: 480px) {
+  .lya-times {
+    gap: 6px;
+  }
+  .lya-times .field input {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .lya-form .modal-foot {
+    padding-inline: 12px;
+    gap: 7px;
+  }
+}

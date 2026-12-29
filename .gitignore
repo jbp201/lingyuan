@@ -41,6 +41,7 @@ public/licenses/components.txt
 public/python/
 public/ocr/
 public/pdf-fonts/
+public/speech/
 site/dist/
 site/downloads/
 site/releases/

@@ -60,6 +60,12 @@ $env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
 - 图片识字使用随包发布的 [ML Kit 中文识别模型](https://developers.google.com/ml-kit/vision/text-recognition/v2/android)。它同时支持中文和拉丁文字，首次使用无需额外下载模型。处理时会按照片方向旋转，限制解码尺寸，结束后删除临时文件。根据 [ML Kit 数据处理说明](https://developers.google.com/ml-kit/terms)，图片和识别结果在设备上处理，SDK 仍可能连接 Google 获取更新，并发送性能和功能使用指标。
 - 语音输入可选普通话或英语。点开始听写时才申请麦克风权限，离开听写窗口会停止录音。Android 12 及以上优先使用设备端识别。没有设备端模型时，可选择系统语音服务。[系统的离线偏好](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) 由识别服务自行处理，仍可能联网。灵元不保存录音，确认后仅将识别出的文字插入输入框。
 
+## 前台录音和离线转写
+
+「录音整理」通过独立的本机录音界面生成 16 kHz 单声道 WAV。单次最长 45 分钟，需先告知参与者并取得同意。第一次授予麦克风权限后，仍需点开始。暂停、切出前台或锁屏会停止采集，回到界面需手动继续。完成后点「使用这段录音」或「使用已录部分」，及时另存 WAV。临时录音不用于断电恢复。
+
+普通话识别使用随包的本机模型。导入已有音频或字幕不需要麦克风。输入框的系统听写使用另一条路径。转写、校对和交付方法见[录音整理](listen.md)和[字幕交付](captions.md)。
+
 ## 在其他应用中选中文字
 
 在浏览器、邮件或编辑器里长按选中文字，点“交给灵元”。有些应用会把[选文操作](https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT)放在“更多”里。如果没有这个入口，可以使用系统“分享”并选择灵元。

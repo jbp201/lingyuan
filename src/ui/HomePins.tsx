@@ -36,7 +36,7 @@ export function useHomeLibrary(enabled: boolean) {
         })
     }
     const timer = setTimeout(load, 100)
-    const events = ['lingyuan:studio-changed', 'lingyuan:board-change']
+    const events = ['lingyuan:studio-changed', 'lingyuan:board-change', 'lingyuan:transcript-saved']
     for (const event of events) window.addEventListener(event, load)
     return () => {
       live = false

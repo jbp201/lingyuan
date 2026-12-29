@@ -289,6 +289,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
     nextBinding: undefined,
     knowledgeIds: undefined,
     vaultFile: undefined,
+    listenRequest: undefined,
     delivery: undefined,
     focusEntry: undefined,
     searchWithin: undefined,

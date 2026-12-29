@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { createPortal } from 'react-dom'
 import {
   ArrowRight,
+  AudioLines,
   AtSign,
   BookOpen,
   Check,
@@ -31,7 +32,7 @@ type Props = {
   keys: RefObject<((key: string) => void) | undefined>
   finish: (result?: ReturnType<typeof placeAt>) => void
 }
-const icons = { 笔记: BookOpen, 作品: FileText, 回复: MessageCircle, 代码: Code2 }
+const icons = { 笔记: BookOpen, 作品: FileText, 回复: MessageCircle, 代码: Code2, 文字稿: AudioLines }
 
 function measure(area: HTMLTextAreaElement, panel: HTMLElement) {
   const space = window.visualViewport
@@ -91,10 +92,17 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   useEffect(() => {
     alive.current = true
     let live = true
-    void import('../../studio/library')
-      .then((m) => m.listStudioItems(base.owner))
-      .then((items) => {
-        if (live) add(base.extend(items))
+    void Promise.allSettled([
+      import('../../studio/library')
+        .then((m) => m.listStudioItems(base.owner))
+        .then((items) => base.extend(items)),
+      import('../../listen/references').then((m) => m.mentions(base.owner)),
+    ])
+      .then((results) => {
+        if (!live) return
+        add(results.flatMap((t) => (t.status === 'fulfilled' ? t.value : [])))
+        const failure = results.find((t) => t.status === 'rejected')
+        if (failure?.status === 'rejected') alert(safeError(failure.reason))
       })
       .catch((e) => {
         if (live) alert(safeError(e))

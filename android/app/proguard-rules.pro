@@ -1,6 +1,7 @@
 # Capacitor registers annotated plugin entry points and lifecycle methods via reflection.
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 -keep class com.lingyuan.workbench.LingyuanPlugin { *; }
+-keep class com.lingyuan.workbench.RecordingPlugin { *; }
 
 # MlKitComponentDiscoveryService discovers these classes through manifest
 # metadata and invokes the no-argument constructors by reflection.
