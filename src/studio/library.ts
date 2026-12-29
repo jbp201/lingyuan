@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { Draft } from './session'
 import type { StudioRequest, StudioSummary } from './contract'
 import { requestContent } from './ingest'
 import {
@@ -26,17 +27,20 @@ export const defaultScope = 'device'
 export const changeEvent = 'lingyuan:studio-changed'
 let database: Promise<IDBPDatabase<Library>> | undefined
 
-const flushers = new Map<string, () => Promise<void>>()
-export function registerSave(scope: string, id: string, save: () => Promise<void>) {
+const editors = new Map<string, Draft>()
+export function registerSave(scope: string, id: string, draft: Draft) {
   const key = JSON.stringify([scope, id])
-  flushers.set(key, save)
+  editors.set(key, draft)
   return () => {
-    if (flushers.get(key) === save) flushers.delete(key)
+    if (editors.get(key) === draft) editors.delete(key)
   }
 }
 
+export function openEditor(id: string, scope = defaultScope) {
+  return editors.get(JSON.stringify([scope, id]))
+}
 export async function flushStudioItem(id: string, scope = defaultScope) {
-  await flushers.get(JSON.stringify([scope, id]))?.()
+  await openEditor(id, scope)?.flush()
 }
 
 function db() {
@@ -209,6 +213,10 @@ export async function saveWork(work: Work, previous: number, scope = defaultScop
 }
 
 export async function removeWork(id: string, scope = defaultScope): Promise<void> {
+  if (typeof window !== 'undefined' && scope !== defaultScope) {
+    const { forget } = await import('../exchange/records')
+    await forget(scope, id)
+  }
   const tx = (await db()).transaction(['works', 'summaries', 'files'], 'readwrite')
   const key: Key = [scope, id]
   await Promise.all([

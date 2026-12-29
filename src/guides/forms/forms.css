@@ -326,7 +326,7 @@
     padding: 14px;
   }
   .ly-form-card footer .icon-btn {
-    width: 35px;
+    width: clamp(30px, 9.5vw, 37px);
     height: 35px;
   }
   .ly-form-card footer {

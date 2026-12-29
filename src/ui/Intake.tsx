@@ -44,6 +44,7 @@ import type { Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { IconButton, Modal, Row, Spinner, errorCaption, type Glyph } from './primitives'
 import { QuickEntry, QuickSend, useQuickRecipient } from './QuickSend'
+import { reviewFile } from '../exchange/host'
 
 type Payload = {
   key: string
@@ -77,7 +78,9 @@ export async function openDelivered(
   bytes: Uint8Array,
 ) {
   if (scope() !== owner) throw new Error('资料空间已变化，请重新选择文件。')
-  if (/\.lywork$/i.test(name)) {
+  if (/\.ly(?:task|proof)\.json$/i.test(name)) {
+    reviewFile(new File([Uint8Array.from(bytes)], name, { type: mime || 'application/json' }))
+  } else if (/\.lywork$/i.test(name)) {
     const { restoreStudioItem } = await import('../studio/transfer')
     if (scope() !== owner) return
     const item = await restoreStudioItem(bytes, owner)
@@ -321,6 +324,8 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
     single = active.length === 1
   const match = (ext: RegExp) => active.length > 0 && active.every((f) => ext.test(f.name))
   const zip = single && match(/\.zip$/i)
+  const formFile = single && match(/\.lytask\.json$/i)
+  const proofFile = single && match(/\.lyproof\.json$/i)
   const media =
     active.length > 0 &&
     active.every(
@@ -331,7 +336,7 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
     )
   const office =
     match(/\.(lywork|docx|xlsx|pptx|pdf|md|markdown|txt|csv|tsv|ris|bib|bibtex|json)$/i) &&
-    !active.some((f) => /\.ly(3d|py)\.json$/i.test(f.name))
+    !active.some((f) => /\.ly(3d|py|task|proof)\.json$/i.test(f.name))
   const code = match(
     /\.(c|h|cpp|cs|java|py|js|mjs|cjs|jsx|ts|tsx|rs|html?|svg|css|json|yaml|yml|xml|kt|swift|md|go|rb|php|vue|sql|toml)$/i,
   )
@@ -496,6 +501,14 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
       {first && (
         <div className="group-list">
           {!busy && renaming === undefined && <QuickEntry open={() => send('')} />}
+          {formFile &&
+            entry(FileStack, '核对任务模板', '检查固定要求和填空，再决定是否另存到技能市场。', () =>
+              reviewFile(first),
+            )}
+          {proofFile &&
+            entry(BookOpen, '查看返修单', '在本机打开选段或比对回稿。核对前不会修改原文。', () =>
+              reviewFile(first),
+            )}
           {single &&
             match(/\.lyvault$/i) &&
             entry(LockKeyhole, '打开加密备份', '在本机输入口令，预览后再导入', () =>

@@ -64,6 +64,7 @@ import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
 import { WritingToggle } from './writing/Frame'
+import { ExchangeHost } from './exchange/host'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
 import { SettingsPage } from './ui/Personal'
 import Tasks from './ui/TaskCenter'
@@ -885,6 +886,7 @@ export function App() {
       <AccountDialogs />
       <SendDialog />
       <IncomingFiles />
+      <ExchangeHost />
       {analysis && analysis.owner === owner && (
         <Suspense fallback={null}>
           <AnalysisPicker

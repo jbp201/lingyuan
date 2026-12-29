@@ -6,12 +6,14 @@ import {
   Languages,
   LibraryBig,
   MessageCircle,
+  Send,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react'
 import { go, id, newChat, scope as activeScope, show, ui } from '../core/app'
 import { reviseInChat, studioMaterial } from '../core/material'
 import { startFromPaper } from '../writing/state'
+import { reviewPaper } from '../exchange/host'
 import { selectAnalysis } from '../core/pick-data'
 import { loadAttachment } from './library'
 import type { Draft } from './session'
@@ -65,6 +67,10 @@ export default function StudioActions({ draft, close, review }: Props) {
             '打开并排写作',
             '回到这份文稿的本机写作对话，首次使用时新建。可以只发选段，逐处选择建议。',
             () => startFromPaper(work.id, work.title),
+          )}
+        {work.kind === 'document' &&
+          action(Send, '跨设备返修', '选一段或一章发到另一台设备，收到回稿后逐处决定是否采用。', () =>
+            reviewPaper(work.id),
           )}
         {work.kind === 'sheet' &&
           action(ChartScatter, '本机分析表格', '选择数据列，在本机运行统计与绘图。', () =>

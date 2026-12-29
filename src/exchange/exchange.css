@@ -1,0 +1,326 @@
+.ly-proof {
+  --ink-info: var(--accent);
+  --ink-warning: light-dark(#8f500d, #ffd08b);
+}
+.ly-proof-stack,
+.ly-proof-list,
+.ly-proof-log span,
+.ly-proof-head span,
+.ly-proof-change,
+.ly-proof-route > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 14px;
+}
+.ly-proof .modal-title,
+.ly-proof-stack,
+.ly-proof-log,
+.ly-proof-brief,
+.ly-proof-change,
+.ly-proof-columns > div,
+.ly-proof-preview {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-proof :is(p, b, h3, pre, small) {
+  margin: 0;
+}
+.ly-proof h3 {
+  font-size: 14px;
+  font-weight: 630;
+}
+.ly-proof b {
+  font-size: 14px;
+  font-weight: 620;
+}
+.ly-proof p,
+.ly-proof small,
+.ly-proof div,
+.ly-proof button,
+.ly-proof select {
+  min-width: 0;
+}
+.ly-proof small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.62;
+}
+.ly-proof p {
+  font-size: 13px;
+  line-height: 1.76;
+}
+.ly-proof pre {
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 31dvh;
+  overflow: auto;
+  user-select: text;
+}
+.ly-proof-route,
+.ly-proof-head,
+.ly-proof-log,
+.ly-proof-log button:first-child,
+.ly-proof-info,
+.ly-proof-fold summary,
+.ly-proof-tags,
+.ly-proof-tags button,
+.ly-proof-change header,
+.ly-proof-change header label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ly-proof :is(.ly-proof-route, .ly-proof-head, .ly-proof-log, .ly-proof-info, .ly-proof-stack) svg {
+  flex-shrink: 0;
+}
+.ly-proof-route {
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 17px;
+  background: var(--surface);
+  color: var(--text);
+}
+.ly-proof-route[data-strong='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-proof-route:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ly-proof-route > span:first-child {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 12px;
+}
+.ly-proof-route[data-strong='true'] > span:first-child {
+  background: var(--surface);
+}
+.ly-proof-route > span:nth-child(2),
+.ly-proof-head span,
+.ly-proof-log span {
+  gap: 4px;
+  flex: 1;
+}
+.ly-proof-list {
+  gap: 8px;
+  margin-top: 5px;
+}
+.ly-proof-log {
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0 3px;
+}
+.ly-proof-log button:first-child {
+  flex: 1;
+  text-align: left;
+  padding: 4px 2px;
+  color: var(--text);
+}
+.ly-proof-log button:first-child svg,
+.ly-proof-head svg {
+  color: var(--accent);
+}
+.ly-proof-log :is(b, small) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-proof-info,
+.ly-proof-warn,
+.ly-proof-brief {
+  padding: 12px 15px;
+  gap: 8px;
+  border-radius: 12px;
+}
+.ly-proof-info {
+  color: var(--ink-info);
+  background: var(--accent-soft);
+  align-items: flex-start;
+}
+.ly-proof-info svg {
+  margin-top: 3px;
+}
+.ly-proof-warn {
+  color: var(--ink-warning);
+  background: color-mix(in srgb, var(--ink-warning) 8%, var(--surface));
+}
+.ly-proof-brief {
+  background: var(--panel);
+  white-space: pre-wrap;
+  user-select: text;
+}
+.ly-proof-brief p {
+  margin-top: 4px;
+}
+.ly-proof-tags {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ly-proof-tags button {
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 10px;
+  gap: 6px;
+}
+.ly-proof-tags button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
+}
+.ly-proof-select {
+  resize: vertical;
+  min-height: 130px;
+  height: 23dvh;
+  max-height: 44dvh;
+  font-size: 14px;
+  line-height: 1.7;
+  user-select: text;
+}
+.ly-proof .field select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.ly-proof .ly-proof-back {
+  margin-right: auto;
+}
+.ly-proof-fold {
+  border: 1px solid var(--line);
+  padding: 12px 15px;
+  border-radius: 13px;
+  min-width: 0;
+}
+.ly-proof-fold summary {
+  justify-content: space-between;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.ly-proof-fold[open] summary {
+  margin-bottom: 10px;
+  color: var(--text);
+}
+.ly-proof-fold[open] summary svg {
+  transform: rotate(180deg);
+}
+.ly-proof-preview {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.ly-proof-preview pre {
+  padding: 8px 10px;
+  margin-top: 6px;
+  border-radius: 9px;
+}
+.ly-proof pre[data-was='true'] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+}
+.ly-proof pre[data-now='true'] {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 6%, var(--surface));
+}
+.ly-proof-change {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  gap: 12px;
+  padding: 14px;
+}
+.ly-proof-change[data-status='both'] {
+  border-color: color-mix(in srgb, var(--ink-warning) 45%, var(--line));
+}
+.ly-proof-change[data-status='both'] b {
+  color: var(--ink-warning);
+}
+.ly-proof-change header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ly-proof-change header label {
+  gap: 8px;
+}
+.ly-proof-change input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ly-proof-change:has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--line));
+}
+.ly-proof-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ly-proof-columns[data-three='true'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ly-proof-change pre {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  margin-top: 4px;
+}
+@media (max-width: 680px) {
+  .ly-proof-columns,
+  .ly-proof-columns[data-three='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .ly-proof-change {
+    padding: 12px;
+    gap: 8px;
+  }
+  .ly-proof-route {
+    padding: 12px;
+    gap: 10px;
+  }
+  .ly-proof-route > span:first-child {
+    width: 31px;
+    height: 35px;
+  }
+  .ly-proof-tags button {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  .ly-proof-info,
+  .ly-proof-warn,
+  .ly-proof-brief {
+    padding: 10px 13px;
+  }
+  .ly-proof .modal-foot {
+    gap: 6px;
+    padding-inline: 12px;
+    flex-wrap: wrap;
+  }
+  .ly-proof .modal-foot .btn {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .ly-proof .modal-foot .text-btn {
+    padding-inline: 0;
+    font-size: 13px;
+    gap: 3px;
+  }
+  .ly-proof .ly-proof-back svg {
+    display: none;
+  }
+}

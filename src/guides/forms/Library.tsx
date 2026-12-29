@@ -13,6 +13,7 @@ import {
   PinOff,
   Plus,
   Search,
+  Send,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -27,10 +28,22 @@ import { templates } from './presets'
 import './forms.css'
 
 type Panel =
-  { mode: 'fill' | 'remove' | 'export'; item: Pattern } | { mode: 'edit' | 'import'; item?: Pattern }
-function transfer(item: Pattern) {
+  | { mode: 'fill' | 'remove' | 'export' | 'device'; item: Pattern }
+  | { mode: 'edit' | 'import'; item?: Pattern }
+async function transfer(item: Pattern, send: boolean) {
   const compatible = builtin.some((s) => s.id === item.role)
   const filename = item.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || '灵元模板'
+  if (send) {
+    const owner = scope()
+    const { beginSend } = await import('../../ui/Reach')
+    if (scope() === owner)
+      beginSend({
+        file: new File([exportPattern(item, compatible)], filename + '.lytask.json', {
+          type: 'application/json',
+        }),
+      })
+    return
+  }
   return platform.saveFile(
     filename + '.lytask.json',
     'application/json',
@@ -202,6 +215,12 @@ export default function FormLibrary() {
                   {personal && (
                     <>
                       <IconButton
+                        icon={Send}
+                        size={15}
+                        label="发送模板到配对设备"
+                        onClick={() => show({ mode: 'device', item })}
+                      />
+                      <IconButton
                         icon={Download}
                         size={15}
                         label="导出任务模板"
@@ -251,14 +270,14 @@ export default function FormLibrary() {
           「{panel.item.title}」及其工作台入口会被移除。已有对话、任务、资料和技能保留。
         </Confirm>
       )}
-      {panel?.mode === 'export' && (
+      {(panel?.mode === 'export' || panel?.mode === 'device') && (
         <Confirm
-          title="导出任务模板？"
-          action="导出模板"
+          title={panel.mode === 'device' ? '发送任务模板？' : '导出任务模板？'}
+          action={panel.mode === 'device' ? '选择设备' : '导出模板'}
           close={close}
           confirm={async () => {
-            await transfer(panel.item)
-            toast('已导出任务模板。')
+            await transfer(panel.item, panel.mode === 'device')
+            if (panel.mode === 'export') toast('已导出任务模板。')
           }}
         >
           文件为未加密的

@@ -41,7 +41,7 @@ export function EditorHost({
       : exportsFor[kind]
   const exportMenu = useRef<HTMLDetailsElement>(null)
   const [exporting, setExporting] = useState<'word' | 'review' | 'latex'>()
-  useEffect(() => registerSave(scope, id, draft.flush), [scope, id, draft])
+  useEffect(() => registerSave(scope, id, draft), [scope, id, draft])
   const [slidesPreview, reviewDeck] = useState(false)
   const [tools, showTools] = useState<'actions' | 'submission'>()
   const [issueLocation, locate] = useState<StudioLocator>()
