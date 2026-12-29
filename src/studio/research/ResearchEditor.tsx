@@ -16,6 +16,7 @@ import {
   Search,
   Sparkles,
   ClipboardList,
+  Columns2,
   Table2,
   Trash2,
   Upload,
@@ -35,8 +36,10 @@ import { decodeText, readLocalFile } from '../ingest'
 import { sourceUrl, citeLabels, reference, mergeSources } from './citations'
 import { ExportSources } from './ExportSources'
 import { parseSources } from './exchange'
+import type { ReadingSeed } from '../reading/contract'
 import './research.css'
 const ReviewWorkspace = lazy(() => import('../../knowledge/review/Workspace'))
+const ReadingRoom = lazy(() => import('../reading'))
 
 type Panel = 'search' | 'paste' | 'edit' | 'delete' | 'ai' | 'notes' | 'detail' | 'export' | 'review'
 
@@ -61,6 +64,7 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const [chosen, setChosen] = useState(new Set<string>())
+  const [reading, read] = useState<ReadingSeed>()
   const [target, setTarget] = useState<Source | undefined>(() =>
     sources.find((s) => s.key === locator?.sourceKey),
   )
@@ -263,6 +267,12 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
             <Button icon={ClipboardList} tone="soft" onClick={() => show('review')}>
               综述矩阵
             </Button>
+            <Button
+              icon={Columns2}
+              onClick={() => read({ kind: 'research', id, keys: selected.map((s) => s.key), style })}
+            >
+              多篇研读
+            </Button>
             <Button icon={Table2} disabled={!batch.length} onClick={matrix}>
               快速建表
             </Button>
@@ -345,6 +355,11 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
         <span>本机文献库 · {sources.length} 条</span>
         <span>题录匹配不等于全文核验</span>
       </div>
+      {reading && (
+        <Suspense fallback={null}>
+          <ReadingRoom seed={reading} close={() => read(undefined)} />
+        </Suspense>
+      )}
       {panel === 'review' && (
         <Suspense fallback={null}>
           <ReviewWorkspace
@@ -392,6 +407,18 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
             <p>{subtitle(target)}</p>
             <Status item={target} />
             <p className="lyx-notice">{reference(target, style, 1)}</p>
+            <div className="lyx-wrap">
+              <Button
+                icon={Columns2}
+                tone="outline"
+                onClick={() => {
+                  close()
+                  read({ kind: 'research', id, keys: [target.key], style })
+                }}
+              >
+                用这条题录打开多篇研读
+              </Button>
+            </div>
             <h4>摘要</h4>
             <p>{target.abstract || '此条题录没有提供摘要。'}</p>
             {!!target.readings?.length && (

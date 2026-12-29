@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import {
   Archive,
+  BookOpenCheck,
   ArrowUpRight,
   BookOpenText,
   Check,
@@ -23,6 +24,8 @@ import { deckFromText } from './slides/outline'
 import { Button, Dialog, Empty, icons, useStudio } from './shared'
 import { TemplateBrowser } from './TemplateBrowser'
 import { templates } from './templates'
+
+const ReadingRoom = lazy(() => import('./reading'))
 
 const kinds: StudioKind[] = ['document', 'sheet', 'slides', 'research', 'pdf']
 const names: Record<StudioKind, string> = {
@@ -149,6 +152,7 @@ export function LibraryHome({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<StudioKind | 'all'>('all')
   const [browser, setBrowser] = useState(false)
+  const [reading, openReading] = useState(false)
   const [deleting, setDeleting] = useState<StudioSummary>()
   const [dragging, setDragging] = useState(false)
   const matched = useMemo(() => {
@@ -262,6 +266,13 @@ export function LibraryHome({
               </button>
             )
           })}
+          <button type="button" className="lyx-kind-room" onClick={() => openReading(true)}>
+            <span>
+              <BookOpenCheck strokeWidth={1.7} />
+            </span>
+            <strong>多篇研读</strong>
+            <ArrowUpRight size={15} />
+          </button>
         </div>
         <div className="lyx-line lyx-shelf-heading">
           <h2>从模板开始</h2>
@@ -369,6 +380,17 @@ export function LibraryHome({
         </p>
       </section>
       {browser && <TemplateBrowser close={() => setBrowser(false)} />}
+      {reading && (
+        <Suspense
+          fallback={
+            <div className="lyx-busy" role="status">
+              正在打开研读工作区…
+            </div>
+          }
+        >
+          <ReadingRoom close={() => openReading(false)} />
+        </Suspense>
+      )}
       {dragging && <div className="lyx-drop">松开以导入文件</div>}
       {deleting && (
         <Dialog

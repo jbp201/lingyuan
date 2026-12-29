@@ -76,10 +76,14 @@
   --file: #bd414c;
   --file-bg: #fbe6e9;
 }
+.lyx-kind-room {
+  --file: #117974;
+  --file-bg: #d5f5ee;
+}
 .lyx-create {
   margin: 27px 0 32px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(8px, 1.1vw, 14px);
 }
 .lyx-create button {
@@ -402,17 +406,30 @@
 html[data-theme='dark'] .lyx-studio .lyx-cover {
   filter: brightness(0.8) saturate(0.75);
 }
-@container lyx (max-width: 910px) {
+@container lyx (max-width: 1100px) {
   .lyx-create button {
     justify-content: center;
+    padding-inline: 6px;
+    gap: 7px;
   }
   .lyx-create button > svg {
     display: none;
   }
 }
+@container lyx (min-width: 721px) and (max-width: 890px) {
+  .lyx-create {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container lyx (max-width: 475px) {
+  .lyx-create {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+}
 @container lyx (max-width: 720px) {
   .lyx-create {
-    gap: 4px;
+    gap: 14px 4px;
     margin-block: 24px;
   }
   .lyx-create button {

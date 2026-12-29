@@ -3,7 +3,19 @@ import type { StudioKind, StudioSummary } from './contract'
 export type CitationStyle = 'gb' | 'apa' | 'ieee'
 export type PaperStyle = 'paper' | 'report' | 'memo'
 export type SourceType = 'journal' | 'book' | 'conference' | 'thesis' | 'online' | 'other'
-export type ReadingLink = { documentId: string; title: string; page: number }
+export type ReadingLink = {
+  documentId: string
+  title: string
+  page: number
+  /** Optional positions in the linked PDF. Never duplicate the original quote in metadata. */
+  anchors?: {
+    offset: number
+    length: number
+    layer: 'pdf' | 'ocr'
+    fileStamp: string
+    pageStamp: string
+  }[]
+}
 export type Source = {
   key: string
   type: SourceType
@@ -141,6 +153,8 @@ export type PdfMark = {
   id: string
   page: number
   quote: string
+  /** UTF-16 offset in pageText or the saved OCR layer. Older marks have no recorded position. */
+  textAnchor?: { offset: number; layer: 'pdf' | 'ocr' }
   comment: string
   color: 'amber' | 'mint' | 'violet'
   rect?: PageRect

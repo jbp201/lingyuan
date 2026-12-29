@@ -1,4 +1,9 @@
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  type PDFDocumentProxy,
+  type PDFPageProxy,
+} from 'pdfjs-dist/legacy/build/pdf.mjs'
 import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = worker
@@ -23,9 +28,9 @@ class LocalPdfAssets {
   }
 }
 
-export function openPdf(bytes: Uint8Array, password?: string) {
+export function openPdf(bytes: Uint8Array, password?: string, transferOwnership = false) {
   return getDocument({
-    data: bytes.slice(),
+    data: transferOwnership ? bytes : bytes.slice(),
     password,
     disableWorkerRendering: true,
     useWorkerFetch: false,
@@ -35,20 +40,30 @@ export function openPdf(bytes: Uint8Array, password?: string) {
   })
 }
 
-export async function pageText(doc: PDFDocumentProxy, pageNumber: number) {
-  const page = await doc.getPage(pageNumber)
-  const text = await page.getTextContent()
+export type PageContent = Awaited<ReturnType<PDFPageProxy['getTextContent']>>
+
+/** TextLayer indexes the string-bearing items only. Preserve the existing pageText
+ * normalization so old annotations and knowledge index excerpts keep their offsets. */
+export function pageMapping(text: PageContent, withOffsets = true) {
   let lastY = 0
   let result = ''
+  const offsets: number[] = []
   for (const item of text.items) {
     if (!('str' in item)) continue
     const y = item.transform[5]
     if (lastY && Math.abs(lastY - y) > Math.max(3, item.height * 0.65) && !result.endsWith('\n'))
       result += '\n'
+    if (withOffsets) offsets.push(result.length)
     result += item.str + (item.hasEOL ? '\n' : '')
     lastY = y
   }
-  return result.trim()
+  const trim = result.length - result.trimStart().length
+  return { text: result.trim(), offsets: trim ? offsets.map((n) => n - trim) : offsets }
+}
+
+export async function pageText(doc: PDFDocumentProxy, pageNumber: number) {
+  const page = await doc.getPage(pageNumber)
+  return pageMapping(await page.getTextContent(), false).text
 }
 
 export async function rasterPage(doc: PDFDocumentProxy, pageNumber: number): Promise<Uint8Array> {

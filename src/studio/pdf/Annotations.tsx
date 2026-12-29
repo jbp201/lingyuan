@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { BookPlus, Check, Copy, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { BookPlus, Check, ChevronLeft, ChevronRight, Copy, Trash2 } from 'lucide-react'
 import type { StudioSummary } from '../contract'
 import {
   type PdfMark,
@@ -15,9 +15,10 @@ import { findDoi, mergeSources } from '../research/citations'
 import { newSource } from '../research/exchange'
 import { Button, Dialog, useCopy, useStudio } from '../shared'
 import { turnRect } from './notebook'
+import { highlights, markPosition, offsets, type TextAnchor } from './anchors'
 
-export function draftMark(page: number, quote = '', rect?: PageRect): PdfMark {
-  return { id: uid(), page, quote, comment: '', color: 'amber', rect }
+export function draftMark(page: number, quote = '', rect?: PageRect, textAnchor?: TextAnchor): PdfMark {
+  return { id: uid(), page, quote, comment: '', color: 'amber', rect, textAnchor }
 }
 
 const rectStyle = ({ x, y, w, h }: PageRect) => ({
@@ -102,57 +103,79 @@ export function AnnotationLayer({
 
 export function HighlightedText({
   text,
+  layer,
   marks,
   edit,
+  focus,
 }: {
   text: string
+  layer: TextAnchor['layer']
   marks: PdfMark[]
-  edit: (m: PdfMark) => void
+  edit: (matches: PdfMark[]) => void
+  focus?: { at: number; text: string }
 }) {
-  const output: ReactNode[] = []
-  let cursor = 0
-  const matches = marks
-    .map((mark) => ({ mark, at: mark.quote ? text.indexOf(mark.quote) : -1 }))
-    .filter((m) => m.at >= 0)
-    .sort((a, b) => a.at - b.at)
-  for (const { mark, at } of matches) {
-    if (at < cursor) continue
-    output.push(text.slice(cursor, at))
-    output.push(
-      <mark
-        key={mark.id}
-        role="button"
-        tabIndex={0}
-        className={'lyx-color-' + mark.color}
-        title={mark.comment}
-        onClick={() => edit(mark)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') edit(mark)
-        }}
-      >
-        {mark.quote}
-      </mark>,
-    )
-    cursor = at + mark.quote.length
-  }
-  output.push(text.slice(cursor))
-  return <>{output}</>
+  const segments = useMemo(() => highlights(text, layer, marks, focus), [text, layer, marks, focus])
+  return (
+    <>
+      {segments.map(({ start, end, marks: matched, focus: found }) => {
+        const content = text.slice(start, end)
+        if (!matched.length)
+          return found ? (
+            <mark key={start} data-pdf-focus="true">
+              {content}
+            </mark>
+          ) : (
+            content
+          )
+        return (
+          <mark
+            key={start}
+            role="button"
+            tabIndex={0}
+            data-pdf-focus={found || undefined}
+            data-overlap={matched.length > 1 || undefined}
+            className={'lyx-color-' + matched[0].color}
+            title={matched.length > 1 ? `此处有 ${matched.length} 条批注` : matched[0].comment}
+            onClick={() => {
+              if (!document.getSelection()?.toString()) edit(matched)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                edit(matched)
+              }
+            }}
+          >
+            {content}
+          </mark>
+        )
+      })}
+    </>
+  )
 }
 
 export function MarkEditor({
   mark,
   existing,
+  text,
+  layer,
   close,
   save,
   remove,
 }: {
   mark: PdfMark
   existing: boolean
+  text: string
+  layer: TextAnchor['layer']
   close: () => void
   save: (value: PdfMark) => void
   remove: () => void
 }) {
   const [value, setValue] = useState(mark)
+  const matches = useMemo(() => offsets(text, value.quote), [text, value.quote])
+  const at = markPosition(text, layer, value)
+  const index = matches.indexOf(at)
+  const place = (at: number) => setValue({ ...value, textAnchor: { offset: at, layer } })
   const colors = { amber: '琥珀', mint: '薄荷', violet: '紫罗兰' } as const
   return (
     <Dialog
@@ -170,7 +193,7 @@ export function MarkEditor({
             icon={Check}
             tone="primary"
             disabled={!value.quote.trim() && !value.comment.trim() && !value.rect}
-            onClick={() => save(value)}
+            onClick={() => save(at >= 0 ? { ...value, textAnchor: { offset: at, layer } } : value)}
           >
             保存批注
           </Button>
@@ -199,7 +222,13 @@ export function MarkEditor({
           <textarea
             rows={5}
             value={value.quote}
-            onChange={(e) => setValue({ ...value, quote: e.target.value })}
+            onChange={(e) =>
+              setValue({
+                ...value,
+                quote: e.target.value,
+                textAnchor: e.target.value === mark.quote ? mark.textAnchor : undefined,
+              })
+            }
             placeholder={
               mark.rect
                 ? '框选标记不自动识别文字，可手动摘录。'
@@ -207,6 +236,46 @@ export function MarkEditor({
             }
           />
         </label>
+        {value.quote.trim() && (
+          <div className="lyx-pdf-position">
+            {index >= 0 ? (
+              <>
+                <small>
+                  {layer === 'ocr' ? '本机识别' : 'PDF 文字层'} · 第 {index + 1} / {matches.length} 处
+                </small>
+                <p>
+                  {text.slice(Math.max(0, at - 36), at)}
+                  <mark>{value.quote}</mark>
+                  {text.slice(at + value.quote.length, at + value.quote.length + 36)}
+                </p>
+              </>
+            ) : (
+              <p>
+                {matches.length
+                  ? '当前摘录尚未定位，请确认出现位置。'
+                  : '当前页文字中未找到原句。可保留为笔记，但不会自动高亮。'}
+              </p>
+            )}
+            {((index < 0 && matches.length > 0) || matches.length > 1) && (
+              <div className="lyx-inline">
+                <Button
+                  label="上一处"
+                  icon={ChevronLeft}
+                  disabled={index <= 0}
+                  onClick={() => place(matches[index - 1])}
+                />
+                <Button
+                  tone="outline"
+                  icon={ChevronRight}
+                  disabled={index === matches.length - 1}
+                  onClick={() => place(matches[index + 1])}
+                >
+                  {index < 0 ? '定位首处' : '下一处'}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         <label className="lyx-field">
           我的批注
           <textarea

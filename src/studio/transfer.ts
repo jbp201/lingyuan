@@ -88,6 +88,23 @@ function checkSources(input: unknown) {
     for (const rawLink of list(item.readings ?? [])) {
       const link = object(rawLink)
       requireShape(text(link.documentId) && text(link.title) && pageNumber(link.page))
+      for (const rawPosition of list(link.anchors ?? [])) {
+        const position = object(rawPosition)
+        requireShape(
+          validNumber(position.offset) &&
+            Number.isSafeInteger(position.offset) &&
+            position.offset >= 0 &&
+            validNumber(position.length) &&
+            Number.isSafeInteger(position.length) &&
+            position.length > 0 &&
+            Number.isSafeInteger(position.offset + position.length) &&
+            (position.layer === 'pdf' || position.layer === 'ocr') &&
+            text(position.fileStamp) &&
+            /^[0-9a-f]{64}$/.test(position.fileStamp) &&
+            text(position.pageStamp) &&
+            /^[0-9a-f]{64}$/.test(position.pageStamp),
+        )
+      }
     }
   }
 }
@@ -267,6 +284,15 @@ function contentFrom(raw: unknown): StudioContent {
             ['amber', 'mint', 'violet'].includes(m.color),
         )
         if (m.crop !== undefined) requireShape(isFigure(m.crop))
+        if (m.textAnchor !== undefined) {
+          const anchor = object(m.textAnchor)
+          requireShape(
+            validNumber(anchor.offset) &&
+              Number.isSafeInteger(anchor.offset) &&
+              anchor.offset >= 0 &&
+              (anchor.layer === 'pdf' || anchor.layer === 'ocr'),
+          )
+        }
         if (m.rect) {
           const rect = object(m.rect)
           for (const key of ['x', 'y', 'w', 'h'])

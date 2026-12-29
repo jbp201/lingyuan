@@ -79,6 +79,51 @@
   color: var(--x-accent);
   font-size: 13px;
 }
+.lyx-pdf-toc {
+  min-width: 0;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.lyx-pdf-toc-list {
+  max-height: min(52dvh, 480px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyx-pdf-toc-list button {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  gap: 12px;
+  border-bottom: 1px solid var(--x-line);
+  text-align: left;
+  align-items: center;
+  justify-content: space-between;
+}
+.lyx-pdf-toc-list button:is(:hover, :focus-visible):enabled {
+  background: var(--x-hover);
+}
+.lyx-pdf-toc-list button :is(svg, small) {
+  flex: none;
+  color: var(--x-muted);
+}
+.lyx-pdf-hit-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-bottom: 1px solid var(--x-line);
+}
+.lyx-pdf-hits .lyx-pdf-more-hits {
+  display: block;
+  justify-self: end;
+  font-size: 13px;
+  color: var(--x-accent);
+}
+.lyx-pdf-others {
+  display: grid;
+  border-left: 2px solid var(--x-accent);
+  background: var(--x-panel);
+  margin: 0 0 10px 8px;
+}
 @container lyx (max-width:600px) {
   .lyx-pdf-frame,
   .lyx-pdf-text {
@@ -136,6 +181,34 @@
   background: color-mix(in srgb, var(--mark-hue) 38%, var(--x-base));
   color: inherit;
   cursor: pointer;
+}
+.lyx-pdf-text mark[data-overlap] {
+  text-decoration: underline double var(--x-accent);
+  text-underline-offset: 3px;
+}
+.lyx-pdf-text mark[data-pdf-focus] {
+  background: color-mix(in srgb, #efbc49 46%, var(--x-base));
+  outline: 1px solid #c68c24;
+}
+.lyx-pdf-text mark[data-pdf-focus]:not([role='button']) {
+  cursor: text;
+}
+.lyx-pdf-position {
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--x-panel);
+  display: grid;
+  gap: 7px;
+}
+.lyx-pdf-position p {
+  white-space: pre-wrap;
+  font-size: 13px;
+  max-height: 20dvh;
+  overflow: auto;
+}
+.lyx-pdf-position mark {
+  background: var(--x-tint);
+  color: var(--x-accent);
 }
 .lyx-mark-list {
   display: grid;

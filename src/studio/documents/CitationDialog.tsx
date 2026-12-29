@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import { Button, Dialog, Empty, useStudio } from '../shared'
 import { citationLibrary } from '../library'
 import { citeLabels, mergeSources, reference } from '../research/citations'
 import { parseSources } from '../research/exchange'
 import { errorText, type CitationStyle, type Paper, type Source } from '../model'
+
+const CitationPages = lazy(() => import('../reading/CitationPages'))
 
 export function StylePick({
   style,
@@ -65,6 +67,11 @@ export function CitationDialog({
     <Dialog title="插入引文" onClose={close} wide>
       <div className="lyx-stack">
         <StylePick style={value.citationStyle} onSelect={onStyle} />
+        {value.references.some((item) => item.readings?.length) && (
+          <Suspense fallback={null}>
+            <CitationPages paper={value} />
+          </Suspense>
+        )}
         {missing.length > 0 && (
           <label className="lyx-field">
             补全缺失引文

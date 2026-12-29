@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,7 +17,7 @@ import {
   RotateCw,
   Search,
   Sparkles,
-  Square,
+  Columns2,
 } from 'lucide-react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {
@@ -35,9 +35,15 @@ import { loadAttachment } from '../library'
 import { blankPaper, errorText, type PdfNotes, type PdfMark, type PageRect, type Figure } from '../model'
 import { openPdf, pageText, rasterPage } from './pdf'
 import { budget, regionImage } from '../media'
-import { turnRect } from './notebook'
+import { libraryNote, turnRect } from './notebook'
+import { markPosition } from './anchors'
 import { AnnotationLayer, ClipToLibrary, draftMark, HighlightedText, MarkEditor } from './Annotations'
+import type { ReadingSeed } from '../reading/contract'
+import { SearchPdf, type PageHit } from './SearchPdf'
+import { PdfContents } from './PdfContents'
 import './reader.css'
+
+const ReadingRoom = lazy(() => import('../reading'))
 
 type Mode = 'page' | 'text' | 'notes'
 type Tool = 'find' | 'bookmarks' | 'assistant' | 'library'
@@ -49,26 +55,42 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
   const [unlock, setUnlock] = useState<{ submit: (p: string) => void; retry: boolean }>()
   const [mode, setMode] = useState<Mode>('page')
   const [tool, setTool] = useState<Tool>()
+  const [reading, read] = useState<ReadingSeed>()
   const [zoom, setZoom] = useState(1)
   const [turn, setTurn] = useState(0)
   const [pageInput, setInput] = useState('')
   const [pageContent, setPageContent] = useState<{ n: number; text: string }>()
   const [mark, setMark] = useState<PdfMark>()
+  const [overlap, chooseMark] = useState<PdfMark[]>()
+  const [useNative, preferNative] = useState(false)
+  const [result, highlight] = useState<PageHit>()
   const [drawing, setDrawing] = useState(false)
   const textNode = useRef<HTMLParagraphElement>(null)
   const selection = useRef('')
+  const selectionStart = useRef(0)
   const password = useRef<HTMLInputElement>(null)
   const page = Math.max(1, Math.min(value.page, doc?.numPages ?? value.page))
   const marked = value.bookmarks.includes(page)
   const recognized = value.ocr?.[page]
-  const content = recognized || (pageContent?.n === page ? pageContent.text : '')
+  const original = pageContent?.n === page ? pageContent.text : ''
+  const layer = recognized && (!useNative || !original) ? 'ocr' : 'pdf'
+  const content = layer === 'ocr' ? recognized! : original
+  const focus = result?.page === page && result.ocr === (layer === 'ocr') ? result : undefined
   const note = value.notes[page] ?? ''
   const marks = value.marks || []
-  const onPage = marks.filter((m) => m.page === page)
+  const onPage = useMemo(() => marks.filter((m) => m.page === page), [page, value.marks])
+  const unplaced = useMemo(
+    () => onPage.filter((m) => m.quote && markPosition(content, layer, m) < 0).length,
+    [content, layer, onPage],
+  )
   const updateMark = (next?: PdfMark) => {
     if (!mark) return
-    const filtered = marks.filter((entry) => entry.id !== mark.id)
-    change({ ...value, marks: next ? [...filtered, next] : filtered })
+    const updated = !next
+      ? marks.filter((m) => m.id !== mark.id)
+      : marks.some((m) => m.id === mark.id)
+        ? marks.map((m) => (m.id === mark.id ? next : m))
+        : [...marks, next]
+    change({ ...value, marks: updated })
     setMark(undefined)
   }
   useEffect(() => {
@@ -79,12 +101,21 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
       if (!range || !range.rangeCount || !textNode.current) return
       const current = range.getRangeAt(0)
       if (textNode.current.contains(current.commonAncestorContainer)) {
-        selection.current = range.toString().trim()
+        const text = current.toString()
+        selection.current = text.trim()
+        const before = document.createRange()
+        before.selectNodeContents(textNode.current)
+        before.setEnd(current.startContainer, current.startOffset)
+        selectionStart.current = before.toString().length + text.length - text.trimStart().length
       }
     }
     document.addEventListener('selectionchange', selected)
     return () => document.removeEventListener('selectionchange', selected)
-  }, [mode, page])
+  }, [mode, page, content, layer])
+  useEffect(() => {
+    if (focus && mode !== 'page')
+      textNode.current?.querySelector('[data-pdf-focus]')?.scrollIntoView({ block: 'center' })
+  }, [content, mode, focus])
   const copy = useCopy()
   const close = () => setTool(undefined)
   const go = (n: number) => {
@@ -98,6 +129,7 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
       const result = (await recognizeText(await rasterPage(doc, page))).trim()
       if (!result) throw new Error('未能识别本页文字，请检查图像清晰度。')
       change({ ...value, ocr: { ...value.ocr, [page]: result } })
+      preferNative(false)
       setMode('text')
     })
   }
@@ -110,7 +142,7 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
     void loadAttachment(id, scope)
       .then(async (bytes) => {
         if (stop) return
-        task = openPdf(bytes)
+        task = openPdf(bytes, undefined, true)
         task.onPassword = (submit: (p: string) => void, reason: number) => {
           if (!stop) setUnlock({ submit, retry: reason === 2 })
         }
@@ -192,11 +224,36 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           <Button
             icon={Highlighter}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setMark(draftMark(page, selection.current))}
+            onClick={() =>
+              setMark(
+                draftMark(
+                  page,
+                  selection.current,
+                  undefined,
+                  selection.current ? { layer, offset: selectionStart.current } : undefined,
+                ),
+              )
+            }
           >
             摘录
           </Button>
         )}
+        <Button
+          icon={Columns2}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() =>
+            read({
+              kind: 'pdf',
+              id,
+              page,
+              text: selection.current || undefined,
+              offset: selectionStart.current,
+              ocr: layer === 'ocr',
+            })
+          }
+        >
+          多篇研读
+        </Button>
         {recognizeText && (
           <Button icon={ScanText} onClick={recognize}>
             本页识字
@@ -318,7 +375,10 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
                     className={'lyx-color-' + m.color}
                     onClick={() => setMark(m)}
                   >
-                    <small>{m.rect ? '框选标记' : '文字摘录'}</small>
+                    <small>
+                      {m.rect ? '框选标记' : '文字摘录'}
+                      {m.quote && markPosition(content, layer, m) < 0 && ' · 当前文字未定位'}
+                    </small>
                     {m.crop && <img className="lyx-mark-image" src={m.crop.data} alt="PDF 框选区域" />}
                     <span>{m.quote}</span>
                     <strong>{m.comment}</strong>
@@ -326,7 +386,18 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
                 ))}
               </div>
             )}
-            {recognized && (
+            {recognized && original && (
+              <Tabs<'pdf' | 'ocr'>
+                label="本页文字来源"
+                value={layer}
+                onChange={(source) => preferNative(source === 'pdf')}
+                options={[
+                  ['pdf', '原始文字层'],
+                  ['ocr', '识别文字'],
+                ]}
+              />
+            )}
+            {layer === 'ocr' && (
               <div className="lyx-line lyx-notice">
                 <span>当前为本机识别文字，请对照原文校正。</span>
                 <Button
@@ -341,9 +412,21 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
               </div>
             )}
             {mode === 'text' && <small>　选择一段文字，再点“摘录”添加高亮和批注。</small>}
+            {mode === 'text' && content && unplaced > 0 && (
+              <div className="lyx-line lyx-notice">
+                <span>{unplaced} 条摘录未在当前文字中定位，请核对出现位置。</span>
+                <Button onClick={() => setMode('notes')}>查看笔记</Button>
+              </div>
+            )}
             {content ? (
               <p ref={textNode}>
-                <HighlightedText text={content} marks={onPage} edit={setMark} />
+                <HighlightedText
+                  text={content}
+                  layer={layer}
+                  marks={onPage}
+                  focus={focus}
+                  edit={(matches) => (matches.length === 1 ? setMark(matches[0]) : chooseMark(matches))}
+                />
               </p>
             ) : (
               <Empty title={pageContent?.n === page ? '本页没有可提取的文本' : '正在提取本页文字'}>
@@ -385,14 +468,41 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           onClick={() => setMode('notes')}
         />
       </div>
+      {overlap && (
+        <Dialog title="此处的批注" onClose={() => chooseMark(undefined)}>
+          <div className="lyx-mark-list">
+            {overlap.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={'lyx-color-' + m.color}
+                onClick={() => {
+                  chooseMark(undefined)
+                  setMark(m)
+                }}
+              >
+                <span>{m.quote}</span>
+                <strong>{m.comment}</strong>
+              </button>
+            ))}
+          </div>
+        </Dialog>
+      )}
       {mark && (
         <MarkEditor
           mark={mark}
+          text={content}
+          layer={layer}
           existing={marks.some((m) => m.id === mark.id)}
           close={() => setMark(undefined)}
           save={updateMark}
           remove={() => updateMark()}
         />
+      )}
+      {reading && (
+        <Suspense fallback={null}>
+          <ReadingRoom seed={reading} close={() => read(undefined)} />
+        </Suspense>
       )}
       {tool === 'library' && (
         <ClipToLibrary
@@ -401,24 +511,38 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           page={page}
           referenceText={content}
           close={close}
-          note={[selection.current, note, ...onPage.flatMap((m) => [m.quote, m.comment])]
-            .filter(Boolean)
-            .join('\n\n')}
+          note={libraryNote(selection.current, layer, note, onPage)}
         />
       )}
       {tool === 'find' && (
         <SearchPdf
           doc={doc}
           ocr={value.ocr}
+          nativeFirst={useNative}
           close={close}
-          go={(n) => {
+          go={(n, hit) => {
             close()
             go(n)
+            highlight(hit)
+            preferNative(!hit.ocr)
+            setMode('text')
           }}
         />
       )}
       {tool === 'bookmarks' && (
         <Dialog title="书签与笔记" onClose={close}>
+          <details className="lyx-details">
+            <summary>PDF 目录与章节</summary>
+            <PdfContents
+              doc={doc}
+              go={(n) => {
+                close()
+                go(n)
+                highlight(undefined)
+                setMode('page')
+              }}
+            />
+          </details>
           {!marks.length && !value.bookmarks.length && !Object.values(value.notes).some(Boolean) && (
             <Empty icon={Bookmark} title="还没有阅读标记">
               <p>点击工具栏书签，或为当前页添加笔记。</p>
@@ -434,6 +558,16 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
                   onClick={() => {
                     close()
                     go(m.page)
+                    if (m.textAnchor && m.quote) {
+                      preferNative(m.textAnchor.layer === 'pdf')
+                      highlight({
+                        page: m.page,
+                        at: m.textAnchor.offset,
+                        text: m.quote,
+                        excerpt: m.quote,
+                        ocr: m.textAnchor.layer === 'ocr',
+                      })
+                    } else highlight(undefined)
                     setMode(m.rect ? 'page' : 'notes')
                   }}
                 >
@@ -587,92 +721,5 @@ function PagePanel({
         />
       </div>
     </div>
-  )
-}
-
-function SearchPdf({
-  doc,
-  close,
-  go,
-  ocr,
-}: {
-  doc: PDFDocumentProxy
-  close: () => void
-  go: (page: number) => void
-  ocr?: Record<number, string>
-}) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<{ page: number; excerpt: string }[]>([])
-  const [status, setStatus] = useState('')
-  const [busy, setBusy] = useState(false)
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [])
-  async function search() {
-    const term = query.trim().toLowerCase()
-    if (!term) return
-    const controller = new AbortController()
-    abort.current?.abort()
-    abort.current = controller
-    const hits: { page: number; excerpt: string }[] = []
-    setResults([])
-    setBusy(true)
-    try {
-      for (let page = 1; page <= doc.numPages; page++) {
-        controller.signal.throwIfAborted()
-        setStatus('检索第 ' + page + ' / ' + doc.numPages + ' 页')
-        const text = (ocr?.[page] || (await pageText(doc, page))).replace(/\s+/g, ' ')
-        const at = text.toLowerCase().indexOf(term)
-        if (at >= 0) hits.push({ page, excerpt: text.slice(Math.max(0, at - 35), at + term.length + 48) })
-        if (page % 8 === 0) {
-          setResults(hits.slice())
-          await new Promise((resolve) => setTimeout(resolve, 0))
-        }
-      }
-      setStatus('共 ' + hits.length + ' 页匹配')
-    } catch (e) {
-      setStatus(controller.signal.aborted ? '检索已停止' : errorText(e))
-    } finally {
-      setResults(hits)
-      setBusy(false)
-    }
-  }
-  return (
-    <Dialog title="PDF 全文检索" onClose={close}>
-      <div className="lyx-stack">
-        <form
-          className="lyx-inline"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!busy) void search()
-          }}
-        >
-          <input
-            className="lyx-flex"
-            autoFocus
-            value={query}
-            placeholder="输入要查找的字词"
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {busy ? (
-            <Button icon={Square} onClick={() => abort.current?.abort()}>
-              停止
-            </Button>
-          ) : (
-            <Button type="submit" tone="primary" icon={Search}>
-              查找
-            </Button>
-          )}
-        </form>
-        <small>{status}</small>
-        <div className="lyx-pdf-hits">
-          {results.map((hit) => (
-            <button key={hit.page} onClick={() => go(hit.page)}>
-              <strong>第 {hit.page} 页</strong>
-              <span>{hit.excerpt}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </Dialog>
   )
 }
