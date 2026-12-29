@@ -56,6 +56,7 @@ import {
 import { skillById } from '../core/skills'
 import { effortNames } from '../engine/effort'
 import { WorkActions } from '../delivery/FileActions'
+import { PaperCard } from '../paper-cards/Entry'
 import { FileSetCard } from '../delivery/FileSetCard'
 import { TurnEntry } from '../code/turns/TurnEntry'
 import { replyFiles } from '../delivery/files'
@@ -645,6 +646,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       )}
       <ActionTrace entry={m} thread={t} />
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
+      {!edit && !t.origin && !m.writingResult && <PaperCard threadId={t.id} entry={m} />}
       {!t.origin && <TurnEntry entry={m} thread={t} />}
       {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (

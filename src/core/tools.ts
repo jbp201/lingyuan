@@ -23,6 +23,7 @@ export function workTools(
   created?: (item: Artifact) => void,
   localInquiry = false,
   request = '',
+  papers?: (batch: import('../paper-cards/model').PaperBatch) => void,
 ): Tool[] {
   const owner = scope()
   const search = () =>
@@ -56,26 +57,50 @@ export function workTools(
     {
       name: 'find_papers',
       description:
-        '经授权在公开学术索引 Crossref 中按关键词查找论文，返回题名、作者、期刊、年份、DOI，题录不能证明全文结论。',
+        '授权后在公开学术索引 Crossref 中查找论文，返回题名、作者、期刊、年份、DOI。已知 DOI 只填独立编号并选 method=doi，完整题名用 title，主题词用 keywords。题录不能证明全文结论。',
       risk: 'external',
-      parameters: params({ query: { ...string, maxLength: 340 } }),
-      async prepare(args) {
-        return { summary: '检索公开文献', detail: '发送至 Crossref 的检索词\n' + args.query }
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { ...string, maxLength: 340 },
+          method: { type: 'string', enum: ['title', 'keywords', 'doi'] },
+        },
+        additionalProperties: false,
+        required: ['query'],
       },
-      async execute(args, { signal }) {
-        const url =
-          'https://api.crossref.org/works?rows=8&select=title,author,DOI,issued,container-title&query.bibliographic=' +
-          encodeURIComponent(String(args.query))
-        const body = JSON.parse(await readPublic(url, signal))
-        return JSON.stringify(
-          (body.message?.items || []).map((row: Record<string, any>) => ({
-            title: row.title?.[0],
-            authors: row.author?.slice(0, 8).map((a: Record<string, string>) => a.family || a.name),
-            journal: row['container-title']?.[0],
-            doi: row.DOI,
-            year: row.issued?.['date-parts']?.[0]?.[0],
-          })),
-        )
+      async prepare(args) {
+        const { crossrefQuery } = await import('../paper-cards/query')
+        const source = crossrefQuery(String(args.query), args.method, request, !!papers)
+        return {
+          summary: source.caption,
+          detail:
+            '发送至 Crossref 的' +
+            (source.type === 'doi' ? ' DOI' : source.type === 'title' ? '题名' : '检索词') +
+            '\n' +
+            source.term,
+          prepared: source,
+        }
+      },
+      async execute(args, ctx) {
+        const { signal } = ctx
+        const { crossrefQuery, crossrefResults, modelRecords } = await import('../paper-cards/query')
+        const source = crossrefQuery(String(args.query), args.method, request, !!papers)
+        if ((ctx.prepared as typeof source)?.url !== source.url)
+          throw Error('检索目标发生变化，请重新确认。')
+        signal.throwIfAborted()
+        const resultRows = crossrefResults(source, JSON.parse(await readPublic(source.url, signal)))
+        const result = JSON.stringify(modelRecords(resultRows))
+        if (papers && owner === scope() && !signal.aborted) {
+          try {
+            const { captureSearch } = await import('../paper-cards/capture')
+            const batch = captureSearch(resultRows, ctx)
+            if (batch && owner === scope() && !signal.aborted) papers(batch)
+          } catch {
+            // A malformed optional record cannot change the original tool response.
+            signal.throwIfAborted()
+          }
+        }
+        return result
       },
     },
     {

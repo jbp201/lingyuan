@@ -32,6 +32,7 @@ import { effectiveThinking } from '../engine/effort'
 import { skillById } from './skills'
 import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
 import { workTools } from './tools'
+import { paperRecorder } from '../paper-cards/results'
 import { newFileTool, type FileSet } from '../delivery/files'
 import { originalFiles } from '../delivery/source-review'
 import {
@@ -687,6 +688,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       ? currentWorkspace
       : undefined
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
+  const papers = paperRecorder(runId)
   const outputs: FileSet[] = []
   const canDeliver = deliverableTurn(user)
   let text = '',
@@ -707,6 +709,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       thinking: reasoning,
       rounds: [...rounds],
       steps: [...steps],
+      paperHits: papers.completed(steps),
       info,
       artifacts: [...artifacts],
       outputs: outputs.length ? [...outputs] : undefined,
@@ -758,7 +761,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     const tools: Tool[] = [
       arithmeticTool,
       questionTool((q, ctx) => waitForInput(tid, runId, q, ctx.signal)),
-      ...workTools(thread.project, addArtifact, !user.sentBy && !user.planStep, user.text),
+      ...workTools(
+        thread.project,
+        addArtifact,
+        !user.sentBy && !user.planStep,
+        user.text,
+        !thread.origin && !user.sentBy && !windowTask && !user.windowTask ? papers.capture : undefined,
+      ),
       ...plannerTools(account, { thread: tid, project: thread.project }),
       createSceneTool(account),
       createBoardTool(account),
@@ -926,6 +935,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       usage: r.usage,
       rounds: r.rounds,
       steps: settleSteps(r.steps),
+      paperHits: papers.completed(r.steps),
       error: r.error,
       deliveryOffer: offerDelivery(user, r, !!(artifacts.length || outputs.length)),
       info:
@@ -1009,6 +1019,8 @@ export function forkThread(thread: Thread, entry?: string) {
       planStep: remapStep(m.planStep, ids),
       writing: undefined,
       writingResult: undefined,
+      paperHits: undefined,
+      paperChecks: undefined,
       plan: copyPlan(m.plan, ids),
       materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),
       state: isWaiting(m) ? 'stopped' : m.state,

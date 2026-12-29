@@ -162,6 +162,9 @@ export type ChatEntry = {
   usage?: Usage
   rounds?: Round[]
   steps?: AuditEntry[]
+  /** Index metadata stays with this local turn. It is never model context or shared-work data. */
+  paperHits?: import('../paper-cards/model').PaperBatch[]
+  paperChecks?: import('../paper-cards/model').AcceptedPaper[]
   duration?: number
   approval?: Approval
   attachments?: Attachment[]
