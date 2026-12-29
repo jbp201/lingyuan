@@ -11,6 +11,7 @@ import {
   FileDown,
   FileText,
   FolderOpen,
+  GraduationCap,
   GitBranch,
   History,
   PenLine,
@@ -623,6 +624,22 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             <span className="row-data">
               <strong>{s.summary}</strong>
               <small>打开创作工坊</small>
+            </span>
+            <ArrowRight size={16} />
+          </button>
+        ))}
+      {m.steps
+        ?.filter((s) => !t.origin && s.status === 'success' && s.reference?.startsWith('study:'))
+        .map((s) => (
+          <button
+            className="artifact-link"
+            key={s.id}
+            onClick={() => go('study', { studyRequest: { id: id(), deck: s.reference!.slice(6) } })}
+          >
+            <GraduationCap size={21} />
+            <span className="row-data">
+              <strong>{s.summary}</strong>
+              <small>打开学习卡组</small>
             </span>
             <ArrowRight size={16} />
           </button>

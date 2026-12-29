@@ -13,6 +13,7 @@ export const products = {
   bibliography: '检索题录',
   board: '图解白板',
   scene: '三维场景',
+  study: '学习卡组',
   code: '修改代码',
   run: '运行项目',
 } as const
@@ -31,6 +32,7 @@ export const operations: Record<Exclude<Product, 'answer' | 'inspect'>, string> 
   bibliography: 'find_papers',
   board: 'create_board',
   scene: 'create_scene',
+  study: 'create_study_cards',
   code: 'edit_files',
   run: 'run_project',
 }

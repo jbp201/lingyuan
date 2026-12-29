@@ -46,6 +46,29 @@ export function cleanDraft(row: CardDraft): CardDraft {
   }
 }
 export const emptyScore = (): Score => ({ attempts: 0, interval: 0, misses: 0, streak: 0 })
+// A model may paste its source sentence, including the answer, ahead of the question.
+// Strip an explicit quotation prefix or turn copied answer text into a visible blank.
+export function previewQuestion(question: string, back: string, quote?: string) {
+  const answer = back.trim().replace(/[。．.!！?？]+$/u, '')
+  const visible = readable(answer)
+  const explicit = (text: string) => visible.length > 1 && readable(text).includes(visible)
+  let front = question.trim()
+  if (quote && front.includes(quote)) {
+    const suffix = front.slice(front.indexOf(quote) + quote.length).replace(/^[\s”’」』）)]+/u, '')
+    const prefix = front.slice(0, front.indexOf(quote))
+    if (
+      suffix.length >= 5 &&
+      /^(?:(?:课堂|讲义|课程|材料)?(?:原句|原话|原文|引用|摘录))?[：: “「『‘]*$/u.test(prefix)
+    )
+      front = suffix
+  }
+  if (explicit(front)) {
+    front = front.replaceAll(answer, '〔　　　〕')
+    if (explicit(front) || !/[\p{L}\p{N}]/u.test(front))
+      throw Error('问题已经包含完整答案，请将答案和原句留在背面。')
+  }
+  return front
+}
 export const fresh = (item: CardDraft): Card => ({
   ...cleanDraft(item),
   id: crypto.randomUUID(),

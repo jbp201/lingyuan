@@ -144,6 +144,7 @@ export const formats: Format[] = [
   'schedule',
   'board',
   'scene',
+  'study',
 ]
 export function defaultBrief(skill: Skill): Brief {
   const primary = outputFor(skill.id) as Format
@@ -167,6 +168,7 @@ const names: Record<Format, string> = {
   bibliography: '检索候选题录',
   board: '组织图解白板',
   scene: '搭建三维场景',
+  study: '制作学习卡组',
 }
 const deliverers: Partial<Record<Format, string>> = {
   sheet: 'spreadsheet',
@@ -175,6 +177,7 @@ const deliverers: Partial<Record<Format, string>> = {
   bibliography: 'evidence',
   board: 'visualize',
   scene: 'game-modeler',
+  study: '_ly_card-coach',
 }
 const outputDirections: Record<Format, string> = {
   answer: '直接在对话中给出清楚的文字答复。',
@@ -187,6 +190,8 @@ const outputDirections: Record<Format, string> = {
   bibliography: '用题录检索工具查找候选记录，列出检索式、匹配理由与可核验的题录信息。',
   board: '用白板工具建立有明确关系和分区的可编辑图解。',
   scene: '用三维场景工具创建可以进一步调整的原创模型场景。',
+  study:
+    '使用 create_study_cards 提交一组可以自测的问答卡。每张只考一个重点，提取原话时核对原句和材料编号。没有明确根据时只说明缺口。',
 }
 function taskText(form: Brief) {
   return [

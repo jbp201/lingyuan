@@ -554,6 +554,36 @@ export default function Skills() {
                 />
               </div>
             )}
+            {['_ly_card-coach', '_ly_oral-exam', 'tutor', 'calendar-study'].includes(pick.id) && (
+              <div className="group-list">
+                <Row
+                  title="打开学习卡片"
+                  icon={icons.graduation}
+                  note="从已有原文做填空，练习并安排复习"
+                  onClick={() => go('study')}
+                />
+              </div>
+            )}
+            {['_ly_interview-coding', 'meeting'].includes(pick.id) && (
+              <div className="group-list">
+                <Row
+                  title="打开录音整理"
+                  icon={icons.books}
+                  note="离线转写、回听和校对，再选原句"
+                  onClick={() => go('listen')}
+                />
+              </div>
+            )}
+            {['_ly_survey-audit', 'statistics', 'survey'].includes(pick.id) && (
+              <div className="group-list">
+                <Row
+                  title="打开 Python 实验室"
+                  icon={icons.chart}
+                  note="在本机运行表格分析并检查数值"
+                  onClick={() => go('python')}
+                />
+              </div>
+            )}
             {pick.id === 'research-team' && (
               <div className="group-list">
                 <Row
@@ -569,6 +599,7 @@ export default function Skills() {
             {[
               'game-modeler',
               '_ly_scene-builder',
+              '_ly_assembly-guide',
               'motion-script',
               'pivot-guide',
               'clip-coach',

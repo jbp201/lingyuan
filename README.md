@@ -30,6 +30,12 @@
 <tr><td width="50%"><img src="./site/media/projects.webp" alt="项目空间里的课题进展和里程碑"></td><td width="50%"><img src="./site/media/reading.webp" alt="多篇研读对照模拟论文，回查原文"></td></tr>
 </table>
 
+## 课堂录音与复习
+
+在[录音整理](docs/listen.md)从本机音频开始，离线转写普通话、按时间回听，把会议待办带进日程。访谈稿、Word 纪要、Excel 行动表和字幕可以[按选段交付](docs/captions.md)。
+
+[学习卡片](docs/study.md)支持选词填空、默写对照、四选一和中途继续。用 `/card-coach` 从材料制作可以自测的卡组，或在 20 份任务模板中选择「从课堂材料做复习卡」。
+
 ## 在两台设备之间继续工作
 
 [跨设备返修](docs/return-review.md)允许只发送论文里的一节。手机可建立返修稿、编辑文字后交回原设备。电脑将发出时、本机现稿和对方回稿并列比较，按勾选内容合入。另存的返修单是明文，请妥善保管。
@@ -101,7 +107,7 @@
 
 - [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。将多文件选区、Git 差异和诊断位置加入草稿。核对变更与命令后再执行。内置网页和 JavaScript 示例可以独立运行，已有项目的编译和版本控制仍可能需要其工具链。
 - [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
-- [技能市场](docs/skills.md)内置 48 项技能，另有 64 项可选扩展和 10 个专题包。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
+- [技能市场](docs/skills.md)内置 52 项技能，另有 64 项可选扩展和 10 个专题包。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
 
 ## 灵元账号
 

@@ -1,4 +1,4 @@
-import { limits, shortText, signature, cleanDraft } from './core'
+import { limits, shortText, signature, cleanDraft, previewQuestion } from './core'
 import type { CardDraft, StudyClip } from './types'
 
 export function excerpt(item: StudyClip, begin: number, end: number): StudyClip {
@@ -101,7 +101,7 @@ export function generated(reply: string, clips: StudyClip[], max: number) {
         throw Error('原句没有逐字对应')
       if (!answer || !quote.includes(answer)) throw Error('答案不是原句中的连续文字')
       const item = cleanDraft({
-        front,
+        front: previewQuestion(front, answer, quote),
         back: answer,
         quote,
         source: shortText(clip.source || '', limits.source),

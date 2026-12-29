@@ -35,6 +35,7 @@ import { createSceneTool } from '../creative/agent'
 import { arithmeticTool } from '../calculation/tool'
 import { question as arithmeticQuestion } from '../calculation/observe'
 import { createBoardTool } from '../board/agent'
+import { createCardsTool, cardsInstruction } from '../study/agent'
 import { plannerTools } from '../planner/tools'
 import { sameTask } from '../sync/paths'
 import { copyPlan, remapStep } from '../plans/transfer'
@@ -532,9 +533,25 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       ...plannerTools(account, { thread: tid, project: thread.project }),
       createSceneTool(account),
       createBoardTool(account),
+      createCardsTool({
+        owner: account,
+        entry: user.id,
+        prompt: user.text,
+        materials,
+        lengths: () => materialRefs?.map((r) => Math.max(0, ...r.lengths)) || [],
+      }),
       ...(work?.tools() ?? []),
     ]
     const context = [user.writing ? writingInstruction : system(thread, user)]
+    if (
+      user.mode === 'execute' &&
+      !user.writing &&
+      !user.attachments?.some((a) => a.analysis) &&
+      (user.skill === '_ly_card-coach' ||
+        user.planStep?.product === 'study' ||
+        /(制卡|学习卡|复习卡|词汇卡|问答卡|单词卡|抽认卡|闪卡|记忆卡|卡组|flash\s*cards?)/i.test(user.text))
+    )
+      context.push(cardsInstruction)
     if (!user.writing && !user.attachments?.some((f) => f.analysis) && arithmeticQuestion.test(user.text)) {
       context.push(
         user.mode === 'chat'
