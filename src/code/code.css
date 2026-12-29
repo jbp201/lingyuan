@@ -1001,13 +1001,10 @@
 }
 .lyc-preview {
   border-left: 1px solid var(--line);
+  container: ly-preview / inline-size;
 }
-.lyc-preview-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  justify-content: center;
-  background: var(--bg);
+.lyc-panels[data-full-preview='true'] > .lyc-edit {
+  display: none;
 }
 .lyc-preview iframe {
   height: 100%;
@@ -1016,19 +1013,6 @@
   border: none;
   color-scheme: light;
   background: white;
-}
-.lyc-preview[data-phone='true'] iframe {
-  max-width: 375px;
-  border-inline: 1px solid var(--line);
-}
-.lyc-preview-log {
-  margin: 0;
-  padding: 6px 12px;
-  overflow: auto;
-  max-height: 82px;
-  font: 11px/1.5 var(--mono);
-  color: var(--danger);
-  white-space: pre-wrap;
 }
 .lyc-output {
   height: clamp(125px, 32%, 305px);

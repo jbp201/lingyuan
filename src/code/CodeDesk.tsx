@@ -27,7 +27,7 @@ import { dirty } from './workspace'
 import { CodeHome } from './CodeHome'
 import { FileMark, FileRail, type Section } from './FileRail'
 import { NewFile, ReviewChanges, type Review } from './Review'
-import { pagePreview, ProjectPreview, type Preview } from './ProjectPreview'
+import type { Preview } from './ProjectPreview'
 import { CommandApproval, RunOutput, type SyntaxResult } from './RunOutput'
 import { languageName, syntaxIssues } from './syntax'
 import type { PythonRequest } from '../python/contracts'
@@ -46,6 +46,8 @@ import type { ChangePart, IssuePart } from './context-parts'
 import './code.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
+const loadPreview = () => import('./ProjectPreview')
+const ProjectPreview = lazy(() => loadPreview().then((module) => ({ default: module.ProjectPreview })))
 
 export interface CodeDeskProps {
   workspace: CodeWorkspace
@@ -76,8 +78,18 @@ function ProjectView({
   const [rail, toggle] = useState(true)
   const [mobile, drawer] = useState(false)
   const [section, switchTo] = useState<Section>('files')
-  const [preview, showPage] = useState<Preview>()
+  const [preview, showPage] = useState<Preview & { request: number }>()
+  const [lastPage, rememberPage] = useState<string>()
+  const [loadingPage, preparingPage] = useState(false)
+  const previewRequest = useRef(0)
   const [showing, viewPage] = useState(false)
+  const [fullPreview, expandPreview] = useState(false)
+  const hidePreview = useCallback(() => {
+    previewRequest.current++
+    preparingPage(false)
+    viewPage(false)
+    expandPreview(false)
+  }, [])
   const [quick, jump] = useState<string>()
   const [needs, describe] = useState(false)
   const selectionReader = useRef<SelectionReader | null>(null)
@@ -114,7 +126,9 @@ function ProjectView({
   const html =
     active && /\.html?$/i.test(active.path)
       ? active.path
-      : state.files.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.path
+      : (preview?.path ??
+        lastPage ??
+        state.files.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.path)
   const runnable = active && scriptKind(active.path)
   const busy = state.writing || state.running || reviewingBatch
   const savingBatch = state.draftBatch?.entries.some((entry) => entry.next.path === state.active)
@@ -171,7 +185,7 @@ function ProjectView({
         return
       if (dock.visible && dock.narrow) dock.close()
       else if (mobile) drawer(false)
-      else if (showing) viewPage(false)
+      else if (showing) hidePreview()
       else if (terminal) {
         stopInspection()
         display(false)
@@ -184,6 +198,7 @@ function ProjectView({
   }, [
     mobile,
     showing,
+    hidePreview,
     terminal,
     creating,
     review,
@@ -258,10 +273,11 @@ function ProjectView({
   const open = useCallback(
     (path: string, line?: number, column?: number, length?: number, expected?: string) => {
       drawer(false)
-      if ((center.current?.clientWidth ?? 0) < 680) viewPage(false)
+      if ((center.current?.clientWidth ?? 0) < 680) hidePreview()
+      else expandPreview(false)
       perform(() => workspace.openFile(path, line, column, false, length, expected))
     },
-    [workspace, perform],
+    [workspace, perform, hidePreview],
   )
   const symbols = useSymbolNavigation(workspace, state, open, () => {
     if (checking) {
@@ -277,11 +293,27 @@ function ProjectView({
     else discard(path)
   }
   function previewFile(path: string) {
+    const request = ++previewRequest.current
+    const current = () => request === previewRequest.current && workspace.project?.lease === project.lease
+    preparingPage(true)
     perform(async () => {
-      const page = await pagePreview(workspace, path)
-      showPage(page)
-      viewPage(true)
-      if (narrow()) drawer(false)
+      try {
+        const { pagePreview } = await loadPreview()
+        if (!current()) return
+        const page = await pagePreview(workspace, path)
+        if (!current()) return
+        // Replace the iframe for each snapshot. A reused frame can race its
+        // old about:blank load against the fresh bootstrap's one-shot port.
+        showPage({ ...page, request })
+        rememberPage(page.path)
+        viewPage(true)
+        if ((center.current?.clientWidth ?? 0) < 680) display(false)
+        if (narrow()) drawer(false)
+      } catch (reason) {
+        if (current()) throw reason
+      } finally {
+        if (current()) preparingPage(false)
+      }
     })
   }
   function stageContext(part: ChangePart | IssuePart) {
@@ -291,9 +323,17 @@ function ProjectView({
   }
   async function deliver(message: ReturnType<typeof contextFor>) {
     workspace.assertCurrent(project.lease)
-    if (renderAssistant && !dock.visible) flushSync(() => toggleAssistant(true))
-    if (onAskContext) await onAskContext(message.prompt, message.mode, message.selection)
-    else ask?.(message.prompt)
+    const opened = !!renderAssistant && !dock.visible
+    if (opened) flushSync(() => toggleAssistant(true))
+    try {
+      if (onAskContext) await onAskContext(message.prompt, message.mode, message.selection)
+      else ask?.(message.prompt)
+    } catch (reason) {
+      // On narrow displays the assistant makes the entire editor inert.
+      // Restore the review dialog so the user can edit or retry the draft.
+      if (opened) toggleAssistant(false)
+      throw reason
+    }
   }
   function send(target: Target) {
     perform(async () => {
@@ -472,7 +512,7 @@ function ProjectView({
             stageChange={canAsk ? stageContext : undefined}
           />
           <div className="lyc-work" ref={center}>
-            <div className="lyc-panels">
+            <div className="lyc-panels" data-full-preview={!!preview && showing && fullPreview}>
               <section className="lyc-edit">
                 <div className="lyc-tabs" role="tablist" aria-label="打开的文件">
                   {state.tabs.map((tab) => (
@@ -558,14 +598,23 @@ function ProjectView({
                 )}
               </section>
               {preview && (
-                <ProjectPreview
-                  preview={preview}
-                  reload={() => previewFile(preview.path)}
-                  close={() => {
-                    viewPage(false)
-                    showPage(undefined)
-                  }}
-                />
+                <Suspense fallback={null}>
+                  <ProjectPreview
+                    key={preview.request}
+                    preview={preview}
+                    workspace={workspace}
+                    visible={showing}
+                    expanded={fullPreview}
+                    expand={expandPreview}
+                    navigate={open}
+                    deliver={onAskContext ? deliver : undefined}
+                    reload={() => previewFile(preview.path)}
+                    close={() => {
+                      hidePreview()
+                      showPage(undefined)
+                    }}
+                  />
+                </Suspense>
               )}
             </div>
             {terminal && (
@@ -632,15 +681,23 @@ function ProjectView({
                   className="lyc-button"
                   onClick={() =>
                     preview && showing
-                      ? viewPage(false)
+                      ? hidePreview()
                       : preview?.path === html
                         ? viewPage(true)
                         : previewFile(html)
                   }
                   aria-pressed={!!preview && showing}
-                  title={preview && !showing ? '恢复上次预览，使用刷新按钮载入新内容' : '预览网页'}
+                  aria-busy={loadingPage}
+                  disabled={loadingPage && !showing}
+                  title={
+                    showing
+                      ? '返回编辑器'
+                      : preview?.path === html
+                        ? '恢复上次预览，使用刷新按钮载入新内容'
+                        : '预览网页 · ' + html
+                  }
                 >
-                  <Eye />
+                  {loadingPage ? <LoaderCircle className="spin" /> : <Eye />}
                   {showing ? '编辑' : '预览'}
                 </button>
               )}
@@ -689,7 +746,7 @@ function ProjectView({
             showContext(undefined)
             if (dock.visible && dock.narrow) dock.close()
             drawer(false)
-            if ((center.current?.clientWidth ?? 0) < 680) viewPage(false)
+            if ((center.current?.clientWidth ?? 0) < 680) hidePreview()
           }}
           locate={(path, line, column) => {
             showContext(undefined)
@@ -739,7 +796,7 @@ function ProjectView({
             symbols.clear()
             inspect(undefined)
             showTimeline(undefined)
-            if ((center.current?.clientWidth ?? 0) < 680) viewPage(false)
+            if ((center.current?.clientWidth ?? 0) < 680) hidePreview()
           }}
         />
       )}
@@ -794,7 +851,7 @@ function ProjectView({
           workspace={workspace}
           close={() => {
             create(false)
-            if (narrow()) showPage(undefined)
+            if (narrow()) hidePreview()
           }}
         />
       )}

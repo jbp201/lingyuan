@@ -20,6 +20,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['bilingual', '双语精读', '对照翻译、审校与术语', 'bilingual', '打开双语精读'],
   ['python', '数据分析', '离线 Python、图表和复现', 'python', '打开 Python 实验室'],
   ['coding', '编程助手', '项目文件、选区与差异', 'code', '进入编程工作台'],
+  ['preview', '响应式调试预览', '点页面找源码、设备宽度、无障碍与布局', 'code', '打开编程工作台'],
   ['creative', '三维创作', '部件、材料与动作', 'creative', '进入创作工坊'],
   ['planner', '日程待办', '提醒、重复、日历与联动', 'planner', '管理日程'],
   ['scan', '扫描与识字', '照片校正、遮挡与提取', 'scan', '开始扫描'],

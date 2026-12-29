@@ -2,11 +2,11 @@ import type { CommandResult, SourceFile } from './contracts'
 import { FRAME_HASH, FRAME_SCRIPT } from './frame'
 import { relativeName } from './files'
 
-type Page = { mode: 'page'; html: string; files: Map<string, string> }
+export type Page = { mode: 'page'; html: string; files: Map<string, string> }
 type Script = { mode: 'run'; source: string }
 type Output = (text: string, error: boolean) => void
 
-function dependency(page: string, raw: string): string | null {
+export function dependency(page: string, raw: string): string | null {
   if (!raw || /^[a-z]+:|^[\\/]/i.test(raw)) return null
   try {
     const url = new URL(raw, 'https://project.invalid/' + page)
