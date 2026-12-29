@@ -7,7 +7,7 @@ import type { Card, Deck, Index } from './types'
 
 // The encrypted index holds no card bodies. Rating a single card rewrites
 // only its own block and the index in the same local transaction.
-const shelf = (owner: string) => 'study/v1/' + owner
+export const shelf = (owner: string) => 'study/v1/' + owner
 let writes = Promise.resolve()
 const verify = (owner: string) => {
   if (scope() !== owner) throw Error('资料空间已切换，请重新打开。')

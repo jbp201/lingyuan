@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import {
   Archive,
   ArrowRight,
@@ -47,6 +47,10 @@ import {
 } from './contents'
 import { openVault, sealVault, vaultLimit } from './container'
 import './vault.css'
+import { Panel, SecretField } from './Panels'
+import type { Restored } from './school'
+const Learning = lazy(() => import('./Learning'))
+const ImportLearning = lazy(() => import('./Learning').then((m) => ({ default: m.ImportLearning })))
 
 const empty = (x: ReturnType<typeof selected>) =>
   !x.threads.length &&
@@ -57,31 +61,6 @@ const empty = (x: ReturnType<typeof selected>) =>
   !x.flows.length &&
   !x.preferences &&
   !x.favorites.length
-function SecretField({
-  confirm = false,
-  value,
-  set,
-}: {
-  confirm?: boolean
-  value: string
-  set: (value: string) => void
-}) {
-  return (
-    <Field label={confirm ? '再次输入口令' : '备份口令'}>
-      <input
-        aria-label={confirm ? '再次输入口令' : '备份口令'}
-        type="password"
-        minLength={8}
-        maxLength={512}
-        autoComplete="new-password"
-        spellCheck={false}
-        placeholder={confirm ? '请再输入一遍' : '至少 8 个字符，建议使用独立长口令'}
-        value={value}
-        onChange={(e) => set(e.target.value)}
-      />
-    </Field>
-  )
-}
 function Summary({ item }: { item: ReturnType<typeof selected> }) {
   return (
     <div className="lyv-summary">
@@ -99,14 +78,6 @@ function Summary({ item }: { item: ReturnType<typeof selected> }) {
         </span>
       ))}
     </div>
-  )
-}
-function Panel({ children, title }: { children: ReactNode; title: string }) {
-  return (
-    <section className="lyv-card">
-      <h2>{title}</h2>
-      {children}
-    </section>
   )
 }
 function Backup() {
@@ -290,6 +261,7 @@ function ImportBackup({ first }: { first?: File }) {
   const [file, choose] = useState(first)
   const [password, edit] = useState('')
   const [pack, preview] = useState<Contents>()
+  const [learning, school] = useState<Restored>()
   const [busy, work] = useState(false)
   const [error, issue] = useState('')
   const [result, complete] = useState(false)
@@ -303,6 +275,7 @@ function ImportBackup({ first }: { first?: File }) {
     issue('')
     complete(false)
     preview(undefined)
+    school(undefined)
     if (f && f.size > vaultLimit) issue('这个文件超过 32 MB，请在原设备分开备份。')
   }
   const decrypt = async () => {
@@ -311,9 +284,11 @@ function ImportBackup({ first }: { first?: File }) {
     work(true)
     issue('')
     try {
-      const parsed = readContents(await openVault(file, password))
+      const raw = await openVault(file, password)
+      const { isSchool, decode } = await import('./school')
       if (scope() === owner) {
-        preview(parsed)
+        if (isSchool(raw)) school(decode(raw))
+        else preview(readContents(raw))
         edit('')
       }
     } catch (e) {
@@ -350,6 +325,12 @@ function ImportBackup({ first }: { first?: File }) {
       work(false)
     }
   }
+  if (learning)
+    return (
+      <Suspense fallback={<Spinner />}>
+        <ImportLearning pack={learning} close={() => select()} />
+      </Suspense>
+    )
   const summary = pack && [
     ...pack.threads.map((t) => '对话 · ' + t.title),
     ...pack.notes.map((n) => '笔记 · ' + n.title),
@@ -380,7 +361,7 @@ function ImportBackup({ first }: { first?: File }) {
           </span>
           <Upload size={17} />
         </button>
-        {file && !pack && (
+        {file && !pack && !learning && (
           <>
             <SecretField value={password} set={edit} />
             <div className="row">
@@ -514,7 +495,7 @@ function LegacyCopy() {
 }
 export default function Vault() {
   const first = useUI((s) => s.vaultFile)
-  const [tab, change] = useState<'backup' | 'restore'>(first ? 'restore' : 'backup')
+  const [tab, change] = useState<'backup' | 'restore' | 'school'>(first ? 'restore' : 'backup')
   return (
     <Page title="资料加密备份" extra="lyv-page" caption="用一份带口令的本地副本，把资料带到另一台设备。">
       <div className="switch-tabs">
@@ -527,11 +508,28 @@ export default function Vault() {
         >
           创建备份
         </button>
+        <button
+          data-active={tab === 'school'}
+          onClick={() => {
+            show({ vaultFile: undefined })
+            change('school')
+          }}
+        >
+          学习资料
+        </button>
         <button data-active={tab === 'restore'} onClick={() => change('restore')}>
           导入备份
         </button>
       </div>
-      {tab === 'backup' ? <Backup /> : <ImportBackup first={first} />}
+      {tab === 'backup' ? (
+        <Backup />
+      ) : tab === 'school' ? (
+        <Suspense fallback={<Spinner />}>
+          <Learning />
+        </Suspense>
+      ) : (
+        <ImportBackup first={first} />
+      )}
       <section className="lyv-help">
         <ShieldCheck size={18} />
         <div>

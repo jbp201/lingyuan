@@ -22,7 +22,19 @@ export type Card = Pick<Transcript, 'id' | 'title' | 'duration' | 'updated'> & {
   audio?: MediaRef
   staging?: MediaRef
 }
-const book = (owner: string) => 'captions/v1/' + owner
+export const book = (owner: string) => 'captions/v1/' + owner
+export function summarizeTranscript(record: Transcript): Card {
+  const { id, title, duration, updated, cues } = record
+  return {
+    id,
+    title,
+    duration,
+    updated,
+    count: cues.length,
+    checked: cues.filter((c) => c.verified).length,
+    actions: cues.filter((c) => c.mark === 'action').length,
+  }
+}
 let pending = Promise.resolve()
 export async function library(owner: string) {
   await pending
@@ -42,17 +54,7 @@ export function writeRecord(owner: string, record: Transcript, remove = false) {
       throw Error('这份文字稿在其他窗口有更新。请另存副本。')
     const next = current.filter((row) => row.id !== record.id)
     if (!remove) {
-      const { id, title, duration, updated, cues } = record
-      next.unshift({
-        id,
-        title,
-        duration,
-        updated,
-        count: cues.length,
-        checked: cues.filter((c) => c.verified).length,
-        actions: cues.filter((c) => c.mark === 'action').length,
-        audio: previous?.audio,
-      })
+      next.unshift({ ...summarizeTranscript(record), audio: previous?.audio })
     }
     const data = remove ? null : transcriptOf(record, false)
     const changes = new Map<string, unknown>(release(previous?.staging))

@@ -134,6 +134,69 @@ export async function readParts(root: string, refs: string[]) {
 export async function flushStorage() {
   await Promise.all([...pending.values()])
 }
+
+type AdditionalParts = { root: string; heads: object[]; records: Map<string, object> }
+/** Restore independent local collections in one transaction. All imported
+ * record keys are new. No writes survive if an item or receipt already exists. */
+export function addCollections(marker: string, collections: AdditionalParts[], active: () => boolean) {
+  const targets = collections.filter((c) => c.heads.length)
+  const roots = [marker, ...targets.map((t) => t.root)].sort()
+  if (!targets.length || new Set(roots).size !== roots.length) throw Error('请选择要导入的不同资料。')
+  const commit = async () => {
+    const d = await db()
+    const observed = new Map<string, Stored | undefined>()
+    const fresh = new Map<string, Stored>()
+    const heads = new Map<string, Stored>()
+    for (const { root, records, heads: entries } of targets) {
+      const row = await d.get('data', root)
+      const prior = row ? await openValue<object[]>(root, row) : []
+      observed.set(root, row)
+      heads.set(root, await sealValue(root, [...entries, ...prior]))
+      const values = [...records]
+      for (let i = 0; i < values.length; i += 32) {
+        if (!active()) throw Error('资料空间已切换，已停止导入。')
+        await Promise.all(
+          values.slice(i, i + 32).map(async ([key, item]) => {
+            const name = root + '/' + key
+            fresh.set(name, await sealValue(name, item))
+          }),
+        )
+      }
+    }
+    const proof = await sealValue(marker, true)
+    if (!active()) throw Error('资料空间已切换，已停止导入。')
+    const tx = d.transaction('data', 'readwrite')
+    const done = tx.done
+    const writing: Promise<unknown>[] = [done]
+    try {
+      const [previous, ...latest] = await Promise.all([
+        tx.store.get(marker),
+        ...targets.map((c) => tx.store.get(c.root)),
+      ])
+      if (previous) throw Error('这份备份已经导入过，未重复添加。')
+      for (const [i, { root }] of targets.entries()) {
+        const a = observed.get(root),
+          b = latest[i]
+        if (Boolean(a) !== Boolean(b) || (a && b && indexedDB.cmp(a.iv, b.iv) !== 0))
+          throw Error('其他窗口刚刚更新了资料，请重试导入。')
+      }
+      if (!active()) throw Error('资料空间已切换，已停止导入。')
+      writing.push(tx.store.add(proof, marker))
+      for (const [key, value] of heads) writing.push(tx.store.put(value, key))
+      for (const [key, value] of fresh) writing.push(tx.store.add(value, key))
+      await Promise.all(writing)
+    } catch (error) {
+      try {
+        tx.abort()
+      } catch {}
+      await Promise.allSettled(writing)
+      throw error
+    }
+  }
+  const lock = (n: number): Promise<void> =>
+    n === roots.length ? commit() : enqueue(roots[n], () => lock(n + 1))
+  return lock(0)
+}
 export function deviceScope() {
   return localStorage.getItem('ly.dataScope') || 'guest'
 }

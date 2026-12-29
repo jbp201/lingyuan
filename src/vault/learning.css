@@ -1,0 +1,79 @@
+.lyv-learning {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.lyv-learn-list {
+  background: var(--panel);
+  border-radius: 13px;
+  overflow: hidden;
+  padding: 9px 13px;
+  min-width: 0;
+}
+.lyv-learn-list header,
+.lyv-learn-list label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14px;
+}
+.lyv-learn-list header {
+  padding: 5px 1px 8px;
+}
+.lyv-learn-list header button {
+  margin-left: auto;
+  font-size: 12px;
+}
+.lyv-learn-list > div,
+.lyv-school-rows {
+  max-height: 310px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyv-learn-list label {
+  padding: 9px 2px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.lyv-learn-list input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.lyv-learn-list span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lyv-learn-list small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.lyv-school-numbers {
+  padding: 13px 15px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.7;
+  border-radius: 12px;
+}
+.lyv-school-rows p {
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0;
+  padding: 10px 1px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 670px) {
+  .lyv-learning {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lyv-learn-list > div {
+    max-height: 185px;
+  }
+}

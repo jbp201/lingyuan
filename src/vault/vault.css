@@ -139,6 +139,16 @@
   font-size: 13px;
 }
 @media (max-width: 670px) {
+  .lyv-page .switch-tabs button {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+  .lyv-page .switch-tabs {
+    width: 100%;
+    display: flex;
+  }
   .lyv-card {
     padding: 14px;
     gap: 12px;
