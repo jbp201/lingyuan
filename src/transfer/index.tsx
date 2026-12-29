@@ -29,7 +29,8 @@ const modes = { delivery: PackageOpen, migration: ArchiveIcon, restore: FolderIn
 const defaultName = (flow: Flow) => (flow === 'migration' ? '设备迁移' : '成果交付') + '-' + dateStamp()
 
 // Preserve only the selected IDs and review preferences while a user checks an original.
-let returning: { scope: string; keys: string[]; mask: boolean; filename: string } | undefined
+let returning:
+  { scope: string; keys: string[]; mask: boolean; filename: string; anonymous: boolean } | undefined
 if (typeof window !== 'undefined')
   window.addEventListener('lingyuan:scope-leave', () => {
     returning = undefined
@@ -49,11 +50,12 @@ function TransferPage({ api }: { api: TransferProps }) {
   const [items, set] = useState<LocalItem[]>([])
   const [flow, choose] = useState<Flow>('delivery')
   const [checked, pick] = useState(new Set<string>(resume?.keys))
+  const [readingNotes, setReadingNotes] = useState(new Set<string>())
   const [imports, mark] = useState(new Set<string>())
   const [archive, load] = useState<Archive>()
   const [review, setReview] = useState<Review>()
   const [name, rename] = useState(() => resume?.filename || defaultName('delivery'))
-  const [anonymous, audit] = useState(!!resume)
+  const [anonymous, audit] = useState(resume?.anonymous ?? false)
   const [mask, protect] = useState(resume?.mask ?? true)
   const [project, assign] = useState<string>()
   const [reviewing, inspect] = useState(false)
@@ -77,7 +79,14 @@ function TransferPage({ api }: { api: TransferProps }) {
     () => new Set(items.filter((r) => r.kind === 'pdf').map((r) => r.originId)),
     [items],
   )
+  const sources = useMemo(
+    () => items.filter((i) => i.kind === 'research' || i.kind === 'document' || i.kind === 'pdf'),
+    [items],
+  )
   const reduce = flow === 'delivery' && anonymous && mask
+  useEffect(() => {
+    if (reduce || !reviewing) setReadingNotes((old) => (old.size ? new Set<string>() : old))
+  }, [reduce, reviewing])
   const stage = receipt ? 3 : reviewing ? 2 : 1
   const disabled =
     !selected.length ||
@@ -94,7 +103,9 @@ function TransferPage({ api }: { api: TransferProps }) {
     const current = ++generation.current
     wait(true)
     try {
-      const list = await inventory({ scope, notes })
+      const list = await inventory({ scope, notes }, (message) => {
+        if (current === generation.current && alive.current) fail(message)
+      })
       if (current !== generation.current || !alive.current) return
       set(list)
       const keys = new Set(list.map((i) => i.key))
@@ -214,23 +225,36 @@ function TransferPage({ api }: { api: TransferProps }) {
       })
     else if (review)
       run('准备打包', async (job) => {
-        const result = await deliver(api, review, { title: name, reduce }, job)
+        const result = await deliver(
+          api,
+          review,
+          { title: name, reduce, readingNotes: [...readingNotes] },
+          job,
+        )
         if (alive.current) finish(result)
       })
   }
   const original = (row: Reviewed) => {
-    returning = { scope, keys: [...checked], mask, filename: name }
+    returning = { scope, keys: [...checked], mask, filename: name, anonymous }
     const { kind, originId: itemId } = row
     if (kind === 'board') api.openBoard?.({ itemId })
     else if (kind === 'note') api.openNote?.(itemId)
+    else if (kind === 'reading') api.openReading?.(itemId)
     else api.openStudio?.({ kind, itemId, locator: row.flags.find((f) => f.locator)?.locator })
   }
-  const include = (ids: string[]) => {
-    const rows = items.filter((i) => i.kind === 'pdf' && ids.includes(i.originId)).map((i) => i.key)
+  const include = (ids: string[], catalogues = false) => {
+    const rows = items
+      .filter(
+        (i) =>
+          (catalogues ? i.kind === 'document' || i.kind === 'research' : i.kind === 'pdf') &&
+          ids.includes(i.originId),
+      )
+      .map((i) => i.key)
     prepare(changeSet(checked, rows, true))
   }
   const remove = (key: string) => {
     pick(changeSet(checked, [key], false))
+    setReadingNotes((old) => changeSet(old, [key], false))
     if (!review) return
     const rows = review.items.filter((i) => i.key !== key)
     if (!rows.length) {
@@ -383,6 +407,12 @@ function TransferPage({ api }: { api: TransferProps }) {
                       remove={remove}
                       available={available}
                       include={include}
+                      sources={sources}
+                      openReading={api.openReading ? original : undefined}
+                      readingNotes={readingNotes}
+                      includeReading={(key, include) =>
+                        setReadingNotes((old) => changeSet(old, [key], include))
+                      }
                       open={api.openStudio && api.openNote && api.openBoard ? original : undefined}
                     />
                   )}

@@ -4,10 +4,21 @@ import { listStudioItems, flushStudioItem, loadAttachment, loadWork } from '../s
 import type { StudioContent, Work } from '../studio/model'
 import type { Flag, Job, Kind, LocalItem, Mode, Review, Reviewed, TransferProps } from './contracts'
 import { check, encode, errText, itemLimit, jsonBytes, keyOf, progress } from './shared'
+import { listReadingItems } from './reading'
 
 type Context = Pick<TransferProps, 'scope' | 'notes'>
-export async function inventory({ scope, notes }: Context): Promise<LocalItem[]> {
-  const [works, boards] = await Promise.all([listStudioItems(scope), listBoards(scope)])
+export async function inventory(
+  { scope, notes }: Context,
+  notice?: (text: string) => void,
+): Promise<LocalItem[]> {
+  const [works, boards, studies] = await Promise.all([
+    listStudioItems(scope),
+    listBoards(scope),
+    listReadingItems(scope).catch(() => {
+      notice?.('暂时无法读取研读工作集，其他作品仍可选择。请刷新后再试。')
+      return []
+    }),
+  ])
   const row = (
     kind: Kind,
     id: string,
@@ -25,6 +36,7 @@ export async function inventory({ scope, notes }: Context): Promise<LocalItem[]>
     project,
   })
   return [
+    ...studies,
     ...works.map((item) => row(item.kind, item.id, item.title, item.updatedAt)),
     ...boards.map((item) => row('board', item.id, item.title, item.updated, item.nodes + ' 个节点')),
     ...notes.map((item) =>
@@ -180,7 +192,17 @@ export async function reviewSelection(
     try {
       if (hint.test(item.title) || contact.test(item.title))
         row.flags.push({ issue: 'title', text: '文件名有身份或联系方式线索。', removable: true })
-      if (item.kind === 'note') {
+      if (item.kind === 'reading') {
+        const { reviewReading } = await import('./evidence')
+        const scan = scanner()
+        const report = await reviewReading(scope, item, mode, job, scan.inspect, (message) =>
+          job.progress?.({ at: i, count: selected.length, message }),
+        )
+        row.estimate = report.estimate
+        row.reading = report.reading
+        row.linked = report.linked
+        row.flags.push(...scan.flags, ...report.flags)
+      } else if (item.kind === 'note') {
         const note = getNote(notes, item.originId)
         if (note.updated !== item.updated) throw new Error('笔记有更新，请返回选择页刷新。')
         const scan = scanner()

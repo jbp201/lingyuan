@@ -44,11 +44,18 @@ export function Completion({
     }
   }
   const available = (item: ReceiptLine) =>
-    item.kind === 'note' ? api.openNote : item.kind === 'board' ? api.openBoard : api.openStudio
+    item.kind === 'note'
+      ? api.openNote
+      : item.kind === 'board'
+        ? api.openBoard
+        : item.kind === 'reading'
+          ? api.openReading
+          : api.openStudio
   const open = (item: ReceiptLine) => {
     if (!item.id) return
     if (item.kind === 'note') api.openNote?.(item.id)
     else if (item.kind === 'board') api.openBoard?.({ itemId: item.id })
+    else if (item.kind === 'reading') api.openReading?.(item.id)
     else api.openStudio?.({ itemId: item.id, kind: item.kind })
   }
   return (

@@ -237,16 +237,21 @@ export function Binding({ file: id }: { file: string }) {
           {preview && <PagePreview id={id} current={file.last} />}
         </details>
         {file.record && (
-          <details>
+          <details open={!file.record.confirmed}>
             <summary>已保存的题录快照</summary>
             <p>{reference(file.record.source, study.style)}</p>
-            <Button
-              onClick={() => {
-                if (file.record) openOriginal(file.record.library, { sourceKey: file.record.key })
-              }}
-            >
-              打开题录所在作品
-            </Button>
+            {!!file.record.library && (
+              <Button
+                onClick={() => {
+                  if (file.record) openOriginal(file.record.library, { sourceKey: file.record.key })
+                }}
+              >
+                打开题录所在作品
+              </Button>
+            )}
+            {!file.record.confirmed && (
+              <p className="lyrd-warning">这是随工作集带入的题录快照，请在本机核对后重新保存关联。</p>
+            )}
           </details>
         )}
         <label className="lyx-field">

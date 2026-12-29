@@ -19,6 +19,7 @@ import {
   addMaterials,
   maxFiles,
   newStudy,
+  originOf,
   position,
   removeMaterial,
   type Material,
@@ -306,8 +307,10 @@ export function Sources({ side, seed, files }: { side?: Side; seed?: ReadingSeed
                       {study.clips.filter((c) => c.file === file.id).length} 条笔记
                     </p>
                     <p className="lyx-muted">
+                      {file.missing && '缺少原件 · '}
                       {file.record
-                        ? '绑定题录 · ' + file.record.source.title
+                        ? (file.record.confirmed ? '绑定题录 · ' : '待核对题录快照 · ') +
+                          file.record.source.title
                         : file.suggestion
                           ? '待核对建议题录'
                           : '未关联题录'}
@@ -339,9 +342,20 @@ export function Sources({ side, seed, files }: { side?: Side; seed?: ReadingSeed
                       <Button tone="outline" onClick={() => assign(file, 'b')}>
                         放入 B
                       </Button>
-                      <Button icon={BookOpenCheck} onClick={() => show({ kind: 'bind', file: file.id })}>
-                        题录
-                      </Button>
+                      {file.missing ? (
+                        originOf(study, file) && (
+                          <Button
+                            tone="soft"
+                            onClick={() => show({ kind: 'restore', clip: originOf(study, file)! })}
+                          >
+                            找回原件
+                          </Button>
+                        )
+                      ) : (
+                        <Button icon={BookOpenCheck} onClick={() => show({ kind: 'bind', file: file.id })}>
+                          题录
+                        </Button>
+                      )}
                       <Button label={`移出 ${file.title}`} icon={Trash2} onClick={() => ask(file.id)} />
                     </div>
                   )}

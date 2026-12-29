@@ -81,6 +81,69 @@
 .lypack-review-row > .row {
   gap: 11px;
 }
+.lypack-evidence {
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--panel);
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lypack-evidence dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 28px;
+  margin: 8px 0 0;
+}
+.lypack-evidence dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lypack-evidence dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  margin: 0;
+}
+.lypack-evidence .lypack-toggle {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding: 12px 0 0;
+  color: var(--text);
+}
+.lypack-linked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 15px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.lypack-linked :is(p, details, strong) {
+  flex: 1 0 100%;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.lypack-linked p {
+  color: var(--muted);
+}
+.lypack-linked summary {
+  cursor: pointer;
+}
+.lypack-linked .text-btn {
+  min-height: 36px;
+}
+@container transfer (max-width: 530px) {
+  .lypack-evidence dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .lypack-flags {
   display: flex;
   flex-direction: column;

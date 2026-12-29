@@ -10,7 +10,7 @@ import {
   Paragraph,
   TextRun,
 } from 'docx'
-import { ensureOfficeText, labelOf, type Composition } from './writing'
+import { ensureOfficeText, evidenceOf, labelOf, type Composition } from './writing'
 
 const ink = '172139',
   accent = '354F92',
@@ -34,8 +34,8 @@ const spacing = { line: 340, lineRule: LineRuleType.AUTO, after: 105 }
 
 /** Use plain runs for literal quotations, so Markdown in source code, citations and URLs
  * does not become links, fields or a different mathematical expression in the Word file. */
-export async function writeNotes(data: Composition) {
-  if (!data.writable) throw new Error('还没有可写入的原句或个人观点。')
+export async function writeNotes(data: Composition, evidence = false) {
+  if (!data.writable && !evidence) throw new Error('还没有可写入的原句或个人观点。')
   const body: Paragraph[] = [
     new Paragraph({
       heading: HeadingLevel.TITLE,
@@ -52,8 +52,19 @@ export async function writeNotes(data: Composition) {
       spacing,
     }),
   ]
+  if (evidence)
+    body.push(
+      new Paragraph({
+        children: lines(
+          '出处核对等级只说明材料的来源与位置，不评价研究质量。待核对的摘录不附原句，识别文字须对照扫描页。',
+          muted,
+          19,
+        ),
+        spacing,
+      }),
+    )
   for (const group of data.sections) {
-    const entries = group.rows.filter((r) => r.text || r.opinion)
+    const entries = evidence ? group.rows : group.rows.filter((r) => r.text || r.opinion)
     if (!entries.length && !group.thought) continue
     body.push(
       new Paragraph({
@@ -78,6 +89,18 @@ export async function writeNotes(data: Composition) {
           spacing: { ...spacing, before: 180 },
         }),
       )
+      if (evidence)
+        body.push(
+          new Paragraph({
+            children: lines(
+              evidenceOf(row) + '　' + row.state.quoteStatus + ' · ' + row.state.recordStatus,
+              accent,
+              19,
+            ),
+            keepNext: !!(row.text || row.opinion),
+            spacing,
+          }),
+        )
       if (row.text) {
         body.push(
           new Paragraph({

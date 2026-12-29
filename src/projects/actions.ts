@@ -6,7 +6,6 @@ import { fresh } from '../notes/library'
 import { selectionLimit, snapshotText, type LocalText } from '../materials/text'
 import type { LocalItem } from '../transfer/contracts'
 import { planner } from '../planner/store'
-import type { StudioKind } from '../studio/contract'
 import { usePlanJobs } from '../plans/actions'
 import type { Tab } from './model'
 
@@ -113,10 +112,10 @@ export async function dissolve(project: string) {
 export function openItem(item: LocalItem) {
   if (item.kind === 'note') go('library', { noteId: item.originId, project: item.project })
   else if (item.kind === 'board') go('board', { boardRequest: { id: id(), itemId: item.originId } })
-  else if (String(item.kind) === 'reading') openStudio()
-  else openStudio({ kind: item.kind as StudioKind, itemId: item.originId })
+  else if (item.kind === 'reading') openStudio({ kind: 'research', readingId: item.originId })
+  else openStudio({ kind: item.kind, itemId: item.originId })
 }
-export const readable = (item: LocalItem) => item.kind !== 'board' && String(item.kind) !== 'reading'
+export const readable = (item: LocalItem) => item.kind !== 'board' && item.kind !== 'reading'
 export async function readItems(project: string, list: LocalItem[]): Promise<LocalText[]> {
   const owner = scope()
   if (list.length > selectionLimit) throw Error('一次最多使用 ' + selectionLimit + ' 份资料。')

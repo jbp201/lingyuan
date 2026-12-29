@@ -16,6 +16,9 @@ export interface Material {
   title: string
   pages: number
   last: number
+  /** A portable copy may lack its PDF. Its new local placeholder ID is never a lookup key. */
+  missing?: boolean
+  checksum?: string
   suggestion?: { library: string; key: string }
   record?: RecordLink
 }
@@ -179,21 +182,37 @@ export function removeMaterial(study: Study, file: string): Study {
   }
 }
 
-export const sameOriginal = (a: Clip, b: Clip) => a.file === b.file && a.stamp === b.stamp
+export type Original = Pick<Clip, 'file' | 'page' | 'title' | 'stamp'>
+export const sameOriginal = (a: Original, b: Original) => a.file === b.file && a.stamp === b.stamp
+export function originOf(study: Study, file: Material): Original | undefined {
+  const clip = study.clips.find((c) => c.file === file.id && (!file.checksum || c.stamp === file.checksum))
+  if (clip) return clip
+  const stamp = file.checksum || file.record?.stamp
+  return stamp ? { file: file.id, title: file.title, page: file.last, stamp } : undefined
+}
 
 /** A reimport gets a different Studio id. Never resolve it by name alone, and never
  * move a note across PDF versions or carry its human review to a changed source link. */
-export function restoreOriginal(study: Study, previous: Clip, file: Material, stamp: string): Study {
+export function restoreOriginal(study: Study, previous: Original, file: Material, stamp: string): Study {
   if (!previous.stamp || previous.stamp !== stamp) throw new Error('内容与摘录时的原件不一致，关联未修改。')
   const old = study.files.find((f) => f.id === previous.file)
   const replace = !study.clips.some((c) => c.file === previous.file && c.stamp !== previous.stamp)
   const material = study.files.find((f) => f.id === file.id)
-  const suggestion = old?.record && { library: old.record.library, key: old.record.key }
+  const suggestion = old?.record?.library
+    ? { library: old.record.library, key: old.record.key }
+    : old?.suggestion
   const next: Material = {
     ...file,
     last: previous.page,
     suggestion: material?.suggestion ?? suggestion,
-    record: material?.record?.stamp === stamp ? material.record : undefined,
+    record:
+      material?.record?.stamp === stamp
+        ? material.record
+        : old?.record?.stamp === stamp
+          ? { ...old.record, confirmed: 0 }
+          : undefined,
+    checksum: stamp,
+    missing: undefined,
   }
   const files = study.files.filter((f) => f.id !== file.id && (!replace || f.id !== previous.file))
   if (files.length >= maxFiles) throw new Error('请先移出不用的资料，腾出工作集容量。')

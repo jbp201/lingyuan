@@ -372,11 +372,13 @@ export function Notebook() {
                         ? state.quoteStatus + ' · ' + state.recordStatus
                         : !file
                           ? '已移出工作集，需重新加入原件'
-                          : clip.quote?.checked
-                            ? '已人工核对 · 输出前将重新回查'
-                            : clip.quote || clip.unplaced
-                              ? '待核对原句'
-                              : '个人记录，不是引文'}
+                          : file.missing
+                            ? '迁入后缺少原件，请先找回'
+                            : clip.quote?.checked
+                              ? '已人工核对 · 输出前将重新回查'
+                              : clip.quote || clip.unplaced
+                                ? '待核对原句'
+                                : '个人记录，不是引文'}
                     </p>
                     {removing === clip.id ? (
                       <div className="lyx-wrap">
@@ -388,7 +390,7 @@ export function Notebook() {
                       </div>
                     ) : (
                       <footer>
-                        {file && !state?.detached ? (
+                        {file && !file.missing && !state?.detached ? (
                           <>
                             <Button icon={BookOpenCheck} tone="soft" onClick={() => revisit([clip])}>
                               回原页
@@ -399,7 +401,7 @@ export function Notebook() {
                               onClick={() => openOriginal(clip.file, { page: clip.page })}
                             />
                             <Button onClick={() => show({ kind: 'bind', file: clip.file })}>
-                              {file.record ? '核对题录' : '关联题录'}
+                              {file.record?.confirmed ? '核对题录' : '关联题录'}
                             </Button>
                           </>
                         ) : (

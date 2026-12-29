@@ -1,15 +1,18 @@
+import { unzipSync } from 'fflate'
 import { createBoard, listBoards } from '../board/library'
 import { importText, parseBoard } from '../board/parse'
 import type { Note } from '../core/types'
 import { decodeText, fileContent } from '../studio/ingest'
 import { createWork, listStudioItems, loadWork, saveWork } from '../studio/library'
 import type { ReadingLink } from '../studio/model'
+import type { Targets } from '../studio/reading/portable'
+import { studyStore } from '../studio/reading/archive'
 import type { Archive, Incoming, Job, Receipt, ReceiptLine, TransferProps } from './contracts'
 import { entryBytes, verifyEntry } from './archive'
 import { check, decode, errText, labels, progress } from './shared'
 
 type Context = Pick<TransferProps, 'scope' | 'notes' | 'projects' | 'restoreNotes'>
-type PdfMap = Map<string, { id: string; title: string }>
+type PdfMap = Targets['pdfs']
 
 function renamed(title: string, names: Set<string>, limit = 500) {
   const clean = (title.trim() || '未命名').slice(0, limit)
@@ -94,16 +97,42 @@ async function relink(scope: string, id: string, pdfs: PdfMap) {
 type RestoreState = {
   scope: string
   pdfs: PdfMap
+  catalogues: Targets['catalogues']
   boardNames: Set<string>
   studioNames: Set<string>
   warnings: string[]
 }
 
-async function addMaterial(bundle: Archive, item: Incoming, state: RestoreState): Promise<ReceiptLine> {
+async function addMaterial(
+  bundle: Archive,
+  item: Incoming,
+  state: RestoreState,
+  job: Job,
+): Promise<ReceiptLine> {
   const { scope, pdfs, studioNames, boardNames, warnings } = state
   const { kind, title, ext, originId } = item
   const bytes = entryBytes(bundle, item)
   if (kind === 'note') throw new Error('笔记需要单独保存。')
+  if (kind === 'reading') {
+    if (ext !== 'lyreading') throw new Error('无法恢复这份研读工作集。')
+    const { decodeStudy, remapStudy } = await import('../studio/reading/portable')
+    const restored = remapStudy(decodeStudy(bytes, originId), state)
+    check(job)
+    const copy = await studyStore(scope).restore(restored.study, job.signal)
+    const partial = restored.study.files.filter((f) => f.record && !f.record.library).length
+    if (partial) warnings.push(`「${copy.title}」有 ${partial} 条题录仅保留书目快照，请重新选择题录来源。`)
+    if (restored.missing)
+      warnings.push(
+        `「${copy.title}」缺少 ${restored.missing} 份原件。${restored.mismatch ? restored.mismatch + ' 份内容校验值不同。' : ''}工作集记录已保留，请使用「找回原件」。`,
+      )
+    return {
+      kind,
+      title: copy.title,
+      id: copy.id,
+      ok: true,
+      message: `已恢复 ${restored.study.clips.length} 条笔记，重连 ${restored.linked} 份 PDF、${restored.bound} 处题录来源。请重新核对原句和题录。`,
+    }
+  }
   if (kind === 'board') {
     const data =
       ext === 'md' ? importText(decode(bytes), title, 'mind') : parseBoard(JSON.parse(decode(bytes)), true)
@@ -127,8 +156,16 @@ async function addMaterial(bundle: Archive, item: Incoming, state: RestoreState)
     const summary = await restoreStudioItem(bytes, scope)
     studioNames.add(summary.title)
     const statuses = [originId !== summary.id ? '编号已存在，已另存副本。' : '已恢复可编辑作品。']
-    if (kind === 'pdf' && originId) pdfs.set(originId, { id: summary.id, title: summary.title })
+    if (kind === 'pdf' && originId) {
+      // restoreStudioItem already verified this PDF digest against its attachment.
+      const meta = unzipSync(bytes, {
+        filter: (entry) => entry.name === 'manifest.json' && entry.originalSize <= 4096,
+      })
+      const stamp = JSON.parse(decode(meta['manifest.json'])).pdf
+      pdfs.set(originId, { id: summary.id, title: summary.title, stamp })
+    }
     if (kind === 'document' || kind === 'research') {
+      if (originId) state.catalogues.set(originId, summary.id)
       try {
         const { linked, missing } = await relink(scope, summary.id, pdfs)
         if (linked) statuses.push('已重连 ' + linked + ' 处 PDF 页码。')
@@ -189,6 +226,7 @@ export async function restoreSelected(
     warnings: string[] = []
   const count = items.length * 2
   const originals = new Set<string>()
+  const catalogs = new Set<string>()
   // Verify the entire selected set before creating the first work.
   for (const [i, item] of items.entries()) {
     await progress(job, i, count, '检查文件 · ' + item.title)
@@ -197,6 +235,11 @@ export async function restoreSelected(
       if (originals.has(item.originId)) throw new Error('包含多个相同编号的 PDF，请每次只选一个副本。')
       originals.add(item.originId)
     }
+    if ((item.kind === 'research' || item.kind === 'document') && item.originId) {
+      if (catalogs.has(item.originId))
+        throw new Error('所选题录来源含重复编号，请分开恢复，避免误连工作集。')
+      catalogs.add(item.originId)
+    }
   }
   const [boards, works] = await Promise.all([listBoards(scope), listStudioItems(scope)])
   const state: RestoreState = {
@@ -204,12 +247,14 @@ export async function restoreSelected(
     boardNames: new Set(boards.map((i) => i.title)),
     studioNames: new Set(works.map((i) => i.title)),
     pdfs: new Map(),
+    catalogues: new Map(),
     warnings,
   }
   const noteNames = new Set(api.notes.map((n) => n.title))
   const notes: Note[] = [],
     noteItems: Incoming[] = []
-  const priority = (item: Incoming) => (item.kind === 'pdf' ? 0 : item.kind === 'note' ? 2 : 1)
+  const priority = (item: Incoming) =>
+    item.kind === 'pdf' ? 0 : item.kind === 'reading' ? 2 : item.kind === 'note' ? 3 : 1
   let orphanNotes = 0
   items.sort((a, b) => priority(a) - priority(b))
   for (const [i, item] of items.entries()) {
@@ -227,7 +272,7 @@ export async function restoreSelected(
         notes.push(note)
         noteItems.push(item)
       } else {
-        const result = await addMaterial(bundle, item, state)
+        const result = await addMaterial(bundle, item, state, job)
         lines.push(result)
       }
     } catch (error) {

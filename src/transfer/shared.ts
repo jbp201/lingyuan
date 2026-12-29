@@ -1,7 +1,12 @@
 import type { Job, Kind, Mode, Receipt } from './contracts'
 import { kindNames } from '../studio/model'
 
-export const labels: Record<Kind, string> = { ...kindNames, board: '白板', note: '笔记' }
+export const labels: Record<Kind, string> = {
+  ...kindNames,
+  board: '白板',
+  note: '笔记',
+  reading: '研读工作集',
+}
 export const kinds = Object.keys(labels) as Kind[]
 export const folders: Record<Kind, string> = {
   document: '01-文稿',
@@ -11,6 +16,7 @@ export const folders: Record<Kind, string> = {
   pdf: '05-PDF',
   board: '06-图解白板',
   note: '07-笔记',
+  reading: '08-研读工作集',
 }
 export const delivery: Record<Kind, string[]> = {
   document: ['docx'],
@@ -20,10 +26,19 @@ export const delivery: Record<Kind, string[]> = {
   pdf: ['pdf'],
   board: ['svg', 'md'],
   note: ['md'],
+  reading: ['docx', 'xlsx'],
 }
 export function extensions(kind: Kind, mode: Mode): string[] {
   return mode === 'migration'
-    ? [kind === 'board' ? 'lyboard' : kind === 'note' ? 'json' : 'lywork']
+    ? [
+        kind === 'board'
+          ? 'lyboard'
+          : kind === 'note'
+            ? 'json'
+            : kind === 'reading'
+              ? 'lyreading'
+              : 'lywork',
+      ]
     : delivery[kind]
 }
 export const formatLabel = (kind: Kind, mode: Mode) =>

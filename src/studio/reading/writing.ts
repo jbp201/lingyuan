@@ -169,6 +169,15 @@ export function labelOf(row: Row) {
     (row.text ? ' · ' + source : row.opinion ? ' · 个人记录' : ' · 仅列来源与状态')
   )
 }
+export function evidenceOf(row: Row) {
+  return row.marker
+    ? '原句与题录已核对'
+    : row.text
+      ? '仅原句已核对'
+      : row.item.quote || row.item.unplaced
+        ? '原句待核对'
+        : '无原句 · 个人记录'
+}
 
 export function paperOf(data: Composition, base?: Paper): Paper {
   if (!data.writable) throw new Error('没有可写入的内容。请先核对原句，或勾选包含个人观点。')
@@ -206,7 +215,7 @@ export function paperOf(data: Composition, base?: Paper): Paper {
   return paper
 }
 
-export function tableRows(data: Composition): [string, string[][]][] {
+export function tableRows(data: Composition, evidence = false): [string, string[][]][] {
   const entries = [
     [
       '编号',
@@ -222,6 +231,7 @@ export function tableRows(data: Composition): [string, string[][]][] {
       '题录回查',
       '引用键',
       '原句出处',
+      ...(evidence ? ['出处核对等级'] : []),
     ],
   ]
   const topics = [['主题', '笔记条数', '输出原句', '正式引文', '我的归纳']]
@@ -262,6 +272,7 @@ export function tableRows(data: Composition): [string, string[][]][] {
         state.recordStatus,
         row.key ?? '',
         row.citation ?? '',
+        ...(evidence ? [evidenceOf(row)] : []),
       ])
       if (row.key) cited.add(row.key)
       if (!state.cite)

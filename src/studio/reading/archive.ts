@@ -20,6 +20,11 @@ const saveError = '暂时无法保存研读记录。请检查本机可用空间�
 const readError = '无法读取本机研读记录，已有内容未被覆盖。'
 const newer = '另一窗口已修改或删除工作集，本次未覆盖。'
 class ChangedElsewhere extends Error {}
+export const readingChanged = 'lingyuan:reading-changed'
+function changed(scope: string) {
+  if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined')
+    window.dispatchEvent(new CustomEvent(readingChanged, { detail: { scope } }))
+}
 
 function version(row?: Row) {
   return row ? (row.revision ?? 'initial') : undefined
@@ -35,7 +40,9 @@ const pending = new Map<string, Promise<void>>()
 function exclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
   const previous = pending.get(key) ?? Promise.resolve()
   const result = previous.then(() =>
-    window.navigator?.locks ? window.navigator.locks.request(key, task) : task(),
+    typeof window !== 'undefined' && window.navigator?.locks
+      ? window.navigator.locks.request(key, task)
+      : task(),
   )
   const next = result.then(
     () => {},
@@ -65,6 +72,8 @@ function onlyPositionChanged(a: Study, b: Study) {
         (file.id === other.id &&
           file.title === other.title &&
           file.pages === other.pages &&
+          file.missing === other.missing &&
+          file.checksum === other.checksum &&
           file.record === other.record &&
           file.suggestion === other.suggestion)
       )
@@ -127,6 +136,52 @@ export class Archive {
       files: item.files.map((file, i) => ({ ...file, last: place.last[i] ?? file.last })),
     }
   }
+  async summaries(): Promise<Summary[]> {
+    if (this.state.saving) await this.flush().catch(() => {})
+    return exclusive(this.key, async () => {
+      const head = await this.index()
+      return head.sets.map(({ id, title, clips, files, updated }) => ({ id, title, clips, files, updated }))
+    })
+  }
+  async snapshot(id: string) {
+    await this.flush()
+    return exclusive(this.key, async () => {
+      const head = await this.index()
+      const row = head.sets.find((r) => r.id === id)
+      if (!row) throw new Error('研读工作集已移除，请刷新列表。')
+      return { study: await this.load(id, head), revision: version(row)!, updated: row.updated }
+    })
+  }
+  /** Append a fresh independent workset; never overwrite an existing local ID. */
+  async restore(input: Study, signal?: AbortSignal) {
+    await this.flush()
+    return exclusive(this.key, async () => {
+      const latest = await this.index()
+      const used = new Set(latest.sets.map((s) => s.title))
+      const base = input.title.trim() || '我的研读'
+      let title = base
+      for (let n = 1; used.has(title); n++) {
+        const suffix = ' · 副本' + (n > 1 ? ' ' + n : '')
+        title = base.slice(0, 90 - suffix.length).replace(/[\ud800-\udbff]$/, '') + suffix
+      }
+      const study = { ...input, id: makeId(), title }
+      const row = { ...rowFor(study), revision: makeId() }
+      const head = { current: latest.current ?? study.id, sets: [row, ...latest.sets] }
+      signal?.throwIfAborted()
+      if (!this.active) throw new Error('已切换账号。')
+      await commitParts(this.key, head, new Map([[study.id, study]]))
+      // This window may still hold a different active study. Keep its own revision for
+      // conflict detection rather than silently accepting another window's newer data.
+      this.versions.set(study.id, row.revision)
+      const cached = this.state.head
+      if (cached && !this.state.saving && !this.state.error) {
+        const retained = cached.current ? this.state.study : study
+        this.publish({ head: { current: retained?.id, sets: [row, ...cached.sets] }, study: retained })
+      }
+      changed(this.owner)
+      return { id: study.id, title: study.title }
+    })
+  }
   open = () => {
     if (this.opening) return this.opening
     this.publish({ error: undefined })
@@ -184,6 +239,7 @@ export class Archive {
       }
       await commitParts(this.key, merged, changes)
       for (const row of rows) this.versions.set(row.id, version(row))
+      if (changes.size) changed(this.owner)
       return merged
     })
   }
@@ -251,6 +307,7 @@ export class Archive {
       this.places.clear()
       this.accept(head)
       this.publish({ head, study, error: undefined, conflict: false, saving: false })
+      if (copies.size) changed(this.owner)
     })
   }
   async choose(id: string) {
@@ -259,7 +316,8 @@ export class Archive {
     if (!this.active || !head) return
     await exclusive(this.key, async () => {
       const latest = await this.index()
-      if (!latest.sets.some((s) => s.id === id)) throw new Error('这组笔记已在另一窗口删除。')
+      if (!latest.sets.some((s) => s.id === id))
+        throw new Error('未找到这组研读记录，可能已移除。请刷新后重试。')
       const study = await this.load(id, latest)
       if (!this.active || this.state.head !== head) return
       this.accept(latest)
@@ -284,6 +342,7 @@ export class Archive {
       await commitParts(this.key, updated, new Map([[id, null]]))
       this.accept(updated)
       this.publish({ head: updated, study: next })
+      changed(this.owner)
     })
   }
   leave() {
@@ -301,8 +360,14 @@ function leave() {
   archive?.leave()
   archive = undefined
 }
-window.addEventListener('lingyuan:scope-leave', leave)
-window.addEventListener('lingyuan:sign-out', leave)
+if (typeof window !== 'undefined') {
+  window.addEventListener('lingyuan:scope-leave', leave)
+  window.addEventListener('lingyuan:sign-out', leave)
+}
+
+export function studyStore(owner: string) {
+  return archive?.owner === owner ? archive : new Archive(owner)
+}
 
 export function useArchive(owner: string) {
   const [store] = useState(() => {

@@ -7,7 +7,7 @@ const descriptions: Record<Flow, [string, string, string]> = {
   delivery: [
     '按类型打包',
     '按文件夹整理成 ZIP，附带可点击的目录。适合交作业、项目结项与汇报。',
-    'PDF 交付原件，不附加灵元阅读笔记。',
+    'PDF 交付原件。研读工作集需单独勾选，默认不附个人观点。',
   ],
   migration: [
     '换设备继续编辑',

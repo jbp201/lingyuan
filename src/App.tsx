@@ -521,6 +521,7 @@ function DeliveryView() {
       preset={delivery}
       onConsumed={() => show({ archive: undefined, delivery: undefined })}
       openStudio={openStudio}
+      openReading={(readingId) => openStudio({ kind: 'research', readingId })}
       openBoard={(v) => go('board', { boardRequest: { id: id(), ...v } })}
       openNote={(noteId) => go('library', { noteId })}
       restoreNotes={async (items, owner) => {

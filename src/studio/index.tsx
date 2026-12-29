@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { LoaderCircle, X } from 'lucide-react'
 import { EditorHost } from './EditorHost'
 import type { StudioProps, StudioSummary, StudioLocator } from './contract'
@@ -20,6 +20,7 @@ import { recoveries, trackDeparture, waitForDeparture, type Recovery } from './r
 import { Button, Dialog, ServicesContext, type Services } from './shared'
 import { LibraryHome } from './LibraryHome'
 import './studio.css'
+const ReadingRoom = lazy(() => import('./reading'))
 
 export type {
   StudioProps,
@@ -45,6 +46,7 @@ function StudioRoot(props: StudioProps) {
   const [items, setItems] = useState<StudioSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [draft, setDraft] = useState<Draft>()
+  const [study, read] = useState<string>()
   const [backups, setBackups] = useState<Recovery[]>([])
   const [arrival, setArrival] = useState<{ key: string; locator?: StudioLocator }>({ key: '' })
   const current = useRef<Draft | undefined>(undefined)
@@ -228,6 +230,12 @@ function StudioRoot(props: StudioProps) {
     }
     if (handled.current === request.id) return
     handled.current = request.id
+    if (request.readingId) {
+      read(request.readingId)
+      latest.current.onConsumed?.(request.id)
+      return
+    }
+    read(undefined)
     run('正在接收作品', async () => {
       try {
         await waitForDeparture(scope)
@@ -288,6 +296,17 @@ function StudioRoot(props: StudioProps) {
             onCopy={duplicate}
             onDelete={remove}
           />
+        )}
+        {study && (
+          <Suspense
+            fallback={
+              <div className="lyx-busy" role="status">
+                正在打开研读工作区…
+              </div>
+            }
+          >
+            <ReadingRoom key={study} seed={{ kind: 'workset', id: study }} close={() => read(undefined)} />
+          </Suspense>
         )}
         {recover && draft && (
           <Dialog

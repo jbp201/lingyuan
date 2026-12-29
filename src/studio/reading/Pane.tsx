@@ -22,7 +22,7 @@ import { SearchPdf, type PageHit } from '../pdf/SearchPdf'
 import { defaultLayer, excerptMatches, textOf } from './capture'
 import { useRoom } from './context'
 import { stampOf } from './documents'
-import { navigate, position, type Layer, type Side } from './model'
+import { navigate, originOf, position, type Layer, type Side } from './model'
 import { ImageView, selectedText, TextView, type Span } from './PageView'
 import { usePage } from './usePage'
 
@@ -35,7 +35,8 @@ export function Pane({ side, linked, unlink }: Props) {
   const { study, readers, store, show, status, focus, refresh, openOriginal } = useRoom()
   const item = study.positions[side]
   const file = study.files.find((f) => f.id === item.file)
-  const { reader, page, error } = usePage(readers, item.file, item.page)
+  const { reader, page, error } = usePage(readers, file?.missing ? '' : item.file, item.page)
+  const restore = file?.missing ? originOf(study, file) : undefined
   const tag = side.toUpperCase()
   const [zoom, magnify] = useState(1)
   const [field, type] = useState<string>()
@@ -97,7 +98,7 @@ export function Pane({ side, linked, unlink }: Props) {
   useEffect(() => {
     if (!reader || !file) return
     const pages = reader.pdf.numPages
-    if (reader.title !== file.title || file.pages !== pages) {
+    if (reader.title !== file.title || file.pages !== pages || !file.checksum) {
       store.update((s) => ({
         ...s,
         files: s.files.map((f) =>
@@ -105,6 +106,7 @@ export function Pane({ side, linked, unlink }: Props) {
             ? {
                 ...f,
                 title: reader.title,
+                checksum: f.checksum ?? reader.stamp,
                 pages,
                 last: Math.min(f.last, pages),
               }
@@ -112,7 +114,7 @@ export function Pane({ side, linked, unlink }: Props) {
         ),
       }))
     }
-  }, [reader, file?.pages, file?.title, store])
+  }, [reader, file?.pages, file?.title, file?.checksum, store])
   useEffect(() => {
     pick(undefined)
     if (!page || !text) return
@@ -204,6 +206,7 @@ export function Pane({ side, linked, unlink }: Props) {
             <Button
               icon={PanelTopOpen}
               label={`在单篇阅读器中打开 ${tag} 窗原件`}
+              disabled={!!file.missing}
               onClick={() => openOriginal(item.file, { page: item.page })}
             />
           </>
@@ -265,12 +268,13 @@ export function Pane({ side, linked, unlink }: Props) {
               <small>{layer === 'ocr' ? '已有 OCR' : '文字层'}</small>
             )}
             <Button
-              icon={file.record ? Check : BookOpenCheck}
-              tone={file.record ? 'soft' : 'plain'}
+              icon={file.record?.confirmed ? Check : BookOpenCheck}
+              tone={file.record?.confirmed ? 'soft' : 'plain'}
+              disabled={!!file.missing}
               label={`核对 ${tag} 窗题录`}
               onClick={() => show({ kind: 'bind', file: file.id })}
             >
-              {file.record ? '已关联' : file.suggestion ? '待核对' : '题录'}
+              {file.record?.confirmed ? '已关联' : file.suggestion || file.record ? '待核对' : '题录'}
             </Button>
           </div>
           <div ref={body} className="lyrd-body">
@@ -302,7 +306,19 @@ export function Pane({ side, linked, unlink }: Props) {
                   )}
                 </div>
               )}
-            {error ? (
+            {file.missing ? (
+              <div className="lyrd-empty">
+                <strong>缺少 PDF 原件</strong>
+                <p>已保留工作集记录。可一并迁入对应文件，或重新选择同一版 PDF。</p>
+                {restore ? (
+                  <Button tone="soft" onClick={() => show({ kind: 'restore', clip: restore })}>
+                    找回原件
+                  </Button>
+                ) : (
+                  <Button onClick={() => show({ kind: 'sources' })}>管理资料</Button>
+                )}
+              </div>
+            ) : error ? (
               <div className="lyrd-empty">
                 <p role="alert" className="lyrd-issue">
                   {error}

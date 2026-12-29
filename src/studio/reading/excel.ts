@@ -19,15 +19,15 @@ function lineCount(text: string, width: number) {
     )
 }
 
-export async function writeTable(data: Composition) {
+export async function writeTable(data: Composition, evidence = false) {
   const book = new ExcelJS.Workbook()
   book.creator = '灵元'
-  for (const [i, [name, rows]] of tableRows(data).entries()) {
+  for (const [i, [name, rows]] of tableRows(data, evidence).entries()) {
     const sheet = book.addWorksheet(name, {
       views: [{ state: 'frozen', xSplit: 1, ySplit: 1 }],
       pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
     })
-    const dimensions = widths[i]
+    const dimensions = evidence && i === 0 ? [...widths[i], 26] : widths[i]
     sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: rows.length, column: dimensions.length } }
     dimensions.forEach((width, at) => {
       sheet.getColumn(at + 1).width = width

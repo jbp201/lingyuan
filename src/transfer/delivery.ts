@@ -37,6 +37,8 @@ export interface DeliveryOptions {
   title: string
   /** Delivery copies only. No auto-redaction of body text or source PDFs. */
   reduce: boolean
+  /** Explicit, per-workset opt-in. Reduced copies never include this material. */
+  readingNotes?: readonly string[]
 }
 
 function noteSnapshot(note: Note) {
@@ -96,6 +98,8 @@ async function generate(
   mode: Mode,
   reduce: boolean,
   selected: Set<string>,
+  catalogues: Set<string>,
+  personal: boolean,
   job: Job,
 ): Promise<RecordItem> {
   if (row.problem) throw new Error(row.problem)
@@ -117,7 +121,12 @@ async function generate(
   const changed = () => {
     throw new Error('核对后内容有变化，请返回重新选择。')
   }
-  if (row.kind === 'note') {
+  if (row.kind === 'reading') {
+    const evidence = await import('./evidence')
+    if (mode === 'migration')
+      await add('lyreading', await evidence.migrationReading(scope, row, selected, catalogues, job))
+    else await evidence.deliverReading(scope, row, title, reduce, personal, job, add)
+  } else if (row.kind === 'note') {
     const note = getNote(context.notes, row.originId)
     if (note.updated !== row.updated) changed()
     if (mode === 'migration') await add('json', jsonBytes(noteSnapshot(note)))
@@ -193,6 +202,14 @@ function directory(manifest: Manifest, reduce: boolean) {
       '交付副本省略了结构化的文稿作者、自动封面、讲者备注和私人题录标记，正文、正式著录和 PDF 原件保留。',
       '',
     )
+  if (manifest.items.some((item) => item.kind === 'reading')) {
+    lines.push(
+      migration
+        ? '研读工作集含摘录和个人记录。恢复后请重新核实原句与题录，未选中的原件不会自动关联。'
+        : '研读文稿与证据表中的核对等级只描述原句、位置与题录的核对范围，不判定研究质量。待核对的摘录不附原句。',
+      '',
+    )
+  }
   for (const [i, item] of manifest.items.entries()) {
     const text = item.title.replace(/[\r\n\t]+/g, ' ').replace(/[\\[\]*_`<>]/g, (c) => '\\' + c)
     lines.push(
@@ -216,6 +233,14 @@ export async function deliver(
   const writer = new BundleWriter()
   const reduce = mode === 'delivery' && options.reduce
   const selected = new Set(items.filter((i) => i.kind === 'pdf').map((i) => i.originId))
+  const catalogues = new Set(
+    items.filter((i) => i.kind === 'document' || i.kind === 'research').map((i) => i.originId),
+  )
+  const studies = items.filter((i) => i.kind === 'reading')
+  const personal = new Set(reduce || mode === 'migration' ? [] : (options.readingNotes ?? []))
+  const absent = new Set(
+    studies.flatMap((i) => i.reading?.catalogues.filter((id) => !catalogues.has(id)) ?? []),
+  )
   const omitted = new Set(items.flatMap((i) => i.linked.filter((id) => !selected.has(id))))
   const manifest: Manifest = {
     format: 'lingyuan.outcomes',
@@ -234,7 +259,20 @@ export async function deliver(
     for (const [i, row] of items.entries()) {
       await progress(job, i, count, '打包 · ' + deliverTitle(row, i, reduce))
       try {
-        manifest.items.push(await generate(context, writer, row, i, mode, reduce, selected, job))
+        manifest.items.push(
+          await generate(
+            context,
+            writer,
+            row,
+            i,
+            mode,
+            reduce,
+            selected,
+            catalogues,
+            personal.has(row.key),
+            job,
+          ),
+        )
       } catch (e) {
         check(job)
         throw new Error(row.title + '　' + errText(e))
@@ -243,12 +281,29 @@ export async function deliver(
     await progress(job, items.length, count, '整理目录与校验清单')
     await writer.add('00-阅读目录.md', directory(manifest, reduce), job)
     await writer.add('manifest.json', jsonBytes(manifest), job)
+    if (studies.length) {
+      const { recheckReading } = await import('./evidence')
+      for (const row of studies) {
+        await progress(job, items.length, count, '复核工作集 · ' + row.title)
+        await recheckReading(context.scope, row, mode, job)
+      }
+    }
     const bytes = writer.finish()
     await progress(job, count - 1, count, '请选择本机保存位置', true)
     await context.saveFile(filename, 'application/zip', bytes)
     const warnings: string[] = []
     if (mode === 'migration' && omitted.size)
       warnings.push('未包含 ' + omitted.size + ' 份未选择的关联 PDF。对应阅读链接已从迁移副本中移除。')
+    if (mode === 'migration' && absent.size)
+      warnings.push(`未包含 ${absent.size} 份题录来源作品。研读工作集保留书目快照，请在新设备重新关联。`)
+    if (studies.length && mode === 'delivery') {
+      const opted = studies.filter((row) => personal.has(row.key) && row.reading?.privateFields).length
+      warnings.push(
+        opted
+          ? `已按选择带入 ${opted} 个工作集的个人观点与主题归纳，请核对后再交付。`
+          : '研读成果未附个人观点与主题归纳。',
+      )
+    }
     if (reduce) warnings.push('仅在副本中处理了已知字段。请再次检查正文、图像、PDF 和文件名。')
     return {
       task: mode,

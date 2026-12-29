@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
+  BookOpenCheck,
   ChartColumn,
   Check,
   FileArchive,
@@ -33,6 +34,7 @@ const icons = {
   research: BookOpen,
   board: Network,
   note: NotebookPen,
+  reading: BookOpenCheck,
 }
 const tones = {
   document: 'blue',
@@ -42,6 +44,7 @@ const tones = {
   research: 'violet',
   board: '',
   note: 'green',
+  reading: 'blue',
 }
 export function Icon({ kind }: { kind: Kind }) {
   const Glyph = icons[kind]
@@ -130,7 +133,7 @@ export function FilePicker({
             <FileUp size={30} />
           </span>
           <strong>选择本机成果包</strong>
-          <span>ZIP、.lywork 或 .lyboard，最多 128 MB</span>
+          <span>ZIP、.lywork、.lyboard 或 .lyreading，最多 128 MB</span>
           <span className="btn sm">浏览文件</span>
         </button>
       )}

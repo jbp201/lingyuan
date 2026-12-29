@@ -77,7 +77,7 @@ function Workspace({ study, store, seed, close }: ReadingRoomProps & { study: St
   const [drag, highlight] = useState(false)
   const readers = useMemo(() => new Readers(store.owner), [store, epoch])
   const root = useRef<HTMLDialogElement>(null)
-  const opened = useRef(false)
+  const opened = useRef('')
   const { head, saving, error, conflict } = store.read()
   const { a, b } = study.positions
   const pair = !!a.file && !!b.file
@@ -116,8 +116,11 @@ function Workspace({ study, store, seed, close }: ReadingRoomProps & { study: St
     }
   }, [])
   useEffect(() => {
-    if (opened.current || !seed) return
-    opened.current = true
+    if (!seed) return
+    const key = seed.kind + ':' + seed.id
+    if (opened.current === key) return
+    opened.current = key
+    if (seed.kind === 'workset') return
     if (seed.kind === 'pdf' && study.files.some((f) => f.id === seed.id)) {
       const side: Side = a.file === seed.id ? 'a' : b.file === seed.id ? 'b' : study.active
       store.update((s) => position(s, side, { file: seed.id, page: seed.page, view: 'image' }))
@@ -177,8 +180,8 @@ function Workspace({ study, store, seed, close }: ReadingRoomProps & { study: St
       .catch(() => show(undefined))
   }
   function revisit(items: Clip[]) {
-    if (items.some((c) => !study.files.some((f) => f.id === c.file))) {
-      status('请先重新加入已移出的原件。')
+    if (items.some((c) => !study.files.some((f) => f.id === c.file && !f.missing))) {
+      status('请先找回或重新加入原件。')
       return
     }
     let next = study
@@ -452,14 +455,47 @@ export default function ReadingRoom(props: ReadingRoomProps) {
 
 function OwnedRoom({ scope, ...props }: ReadingRoomProps & { scope: string }) {
   const { store, study, error } = useArchive(scope)
-  if (!study)
+  const target = props.seed?.kind === 'workset' ? props.seed.id : ''
+  const [request, finish] = useState<{ id: string; error?: string }>()
+  const [retry, again] = useState(0)
+  const ready = !!study
+  useEffect(() => {
+    if (!target || !ready) return
+    let live = true
+    void store
+      .choose(target)
+      .then(() => {
+        if (!live) return
+        if (store.read().study?.id !== target) throw new Error('工作集有更新，请重试。')
+        finish({ id: target })
+      })
+      .catch((e) => {
+        if (live) finish({ id: target, error: e instanceof Error ? e.message : '找不到指定研读工作集。' })
+      })
+    return () => {
+      live = false
+    }
+  }, [store, ready, target, retry])
+  // A direct link must not briefly open a different paper from the previous session.
+  const issue = !study ? error : request?.id === target ? request.error : undefined
+  if (!study || (target && (request?.id !== target || issue)))
     return (
       <div className="lyx-busy">
         <span role="status">
-          {error ? (
+          {issue ? (
             <>
-              {error}
-              <Button onClick={() => void store.open()}>重试</Button>
+              {issue}
+              <Button
+                onClick={() => {
+                  if (!study) void store.open()
+                  else {
+                    finish(undefined)
+                    again((n) => n + 1)
+                  }
+                }}
+              >
+                重试
+              </Button>
               <Button onClick={props.close}>返回</Button>
             </>
           ) : (

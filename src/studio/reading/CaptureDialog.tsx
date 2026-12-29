@@ -15,7 +15,7 @@ export function CaptureDialog({ from }: { from: NoteSeed }) {
   const { existing, queue } = from
   const more = !!queue && queue.index + 1 < queue.ids.length
   const file = study.files.find((f) => f.id === from.file)
-  const { reader, page, error } = usePage(readers, file?.id ?? '', from.page)
+  const { reader, page, error } = usePage(readers, file?.missing ? '' : (file?.id ?? ''), from.page)
   const [mode, view] = useState<'image' | 'text'>(
     from.span || existing?.quote || existing?.region ? 'image' : 'text',
   )
@@ -56,7 +56,7 @@ export function CaptureDialog({ from }: { from: NoteSeed }) {
         existing.printed === printed
       : !!approval && approval === confirmed
   const replaced = !!existing && !!reader && !sameFile
-  const unavailable = !file || !!error || replaced
+  const unavailable = !file || !!file.missing || !!error || replaced
   const ready = unavailable
     ? !!existing && !!(personal.trim() || existing.quote || existing.unplaced || existing.region)
     : !!reader &&

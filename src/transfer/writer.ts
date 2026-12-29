@@ -18,7 +18,7 @@ export class BundleWriter {
     if (this.total > bundleLimit) throw new Error('这批内容展开后超过 120 MB，请减少选择或分批保存。')
     check(job)
     const sha256 = await digest(bytes)
-    const stream = /\.(?:json|md|ris|bib|lyboard|svg)$/i.test(path)
+    const stream = /\.(?:json|md|ris|bib|lyboard|lyreading|svg)$/i.test(path)
       ? new ZipDeflate(path, { level: 4 })
       : new ZipPassThrough(path)
     this.archive.add(stream)

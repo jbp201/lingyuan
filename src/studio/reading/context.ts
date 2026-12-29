@@ -3,7 +3,7 @@ import type { StudioLocator } from '../contract'
 import type { Archive } from './archive'
 import type { ReadingSeed } from './contract'
 import type { Readers } from './documents'
-import type { Clip, Layer, Side, Study, Summary } from './model'
+import type { Clip, Layer, Original, Side, Study, Summary } from './model'
 import type { Span } from './PageView'
 import type { Audit } from './verify'
 
@@ -19,7 +19,7 @@ export type DialogName =
   | { kind: 'worksets' }
   | { kind: 'sources'; side?: Side; seed?: ReadingSeed; files?: File[] }
   | { kind: 'bind'; file: string }
-  | { kind: 'restore'; clip: Clip }
+  | { kind: 'restore'; clip: Original }
   | { kind: 'capture'; from: NoteSeed }
   | { kind: 'arrange'; items: Clip[] }
   | { kind: 'imports'; file: string; page: number }

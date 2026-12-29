@@ -81,6 +81,7 @@ export function asMaterial(reader: Reader, page = reader.notes.page): Material {
   const pages = reader.pdf.numPages
   return {
     id: reader.id,
+    checksum: reader.stamp,
     title: reader.title,
     pages,
     last: Math.max(1, Math.min(pages, Math.floor(page) || 1)),
@@ -96,7 +97,8 @@ export async function localPdf(
   check(signal)
   const input = await readLocalFile(file)
   check(signal)
-  if (expected && (await stampOf(input.bytes)) !== expected)
+  const checksum = await stampOf(input.bytes)
+  if (expected && checksum !== expected)
     throw new Error('文件内容与摘录时不同，未导入或修改关联。请找回同一版原件。')
   const handle = await inspect(input.bytes, signal, false)
   const pages = handle.pdf.numPages
@@ -110,7 +112,7 @@ export async function localPdf(
     },
     scope,
   )
-  return { id: summary.id, title: summary.title, pages, last: 1 }
+  return { id: summary.id, title: summary.title, pages, last: 1, checksum }
 }
 
 export async function readPage(

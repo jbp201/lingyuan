@@ -4,8 +4,9 @@ import type { Archive, Entry, Incoming, Kind, Manifest } from './contracts'
 import { decode, digest, extension, extensions, inputLimit, itemLimit, kinds, MB } from './shared'
 
 type Header = { path: string; size: number }
-const supported = /\.(?:docx|xlsx|pptx|md|markdown|txt|tsv|csv|bibtex|bib|ris|pdf|lywork|lyboard|json)$/i
-export const accept = '.zip,.lywork,.lyboard'
+const supported =
+  /\.(?:docx|xlsx|pptx|md|markdown|txt|tsv|csv|bibtex|bib|ris|pdf|lywork|lyboard|lyreading|json)$/i
+export const accept = '.zip,.lywork,.lyboard,.lyreading'
 
 function requireValid(condition: unknown): asserts condition {
   if (!condition) throw new Error('成果包清单不完整或与文件不匹配，请检查原件。')
@@ -80,7 +81,7 @@ function structured(raw: Uint8Array, index: Map<string, Header>) {
   requireValid(Array.isArray(items) && items.length && items.length <= itemLimit)
   const used = new Set<string>(),
     origins = new Set<string>()
-  const entries = items.map((item) => {
+  const entries = items.flatMap((item): Incoming | Incoming[] => {
     requireValid(
       item && kinds.includes(item.kind) && typeof item.title === 'string' && item.title.length <= 10000,
     )
@@ -102,6 +103,12 @@ function structured(raw: Uint8Array, index: Map<string, Header>) {
       )
       origins.add(key)
     }
+    // Delivered evidence is a pair of independent files, never an editable or trusted workset.
+    if (mode === 'delivery' && item.kind === 'reading')
+      return [
+        incoming(item.files[0], 'document', item.title + ' · 研读文稿'),
+        incoming(item.files[1], 'sheet', item.title + ' · 证据表'),
+      ]
     // Delivery drawings have an SVG and a separate textual outline. Never import SVG as active content.
     const file = mode === 'delivery' && item.kind === 'board' ? item.files[1] : item.files[0]
     return incoming(
@@ -127,6 +134,7 @@ export function workInfo(bytes: Uint8Array) {
     kinds.includes(kind) &&
       kind !== 'note' &&
       kind !== 'board' &&
+      kind !== 'reading' &&
       typeof raw.id === 'string' &&
       typeof raw.title === 'string',
   )
@@ -145,6 +153,19 @@ function legacyRow(file: Header, read: () => Uint8Array): Incoming | undefined {
     return incoming(file, info.kind, info.title, info.id)
   }
   if (ext === 'lyboard') return incoming(file, 'board', title)
+  if (ext === 'lyreading') {
+    const data = JSON.parse(decode(read()))
+    requireValid(
+      data?.format === 'lingyuan.reading' &&
+        data.version === 1 &&
+        typeof data.study?.title === 'string' &&
+        data.study.title.length <= 90 &&
+        typeof data.study.id === 'string' &&
+        data.study.id.length > 0 &&
+        data.study.id.length <= 500,
+    )
+    return incoming(file, 'reading', data.study.title, data.study.id)
+  }
   if (ext === 'json') {
     const value = JSON.parse(decode(read()))
     if (value?.format === 'lingyuan.board') return incoming(file, 'board', title)
@@ -163,12 +184,12 @@ function legacyRow(file: Header, read: () => Uint8Array): Incoming | undefined {
 
 export function inspectArchive(name: string, bytes: Uint8Array): Archive {
   if (bytes.byteLength > 128 * MB) throw new Error('请选择不超过 128 MB 的文件。')
-  if (/\.(?:lywork|lyboard)$/i.test(name)) {
+  if (/\.(?:lywork|lyboard|lyreading)$/i.test(name)) {
     const item = legacyRow({ path: name, size: bytes.length }, () => bytes)
     if (!item) throw new Error('作品文件过大或格式不支持。')
     return { name, bytes, mode: 'single', entries: [item], skipped: [] }
   }
-  if (!/\.zip$/i.test(name)) throw new Error('请选择成果 ZIP、.lywork 或 .lyboard 文件。')
+  if (!/\.zip$/i.test(name)) throw new Error('请选择成果 ZIP、.lywork、.lyboard 或 .lyreading 文件。')
   const { index, skipped } = inspect(bytes)
   const header = index.get('manifest.json')
   if (header) {
@@ -214,5 +235,10 @@ export async function verifyEntry(bundle: Archive, item: Incoming) {
   if (item.ext === 'lywork') {
     const work = workInfo(bytes)
     requireValid(work.kind === item.kind && work.id === item.originId)
+  }
+  if (item.ext === 'lyreading') {
+    const { decodeStudy } = await import('../studio/reading/portable')
+    const study = decodeStudy(bytes, item.originId)
+    requireValid(item.kind === 'reading' && study.title === item.title)
   }
 }

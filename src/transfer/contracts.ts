@@ -15,8 +15,9 @@ export interface TransferProps {
   openStudio?: (request: Omit<StudioRequest, 'id'>) => void
   openBoard?: (request: Omit<BoardRequest, 'id'>) => void
   openNote?: (id: string) => void
+  openReading?: (id: string) => void
 }
-export type Kind = StudioKind | 'board' | 'note'
+export type Kind = StudioKind | 'board' | 'note' | 'reading'
 export type Mode = 'delivery' | 'migration'
 export interface Selection {
   key: string
@@ -56,6 +57,18 @@ export interface Reviewed extends LocalItem {
   revision?: number
   flags: Flag[]
   linked: string[]
+  reading?: {
+    revision: string
+    catalogues: string[]
+    notes: number
+    cited: number
+    local: number
+    pending: number
+    personal: number
+    privateFields: number
+    detached: number
+    proof?: string
+  }
   problem?: string
 }
 export interface Review {

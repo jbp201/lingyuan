@@ -20,6 +20,8 @@ export interface StudioFile {
 export interface StudioRequest {
   id: string
   kind: StudioKind
+  /** Open a specific local reading set without creating an empty bibliography. */
+  readingId?: string
   title?: string
   text?: string
   itemId?: string

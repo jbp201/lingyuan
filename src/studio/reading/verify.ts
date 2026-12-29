@@ -88,6 +88,10 @@ async function referenceStates(files: Material[], scope: string, signal: AbortSi
   for (const file of files) {
     const link = file.record
     if (!link) continue
+    if (!link.library) {
+      states.set(file.id, '仅有题录快照，请在本机重新关联')
+      continue
+    }
     if (!byLibrary.has(link.library)) byLibrary.set(link.library, [])
     byLibrary.get(link.library)!.push(file)
   }
@@ -220,9 +224,9 @@ export async function audit(
     if (!grouped.has(entry.file)) grouped.set(entry.file, [])
     grouped.get(entry.file)!.push(entry)
   }
-  const files = study.files.filter((f) => grouped.has(f.id))
+  const files = study.files.filter((f) => !f.missing && grouped.has(f.id))
   step('核对原始题录')
-  const ids = new Set(files.flatMap((f) => (f.record ? [f.id, f.record.library] : [f.id])))
+  const ids = new Set(files.flatMap((f) => (f.record?.library ? [f.id, f.record.library] : [f.id])))
   for (const id of ids) {
     check(signal)
     await flushStudioItem(id, scope)
@@ -232,7 +236,14 @@ export async function audit(
   const results: Audit = new Map()
   for (const [id, items] of grouped) {
     if (!files.some((f) => f.id === id))
-      for (const item of items) results.set(item.id, unknown(item, '原件已移出工作集'))
+      for (const item of items)
+        results.set(
+          item.id,
+          unknown(
+            item,
+            study.files.some((f) => f.id === id && f.missing) ? '迁入后缺少原件' : '原件已移出工作集',
+          ),
+        )
   }
   for (const [i, file] of files.entries()) {
     check(signal)

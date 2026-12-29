@@ -5,10 +5,10 @@ import type { StudioSummary } from '../contract'
 import { listStudioItems } from '../library'
 import { check, readDocument, asMaterial, localPdf } from './documents'
 import { useRoom } from './context'
-import { maxFiles, restoreOriginal, sameOriginal, type Clip, type Material } from './model'
+import { maxFiles, restoreOriginal, sameOriginal, type Original, type Material } from './model'
 import { useTask } from './useTask'
 
-export function Restore({ clip }: { clip: Clip }) {
+export function Restore({ clip }: { clip: Original }) {
   const { study, store, show, status, refresh } = useRoom()
   const [tab, change] = useState<'office' | 'file'>('office')
   const [options, list] = useState<StudioSummary[]>()
@@ -61,7 +61,7 @@ export function Restore({ clip }: { clip: Clip }) {
       store.saveSoon()
       refresh()
       show()
-      status(`已恢复 ${count} 条笔记的来源，请重新核对原句和题录。`)
+      status(count ? `已恢复 ${count} 条笔记的来源，请重新核对原句和题录。` : '原件已找回，请核对题录。')
     })
   }
   return (
