@@ -60,11 +60,15 @@ export function FileActions({
       <button
         type="button"
         className="ly-out-save"
+        aria-label={'保存 ' + format}
         disabled={!!running || !canExport}
         title={'另存为 ' + format}
         onClick={() => void exportFile('save')}
       >
-        {running === 'save' ? <Spinner /> : <ArrowDownToLine size={15} />} 保存 {format}
+        {running === 'save' ? <Spinner /> : <ArrowDownToLine size={15} />}
+        <span>
+          保存<span className="ly-extension"> {format}</span>
+        </span>
       </button>
       {bound && allowFolder && (
         <button
@@ -126,7 +130,7 @@ function StyleAction({ id }: { id: string }) {
     <>
       <button
         type="button"
-        className="ly-out-link"
+        className="ly-out-link ly-theme-link"
         title="预览不同风格并另存"
         disabled={busy}
         onClick={() => void show()}

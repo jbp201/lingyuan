@@ -112,7 +112,10 @@ export function Modal({
       ref={dialog}
       aria-label={title}
       onCancel={(e) => {
+        // React also delivers a nested dialog's cancel event to its parent.
+        if (e.target !== e.currentTarget) return
         e.preventDefault()
+        e.stopPropagation()
         close()
       }}
       onClick={(e) => {

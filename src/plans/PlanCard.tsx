@@ -32,7 +32,7 @@ import { skillById } from '../core/skills'
 import { busy } from '../core/runner'
 import type { Thread, ChatEntry } from '../core/types'
 import { platform } from '../platform'
-import { IconButton, Modal, Spinner, Toggle } from '../ui/primitives'
+import { IconButton, Modal, Row, Spinner, Toggle } from '../ui/primitives'
 import { executePlan, markPart, pausePlan, planBlock, usePlanJobs } from './actions'
 import {
   latestPlan,
@@ -72,7 +72,7 @@ export function AnswerToPlan({ thread, entry }: Ref) {
   if (thread.origin || entry.plan || entry.planStep || entry.state !== 'done') return null
   return (
     <>
-      <IconButton icon={ListChecks} size={15} label="把回答整理成计划" onClick={() => set(true)} />
+      <Row icon={ListChecks} title="把回答整理成计划" onClick={() => set(true)} />
       {open && (
         <Suspense fallback={<Spinner />}>
           <Editor

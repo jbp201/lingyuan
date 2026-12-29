@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { Calculator } from 'lucide-react'
 import type { ChatEntry, Thread } from '../core/types'
 import { priorRequest } from '../core/recovery'
-import { IconButton, Spinner } from '../ui/primitives'
+import { Row, Spinner } from '../ui/primitives'
 import { evidence, mathText, question, typedExpression } from './observe'
 import type { Line } from './math'
 
@@ -13,7 +13,7 @@ export function ReviewButton({ entry, thread }: { entry: ChatEntry; thread: Thre
   if (entry.state !== 'done' || !/[0-9０-９]/.test(entry.text)) return null
   return (
     <>
-      <IconButton icon={Calculator} size={15} label="核算回答中的数字" onClick={() => open(true)} />
+      <Row icon={Calculator} title="核算回答中的数字" onClick={() => open(true)} />
       {opened && (
         <Suspense fallback={<Spinner />}>
           <MathDesk initial={evidence(priorRequest(thread, entry), entry)} close={() => open(false)} />

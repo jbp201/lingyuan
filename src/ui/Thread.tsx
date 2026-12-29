@@ -5,7 +5,7 @@ import {
   Bookmark,
   CalendarDays,
   MonitorSmartphone,
-  CheckCircle2,
+  Ellipsis,
   ChevronDown,
   Copy,
   FileDown,
@@ -23,7 +23,6 @@ import {
   Sparkles,
   Table2,
   Trash2,
-  X,
 } from 'lucide-react'
 import {
   go,
@@ -95,6 +94,9 @@ import { PlanCard, PlanBar, StepTag, AnswerToPlan, StepFollowUp } from '../plans
 import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
+import ActionTrace from './ActionTrace'
+import './reply.css'
+const SlideCover = lazy(() => import('../delivery/SlideCover'))
 
 type EditorAction = (entry: ChatEntry) => void
 type MessageProps = { entry: ChatEntry; thread: ChatThread; edit?: EditorAction }
@@ -149,6 +151,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
   )
   const coverage = usageCoverage(entry.usage, entry.rounds)
   const [open, setOpen] = useState(false)
+  const [more, menu] = useState(false)
   const [saving, setSaving] = useState(false)
   const create = async (kind: StudioKind, alongside = false) => {
     const origin = scope()
@@ -238,64 +241,93 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
                 .catch(warn)
             }
           />
-          <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note} />
-          <AnswerToPlan entry={entry} thread={thread} />
-          {!edit && <ReviewButton thread={thread} entry={entry} />}
-          {!thread.origin && !edit && !entry.writingResult && entry.state === 'done' && (
-            <IconButton
-              label={inPaper ? '写入当前文稿' : '把回复建为并排文稿'}
-              size={15}
-              icon={PenLine}
-              disabled={saving}
-              onClick={() =>
-                inPaper
-                  ? changeTarget({ insert: entry.id, mobile: 'paper' })
-                  : void create('document', true)
-              }
-            />
-          )}
-          <IconButton
-            icon={FileDown}
-            size={15}
-            label="导出回复为 PDF"
-            onClick={() =>
-              openPdfExport({ kind: 'text', title: thread.title, text: entry.text + sourceList(entry) })
-            }
-          />
-          <IconButton
-            icon={CalendarDays}
-            size={15}
-            label="从回复创建待办"
-            onClick={() =>
-              openPlan({
-                thread: thread.id,
-                title: thread.title,
-                text: entry.text,
-                project: thread.project,
-              })
-            }
-          />
-          <IconButton
-            icon={GitBranch}
-            size={15}
-            label="在本机新建分支"
-            onClick={() => forkThread(thread, entry.id)}
-          />
+          <IconButton icon={Bookmark} size={16} label="保存到资料库" onClick={note} extra="mobile-hide" />
         </>
       )}
       {!thread.origin && !busy(thread) && (
         <IconButton
           icon={RotateCcw}
-          size={15}
+          size={16}
           label={edit || draftFirst ? '重新编辑要求' : '重新生成'}
           onClick={retry}
         />
       )}
       {entry.text && (
-        <button className="text-btn" onClick={() => setOpen(true)}>
-          <FileText size={14} />
-          转为作品
-        </button>
+        <>
+          <button className="text-btn ly-to-work" onClick={() => setOpen(true)}>
+            <FileText size={15} />
+            转为作品
+          </button>
+          {inPaper && !thread.origin && !edit && !entry.writingResult && entry.state === 'done' && (
+            <IconButton
+              icon={PenLine}
+              label="写入当前文稿"
+              size={16}
+              disabled={saving}
+              onClick={() => changeTarget({ insert: entry.id, mobile: 'paper' })}
+            />
+          )}
+          <IconButton label="更多回复操作" icon={Ellipsis} size={18} onClick={() => menu(true)} />
+        </>
+      )}
+      {more && (
+        <Modal title="回复操作" extra="ly-reply-menu" small close={() => menu(false)}>
+          <div className="group-list">
+            <div className="ly-note-touch">
+              <Row
+                icon={Bookmark}
+                title="保存到资料库"
+                onClick={() => {
+                  menu(false)
+                  note()
+                }}
+              />
+            </div>
+            <AnswerToPlan entry={entry} thread={thread} />
+            {!edit && <ReviewButton thread={thread} entry={entry} />}
+            {!thread.origin && !edit && !entry.writingResult && entry.state === 'done' && !inPaper && (
+              <Row
+                icon={PenLine}
+                title="把回复建为并排文稿"
+                onClick={() => {
+                  if (!saving) {
+                    menu(false)
+                    void create('document', true)
+                  }
+                }}
+              />
+            )}
+            <Row
+              icon={FileDown}
+              title="导出回复为 PDF"
+              onClick={() => {
+                menu(false)
+                openPdfExport({ kind: 'text', title: thread.title, text: entry.text + sourceList(entry) })
+              }}
+            />
+            <Row
+              icon={CalendarDays}
+              title="从回复创建待办"
+              onClick={() => {
+                menu(false)
+                openPlan({
+                  thread: thread.id,
+                  title: thread.title,
+                  text: entry.text,
+                  project: thread.project,
+                })
+              }}
+            />
+            <Row
+              icon={GitBranch}
+              title="在本机新建分支"
+              onClick={() => {
+                menu(false)
+                forkThread(thread, entry.id)
+              }}
+            />
+          </div>
+        </Modal>
       )}
       {entry.usage && (
         <details className="run-meta">
@@ -603,33 +635,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <div>{m.thinking}</div>
         </details>
       )}
-      {m.steps
-        ?.filter((step) => !['ask_user', 'draft_plan'].includes(step.name) || step.status === 'error')
-        .map((step) => (
-          <details className="tool-call" key={step.id}>
-            <summary>
-              {step.status === 'success' ? (
-                <CheckCircle2 size={15} className="success" />
-              ) : step.status === 'running' || step.status === 'pending' ? (
-                t.sourceUnavailable ? (
-                  <History size={15} />
-                ) : (
-                  <Spinner />
-                )
-              ) : (
-                <X size={15} />
-              )}
-              <span>{step.summary}</span>
-              <ChevronDown size={14} />
-            </summary>
-            {step.note && <p>{step.note}</p>}
-            {t.origin ? (
-              <p className="footnote">操作参数和详细结果仅在原设备上显示。</p>
-            ) : (
-              <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
-            )}
-          </details>
-        ))}
+      <ActionTrace entry={m} thread={t} />
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
       {!t.origin && <TurnEntry entry={m} thread={t} />}
       {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
@@ -772,17 +778,39 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             </Suspense>
           ))}
       {m.artifacts?.map((item) => (
-        <div className="ly-work-actions" key={item.id}>
+        <div className="ly-work-actions ly-chat-output" data-kind={item.kind} key={item.id}>
           <button
             className="artifact-link"
             onClick={() => openStudio({ kind: item.kind, itemId: item.id })}
           >
-            <FileText size={22} />
+            {item.kind === 'slides' && !t.origin ? (
+              <Suspense
+                fallback={
+                  <span className="ly-slide-mini">
+                    <Presentation size={22} />
+                  </span>
+                }
+              >
+                <SlideCover id={item.id} />
+              </Suspense>
+            ) : (
+              <span className="ly-work-symbol">
+                {item.kind === 'sheet' ? (
+                  <Table2 size={21} />
+                ) : item.kind === 'slides' ? (
+                  <Presentation size={21} />
+                ) : item.kind === 'research' ? (
+                  <GraduationCap size={21} />
+                ) : (
+                  <FileText size={21} />
+                )}
+              </span>
+            )}
             <span className="row-data">
               <ArtifactLabel id={item.id} title={item.title} />
               <small>
                 {kindLabels[item.kind]}
-                {item.pageCount ? ' · 生成时 ' + item.pageCount + ' 页' : ''} ·{' '}
+                {item.pageCount ? ' · 初稿 ' + item.pageCount + ' 页' : ''} ·{' '}
                 {item.kind === 'pdf' ? '打开阅读' : '打开编辑'}
               </small>
             </span>
@@ -807,10 +835,13 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             <button
               className="ly-revise-copy"
               title="选择当前版本并准备修订要求，原件不变"
+              aria-label="修订副本"
               onClick={() => void reviseInChat(item.id, item.title).catch(warn)}
             >
               <Sparkles size={14} />
-              修订副本
+              <span>
+                修订<span className="ly-extension">副本</span>
+              </span>
             </button>
           )}
         </div>
