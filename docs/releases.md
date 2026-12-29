@@ -32,6 +32,8 @@ npm run build:win
 
 Android 签名、SDK 和构建见 [Android 文档](android.md)。发布新版时，两端使用相同的 `LINGYUAN_VERSION`，Android 使用新的 `LINGYUAN_VERSION_CODE`。保留原应用 ID 和发行密钥，方可覆盖更新。个人开发时可以在本机生成调试包。
 
+安卓发行脚本在签名校验之后使用同一套 Android SDK Build Tools 的 `dexdump.exe` 检查 APK。识字组件通过反射实例化注册类，仅检查类名和插件方法不足以确认可用。打包后还要使用正式 APK 实测离线文字识别和照片转工作簿。修改依赖时请同步核对合并清单和[精确保留规则](https://developer.android.com/topic/performance/app-optimization/keep-rules-overview)。
+
 默认版本名与 Android 的版本号从根目录的 `package.json` 读取。发布时请同步锁文件最上方的主包版本。使用环境变量覆盖版本构建时，应用、Android 和站点手册应指向同一个发行版本。请在打包前重新生成站点手册，离线版会随 Windows 免安装包自动生成。
 
 ## 发布端准备清单
@@ -41,7 +43,7 @@ Android 签名、SDK 和构建见 [Android 文档](android.md)。发布新版时
 ```powershell
 $env:LINGYUAN_MARKET_SIGNING_KEY = 'D:\Signing\catalog.pem'
 $env:LINGYUAN_MIRRORED = 'apk,exe,zip,guide'
-node scripts/release-index.mjs 3.1.0 31000 2026-12-29 '灵元工作台正式版'
+node scripts/release-index.mjs 3.1.0 31001 2026-12-29 '灵元工作台正式版'
 npm run release:check -- release/3.1.0 3.1.0
 ```
 

@@ -35,6 +35,9 @@ try {
     $apk = Join-Path $project 'android\app\build\outputs\apk\release\app-release.apk'
     & $verifier verify --verbose $apk
     if ($LASTEXITCODE) { throw 'APK signature verification failed.' }
+    $dexdump = Join-Path (Split-Path -Parent $verifier) 'dexdump.exe'
+    & node scripts/check-android-ocr.mjs $apk $dexdump
+    if ($LASTEXITCODE) { throw 'Android OCR component discovery check failed.' }
     Get-FileHash -Algorithm SHA256 -LiteralPath $apk
     if ($Bundle) {
         $aab = Join-Path $project 'android\app\build\outputs\bundle\release\app-release.aab'
