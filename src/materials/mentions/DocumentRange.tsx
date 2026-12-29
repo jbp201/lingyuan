@@ -5,6 +5,7 @@ import { safeError } from '../../core/app'
 import { IconButton } from '../../ui/primitives'
 import type { DocumentSource, Section } from './document'
 import './document.css'
+import { ColumnPick } from './ColumnPick'
 
 export function DocumentRange({
   doc,
@@ -32,7 +33,9 @@ export function DocumentRange({
     v.from === current.range.from &&
     v.to === current.range.to &&
     v.sheet === current.range.sheet &&
-    v.header === current.range.header
+    v.header === current.range.header &&
+    (v.columns ?? []).join(',') === (current.range.columns ?? []).join(',') &&
+    !!v.columns === !!current.range.columns
   const dirty = !isSame(range)
   const change = (v: Section) => {
     set(v)
@@ -99,6 +102,15 @@ export function DocumentRange({
             附带首行
           </label>
         </div>
+      )}
+      {!!doc.fields?.[range.sheet]?.length && (
+        <ColumnPick
+          key={range.sheet}
+          fields={doc.fields[range.sheet]}
+          disabled={lock}
+          selected={range.columns}
+          change={(columns) => change({ ...range, columns })}
+        />
       )}
       <form
         onSubmit={(e) => {

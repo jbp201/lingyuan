@@ -1,21 +1,24 @@
 import type { Attachment } from '../../core/types'
 import type { CodeWorkspace } from '../../code/workspace'
 import { documentKind, projectDocument } from '../../code/project-documents'
+import { columnName } from '../../studio/sheets/delimited'
 import { MAX_CONTEXT_CHARS } from '../../code/context-parts'
 import type { FileChoice, FileQuery, Lines, ProjectQuote } from './project'
 
 type Unit = '页' | '段' | '行'
-export type Section = Lines & { sheet: number; header: boolean }
+export type Section = Lines & { sheet: number; header: boolean; columns?: number[] }
 export type SelectedDocument = { range: Section; file: Attachment; issue?: string }
 type Reader = {
   unit: Unit
   sheets?: string[]
+  fields?: string[][]
   count: (sheet: number) => number
   load: (section: Section, check: () => void) => Promise<string[]>
 }
 export type DocumentSource = {
   unit: Unit
   sheets?: string[]
+  fields?: string[][]
   count: Reader['count']
   initial: SelectedDocument
   length: number
@@ -88,10 +91,17 @@ async function prepare(name: string, bytes: Uint8Array): Promise<Reader> {
     return {
       unit: '行',
       sheets: content.sheets.map((sheet) => sheet.name),
+      fields: content.sheets.map(({ rows }) => {
+        const count = rows.reduce((n, row) => Math.max(n, row.length), 0)
+        return Array.from({ length: count }, (_, i) =>
+          (rows[0]?.[i] ?? '').replace(/\s+/gu, ' ').trim().slice(0, 120),
+        )
+      }),
       count: (sheet) => content.sheets[sheet]?.rows.length ?? 0,
-      async load({ sheet, from, to }) {
+      async load({ sheet, from, to, columns }) {
         return content.sheets[sheet].rows
           .slice(from - 1, to)
+          .map((row) => (columns ? columns.map((i) => row[i] ?? '') : row))
           .map((row) => (row.some((v) => v.trim()) ? delimited([row], '\t') : ''))
       },
     }
@@ -129,6 +139,19 @@ export async function documentQuote(
     valid()
     const { from, to, sheet, header } = range
     const size = count(sheet)
+    const kept = range.columns
+    if (
+      kept &&
+      (!kept.length ||
+        kept.some(
+          (n, i) =>
+            !Number.isInteger(n) ||
+            n < 0 ||
+            n >= (reader.fields?.[sheet]?.length ?? 0) ||
+            (i > 0 && n <= kept[i - 1]),
+        ))
+    )
+      throw Error('请至少选择一列，再核对预览。')
     const maximum = unit === '页' ? 40 : 500
     if (
       !Number.isInteger(sheet) ||
@@ -206,6 +229,11 @@ export async function documentQuote(
     const tag = [
       sheets?.[sheet],
       '第 ' + span(from, Math.max(end, from)) + ' ' + unit,
+      kept
+        ? kept.length <= 8
+          ? '列 ' + kept.map(columnName).join('、')
+          : '选取 ' + kept.length + ' 列'
+        : '',
       heading ? '含首行' : '',
       clipped ? '前段' : '',
     ]
@@ -219,7 +247,7 @@ export async function documentQuote(
         kind: 'file',
         id: 'project-document',
         name: basename + ' · ' + tag,
-        source: tag,
+        source: kept ? tag + '/' + kept.join(',') : tag,
         text,
         excerpt: true,
         reuse: false,
@@ -240,7 +268,7 @@ export async function documentQuote(
     lines: count(firstSheet),
     first: initial.range,
     file: initial.file,
-    document: { unit, sheets, count, length, initial, select },
+    document: { unit, sheets, count, length, initial, select, fields: reader.fields },
     verify: async () => {
       valid()
       const fresh = await work.readDocument(path, lease, version)

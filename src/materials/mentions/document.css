@@ -4,6 +4,92 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+.ly-quote-columns {
+  padding: 0;
+  min-width: 0;
+}
+.ly-quote-columns summary,
+.ly-quote-actions,
+.ly-quote-field-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ly-quote-columns summary {
+  list-style: none;
+  min-height: 36px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--accent);
+}
+.ly-quote-columns summary:after {
+  content: '展开';
+  margin-left: auto;
+  color: var(--muted);
+}
+.ly-quote-columns[open] summary:after {
+  content: '收起';
+}
+.ly-quote-actions {
+  flex-wrap: wrap;
+}
+.ly-quote-actions input {
+  min-width: 0;
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--text);
+}
+.ly-quote-actions button {
+  font-size: 13px;
+  min-height: 34px;
+}
+.ly-quote-field-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 4px 10px;
+  max-height: clamp(102px, 25dvh, 185px);
+  overflow: auto;
+  margin: 3px 0 7px;
+}
+.ly-quote-field-list label {
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  min-height: 34px;
+  padding: 3px 6px;
+  border-radius: 7px;
+}
+.ly-quote-field-list label:hover {
+  background: var(--hover);
+}
+.ly-quote-field-list b {
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+.ly-quote-field-list label span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ly-quote-field-list input[type='checkbox'] {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--accent);
+}
+@media (pointer: coarse) {
+  .ly-quote-field-list label,
+  .ly-quote-actions button,
+  .ly-quote-columns summary {
+    min-height: 44px;
+  }
+}
 .ly-doc-select select {
   min-width: 0;
   max-width: 100%;
