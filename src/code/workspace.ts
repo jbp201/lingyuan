@@ -20,7 +20,9 @@ import type {
   WorkspaceReply,
   WriteResult,
 } from './contracts'
-import { relativeName } from './files'
+import { conflict, relativeName } from './files'
+import type { ProjectSources, SymbolScan } from './compiler/project'
+import type { RenameFile } from './compiler/rename'
 import { validateContext, type ContextPart } from './context-parts'
 import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
@@ -35,6 +37,12 @@ interface Layout {
   tabs: { path: string; draft?: BufferTab }[]
 }
 export const dirty = (tab: BufferTab) => !tab.base || tab.base.text !== tab.text
+export interface DraftRename {
+  title: string
+  count: number
+  previousActive: string | null
+  entries: { change: RenameFile; prior?: BufferTab; next: BufferTab }[]
+}
 
 export interface TerminalEntry {
   id: string
@@ -57,6 +65,9 @@ export interface CodeState {
   project: WorkspaceProject | null
   /** Selections stay in memory for this lease and are never included in editor layout or tool context. */
   contextParts: ContextPart[]
+  /** In-memory rollback for the last batch. Only the ordinary drafts are persisted. */
+  rename?: DraftRename
+  undoneRename?: DraftRename
   files: ProjectFile[]
   truncated: boolean
   tabs: BufferTab[]
@@ -109,6 +120,7 @@ export class CodeWorkspace {
   }
   #detach?: () => void
   #running?: AbortController
+  #redoing?: AbortController
   #opening = false
   #focus = 0
   #timer?: ReturnType<typeof setTimeout>
@@ -160,6 +172,18 @@ export class CodeWorkspace {
       this.#range = undefined
     }
     this.#state = { ...this.#state, ...update }
+    // Redo is valid only until another document or tab changes. Moving the
+    // cursor or reading a panel does not invalidate the restored drafts.
+    if (update.tabs && !update.undoneRename) this.#state.undoneRename = undefined
+    const batch = this.#state.rename
+    if (
+      update.tabs &&
+      batch &&
+      batch.entries.some(
+        ({ next }) => update.tabs!.find((tab) => tab.path === next.path)?.base !== next.base,
+      )
+    )
+      this.#state.rename = undefined
     const { project, active, tabs } = this.#state
     const selection = this.#selection.slice(0, 600)
     const changed = tabs.some(dirty)
@@ -357,12 +381,15 @@ export class CodeWorkspace {
     signal: AbortSignal,
     scope: 'file' | 'project',
     savedOnly = false,
+    symbols?: SymbolScan,
   ) {
     const project = this.assertCurrent(this.#lease())
     const { projectSources } = await import('./compiler/project')
+    signal.throwIfAborted()
+    this.assertCurrent(project.lease)
     const memory = project.kind === 'sandbox' ? await this.#sandbox.exportFiles(project.lease) : undefined
     this.assertCurrent(project.lease)
-    return projectSources(this, active, signal, scope, savedOnly, memory)
+    return projectSources(this, active, signal, scope, savedOnly, memory, symbols)
   }
   find(options: FindOptions, lease = this.#lease()) {
     return this.#call({ ...options, type: 'search', lease })
@@ -379,14 +406,25 @@ export class CodeWorkspace {
   isDirty(path: string) {
     return this.#state.tabs.some((item) => item.path === path && dirty(item))
   }
-  async openFile(input: string, line = 0, column = 1, reload = false, length = 0): Promise<void> {
+  async openFile(
+    input: string,
+    line = 0,
+    column = 1,
+    reload = false,
+    length = 0,
+    expected?: string,
+  ): Promise<void> {
     const path = relativeName(input)
     const focus = ++this.#focus
     const lease = this.#lease()
     const tab = this.#state.tabs.find((entry) => entry.path === path)
+    if (tab && expected !== undefined && tab.text !== expected)
+      throw new Error('符号位置已过期，请重新查找。')
     if (!tab || reload) {
       const loaded = await this.read(path, lease)
       if (focus !== this.#focus) return
+      if (expected !== undefined && loaded.text !== expected)
+        throw new Error('文件在分析后已有更改，请重新查找。')
       if (tab && this.#state.tabs.find((t) => t.path === path) !== tab)
         throw new Error('内容已更新，请重新打开。')
       this.#set({
@@ -450,6 +488,143 @@ export class CodeWorkspace {
   }
   prepare(title: string, files: FileChange[], runId?: string, lease = this.#lease()) {
     return this.#call({ type: 'prepare', lease, files, title, runId })
+  }
+  async stageRename(
+    input: Pick<ProjectSources, 'lease' | 'tabs' | 'sources' | 'versions'>,
+    files: RenameFile[],
+    title: string,
+    signal: AbortSignal,
+  ) {
+    const { lease } = input
+    const ensure = () => {
+      signal.throwIfAborted()
+      this.assertCurrent(lease)
+      if (this.#opening || this.#state.running || this.#state.writing)
+        throw new Error('请先等待当前操作结束。')
+      if (input.tabs !== this.#state.tabs) throw new Error('编辑器内容已变，请重新查找符号。')
+    }
+    ensure()
+    if (!files.length) throw new Error('没有要更改的文件。')
+    const memory = this.project?.kind === 'sandbox' ? await this.#sandbox.exportFiles(lease) : undefined
+    if (!memory && files.some((file) => input.versions.get(file.path) === null)) await this.refresh()
+    const drafts: DraftRename['entries'] = []
+    const tabs = new Map(input.tabs.map((tab) => [tab.path, tab]))
+    const text = new Map(input.sources.map((file) => [file.path, file.text]))
+    for (const change of files) {
+      ensure()
+      const path = relativeName(change.path)
+      const version = input.versions.get(path)
+      const prior = tabs.get(path)
+      if (
+        version === undefined ||
+        text.get(path) !== change.before ||
+        (prior && prior.text !== change.before)
+      )
+        throw conflict(path)
+      let base: FileSnapshot | null = null
+      if (version === null) {
+        if (
+          !prior ||
+          prior.base ||
+          (memory ?? this.#state.files).some((file) => file.path.toLowerCase() === path.toLowerCase())
+        )
+          throw conflict(path)
+      } else {
+        const actual = memory ? memory.find((file) => file.path === path) : await this.read(path, lease)
+        if (!actual || actual.version !== version) throw conflict(path)
+        base = prior?.base ?? actual
+      }
+      const next = { path, text: change.text, base }
+      drafts.push({ change, prior, next })
+      tabs.set(path, next)
+    }
+    // Publish once, only after all versions and the original editor snapshot
+    // have passed validation. No file plan or disk write is issued here.
+    ensure()
+    this.#focus++
+    const rename = {
+      title,
+      count: files.reduce((n, f) => n + f.edits.length, 0),
+      previousActive: this.#state.active,
+      entries: drafts,
+    }
+    this.#set({ tabs: [...tabs.values()], rename, error: '', target: undefined })
+  }
+  canRevertRename() {
+    const batch = this.#state.rename
+    return (
+      !!batch &&
+      batch.entries.every(({ next }) =>
+        this.#state.tabs.some(
+          (tab) => tab.path === next.path && tab.base === next.base && tab.text === next.text,
+        ),
+      )
+    )
+  }
+  revertRename() {
+    const batch = this.#state.rename
+    if (!batch || !this.canRevertRename()) throw new Error('相关草稿有后续修改，无法整体撤销。')
+    if (this.#opening || this.#state.writing || this.#state.running)
+      throw new Error('请先等待当前操作结束。')
+    this.#focus++
+    const prior = new Map(batch.entries.map((e) => [e.next.path, e.prior]))
+    const tabs = this.#state.tabs.flatMap((tab) => {
+      if (!prior.has(tab.path)) return [tab]
+      const before = prior.get(tab.path)
+      return before ? [before] : []
+    })
+    const active = [this.#state.active, batch.previousActive].find((path) =>
+      tabs.some((tab) => tab.path === path),
+    )
+    this.#set({
+      rename: undefined,
+      undoneRename: batch,
+      tabs,
+      active: active ?? tabs.at(-1)?.path ?? null,
+      target: undefined,
+      error: '',
+    })
+  }
+  async redoRename() {
+    const { undoneRename: batch, tabs } = this.#state
+    if (!batch || this.#redoing) return
+    const controller = (this.#redoing = new AbortController())
+    try {
+      // Use the same all-files version check as the first application. Keep
+      // only the affected files after undo, not the whole analysis snapshot.
+      const input = {
+        lease: this.#lease(),
+        tabs,
+        sources: batch.entries.map(({ change }) => ({ path: change.path, text: change.before })),
+        versions: new Map(batch.entries.map(({ next }) => [next.path, next.base?.version ?? null])),
+      }
+      await this.stageRename(
+        input,
+        batch.entries.map(({ change }) => change),
+        batch.title,
+        controller.signal,
+      )
+    } catch (reason) {
+      if (!controller.signal.aborted) throw reason
+    } finally {
+      this.#redoing = undefined
+    }
+  }
+  forgetRename() {
+    this.#redoing?.abort()
+    this.#set({ rename: undefined, undoneRename: undefined })
+  }
+  async prepareRename() {
+    const batch = this.#state.rename
+    if (!batch) throw new Error('本次重命名已结束，请用“审阅”查看当前草稿。')
+    const files = this.#state.tabs.filter(
+      (tab) => dirty(tab) && batch.entries.some((e) => e.next.path === tab.path),
+    )
+    if (!files.length) throw new Error('当前内容与已保存的项目一致。')
+    return this.prepare(
+      batch.title,
+      files.map((tab) => ({ path: tab.path, text: tab.text, previous: tab.base?.version ?? null })),
+    )
   }
   async prepareOpen(all = false): Promise<ChangePlan> {
     const tabs = this.#state.tabs.filter((tab) => dirty(tab) && (all || tab.path === this.#state.active))
@@ -598,6 +773,7 @@ export class CodeWorkspace {
   }
   dispose() {
     this.#onHide()
+    this.#redoing?.abort()
     this.#disposed = true
     if (typeof window !== 'undefined') {
       window.removeEventListener('pagehide', this.#onHide)

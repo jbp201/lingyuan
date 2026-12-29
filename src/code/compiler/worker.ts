@@ -1,15 +1,16 @@
 import {
+  ScriptTarget,
   compilerOptions,
   createProgram,
   createSourceFile,
   flattenDiagnosticMessageText,
-  getLineAndCharacterOfPosition,
   libraryFiles,
   parseConfigFileTextToJson,
 } from 'virtual:lingyuan-compiler'
 import type { CompilerHost, Diagnostic, Program, SourceFile as Ast } from 'typescript-browser'
 import type { Issue } from '../syntax'
 import { supported, type Reply, type Task } from './protocol'
+import { editorPosition, lookup, outline } from './symbols'
 
 const base = '/workspace'
 const filename = (path: string) => base + '/' + path
@@ -53,7 +54,7 @@ function host(
 function diagnostic(issue: Diagnostic): Issue {
   const file = issue.file
   const at = issue.start ?? 0
-  const place = file ? getLineAndCharacterOfPosition(file, at) : undefined
+  const place = file ? editorPosition(file, at) : undefined
   const path = file?.fileName.slice(base.length + 1)
   const term = file?.text.slice(at, at + (issue.length ?? 0)).replace(/^['"]|['"]$/g, '') ?? ''
   const external =
@@ -88,9 +89,19 @@ function settings(notes: string[]) {
     ]) {
       if (typeof opts[option] === 'boolean') values[option] = opts[option]
     }
-    if (opts.paths && typeof opts.paths === 'object') {
-      values.paths = opts.paths
-      values.baseUrl = typeof opts.baseUrl === 'string' ? opts.baseUrl : '.'
+    if (typeof opts.baseUrl === 'string') values.baseUrl = opts.baseUrl
+    if (opts.paths !== undefined) {
+      const map = !!opts.paths && typeof opts.paths === 'object' && !Array.isArray(opts.paths)
+      const entries = map ? Object.entries(opts.paths) : []
+      const valid = entries.filter(
+        ([, paths]) =>
+          Array.isArray(paths) && paths.length && paths.every((path) => typeof path === 'string'),
+      )
+      if (!map || valid.length !== entries.length) notes.push('部分路径映射无法解析。')
+      if (valid.length) {
+        values.paths = Object.fromEntries(valid)
+        values.baseUrl ??= '.'
+      }
     }
     if (info.config?.extends || info.config?.references) notes.push('未展开继承配置或项目引用。')
   }
@@ -153,6 +164,40 @@ function inspect(task: Extract<Task, { kind: 'inspect' }>): Reply {
     return { kind: 'imports', paths: [...missing] }
   }
   previous = program
+  if (task.probe) return { kind: 'resolved' }
+  if (task.query) {
+    const file = program.getSourceFile(active)
+    if (!file) return { kind: 'unavailable', reason: '当前文件尚未载入，请重新打开。' }
+    try {
+      const result = lookup(
+        {
+          base,
+          file,
+          program,
+          diagnostic,
+          editable: (name) => name.startsWith(base + '/') && sources.has(name) && supported(name),
+          project(changes) {
+            // Validate against an isolated overlay. Neither the live source map
+            // nor the previous Program's syntax cache receives proposed edits.
+            const edited = new Map(sources)
+            const trees = new Map(cache)
+            for (const change of changes) {
+              const name = filename(change.path)
+              edited.set(name, change.text)
+              trees.delete(name)
+            }
+            return createProgram([...roots, ...ambient], options, host(edited, trees), program)
+          },
+        },
+        task.query,
+      )
+      result.limitedConfig = !!notes.length
+      result.notes.unshift(...notes)
+      return { kind: 'symbols', result }
+    } catch (error) {
+      return { kind: 'unavailable', reason: error instanceof Error ? error.message : '无法解析该符号。' }
+    }
+  }
   const issues: Issue[] = []
   let truncated = false
   let count = 0
@@ -218,7 +263,15 @@ self.onmessage = (event: MessageEvent<Task>) => {
   let reply: Reply
   try {
     const task = event.data
-    reply = task.kind === 'inspect' ? inspect(task) : { kind: 'script', source: transpile(task) }
+    if (task.kind === 'outline') {
+      const name = filename(task.source.path)
+      const saved = cache.get(name)
+      const file =
+        saved?.text === task.source.text
+          ? saved
+          : createSourceFile(name, task.source.text, ScriptTarget.ESNext, true)
+      reply = { kind: 'symbols', result: outline(file, task.source.path) }
+    } else reply = task.kind === 'inspect' ? inspect(task) : { kind: 'script', source: transpile(task) }
   } catch (error) {
     reply = { kind: 'failure', reason: error instanceof Error ? error.message : '编译器运行失败。' }
   }

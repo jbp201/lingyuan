@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
-import { EditorState, Compartment, Transaction } from '@codemirror/state'
+import { EditorSelection, EditorState, Compartment, Transaction } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -25,7 +25,8 @@ import {
   TextSelect,
   Undo2,
 } from 'lucide-react'
-import type { CodeWorkspace, BufferTab } from './workspace'
+import type { CodeWorkspace, BufferTab, DraftRename } from './workspace'
+import { inverseEdits, type RenameFile } from './compiler/rename'
 import { syntaxFor } from './syntax'
 import { MAX_CONTEXT_CHARS, MAX_CONTEXT_PARTS, type CodePart } from './context-parts'
 
@@ -33,10 +34,41 @@ export type EditorSnapshot = { state: EditorState; position: ReturnType<EditorVi
 export type SelectionReader = () => { parts: CodePart[]; issue?: string }
 type EditorProps = {
   workspace: CodeWorkspace
+  save: () => void
   tab: BufferTab
   target?: { path: string; line: number; column: number; length?: number }
   cache: Map<string, EditorSnapshot>
   selectionReader: RefObject<SelectionReader | null>
+  rename?: DraftRename
+}
+
+function renameTransaction(state: EditorState, file: RenameFile, expected: string) {
+  const text = state.doc.toString()
+  const edits =
+    text === file.before && expected === file.text
+      ? file.edits
+      : text === file.text && expected === file.before
+        ? inverseEdits(file)
+        : undefined
+  if (!edits) return
+  const changes = state.changes(edits.map(({ from, to, insert }) => ({ from, to, insert })))
+  const range = state.selection.main
+  const match = edits.find((edit) => edit.from <= range.from && range.to <= edit.to)
+  const start = match ? changes.mapPos(match.from, -1) + match.offset : 0
+  const end = start + (match?.length ?? 0)
+  return state.update({
+    changes,
+    selection: match
+      ? state.selection
+          .map(changes)
+          .replaceRange(
+            range.anchor > range.head
+              ? EditorSelection.range(end, start)
+              : EditorSelection.range(start, end),
+          )
+      : undefined,
+    annotations: Transaction.addToHistory.of(false),
+  })
 }
 const theme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'var(--surface)', color: 'var(--text)', fontSize: '13px' },
@@ -70,6 +102,22 @@ const theme = EditorView.theme({
 const languages = new Compartment()
 const colors = new Compartment()
 const darkTheme = () => (document.documentElement.dataset.theme === 'dark' ? oneDark : [])
+
+function batchHistory(workspace: CodeWorkspace, path: string, forward: boolean) {
+  const { rename, undoneRename } = workspace.getState()
+  const batch = forward ? undoneRename : rename
+  if (!batch?.entries.some((entry) => entry.next.path === path)) return false
+  // After subsequent edits, CodeMirror must undo those first. A batch is
+  // reversed only while all of its documents still match the applied edits.
+  if (!forward && !workspace.canRevertRename()) return false
+  try {
+    if (forward) void workspace.redoRename().catch((reason) => workspace.notice(reason))
+    else workspace.revertRename()
+  } catch (reason) {
+    workspace.notice(reason)
+  }
+  return true
+}
 
 function coordinates(state: EditorState, { from, to } = state.selection.main) {
   const start = state.doc.lineAt(from)
@@ -136,10 +184,38 @@ function insert(view: EditorView, pair: string) {
     })
 }
 
-export function Editor({ workspace, tab, target, cache, selectionReader }: EditorProps) {
+export function Editor({ workspace, save, tab, target, cache, selectionReader, rename }: EditorProps) {
   const mount = useRef<HTMLDivElement>(null)
   const instance = useRef<EditorView | null>(null)
+  const previous = useRef<DraftRename | undefined>(undefined)
   const path = tab.path
+  // Apply exact edits to the live view and inactive snapshots. Replacing the
+  // entire document would invalidate unrelated selections and prior undo steps.
+  useLayoutEffect(() => {
+    const batch = rename ?? previous.current
+    previous.current = rename
+    if (!batch) return
+    const tabs = new Map(workspace.getState().tabs.map((t) => [t.path, t]))
+    for (const { change } of batch.entries) {
+      const target = tabs.get(change.path)
+      const saved = cache.get(change.path)
+      if (!target) {
+        cache.delete(change.path)
+        continue
+      }
+      const view = target.path === workspace.getState().active ? instance.current : null
+      const state = view?.state ?? saved?.state
+      if (!state) continue
+      const tx = renameTransaction(state, change, target.text)
+      if (!tx) continue
+      if (view) view.dispatch(tx)
+      else if (saved)
+        cache.set(change.path, {
+          state: tx.state,
+          position: saved.position.map(tx.changes) ?? saved.position,
+        })
+    }
+  }, [rename, cache, workspace])
   useLayoutEffect(() => {
     if (!mount.current) return
     const initial = workspace.active?.text ?? ''
@@ -151,11 +227,13 @@ export function Editor({ workspace, tab, target, cache, selectionReader }: Edito
           doc: initial,
           extensions: [
             keymap.of([
+              { key: 'Mod-z', run: () => batchHistory(workspace, path, false) },
+              { key: 'Mod-Shift-z', run: () => batchHistory(workspace, path, true) },
+              { key: 'Mod-y', run: () => batchHistory(workspace, path, true) },
               {
                 key: 'Mod-s',
                 run: () => {
-                  if (workspace.isDirty(path))
-                    void workspace.save().catch((reason) => workspace.notice(reason))
+                  if (workspace.isDirty(path)) save()
                   return true
                 },
               },
@@ -204,7 +282,7 @@ export function Editor({ workspace, tab, target, cache, selectionReader }: Edito
       selectionReader.current = null
       view.destroy()
     }
-  }, [path, workspace, cache, selectionReader])
+  }, [path, workspace, cache, selectionReader, save])
   useEffect(() => {
     const view = instance.current
     if (!view || view.state.doc.toString() === tab.text) return
@@ -227,6 +305,7 @@ export function Editor({ workspace, tab, target, cache, selectionReader }: Edito
   function apply(action: (view: EditorView) => unknown) {
     const view = instance.current
     if (!view) return
+    if ((action === undo || action === redo) && batchHistory(workspace, path, action === redo)) return
     action(view)
     view.focus()
   }

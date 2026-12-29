@@ -1,5 +1,5 @@
 export interface Template {
-  id: 'focus' | 'report' | 'blank'
+  id: 'focus' | 'report' | 'symbols' | 'blank'
   name: string
   description: string
   files: Record<string, string>
@@ -122,6 +122,60 @@ console.log('均值', mean.toFixed(3))
 console.log('中位数', median)
 console.log('极差', (sorted.at(-1) - sorted[0]).toFixed(3))
 console.log('高于均值', samples.filter(value => value > mean))
+`,
+    },
+  },
+  {
+    id: 'symbols',
+    name: '积分看板',
+    description: 'TypeScript · 跨文件重构',
+    main: 'src/score.ts',
+    files: {
+      'src/score.ts': `// 选中下面的 award，点「符号 → 引用」查看调用。
+export function award(minutes: number) {
+  return Math.floor(Math.max(0, minutes) / 5)
+}
+
+export class Board {
+  score = 0
+
+  add(minutes: number) {
+    this.score += award(minutes)
+  }
+}
+
+const demo = new Board()
+demo.add(25)
+demo.add(10)
+console.log('本轮积分', demo.score)
+`,
+      'src/public.ts': `export { award, Board } from './score'
+`,
+      'app.ts': `import { award, Board } from '@/public'
+
+// 重命名 award 时，观察简写属性如何保留原来的键。
+export const actions = { award }
+export const board = new Board()
+export const nextGoal = award(50)
+`,
+      'summary.js': `import { award as points } from './src/score.js'
+
+export const weekly = [25, 40, 15].map(points)
+
+// 同名参数有自己的作用域。
+export function label(award = 0) {
+  return award + ' 分'
+}
+`,
+      'tsconfig.json': `{
+  "compilerOptions": {
+    "strict": true,
+    "allowJs": true,
+    "noEmit": true,
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "app.ts", "summary.js"]
+}
 `,
     },
   },

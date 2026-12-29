@@ -21,8 +21,9 @@ type Props = {
   find: () => void
   requirements: () => void
   manageContext?: () => void
+  symbols?: () => void
 }
-export function EditorActions({ workspace, ask, find, requirements, manageContext }: Props) {
+export function EditorActions({ workspace, ask, find, requirements, manageContext, symbols }: Props) {
   const range = workspace.codeSelection
   const selected = !!range?.text.trim()
   const tab = workspace.active
@@ -44,6 +45,17 @@ export function EditorActions({ workspace, ask, find, requirements, manageContex
           </small>
         )}
       </button>
+      {symbols && (
+        <button
+          className="lyc-symbol-entry"
+          title="大纲、定义、引用与重命名 · Ctrl+Shift+O"
+          aria-label="代码符号"
+          onClick={symbols}
+        >
+          <Braces size={14} />
+          符号
+        </button>
+      )}
       {manageContext && (
         <button
           className="lyc-ctx-trigger"
@@ -150,8 +162,9 @@ type OpenProps = {
   open: (path: string, line?: number, column?: number) => void
   close: () => void
   initial: string
+  symbols?: (query: string) => void
 }
-export function QuickOpen({ state, open, close, initial }: OpenProps) {
+export function QuickOpen({ state, open, close, initial, symbols }: OpenProps) {
   const [query, search] = useState(initial)
   const [cursor, move] = useState(0)
   const match = query.trim().match(/^(.*?)(?::(\d+)(?::(\d+))?|:)$/)
@@ -217,6 +230,12 @@ export function QuickOpen({ state, open, close, initial }: OpenProps) {
           }}
         />
       </div>
+      {symbols && (
+        <button className="text-btn lyc-project-symbols" onClick={() => symbols(match ? match[1] : query)}>
+          <Braces size={14} />
+          按项目符号查找
+        </button>
+      )}
       <div className="lyc-jump" role="listbox" aria-label="匹配文件">
         {files.map((path) => (
           <button key={path} role="option" aria-selected={path === current} onClick={() => choose(path)}>

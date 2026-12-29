@@ -7,6 +7,7 @@ import {
   Folder,
   FolderOpen,
   FolderUp,
+  Trophy,
   Trash2,
 } from 'lucide-react'
 import { Confirm, IconButton, Modal } from '../ui/primitives'
@@ -37,6 +38,15 @@ function Example({ id }: { id: Template['id'] }) {
         {[14.2, 13.9, 15, 14.3, 14.4, 14.1, 14.5].map((value) => (
           <i key={value} style={{ height: (value - 13.5) * 50 + '%' }} />
         ))}
+      </div>
+    )
+  if (id === 'symbols')
+    return (
+      <div className="lyc-sample lyc-score" aria-hidden>
+        <div>
+          <Trophy size={27} strokeWidth={1.65} />
+          <span>+7</span>
+        </div>
       </div>
     )
   return (
@@ -165,7 +175,10 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
                 打开文件夹
               </button>
             ) : (
-              <button className="lyc-button lyc-primary" onClick={() => setPending(templates[2])}>
+              <button
+                className="lyc-button lyc-primary"
+                onClick={() => setPending(templates.find((t) => t.id === 'blank'))}
+              >
                 <FolderUp />
                 新建项目
               </button>

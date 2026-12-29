@@ -6,7 +6,7 @@ import type { CodeWorkspace } from './workspace'
 import { fileDiff } from './patch'
 import { DiffView, type Locate } from './DiffView'
 
-export type Review = { plan: ChangePlan; editor: boolean }
+export type Review = { plan: ChangePlan; editor: boolean; rename?: boolean }
 
 function Delta({
   file,
@@ -87,6 +87,7 @@ export function ReviewChanges({
       title={plan.title}
       hint={
         (written ? '已写入 ' + written + ' 个文件。' : '') +
+        (review.rename ? '已有的草稿修改也会随重命名一起写入。建议同时保存关联文件。' : '') +
         '勾选要写入的文件，每次写入单独保存备份。定位将退出审阅，不写入剩余内容。'
       }
       wide

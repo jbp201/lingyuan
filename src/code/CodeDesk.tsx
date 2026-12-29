@@ -38,6 +38,8 @@ import { AssistantDock, useAssistantDock, type RenderAssistant } from './Assista
 import { EditorActions, QuickOpen, Requirements } from './EditorActions'
 import { contextFor, type AskContext, type Target } from './context'
 import { ContextPicker } from './ContextPicker'
+import { RenameBanner, SymbolBar, useRenameReview, useSymbolNavigation } from './SymbolNavigation'
+import { SymbolDialog } from './SymbolDialog'
 import type { ChangePart, IssuePart } from './context-parts'
 import './code.css'
 
@@ -88,6 +90,12 @@ function ProjectView({
   const checker = useRef<CompilerSession | null>(null)
   const pending = useRef<AbortController | null>(null)
   const [review, examine] = useState<Review>()
+  const { busy: reviewingRename, reviewFiles } = useRenameReview(workspace, examine)
+  const saveCurrent = useCallback(() => {
+    const { rename, active } = workspace.getState()
+    if (rename?.entries.some((entry) => entry.next.path === active)) void reviewFiles()
+    else perform(() => workspace.save())
+  }, [workspace, perform, reviewFiles])
   const [creating, create] = useState(false)
   const [packing, pack] = useState(false)
   const [closing, discard] = useState('')
@@ -105,7 +113,8 @@ function ProjectView({
       ? active.path
       : state.files.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.path
   const runnable = active && scriptKind(active.path)
-  const busy = state.writing || state.running
+  const busy = state.writing || state.running || reviewingRename
+  const savingRename = state.rename?.entries.some((entry) => entry.next.path === state.active)
   const dirtyCount = state.tabs.filter(dirty).length
   const lastRun = state.runs[0]?.id
   const canAsk = !!onAskContext || !!ask
@@ -191,6 +200,10 @@ function ProjectView({
         dock.close()
         return
       }
+      if (symbols.handle(event)) {
+        event.preventDefault()
+        return
+      }
       if (!event.ctrlKey && !event.metaKey) return
       const key = event.key.toLowerCase()
       if (key === 'j' && event.altKey && canAsk) {
@@ -224,13 +237,22 @@ function ProjectView({
       )
   }
   const open = useCallback(
-    (path: string, line?: number, column?: number, length?: number) => {
+    (path: string, line?: number, column?: number, length?: number, expected?: string) => {
       drawer(false)
       if ((center.current?.clientWidth ?? 0) < 680) viewPage(false)
-      perform(() => workspace.openFile(path, line, column, false, length))
+      perform(() => workspace.openFile(path, line, column, false, length, expected))
     },
     [workspace, perform],
   )
+  const symbols = useSymbolNavigation(workspace, state, open, () => {
+    if (checking) {
+      stopInspection()
+      inspect(undefined)
+    }
+    drawer(false)
+
+    return (checker.current ??= new CompilerSession())
+  })
   function closeFile(path: string, force = false) {
     if (workspace.closeFile(path, force)) cache.current.delete(path)
     else discard(path)
@@ -342,10 +364,10 @@ function ProjectView({
           <IconButton icon={FilePlus2} label="新建文件" onClick={() => create(true)} disabled={busy} />
           <button
             className="lyc-button"
-            aria-label="保存当前文件"
-            title="保存当前文件"
+            aria-label={savingRename ? '审阅并保存重命名' : '保存当前文件'}
+            title={savingRename ? '先审阅重命名涉及的所有草稿' : '保存当前文件'}
             disabled={!active || !dirty(active) || busy}
-            onClick={() => perform(() => workspace.save())}
+            onClick={saveCurrent}
           >
             <Save />
             <span>保存</span>
@@ -356,7 +378,9 @@ function ProjectView({
             title="审阅未保存的文件"
             disabled={!dirtyCount || busy}
             onClick={() =>
-              perform(async () => examine({ plan: await workspace.prepareOpen(true), editor: true }))
+              perform(async () =>
+                examine({ plan: await workspace.prepareOpen(true), editor: true, rename: !!state.rename }),
+              )
             }
           >
             <CheckCheck />
@@ -398,6 +422,7 @@ function ProjectView({
           )}
         </div>
       </header>
+      <RenameBanner workspace={workspace} state={state} busy={reviewingRename} reviewFiles={reviewFiles} />
       <div className="lyc-body">
         <div ref={layout} className="lyc-main-area" data-rail={rail} inert={dock.visible && dock.narrow}>
           {mobile && (
@@ -452,6 +477,7 @@ function ProjectView({
                     </div>
                   ))}
                 </div>
+                <SymbolBar nav={symbols} />
                 {active && (
                   <EditorActions
                     workspace={workspace}
@@ -459,6 +485,7 @@ function ProjectView({
                     manageContext={canAsk ? manageContext : undefined}
                     find={() => jump('')}
                     requirements={() => describe(true)}
+                    symbols={symbols.enabled ? () => symbols.launch() : undefined}
                   />
                 )}
                 {active ? (
@@ -472,16 +499,24 @@ function ProjectView({
                   >
                     <Editor
                       workspace={workspace}
+                      save={saveCurrent}
                       tab={active}
                       target={state.target}
                       cache={cache.current}
                       selectionReader={selectionReader}
+                      rename={state.rename}
                     />
                   </Suspense>
                 ) : (
                   <div className="lyc-rest">
                     <FolderOpen size={30} />
                     <b>打开文件开始编辑</b>
+                    {symbols.enabled && (
+                      <button className="lyc-button" onClick={() => symbols.launch('project')}>
+                        <Braces />
+                        项目符号
+                      </button>
+                    )}
                     <div className="lyc-actions">
                       <button className="lyc-button" onClick={() => side('files')}>
                         浏览文件
@@ -641,7 +676,33 @@ function ProjectView({
         />
       )}
       {quick !== undefined && (
-        <QuickOpen initial={quick} state={state} open={open} close={() => jump(undefined)} />
+        <QuickOpen
+          initial={quick}
+          state={state}
+          open={open}
+          close={() => jump(undefined)}
+          symbols={
+            symbols.enabled
+              ? (query) => {
+                  jump(undefined)
+                  symbols.launch('project', query)
+                }
+              : undefined
+          }
+        />
+      )}
+      {symbols.dialog && (
+        <SymbolDialog
+          workspace={workspace}
+          request={symbols.dialog}
+          go={symbols.go}
+          close={symbols.close}
+          staged={() => {
+            symbols.clear()
+            symbols.close()
+            inspect(undefined)
+          }}
+        />
       )}
       {needs && <Requirements workspace={workspace} send={send} close={() => describe(false)} />}
       {review && (

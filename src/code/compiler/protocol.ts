@@ -2,6 +2,8 @@ import type { SourceFile } from '../contracts'
 import type { Issue } from '../syntax'
 
 export type Scope = 'file' | 'project'
+export const inFolder = (path: string, folder: string) =>
+  folder === '.' ? !path.includes('/') : path.startsWith(folder + '/')
 export const supported = (name: string) => /\.(?:[cm]?[tj]s|[tj]sx)$/i.test(name)
 export interface Findings {
   issues: Issue[]
@@ -9,8 +11,54 @@ export interface Findings {
   truncated: boolean
   notes: string[]
 }
+export type SymbolMode = 'outline' | 'project' | 'definition' | 'references' | 'rename'
+export type SymbolPoint = { line: number; column: number }
+export type SymbolQuery =
+  | { mode: 'project'; search: string }
+  | ({ mode: 'definition' | 'references' } & SymbolPoint)
+  | ({ mode: 'rename'; keepAliases: boolean; verify?: { name: string; selected: string[] } } & SymbolPoint)
+
+export interface SymbolSpot extends SymbolPoint {
+  path: string
+  /** UTF-16 offsets in the same normalized text used by CodeMirror and TypeScript. */
+  start: number
+  length: number
+  name: string
+  snippet: string
+  offset: number
+  kind?: string
+  container?: string
+  depth?: number
+  role?: 'definition' | 'alias' | 'read' | 'write'
+  prefix?: string
+  suffix?: string
+}
+export const spotKey = (s: Pick<SymbolSpot, 'path' | 'start' | 'length'>) =>
+  s.path + ':' + s.start + ':' + s.length
+export interface RenameCheck {
+  warnings: string[]
+  issues: Issue[]
+  // Positions are in the proposed text, including any earlier edits on that line.
+  conflicts: { row: SymbolSpot; existing: boolean; before: string; after: string }[]
+}
+export interface Symbols {
+  mode: SymbolMode
+  name: string
+  kind?: string
+  rows: SymbolSpot[]
+  notes: string[]
+  count: number
+  truncated: boolean
+  /** An identifier may be declared by another global script outside the import tree. */
+  unbound?: boolean
+  limitedConfig?: boolean
+  alternate?: boolean
+  localOnly?: boolean
+  checked?: RenameCheck
+}
 export type Task =
   | { kind: 'transpile'; source: SourceFile }
+  | { kind: 'outline'; source: SourceFile }
   | {
       kind: 'inspect'
       scope: Scope
@@ -18,9 +66,14 @@ export type Task =
       changed: SourceFile[]
       removed: string[]
       available: string[]
+      probe?: boolean
+      query?: SymbolQuery
     }
 export type Reply =
   | { kind: 'failure'; reason: string }
+  | { kind: 'unavailable'; reason: string }
   | { kind: 'imports'; paths: string[] }
+  | { kind: 'resolved' }
   | { kind: 'script'; source: string }
   | { kind: 'report'; findings: Findings }
+  | { kind: 'symbols'; result: Symbols }

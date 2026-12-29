@@ -192,7 +192,7 @@
 }
 .lyc-samples {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 .lyc-root .lyc-template {
@@ -299,6 +299,29 @@
 }
 .lyc-template:hover .lyc-chart i:nth-child(odd) {
   transform: scaleY(1.1);
+}
+.lyc-score {
+  color: var(--warning);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--warning) 7%, var(--surface)) 0 15px,
+    color-mix(in srgb, var(--warning) 12%, var(--surface)) 15px 16px
+  );
+}
+.lyc-score div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--warning) 26%, transparent);
+  border-radius: 15px;
+  padding: 10px 14px;
+  font: 650 clamp(16px, 2.5cqw, 24px) var(--mono);
+  transition: transform 0.2s;
+}
+.lyc-template:hover .lyc-score div {
+  transform: translateY(-3px);
 }
 .lyc-blank {
   color: var(--muted);
@@ -1309,6 +1332,9 @@
   }
 }
 @container ly-code (max-width:899px) {
+  .lyc-samples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .lyc-root .lyc-top .lyc-button:not(.lyc-primary) span {
     display: none;
   }
@@ -1423,6 +1449,15 @@
   }
   .lyc-clock div span {
     font-size: 12px;
+  }
+  .lyc-score div {
+    padding: 6px 9px;
+    gap: 4px;
+    border-radius: 10px;
+  }
+  .lyc-score svg {
+    height: 21px;
+    width: 21px;
   }
   .lyc-blank svg {
     height: 25px;

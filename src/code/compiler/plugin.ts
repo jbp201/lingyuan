@@ -10,16 +10,29 @@ const read = (file: string) => readFile(join(root, file), 'utf8')
 
 async function buildCompiler() {
   const pkg = JSON.parse(await read('package.json'))
-  const source = (await read('lib/_tsc.js')).replace(/\r\n/g, '\n')
+  const source = (await read('lib/typescript.js')).replace(/\r\n/g, '\n')
+  const header = source.indexOf('var ts = {};')
+  const helpers = source.indexOf('var __defProp')
+  const exports = source.indexOf('// src/typescript/typescript.ts')
+  const compiler = source.indexOf('// src/compiler/corePublic.ts')
   const system = source.indexOf('var sys = (() => {')
   const path = source.indexOf('// src/compiler/path.ts')
-  const entry = source.indexOf('// src/tsc/tsc.ts')
-  if (pkg.version !== version || system < 0 || path <= system || entry <= path)
+  const services = source.indexOf('// src/services/types.ts')
+  const server = source.indexOf('// src/server/_namespaces/ts.ts')
+  const sections = [header, helpers, exports, compiler, system, path, services, server]
+  if (pkg.version !== version || sections.some((at, i) => at < 0 || (i > 0 && at <= sections[i - 1])))
     throw new Error('TypeScript 编译器版本已变，请核对浏览器构建适配。')
 
-  // The pinned npm package supplies a compiler-only build separate from the language service.
-  // Omit the system adapter and CLI entry, exposing a small ESM API to the virtual file host.
-  const core = (source.slice(0, system) + '\nvar sys = void 0;\n' + source.slice(path, entry))
+  // Keep only the compiler and language services. No CommonJS entry, Node
+  // adapter, installer, plugin loader or tsserver is exposed in the worker.
+  const core = [
+    source.slice(0, header),
+    source.slice(helpers, exports),
+    source.slice(compiler, system),
+    'var sys = void 0;',
+    source.slice(path, server),
+  ]
+    .join('\n')
     .replace('require("perf_hooks")', '({ performance: globalThis.performance })')
     .replace('fs = require("fs");', 'throw new Error("File tracing is unavailable in this worker.");')
   const declarations: Record<string, string> = {}
@@ -33,12 +46,50 @@ async function buildCompiler() {
   for (const lib of ['es2022', 'dom', 'dom.iterable']) await include(lib)
   const messages = await read('lib/zh-cn/diagnosticMessages.generated.json')
   return [
-    '/*! Microsoft TypeScript 6.0.3, Apache-2.0. Lingyuan browser adaptation removes CLI and host system access. See licenses/typescript/. */',
+    '/*! Microsoft TypeScript 6.0.3, Apache-2.0. Lingyuan browser adaptation removes the Node host and server. See licenses/typescript/. */',
     core,
     'setLocalizedDiagnosticMessages(' + messages + ');',
     'export const libraryFiles = ' + JSON.stringify(declarations) + ';',
     'export function compilerOptions(json, base, errors){ return convertCompilerOptionsFromJsonWorker(json,base,errors); }',
-    'export {createSourceFile, createProgram, parseConfigFileTextToJson, flattenDiagnosticMessageText,getLineAndCharacterOfPosition};',
+    'export {createSourceFile, createProgram, parseConfigFileTextToJson, flattenDiagnosticMessageText};',
+    // Use the same Program and resolution cache as diagnostics. These are the
+    // pinned version's language service operations, without a second host.
+    `export { ScriptTarget, getDefinitionAndBoundSpan, getRenameInfo, getTouchingPropertyName,
+        getTokenAtPosition, isIdentifier, isPrivateIdentifier, isStringLiteralLike,
+        isImportSpecifier, isImportClause, isNamespaceImport };
+      export function outlineFor(file) {
+        return getNavigationTree(file, NoopCancellationToken);
+      }
+      export function symbolsFor(program, query, limit) {
+        return getNavigateToItems(program.getSourceFiles(),program.getTypeChecker(),NoopCancellationToken,query,limit,false,true,program);
+      }
+      function projectFilesForSymbols(program) {
+        return program.getSourceFiles().filter(source=>!program.isSourceFileDefaultLibrary(source));
+      }
+      export function referencesFor(program,file,position) {
+        return findReferencedSymbols(program,NoopCancellationToken,projectFilesForSymbols(program),file,position);
+      }
+      export function renameFor(program,file,position,keepAliases) {
+        const node=getAdjustedRenameLocation(getTouchingPropertyName(file,position));
+        if(!nodeIsEligibleForRename(node))return;
+        const files=projectFilesForSymbols(program);
+        const options={use:FindReferencesUse.Rename,findInStrings:false,findInComments:false,
+          providePrefixAndSuffixTextForRename:keepAliases};
+        const quote=getQuotePreference(file,emptyOptions);
+        return findReferenceOrRenameEntries(program,NoopCancellationToken,files,node,position,options,
+          (entry,original,checker)=>{
+            // Follow direct imports/re-exports on request, but always preserve
+            // shorthand object properties and destructuring via TS's own edits.
+            const parent=entry.node?.parent;
+            const decorate=keepAliases || !parent || (!isImportSpecifier(parent) && !isExportSpecifier(parent));
+            return toRenameLocation(entry,original,checker,decorate,quote);
+          });
+      }
+      export function identifierName(text) {
+        const token=stringToToken(text);
+        return isIdentifierText(text,ScriptTarget.ESNext) &&
+          (token===undefined || (token>SyntaxKind.LastFutureReservedWord && token!==SyntaxKind.AwaitKeyword));
+      }`,
   ].join('\n')
 }
 
@@ -66,8 +117,9 @@ export function compilerAssets(): Plugin {
         source: [
           'Microsoft TypeScript ' + version,
           'https://www.npmjs.com/package/typescript/v/' + version,
-          'Modified by Lingyuan: omitted the command-line entry and Node host adapter.',
-          'Exposed a compiler-only ESM interface and included the ES2022 and DOM declaration graph with Chinese diagnostics.',
+          'Modified by Lingyuan: omitted CommonJS entry, Node host adapter, installer and tsserver.',
+          'Exposed compiler and symbol operations as ESM using one in-memory program.',
+          'Included ES2022 and DOM declaration graph with Chinese diagnostics.',
         ].join('\n'),
       })
     },
