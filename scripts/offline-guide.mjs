@@ -34,13 +34,15 @@ let html = main.replace(
   '</article>',
   '<hr><section id="privacy">' + content.replace('id="link"', 'id="privacy-link"') + '</section></article>',
 )
+// Embed media first. The tab icon also uses href, just like an ordinary link.
+for (const [ref, value] of media) html = html.replaceAll(ref, value)
 html = html
   .replace('<link rel="stylesheet" href="./style.css">', '<style>' + style + '</style>')
   .replaceAll('href="./guide.html"', 'href="#install"')
   .replaceAll('href="./privacy.html"', 'href="#privacy"')
   .replaceAll('href="./', 'href="' + site)
   .replace('LINGYUAN / 3.0', 'LINGYUAN / ' + version)
-for (const [key, value] of media) html = html.replaceAll(key, value)
-if (html.includes('src="./') || html.includes('href="./')) throw Error('Missing offline assets')
+if (html.includes('src="./') || html.includes('href="./') || /<link\b[^>]*href="https?:/i.test(html))
+  throw Error('Missing offline assets')
 await writeFile(join(dir, 'Lingyuan-' + version + '-Guide.html'), html)
 console.log('Offline guide', media.size, 'embedded assets')
