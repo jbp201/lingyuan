@@ -61,10 +61,10 @@ export type Message =
   | { type: 'link-result'; ref: string; access: Permissions }
   | { type: 'command'; thread: string; command: RemoteInput }
   | { type: 'withdraw'; ref: string; files?: FileClaim }
-  | { type: 'refresh'; thread: string }
+  | { type: 'refresh'; thread: string; guidance?: true; renew?: true }
   | { type: 'earlier'; thread: string; before: string; nonce: string }
   | { type: 'history'; snapshot: Snapshot; before: string; nonce: string }
-  | { type: 'unavailable'; thread: string }
+  | { type: 'unavailable'; thread: string; renew?: true }
   | { type: 'request-recent'; limit: 5 | 10 | 20 }
   | { type: 'request-work'; thread: string; entry: string; work: string }
   | FileRequest
@@ -104,6 +104,7 @@ export type HandOff = {
   mode: Mode
   skill?: string
   recent?: 5 | 10 | 20
+  renew?: number
   excerpt?: string
   work?: SharedResult & { entry: string }
   files?: FileGrant
@@ -579,8 +580,16 @@ export function parseWire(text: string): Wire | undefined {
       return
     case 'refresh':
     case 'unavailable':
-      if (validId(body.thread))
-        return { v: 1, id: v.id, time: v.time, body: { type: body.type, thread: body.thread } }
+      if (validId(body.thread)) {
+        const request = { type: body.type, thread: body.thread } as Extract<
+          Message,
+          { type: 'refresh' | 'unavailable' }
+        >
+        if (body.renew === true) request.renew = true
+        if (request.type === 'refresh' && body.type === 'refresh' && body.guidance === true)
+          request.guidance = true
+        return { v: 1, id: v.id, time: v.time, body: request }
+      }
       return
     case 'withdraw':
       if (validId(body.ref) && (body.files === undefined || isClaim(body.files))) return v

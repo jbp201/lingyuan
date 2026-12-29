@@ -1,0 +1,38 @@
+.ly-reopen-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ly-reopen-copy > div {
+  min-width: 0;
+  flex: 1 1 285px;
+}
+.ly-reopen-copy button {
+  min-height: 38px;
+}
+.ly-reopen-review {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.ly-reopen-copy p,
+.ly-reopen-review p {
+  margin: 0;
+}
+.ly-reopen-copy small,
+.ly-reopen-review small {
+  color: var(--muted);
+  font-size: 12px;
+}

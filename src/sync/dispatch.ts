@@ -11,6 +11,7 @@ import {
 import type { RemoteInput } from '../core/runner'
 import { dispatchKey } from '../plans/transfer'
 import { claimOf, fileLabel, REQUEST_MS } from './files/protocol'
+import { renewing } from './renewal/authority'
 
 export const terminal = (stage: DispatchStage) =>
   ['done', 'failed', 'declined', 'confirmed', 'stopped', 'unpaired'].includes(stage)
@@ -28,6 +29,7 @@ export const timeLimit = (body: Message) =>
   body.type === 'request-files' || (body.type === 'withdraw' && body.files)
     ? REQUEST_MS
     : (body.type === 'command' && body.command.kind !== 'reply') ||
+        (body.type === 'refresh' && body.renew) ||
         body.type === 'withdraw' ||
         body.type === 'run-step'
       ? 180000
@@ -40,6 +42,14 @@ export function queuedReport(
 ): DispatchRecord | undefined {
   const { body, id, time } = wire
   const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'refresh' && body.renew)
+    return {
+      ...base,
+      thread: remoteId(peer, body.thread),
+      title: '请求重新共享',
+      key: renewing(body.thread),
+      text: '请原设备重新共享这条对话，未重新发送旧回复。',
+    }
   if (body.type === 'withdraw' && body.files) return
   if (body.type === 'request-files')
     return {

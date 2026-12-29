@@ -78,6 +78,7 @@ import { lazy, Suspense } from 'react'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
 const SharedFiles = lazy(() => import('../sync/files/SharedFiles'))
+const RenewCopy = lazy(() => import('../sync/renewal/Actions').then((m) => ({ default: m.RenewCopy })))
 const OfficeReview = lazy(() => import('../office/OfficeReview'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
@@ -1237,7 +1238,11 @@ export default function ThreadView() {
           {below && !focus && (
             <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
           )}
-          {thread.sourceUnavailable ? (
+          {thread.sourceUnavailable && thread.needsShare && thread.origin ? (
+            <Suspense fallback={<Spinner />}>
+              <RenewCopy thread={thread} />
+            </Suspense>
+          ) : thread.sourceUnavailable ? (
             <p className="hint">共享已停止或配对已解除，当前显示最后一次同步的记录。</p>
           ) : (
             <>

@@ -317,7 +317,9 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
   const Icon = peer?.online ? Wifi : WifiOff
   const status = thread.sourceUnavailable
     ? peer
-      ? '共享已停止'
+      ? thread.needsShare
+        ? '需重新共享'
+        : '共享已停止'
       : '配对已解除'
     : !peer
       ? '未连接，点此恢复配对'
@@ -385,7 +387,9 @@ function StudioTile({ work, thread, entry }: { work: Artifact; thread: Thread; e
   const unavailable = !!thread.sourceUnavailable
   const label =
     unavailable && !hasFile
-      ? '原设备已停止共享'
+      ? thread.needsShare
+        ? '请在原设备重新共享一次'
+        : '原设备已停止共享'
       : hasFile
         ? record.imported
           ? '打开本机副本'

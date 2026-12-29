@@ -225,6 +225,8 @@ export type Thread = {
   sharedPlan?: SharedPlan
   localAlias?: string
   sourceUnavailable?: boolean
+  /** The original device needs a fresh share on this particular pairing. */
+  needsShare?: boolean
 }
 export type Binding = { id: string; name: string; route: Route; created: number }
 export type Skill = {
