@@ -185,6 +185,25 @@ export function usePhotoBatch(frame: Frame) {
     })
   }
 
+  function applyRegion(original: Picture, result: Picture, only: boolean) {
+    if (!isHere() || job.current || photo?.id !== original.id) return
+    // Replace, never merge. The former bitmap, thumbnail, OCR text and edit
+    // flags cannot survive into a later recognition, attachment or scan.
+    setPhotos((old) =>
+      old.map((item) =>
+        item.id === original.id
+          ? { ...result, selected: only || item.selected }
+          : only
+            ? { ...item, selected: false }
+            : item,
+      ),
+    )
+    markCopied(undefined)
+    undo(undefined)
+    select(result.id)
+    fail(undefined)
+  }
+
   function move(delta: number) {
     if (index + delta < 0 || index + delta >= photos.length || !photo) return
     undo(undefined)
@@ -421,6 +440,7 @@ export function usePhotoBatch(frame: Frame) {
     add,
     shoot,
     rotate,
+    applyRegion,
     move,
     remove,
     restore,

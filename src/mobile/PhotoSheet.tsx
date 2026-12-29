@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
-  ArrowLeft,
-  ArrowRight,
+  Crop,
   Camera,
   Check,
   Copy,
@@ -20,6 +19,7 @@ import { usePhoto, type Frame } from './photo'
 import { maxPhotos } from './photo-images'
 import { Filmstrip, PhotoPreview, Zoom } from './PhotoPreview'
 import { usePhotoBatch, type Batch } from './use-photo-batch'
+import PhotoRegion from './PhotoRegion'
 import './camera.css'
 
 function Album({ batch, replace = false }: { batch: Batch; replace?: boolean }) {
@@ -61,23 +61,15 @@ function Album({ batch, replace = false }: { batch: Batch; replace?: boolean }) 
   )
 }
 
-function Tools({ batch }: { batch: Batch }) {
-  const { photos, move, index, remove, rotate, shoot } = batch
+function Tools({ batch, openRegion }: { batch: Batch; openRegion: () => void }) {
+  const { photos, remove, rotate, shoot } = batch
   const group = photos.length > 1
   return (
     <div className="ly-photo-edit" role="group" aria-label="编辑当前照片" data-group={group}>
-      {group && (
-        <>
-          <button type="button" disabled={!index} onClick={() => move(-1)}>
-            <ArrowLeft />
-            前移
-          </button>
-          <button type="button" disabled={index === photos.length - 1} onClick={() => move(1)}>
-            <ArrowRight />
-            后移
-          </button>
-        </>
-      )}
+      <button type="button" aria-label="裁切与遮挡" onClick={openRegion}>
+        <Crop />
+        裁切遮挡
+      </button>
       <button type="button" onClick={rotate} title="顺时针旋转 90°">
         <RotateCw />
         旋转
@@ -103,6 +95,8 @@ function Actions({ batch }: { batch: Batch }) {
   const { photos, chosen, finishImages, recognize, fresh } = batch
   const many = photos.length > 1
   const count = chosen.length
+  const region = count === 1 && chosen[0].cropped
+  const protectedPixels = chosen.some((item) => item.masked || item.cropped)
   const reason = batch.limit(count)
   if (!count)
     return (
@@ -115,9 +109,18 @@ function Actions({ batch }: { batch: Batch }) {
       <button type="button" disabled={!!reason} onClick={() => finishImages(false)}>
         <MessageSquare />
         <span>
-          {many ? '加入 ' + count + ' 张图到草稿' : '问这张图'}
-          <small className={reason ? 'ly-photo-limit' : undefined}>
-            {reason || (fresh ? '放入新对话，保留原来的草稿' : '放入当前草稿，发送后模型才能看到')}
+          {region ? '问这个局部' : many ? '加入 ' + count + ' 张图到草稿' : '问这张图'}
+          <small className={reason || protectedPixels ? 'ly-photo-limit' : undefined}>
+            {reason ||
+              (protectedPixels
+                ? batch.existing.length
+                  ? '草稿原有 ' + batch.existing.length + ' 份材料会保留，发送前请核对。'
+                  : count === 1
+                    ? '只把处理后的图片加入草稿，发送前可核对。'
+                    : '按当前勾选加入草稿，请核对每张图片。'
+                : fresh
+                  ? '放入新对话，保留原来的草稿'
+                  : '放入当前草稿，发送后模型才能看到')}
           </small>
         </span>
       </button>
@@ -253,6 +256,7 @@ function Sheet({ frame }: { frame: Frame }) {
     ask,
   } = batch
   const [zoom, expand] = useState(false)
+  const [region, openRegion] = useState(false)
   const alert = useRef<HTMLParagraphElement>(null)
   useLayoutEffect(() => {
     if (problem) alert.current?.scrollIntoView({ block: 'nearest' })
@@ -287,7 +291,7 @@ function Sheet({ frame }: { frame: Frame }) {
                 <Review batch={batch} />
               ) : (
                 <>
-                  <Tools batch={batch} />
+                  <Tools batch={batch} openRegion={() => openRegion(true)} />
                   {removed && (
                     <button type="button" className="ly-photo-undo" onClick={restore}>
                       <Undo2 size={16} />
@@ -302,6 +306,15 @@ function Sheet({ frame }: { frame: Frame }) {
           </>
         )}
       </Modal>
+      {region && photo && (
+        <PhotoRegion
+          key={photo.id}
+          photo={photo}
+          multi={count > 1}
+          close={() => openRegion(false)}
+          apply={(result, only) => batch.applyRegion(photo, result, only)}
+        />
+      )}
       {zoom && photo && <Zoom photo={photo} close={() => expand(false)} />}
       {question && (
         <Confirm

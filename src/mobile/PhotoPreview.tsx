@@ -1,11 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Check, CheckCheck, Circle, Expand, Minus, Plus, RotateCcw } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCheck,
+  Circle,
+  Expand,
+  Minus,
+  Plus,
+  RotateCcw,
+} from 'lucide-react'
 import { useImageGesture } from '../scan/use-image-gesture'
 import { Modal } from '../ui/primitives'
 import type { Picture } from './photo-images'
 import type { Batch } from './use-photo-batch'
 
-function useImageURL(photo: Picture | undefined) {
+export function useImageURL(photo: Picture | undefined) {
   const [url, set] = useState('')
   useLayoutEffect(() => {
     if (!photo) return
@@ -16,12 +26,20 @@ function useImageURL(photo: Picture | undefined) {
   return url
 }
 
-export function Zoom({ photo, close }: { photo: Picture; close: () => void }) {
+export function Zoom({
+  photo,
+  close,
+  title = '照片预览',
+}: {
+  photo: Picture
+  close: () => void
+  title?: string
+}) {
   const url = useImageURL(photo)
   const { host, rect, scale, zoom, reset, handlers } = useImageGesture(photo, {})
   return (
     <Modal
-      title="照片预览"
+      title={title}
       close={close}
       extra="ly-photo-zoom"
       wide
@@ -93,6 +111,18 @@ export function Filmstrip({ batch }: { batch: Batch }) {
   const all = batch.chosen.length === list.length
   return (
     <div className="ly-photo-rail">
+      {!review && (
+        <button
+          type="button"
+          className="ly-strip-move"
+          aria-label="前移"
+          title="前移"
+          disabled={!!busy || !index}
+          onClick={() => batch.move(-1)}
+        >
+          <ArrowLeft size={18} />
+        </button>
+      )}
       <div
         className="ly-photo-strip"
         aria-label={review ? '逐张核对' : '照片顺序'}
@@ -151,6 +181,18 @@ export function Filmstrip({ batch }: { batch: Batch }) {
           )
         })}
       </div>
+      {!review && (
+        <button
+          type="button"
+          className="ly-strip-move"
+          aria-label="后移"
+          title="后移"
+          disabled={!!busy || index === list.length - 1}
+          onClick={() => batch.move(1)}
+        >
+          <ArrowRight size={18} />
+        </button>
+      )}
       {!review && list.length > 4 && (
         <button type="button" className="ly-photo-all" disabled={!!busy} onClick={batch.toggleAll}>
           <CheckCheck size={18} />

@@ -18,6 +18,8 @@ export type Picture = {
   height: number
   thumb: string
   selected: boolean
+  cropped?: boolean
+  masked?: boolean
   words?: string
   issue?: string
   checked?: boolean
