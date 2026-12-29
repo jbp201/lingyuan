@@ -223,6 +223,8 @@ export interface ToolContext {
 export interface ToolPreview {
   summary: string
   detail?: string
+  /** A read-only operation can also require consent to disclose local results. */
+  confirmRead?: boolean
   prepared?: unknown
   /** Release an unused preview ticket after a denial, cancellation or completion. */
   dispose?: () => void | Promise<void>

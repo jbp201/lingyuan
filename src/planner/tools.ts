@@ -16,6 +16,7 @@ import {
 import type { Change, PlannerLinks, Priority, Task, TaskState } from './contracts'
 import { duplicates, finish, fresh, normalize, priorities, rank, states, step } from './tasks'
 import { planner, type PlannerStore } from './store'
+import { redactShare } from '../sync/wire'
 
 const string = (maxLength: number) => ({ type: 'string', minLength: 1, maxLength })
 const value = (input: unknown) => (typeof input === 'string' ? input.trim() : '')
@@ -116,7 +117,7 @@ export function plannerTools(owner: string, links: PlannerLinks = {}): Tool[] {
       name: 'query_tasks',
       risk: 'read',
       description:
-        '只读查询灵元日程中的本机事项，按本机时区筛选标题、状态或起止日期，跨日事项只返回一次。若当前对话关联项目，仅查询该项目。指定 id 才返回说明和步骤。不会查询外部日历。',
+        '仅当用户明确需要查找已有日程、待办、提醒或排期冲突时使用。普通问答、学习制卡和文稿材料核对不使用。按本机时区、标题、状态或日期筛选，项目对话只查询本项目。指定 id 才返回说明和步骤。有匹配项时由本机用户逐次确认，拒绝后停止查询。',
       parameters: schema({
         id: string(80),
         keyword: string(120),
@@ -126,7 +127,7 @@ export function plannerTools(owner: string, links: PlannerLinks = {}): Tool[] {
         overdue: { type: 'boolean' },
         limit: { type: 'integer', minimum: 1, maximum: 30 },
       }),
-      async execute(args, ctx) {
+      async prepare(args, ctx) {
         const store = current(ctx)
         await store.load()
         const view = store.read()
@@ -148,7 +149,7 @@ export function plannerTools(owner: string, links: PlannerLinks = {}): Tool[] {
               ((!first && !last) || overlaps(item, first || '1000-01-01', last || '9999-12-31')),
           )
           .sort(rank)
-        return JSON.stringify({
+        const result = {
           today: dateKey(),
           timeZone: localZone(),
           total: found.length,
@@ -166,7 +167,60 @@ export function plannerTools(owner: string, links: PlannerLinks = {}): Tool[] {
               steps: item.checklist.map((row) => ({ title: row.title, done: row.done })),
             }),
           })),
-        })
+        }
+        const records = result.tasks
+        const version = new Map(found.slice(0, records.length).map((t) => [t.id, t.updated]))
+        const output = redactShare(JSON.stringify(result))
+        const details = records
+          .map((t, i) =>
+            [
+              String(i + 1) + '. ' + t.title,
+              [
+                t.schedule,
+                states[t.state],
+                priorities[t.priority],
+                t.overdue ? '已逾期' : '未逾期',
+                t.milestone ? '里程碑' : '普通事项',
+              ].join(' · '),
+              t.project && '所属项目　' + t.project,
+              t.details && '说明　' + t.details,
+              ...(t.steps || []).map((row) => (row.done ? '☑ ' : '□ ') + row.title),
+              '事项编号　' + t.id,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          )
+          .join('\n\n')
+        return {
+          summary: records.length ? '核对 ' + records.length + ' 条本机日程' : '本机日程没有匹配项',
+          confirmRead: !!records.length,
+          detail: records.length
+            ? redactShare(
+                [
+                  '只在本机确认。允许后，所选模型将收到下方事项、查询日期、时区和匹配数量。已共享对话中的回复可能引用这些信息。',
+                  result.today +
+                    ' · ' +
+                    result.timeZone +
+                    ' · 匹配 ' +
+                    result.total +
+                    ' 条，本次最多提供 ' +
+                    records.length +
+                    ' 条',
+                  details,
+                ].join('\n\n'),
+              )
+            : undefined,
+          prepared: { version, output },
+        }
+      },
+      async execute(_, ctx) {
+        const view = current(ctx).read()
+        const snapshot = ctx.prepared as { version: Map<string, number>; output: string } | undefined
+        if (!snapshot || !view.ready) throw Error('请重新发起日程查询。')
+        const latest = new Map(view.items.map((t) => [t.id, t.updated]))
+        for (const [key, updated] of snapshot.version)
+          if (latest.get(key) !== updated) throw Error('这份日程在确认时已有变动，请重新查询。')
+        return snapshot.output
       },
     },
     {

@@ -609,7 +609,11 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       },
       {
         signal: control.signal,
-        tools: user.writing ? [] : user.planStep ? toolsForStep(tools, user.planStep) : tools,
+        tools: user.writing
+          ? []
+          : user.planStep
+            ? toolsForStep(tools, user.planStep, materials.length > 0)
+            : tools,
         onEvent,
         approve: (request, signal) => localDecision(tid, request, signal),
       },

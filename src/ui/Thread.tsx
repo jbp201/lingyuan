@@ -391,7 +391,13 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       <div className="row">
         <ShieldCheck size={17} />
         <strong>
-          {a.risk === 'command' ? '确认运行命令' : a.risk === 'external' ? '确认访问外部服务' : '确认修改'}
+          {a.name === 'query_tasks'
+            ? '确认向模型提供日程'
+            : a.risk === 'command'
+              ? '确认运行命令'
+              : a.risk === 'external'
+                ? '确认访问外部服务'
+                : '确认修改'}
         </strong>
       </div>
       <p>{a.summary}</p>

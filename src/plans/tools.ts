@@ -93,14 +93,15 @@ export function planTool(code: boolean, receive: (p: WorkPlan) => void): Tool {
   }
 }
 
-export function toolsForStep(tools: Tool[], link: PlanLink): Tool[] {
+export function toolsForStep(tools: Tool[], link: PlanLink, checkingMaterial = false): Tool[] {
   const product = link.product
   if (product === 'answer') return []
   const expected = product === 'inspect' ? undefined : operations[product]
   const subset = tools.filter((tool) => {
     if (tool.name === expected) return true
     if (tool.risk !== 'read') return false
-    if (tool.name === 'query_tasks') return product === 'schedule' || product === 'inspect'
+    if (tool.name === 'query_tasks')
+      return product === 'schedule' || (product === 'inspect' && !checkingMaterial)
     return (
       product === 'inspect' ||
       codeProduct(product) ||

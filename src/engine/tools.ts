@@ -159,7 +159,7 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     }
     check(signal)
     entry.summary = clip(safe(proposal?.summary || call.name), 512)
-    if (risk !== 'read') {
+    if (risk !== 'read' || proposal?.confirmRead) {
       publish({ ...entry })
       check(signal)
       const decision = env.approve

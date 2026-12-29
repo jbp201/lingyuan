@@ -288,7 +288,12 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
         name,
         risk,
         status,
-        summary: name === 'analyze_table' ? '原设备本机数据分析' : redactShare(summary.slice(0, 280)),
+        summary:
+          name === 'analyze_table'
+            ? '原设备本机数据分析'
+            : name === 'query_tasks'
+              ? '原设备本机日程查询'
+              : redactShare(summary.slice(0, 280)),
         args: {},
         startedAt,
         endedAt,
@@ -297,6 +302,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     const detail = m.approval.detail || ''
     if (
       m.approval.name !== 'analyze_table' &&
+      m.approval.name !== 'query_tasks' &&
       peer.permission.review &&
       detail.length <= 32000 &&
       redactShare(detail) === detail
