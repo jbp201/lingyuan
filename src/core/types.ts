@@ -312,6 +312,7 @@ export type UiState = {
     | 'appearance'
     | 'intro'
     | 'outputs'
+    | 'pdfPlans'
   draft: string
   localOnly?: boolean
   web?: WebMode

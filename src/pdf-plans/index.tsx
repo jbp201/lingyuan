@@ -1,7 +1,8 @@
 import { lazy, Suspense, useMemo, useRef, useState, type DragEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, ChevronRight, Download, LibraryBig } from 'lucide-react'
-import { safeError, scope } from '../core/app'
+import { safeError, scope, show as setUI, useData, useUI } from '../core/app'
+import { useConversationModel } from '../core/conversation-model'
 import { account, engine } from '../core/models'
 import { requestRoute } from '../core/task-mode'
 import type { Binding } from '../core/types'
@@ -60,6 +61,27 @@ function defaultName(proposal: Proposal) {
   let name = stem
   for (let i = 2; nameIssue(name, proposal); i++) name = stem + ' ' + i
   return name
+}
+
+// Keep the work session mounted while Home moves its composer between
+// the center column and the phone dock at the responsive breakpoint.
+export function PdfPlansDialog() {
+  const { thread: id, project, nextBinding, draft, attachments, effort } = useUI()
+  const thread = useData((state) => state.threads.find((t) => t.id === id))
+  const defaultEffort = useData((state) => state.thinking)
+  const plan = useConversationModel(thread, project, nextBinding)
+  if (thread?.origin) return null
+  return (
+    <PdfPlans
+      key={scope() + '/' + (id ?? 'home')}
+      initial={draft}
+      attachments={attachments.length}
+      binding={plan.binding}
+      unavailable={plan.problem}
+      effort={effort ?? thread?.effort ?? defaultEffort}
+      close={() => setUI({ activeDialog: undefined })}
+    />
+  )
 }
 
 export default function PdfPlans({ initial, attachments, binding, effort, unavailable, close }: Props) {

@@ -208,7 +208,9 @@ export function RequestPanel({
           aria-label="PDF 排页要求"
           placeholder={
             local
-              ? '例如「提取第 1 到 3 页」或「每 2 页一份」。多份原件请写 A、B 等代号。'
+              ? sources.length > 1
+                ? '例如「按当前顺序合并」或「各取首页」。指定页码时，写上方的原件代号。'
+                : '例如「提取第 1 到 3 页」或「每 2 页一份」。'
               : '例如「将 A 的首页放在 B 的最后一页前，其他页按原顺序接在后面」'
           }
           rows={4}
@@ -232,6 +234,15 @@ export function RequestPanel({
           )}
         </div>
         {prompt.trim().length > max && <p className="pdpl-warn">要求过长，请精简至 {max} 字以内。</p>}
+        {local && sources.length > 1 && (
+          <p className="pdpl-hint">
+            页码按每份原件单独算。例如{' '}
+            <code>
+              {sources[0].id}:1; {sources[1].id}:*
+            </code>{' '}
+            表示先放 {sources[0].id} 的首页，再接上 {sources[1].id} 的全部页。
+          </p>
+        )}
         {!!suggestions.length && (
           <div className="pdpl-chips" aria-label="填入示例要求">
             {suggestions.map((example) => (

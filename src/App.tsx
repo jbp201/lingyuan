@@ -99,6 +99,7 @@ const Vault = lazy(() => import('./vault'))
 const Notes = lazy(() => import('./notes'))
 const Samples = lazy(() => import('./ui/Samples'))
 const PdfOutput = lazy(() => import('./ui/PdfOutput'))
+const PdfPlansDialog = lazy(() => import('./pdf-plans').then((m) => ({ default: m.PdfPlansDialog })))
 const AnalysisPicker = lazy(() => import('./python/agent').then((m) => ({ default: m.AnalysisPicker })))
 const LayoutPanel = lazy(() => import('./ui/LayoutPanel'))
 const AppearancePanel = lazy(() => import('./ui/Appearance'))
@@ -962,6 +963,11 @@ export function App() {
         </Suspense>
       )}
       <AccountDialogs />
+      {activeDialog === 'pdfPlans' && (
+        <Suspense fallback={null}>
+          <PdfPlansDialog />
+        </Suspense>
+      )}
       {activeDialog === 'intro' && (
         <Suspense fallback={null}>
           <Tour />
