@@ -118,6 +118,8 @@ function ProjectView({
   const [closing, discard] = useState('')
   const [loading, reload] = useState('')
   const [command, approve] = useState<LocalCommand>()
+  const [preparing, setPreparing] = useState(false)
+  const bundling = useRef<AbortController | null>(null)
   const cache = useRef(new Map<string, EditorSnapshot>())
   const main = useRef<HTMLDivElement>(null)
   const center = useRef<HTMLDivElement>(null)
@@ -132,6 +134,10 @@ function ProjectView({
         lastPage ??
         state.files.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.path)
   const runnable = active && scriptKind(active.path)
+  const linkedScript =
+    active &&
+    (runnable === 'javascript' || runnable === 'typescript') &&
+    /\b(?:import\b|export\s+(?:type\s*)?[{*]|require\s*\()/.test(active.text)
   const busy = state.opening || state.writing || state.running || reviewingBatch
   const savingBatch = state.draftBatch?.entries.some((entry) => entry.next.path === state.active)
   const saveLabel = savingBatch
@@ -156,6 +162,12 @@ function ProjectView({
     pending.current = null
     progress(undefined)
   }
+  useEffect(
+    () => () => {
+      bundling.current?.abort()
+    },
+    [active?.path],
+  )
   useEffect(
     () => () => {
       pending.current?.abort()
@@ -380,6 +392,32 @@ function ProjectView({
         if (pending.current === controller) {
           pending.current = null
           progress(undefined)
+        }
+      }
+    })
+  }
+  function reviewModules() {
+    if (!active) return
+    if (bundling.current) {
+      bundling.current.abort()
+      return
+    }
+    stopInspection()
+    const controller = (bundling.current = new AbortController())
+    setPreparing(true)
+    perform(async () => {
+      try {
+        const ready = await workspace.prepareModules(active, controller.signal)
+        if (controller.signal.aborted) return
+        if (workspace.active?.path !== active.path || workspace.active.text !== active.text)
+          throw Error('入口内容已更改，请重新准备。')
+        approve(ready)
+      } catch (e) {
+        if (!controller.signal.aborted) throw e
+      } finally {
+        if (bundling.current === controller) {
+          bundling.current = null
+          setPreparing(false)
         }
       }
     })
@@ -727,12 +765,23 @@ function ProjectView({
                   {/\.(?:csv|tsv)$/i.test(active.path) ? '数据分析' : '工作室'}
                 </button>
               )}
+              {active && linkedScript && (
+                <button
+                  className="lyc-button"
+                  title="检查本地相对导入，再按所列快照运行"
+                  onClick={reviewModules}
+                  disabled={busy}
+                >
+                  {preparing ? <LoaderCircle className="spin" /> : <Play />}
+                  {preparing ? '停止准备' : '运行模块'}
+                </button>
+              )}
               {active && runnable && (
                 <button
                   className="lyc-button lyc-primary"
                   title="在隔离环境中仅运行当前脚本，无项目文件或网络权限"
                   onClick={() => run(workspace.prepareScript(active))}
-                  disabled={busy}
+                  disabled={busy || preparing}
                 >
                   <Play />
                   运行 {scriptNames[runnable]}

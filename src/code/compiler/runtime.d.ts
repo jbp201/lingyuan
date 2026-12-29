@@ -20,6 +20,7 @@ declare module 'virtual:lingyuan-compiler' {
     parseConfigFileTextToJson,
     flattenDiagnosticMessageText,
     isIdentifier,
+    isCallExpression,
     isPrivateIdentifier,
     isImportSpecifier,
     isImportClause,

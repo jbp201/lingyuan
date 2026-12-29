@@ -55,7 +55,7 @@ async function buildCompiler() {
     // Use the same Program and resolution cache as diagnostics. These are the
     // pinned version's language service operations, without a second host.
     `export { ScriptTarget, getDefinitionAndBoundSpan, getRenameInfo, getTouchingPropertyName,
-        getTokenAtPosition, isIdentifier, isPrivateIdentifier, isStringLiteralLike,
+        getTokenAtPosition, isIdentifier, isPrivateIdentifier, isStringLiteralLike, isCallExpression,
         isImportSpecifier, isImportClause, isNamespaceImport };
       export function outlineFor(file) {
         return getNavigationTree(file, NoopCancellationToken);

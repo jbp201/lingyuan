@@ -75,6 +75,7 @@ export type LocalCommand =
       type: 'isolated'
       lease: string
       source: SourceFile
+      bundle?: import('./modules').LocalModule
       runId?: string
       preview: string
     }
@@ -971,6 +972,20 @@ export class CodeWorkspace {
         source.text,
     }
   }
+  async prepareModules(
+    source: SourceFile,
+    signal: AbortSignal,
+    runId?: string,
+    lease = this.#lease(),
+  ): Promise<LocalCommand> {
+    this.assertCurrent(lease)
+    const { prepareModules } = await import('./modules')
+    const entry = { path: source.path, text: source.text }
+    const bundle = await prepareModules(this, entry, lease, signal, !!runId)
+    signal.throwIfAborted()
+    this.assertCurrent(lease)
+    return { type: 'isolated', lease, source: entry, runId, bundle, preview: bundle.preview }
+  }
   #output(id: string, text: string) {
     this.#set({
       runs: this.#state.runs.map((row) =>
@@ -1000,7 +1015,10 @@ export class CodeWorkspace {
     const title =
       action.type === 'native'
         ? [action.plan.command.program, ...action.plan.command.args].join(' ')
-        : scriptNames[scriptKind(action.source.path)!] + ' · ' + action.source.path
+        : scriptNames[scriptKind(action.source.path)!] +
+          ' · ' +
+          action.source.path +
+          (action.bundle ? ' · ' + action.bundle.units.length + ' 个文件' : '')
     const runId = action.type === 'native' ? action.plan.runId : action.runId
     const row: TerminalEntry = { id, title, runId, at: Date.now(), output: '' }
     this.#set({ running: true, runs: [row, ...this.#state.runs].slice(0, 12) })
@@ -1008,7 +1026,11 @@ export class CodeWorkspace {
       const result =
         action.type === 'native'
           ? await this.#call({ type: 'run', lease, planId: action.plan.id, requestId: id })
-          : await runIsolated(action.source, id, ctrl.signal, (text) => this.#output(id, text))
+          : action.bundle
+            ? await (
+                await import('./preview')
+              ).runJavaScript(action.bundle.code, id, ctrl.signal, (text) => this.#output(id, text))
+            : await runIsolated(action.source, id, ctrl.signal, (text) => this.#output(id, text))
       this.#set({
         runs: this.#state.runs.map((item) =>
           item.id === id ? { ...item, result, output: result.output } : item,

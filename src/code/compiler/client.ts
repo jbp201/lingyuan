@@ -150,6 +150,17 @@ export class CompilerSession {
     if (result.kind !== 'script') throw new Error('未能生成 JavaScript。')
     return result.source
   }
+  async aliases(source: SourceFile, signal: AbortSignal) {
+    const result = await this.#invoke({ kind: 'aliases', source }, signal)
+    if (result.kind !== 'aliases') throw Error('未能读取目录内的路径映射。')
+    return result.table
+  }
+  async module(source: SourceFile, signal: AbortSignal) {
+    validateText(source.text)
+    const result = await this.#invoke({ kind: 'transpile', source, module: true }, signal)
+    if (result.kind !== 'script' || !result.imports) throw Error('未能分析本机脚本依赖。')
+    return { code: result.source, imports: result.imports }
+  }
   dispose() {
     clearTimeout(this.#timer)
     if (this.#cancel) {

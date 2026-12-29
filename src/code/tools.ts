@@ -74,7 +74,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
   function clean(path: string) {
     if (workspace.isDirty(path)) throw new Error('编辑器中有未保存的修改，请先保存 ' + path + '。')
   }
-  const isolated = ['javascript', 'typescript', 'python']
+  const isolated = ['javascript', 'typescript', 'python', 'modules']
   const actions =
     project.kind === 'desktop'
       ? [...isolated, 'git_status', 'git_diff', 'git_log', 'node_check', 'node_file', 'npm_run']
@@ -239,7 +239,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'run_project',
       risk: 'command',
       description:
-        '用户批准后运行项目命令。javascript、typescript 和 python 在隔离环境执行单文件，不联网、不读取其他项目文件。Python 已含 NumPy、pandas。桌面可选 Git、Node 或指定 npm 脚本。',
+        '用户批准后运行代码。多文件 JS 或 TS 用 modules 并指定 path 入口，自动准备项目内的本地相对导入与 JSON 依赖，不支持第三方包及 Node 系统接口。javascript、typescript、python 仅执行单文件。内置运行器不联网，Python 已含 NumPy 与 pandas。桌面可选 Git、Node 或指定 npm 脚本。',
       parameters: schema({ action: { type: 'string', enum: actions }, path: word, script: word }, [
         'action',
       ]),
@@ -248,11 +248,15 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
         let prepared: LocalCommand
         if (isolated.includes(String(args.action))) {
           const path = relativeName(String(args.path ?? ''))
-          if (scriptKind(path) !== args.action) throw new Error('请选择与运行语言一致的独立脚本文件。')
+          if (args.action !== 'modules' && scriptKind(path) !== args.action)
+            throw new Error('请选择与运行语言一致的独立脚本文件。')
           clean(path)
           const file = await workspace.read(path, lease)
           if (file.text.length > 160000) throw new Error('请先将运行脚本缩小到可完整审阅的范围。')
-          prepared = workspace.prepareScript(file, ctx.runId, lease)
+          prepared =
+            args.action === 'modules'
+              ? await workspace.prepareModules(file, ctx.signal, ctx.runId, lease)
+              : workspace.prepareScript(file, ctx.runId, lease)
         } else prepared = await workspace.prepareCommand(nativeCommand(args), ctx.runId, lease)
         current(ctx)
         const command = prepared.type === 'native' ? prepared.plan : undefined
@@ -260,7 +264,9 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
           summary:
             prepared.type === 'native'
               ? [prepared.plan.command.program, ...prepared.plan.command.args].join(' ')
-              : '在沙盒运行 ' + prepared.source.path,
+              : '在沙盒运行 ' +
+                prepared.source.path +
+                (prepared.bundle ? ' 及本地依赖 · 共 ' + prepared.bundle.units.length + ' 个文件' : ''),
           detail: prepared.type === 'native' ? prepared.plan.preview : prepared.preview,
           prepared,
           dispose: command ? () => workspace.discard(command) : undefined,

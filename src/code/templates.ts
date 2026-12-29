@@ -157,6 +157,7 @@ console.log('本轮积分', demo.score)
 export const actions = { award }
 export const board = new Board()
 export const nextGoal = award(50)
+console.log('下一个目标', nextGoal)
 `,
       'summary.js': `import { award as points } from './src/score.js'
 

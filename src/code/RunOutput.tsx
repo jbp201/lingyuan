@@ -89,8 +89,12 @@ export function CommandApproval({
 }) {
   return (
     <Modal
-      title="允许执行这条命令？"
-      hint="仅本次有效。请核对工作目录、程序和参数。"
+      title={action.type === 'isolated' ? '运行本地模块' : '允许执行这条命令？'}
+      hint={
+        action.type === 'isolated'
+          ? '请核对将运行的代码，未保存的内容仅使用这次的快照。'
+          : '仅本次有效。请核对工作目录、程序和参数。'
+      }
       close={close}
       foot={
         <>

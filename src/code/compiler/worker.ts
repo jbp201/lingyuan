@@ -3,11 +3,21 @@ import {
   compilerOptions,
   createProgram,
   createSourceFile,
+  isCallExpression,
+  isStringLiteralLike,
+  isIdentifier,
   flattenDiagnosticMessageText,
   libraryFiles,
   parseConfigFileTextToJson,
 } from 'virtual:lingyuan-compiler'
-import type { CompilerHost, Diagnostic, Program, SourceFile as Ast } from 'typescript-browser'
+import type {
+  CompilerHost,
+  Diagnostic,
+  Program,
+  SourceFile as Ast,
+  Node,
+  StringLiteralLike,
+} from 'typescript-browser'
 import type { Issue } from '../syntax'
 import { supported, type Reply, type Task } from './protocol'
 import { editorPosition, lookup, outline } from './symbols'
@@ -221,12 +231,17 @@ function inspect(task: Extract<Task, { kind: 'inspect' }>): Reply {
   return { kind: 'report', findings: { issues, count, notes, truncated } }
 }
 
-function transpile(task: Extract<Task, { kind: 'transpile' }>) {
-  const path = filename(task.source.path)
+function transpile(task: Extract<Task, { kind: 'transpile' }>): Reply {
+  // Use a neutral virtual name for an isolated unit. .mjs and .mts would
+  // otherwise force native ESM despite our CommonJS target.
+  const path = filename(
+    task.module ? (/\.[cm]?ts$/i.test(task.source.path) ? 'unit.ts' : 'unit.js') : task.source.path,
+  )
   const options = compilerOptions(
     {
       target: 'es2022',
       module: 'commonjs',
+      ...(task.module ? { allowJs: true, outDir: '/out', noCheck: true } : {}),
       noLib: true,
       noResolve: true,
       types: [],
@@ -251,19 +266,60 @@ function transpile(task: Extract<Task, { kind: 'transpile' }>) {
   })
   if (output === undefined || result.emitSkipped)
     throw new Error('未能转译当前脚本。请检查语法，或改用项目构建。')
-  return [
-    'const __localModule = {exports:{}}',
-    'await (async function (exports, module, require) {',
-    output,
-    '})(__localModule.exports,__localModule,(name)=>{throw new Error("隔离脚本不能加载其他文件或包 "+name)})',
-  ].join('\n')
+  if (task.module) {
+    const code = output.replace(/^#![^\r\n]*/, '')
+    // Inspect emitted calls so erased TypeScript type imports and comments
+    // never cause a read of another project file.
+    const tree = createSourceFile('module.js', code, ScriptTarget.ESNext, true)
+    const imports = new Set<string>()
+    const visit = (node: Node) => {
+      if (isCallExpression(node) && isIdentifier(node.expression) && node.expression.text === 'require') {
+        const arg = node.arguments[0]
+        if (!arg || node.arguments.length !== 1 || !isStringLiteralLike(arg))
+          throw Error('运行本地模块时，导入路径必须是固定的相对路径。')
+        imports.add((arg as StringLiteralLike).text)
+      }
+      node.forEachChild(visit)
+    }
+    tree.forEachChild(visit)
+    return { kind: 'script', source: code, imports: [...imports] }
+  }
+  return {
+    kind: 'script',
+    source: [
+      'const __localModule = {exports:{}}',
+      'await (async function (exports, module, require) {',
+      output,
+      '})(__localModule.exports,__localModule,(name)=>{throw new Error("隔离脚本不能加载其他文件或包 "+name)})',
+    ].join('\n'),
+  }
 }
 
 self.onmessage = (event: MessageEvent<Task>) => {
   let reply: Reply
   try {
     const task = event.data
-    if (task.kind === 'outline') {
+    if (task.kind === 'aliases') {
+      const info = parseConfigFileTextToJson(task.source.path, task.source.text)
+      if (info.error) throw Error('请检查 ' + task.source.path + ' 文件格式。')
+      const options = info.config?.compilerOptions ?? {}
+      const paths = options.paths
+      const rules: [string, string[]][] = []
+      if (paths && typeof paths === 'object' && !Array.isArray(paths)) {
+        for (const [key, targets] of Object.entries(paths)) {
+          if (
+            Array.isArray(targets) &&
+            targets.every((t) => typeof t === 'string') &&
+            key.split('*').length <= 2
+          )
+            rules.push([key, targets])
+        }
+      }
+      reply = {
+        kind: 'aliases',
+        table: { root: typeof options.baseUrl === 'string' ? options.baseUrl : '.', rules },
+      }
+    } else if (task.kind === 'outline') {
       const name = filename(task.source.path)
       const saved = cache.get(name)
       const file =
@@ -271,7 +327,7 @@ self.onmessage = (event: MessageEvent<Task>) => {
           ? saved
           : createSourceFile(name, task.source.text, ScriptTarget.ESNext, true)
       reply = { kind: 'symbols', result: outline(file, task.source.path) }
-    } else reply = task.kind === 'inspect' ? inspect(task) : { kind: 'script', source: transpile(task) }
+    } else reply = task.kind === 'inspect' ? inspect(task) : transpile(task)
   } catch (error) {
     reply = { kind: 'failure', reason: error instanceof Error ? error.message : '编译器运行失败。' }
   }

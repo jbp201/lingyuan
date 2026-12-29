@@ -56,8 +56,10 @@ export interface Symbols {
   localOnly?: boolean
   checked?: RenameCheck
 }
+export type AliasTable = { root: string; rules: [string, string[]][] }
 export type Task =
-  | { kind: 'transpile'; source: SourceFile }
+  | { kind: 'aliases'; source: SourceFile }
+  | { kind: 'transpile'; source: SourceFile; module?: boolean }
   | { kind: 'outline'; source: SourceFile }
   | {
       kind: 'inspect'
@@ -70,10 +72,11 @@ export type Task =
       query?: SymbolQuery
     }
 export type Reply =
+  | { kind: 'aliases'; table: AliasTable }
   | { kind: 'failure'; reason: string }
   | { kind: 'unavailable'; reason: string }
   | { kind: 'imports'; paths: string[] }
   | { kind: 'resolved' }
-  | { kind: 'script'; source: string }
+  | { kind: 'script'; source: string; imports?: string[] }
   | { kind: 'report'; findings: Findings }
   | { kind: 'symbols'; result: Symbols }
