@@ -418,7 +418,7 @@ useData.subscribe((state, previous) => {
     return
   const next = hub().outgoing.filter((row) => {
     const packet = row.wire.body
-    if (packet.type === 'handoff') {
+    if (packet.type === 'handoff' || (packet.type === 'note' && packet.excerpt)) {
       const source = threadById(row.fromThread)
       if (state.syncConversations && source && !source.private && !source.origin) return true
       if (hub().inFlight === row.wire.id) return true
@@ -527,7 +527,7 @@ function drain() {
               !threadById(source) ||
               threadById(source)?.private))
         if (!drop) await transmit(row)
-        else if (body.type === 'handoff' || roomLost)
+        else if (body.type === 'handoff' || (body.type === 'note' && body.excerpt) || roomLost)
           report(mid, { stage: 'stopped', note: '共享权限已移除，未发送。', draft: undefined })
         if (serial !== generation) break
         if (hub().reports.some((r) => r.id === mid && r.stage === 'sending')) report(mid, { stage: 'sent' })
@@ -1456,7 +1456,19 @@ async function deliver(peer: Peer, wire: Wire) {
       } else addInbox({ id: wire.id, peer: copyPeer(peer), when: wire.time, text: body.text, title })
       toast(peer.name + ' · ' + short(body.text, 90))
     } else {
-      addInbox({ id: wire.id, peer: copyPeer(peer), when: wire.time, text: body.text, title })
+      addInbox({
+        id: wire.id,
+        peer: copyPeer(peer),
+        when: wire.time,
+        text: body.text,
+        title,
+        excerpt: body.excerpt,
+      })
+      if (body.excerpt) {
+        await persist()
+        if (serial === generation)
+          await receipt(peer, wire.id, '摘录已送达设备的接收记录，未启动任务。', 'confirmed')
+      }
       remind('灵元设备接力', '收到一条新留言。', 'link')
     }
   } else if (body.type === 'bundle') await receiveFile(peer, wire, body)
@@ -1532,6 +1544,21 @@ registerRemoteHandler(async (origin, command) => {
     throw new Error('跨设备回复请控制在 6 万字以内。')
   await forward(peer, { type: 'command', thread: origin.originalId, command })
 })
+export async function handOffText(peer: Peer, tid: string, text: string) {
+  const t = threadById(tid)
+  if (
+    !t ||
+    t.origin ||
+    t.private ||
+    t.archived ||
+    !data().syncConversations ||
+    !addr(peer)?.permission.share
+  )
+    throw Error('请先核对原对话和配对设备的共享范围。')
+  const content = redactShare(text.trim())
+  if (!content || content.length > 36000) throw Error('请先把摘录整理到 1 至 36,000 字符内。')
+  return forward(peer, { type: 'note', title: '对话摘录', text: content, excerpt: true }, undefined, tid)
+}
 export async function handOver(
   peer: Peer,
   tid: string,

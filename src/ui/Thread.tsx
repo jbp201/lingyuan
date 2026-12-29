@@ -33,6 +33,7 @@ import {
   patchThread,
   saveAside,
   scope,
+  short,
   show,
   ui,
   toast,
@@ -348,6 +349,26 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
                 title="演示文稿"
                 note="按章节或标题分页"
                 onClick={() => void create('slides')}
+              />
+              <Row
+                icon={GraduationCap}
+                title="学习卡片"
+                note="回看回复，选词填空或请模型出题"
+                onClick={() => {
+                  setOpen(false)
+                  go('study', {
+                    studyRequest: {
+                      id: id(),
+                      clips: [
+                        {
+                          text: entry.text,
+                          source: short(thread.title, 196) + ' · 灵元回复',
+                          origin: { key: 'answer:' + entry.id },
+                        },
+                      ],
+                    },
+                  })
+                }}
               />
             </div>
           )}
@@ -798,7 +819,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             />
             <Row
               title="交给另一台设备继续"
-              note="选择几段正文，由对方开新任务并使用它的模型"
+              note="可以只传摘录，或由对方新建任务并使用它的模型"
               icon={GitBranch}
               onClick={() => delegate(true)}
             />

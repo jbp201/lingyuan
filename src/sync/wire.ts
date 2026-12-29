@@ -68,7 +68,7 @@ export type Message =
       file?: string
       stage?: 'waiting' | 'running' | 'stopped' | 'declined' | 'confirmed'
     }
-  | { type: 'note'; title: string; text: string }
+  | { type: 'note'; title: string; text: string; excerpt?: boolean }
   | {
       type: 'bundle'
       id: string
@@ -128,6 +128,7 @@ export type DispatchRecord = {
 }
 export type InboxItem = {
   peer: PeerRef
+  excerpt?: boolean
   id: string
   thread?: string
   when: number
@@ -686,7 +687,13 @@ export function parseWire(text: string): Wire | undefined {
       if (typeof body.text === 'string' && validId(body.ref) && (!body.file || validId(body.file))) return v
       return
     case 'note':
-      if (typeof body.text === 'string' && typeof body.title === 'string') return v
+      if (
+        typeof body.text === 'string' &&
+        typeof body.title === 'string' &&
+        (body.excerpt === undefined ||
+          (body.excerpt === true && body.text.length <= 36000 && body.title.length <= 120))
+      )
+        return v
       return
     case 'bundle':
       if (

@@ -37,6 +37,8 @@ export function queuedReport(
 ): DispatchRecord | undefined {
   const { body, id, time } = wire
   const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'note' && body.excerpt)
+    return { ...base, title: '仅发送摘录', text: '对方收到文字后自主决定如何处理，不会自动发起任务。' }
   if (body.type === 'space-share' || body.type === 'space-end')
     return {
       ...base,

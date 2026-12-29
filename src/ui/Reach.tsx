@@ -615,8 +615,14 @@ export function InboxPanel() {
                   >
                     复制
                   </button>
-                  <button className="btn primary" onClick={() => newChat(selected.text)}>
-                    带入对话
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      newChat(selected.text)
+                      if (selected.excerpt) show({ localOnly: true })
+                    }}
+                  >
+                    {selected.excerpt ? '放入仅本机草稿' : '带入对话'}
                   </button>
                 </>
               )}
