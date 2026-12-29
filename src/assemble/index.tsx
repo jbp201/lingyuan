@@ -18,11 +18,12 @@ import { ExportDialog } from './ExportDialog'
 import { Actions, Grid, groupSize } from './Grid'
 import { keys, remove, type Deck, type Sheet } from './pages'
 import { Enlarged } from './preview'
-import { deskFor } from './session'
+import { deskFor, type AssembleDesk } from './session'
 import { Sources } from './Sources'
 import './assemble.css'
 
 export type { AssembleProps, AssembleRequest } from './contract'
+type WorkspaceProps = AssembleProps & { desk?: AssembleDesk }
 type Dialog = 'sources' | 'range' | 'move' | 'export' | 'guide' | 'clear' | 'errors'
 
 function Start({
@@ -83,8 +84,8 @@ function Start({
   )
 }
 
-function Workspace(props: AssembleProps) {
-  const [desk] = useState(() => deskFor(props.scope))
+function Workspace(props: WorkspaceProps) {
+  const [desk] = useState(() => props.desk ?? deskFor(props.scope))
   const { deck, progress, notice, errors, queued } = useSyncExternalStore(desk.subscribe, desk.get)
   const { pages, sources, picked } = deck
   const [dialog, open] = useState<Dialog>()
@@ -156,7 +157,10 @@ function Workspace(props: AssembleProps) {
         e.isComposing ||
         e.altKey ||
         progress ||
-        document.querySelector('dialog[open]')
+        (document.querySelector('dialog[open]') &&
+          (!props.desk ||
+            Array.from(document.querySelectorAll('dialog[open]')).at(-1) !==
+              root.current?.closest('dialog')))
       )
         return
       const target = e.target
@@ -393,6 +397,6 @@ function Workspace(props: AssembleProps) {
   )
 }
 
-export default function Assemble(props: AssembleProps) {
+export default function Assemble(props: WorkspaceProps) {
   return <Workspace key={props.scope} {...props} />
 }

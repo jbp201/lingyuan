@@ -10,6 +10,7 @@ import {
   CodeXml,
   ChevronDown,
   ChevronRight,
+  FileStack,
   FileText,
   FileOutput,
   Folder,
@@ -94,6 +95,7 @@ import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitiv
 
 const ChooseSkill = lazy(() => import('./ChooseSkill'))
 const ChatSearch = lazy(() => import('../knowledge/ChatSearch'))
+const PdfPlans = lazy(() => import('../pdf-plans'))
 
 export function SkillIcon({ skill, size = 20 }: { skill: Skill; size?: number }) {
   const Icon = icons[skill.icon] ?? Sparkles
@@ -269,6 +271,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     | 'mode'
     | 'skills'
     | 'files'
+    | 'pdfPlans'
     | 'calculate'
     | 'options'
     | 'projects'
@@ -648,6 +651,12 @@ export function Composer({ thread }: { thread?: Thread }) {
                 <ChartScatter size={17} />
                 本机分析表格
               </button>
+              {!isRemote && (
+                <button onClick={() => setMenu('pdfPlans')}>
+                  <FileStack size={17} />
+                  本机处理 PDF
+                </button>
+              )}
               <button onClick={() => setMenu('calculate')}>
                 <Calculator size={17} />
                 本机核算
@@ -698,6 +707,19 @@ export function Composer({ thread }: { thread?: Thread }) {
         </Suspense>
       )}
       {menu === 'files' && <AttachPicker close={close} />}
+      {!isRemote && menu === 'pdfPlans' && (
+        <Suspense fallback={<Spinner />}>
+          <PdfPlans
+            key={thread?.id || 'home'}
+            initial={draft}
+            attachments={attachments.length}
+            binding={binding}
+            unavailable={plan.problem}
+            effort={effort}
+            close={close}
+          />
+        </Suspense>
+      )}
       {menu === 'calculate' && (
         <Suspense fallback={<Spinner />}>
           <MathDesk composer initial={typedExpression(draft)} close={close} />

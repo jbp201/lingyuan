@@ -1,0 +1,950 @@
+.pdpl-boundary {
+  display: contents;
+}
+.pdpl-modal,
+.pdpl-refine {
+  --pdpl-soft: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  --pdpl-edge: color-mix(in srgb, var(--accent) 19%, var(--line));
+  --lyasm-paper: #fff;
+  font-size: 14px;
+  line-height: 1.58;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pdpl-body {
+  display: block;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+}
+.pdpl-body:disabled {
+  opacity: 0.72;
+}
+.pdpl-body :where(section, div, p, li, span, b, label) {
+  min-width: 0;
+}
+.pdpl-modal .modal-scroll {
+  min-width: 0;
+}
+.pdpl-modal p,
+.pdpl-modal label,
+.pdpl-modal li {
+  overflow-wrap: anywhere;
+}
+.pdpl-modal .modal-foot,
+.pdpl-refine .modal-foot {
+  gap: 9px;
+}
+.pdpl-modal .modal-foot .btn,
+.pdpl-modal .pdpl-selectors .btn {
+  min-height: 41px;
+}
+.pdpl-modal .pdpl-hint,
+.pdpl-modal small,
+.pdpl-privacy,
+.pdpl-last,
+.pdpl-help p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pdpl-hint,
+.pdpl-modal .pdpl-warn {
+  margin-top: 8px;
+}
+.pdpl-modal .pdpl-warn,
+.pdpl-modal .pdpl-check-note,
+.pdpl-feedback[role='alert'] {
+  color: var(--warning);
+}
+.pdpl-modal .pdpl-warn {
+  font-size: 13px;
+}
+.pdpl-modal .pdpl-check-note,
+.pdpl-privacy {
+  margin-right: auto;
+}
+.pdpl-check-note {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  text-align: left;
+  min-height: 30px;
+}
+.pdpl-check-note:hover {
+  text-decoration: underline;
+}
+.pdpl-modal .pdpl-feedback,
+.pdpl-refine .pdpl-feedback {
+  flex: 1 0 100%;
+  width: 100%;
+  font-size: 13px;
+  max-height: 5em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.pdpl-feedback[role='status'] {
+  color: var(--success);
+}
+.pdpl-progress,
+.pdpl-buttons,
+.pdpl-heading,
+.pdpl-helper,
+.pdpl-modes,
+.pdpl-selectors,
+.pdpl-chips,
+.pdpl-order,
+.pdpl-pagination,
+.pdpl-modal h3,
+.pdpl-thumb-meta,
+.pdpl-delivered,
+.pdpl-open-works {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pdpl-progress {
+  width: 100%;
+}
+.pdpl-progress span {
+  flex: 1;
+  min-width: 0;
+  max-height: 4.8em;
+  overflow: auto;
+}
+.pdpl-progress svg,
+.pdpl-modal .text-btn svg {
+  flex: none;
+}
+.pdpl-buttons,
+.pdpl-chips,
+.pdpl-open-works {
+  flex-wrap: wrap;
+  gap: 7px 17px;
+}
+.pdpl-buttons {
+  margin: 9px 0;
+}
+.pdpl-buttons .text-btn,
+.pdpl-helper .text-btn {
+  min-height: 33px;
+}
+.pdpl-heading,
+.pdpl-helper {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pdpl-heading h3,
+.pdpl-modal h3 {
+  font-size: 15px;
+}
+.pdpl-heading > span,
+.pdpl-helper > small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pdpl-heading h3 svg,
+.pdpl-result-actions svg,
+.pdpl-selectors svg {
+  color: var(--accent);
+}
+.pdpl-modal textarea,
+.pdpl-modal .pdpl-field {
+  appearance: auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  background: var(--surface);
+  color: var(--text);
+}
+.pdpl-modal textarea {
+  display: block;
+  margin-top: 13px;
+  line-height: 1.58;
+  resize: vertical;
+  max-height: 45dvh;
+  min-height: 102px;
+}
+.pdpl-modal .pdpl-field:focus-visible,
+.pdpl-modal :where(textarea, input, pre):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pdpl-modal .pdpl-expression,
+.pdpl-payload,
+.pdpl-modal code {
+  font: 13px/1.7 var(--mono);
+}
+.pdpl-modal code {
+  color: var(--accent);
+}
+.pdpl-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 12px 0 0;
+  padding: 9px 0;
+  cursor: pointer;
+  font-size: 13px;
+}
+.pdpl-checkbox input,
+.pdpl-picker input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+}
+.pdpl-help,
+.pdpl-receipt {
+  margin-top: 10px;
+  text-align: left;
+  font-size: 13px;
+}
+.pdpl-help summary,
+.pdpl-receipt summary {
+  color: var(--accent);
+  padding: 6px 0;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.pdpl-help p,
+.pdpl-receipt p {
+  margin: 5px 0;
+}
+.pdpl-receipt summary svg {
+  vertical-align: -3px;
+  margin-right: 5px;
+}
+.pdpl-receipt ol {
+  margin: 6px 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+.pdpl-receipt p,
+.pdpl-receipt li {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pdpl-last {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pdpl-last .pdpl-receipt {
+  margin-top: 0;
+}
+.pdpl-modal.is-over {
+  outline: 3px solid var(--accent);
+  outline-offset: -4px;
+}
+.pdpl-drop {
+  position: absolute;
+  inset: 12px;
+  z-index: 5;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 630;
+  padding: 15px;
+  color: var(--accent);
+  text-align: center;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  border-radius: 14px;
+  border: 2px dashed var(--pdpl-edge);
+}
+.pdpl-split {
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  gap: 22px;
+}
+.pdpl-input + .pdpl-input {
+  border-left: 1px solid var(--line);
+  padding-left: 23px;
+}
+.pdpl-selectors,
+.pdpl-modes {
+  margin-top: 12px;
+}
+.pdpl-selectors button,
+.pdpl-modes button {
+  flex: 1 1 0;
+}
+.pdpl-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin: 16px 0 12px;
+  padding: 23px 15px 16px;
+  border: 1px dashed var(--pdpl-edge);
+  background: var(--pdpl-soft);
+  border-radius: 15px;
+}
+.pdpl-blank b {
+  font-size: 15px;
+}
+.pdpl-blank p {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 290px;
+}
+.pdpl-art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 78px;
+  margin-bottom: 15px;
+}
+.pdpl-art span {
+  width: 53px;
+  height: 66px;
+  position: relative;
+  padding: 5px 9px;
+  border-radius: 6px 10px 6px 6px;
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--pdpl-edge);
+  box-shadow: var(--shadow);
+  text-align: left;
+  transform: rotate(-12deg);
+  font: 700 16px/1.5 var(--mono);
+}
+.pdpl-art span:last-child {
+  margin-left: -11px;
+  transform: translateY(3px) rotate(9deg);
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.pdpl-art span:after {
+  content: '';
+  position: absolute;
+  inset: 34px 9px auto;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  color: inherit;
+  opacity: 0.55;
+  box-shadow:
+    0 8px,
+    0 16px;
+}
+.pdpl-sources,
+.pdpl-picker,
+.pdpl-keep-list {
+  padding: 0;
+  list-style: none;
+  margin: 10px 0;
+  max-height: clamp(165px, 36dvh, 390px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pdpl-sources li,
+.pdpl-picker label,
+.pdpl-keep-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pdpl-sources li > div:first-of-type {
+  flex: 1;
+}
+.pdpl-code {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+  width: 30px;
+  height: 37px;
+  font: 600 15px/1 var(--mono);
+  border-radius: 5px 9px 5px 5px;
+}
+.pdpl-sources strong,
+.pdpl-keep-list span,
+.pdpl-picker span {
+  font-weight: 580;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pdpl-sources strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pdpl-sources small {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.pdpl-order {
+  gap: 0;
+  flex: none;
+}
+.pdpl-order .icon-btn {
+  min-width: 30px;
+}
+.pdpl-picker {
+  max-height: none;
+}
+.pdpl-picker label {
+  cursor: pointer;
+  min-height: 46px;
+}
+.pdpl-picker span,
+.pdpl-keep-list span {
+  flex: 1;
+  min-width: 0;
+}
+.pdpl-picker b {
+  font: 600 12px var(--mono);
+  color: var(--accent);
+}
+.pdpl-modal .pdpl-here {
+  padding: 3px 7px;
+  border-radius: 7px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  flex: none;
+  font-size: 12px;
+}
+.pdpl-modes {
+  background: var(--panel);
+  padding: 4px;
+  border-radius: 11px;
+}
+.pdpl-modes button {
+  min-height: 34px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 570;
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+.pdpl-modes button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 5px #101d4110;
+}
+.pdpl-helper {
+  min-height: 34px;
+}
+.pdpl-chips {
+  gap: 6px;
+  margin-top: 3px;
+}
+.pdpl-chips button {
+  font-weight: 520;
+  padding: 5px 10px;
+}
+.pdpl-highlight {
+  background: var(--pdpl-soft);
+  border: 1px solid var(--pdpl-edge);
+  border-radius: 13px;
+  padding: 13px 16px;
+}
+.pdpl-highlight p {
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.pdpl-highlight .pdpl-request {
+  color: var(--muted);
+  max-height: 5em;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+.pdpl-highlight .pdpl-receipt {
+  margin-top: 4px;
+}
+.pdpl-highlight .pdpl-heading > b {
+  font-size: 14px;
+  color: var(--accent);
+}
+.pdpl-highlight .text-btn {
+  min-height: 34px;
+}
+.pdpl-difference {
+  border-left: 3px solid var(--warning);
+  padding: 9px 12px;
+  font-size: 13px;
+  margin-top: 11px;
+}
+.pdpl-difference b {
+  color: var(--warning);
+}
+.pdpl-difference p {
+  margin: 5px 0;
+}
+.pdpl-main .pdpl-previous {
+  margin-right: auto;
+}
+.pdpl-consent p {
+  margin: 9px 0;
+}
+.pdpl-consent .pdpl-checkbox {
+  margin-top: 5px;
+}
+.pdpl-consent .pdpl-help {
+  margin-top: 0;
+}
+.pdpl-what {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.pdpl-what p {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 11px 12px;
+  white-space: pre-wrap;
+  color: var(--text);
+  max-height: 22dvh;
+  overflow: auto;
+}
+.pdpl-what ul {
+  padding: 0;
+  margin: 8px 0 0;
+  max-height: 24dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.pdpl-what li {
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 11px;
+}
+.pdpl-what li + li {
+  border-top: 1px solid var(--line);
+}
+.pdpl-what li b {
+  font-family: var(--mono);
+  color: var(--accent);
+}
+.pdpl-what li strong {
+  font-weight: 550;
+}
+.pdpl-payload {
+  user-select: text;
+  margin: 6px 0 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 13px;
+  max-height: 32dvh;
+  overflow: auto;
+  background: var(--panel);
+  border-radius: 11px;
+  color: var(--text);
+}
+.pdpl-stage-review .pdpl-buttons {
+  margin: 6px 0 11px;
+}
+.pdpl-part-switch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+.pdpl-part-switch .icon-btn,
+.pdpl-pagination .icon-btn {
+  width: 40px;
+  height: 40px;
+}
+.pdpl-part-switch .pdpl-field {
+  padding: 8px 10px;
+  text-align: center;
+}
+.pdpl-sequence,
+.pdpl-part-result p {
+  font-size: 13px;
+  overflow: auto;
+  max-height: 7em;
+  user-select: text;
+}
+.pdpl-thumbnails {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.pdpl-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  align-items: stretch;
+  padding: 13px 10px 7px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pdpl-thumb:hover {
+  border-color: var(--accent);
+}
+.pdpl-thumb .lyasm-image {
+  width: 100%;
+  height: clamp(90px, 16dvh, 150px);
+}
+.pdpl-number {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  font: 600 11px/1 var(--mono);
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 5px;
+  min-width: 22px;
+  border-radius: 7px;
+}
+.pdpl-thumb-meta {
+  font-size: 12px;
+  justify-content: space-between;
+  gap: 3px;
+}
+.pdpl-thumb-meta span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+}
+.pdpl-pagination {
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 8px;
+}
+.pdpl-order-list,
+.pdpl-open-works {
+  max-height: 230px;
+  overflow: auto;
+}
+.pdpl-order-list button,
+.pdpl-source-detail {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.pdpl-order-list button:hover {
+  background: var(--hover);
+}
+.pdpl-order-list span {
+  color: var(--muted);
+  display: block;
+  font-size: 13px;
+}
+.pdpl-filename {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+.pdpl-filename label {
+  flex: 1;
+  font-size: 13px;
+}
+.pdpl-filename label input {
+  margin-top: 5px;
+}
+.pdpl-filename span {
+  padding: 10px 0;
+  color: var(--muted);
+}
+.pdpl-risks {
+  margin-top: 14px;
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.pdpl-stage-review .pdpl-checkbox {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.sheet-modal.wide.pdpl-stage-result {
+  width: min(610px, calc(100vw - 34px));
+}
+.pdpl-delivered {
+  gap: 16px;
+  background: var(--panel);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.pdpl-delivered > svg {
+  flex: none;
+  color: var(--success);
+}
+.pdpl-delivered b {
+  font-size: 16px;
+}
+.pdpl-delivered p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.pdpl-result-actions {
+  margin: 15px 0 19px;
+  gap: 8px;
+}
+.pdpl-result-actions button {
+  font-size: 13px;
+}
+.pdpl-part-result {
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  margin: 10px 0;
+}
+.pdpl-part-result p {
+  color: var(--muted);
+  margin: 7px 0;
+}
+.pdpl-part-result .pdpl-buttons {
+  margin: 3px 0 0;
+}
+.pdpl-stage-result .modal-foot .text-btn {
+  margin-right: auto;
+}
+.pdpl-stage-result .pdpl-highlight {
+  margin-bottom: 17px;
+}
+.sheet-modal.pdpl-refine.wide {
+  width: min(1170px, calc(100vw - 28px));
+  height: min(94dvh, 980px);
+  max-height: calc(95dvh - var(--top));
+}
+.pdpl-refine > .modal-scroll {
+  padding: 0;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+}
+.pdpl-refine > .modal-foot {
+  padding-block: 10px calc(10px + var(--bottom));
+}
+.pdpl-refine > .modal-title {
+  padding-block: 13px 10px;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 770px) {
+  .pdpl-split {
+    gap: 16px;
+  }
+  .pdpl-input + .pdpl-input {
+    padding-left: 16px;
+  }
+  .pdpl-order .icon-btn {
+    min-width: 28px;
+  }
+  .pdpl-selectors .btn {
+    font-size: 13px;
+    padding-inline: 7px;
+    gap: 5px;
+  }
+  .pdpl-thumbnails {
+    gap: 7px;
+  }
+}
+@media (max-width: 680px) {
+  .pdpl-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 19px;
+  }
+  .pdpl-input + .pdpl-input {
+    padding: 0;
+    border-left: 0;
+  }
+  .pdpl-modal .modal-title {
+    padding-top: 17px;
+    padding-bottom: 6px;
+  }
+  .pdpl-modal .modal-title p,
+  .pdpl-modal .pdpl-hint,
+  .pdpl-modal small {
+    font-size: 12px;
+  }
+  .pdpl-modal .modal-foot {
+    padding-top: 11px;
+    gap: 7px;
+  }
+  .pdpl-modal .modal-foot .btn,
+  .pdpl-refine .modal-foot .btn {
+    font-size: 13px;
+    padding-inline: 11px;
+  }
+  .pdpl-modes,
+  .pdpl-selectors {
+    margin-top: 8px;
+  }
+  .pdpl-modes button {
+    min-height: 37px;
+  }
+  .pdpl-modal :where(input:not([type='checkbox']), textarea, select) {
+    font-size: 16px;
+  }
+  .pdpl-modal textarea {
+    font-size: 16px;
+    min-height: 80px;
+    max-height: 150px;
+  }
+  .pdpl-blank {
+    margin: 10px 0 7px;
+    padding: 9px 12px;
+  }
+  .pdpl-blank b,
+  .pdpl-blank p,
+  .pdpl-art {
+    display: none;
+  }
+  .pdpl-order .icon-btn {
+    width: 35px;
+    height: 39px;
+  }
+  .pdpl-modal .text-btn {
+    min-height: 34px;
+  }
+  .pdpl-sources {
+    max-height: 180px;
+  }
+  .pdpl-sources li {
+    gap: 6px;
+    padding: 5px 0;
+    min-height: 56px;
+  }
+  .pdpl-sources strong {
+    font-size: 13px;
+  }
+  .pdpl-source-detail {
+    padding: 8px;
+  }
+  .pdpl-thumbnails {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pdpl-thumb {
+    padding: 13px 5px 6px;
+  }
+  .pdpl-thumb-meta {
+    font-size: 11px;
+  }
+  .pdpl-thumb .lyasm-image {
+    height: clamp(82px, 22vw, 115px);
+  }
+  .pdpl-privacy {
+    font-size: 12px;
+  }
+  .pdpl-buttons {
+    gap: 5px 14px;
+  }
+  .pdpl-chips button {
+    min-height: 36px;
+  }
+  .pdpl-main .pdpl-check-note {
+    flex-basis: 100%;
+  }
+  .pdpl-highlight {
+    padding: 11px 13px;
+  }
+  .pdpl-delivered {
+    padding: 13px;
+    gap: 12px;
+  }
+  .sheet-modal.wide.pdpl-stage-result,
+  .sheet-modal.pdpl-refine.wide {
+    width: 100%;
+  }
+  .pdpl-refine > .modal-title p {
+    font-size: 12px;
+  }
+  .pdpl-main .modal-foot .btn {
+    min-height: 43px;
+  }
+}
+@media (max-width: 405px) {
+  .pdpl-thumbnails {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pdpl-thumb .lyasm-image {
+    height: 105px;
+  }
+  .pdpl-modal .modal-scroll,
+  .pdpl-modal .modal-title,
+  .pdpl-modal .modal-foot {
+    padding-inline: 13px;
+  }
+  .pdpl-stage-result .modal-foot .btn {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .pdpl-stage-result .modal-foot .btn svg {
+    display: none;
+  }
+  .pdpl-result-actions button {
+    padding-inline: 10px;
+  }
+  .pdpl-stage-result .pdpl-part-result .pdpl-buttons {
+    gap: 6px 11px;
+  }
+}
+@media (max-width: 355px) {
+  .pdpl-main .modal-foot .btn {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .pdpl-order .icon-btn {
+    width: 32px;
+  }
+  .pdpl-buttons {
+    gap: 5px 10px;
+  }
+}
+@media (max-height: 440px) {
+  .pdpl-modal .modal-title,
+  .pdpl-refine > .modal-title {
+    padding-block: 7px;
+  }
+  .pdpl-modal .modal-title p,
+  .pdpl-refine > .modal-title p {
+    display: none;
+  }
+  .pdpl-modal .modal-foot,
+  .pdpl-refine > .modal-foot {
+    padding-block: 6px calc(7px + var(--bottom));
+  }
+  .pdpl-modal .modal-foot .btn,
+  .pdpl-refine .modal-foot .btn {
+    min-height: 35px;
+  }
+  .pdpl-body .pdpl-hint {
+    font-size: 12px;
+  }
+  .pdpl-modal .pdpl-feedback {
+    max-height: 3.2em;
+  }
+  .pdpl-modal textarea {
+    max-height: 90px;
+  }
+}
