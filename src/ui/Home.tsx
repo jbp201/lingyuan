@@ -22,6 +22,7 @@ import { defaultLayout, modes, promptNames, shortcut, starters } from './layout'
 import { icons } from './navigation'
 import { isAndroid } from '../platform'
 import { useMedia } from './media'
+import { CaptureShortcuts, PhoneStarters } from '../mobile/CaptureShortcuts'
 
 function StartActions({ role }: { role: ReturnType<typeof skillById> }) {
   const layout = useData((s) => s.layout) || defaultLayout
@@ -80,12 +81,13 @@ export function Home() {
             <h1 title={label}>{label || (mobile ? '新对话' : '准备做什么？')}</h1>
             {role && <p>{role.description}</p>}
           </div>
-          <Composer />
-          <StartActions role={role} />
+          {mobile ? <CaptureShortcuts /> : <Composer />}
+          {(!mobile || role) && <StartActions role={role} />}
         </div>
         <div className="ly-start-library">
           <Attention />
           <DeviceActions home />
+          {mobile && !hasHistory && !role && !fixed.length && <PhoneStarters />}
           {(!!fixed.length || managing) && (
             <HomePins
               pins={fixed}
@@ -96,7 +98,7 @@ export function Home() {
             />
           )}
           {layout.showAgenda && due > 0 && <PlannerCompact scope={scope()} open={openPlan} />}
-          {layout.showRecent && <ContinueWork index={index || []} />}
+          {layout.showRecent && <ContinueWork index={index || []} limit={mobile ? 3 : 5} />}
           <section className="ly-start-shelf">
             <div className="ly-shelf-heading">
               <button
@@ -148,7 +150,7 @@ export function Home() {
               })}
             </div>
           </section>
-          {!hasHistory && !role && (
+          {!mobile && !hasHistory && !role && (
             <nav className="ly-start-help" aria-label="第一次使用">
               <button onClick={() => show({ activeDialog: 'manual' })}>
                 <BookOpenText size={15} />
@@ -162,6 +164,11 @@ export function Home() {
           )}
         </div>
       </div>
+      {mobile && (
+        <div className="ly-phone-dock">
+          <Composer />
+        </div>
+      )}
     </div>
   )
 }

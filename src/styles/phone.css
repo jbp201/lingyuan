@@ -1,0 +1,428 @@
+.ly-phone-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+}
+.ly-phone-quick button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 82px;
+  padding: 8px 0;
+  border-radius: 18px;
+  position: relative;
+  font-size: 13px;
+  font-weight: 540;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.ly-phone-quick button > svg {
+  stroke-width: 1.7;
+  color: var(--text);
+}
+.ly-phone-quick button:active {
+  background: var(--hover);
+  transform: scale(0.98);
+}
+.ly-phone-starts,
+.ly-phone-quick {
+  background: var(--surface);
+  border-radius: 21px;
+}
+.ly-phone-starts button {
+  width: 100%;
+  min-height: 57px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 17px;
+  position: relative;
+  text-align: left;
+  font-size: 15px;
+}
+.ly-phone-starts button + button::before {
+  position: absolute;
+  content: '';
+  inset: 0 17px auto 50px;
+  height: 1px;
+  background: var(--divider);
+}
+.ly-phone-starts button:active {
+  background: var(--hover);
+}
+.ly-phone-starts button span {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.5;
+}
+.ly-phone-starts svg {
+  height: 20px;
+  width: 20px;
+  stroke-width: 1.65;
+  color: var(--muted);
+}
+.ly-phone-starts svg:last-child {
+  height: 15px;
+  width: 15px;
+  color: var(--subtle);
+}
+.workspace .home-surface.ly-start-touch {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper-grey);
+}
+.workspace .ly-start-touch .home-inner {
+  padding: 12px clamp(15px, 4.6vw, 26px) 30px;
+  gap: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: min(100%, 750px);
+  flex: 1;
+  min-height: 0;
+  scrollbar-width: none;
+  scroll-padding-bottom: 32px;
+}
+.workspace .ly-start-touch .ly-start-main {
+  z-index: 0;
+}
+.workspace .ly-start-touch .home-hero {
+  display: flex;
+  text-align: left;
+  align-items: flex-start;
+  padding: 9px 6px 23px;
+}
+.workspace .ly-start-touch .home-hero h1 {
+  font-size: clamp(28px, 7.5vw, 34px);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+.workspace .ly-start-touch .home-hero p {
+  margin: 8px 0 0;
+}
+.workspace .ly-start-touch .ly-start-library {
+  gap: 16px;
+}
+.workspace .ly-start-touch .ly-start-library .home-recent {
+  padding: 14px 14px 6px;
+  background: var(--surface);
+  border-radius: 20px;
+}
+.ly-start-touch .home-recent .ly-recents-tabs {
+  display: none;
+}
+.workspace .ly-start-touch .home-recent .recent-item {
+  height: auto;
+  min-height: 48px;
+  padding-inline: 2px;
+  font-size: 14px;
+  gap: 10px;
+}
+.workspace .ly-start-touch .ly-recent time {
+  font-size: 12px;
+}
+.workspace .ly-start-touch .ly-recent small {
+  display: none;
+}
+.workspace .ly-start-touch .ly-start-shelf {
+  padding: 0 5px;
+  border: 0;
+}
+.workspace .ly-start-touch .ly-shelf-heading {
+  min-height: 48px;
+}
+.workspace .ly-start-touch .ly-shelf-disclose {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--muted);
+}
+.ly-phone-dock {
+  width: min(100%, 750px);
+  margin-inline: auto;
+  padding: 8px 13px 10px;
+  position: relative;
+  z-index: 5;
+  flex: none;
+  max-height: calc(100% - 16px);
+}
+.ly-phone-dock .compose-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(65dvh, 100%);
+  min-height: 0;
+}
+.workspace .ly-phone-dock .compose-shell,
+.workspace.android .compose-dock .compose-shell {
+  border-radius: 26px;
+  border: 1px solid var(--glass-edge);
+  background: var(--surface);
+  box-shadow:
+    var(--surface-glow),
+    0 0 0 1px var(--divider);
+  padding: 14px 9px 8px;
+}
+.workspace .ly-phone-dock .compose-shell textarea {
+  min-height: 45px;
+  max-height: 23dvh;
+  font-size: 16px;
+  padding: 0 9px;
+}
+.ly-phone-dock .compose-chips {
+  max-height: 16dvh;
+  overflow: auto;
+  flex: none;
+}
+.ly-phone-dock .composer-menu {
+  bottom: calc(100% + 8px);
+  top: auto;
+  left: 0;
+  right: 0;
+  max-height: min(47dvh, 345px);
+  max-width: 100%;
+  width: auto;
+}
+.ly-phone-dock .lyf-trigger,
+.workspace.android .compose-shell .wide-tool {
+  display: none !important;
+}
+.workspace .ly-start-touch:has(textarea:focus) .ly-start-library {
+  display: flex;
+}
+.workspace .ly-phone-dock .compose-actions {
+  margin-top: 2px;
+  gap: 3px;
+}
+.workspace .ly-start-touch .ly-start-actions {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.workspace .ly-start-touch:has(textarea:focus) .ly-start-actions {
+  display: flex;
+}
+.workspace .ly-phone-dock .send,
+.workspace.android .compose-actions .send {
+  background: var(--button-ink);
+  width: 40px;
+  height: 40px;
+  position: relative;
+}
+.workspace .ly-phone-dock .send,
+.workspace.android .compose-actions .send {
+  width: 44px;
+  height: 44px;
+}
+.workspace .ly-phone-dock .send:disabled,
+.workspace.android .compose-actions .send:disabled {
+  background: var(--hover);
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .workspace-body {
+    position: relative;
+  }
+  .workspace[data-active-page='home'] .workspace-body,
+  .workspace[data-active-page='home'] .topbar {
+    background: var(--paper-grey);
+  }
+  .workspace .topbar {
+    height: 55px;
+    padding-inline: 12px;
+  }
+  .workspace .topbar .icon-btn {
+    min-width: 42px;
+    height: 44px;
+  }
+  .workspace .topbar .title-label {
+    font-size: 16px;
+  }
+  .workspace[data-active-page='home'] .topbar .title-label {
+    font-size: 17px;
+    font-weight: 620;
+  }
+  .workspace .topbar .ly-choose-layout {
+    padding-inline: 4px;
+  }
+  .workspace .topbar .ly-choose-layout svg:last-child {
+    display: inline-block !important;
+    width: 13px;
+    margin: 0 0 0 4px;
+    vertical-align: middle;
+  }
+  .workspace .topbar .connect-chip {
+    height: 36px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .workspace[data-active-page='home'] .topbar .icon-btn[aria-label='设备接力']:not(.active) {
+    display: none;
+  }
+  .workspace .bottom-nav {
+    z-index: 10;
+    margin: 2px 13px calc(var(--bottom) + 9px);
+    min-height: 64px;
+    padding: 5px;
+    gap: 1px;
+    flex-shrink: 0;
+    border-radius: 32px;
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    box-shadow:
+      0 0 0 1px var(--divider),
+      0 4px 18px rgb(10 22 19/0.065);
+    border: 1px solid var(--glass-edge);
+  }
+  .workspace .bottom-nav button {
+    height: 53px;
+    border-radius: 27px;
+    color: var(--muted);
+    transition:
+      color var(--motion-tap),
+      background-color var(--motion-panel) var(--ease-out);
+    gap: 2px;
+    padding: 2px 4px;
+    font-size: 11px;
+    font-weight: 520;
+  }
+  .workspace .bottom-nav button > span {
+    height: 24px;
+    min-width: 26px;
+    width: auto;
+  }
+  .workspace .bottom-nav button[data-active='true'] {
+    background: var(--hover);
+    color: var(--ink);
+    font-weight: 650;
+  }
+  .workspace .bottom-nav button[data-active='true'] > span {
+    background: transparent;
+  }
+  .workspace-body:has(:is(input, textarea):focus) {
+    padding-bottom: var(--bottom);
+  }
+  .workspace .compose-actions > .icon-btn {
+    width: 38px;
+    height: 42px;
+    flex: none;
+  }
+  .workspace .compose-actions .model-switch {
+    justify-content: center;
+    flex: 1;
+    min-width: 0;
+  }
+  .workspace .compose-actions .model-switch span {
+    min-width: 0;
+  }
+  .workspace .compose-actions .effort-button {
+    height: 42px;
+  }
+  .workspace .compose-actions .add-button {
+    width: 38px;
+  }
+  .workspace .compose-actions .ly-mobile-camera {
+    display: none;
+  }
+  .workspace .compose-actions .tool-btn > svg {
+    flex: none;
+  }
+  .workspace .topbar .title-label {
+    max-width: none;
+    flex: 1;
+    text-align: left;
+  }
+  .workspace .top-tools {
+    gap: 0;
+  }
+  .workspace .compose-dock .hint {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .workspace .compose-dock {
+    padding-bottom: 7px;
+  }
+  .workspace .sheet-modal input:not([type='checkbox']):not([type='radio']),
+  .workspace .sheet-modal textarea {
+    font-size: 16px;
+  }
+  .workspace .sheet-modal .modal-foot .btn {
+    min-height: 44px;
+  }
+  .workspace .ly-start-touch .ly-start-links:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .workspace .ly-start-touch .ly-start-links button {
+    min-height: 48px;
+  }
+  .workspace .compose-actions .tool-btn[data-mode] svg:first-child {
+    display: none;
+  }
+  .workspace .composer-menu button:not(.text-btn) {
+    min-height: 44px;
+  }
+}
+@media (min-width: 470px) and (max-width: 760px) {
+  .workspace .compose-actions .ly-mobile-camera {
+    display: inline-flex;
+  }
+}
+@media (max-width: 370px) {
+  .workspace .ly-phone-dock {
+    padding-inline: 10px;
+  }
+  .workspace .topbar {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .workspace .ly-phone-dock .compose-actions {
+    gap: 1px;
+  }
+  .workspace .topbar .icon-btn {
+    min-width: 38px;
+  }
+  .workspace .bottom-nav {
+    margin-inline: 10px;
+  }
+  .workspace .ly-phone-quick button {
+    font-size: 13px;
+    min-height: 74px;
+  }
+}
+@media (max-height: 520px) and (max-width: 760px) {
+  .workspace .ly-start-touch .home-hero {
+    display: none;
+  }
+  .workspace .ly-start-touch .home-inner {
+    padding-top: 7px;
+  }
+  .workspace .ly-start-touch:has(textarea:focus) .home-inner {
+    display: none;
+  }
+  .workspace .ly-phone-dock .compose-shell {
+    max-height: 100%;
+  }
+  .workspace .ly-phone-dock .compose-shell textarea {
+    max-height: 33dvh;
+  }
+  .workspace .ly-phone-dock:has(textarea:focus) {
+    margin-top: auto;
+  }
+  .ly-phone-dock .composer-menu {
+    position: fixed;
+    inset: auto 11px calc(var(--bottom) + 10px) 11px;
+    width: auto;
+    max-height: calc(100dvh - 72px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace .bottom-nav button:active,
+  .ly-phone-starts button:active {
+    transform: scale(0.975);
+  }
+}

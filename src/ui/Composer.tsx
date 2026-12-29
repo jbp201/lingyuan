@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
+  Camera,
+  Image as Gallery,
   AtSign,
   Calculator,
   ChartScatter,
@@ -54,6 +56,9 @@ import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
 import { FolderButton } from '../folders'
+import { CameraAction } from '../mobile/CaptureShortcuts'
+import { presentPhoto, takePhoto } from '../mobile/photo'
+import { useMedia } from './media'
 import { ownsComputer, stopComputer, useComputer } from '../computer/session'
 import ComputerBar from '../computer/ComputerBar'
 import { useReplyChoice } from './Questions'
@@ -208,6 +213,8 @@ function AttachPicker({ close }: { close: () => void }) {
 }
 const WindowAccess = lazy(() => import('../computer/ComputerPanel'))
 export function Composer({ thread }: { thread?: Thread }) {
+  const narrow = useMedia('(max-width: 760px)')
+  const touch = isAndroid || narrow
   const {
     draft,
     mode,
@@ -270,6 +277,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const [dragging, setDragging] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
+  const album = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const role = skillById(skillId),
     working = busy(thread),
@@ -472,12 +480,50 @@ export function Composer({ thread }: { thread?: Thread }) {
           ))}
         </div>
       )}
+      {touch && !isRemote && (
+        <input
+          ref={album}
+          type="file"
+          accept="image/*"
+          hidden
+          aria-label="为对话选取照片"
+          onChange={(e) => {
+            const image = e.currentTarget.files?.[0]
+            e.currentTarget.value = ''
+            if (image) presentPhoto(image)
+          }}
+        />
+      )}
       {menu === 'add' && (
         <div className="composer-menu">
           <button onClick={flipPrivacy}>
             {localChat ? <MonitorSmartphone size={17} /> : <LockKeyhole size={17} />}
             {localChat ? '允许此对话同步给配对设备' : '此对话仅保存在本机'}
           </button>
+          {platform.capturePage && (
+            <button
+              disabled={analysis}
+              onClick={() => {
+                close()
+                void takePhoto()
+              }}
+            >
+              <Camera size={17} />
+              拍照提问
+            </button>
+          )}
+          {touch && (
+            <button
+              disabled={analysis}
+              onClick={() => {
+                close()
+                album.current?.click()
+              }}
+            >
+              <Gallery size={17} />
+              从相册选图
+            </button>
+          )}
           <button disabled={analysis} onClick={chooseFiles}>
             <Paperclip size={17} />
             上传文件或图片
@@ -806,7 +852,9 @@ export function Composer({ thread }: { thread?: Thread }) {
                       ? '提问后先从已选资料里找证据…'
                       : thread
                         ? '继续提问…'
-                        : '说说你想做什么，输入 @ 引用资料，/ 调用技能'
+                        : touch
+                          ? '发消息或交代任务'
+                          : '描述任务，@ 引用资料，/ 选择技能'
         }
         aria-label="输入任务"
         onChange={(e) => {
@@ -897,6 +945,7 @@ export function Composer({ thread }: { thread?: Thread }) {
               </button>
             )}
             <div className="flex-1" />
+            {touch && platform.capturePage && thread && !analysis && !working && <CameraAction compact />}
             {kind && (mode === 'chat' || mode === 'auto') && (
               <IconButton
                 icon={Globe2}

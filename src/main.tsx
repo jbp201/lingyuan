@@ -9,6 +9,7 @@ import './styles/appearance.css'
 import './styles/foundation.css'
 import './styles/desk.css'
 import './styles/start.css'
+import './styles/phone.css'
 import { applyAppearance } from './core/appearance'
 
 applyAppearance()

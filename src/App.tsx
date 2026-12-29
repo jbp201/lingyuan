@@ -56,6 +56,7 @@ import { enableNotifications, followNotice } from './core/notifications'
 import { usePlannerStatus } from './planner/status'
 import { useTasks } from './ui/useTasks'
 import { FolderDialog, FolderList } from './folders'
+import { usePhoto, photoShortcut } from './mobile/photo'
 import { usePlanLinks } from './sync/plan-bridge'
 import { PlanSharing } from './ui/PlanLinks'
 import { startPlannerReminders } from './planner/reminders'
@@ -104,6 +105,7 @@ const Organize = lazy(() => import('./organize'))
 const Assemble = lazy(() => import('./assemble'))
 const Bilingual = lazy(() => import('./bilingual'))
 const Manual = lazy(() => import('./manual'))
+const PhotoSheet = lazy(() => import('./mobile/PhotoSheet'))
 
 class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
   state = { problem: '' }
@@ -782,6 +784,7 @@ function useTheme() {
   return { theme, setTheme }
 }
 export function App() {
+  const photo = usePhoto((s) => !!s.frame)
   const platformTheme = useTheme()
   const print = usePrint((s) => s.request)
   const analysis = useAnalysis((s) => s.request)
@@ -867,8 +870,7 @@ export function App() {
       await platform.notify(n.title, n.body, { scope: n.scope, page: 'planner', taskId: n.taskId })
     })
     const shortcuts = platform.onShortcut?.((target) => {
-      if (target === 'photo')
-        void import('./mobile/photo').then(({ photoShortcut }) => photoShortcut()).catch(warn)
+      if (target === 'photo') void photoShortcut().catch(warn)
       else if (target === 'compose') newChat()
       else if (target === 'note') go('library', { newNoteRequest: id(), project: undefined })
       else go(target)
@@ -939,6 +941,11 @@ export function App() {
       )}
       <AccountDialogs />
       <FolderDialog />
+      {photo && (
+        <Suspense fallback={<Loading />}>
+          <PhotoSheet />
+        </Suspense>
+      )}
       <SendDialog />
       <IncomingFiles />
       <ExchangeHost />

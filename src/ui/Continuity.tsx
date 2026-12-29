@@ -37,7 +37,7 @@ export function Attention() {
   )
 }
 const labels = ['全部', '对话', '作品'] as const
-export function ContinueWork({ index }: { index: Result[] }) {
+export function ContinueWork({ index, limit = 5 }: { index: Result[]; limit?: number }) {
   const works = index.filter((r) => r.group === '作品')
   const [view, pick] = useState<(typeof labels)[number]>('全部')
   const threads = useTasks()
@@ -65,7 +65,7 @@ export function ContinueWork({ index }: { index: Result[] }) {
     })
   const rows = [...(view === '作品' ? [] : recent), ...(view === '对话' ? [] : works)]
     .sort((a, b) => (b.at || 0) - (a.at || 0))
-    .slice(0, 5)
+    .slice(0, limit)
   if (!recent.length && !works.length) return null
   return (
     <section className="home-recent">
