@@ -1,7 +1,8 @@
 import { id } from '../core/app'
 import { asMaterial } from '../core/material'
 import type { Attachment } from '../core/types'
-import { platform } from '../platform'
+import { platform, isAndroid } from '../platform'
+import { decodePhoto } from './album-source'
 
 export const maxPhotos = 20
 const MiB = 1024 * 1024
@@ -61,18 +62,9 @@ async function render<T>(
   rotation: number,
   limit: number,
   signal: AbortSignal,
-  use: (canvas: HTMLCanvasElement) => Promise<T>,
+  use: (canvas: HTMLCanvasElement, snapshot: File) => Promise<T>,
 ) {
-  signal.throwIfAborted()
-  if (source.size > 50 * MiB) throw Error('单张图片不能超过 50 MB。')
-  if (!source.size || source.type === 'image/svg+xml' || /\.svgz?$/i.test(source.name))
-    throw Error('请选择完整的照片，例如 JPG 或 PNG。')
-  let bitmap: ImageBitmap
-  try {
-    bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' })
-  } catch {
-    throw Error('无法读取这张图片，请改用 JPG 或 PNG。')
-  }
+  const { bitmap, source: stable } = await decodePhoto(source, signal, isAndroid)
   let canvas: HTMLCanvasElement
   try {
     signal.throwIfAborted()
@@ -81,7 +73,7 @@ async function render<T>(
     bitmap.close()
   }
   try {
-    const result = await use(canvas)
+    const result = await use(canvas, stable)
     signal.throwIfAborted()
     return result
   } finally {
@@ -90,14 +82,14 @@ async function render<T>(
 }
 
 export function picture(source: File, signal: AbortSignal, rotation = 0): Promise<Picture> {
-  return render(source, rotation, 1500, signal, async (canvas) => {
+  return render(source, rotation, 1500, signal, async (canvas, stable) => {
     const small = shrink(canvas, 0, 144)
     const thumb = small.toDataURL('image/jpeg', 0.8)
     small.width = small.height = 0
     const preview = await encode(canvas, 0.87)
     return {
       id: id(),
-      source,
+      source: stable,
       rotation,
       preview,
       thumb,

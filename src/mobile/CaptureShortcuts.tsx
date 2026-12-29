@@ -30,9 +30,13 @@ export function AlbumInput({
       pending.current = undefined
     }
     input?.addEventListener('cancel', clear)
+    const release = usePhoto.subscribe(({ frame }, previous) => {
+      if (input && previous.frame && !frame) input.value = ''
+    })
     window.addEventListener('lingyuan:scope-leave', clear)
     return () => {
       clear()
+      release()
       input?.removeEventListener('cancel', clear)
       window.removeEventListener('lingyuan:scope-leave', clear)
     }
@@ -47,6 +51,7 @@ export function AlbumInput({
       capture={camera ? 'environment' : undefined}
       aria-label={label}
       onClick={(e) => {
+        e.currentTarget.value = ''
         pending.current = photoTarget()
         if (!pending.current) e.preventDefault()
       }}
@@ -54,8 +59,8 @@ export function AlbumInput({
         const target = pending.current
         pending.current = undefined
         const files = Array.from(e.currentTarget.files ?? [])
-        e.currentTarget.value = ''
         if (target && files.length) presentPhotos(target, files)
+        if (!usePhoto.getState().frame) e.currentTarget.value = ''
       }}
     />
   )

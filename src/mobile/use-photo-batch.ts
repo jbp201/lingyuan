@@ -88,7 +88,7 @@ export function usePhotoBatch(frame: Frame) {
       return
     }
     void run('准备照片', files.length, async (signal, step) => {
-      const errors: number[] = []
+      const errors = new Map<string, number[]>()
       let first = true
       for (const [i, file] of files.entries()) {
         step(i)
@@ -107,11 +107,19 @@ export function usePhotoBatch(frame: Frame) {
         } catch (error) {
           signal.throwIfAborted()
           if (files.length === 1) throw error
-          errors.push(i + 1)
+          const reason = safeError(error)
+          const indices = errors.get(reason) ?? []
+          indices.push(i + 1)
+          errors.set(reason, indices)
         }
       }
-      if (errors.length)
-        fail('这次选取的第 ' + errors.join('、') + ' 张没有加入。请检查图片是否完整、是否超过 50 MB。')
+      if (errors.size)
+        fail(
+          Array.from(
+            errors,
+            ([reason, positions]) => '第 ' + positions.join('、') + ' 张没有加入。' + reason,
+          ).join(' '),
+        )
     })
   }
 

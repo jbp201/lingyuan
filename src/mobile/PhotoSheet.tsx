@@ -49,9 +49,11 @@ function Album({ batch, replace = false }: { batch: Batch; replace?: boolean }) 
         multiple={!replace}
         accept="image/*"
         aria-label={replace ? '替换照片' : '从相册添加照片'}
+        onClick={(e) => {
+          e.currentTarget.value = ''
+        }}
         onChange={(e) => {
           const files = Array.from(e.currentTarget.files ?? [])
-          e.currentTarget.value = ''
           add(files, replace)
         }}
       />
