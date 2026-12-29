@@ -195,6 +195,11 @@ function verify(
       if (node.localName === 'instrText' && !/^\s*(?:TOC|PAGEREF|PAGE)\b/i.test(node.textContent ?? ''))
         throw unsafe()
       if (
+        node.localName === 'fldSimple' &&
+        !/^SEQ (?:Figure|Table) \\\* ARABIC(?: \\r 1)?$/.test(attr(node, 'instr'))
+      )
+        throw unsafe()
+      if (
         (node.localName === 'docPr' || node.localName === 'cNvPr') &&
         ['descr', 'title', 'name'].some((key) => !!node.getAttribute(key))
       )

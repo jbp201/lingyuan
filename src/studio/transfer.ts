@@ -5,6 +5,7 @@ import { exactBuffer, checkZip, fileLimit } from './ingest'
 import { summaryOf, type StudioContent } from './model'
 import { isFigure } from './media'
 import { maxVersions, maxThreads, maxHistory } from './documents/review/notes'
+import { validThesis } from './documents/thesis/schema'
 import { checkDimensions, parseAddress, sheetName } from './sheets/delimited'
 import { isPercentFormat } from './sheets/percent'
 import { layouts, themes } from './slides/outline'
@@ -181,6 +182,7 @@ function contentFrom(raw: unknown): StudioContent {
         )
         for (const key of ['school', 'category', 'major', 'student', 'supervisor', 'date'])
           requireShape(text(layout[key]))
+        if (layout.thesis !== undefined) requireShape(validThesis(layout.thesis))
       }
       if (content.figures !== undefined) {
         for (const [key, image] of Object.entries(object(content.figures)))

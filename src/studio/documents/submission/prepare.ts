@@ -2,6 +2,7 @@ import { budget, isFigure, readFigure } from '../../media'
 import type { Figure, Paper, Source } from '../../model'
 import { prepareWord } from '../docx-export'
 import { layoutOf } from '../layout'
+import { validThesis } from '../thesis/schema'
 import { check, type Options } from './checks'
 import { cleanPackage } from './package'
 
@@ -103,6 +104,9 @@ async function freshPaper(original: Paper, pictures: boolean, signal: AbortSigna
       student: '',
       supervisor: '',
       date: '',
+      thesis: validThesis(layout.thesis)
+        ? { ...layout.thesis, rules: { ...layout.thesis.rules, header: 'none' } }
+        : undefined,
     },
   }
   return { paper, omitted }

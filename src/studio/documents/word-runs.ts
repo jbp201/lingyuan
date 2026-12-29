@@ -84,7 +84,7 @@ export async function prepareRuns(body: string) {
               bold: bold || strong,
               strike,
               italics,
-              font: code ? 'Consolas' : bold ? headingFont : font,
+              font: code ? 'Consolas' : bold && font === textFont ? headingFont : font,
             }),
           )
       }
@@ -104,6 +104,7 @@ export async function prepareRuns(body: string) {
   }
   return {
     text: parsed.text,
+    sourceLines: parsed.sourceLines,
     runs,
     footnotes,
     warnings,

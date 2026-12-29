@@ -25,35 +25,65 @@ import { coverOf, layoutOf } from './layout'
 import { splitTableRow } from '../sheets/delimited'
 
 import { prepareRuns, textFont, type Renderer } from './word-runs'
+import { ThesisWord, type WordBlock } from './thesis/word'
+import { closesFence, continuesTable, fenceAt, pictureLine, tableAt, tableCaption } from './thesis/plan'
 
-function wordTable(lines: string[], runs: Renderer) {
+function wordTable(lines: string[], runs: Renderer, thesis?: ThesisWord, delimiter = '') {
   const cells = lines.map(splitTableRow)
   const count = Math.max(...cells.map((row) => row.length))
   const border = { style: BorderStyle.SINGLE, size: 4, color: 'DADCE6' }
+  const academic = thesis?.rules.table === 'three'
+  const outer = { style: BorderStyle.SINGLE, size: 12, color: '131313' }
+  const middle = { style: BorderStyle.SINGLE, size: 6, color: '131313' }
+  const none = { style: BorderStyle.NIL, size: 0, color: '000000' }
+  const alignment = splitTableRow(delimiter).map((spec) =>
+    spec.endsWith(':')
+      ? spec.startsWith(':')
+        ? AlignmentType.CENTER
+        : AlignmentType.RIGHT
+      : AlignmentType.LEFT,
+  )
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: {
-      top: border,
-      bottom: border,
-      left: border,
-      right: border,
-      insideHorizontal: border,
-      insideVertical: border,
-    },
+    borders: academic
+      ? {
+          top: outer,
+          bottom: outer,
+          left: none,
+          right: none,
+          insideHorizontal: none,
+          insideVertical: none,
+        }
+      : {
+          top: border,
+          bottom: border,
+          left: border,
+          right: border,
+          insideHorizontal: border,
+          insideVertical: border,
+        },
     rows: cells.map(
       (row, y) =>
         new TableRow({
           tableHeader: y === 0,
+          cantSplit: academic && y === 0 ? true : undefined,
           children: Array.from(
             { length: count },
             (_, x) =>
               new TableCell({
                 width: { size: 100 / count, type: WidthType.PERCENTAGE },
-                shading: { fill: y === 0 ? 'ECEEF8' : 'FFFFFF' },
+                shading: academic ? undefined : { fill: y === 0 ? 'ECEEF8' : 'FFFFFF' },
+                borders: academic && y === 0 ? { bottom: middle } : undefined,
                 margins: { top: 90, bottom: 90, left: 100, right: 100 },
-                children: (row[x] ?? '')
-                  .split('\n')
-                  .map((part) => new Paragraph({ children: runs(part, 20, y === 0) })),
+                children: (row[x] ?? '').split('\n').map(
+                  (part) =>
+                    new Paragraph({
+                      alignment: thesis ? alignment[x] : undefined,
+                      children: thesis
+                        ? runs(part, thesis.rules.captionPoints * 2, y === 0, '131313', thesis.bodyFont)
+                        : runs(part, 20, y === 0),
+                    }),
+                ),
               }),
           ),
         }),
@@ -85,11 +115,13 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
   const prepared = await prepareRuns(compiled.body)
   const { runs, footnotes, warnings, converted } = prepared
   const lines = prepared.text.split('\n')
-  const sections: Array<Paragraph | Table | TableOfContents> = []
+  const standard: WordBlock[] = []
+  let sections = standard
   const layout = layoutOf(paper)
-  const bodyFont = { ...textFont, eastAsia: layout.font }
+  const thesis = layout.thesis ? new ThesisWord(paper, title, layout.thesis, runs) : undefined
+  const bodyFont = thesis?.bodyFont ?? { ...textFont, eastAsia: layout.font }
   const bodySize = Math.round(layout.points * 2)
-  if (layout.contents) {
+  if (layout.contents && !thesis) {
     sections.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -103,14 +135,19 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
   const academic = paper.style === 'paper'
   const color = academic ? '131313' : '302C6C'
   const lineHeight = Math.round(240 * paper.lineSpacing)
-  let code = false
+  let code = ''
+  let tableCount = 0
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const trimmed = line.trim()
-    if (/^```/.test(trimmed)) {
-      code = !code
+    const fence = fenceAt(line)
+    if ((!code && fence) || (code && closesFence(line, code))) {
+      code = code ? '' : fence
       continue
     }
+    const n = prepared.sourceLines[i] ?? i + 1
+    const heading = code ? undefined : trimmed.match(/^(#{1,6})\s+(.+)$/)
+    if (thesis) sections = thesis.target(n, heading?.[1].length)
     if (code) {
       sections.push(
         new Paragraph({
@@ -133,7 +170,13 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
       )
       continue
     }
-    const picture = trimmed.match(/^!\[([^\]]*)\]\((lyfig-[\w-]+)\)$/)
+    const caption = thesis?.captions.get(n)
+    const attached = tableCaption(trimmed)
+    if (thesis && caption?.type === 'table' && attached) {
+      sections.push(thesis.caption(caption, attached))
+      continue
+    }
+    const picture = pictureLine(trimmed)
     if (picture) {
       const figure = paper.figures?.[picture[2]]
       if (figure) {
@@ -146,7 +189,8 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
             children: [new ImageRun({ type: figure.format, data: figure.data, transformation: size })],
           }),
         )
-        if (picture[1])
+        if (thesis && caption?.type === 'figure') sections.push(thesis.caption(caption, picture[1]))
+        else if (picture[1])
           sections.push(
             new Paragraph({
               alignment: AlignmentType.CENTER,
@@ -157,9 +201,13 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
         continue
       }
     }
-    const heading = trimmed.match(/^(#{1,6})\s+(.+)$/)
     if (heading) {
       const level = heading[1].length
+      if (thesis) {
+        if (n === thesis.hiddenTitle) continue
+        sections.push(thesis.heading(heading[2], level, n))
+        continue
+      }
       const levels = [
         HeadingLevel.TITLE,
         HeadingLevel.HEADING_1,
@@ -177,15 +225,13 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
       )
       continue
     }
-    if (
-      trimmed.includes('|') &&
-      lines[i + 1]?.includes('|') &&
-      splitTableRow(lines[i + 1]).every((part) => /^:?-{3,}:?$/.test(part))
-    ) {
+    if (tableAt(trimmed, lines[i + 1])) {
       const table = [trimmed]
+      const delimiter = lines[i + 1]
       i++
-      while (lines[i + 1]?.includes('|')) table.push(lines[++i])
-      sections.push(wordTable(table, runs))
+      while (continuesTable(lines[i + 1])) table.push(lines[++i])
+      sections.push(wordTable(table, runs, thesis, delimiter))
+      tableCount++
       continue
     }
     if (trimmed === '---') {
@@ -195,6 +241,12 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
       continue
     }
     if (trimmed === '<!-- page -->') {
+      if (thesis) {
+        let next = i + 1
+        while (next < lines.length && !lines[next].trim()) next++
+        const nextLine = prepared.sourceLines[next]
+        if (nextLine === thesis.plan.start || thesis.plan.byLine.get(nextLine)?.breakBefore) continue
+      }
       sections.push(new Paragraph({ children: [new PageBreak()] }))
       continue
     }
@@ -204,12 +256,17 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
     sections.push(
       new Paragraph({
         ...(bullet ? { bullet: { level: 0 } } : {}),
-        spacing: { line: lineHeight, lineRule: LineRuleType.AUTO, after: academic ? 70 : 150 },
+        style: thesis && !bullet && !quote && !numbered ? 'ThesisText' : undefined,
+        spacing: thesis?.bodySpacing ?? {
+          line: lineHeight,
+          lineRule: LineRuleType.AUTO,
+          after: academic ? 70 : 150,
+        },
         alignment: academic && !bullet ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
         indent: quote
           ? { left: 460 }
           : paper.indent && !bullet && !numbered
-            ? { firstLine: bodySize * 20 }
+            ? { firstLine: bodySize * 20, ...(thesis ? { firstLineChars: 200 } : {}) }
             : undefined,
         widowControl: true,
         children: runs(
@@ -223,7 +280,8 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
     )
   }
   if (compiled.references.length) {
-    if (!compiled.hasReferenceHeading)
+    if (thesis && !compiled.hasReferenceHeading) sections = thesis.references()
+    else if (!compiled.hasReferenceHeading)
       sections.push(
         new Paragraph({
           heading: HeadingLevel.HEADING_1,
@@ -237,23 +295,33 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
         new Paragraph({
           indent: { hanging: 440, left: 440 },
           spacing: { line: 300, after: 90 },
-          children: [new TextRun({ text, font: textFont, size: 21 })],
+          children: [new TextRun({ text, font: thesis?.bodyFont ?? textFont, size: 21 })],
         }),
       )
     }
   }
-  if (!sections.length) sections.push(new Paragraph({ text: title }))
+  if (!thesis && !sections.length) sections.push(new Paragraph({ text: title }))
   const review =
     withComments && paper.review?.threads.length ? await import('./review/word-comments') : undefined
   const comments = review?.wordNotes(paper)
+  const planned = thesis?.build(layout.cover ? coverParagraphs(title, paper, runs) : [])
   const doc = new Document({
     comments,
     title,
     creator: paper.author || '灵元',
     footnotes,
-    features: { updateFields: layout.contents },
-    styles: { default: { document: { run: { size: bodySize, font: bodyFont, color: '181820' } } } },
-    sections: [
+    features: {
+      updateFields: layout.contents || !!(thesis?.captions.size && thesis.rules.captions !== 'keep'),
+    },
+    numbering: thesis?.numbering,
+    styles: {
+      default: {
+        document: { run: { size: bodySize, font: bodyFont, color: '181820' } },
+        ...thesis?.styles,
+      },
+      paragraphStyles: thesis?.paragraphStyles,
+    },
+    sections: planned ?? [
       ...(layout.cover
         ? [
             {
@@ -320,6 +388,16 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
     converted,
     footnoteCount: Object.keys(footnotes).length,
     comments: comments?.children.length || 0,
+    plan:
+      planned && thesis
+        ? {
+            sections: planned.length,
+            depth: layout.contents ? thesis.rules.depth : 0,
+            captions: thesis.captions.size,
+            tables: tableCount,
+            three: thesis.rules.table === 'three',
+          }
+        : undefined,
   }
 }
 

@@ -40,6 +40,46 @@ export type Source = {
 
 export type Figure = { data: string; width: number; height: number; format: 'png' | 'jpg' }
 
+export type ThesisHeading = {
+  font: '黑体' | '宋体' | '仿宋' | '楷体' | '微软雅黑'
+  points: number
+  bold: boolean
+  align: 'left' | 'center'
+  before: number
+  after: number
+}
+/** Formatting only. A reusable profile never stores text or locations from a manuscript. */
+export type ThesisRules = {
+  frontNumbers: 'upperRoman' | 'lowerRoman' | 'decimal' | 'none'
+  mainStart: number
+  footer: 'center' | 'right'
+  header: 'none' | 'title' | 'authorTitle' | 'chapter'
+  contentsAt: 'before' | 'after'
+  depth: 1 | 2 | 3
+  includeFront: boolean
+  omitCoverTitle: boolean
+  newChapter: boolean
+  numbering: 'keep' | 'decimal' | 'chapter'
+  preserveHeadingText: boolean
+  headings: [ThesisHeading, ThesisHeading, ThesisHeading]
+  western: 'Times New Roman' | 'Arial' | 'Calibri'
+  fixedLine?: number
+  bodyBefore: number
+  bodyAfter: number
+  margins?: { top: number; bottom: number; left: number; right: number; header: number; footer: number }
+  table: 'grid' | 'three'
+  captions: 'keep' | 'continuous' | 'chapter'
+  captionPoints: number
+}
+/** Per-manuscript pointers, kept outside reusable formatting. */
+export type ThesisAnchor = { title: string; line: number; occurrence: number; count: number }
+export type ThesisLayout = {
+  version: 1
+  rules: ThesisRules
+  start?: ThesisAnchor
+  end?: ThesisAnchor
+}
+
 export type PaperLayout = {
   font: '宋体' | '仿宋' | '楷体' | '微软雅黑'
   points: number
@@ -52,6 +92,7 @@ export type PaperLayout = {
   student: string
   supervisor: string
   date: string
+  thesis?: ThesisLayout
 }
 
 export type ReviewAnchor = {

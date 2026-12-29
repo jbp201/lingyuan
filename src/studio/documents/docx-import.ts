@@ -94,6 +94,7 @@ export async function readWord(bytes: Uint8Array): Promise<Paper> {
         }
       }),
       styleMap: [
+        'p.ThesisText => p:fresh',
         "p[style-name='Title'] => h1:fresh",
         "p[style-name='标题'] => h1:fresh",
         ...[1, 2, 3, 4, 5].flatMap((n) => {

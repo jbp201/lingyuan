@@ -1,5 +1,7 @@
 import type { Paper, PaperLayout } from '../model'
 import { compileCitations } from '../research/citations'
+import { openDisplay } from './typesetting'
+import { outlineOf, planFor, type Heading } from './thesis/plan'
 
 export function layoutOf(paper: Paper): PaperLayout {
   return (
@@ -19,10 +21,13 @@ export function layoutOf(paper: Paper): PaperLayout {
   )
 }
 
-export function coverOf(title: string, paper: Paper) {
+export function coverOf(title: string, paper: Paper, headings?: Heading[]) {
   const style = layoutOf(paper)
   return {
-    title: paper.text.match(/^#\s+(.+)$/m)?.[1]?.trim() || title,
+    title:
+      (style.thesis
+        ? (headings ?? outlineOf(paper.text)).find((h) => h.level === 1)?.title
+        : paper.text.match(/^#\s+(.+)$/m)?.[1]?.trim()) || title,
     school: style.school,
     category: style.category,
     date: style.date,
@@ -41,6 +46,13 @@ export function inspectPaper(paper: Paper): Check[] {
   const { text } = paper
   const citations = compileCitations(text, paper.references, paper.citationStyle)
   const issues: Check[] = []
+  const unclosed = openDisplay(text)
+  if (unclosed >= 0)
+    issues.push({ title: '独立公式未闭合', hint: '请检查独立行的 $$ 结束符。', at: unclosed, length: 2 })
+  if (paper.layout?.thesis) {
+    const plan = planFor(outlineOf(text), paper.layout.thesis)
+    if (plan.error) issues.push({ title: '检查分节与标题', hint: plan.error, at: 0, length: 0 })
+  }
   const lines = text.split('\n')
   const paragraphs = new Set<string>()
   let depth = 0,

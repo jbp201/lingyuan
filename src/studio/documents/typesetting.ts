@@ -192,6 +192,20 @@ export function typeset(input: string): Prepared {
   }
 }
 
+/** A lone display delimiter would make Markdown consume every subsequent heading.
+ * Keep that delimiter literal until the author closes it. */
+export function openDisplay(input: string) {
+  if (!input.includes('$$')) return -1
+  let open = -1
+  for (const hit of protectCode(input).matchAll(/^( {0,3})\$\$(?!\$)([^\n]*)$/gm)) {
+    const tail = hit[2].trim()
+    if (open >= 0) {
+      if (!tail) open = -1
+    } else if (!tail.includes('$$')) open = hit.index + hit[1].length
+  }
+  return open
+}
+
 export function previewMath(input: string) {
   if (!input.includes('$$') && !/\\[([]|\\begin\{equation/.test(input)) return input
   const visible = protectCode(input)
@@ -210,7 +224,9 @@ export function previewMath(input: string) {
     )
     cursor = at + m[0].length
   }
-  return parts.join('') + input.slice(cursor)
+  const output = parts.join('') + input.slice(cursor)
+  const open = openDisplay(output)
+  return open < 0 ? output : output.slice(0, open) + '\\$\\$' + output.slice(open + 2)
 }
 
 export function formulaMessage(error: unknown) {

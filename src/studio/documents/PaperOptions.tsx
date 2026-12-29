@@ -1,5 +1,5 @@
 import { StylePick } from './CitationDialog'
-import { CheckCircle2, Copy } from 'lucide-react'
+import { CheckCircle2, Copy, PanelsTopLeft } from 'lucide-react'
 import type { Paper, PaperLayout, PaperStyle } from '../model'
 import { Button, Dialog, Empty, useCopy, Tabs } from '../shared'
 import { coverOf, inspectPaper, layoutOf } from './layout'
@@ -38,6 +38,9 @@ export function PageSetup({
         <label className="lyx-field">
           正文字号
           <select value={layout.points} onChange={(e) => patch({ points: +e.target.value })}>
+            {![10.5, 12, 14, 15, 16].includes(layout.points) && (
+              <option value={layout.points}>{layout.points} pt</option>
+            )}
             {[
               [10.5, '五号'],
               [12, '小四'],
@@ -55,9 +58,11 @@ export function PageSetup({
       <label className="lyx-field">
         Word 页边距
         <select
-          value={layout.margins}
+          value={layout.thesis?.rules.margins ? 'custom' : layout.margins}
+          disabled={!!layout.thesis?.rules.margins}
           onChange={(e) => patch({ margins: e.target.value as PaperLayout['margins'] })}
         >
+          {layout.thesis?.rules.margins && <option value="custom">已在论文排版方案中自定义</option>}
           <option value="normal">标准 · 四边 2.5 cm</option>
           <option value="binding">装订 · 左 3 cm，其余 2.5 cm</option>
           <option value="compact">紧凑 · 四边 1.7 cm</option>
@@ -71,7 +76,7 @@ export function PageSetup({
         />
         按分级标题生成 Word 自动目录
       </label>
-      {layout.contents && (
+      {layout.contents && !layout.thesis && (
         <p className="lyx-muted">将 ##、### 和 #### 设为一至三级标题。在 Word 中更新域后可刷新页码。</p>
       )}
       <label className="lyx-check">
@@ -188,12 +193,15 @@ export function PaperFormat({
   value,
   patch,
   close,
+  thesis,
 }: {
   value: Paper
   patch: (item: Partial<Paper>, group?: string) => void
   close: () => void
+  thesis?: () => void
 }) {
   const { citationStyle } = value
+  const rules = value.layout?.thesis?.rules
   return (
     <Dialog
       title="文稿排版"
@@ -205,6 +213,18 @@ export function PaperFormat({
       }
     >
       <div className="lyx-stack">
+        {thesis && (
+          <div className="lyth-entry">
+            <Button tone="soft" icon={PanelsTopLeft} onClick={thesis}>
+              论文排版方案
+            </Button>
+            <small>
+              {rules
+                ? '已启用专用排版。切换到报告或简报将移除专用分节与标题规则。'
+                : '分节页码、自动目录、分章、三线表和校方样式。支持读取 Word 范例。'}
+            </small>
+          </div>
+        )}
         <label className="lyx-field">
           样式
           <Tabs<PaperStyle>
@@ -216,7 +236,12 @@ export function PaperFormat({
               ['memo', '简报'],
             ]}
             onChange={(style) =>
-              patch({ style, indent: style === 'paper', lineSpacing: style === 'paper' ? 1.5 : 1.4 })
+              patch({
+                style,
+                indent: style === 'paper',
+                lineSpacing: style === 'paper' ? 1.5 : 1.4,
+                ...(rules && style !== 'paper' ? { layout: { ...value.layout!, thesis: undefined } } : {}),
+              })
             }
           />
         </label>
@@ -231,9 +256,14 @@ export function PaperFormat({
         <label className="lyx-field">
           行距
           <select
-            value={value.lineSpacing}
+            value={rules?.fixedLine ? 'fixed' : value.lineSpacing}
+            disabled={!!rules?.fixedLine}
             onChange={(e) => patch({ lineSpacing: Number(e.target.value) })}
           >
+            {rules?.fixedLine && <option value="fixed">论文方案 · 固定 {rules.fixedLine} 磅</option>}
+            {![1, 1.25, 1.4, 1.5, 1.75, 2].includes(value.lineSpacing) && (
+              <option value={value.lineSpacing}>{value.lineSpacing} 倍</option>
+            )}
             {[1, 1.25, 1.4, 1.5, 1.75, 2].map((n) => (
               <option key={n} value={n}>
                 {n} 倍

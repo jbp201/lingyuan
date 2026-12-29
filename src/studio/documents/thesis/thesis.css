@@ -1,0 +1,380 @@
+.lyth-form {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 16px;
+  container: lyth / inline-size;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lyth-form p,
+.lyth-entry small,
+.lyth-form small {
+  line-height: 1.68;
+  font-weight: 400;
+}
+.lyth-form small,
+.lyth-entry small,
+.lyth-foot {
+  color: var(--x-muted);
+  font-size: 12px;
+}
+.lyth-entry {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--x-line);
+  padding: 0 0 14px;
+}
+.lyth-form .lyx-field :is(select, input) {
+  width: 100%;
+  max-width: 100%;
+  min-height: 38px;
+  text-overflow: ellipsis;
+}
+.lyth-form input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--x-accent);
+}
+.lyth-form .lyx-check {
+  min-height: 36px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.lyth-form .lyx-tabs button {
+  flex: 1;
+  padding: 8px;
+  min-height: 36px;
+}
+.lyth-form > .lyx-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-shadow:
+    0 -16px 0 6px var(--x-base),
+    0 0 0 5px var(--x-base);
+}
+.lyth-form :is(input, select, button) {
+  scroll-margin-block: 52px 12px;
+}
+.lyth-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.lyth-order li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--x-line);
+  border-radius: 9px;
+  min-width: 0;
+}
+.lyth-order strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.lyth-order li:last-child {
+  background: var(--x-tint);
+  color: var(--x-accent);
+  border-color: color-mix(in srgb, var(--x-accent) 26%, transparent);
+}
+.lyth-order li:last-child small {
+  color: inherit;
+}
+.lyth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.lyth-size {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lyth-grid.lyth-values {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lyth-heading-example,
+.lyth-table {
+  color-scheme: light;
+  background: #fff;
+  color: #16191f;
+  padding: 24px 28px;
+  border: 1px solid var(--x-line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.lyth-table {
+  text-align: center;
+  font:
+    14px/1.55 'Times New Roman',
+    '宋体',
+    serif;
+}
+.lyth-table table {
+  width: 100%;
+  margin-top: 9px;
+  border-collapse: collapse;
+}
+.lyth-table :is(th, td) {
+  border: 1px solid #c6ccde;
+  padding: 6px;
+}
+.lyth-table th {
+  background: #eceef8;
+}
+.lyth-table[data-three='true'] :is(th, td) {
+  border: none;
+  background: none;
+}
+.lyth-table[data-three='true'] th {
+  border-top: 2px solid currentColor;
+  border-bottom: 1px solid currentColor;
+}
+.lyth-table[data-three='true'] tr:last-child td {
+  border-bottom: 2px solid currentColor;
+}
+.lyth-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  width: 100%;
+}
+.lyth-actions p {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  flex: 1 1 100%;
+  margin: 0;
+}
+.lyth-tip {
+  font-size: 13px;
+  color: var(--x-ink);
+  background: var(--x-tint);
+  border-radius: 10px;
+  padding: 11px 14px;
+}
+.lyth-mini-list {
+  max-height: 32dvh;
+  overflow: auto;
+  padding: 6px 3px;
+  font-size: 13px;
+}
+.lyth-format-list {
+  font-size: 13px;
+  border-block: 1px solid var(--x-line);
+}
+.lyth-format-list p {
+  margin: 0;
+  line-height: 1.6;
+  padding: 8px 0;
+}
+.lyth-format-list p + p {
+  border-top: 1px solid var(--x-line);
+}
+.lyth-exchange .lyx-btn {
+  min-height: 38px;
+}
+.lyth-mini-list p {
+  margin: 0;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--x-line);
+}
+.lyth-mini-list del {
+  margin-right: 6px;
+  color: var(--x-muted);
+}
+.lyth-mini-list button {
+  color: var(--x-accent);
+  padding: 9px 0;
+}
+.lyth-form hr {
+  border: none;
+  border-top: 1px solid var(--x-line);
+  width: 100%;
+}
+.lyth-profile {
+  padding: 10px 0;
+  border-top: 1px solid var(--x-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.lyth-profile > div:first-child {
+  flex: 1 1 160px;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.lyth-profile .lyx-wrap {
+  margin-left: auto;
+}
+.lyth-foot {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--x-line);
+}
+.lyth-preview-note {
+  width: min(100%, 794px);
+  margin: 0 auto 12px;
+  color: var(--x-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.lyth-preview-note[role='alert'] {
+  color: var(--x-error);
+}
+.lyth-section-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 40px 0 24px;
+  border-top: 1px dashed #aaaec1;
+  font:
+    13px/1.4 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+  text-align: center;
+  color: var(--x-muted);
+}
+.lyth-section-marker:first-child {
+  margin-top: 4px;
+}
+.lyth-section-marker > span {
+  translate: 0 -50%;
+  padding: 5px 12px;
+  border-radius: 12px;
+  color: var(--x-accent);
+  background: #f4f3ff;
+  font-size: 12px;
+}
+.lyth-section-marker > strong {
+  font-weight: 400;
+  margin-top: -12px;
+  width: 100%;
+  border-bottom: 1px solid #dddfea;
+  padding-bottom: 8px;
+}
+.lyth-inset-toc {
+  margin: 40px 0 5px;
+  padding: 28px 0;
+  border-top: 1px dashed #aaaec1;
+}
+.lyx-paper .lyth-caption {
+  text-align: center;
+  text-indent: 0;
+  margin: 14px 0 6px;
+}
+.lyx-paper .lyth-table-zone {
+  max-width: 100%;
+  overflow: auto;
+  margin: 0.9em 0;
+}
+.lyx-paper .lyth-caption + .lyth-table-zone {
+  margin-top: 0;
+}
+.lyx-paper .lyth-table-zone table {
+  display: table;
+  margin: 0;
+  width: 100%;
+}
+.lyx-paper[data-thesis-table='three'] :is(th, td) {
+  border: 0;
+  background: none;
+}
+.lyx-paper[data-thesis-table='three'] th {
+  border-top: 1.5pt solid currentColor;
+  border-bottom: 0.75pt solid currentColor;
+}
+.lyx-paper[data-thesis-table='three'] tbody tr:last-child td {
+  border-bottom: 1.5pt solid currentColor;
+}
+@container lyth (max-width:480px) {
+  .lyth-exchange .lyx-btn {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .lyth-form .lyx-tabs button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .lyth-order {
+    gap: 4px;
+  }
+  .lyth-order li {
+    padding: 8px 3px;
+    text-align: center;
+  }
+  .lyth-order strong {
+    font-size: 12px;
+  }
+  .lyth-order small {
+    font-size: 11px;
+  }
+  .lyth-grid,
+  .lyth-grid.lyth-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .lyth-grid .lyx-field select {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .lyth-form .lyx-check {
+    font-size: 13px;
+  }
+  .lyth-heading-example,
+  .lyth-table {
+    padding: 18px 12px;
+  }
+}
+@media (max-width: 500px) {
+  .lyth-entry {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .lyth-actions {
+    gap: 6px;
+  }
+  .lyth-actions .lyx-btn {
+    padding-inline: 7px;
+    font-size: 13px;
+    min-height: 38px;
+  }
+}
+@media (max-height: 480px) {
+  .lyx-dialog-frame:has(.lyth-form) > :is(header, footer) {
+    padding-block: 5px;
+  }
+  .lyx-dialog-content:has(.lyth-form) {
+    padding-block: 8px;
+  }
+  .lyth-form {
+    gap: 10px;
+  }
+  .lyth-form:not([data-tab='chapters']) .lyth-order {
+    display: none;
+  }
+  .lyth-form .lyx-tabs button {
+    padding-block: 4px;
+    min-height: 32px;
+  }
+  .lyth-order li {
+    padding-block: 4px;
+  }
+  .lyth-form > .lyx-tabs {
+    position: static;
+    box-shadow: none;
+  }
+}

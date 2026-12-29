@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bold,
   Braces,
+  Captions,
   ClipboardCheck,
   Superscript,
   MessagesSquare,
@@ -29,13 +30,18 @@ import { words, revealOffset, insertFootnote } from './editor-tools'
 import { previewMath } from './typesetting'
 import { FormulaDialog, FootnoteDialog } from './FormulaDialog'
 import './paper.css'
+import { outlineOf } from './thesis/plan'
 
 const CreateDeck = lazy(() => import('../slides/CreateDeck'))
 const ReviewDesk = lazy(() => import('./review/ReviewDesk'))
+const ThesisDialog = lazy(() => import('./thesis'))
+const CaptionDialog = lazy(() => import('./thesis/CaptionDialog'))
 
 type Pane = 'source' | 'both' | 'view'
 type Tool =
   | 'format'
+  | 'thesis'
+  | 'caption'
   | 'outline'
   | 'search'
   | 'cite'
@@ -66,15 +72,7 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
     () => compileCitations(text, references, citationStyle),
     [text, references, citationStyle],
   )
-  const structure = useMemo(
-    () =>
-      [...text.matchAll(/^(#{1,5})[ \t]+(.+)$/gm)].map((match) => ({
-        title: match[2],
-        level: match[1].length,
-        at: match.index ?? 0,
-      })),
-    [text],
-  )
+  const structure = useMemo(() => outlineOf(text), [text])
   const count = useMemo(() => words(text), [text])
   const reading = useMemo(() => previewMath(citations.markdown), [citations.markdown])
   const hits = find ? text.split(find).length - 1 : 0
@@ -201,6 +199,7 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
       click: () => wrap('\n\n| 项目 | 数值 |\n| --- | --- |\n| ', ' |  |\n\n', '内容'),
     },
     { icon: ImagePlus, label: '插入本机图片', click: () => figurePick.current?.click() },
+    { icon: Captions, label: '图表题注', click: () => show('caption') },
     { icon: Braces, label: 'LaTeX 公式', click: () => show('formula') },
     { icon: Superscript, label: '插入脚注', click: () => show('footnote') },
   ]
@@ -376,7 +375,31 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
         </Suspense>
       )}
       {tool === 'check' && <PaperCheck paper={value} close={close} focus={focus} />}
-      {tool === 'format' && <PaperFormat value={value} patch={patch} close={close} />}
+      {tool === 'format' && (
+        <PaperFormat value={value} patch={patch} close={close} thesis={() => setTool('thesis')} />
+      )}
+      {tool === 'thesis' && (
+        <Suspense
+          fallback={
+            <div className="lyx-busy" role="status">
+              打开论文排版…
+            </div>
+          }
+        >
+          <ThesisDialog
+            title={title}
+            paper={value}
+            headings={structure}
+            apply={(next) => change(next)}
+            close={close}
+          />
+        </Suspense>
+      )}
+      {tool === 'caption' && (
+        <Suspense fallback={null}>
+          <CaptionDialog paper={value} cursor={range[0]} close={close} replace={splice} />
+        </Suspense>
+      )}
       {tool === 'outline' && (
         <Dialog title="文稿大纲" onClose={close}>
           {!structure.length ? (

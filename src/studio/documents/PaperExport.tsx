@@ -29,6 +29,14 @@ async function prepare(title: string, paper: Paper, kind: ExportKind): Promise<P
     summary: [
       doc.converted + ' 个原生公式',
       doc.footnoteCount + ' 个脚注',
+      ...(doc.plan
+        ? [
+            doc.plan.sections + ' 节',
+            ...(doc.plan.depth ? [doc.plan.depth + ' 级目录'] : []),
+            ...(doc.plan.captions ? [doc.plan.captions + ' 处图表题注'] : []),
+            ...(doc.plan.three && doc.plan.tables ? [doc.plan.tables + ' 个三线表'] : []),
+          ]
+        : []),
       kind === 'review' ? doc.comments + ' 条批注与回复' : '无审阅批注',
     ].join(' · '),
   }
@@ -111,6 +119,11 @@ export default function PaperExport({
                 <p>{result.summary}</p>
               </div>
             </div>
+            {kind !== 'latex' && paper.layout?.thesis && (
+              <p className="lyx-muted">
+                分节和页码由 Word 排版。请在兼容编辑器中更新全部域，核对目录、页码、题注与跨页表格。
+              </p>
+            )}
             {kind === 'review' ? (
               <>
                 <p className="lyx-caution">
