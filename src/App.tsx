@@ -393,7 +393,12 @@ function Top({ settingUp }: { settingUp: boolean }) {
               <Grid2x2 size={16} />
               工具箱
             </button>
-            <IconButton label="对话文件" icon={Files} onClick={() => show({ activeDialog: 'outputs' })} />
+            <IconButton
+              label="对话文件"
+              icon={Files}
+              extra="mobile-hide"
+              onClick={() => show({ activeDialog: 'outputs' })}
+            />
             <IconButton
               icon={HelpCircle}
               label="使用手册 F1"

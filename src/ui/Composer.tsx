@@ -59,6 +59,7 @@ import { FolderButton } from '../folders'
 import { CameraAction } from '../mobile/CaptureShortcuts'
 import { presentPhoto, takePhoto } from '../mobile/photo'
 import { useMedia } from './media'
+import { AddActions } from './AddActions'
 import { ownsComputer, stopComputer, useComputer } from '../computer/session'
 import ComputerBar from '../computer/ComputerBar'
 import { useReplyChoice } from './Questions'
@@ -86,6 +87,7 @@ import { isAndroid, platform } from '../platform'
 import { icons } from './navigation'
 import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitives'
 
+const ChooseSkill = lazy(() => import('./ChooseSkill'))
 const ChatSearch = lazy(() => import('../knowledge/ChatSearch'))
 
 export function SkillIcon({ skill, size = 20 }: { skill: Skill; size?: number }) {
@@ -304,13 +306,13 @@ export function Composer({ thread }: { thread?: Thread }) {
     (s) => isRemote && !!working && s.reports.some((r) => waitingFor(r, 'stop/' + working.id)),
   )
   const submitting = useRef(false)
-  const matches = menu === 'skills' || query !== undefined ? skillSearch(allSkills(), query || '') : []
+  const matches = query !== undefined ? skillSearch(allSkills(), query || '') : []
   if (!query && matches.length && data().favorites.length) {
     const chosen = new Set(data().favorites)
     matches.sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)))
   }
   const [highlight, move] = useState(0)
-  const visible = menu === 'skills' || (query !== undefined && matches.length > 0)
+  const visible = !menu && query !== undefined && matches.length > 0
   const close = () => setMenu(undefined)
   useEffect(() => {
     const outside = (e: PointerEvent) => {
@@ -495,141 +497,167 @@ export function Composer({ thread }: { thread?: Thread }) {
         />
       )}
       {menu === 'add' && (
-        <div className="composer-menu">
-          <button onClick={flipPrivacy}>
-            {localChat ? <MonitorSmartphone size={17} /> : <LockKeyhole size={17} />}
-            {localChat ? '允许此对话同步给配对设备' : '此对话仅保存在本机'}
-          </button>
-          {platform.capturePage && (
-            <button
-              disabled={analysis}
-              onClick={() => {
-                close()
-                void takePhoto()
-              }}
-            >
-              <Camera size={17} />
-              拍照提问
+        <AddActions
+          mobile={touch}
+          close={close}
+          media={
+            <>
+              {' '}
+              {platform.capturePage && (
+                <button
+                  aria-label="拍照提问"
+                  disabled={analysis}
+                  onClick={() => {
+                    close()
+                    void takePhoto()
+                  }}
+                >
+                  <Camera size={17} />
+                  {touch ? '拍照' : '拍照提问'}
+                </button>
+              )}
+              {touch && (
+                <button
+                  aria-label="从相册选图"
+                  disabled={analysis}
+                  onClick={() => {
+                    close()
+                    album.current?.click()
+                  }}
+                >
+                  <Gallery size={17} />
+                  {touch ? '相册' : '从相册选图'}
+                </button>
+              )}
+              <button aria-label="上传文件或图片" disabled={analysis} onClick={chooseFiles}>
+                <Paperclip size={17} />
+                {touch ? '文件' : '上传文件或图片'}
+              </button>
+              <button aria-label="扫描与识字" onClick={() => go('scan')}>
+                <ScanLine size={17} />
+                {touch ? '扫描' : '扫描与识字'}
+              </button>
+            </>
+          }
+          common={
+            <>
+              {' '}
+              <button onClick={() => setMenu('skills')}>
+                <Sparkles size={17} />
+                选择技能
+              </button>
+              {showWindows && (
+                <button
+                  disabled={analysis || !!working}
+                  onClick={() => {
+                    close()
+                    allowWindow(true)
+                  }}
+                >
+                  <Monitor size={17} />
+                  电脑操作
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  close()
+                  show({ activeDialog: 'outputs' })
+                }}
+              >
+                <FolderOpen size={17} />
+                对话文件
+              </button>
+              <button disabled={analysis} onClick={() => setMenu('files')}>
+                <FileText size={17} />
+                引用本机资料
+              </button>
+              <button disabled={analysis} onClick={() => setMenu('evidence')}>
+                <Search size={17} />
+                从知识库找证据
+              </button>
+            </>
+          }
+          secondary={
+            <>
+              {' '}
+              <button
+                disabled={analysis}
+                onClick={() => {
+                  close()
+                  mention.open()
+                }}
+              >
+                <AtSign size={17} />
+                选取文字与回复
+              </button>
+              <button
+                disabled={analysis}
+                onClick={() => {
+                  close()
+                  inspectCode(true)
+                }}
+              >
+                <CodeXml size={17} />
+                {activeCode ? '查看代码范围' : '关联代码项目'}
+              </button>
+              <button
+                disabled={attachments.length > 0 && !analysis}
+                onClick={() => {
+                  close()
+                  selectAnalysis()
+                }}
+              >
+                <ChartScatter size={17} />
+                本机分析表格
+              </button>
+              <button onClick={() => setMenu('calculate')}>
+                <Calculator size={17} />
+                本机核算
+              </button>
+              <button
+                disabled={analysis}
+                onClick={() =>
+                  go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'roles' } })
+                }
+              >
+                <UsersRound size={17} />
+                邀请团队协作
+              </button>
+              <button
+                disabled={analysis}
+                onClick={() =>
+                  go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'models' } })
+                }
+              >
+                <Columns2 size={17} />
+                对比多个模型
+              </button>
+              <button onClick={() => setMenu('projects')}>
+                <Folder size={17} />
+                关联项目
+              </button>
+              <button onClick={() => setMenu('options')}>
+                <SlidersHorizontal size={17} />
+                思考强度
+              </button>
+              <button onClick={() => setMenu('web')}>
+                <Globe2 size={17} />
+                联网查证
+              </button>
+            </>
+          }
+          privacy={
+            <button onClick={flipPrivacy}>
+              {localChat ? <MonitorSmartphone size={17} /> : <LockKeyhole size={17} />}
+              {localChat ? '允许此对话同步给配对设备' : '此对话仅保存在本机'}
             </button>
-          )}
-          {touch && (
-            <button
-              disabled={analysis}
-              onClick={() => {
-                close()
-                album.current?.click()
-              }}
-            >
-              <Gallery size={17} />
-              从相册选图
-            </button>
-          )}
-          <button disabled={analysis} onClick={chooseFiles}>
-            <Paperclip size={17} />
-            上传文件或图片
-          </button>
-          <button disabled={analysis} onClick={() => setMenu('files')}>
-            <FileText size={17} />
-            引用本机资料
-          </button>
-          <button
-            onClick={() => {
-              close()
-              show({ activeDialog: 'outputs' })
-            }}
-          >
-            <FolderOpen size={17} />
-            对话文件
-          </button>
-          <button
-            disabled={analysis}
-            onClick={() => {
-              close()
-              mention.open()
-            }}
-          >
-            <AtSign size={17} />
-            选取文字与回复
-          </button>
-          <button
-            disabled={analysis}
-            onClick={() => {
-              close()
-              inspectCode(true)
-            }}
-          >
-            <CodeXml size={17} />
-            {activeCode ? '查看代码范围' : '关联代码项目'}
-          </button>
-          <button
-            disabled={attachments.length > 0 && !analysis}
-            onClick={() => {
-              close()
-              selectAnalysis()
-            }}
-          >
-            <ChartScatter size={17} />
-            本机分析表格
-          </button>
-          <button onClick={() => setMenu('calculate')}>
-            <Calculator size={17} />
-            本机核算
-          </button>
-          <button onClick={() => go('scan')}>
-            <ScanLine size={17} />
-            扫描与识字
-          </button>
-          <button
-            disabled={analysis}
-            onClick={() =>
-              go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'roles' } })
-            }
-          >
-            <UsersRound size={17} />
-            邀请团队协作
-          </button>
-          <button
-            disabled={analysis}
-            onClick={() =>
-              go('team', { teamRequest: { id: id(), prompt: draft, attachments, mode: 'models' } })
-            }
-          >
-            <Columns2 size={17} />
-            对比多个模型
-          </button>
-          <button disabled={analysis} onClick={() => setMenu('evidence')}>
-            <Search size={17} />
-            从知识库找证据
-          </button>
-          <button onClick={() => setMenu('skills')}>
-            <Sparkles size={17} />
-            选择技能
-          </button>
-          {showWindows && (
-            <button
-              disabled={analysis || !!working}
-              onClick={() => {
-                close()
-                allowWindow(true)
-              }}
-            >
-              <Monitor size={17} />
-              电脑操作
-            </button>
-          )}
-          <button onClick={() => setMenu('projects')}>
-            <Folder size={17} />
-            关联项目
-          </button>
-          <button onClick={() => setMenu('options')}>
-            <SlidersHorizontal size={17} />
-            思考强度
-          </button>
-          <button onClick={() => setMenu('web')}>
-            <Globe2 size={17} />
-            联网查证
-          </button>
-        </div>
+          }
+        />
+      )}
+      {menu === 'skills' && (
+        <Suspense fallback={<Spinner />}>
+          <ChooseSkill term={query || ''} touch={touch} pick={select} close={close} />
+        </Suspense>
       )}
       {menu === 'files' && <AttachPicker close={close} />}
       {menu === 'calculate' && (
