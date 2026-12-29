@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-__EXEC_HASH__'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灵元课堂 · __EDITION__</title>
+<link rel="icon" href="data:image/svg+xml;base64,__MARK__">
+<style>__CSS__</style>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+   <div class="brand"><img src="data:image/svg+xml;base64,__MARK__" alt="" height="36" width="36">灵元课堂 <span>__EDITION__</span></div>
+   <div class="tools">
+     <button type="button" id="load">读入作答</button>
+     <button type="button" id="export" class="primary">导出答题卡</button>
+     <input id="file" type="file" accept=".csv,text/csv" hidden>
+   </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="trail">
+   <span id="crumb"></span>
+   <span class="keys">左右键切题　·　A / B / C 选择</span>
+ </div>
+ <div class="desk">
+   <article aria-label="课堂练习" tabindex="-1" id="question">
+     <div class="topline">
+      <div><b class="number" id="number"></b><span class="group" id="group"></span></div>
+      <button id="flag" type="button" aria-pressed="false">标记待看</button>
+     </div>
+     <h1 id="title"></h1>
+     <div class="material" id="material"></div>
+     <h2 id="prompt"></h2>
+     <div id="choices" role="group" aria-labelledby="prompt"></div>
+     <div id="explain" hidden aria-live="polite"></div>
+     <div class="foot">
+      <button type="button" id="before">上一题</button>
+      <button type="button" id="reveal" class="plain" hidden>看解析</button>
+      <button type="button" id="next" class="primary">下一题</button>
+     </div>
+   </article>
+   <aside id="answers" tabindex="-1" aria-label="答题卡">
+     <div class="asidetop"><h2>答题卡</h2><b id="done"></b></div>
+     <progress max="16" value="0" aria-label="完成进度"></progress>
+     <div id="steps" aria-label="切换题号"></div>
+     <div class="legend"><span>已作答</span><span>待看</span></div>
+     <div id="score" class="score" hidden></div>
+     <button id="missed" type="button" class="full">定位下一道空题</button>
+     <button id="marknext" type="button" class="full" hidden>回看标记题</button>
+     <button type="button" id="grade" hidden class="full">核对整张答题卡</button>
+     <button id="copy" type="button" class="full">复制作答行</button>
+     <p class="hint" id="help">选择和标记只在当前页保留。离开前导出 CSV 可保存选择，待看标记只留在本页。</p>
+     <button type="button" class="plain" id="clear">清空本页作答</button>
+   </aside>
+ </div>
+ <div role="status" id="status"></div>
+ <section class="instructions">
+   <h2>课上怎么用</h2>
+   <p>每题先看材料，再选一项。材料末尾的完整任务留给课后讨论。需要多想一想时，可标记待看。再次点击已选答案可将该题留空。</p>
+   <p>导出的 CSV 只含 16 个题号和选项，无须填写姓名。用「读入作答」继续填写同一版练习。教师可将「复制作答行」的结果按值粘贴到「作答登记」中一个空行的 C 列，从 C8 开始，另在 B 列填写代号。</p>
+   <p>想深入练习时，在灵元「技能市场 → 灵元精选」搜索当前角色，查看说明、试用合成材料，或点「填模板」。仅使用已获授权且移除敏感信息的材料。</p>
+ </section>
+</main>
+<footer class="wrap"><span>灵元 Lingyuan</span><span>16 项课堂练习　/　全程离线</span></footer>
+<dialog aria-labelledby="modal-title">
+ <h2 id="modal-title"></h2>
+ <p id="modal-hint"></p>
+ <textarea spellcheck="false" readonly hidden aria-label="已选答案行"></textarea>
+ <div class="tools"><button type="button" id="dismiss">取消</button><button type="button" class="primary" id="confirm">确认</button></div>
+</dialog>
+<noscript>请在启用 JavaScript 的浏览器中打开，或使用资料包内的练习册。</noscript>
+<script id="records" type="application/json">__DATA__</script>
+<script>__JS__</script>
+</body>
+</html>

@@ -24,6 +24,24 @@
   gap: 12px;
   min-width: 0;
 }
+.skill-poster .classroom-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 43px;
+  padding: 7px 13px;
+  border: 1px solid #ffffff4f;
+  border-radius: 12px;
+  background: #121e4bbd;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.skill-poster .classroom-link:hover {background:#242866}
+@media(max-width:600px){.skill-poster .classroom-link{font-size:13px;min-height:42px}}
+
 .market-entry {
   margin-top: 25px;
   flex-wrap: wrap;

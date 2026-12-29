@@ -26,7 +26,8 @@
     "publish:skills": "node scripts/market.mjs",
     "build:checker": "node scripts/release-worker.mjs",
     "workshop:build": "node scripts/build-workshop.mjs",
-    "workshop:check": "node scripts/build-workshop.mjs --check"
+    "workshop:check": "node scripts/build-workshop.mjs --check",
+    "classroom:check": "node scripts/classroom/build.mjs --check"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
