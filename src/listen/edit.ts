@@ -1,5 +1,5 @@
 import { transcriptLimits as limits, type Cue, type Transcript } from './exports/model'
-import { capacity } from './exports/validate'
+import { capacity, readCue } from './exports/validate'
 import { transcriptCharacters } from './exports/model'
 import { timecode } from './exports/time'
 import { joined } from './speech/segment'
@@ -24,12 +24,23 @@ export const emptyCue = (start: number, end: number, text = ''): Cue => ({
   end,
   text,
 })
+const fileText = (value: string, size: number) =>
+  value
+    .replace(/[\u0000-\u001f\u007f\ufffe\uffff\p{Surrogate}]/gu, ' ')
+    .trim()
+    .slice(0, size)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trim()
+export function manualIssue(ms: number) {
+  if (!Number.isSafeInteger(ms) || ms <= 0) return '请先确认音轨有可读取的时长。'
+  return ms > limits.duration ? '录音超过手动分段的 12 小时上限，请拆分后再打开。' : ''
+}
 export function recordOf(title: string, length: number, cues: Cue[], mediaName?: string): Transcript {
   const now = Date.now()
   return {
     id: crypto.randomUUID(),
-    title: title.trim().slice(0, limits.title) || '新文字稿',
-    mediaName: mediaName?.slice(0, limits.mediaName),
+    title: fileText(title, limits.title) || '新文字稿',
+    mediaName: mediaName ? fileText(mediaName, limits.mediaName) || undefined : undefined,
     duration: Math.max(length, cues.at(-1)?.end || 0),
     created: now,
     updated: now,
@@ -39,6 +50,9 @@ export function recordOf(title: string, length: number, cues: Cue[], mediaName?:
 export function changeRows(record: Transcript, rows: Cue[]) {
   const updated = { ...record, cues: rows, duration: Math.max(record.duration, ...rows.map((x) => x.end)) }
   capacity(rows.length, transcriptCharacters(updated))
+  // Validate changed fields while the editor is still open. Never replace a
+  // saved cue with a draft that the local store cannot serialize.
+  for (let i = 0; i < rows.length; i++) if (rows[i] !== record.cues[i]) readCue(rows[i], rows[i].id)
   return updated
 }
 export function replaceCue(record: Transcript, previous: Cue | null, cue: Cue) {

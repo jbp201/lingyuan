@@ -71,10 +71,22 @@ async function enqueue(name: string, write: () => Promise<void>) {
   }
 }
 export async function writeData<T>(name: string, value: T | null) {
+  return writeSnapshot(name, () => value)
+}
+
+// Compute a queued snapshot only when prior writes have finished. The failure
+// callback must run before a later operation can observe a rejected change.
+export function writeSnapshot<T>(name: string, read: () => T | null, failed?: () => void) {
   return enqueue(name, async () => {
-    const d = await db()
-    if (value === null) await d.delete('data', name)
-    else await d.put('data', await sealValue(name, value), name)
+    try {
+      const d = await db()
+      const value = read()
+      if (value === null) await d.delete('data', name)
+      else await d.put('data', await sealValue(name, value), name)
+    } catch (e) {
+      failed?.()
+      throw e
+    }
   })
 }
 

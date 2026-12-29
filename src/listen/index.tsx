@@ -24,15 +24,16 @@ import {
 import { useUI, show, scope, when, toast, safeError } from '../core/app'
 import { isAndroid, isDesktop } from '../platform'
 import { Confirm, IconButton, Modal, Spinner, errorCaption } from '../ui/primitives'
-import { audioAccept } from './speech/decode'
+import { audioAccept, durationCeiling } from './speech/decode'
 import { type Cue } from './exports/model'
 import { library, type Card } from './library'
-import { duration, recordOf, sample } from './edit'
+import { duration, recordOf, sample, manualIssue } from './edit'
 import {
   attachAudio,
   clearRecording,
   flush,
   keepAudio,
+  leaveUnsaved,
   manual,
   openSession,
   pause,
@@ -237,7 +238,9 @@ function Collection({
 }
 
 function Processing({ durationMs }: { durationMs: number }) {
-  const { progress, paused, completed, audio } = useSession()
+  const { progress, paused, completed, audio, savedCues, checkpointIssue } = useSession()
+  const manualLimit = durationMs ? manualIssue(durationMs) : ''
+  const speechLimit = durationMs > durationCeiling * 1000
   if (!progress)
     return (
       <div className="lya-source-ready">
@@ -249,16 +252,30 @@ function Processing({ durationMs }: { durationMs: number }) {
           默认只在当前会话使用原音频。文字稿自动保存在本机，转写后可选择加密保留录音副本。提问前可以单独选择文字。
         </p>
         <div className="lya-primary">
-          <button className="btn primary" onClick={() => void start(durationMs / 1000)}>
+          <button
+            className="btn primary"
+            disabled={speechLimit}
+            onClick={() => void start(durationMs / 1000)}
+          >
             <AudioLines size={17} />
             本机转写普通话
           </button>
-          <button className="btn" disabled={!durationMs} onClick={() => manual(durationMs)}>
+          <button
+            className="btn"
+            disabled={!durationMs || !!manualLimit}
+            onClick={() => manual(durationMs)}
+          >
             手动分段
           </button>
         </div>
+        {speechLimit && (
+          <p role="status">
+            {manualLimit || '本机转写最长 4 小时。可手动分段，或先把录音拆成较短的文件。'}
+          </p>
+        )}
         <small>
-          只处理自己有权录制和使用的声音。多人重叠、口音和背景噪声可能造成误识别。长音轨可分段处理，支持范围取决于设备和格式。
+          只处理自己有权录制和使用的声音。多人重叠、口音和背景噪声可能造成误识别。本机转写单份最长 4
+          小时，手动分段最长 12 小时。
         </small>
       </div>
     )
@@ -292,8 +309,14 @@ function Processing({ durationMs }: { durationMs: number }) {
         </button>
       </div>
       <p className="footnote">
-        保持灵元运行。转写过程中不会读出或外发录音。离开页面后可返回查看进度，退出应用会中断当前转写。
+        {savedCues ? '本机已保存 ' + savedCues + ' 段。' : '识别出完整片段后会分批保存。'}
+        切换账号或退出会中止转写。离开前可点「停止并保留已完成片段」。未保存的原音频请另存。
       </p>
+      {checkpointIssue && (
+        <p className="alert-panel" role="alert">
+          最近片段尚未保存 · {checkpointIssue}
+        </p>
+      )}
     </section>
   )
 }
@@ -327,6 +350,7 @@ export default function ListeningRoom() {
   const [capturing, capture] = useState(false)
   const [guard, preserve] = useState<{ input: Opening }>()
   const [candidate, check] = useState<File>()
+  const [discard, confirmDiscard] = useState<typeof record>()
   const [dragging, drag] = useState(false)
   const [reading, wait] = useState(false)
   const controller = useRef<AbortController | undefined>(undefined)
@@ -336,6 +360,8 @@ export default function ListeningRoom() {
   const active = !!record || !!file
   const unlocked = !loading && !progress && !capturing && !reading
   const open = (input: Opening) => {
+    if (useSession.getState().loading) return
+    audio.current?.pause()
     if (unsavedAudio) {
       preserve({ input })
       return
@@ -541,11 +567,36 @@ export default function ListeningRoom() {
       {saveError && (
         <div className="lya-notice" role="alert">
           <span>{saveError}</span>
-          <button className="text-btn" onClick={() => void flush().catch(report)}>
+          <button className="text-btn" disabled={pending} onClick={() => void flush().catch(report)}>
             <RefreshCw size={14} />
             重试
           </button>
+          <button
+            className="text-btn"
+            disabled={pending || !unlocked}
+            onClick={() => confirmDiscard(record)}
+          >
+            退出此稿
+          </button>
         </div>
+      )}
+      {discard && (
+        <Confirm
+          title="放弃未保存的文字修改？"
+          danger
+          action="放弃未保存修改"
+          close={() => confirmDiscard(undefined)}
+          confirm={() => {
+            leaveUnsaved(discard)
+            repeat(false)
+            bound(undefined)
+            pick('')
+          }}
+        >
+          「{discard.title}
+          」尚未成功保存。可以取消并从「导出」另存工作副本。确认后会丢弃本次未保存的文字，保留此前已存内容和外部文件。
+          {unsavedAudio ? '临时录音还在，请尽快单独保存 WAV。' : ''}
+        </Confirm>
       )}
       {loading && (
         <div className="lya-notice">
@@ -555,7 +606,7 @@ export default function ListeningRoom() {
       )}
       {incoming && !unlocked && <p className="lya-notice">结束当前操作后会再打开新收到的文件。</p>}
       {!active ? (
-        <main className="lya-home">
+        <main className="lya-home" inert={loading}>
           <Welcome
             file={() => choose()}
             record={() => void recorder()}
@@ -569,7 +620,7 @@ export default function ListeningRoom() {
           <Collection owner={owner} open={open} />
         </main>
       ) : (
-        <main className="lya-work">
+        <main className="lya-work" inert={loading}>
           <Transport
             audio={audio}
             clip={windowed}

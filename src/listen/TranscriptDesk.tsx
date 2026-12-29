@@ -26,6 +26,7 @@ import { change, report, undo, useSession, flush } from './session'
 import { proposed } from './agenda'
 import { changeRows, combine, cueRange, duration, emptyCue } from './edit'
 import { flags } from './speech/segment'
+import { field } from './exports/validate'
 import Send from './Send'
 import Changes from './Changes'
 import CueForm, { markers } from './CueForm'
@@ -77,6 +78,7 @@ export default function TranscriptDesk({
   const [menu, show] = useState<Overlay>()
   const [editing, edit] = useState<Cue>()
   const [section, rename] = useState(record.title)
+  const [titleError, tell] = useState('')
   const results = useRef<HTMLDivElement>(null)
   const [follow, track] = useState(true)
   const [scrollTo, locating] = useState<string>()
@@ -243,6 +245,7 @@ export default function TranscriptDesk({
             aria-label="修改文字稿标题"
             onClick={() => {
               rename(record.title)
+              tell('')
               show('title')
             }}
           >
@@ -484,8 +487,12 @@ export default function TranscriptDesk({
               className="btn primary"
               disabled={!section.trim()}
               onClick={() => {
-                change({ ...record, title: section.trim() })
-                cancel()
+                try {
+                  change({ ...record, title: field(section.trim(), max.title, '标题') })
+                  cancel()
+                } catch (e) {
+                  tell(safeError(e))
+                }
               }}
             >
               确认标题
@@ -496,9 +503,17 @@ export default function TranscriptDesk({
             className="input"
             aria-label="文字稿标题"
             value={section}
-            onChange={(e) => rename(e.target.value)}
+            onChange={(e) => {
+              rename(e.target.value)
+              tell('')
+            }}
             maxLength={max.title}
           />
+          {titleError && (
+            <p className="alert-panel" role="alert">
+              {titleError}
+            </p>
+          )}
         </Modal>
       )}
       {menu === 'choices' && editing && (

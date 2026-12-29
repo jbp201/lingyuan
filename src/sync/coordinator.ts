@@ -45,7 +45,7 @@ import {
   show,
   short,
 } from '../core/app'
-import { readData, writeData } from '../core/storage'
+import { readData, writeData, writeSnapshot } from '../core/storage'
 import { activityFor } from '../core/activity'
 import { pendingQuestion } from '../core/questions'
 import { resolveStep, type StepRequest } from '../plans/transfer'
@@ -153,7 +153,9 @@ const client = new CloudClient({
 })
 const storeName = () => scope() + '.sync-work'
 const fileName = (key: string, n: number, owner = scope()) => owner + '.packet.' + key + '.' + n
-async function persist() {
+const committing = new Set<Wire>()
+const rejected = new WeakSet<Wire>()
+async function persist(candidate?: Wire) {
   if (!hub().loaded) return
   const {
     rules,
@@ -169,7 +171,7 @@ async function persist() {
     rooms,
     quickRecipient,
   } = hub()
-  await writeData(storeName(), {
+  const snapshot = {
     quickRecipient,
     rules,
     noticed,
@@ -182,7 +184,24 @@ async function persist() {
     nodeId,
     hosts,
     rooms,
-  })
+  }
+  if (!committing.size) return writeData(storeName(), snapshot)
+  const preparing = [...committing]
+  await writeSnapshot(
+    storeName(),
+    () => {
+      const stale = new Set(preparing.filter((w) => rejected.has(w)).map((w) => w.id))
+      if (!stale.size) return snapshot
+      return {
+        ...snapshot,
+        outgoing: outgoing.filter((r) => !stale.has(r.wire.id)),
+        reports: reports.filter((r) => !stale.has(r.id)),
+      }
+    },
+    () => {
+      if (candidate) rejected.add(candidate)
+    },
+  )
 }
 function patch(next: Partial<Saved>) {
   set(next)
@@ -486,6 +505,7 @@ function blocked(row: Out) {
   const peer = addr(row.peer)
   return (
     !peer ||
+    committing.has(row.wire) ||
     row.failed ||
     (peer.channel === 'account' && !hub().online) ||
     (peer.channel === 'lan' && !peer.online)
@@ -601,10 +621,22 @@ async function forward(peer: PeerRef, body: Message, key?: string, fromThread?: 
     const key = record.key
     if (key && hub().reports.some((r) => peerKey(r.peer) === peerKey(peer) && waitingFor(r, key)))
       throw new Error('已经发出请求，正在等待原设备回复。')
-    set((s) => ({ reports: [record, ...s.reports].slice(0, 100) }))
   }
   queue.push(row)
-  await patch({ outgoing: queue })
+  committing.add(row.wire)
+  try {
+    set((s) => ({ outgoing: queue, reports: record ? [record, ...s.reports].slice(0, 100) : s.reports }))
+    await persist(row.wire)
+  } catch (error) {
+    if (serial === generation)
+      set((s) => ({
+        outgoing: s.outgoing.filter((e) => e.wire.id !== identity),
+        reports: s.reports.filter((e) => e.id !== identity),
+      }))
+    throw error
+  } finally {
+    committing.delete(row.wire)
+  }
   if (serial !== generation) return row.wire.id
   // A locked phone can keep its native status ticket while its WebView is
   // paused. Announce the waiting message, keeping the actual packet in the

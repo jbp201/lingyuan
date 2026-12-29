@@ -5,8 +5,8 @@ import { saveNewDesktopFile } from '../platform/desktop'
 import type { Cue, Transcript } from './exports/model'
 import type { Progress } from './speech/run'
 import { readRecord, writeRecord, library, keepMedia, reopenMedia, type MediaRef } from './library'
-import { recordOf } from './edit'
-import { validate } from './speech/decode'
+import { recordOf, manualIssue } from './edit'
+import { validate, durationCeiling } from './speech/decode'
 
 type State = {
   record?: Transcript
@@ -18,6 +18,8 @@ type State = {
   progress?: Progress
   paused?: boolean
   completed: Cue[]
+  savedCues?: number
+  checkpointIssue?: string
   issue: string
   pending?: boolean
   modified?: boolean
@@ -41,6 +43,7 @@ export const useSession = create<State>(() => clean())
 const get = useSession.getState,
   put = useSession.setState
 let controller: AbortController | undefined
+let checkpoint: (() => Promise<void>) | undefined
 let storing: Promise<unknown> | undefined
 let hold: (() => void) | undefined
 let serial = 0,
@@ -58,7 +61,7 @@ export async function flush() {
     await writeRecord(owner, record)
     if (get().record === record) put({ modified: false, saveError: undefined })
   } catch (e) {
-    if (get().owner === owner) put({ saveError: safeError(e) })
+    if (get().owner === owner && get().record === record) put({ saveError: safeError(e) })
     throw e
   } finally {
     if (get().owner === owner) put({ pending: false })
@@ -70,11 +73,14 @@ function persist() {
   timer = setTimeout(() => void flush().catch(() => {}), 420)
 }
 function leave() {
+  const save = checkpoint
+  checkpoint = undefined
+  if (save) void save().catch(() => toast('未能保存最近完成的转写，请在原资料空间检查已有片段。', 'alert'))
   serial++
   controller?.abort()
   controller = undefined
   resume()
-  void flush().catch(() => {})
+  void flush().catch(() => toast('上个资料空间有文字稿未能保存，请检查本机可用空间。', 'alert'))
   put(clean(), true)
 }
 window.addEventListener('lingyuan:scope-leave', leave)
@@ -82,18 +88,29 @@ window.addEventListener('lingyuan:sign-out', leave)
 window.addEventListener('lingyuan:flush', (e) => {
   const event = e as CustomEvent<{ waitUntil: (p: Promise<unknown>) => void }>
   if (get().modified) event.detail?.waitUntil(flush())
+  if (checkpoint) event.detail?.waitUntil(checkpoint())
   if (storing) event.detail?.waitUntil(storing.catch(() => {}))
+})
+function checkpointInBackground() {
+  if (checkpoint) void checkpoint().catch(() => {})
+  if (get().modified) void flush().catch(() => {})
+}
+window.addEventListener('pagehide', checkpointInBackground)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) checkpointInBackground()
 })
 
 function fresh(owner: string, record?: Transcript, audio?: File, unsavedAudio = false) {
   serial++
   put({ ...clean(), owner, record, audio, unsavedAudio }, true)
 }
+const revisionTime = (previous: number) => Math.min(8640000000000000, Math.max(Date.now(), previous + 1))
 export function change(next: Transcript) {
   const { record, progress, owner } = get()
-  if (!record || record.id !== next.id || record === next || owner !== scope() || progress) return
+  if (!record || record.id !== next.id || record === next || owner !== scope() || progress || get().loading)
+    return
   put((s) => ({
-    record: { ...next, updated: Math.max(Date.now(), record.updated + 1) },
+    record: { ...next, updated: revisionTime(record.updated) },
     back: [...s.back.slice(-23), record],
     ahead: [],
     issue: '',
@@ -104,8 +121,8 @@ export function undo(forward = false) {
   const { record, back, ahead, progress } = get()
   const from = forward ? ahead : back
   const next = from.at(-1)
-  if (!record || !next || progress) return
-  const saved = { ...next, updated: Math.max(Date.now(), record.updated + 1) }
+  if (!record || !next || progress || get().loading) return
+  const saved = { ...next, updated: revisionTime(record.updated) }
   put(
     forward
       ? { record: saved, back: [...back, record], ahead: ahead.slice(0, -1) }
@@ -115,6 +132,23 @@ export function undo(forward = false) {
 }
 export function clearRecording() {
   put({ audio: undefined, unsavedAudio: false, fromArchive: false })
+}
+export function leaveUnsaved(record: Transcript) {
+  const state = get()
+  if (
+    !state.saveError ||
+    !state.modified ||
+    state.record !== record ||
+    state.owner !== scope() ||
+    state.pending ||
+    state.loading ||
+    state.progress ||
+    storing
+  )
+    throw Error('保存状态已变化，请重新核对。')
+  clearTimeout(timer)
+  // A new recording must still be available to save after leaving the draft.
+  fresh(state.owner, undefined, state.unsavedAudio ? state.audio : undefined, state.unsavedAudio)
 }
 export async function storeAudio(
   file: File | undefined,
@@ -225,26 +259,69 @@ export function pause() {
   const state = get()
   if (!state.progress) return
   if (state.paused) resume()
+  else if (checkpoint) void checkpoint().catch(() => {})
   put({ paused: !state.paused })
 }
 export function manual(duration: number) {
   const { audio, owner } = get()
-  if (!audio || owner !== scope() || !duration) return
+  if (!audio || owner !== scope() || get().record || get().progress || get().loading) return
+  const problem = manualIssue(duration)
+  if (problem) return report(problem)
   const draft = recordOf(audio.name.replace(/\.[^.]+$/, ''), duration, [], audio.name)
   put({ record: draft })
   persist()
 }
 export async function start(seconds?: number) {
   const { audio, owner, progress } = get()
-  if (!audio || progress || get().record || owner !== scope()) return
+  if (!audio || progress || get().record || get().loading || owner !== scope()) return
+  if (seconds && seconds > durationCeiling) return report('本机转写最长 4 小时，请先拆分音轨。')
   const sid = ++serial
   const own = () => sid === serial && scope() === owner && get().audio === audio
   const control = (controller = new AbortController())
   let total = Math.round((seconds || 0) * 1000)
   const completed: Cue[] = []
+  const base = recordOf(audio.name.replace(/\.[^.]+$/, ''), 0, [], audio.name)
+  const partialTitle = base.title.slice(0, 231).replace(/[\uD800-\uDBFF]$/, '') + ' · 部分'
+  let stamp = base.updated
+  let lastSave = 0,
+    saved = 0
+  let writing: Promise<void> | undefined
+  const snapshot = (partial: boolean): Transcript => {
+    stamp = revisionTime(stamp)
+    return {
+      ...base,
+      updated: stamp,
+      title: partial ? partialTitle : base.title,
+      duration: Math.max(total, completed.at(-1)?.end || 0),
+      cues: completed.slice(),
+    }
+  }
+  // All progress saves and the final transcript use the same ID and the same
+  // serialized writer. Only completed cues are included. Audio is never copied.
+  const savePartial = (): Promise<void> => {
+    const count = completed.length
+    if (count <= saved) return writing || Promise.resolve()
+    lastSave = Date.now()
+    const draft = snapshot(true)
+    saved = count
+    const job = writeRecord(owner, draft)
+      .then(() => {
+        if (own() && get().progress) put({ savedCues: count, checkpointIssue: '' })
+      })
+      .catch((e) => {
+        if (count === saved) saved = 0
+        if (own() && get().progress) put({ checkpointIssue: safeError(e) })
+        throw e
+      })
+    writing = job
+    return job
+  }
+  checkpoint = savePartial
   let last = 0
   put({
     issue: '',
+    checkpointIssue: '',
+    savedCues: 0,
     paused: false,
     completed: [],
     progress: { label: '正在分析录音', percent: 0, total, elapsed: 0, cues: 0 },
@@ -264,7 +341,12 @@ export async function start(seconds?: number) {
         last = performance.now()
         put({ progress: info, completed: completed.slice(-3) })
       },
-      (cues) => completed.push(...cues),
+      (cues) => {
+        if (!own()) return
+        completed.push(...cues)
+        if (!lastSave || Date.now() - lastSave >= 30000 || completed.length - saved >= 100)
+          void savePartial().catch(() => {})
+      },
       async () => {
         if (get().paused && !control.signal.aborted)
           await new Promise<void>((ok) => {
@@ -280,15 +362,9 @@ export async function start(seconds?: number) {
   } finally {
     if (own()) {
       controller = undefined
+      checkpoint = undefined
       resume()
-      const draft = completed.length
-        ? recordOf(
-            audio.name.replace(/\.[^.]+$/, '') + (issue ? ' · 部分' : ''),
-            total,
-            completed,
-            audio.name,
-          )
-        : undefined
+      const draft = completed.length ? snapshot(!!issue) : undefined
       put({ progress: undefined, completed: [], record: draft, paused: false, issue })
       if (draft) persist()
     }

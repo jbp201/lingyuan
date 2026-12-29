@@ -38,7 +38,9 @@ export async function fromLocal(src: Source, owner: string): Promise<StudyClip[]
 export const noteClips = (id: string, title: string, text: string) => paragraphs('note:' + id, title, text)
 function paragraphs(key: string, title: string, text: string) {
   const name = shortText(title, 206)
-  const clipped = text.slice(0, 120000).replace(/\r\n?/g, '\n')
+  const clipped = shortText(text, 120000)
+    .replace(/\p{Surrogate}/gu, '\uFFFD')
+    .replace(/\r\n?/g, '\n')
   const parts = clipped
     .split(/\n\s*\n/)
     .map((s) => s.trim())
@@ -47,6 +49,7 @@ function paragraphs(key: string, title: string, text: string) {
   for (const [i, p] of parts.entries()) {
     for (let start = 0; start < p.length;) {
       const word = shortText(p.slice(start), 3200)
+      if (!word) break
       list.push({
         text: word,
         source: parts.length === 1 ? name : name + ' · 段 ' + (i + 1),

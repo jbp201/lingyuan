@@ -27,13 +27,15 @@ export function cleanDraft(row: CardDraft): CardDraft {
   const clean = (s: string | undefined, n: number, label: string) => {
     const v = s?.trim() || ''
     if (v.length > n || v.includes('\0')) throw Error(label + '最多 ' + n + ' 字符，不能含空字符。')
+    if (/[\u0001-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff\p{Cs}]/u.test(v))
+      throw Error(label + '含有无效字符，请检查粘贴内容。')
     return v
   }
   const front = clean(row.front, limits.front, '正面')
   const back = clean(row.back, limits.back, '背面')
   if (!front || !back) throw Error('请填好问题和答案。')
   const tags = uniqueTags(row.tags)
-  if (tags.length > 10 || tags.some((t) => t.length > 32 || /[\r\n\0]/.test(t)))
+  if (tags.length > 10 || tags.some((t) => t.length > 32 || /[\u0000-\u001f\ufffe\uffff\p{Cs}]/u.test(t)))
     throw Error('每张卡片最多 10 个标签，每个标签最多 32 字符。')
   return {
     front,
