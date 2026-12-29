@@ -1,0 +1,22 @@
+.lys-filters .lys-open-table {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+  min-height: 40px;
+}
+.lys-root[data-mobile='true'] .lys-filters[data-has-table='true'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(50px, 1.15fr));
+}
+.lys-root[data-mobile='true'] .lys-filters .lys-open-table {
+  grid-column: auto;
+}
+@media (max-width: 415px) {
+  .lys-filters[data-has-table='true'] button svg {
+    display: none;
+  }
+}

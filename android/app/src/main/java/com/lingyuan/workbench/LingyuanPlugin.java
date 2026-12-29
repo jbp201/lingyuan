@@ -55,6 +55,7 @@ public final class LingyuanPlugin extends Plugin {
     private DesktopDiscovery discovery;
     private boolean activityOpen;
     private Integer surfaceColor;
+    private Intent emptyLaunchShare;
 
     @Override public void load() {
         vault = new DeviceVault(getContext());
@@ -232,12 +233,27 @@ public final class LingyuanPlugin extends Plugin {
     }
 
     @PluginMethod public void recognizeText(PluginCall call) {
+        recognize(call, false);
+    }
+
+    @PluginMethod public void recognizeLayout(PluginCall call) {
+        recognize(call, true);
+    }
+
+    private void recognize(PluginCall call, boolean layout) {
         String id = call.getString("id", "");
         recognition.execute(() -> {
             try {
-                String text = ImageText.read(files.recognitionInput(id));
+                var image = files.recognitionInput(id);
+                if (layout) {
+                    call.resolve(ImageText.layout(image));
+                    return;
+                }
+                String text = ImageText.read(image);
                 if (text.isEmpty()) call.reject("未发现清晰文字，请换用正向、清晰的图片。", "NO_TEXT");
                 else call.resolve(new JSObject().put("text", text));
+            } catch (ImageText.TooDense tooDense) {
+                call.reject("本页文字过密，请裁切到表格区域再识别。", "OCR_DENSE");
             } catch (Exception problem) {
                 call.reject("图片识别失败，请尝试 JPG 或 PNG 格式的清晰图片。", "OCR");
             } finally {
@@ -406,6 +422,10 @@ public final class LingyuanPlugin extends Plugin {
 
     @Override protected void handleOnNewIntent(Intent intent) {
         if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        // On package replacement Android may recreate the task from a stripped SEND and
+        // immediately deliver the user's real action before resume. Only that empty launch
+        // placeholder can be superseded. Real shares always enter the FIFO, including repeats.
+        emptyLaunchShare = null;
         if (SelectionActivity.ACTION.equals(intent.getAction())) {
             JSObject selection = SelectionActivity.take(intent);
             if (selection != null) disk.execute(() -> deliver("shared", selection));
@@ -425,6 +445,25 @@ public final class LingyuanPlugin extends Plugin {
                 intent.getData() != null && "content".equals(intent.getData().getScheme());
         if (!viewing && !Intent.ACTION_SEND.equals(intent.getAction()) &&
             !Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) return;
+        if (!viewing && intent == getActivity().getIntent()
+                && !getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)
+                && emptySend(intent)) {
+            emptyLaunchShare = intent;
+            return;
+        }
+        enqueueShare(intent);
+    }
+
+    private static boolean emptySend(Intent intent) {
+        try {
+            return intent.getData() == null && intent.getClipData() == null
+                && !intent.hasExtra(Intent.EXTRA_STREAM) && !intent.hasExtra(Intent.EXTRA_TEXT);
+        } catch (RuntimeException malformed) {
+            return false;
+        }
+    }
+
+    private void enqueueShare(Intent intent) {
         // A single FIFO handles both file batches and plain text, even when the next share arrives
         // before the current provider has finished. Never replace an earlier intent with the latest.
         disk.execute(() -> {
@@ -607,6 +646,10 @@ public final class LingyuanPlugin extends Plugin {
     }
 
     @Override protected void handleOnResume() {
+        if (emptyLaunchShare != null) {
+            enqueueShare(emptyLaunchShare);
+            emptyLaunchShare = null;
+        }
         if (!paused) return; // Initial application loading is handled by the shared startup path.
         paused = false;
         notifyListeners("resume", new JSObject());

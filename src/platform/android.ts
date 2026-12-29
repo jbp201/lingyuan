@@ -18,6 +18,7 @@ import type {
   RelayAcknowledgement,
   SharedFile,
   SharePayload,
+  TextLayout,
 } from './contracts'
 
 type Transfer = { id: string }
@@ -55,6 +56,7 @@ type Native = {
   capturePage(): Promise<SharedSource>
   dictate(): Promise<{ value: string }>
   recognizeText(options: Transfer): Promise<{ text: string }>
+  recognizeLayout(options: Transfer): Promise<TextLayout>
   findHosts(): Promise<{ hosts: NearbyHost[] }>
   deviceName(): Promise<{ value: string }>
   openUrl(options: { url: string }): Promise<void>
@@ -310,6 +312,8 @@ export const android: PlatformBridge = {
       'recognize',
       async (id) => (await bridge.recognizeText({ id })).text,
     ),
+  recognizeLayout: (bytes) =>
+    stageFile('ocr-table', 'image/png', bytes, 'recognize', (id) => bridge.recognizeLayout({ id })),
   async dictate() {
     return (await bridge.dictate()).value
   },

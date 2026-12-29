@@ -20,6 +20,7 @@ import {
   RotateCw,
   ScanLine,
   ScanText,
+  Table2,
   Trash2,
   Undo2,
 } from 'lucide-react'
@@ -349,6 +350,7 @@ export function DetailsPanel({
   textOpen,
   archive,
   ocr,
+  table,
   remaining,
   pages,
 }: {
@@ -358,6 +360,7 @@ export function DetailsPanel({
   textOpen: boolean
   archive: Archive
   ocr: (batch: boolean) => void
+  table: () => void
   remaining: number
   pages: ScanPage[]
 }) {
@@ -368,7 +371,7 @@ export function DetailsPanel({
   return (
     <aside className="lys-details" data-text={textOpen}>
       <h3 className="lys-detail-title">图像模式</h3>
-      <div className="lys-filters">
+      <div className="lys-filters" data-has-table={!!platform.recognizeLayout}>
         {filters.map(({ code, label }) => (
           <button
             type="button"
@@ -390,6 +393,19 @@ export function DetailsPanel({
           <ScanText size={17} />
           {chars ? '校对' : '文字'}
         </button>
+        {platform.recognizeLayout && (
+          <button
+            type="button"
+            className="lys-open-table"
+            data-scan-action="table"
+            aria-label="识别本页表格"
+            title="在本机识别表格，核对后创建工作簿"
+            onClick={table}
+          >
+            <Table2 size={17} />
+            识表
+          </button>
+        )}
       </div>
       <section className="lys-recognize" aria-label="本页文字">
         <header>

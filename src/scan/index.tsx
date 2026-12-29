@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react'
 import { Camera, ChevronDown, Download, FolderClock, ImagePlus, Plus, ScanLine, X } from 'lucide-react'
 import { warn } from '../core/app'
 import { platform } from '../platform'
@@ -10,16 +10,19 @@ import { PdfSelector } from './PdfSelector'
 import { MarkEditor } from './MarkEditor'
 import { isPdf } from './pdf-import'
 import { pageText } from './marks'
+import { imageVersion } from './geometry'
 import type { ScanBook, ScanPage, ScanProps } from './contract'
 import type { PdfOptions } from './pdf'
 import { acceptedImages } from './images'
 import { useArchive, type Archive } from './library'
 import { useScanJobs } from './jobs'
 import './scan.css'
+import './table/entry.css'
 
 export type { ScanProps, ScanRequest } from './contract'
 
-type Tab = 'archive' | 'export' | 'remove' | 'replace' | 'mark'
+const TableDialog = lazy(() => import('./table'))
+type Tab = 'archive' | 'export' | 'remove' | 'replace' | 'mark' | 'table'
 type Editor = {
   book: ScanBook
   page: ScanPage
@@ -33,6 +36,7 @@ type Editor = {
   remove: () => void
   mark: () => void
   ocr: (batch: boolean) => void
+  table: () => void
   ref?: RefObject<CanvasActions | null>
 }
 function ScanEditor({
@@ -46,6 +50,7 @@ function ScanEditor({
   textOpen,
   showText,
   ocr,
+  table,
   remove,
   mark,
   ref,
@@ -90,6 +95,7 @@ function ScanEditor({
         textOpen={textOpen}
         archive={archive}
         ocr={ocr}
+        table={table}
         remaining={counts}
         pages={book.pages}
       />
@@ -321,6 +327,11 @@ function ScanSession(props: ScanProps) {
             textOpen={textOpen}
             showText={textPanel}
             ocr={recognize}
+            table={() => {
+              setCrop(false)
+              textPanel(false)
+              open('table')
+            }}
             remove={() => open('remove')}
             mark={() => {
               setCrop(false)
@@ -354,6 +365,18 @@ function ScanSession(props: ScanProps) {
       {dialog === 'archive' && <LibraryDialog shelf={view.shelf} archive={archive} close={resetView} />}
       {dialog === 'mark' && page && (
         <MarkEditor book={book} page={page} archive={archive} close={() => open(undefined)} />
+      )}
+      {dialog === 'table' && page && (
+        <Suspense fallback={<Loading />}>
+          <TableDialog
+            key={page.id + imageVersion(page)}
+            book={book}
+            page={page}
+            archive={archive}
+            openStudio={props.openStudio}
+            close={() => open(undefined)}
+          />
+        </Suspense>
       )}
       {dialog === 'remove' && page && (
         <Confirm

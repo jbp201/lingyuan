@@ -17,6 +17,17 @@ export type NativeReply = {
 }
 export type NearbyHost = { name: string; host: string; port: number; id?: string }
 export type SharedFile = { name: string; bytes: Uint8Array; mime?: string; modified?: number }
+/** Pixel coordinates in the upright bitmap seen by the local recognition engine. */
+export interface LayoutToken {
+  text: string
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  word: number
+  confidence?: number
+}
+export type TextLayout = { width: number; height: number; tokens: LayoutToken[] }
 export type SharePayload = {
   text?: string
   file?: SharedFile
@@ -65,6 +76,7 @@ export interface PlatformBridge {
   requestNotificationPermission?(): Promise<boolean>
   openNotificationSettings?(): Promise<void>
   recognizeText?(bytes: Uint8Array): Promise<string>
+  recognizeLayout?(bytes: Uint8Array): Promise<TextLayout>
   dictate?(): Promise<string>
   capturePage?(): Promise<{ name: string; bytes: Uint8Array }>
   onShortcut?(callback: (action: 'compose' | 'scan' | 'link' | 'tasks' | 'note') => void): () => void

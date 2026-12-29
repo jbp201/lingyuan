@@ -57,6 +57,7 @@ export async function saveNewDesktopFile(name: string, _mime: string, bytes: Uin
 export const desktop: PlatformBridge = {
   kind: 'desktop',
   recognizeText: async (bytes) => (await import('./ocr')).recognizeText(bytes),
+  recognizeLayout: async (bytes) => (await import('./ocr')).recognizeLayout(bytes),
   readSecret: (key) => call('secret.read', key),
   writeSecret: (key, value) => call('secret.write', { key, value }),
   transport,
