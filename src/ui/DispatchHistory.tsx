@@ -1,9 +1,9 @@
 import { ArrowUpRight, Copy, Undo2, X } from 'lucide-react'
 import { openThread, short, threadById, toast, warn, when } from '../core/app'
 import { copyText } from '../core/clipboard'
-import { clearReport, useHub, withdrawRequest } from '../sync/coordinator'
+import { clearReport, fileReceiver, useHub, withdrawRequest } from '../sync/coordinator'
 import { sameLink, type SpaceLink, type DispatchStage, type DispatchRecord } from '../sync/wire'
-import { waitingFor } from '../sync/dispatch'
+import { terminal, waitingFor } from '../sync/dispatch'
 import { IconButton } from './primitives'
 
 const stages: Record<DispatchStage, string> = {
@@ -21,6 +21,15 @@ const stages: Record<DispatchStage, string> = {
 }
 function ReportAction({ item }: { item: DispatchRecord }) {
   const active = useHub((s) => s.reports.some((r) => waitingFor(r, 'withdraw/' + item.id)))
+  if (item.files && !terminal(item.stage))
+    return (
+      <IconButton
+        label="取消文件申请"
+        icon={Undo2}
+        size={15}
+        onClick={() => void fileReceiver.cancel(item).catch(warn)}
+      />
+    )
   if (!item.draft) return null
   if (item.stage === 'sent' || item.stage === 'waiting')
     return (
@@ -70,7 +79,7 @@ export function DispatchHistory({
         : true,
   )
   if (compact) {
-    const item = list[0]
+    const item = list.find((r) => !r.collapsed)
     if (!item) return null
     return (
       <div className="dispatch-active">
@@ -87,7 +96,7 @@ export function DispatchHistory({
         <IconButton
           label="收起反馈"
           icon={X}
-          onClick={() => void clearReport(item.id).catch(warn)}
+          onClick={() => void clearReport(item.id, true).catch(warn)}
           size={13}
         />
       </div>
@@ -100,36 +109,40 @@ export function DispatchHistory({
         发出的任务与操作 <small>{list.length}</small>
       </summary>
       <div className="group-list">
-        {list.slice(0, 25).map((r) => {
-          const available = !!r.thread && !!threadById(r.thread)
-          return (
-            <div className="binding-row" key={r.id}>
-              <button
-                className="choose-binding"
-                disabled={!available}
-                onClick={() => r.thread && openThread(r.thread)}
-              >
-                <span className="small-dot" data-state={r.stage} />
-                <span className="row-data">
-                  <strong>
-                    {r.title} · {r.peer.name}
-                  </strong>
-                  <small>
-                    {when(r.at)} · {r.note || r.text}
-                  </small>
-                </span>
-                <span className="tag">{stages[r.stage]}</span>
-              </button>
-              <ReportAction item={r} />
-              <IconButton
-                label="删除回执"
-                icon={X}
-                onClick={() => void clearReport(r.id).catch(warn)}
-                size={15}
-              />
-            </div>
-          )
-        })}
+        {list
+          .filter((r, i) => i < 25 || (r.files && !terminal(r.stage)))
+          .map((r) => {
+            const available = !!r.thread && !!threadById(r.thread)
+            return (
+              <div className="binding-row" key={r.id}>
+                <button
+                  className="choose-binding"
+                  disabled={!available}
+                  onClick={() => r.thread && openThread(r.thread)}
+                >
+                  <span className="small-dot" data-state={r.stage} />
+                  <span className="row-data">
+                    <strong>
+                      {r.title} · {r.peer.name}
+                    </strong>
+                    <small>
+                      {when(r.at)} · {r.note || r.text}
+                    </small>
+                  </span>
+                  <span className="tag">{stages[r.stage]}</span>
+                </button>
+                <ReportAction item={r} />
+                {(!r.files || terminal(r.stage)) && (
+                  <IconButton
+                    label={r.files && r.stage === 'confirmed' ? '删除回执和对话中的副本入口' : '删除回执'}
+                    icon={X}
+                    onClick={() => void clearReport(r.id).catch(warn)}
+                    size={15}
+                  />
+                )}
+              </div>
+            )
+          })}
       </div>
     </details>
   )

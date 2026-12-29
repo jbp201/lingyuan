@@ -77,6 +77,7 @@ import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const SharedFiles = lazy(() => import('../sync/files/SharedFiles'))
 const OfficeReview = lazy(() => import('../office/OfficeReview'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
@@ -779,6 +780,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         ))}
       {t.origin &&
         m.sharedWorks?.map((work) => <WorkTile thread={t} entry={m.id} work={work} key={work.id} />)}
+      {t.origin && !!m.sharedFiles?.length && (
+        <Suspense fallback={<Spinner />}>
+          <SharedFiles thread={t} entry={m.id} offers={m.sharedFiles} />
+        </Suspense>
+      )}
       {!t.origin &&
         m.steps
           ?.filter((s) => s.status === 'success' && s.reference?.startsWith('python:'))

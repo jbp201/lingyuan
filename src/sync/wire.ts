@@ -14,6 +14,15 @@ import {
 } from '../plans/transfer'
 import { answerLimit, readQuestions, pendingQuestion } from '../core/questions'
 import { readPlanPacket, type PlanPacket } from './plan-wire'
+import {
+  isClaim,
+  readOffers,
+  type FileClaim,
+  type FileGrant,
+  type FileRequest,
+  type FileUpload,
+} from './files/protocol'
+import { deliveryTool, sharedAnswer } from './files/source'
 
 export type PeerRef = Omit<SourceLink, 'originalId'>
 export type SpaceLink = { id: string; title: string; peer: PeerRef; at: number }
@@ -51,13 +60,14 @@ export type Message =
   | { type: 'check-link' }
   | { type: 'link-result'; ref: string; access: Permissions }
   | { type: 'command'; thread: string; command: RemoteInput }
-  | { type: 'withdraw'; ref: string }
+  | { type: 'withdraw'; ref: string; files?: FileClaim }
   | { type: 'refresh'; thread: string }
   | { type: 'earlier'; thread: string; before: string; nonce: string }
   | { type: 'history'; snapshot: Snapshot; before: string; nonce: string }
   | { type: 'unavailable'; thread: string }
   | { type: 'request-recent'; limit: 5 | 10 | 20 }
   | { type: 'request-work'; thread: string; entry: string; work: string }
+  | FileRequest
   | { type: 'run-step'; thread: string; part: StepRequest }
   | { type: 'launch'; mode: Mode; text: string; skill?: string }
   | { type: 'handoff'; mode: Mode; text: string; excerpt: string; skill?: string }
@@ -66,6 +76,7 @@ export type Message =
       text: string
       ref: string
       file?: string
+      proof?: string
       stage?: 'waiting' | 'running' | 'stopped' | 'declined' | 'confirmed'
     }
   | { type: 'note'; title: string; text: string; excerpt?: boolean }
@@ -77,6 +88,7 @@ export type Message =
       mime: string
       total: number
       part: number
+      request?: string
       size: number
       body: string
     }
@@ -94,6 +106,8 @@ export type HandOff = {
   recent?: 5 | 10 | 20
   excerpt?: string
   work?: SharedResult & { entry: string }
+  files?: FileGrant
+  upload?: FileUpload
 }
 export type DispatchStage =
   | 'sending'
@@ -122,6 +136,10 @@ export type DispatchRecord = {
   withdraws?: string
   draft?: string
   work?: string
+  files?: FileClaim
+  proof?: string
+  collapsed?: boolean
+  progress?: { sent: number; total: number; size: number }
   file?: string
   imported?: Artifact
   importedDeck?: string
@@ -246,7 +264,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     id: m.id,
     role: m.role,
     at: m.at,
-    text: redactShare(m.text),
+    text: redactShare(sharedAnswer(m, thread)),
     mode: m.mode,
     model: m.model,
     duration: m.duration,
@@ -295,8 +313,9 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
         name,
         risk,
         status,
-        summary:
-          name === 'analyze_table'
+        summary: deliveryTool(name)
+          ? '交付文件 · 清单仅在原设备核对'
+          : name === 'analyze_table'
             ? '原设备本机数据分析'
             : name === 'query_tasks'
               ? '原设备本机日程查询'
@@ -310,6 +329,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     if (
       m.approval.name !== 'analyze_table' &&
       m.approval.name !== 'query_tasks' &&
+      !deliveryTool(m.approval.name) &&
       peer.permission.review &&
       detail.length <= 32000 &&
       redactShare(detail) === detail
@@ -477,6 +497,8 @@ export function parseWire(text: string): Wire | undefined {
             .map((a) => ({ id: a.id, title: a.title.slice(0, 140), kind: a.kind }))
         if (Array.isArray(m.sharedSources) && m.role === 'assistant')
           item.sharedSources = references(m.sharedSources.slice(0, 16), m.text.length)
+        if (m.sharedFiles && m.role === 'assistant' && item.state === 'done')
+          item.sharedFiles = readOffers(m.sharedFiles)
         if (Number.isFinite(m.duration)) item.duration = m.duration
         if (Array.isArray(m.steps))
           item.steps = m.steps
@@ -497,10 +519,12 @@ export function parseWire(text: string): Wire | undefined {
           if (pendingQuestion(item)) item.info = undefined
         }
         const a = m.approval
+        if (a && deliveryTool(a.name)) item.info = '需要在原设备上查看并确认操作。'
         if (
           item.state === 'review' &&
           a &&
           a.runId === m.id &&
+          !deliveryTool(a.name) &&
           !readText(a.name).startsWith('computer_') &&
           typeof a.id === 'string' &&
           typeof a.summary === 'string' &&
@@ -559,7 +583,10 @@ export function parseWire(text: string): Wire | undefined {
         return { v: 1, id: v.id, time: v.time, body: { type: body.type, thread: body.thread } }
       return
     case 'withdraw':
-      if (validId(body.ref)) return v
+      if (validId(body.ref) && (body.files === undefined || isClaim(body.files))) return v
+      return
+    case 'request-files':
+      if (isClaim(body, true)) return v
       return
     case 'request-work':
       if (validId(body.thread) && validId(body.entry) && validId(body.work)) return v
@@ -712,6 +739,7 @@ export function parseWire(text: string): Wire | undefined {
     case 'bundle':
       if (
         validId(body.id) &&
+        (body.request === undefined || validId(body.request)) &&
         (body.thread === undefined || validId(body.thread)) &&
         Number.isSafeInteger(body.part) &&
         Number.isSafeInteger(body.total) &&

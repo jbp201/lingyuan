@@ -174,6 +174,8 @@ export type ChatEntry = {
   /** Inline file bytes are reconstructed from the UTF-8 text in this local entry. */
   outputs?: import('../delivery/files').FileSet[]
   sharedWorks?: SharedResult[]
+  /** Expiring offers from the original device. A received ZIP never becomes a message attachment. */
+  sharedFiles?: import('../sync/files/protocol').FileOffer[]
   sharedSources?: WebSource[]
   origin?: string
   /** Local record of the device that queued this entry, never forwarded. */

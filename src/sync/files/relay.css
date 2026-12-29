@@ -1,0 +1,201 @@
+.ly-copy-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 13px;
+  margin: 13px 0;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 14px 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+.ly-copy-card > svg,
+.ly-copy-list [aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.ly-copy-card small,
+.ly-copy-modal small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ly-copy-card > p {
+  grid-column: 2 / -1;
+  margin: 0;
+  color: var(--text);
+}
+.ly-copy-card .btn,
+.ly-copy-modal .btn,
+.ly-copy-modal .text-btn {
+  min-height: 38px;
+  white-space: nowrap;
+}
+.ly-copy-modal,
+.ly-copy-modal .modal-title,
+.ly-copy-stack {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.ly-copy-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+}
+.ly-copy-stack p,
+.ly-copy-stack pre {
+  margin: 0;
+}
+.ly-copy-head,
+.ly-copy-body > div {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+.ly-copy-head small:nth-child(3) {
+  flex-basis: 100%;
+}
+.ly-copy-body > div {
+  justify-content: space-between;
+}
+.ly-copy-reader {
+  display: grid;
+  grid-template-columns: minmax(166px, 32%) minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  align-items: start;
+}
+.ly-copy-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(51dvh, 475px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.ly-copy-list button {
+  min-height: 42px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  text-align: start;
+  line-height: 1.4;
+  font-size: 13px;
+  flex-shrink: 0;
+  padding: 9px 11px;
+  white-space: normal;
+}
+.ly-copy-list button + button {
+  border-top: 1px solid var(--line);
+}
+.ly-copy-list button:focus-visible {
+  outline-offset: -3px;
+}
+.ly-copy-list button:hover {
+  background: var(--hover);
+}
+.ly-copy-list [aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-copy-list bdi,
+.ly-copy-body > bdi {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ly-copy-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.ly-copy-body > bdi {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ly-copy-body > pre,
+.ly-copy-body > iframe {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  max-height: min(40dvh, 405px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ly-copy-body > iframe {
+  height: min(40dvh, 405px);
+  background: white;
+}
+.ly-copy-body > pre {
+  overflow: auto;
+  background: var(--panel);
+  color: var(--text);
+  padding: 12px;
+  font:
+    13px/1.55 Consolas,
+    'Cascadia Code',
+    monospace;
+  white-space: pre-wrap;
+  tab-size: 2;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ly-copy-body pre span {
+  color: var(--muted);
+}
+.ly-copy-agree {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.ly-copy-agree input[type='checkbox'] {
+  margin: 2px 0 0;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+@media (max-width: 660px) {
+  .ly-copy-card {
+    padding: 12px;
+    gap: 6px 10px;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ly-copy-card > button {
+    grid-column: 1 / -1;
+  }
+  .ly-copy-reader {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  .ly-copy-list {
+    max-height: min(23dvh, 174px);
+  }
+  .ly-copy-modal .modal-scroll,
+  .ly-copy-modal .modal-title,
+  .ly-copy-modal .modal-foot {
+    padding-inline: 14px;
+  }
+  .ly-copy-modal .modal-foot {
+    gap: 8px;
+  }
+  .ly-copy-modal .modal-foot .btn {
+    padding-inline: 10px;
+    font-size: 13px;
+    flex: 1 1 auto;
+  }
+  .ly-copy-modal .text-btn {
+    padding-inline: 2px;
+  }
+  .ly-copy-body > pre {
+    max-height: min(32dvh, 270px);
+  }
+}

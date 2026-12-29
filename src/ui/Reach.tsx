@@ -277,6 +277,7 @@ function SendContent({ request }: { request: ShareRequest }) {
 }
 
 const OfferCards = lazy(() => import('../study/PeerCards').then((m) => ({ default: m.OfferCards })))
+const OfferFiles = lazy(() => import('../sync/files/OfferFiles'))
 export function RequestInbox() {
   const requests = useHub((s) => s.requests)
   const [current, select] = useState<HandOff>()
@@ -298,7 +299,7 @@ export function RequestInbox() {
   const lacksSources = part && missingSources(part.plan, part.step)
   const editPlan =
     stale || lacksSources || (!!part && (plan.missingRole || (!!part.step.binding && !plan.binding)))
-  const needsModel = !!current && !current.recent && !current.work
+  const needsModel = !!current && !current.recent && !current.work && !current.files
   const [choosing, choose] = useState(false)
   const target = useHub((s) =>
     current ? s.peers.find((p) => peerKey(p) === peerKey(current.peer)) : undefined,
@@ -337,19 +338,21 @@ export function RequestInbox() {
             ' · ' +
             (r.recent
               ? '请求同步已有任务'
-              : r.work
-                ? r.work.kind === 'study'
-                  ? '申请取回学习卡'
-                  : '申请取回作品'
-                : r.part
-                  ? '执行计划下一步'
-                  : r.space
-                    ? '新建项目任务'
-                    : r.thread
-                      ? '继续对话'
-                      : r.excerpt
-                        ? '交接对话'
-                        : '新任务')
+              : r.files
+                ? '申请取回文件'
+                : r.work
+                  ? r.work.kind === 'study'
+                    ? '申请取回学习卡'
+                    : '申请取回作品'
+                  : r.part
+                    ? '执行计划下一步'
+                    : r.space
+                      ? '新建项目任务'
+                      : r.thread
+                        ? '继续对话'
+                        : r.excerpt
+                          ? '交接对话'
+                          : '新任务')
           }
           note={short(r.text, 72)}
           onClick={() => {
@@ -361,7 +364,11 @@ export function RequestInbox() {
           <span className="tag">待接收</span>
         </Row>
       ))}
-      {current?.work?.kind === 'study' ? (
+      {current?.files ? (
+        <Suspense fallback={<Spinner />}>
+          <OfferFiles key={current.id} request={current} close={() => select(undefined)} />
+        </Suspense>
+      ) : current?.work?.kind === 'study' ? (
         <Suspense fallback={<Spinner />}>
           <OfferCards key={current.id} request={current} close={() => select(undefined)} />
         </Suspense>

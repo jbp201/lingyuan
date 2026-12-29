@@ -10,6 +10,7 @@ import {
 } from './wire'
 import type { RemoteInput } from '../core/runner'
 import { dispatchKey } from '../plans/transfer'
+import { claimOf, fileLabel, REQUEST_MS } from './files/protocol'
 
 export const terminal = (stage: DispatchStage) =>
   ['done', 'failed', 'declined', 'confirmed', 'stopped', 'unpaired'].includes(stage)
@@ -24,11 +25,13 @@ export const mutableKey = (c: RemoteInput) =>
 export const waitingFor = (record: DispatchRecord, key: string) =>
   record.key === key && !terminal(record.stage) && record.at > Date.now() - 180000
 export const timeLimit = (body: Message) =>
-  (body.type === 'command' && body.command.kind !== 'reply') ||
-  body.type === 'withdraw' ||
-  body.type === 'run-step'
-    ? 180000
-    : 7 * 86400000
+  body.type === 'request-files' || (body.type === 'withdraw' && body.files)
+    ? REQUEST_MS
+    : (body.type === 'command' && body.command.kind !== 'reply') ||
+        body.type === 'withdraw' ||
+        body.type === 'run-step'
+      ? 180000
+      : 7 * 86400000
 
 export function queuedReport(
   peer: PeerRef,
@@ -37,6 +40,15 @@ export function queuedReport(
 ): DispatchRecord | undefined {
   const { body, id, time } = wire
   const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'withdraw' && body.files) return
+  if (body.type === 'request-files')
+    return {
+      ...base,
+      thread: remoteId(peer, body.thread),
+      title: '申请' + fileLabel(body.offer),
+      files: claimOf(body),
+      text: '申请原设备交付的 ' + body.offer.count + ' 个文件，等待对方核对。',
+    }
   if (body.type === 'note' && body.excerpt)
     return { ...base, title: '仅发送摘录', text: '对方收到文字后自主决定如何处理，不会自动发起任务。' }
   if (body.type === 'space-share' || body.type === 'space-end')
@@ -129,7 +141,7 @@ export function progressFor(
   entries: ChatEntry[],
   thread: string,
 ): Partial<DispatchRecord> | undefined {
-  if (terminal(record.stage)) return
+  if (record.files || terminal(record.stage)) return
   const index = entries.findIndex((m) => m.role === 'user' && m.id === record.id)
   if (index < 0) return
   const user = entries[index]
