@@ -1,0 +1,174 @@
+import type { Deck, Slide, SlideLayout, SlideTheme } from '../model'
+import { budget } from '../media'
+import { readBrief, themeName, type Draft } from './author-input'
+import { bodyLines, emptySlide, plainLine } from './format'
+import { isData, readGrid, toChart, type Grid } from './data'
+import { chartType } from './arrange'
+import { em, labelDetail, metric } from './typography'
+import { assertDeck, paginate } from './paginate'
+
+const themeFor = (value: string): SlideTheme => {
+  if (/论文|学术|答辩|研究|课程|课题|学院|校园|讲座|科研|教学|图书馆/.test(value)) return 'campus'
+  if (/营销|季度|月度|经营|财务|运营|销售|商业|业务|预算|董事会/.test(value)) return 'business'
+  if (/环保|自然|生态|植物|低碳|森林|绿色/.test(value)) return 'forest'
+  if (/夜间|夜幕|星空|光影|天文/.test(value)) return 'night'
+  if (/软件|研发|科技|算法|计算机|工程|技术|网络|产品/.test(value)) return 'ocean'
+  return 'iris'
+}
+const tableLike = (value: string) => {
+  const lines = value.split('\n').filter((l) => l.trim())
+  return (
+    lines.length >= 2 &&
+    (lines.every((l) => l.includes('\t')) ||
+      (lines.every((l) => l.includes('|')) && /\|\s*:?-{3,}/.test(lines[1])))
+  )
+}
+function derivedData(grid: Grid, title: string): SlideLayout {
+  if (
+    /明细|清单|表格|原始|记录表|逐项|对照表/.test(title) ||
+    grid.rows.length < 2 ||
+    grid.header.length > 5
+  )
+    return 'table'
+  try {
+    const info = toChart(grid, 'columns')
+    if (info.labels.some((s) => em(s) > 16) || info.series.some((s) => em(s.name) > 22)) return 'table'
+    return chartType(grid)
+  } catch {
+    return 'table'
+  }
+}
+
+function choose(draft: Draft, first: boolean, last: boolean): SlideLayout {
+  if (draft.layout) return draft.layout
+  if (draft.grid) return derivedData(draft.grid, draft.title)
+  if (/^\$\$[^\n]+\$\$/.test(draft.body)) return 'equation'
+  const lines = bodyLines(draft.body)
+  const heading = draft.title
+  if (first && (draft.lead || lines.length <= 2) && em(draft.body) < 88) return 'cover'
+  if (draft.image) return 'image'
+  if (last && /总结|结论|下一步|行动建议|展望|致谢|结束语|感谢聆听|答疑|Q\s*&\s*A/i.test(heading))
+    return 'closing'
+  if (!lines.length) return 'section'
+  if (lines.length === 1 && (/^[“「『"]/.test(lines[0]) || /引言|引语|观点|关键结论/.test(heading)))
+    return 'quote'
+  if (lines.length > 1 && lines.length <= 8) {
+    const parts = lines.map(metric)
+    if (
+      /对比|对照|比较|区别|差异|预期与实际|前后|利弊|优缺点|\bvs\.?\b/i.test(heading) &&
+      !lines.every((l) => l.includes('\t'))
+    )
+      return 'compare'
+    if (
+      parts.every((p) => p.label && /[\d%％]/.test(p.value)) &&
+      (parts.some((p) => p.detail) ||
+        /指标|数说|概览|概况|关键数字|数据速览/.test(heading) ||
+        parts.some((p) => !/^[+\-−]?[.,\d]+\s*[%％]?$/.test(p.value)))
+    )
+      return 'metrics'
+    if (
+      /流程|步骤|阶段|路径|时间线|时间轴|日程|路线图|工作计划|执行计划|实施计划|推进计划|如何实施|操作顺序/.test(
+        heading,
+      ) ||
+      draft.body
+        .split('\n')
+        .filter((s) => s.trim())
+        .every((s) => /^\s*\d{1,2}[.)、]\s*\D/.test(s))
+    )
+      return 'steps'
+    try {
+      const chart = readGrid(lines.join('\n'), true)
+      toChart(chart, 'bars')
+      // Do not mistake simple comma-delimited sentences for a data set.
+      if (chart.rows.length === lines.length && chart.header.length === 2) return 'bars'
+    } catch {
+      /* Ordinary text stays text, including incomplete figures. */
+    }
+    if (lines.every((v) => labelDetail(v).detail)) return 'steps'
+  }
+  return 'bullets'
+}
+function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide; grid?: Grid } {
+  let { grid } = draft
+  let body = draft.body
+  if (!grid && tableLike(body)) {
+    try {
+      grid = readGrid(body)
+      // Preserve ordinary Markdown tables unless a chart was requested.
+      if (!draft.layout) draft.layout = 'table'
+    } catch {
+      /* A malformed table is retained as editable text. */
+    }
+  }
+  let layout = choose({ ...draft, grid }, first, last)
+  if (isData(layout)) {
+    try {
+      grid ??= readGrid(body, layout !== 'table')
+      if (layout !== 'table' && grid.header.length <= 5) toChart(grid, layout)
+    } catch {
+      if (grid) layout = 'table'
+      else layout = 'bullets'
+    }
+  }
+  if (layout === 'image' && !draft.image) layout = 'bullets'
+  if (layout !== 'equation' && !isData(layout)) {
+    const lines = body.replace(/\r\n?/g, '\n').split('\n')
+    body = lines
+      .map(plainLine)
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  }
+  if (layout === 'compare' && bodyLines(body).length < 2) layout = 'bullets'
+  const { title, subtitle, notes, source, kicker, build, image, theme, coverArt } = draft
+  return {
+    slide: { title, subtitle, body, notes, source, kicker, build, image, theme, layout, coverArt },
+    grid,
+  }
+}
+
+/** Create a native editable deck. The same conversion powers pasted outlines,
+ * chat-created works, native-file delivery and structured local calls.
+ * Explicit layouts win. The only new pages are requested covers and real overflow. */
+export function composeDeck(title: string, content: unknown, theme?: SlideTheme): Deck {
+  const brief = readBrief(content)
+  const name = brief.title?.trim() || title.trim()
+  const palette =
+    themeName(theme) ??
+    brief.theme ??
+    themeFor([name, ...brief.pages.slice(0, 4).map((s) => s.title)].join(' '))
+  const slides: Slide[] = []
+  if (brief.cover === true && brief.pages[0]?.layout !== 'cover' && name)
+    slides.push({ ...emptySlide(), layout: 'cover', title: name })
+  for (const [i, input] of brief.pages.entries()) {
+    const first = !slides.length && brief.cover !== false
+    const draft = { ...input }
+    if (!draft.title) draft.title = i === 0 && name ? name : ''
+    const { slide, grid } = normalize(draft, first, i === brief.pages.length - 1)
+    if (slide.image)
+      budget(
+        slides.map((s) => s.image),
+        slide.image,
+      )
+    for (const page of paginate(slide, palette, grid)) {
+      if (slides.length >= 300) throw new Error('排版后超过 300 页，请按章节分开制作。')
+      slides.push(page)
+    }
+  }
+  if (!slides.length) slides.push({ ...emptySlide(), layout: 'cover', title: name })
+  return { kind: 'slides', slides, theme: palette, active: 0 }
+}
+
+/** The browser/desktop/Android client owns saving and naming the file. */
+export async function composePptx(
+  title: string,
+  content: unknown,
+  theme?: SlideTheme,
+): Promise<Uint8Array> {
+  const deck = composeDeck(title, content, theme)
+  if (!deck.slides.some((s) => s.title.trim() || s.body.trim() || s.image || s.subtitle))
+    throw new Error('演示内容为空，请先提供主题或逐页大纲。')
+  assertDeck(deck)
+  const { writeDeck } = await import('./pptx-export')
+  return writeDeck(title.trim() || deck.slides[0].title || '演示文稿', deck)
+}

@@ -1,5 +1,6 @@
 import type { ChartData } from './data'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { nativeSlide, nativeLayout, type PageSpec, type ReusableSlots } from './pptx-native'
 
 const chart = 'http://schemas.openxmlformats.org/drawingml/2006/chart'
 const direct = (parent: Element, name: string) =>
@@ -23,6 +24,20 @@ function chartOrder(doc: Document) {
         graph.prepend(grouping)
       }
       for (const series of direct(graph, 'ser')) {
+        // Our charts have one category column. Use a single-level cached
+        // string reference so spreadsheet and presentation readers agree.
+        const category = direct(series, 'cat')[0]
+        const ref = category && direct(category, 'multiLvlStrRef')[0]
+        const cache = ref && direct(ref, 'multiLvlStrCache')[0]
+        const levels = cache && direct(cache, 'lvl')
+        if (ref && cache && levels?.length === 1) {
+          const simple = doc.createElementNS(chart, 'c:strRef')
+          const strings = doc.createElementNS(chart, 'c:strCache')
+          simple.append(...direct(ref, 'f'))
+          strings.append(...direct(cache, 'ptCount'), ...direct(levels[0], 'pt'))
+          simple.append(strings)
+          ref.replaceWith(simple)
+        }
         if (line) for (const inverted of direct(series, 'invertIfNegative')) inverted.remove()
         const labels = direct(series, 'dLbls')[0]
         if (labels) {
@@ -59,6 +74,11 @@ function chartSheet(bytes: Uint8Array, chart: ChartData) {
   if (files[style] && files[sheet]) {
     let percent = 0
     files[style] = edit(files[style], (doc) => {
+      for (const font of Array.from(doc.getElementsByTagNameNS(ns, 'font'))) {
+        direct(font, 'name')[0]?.setAttribute('val', 'Microsoft YaHei')
+        const size = direct(font, 'sz')[0]
+        if (size && Number(size.getAttribute('val')) < 11) size.setAttribute('val', '11')
+      }
       // Embedded workbooks produced by PptxGenJS may omit both the named Normal
       // style and its base records. Keep existing style IDs stable when present.
       const order = ['cellStyleXfs', 'cellXfs', 'cellStyles', 'dxfs', 'tableStyles', 'colors', 'extLst']
@@ -103,20 +123,67 @@ function chartSheet(bytes: Uint8Array, chart: ChartData) {
       for (const node of [bases, formats, styles])
         node.setAttribute('count', String(node.childElementCount))
     })
-    if (chart.percent)
-      files[sheet] = edit(files[sheet], (doc) => {
+    files[sheet] = edit(files[sheet], (doc) => {
+      if (chart.percent)
         for (const c of Array.from(doc.getElementsByTagNameNS(ns, 'c'))) {
           if (!c.hasAttribute('t') && /^[B-E]\d+$/.test(c.getAttribute('r') || ''))
             c.setAttribute('s', String(percent))
         }
-      })
+      const data = doc.getElementsByTagNameNS(ns, 'sheetData')[0]
+      if (!data) return
+      const el = (name: string, attrs: Record<string, string | number> = {}) => {
+        const node = doc.createElementNS(ns, name)
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value))
+        return node
+      }
+      if (!doc.getElementsByTagNameNS(ns, 'cols').length) {
+        const cols = el('cols')
+        const cells = [
+          [header, ...chart.labels],
+          ...chart.series.map((s) => [s.name, ...s.values.map((v) => String(v))]),
+        ]
+        for (const [i, values] of cells.entries()) {
+          const width = Math.min(
+            63,
+            Math.max(
+              i ? 16 : 20,
+              ...values.map((value) => value.replace(/[^\x00-\x7f]/g, 'xx').length + 3),
+            ),
+          )
+          cols.append(el('col', { min: i + 1, max: i + 1, width, customWidth: 1 }))
+        }
+        data.before(cols)
+      }
+      // Keep provenance outside the referenced table and all plotted ranges.
+      // Treat even formula-looking source strings as literal text.
+      const r = chart.labels.length + 3
+      const row = el('row', { r }),
+        cell = el('c', { r: 'A' + r, t: 'inlineStr' }),
+        literal = el('is'),
+        text = el('t')
+      text.textContent = chart.source?.trim()
+        ? '数据来源　' + chart.source.trim()
+        : '数据来自本页输入，原始来源未注明。'
+      literal.append(text)
+      cell.append(literal)
+      row.append(cell)
+      data.append(row)
+      doc
+        .getElementsByTagNameNS(ns, 'dimension')[0]
+        ?.setAttribute('ref', 'A1:' + String.fromCharCode(65 + chart.series.length) + r)
+    })
   }
   return zipSync(files, { level: 3 })
 }
 
 /** PptxGenJS 4.0.1 emits the notes master after the slide list and some series elements out of
  * schema order. Normalise just those generated parts, preserving every workbook and native shape. */
-export async function officeOrder(bytes: Uint8Array, formulas = false, charts: ChartData[] = []) {
+export async function officeOrder(
+  bytes: Uint8Array,
+  formulas = false,
+  charts: ChartData[] = [],
+  specs: PageSpec[] = [],
+) {
   const files = unzipSync(bytes)
   const name = 'ppt/presentation.xml'
   files[name] = edit(files[name], (doc) => {
@@ -124,6 +191,29 @@ export async function officeOrder(bytes: Uint8Array, formulas = false, charts: C
     const notes = direct(root, 'notesMasterIdLst')[0]
     const pages = direct(root, 'sldIdLst')[0]
     if (notes && pages) root.insertBefore(notes, pages)
+  })
+  const reusable = new Map<string, ReusableSlots>()
+  specs.forEach((spec, i) => {
+    const file = 'slide' + (i + 1) + '.xml'
+    const rel = files['ppt/slides/_rels/' + file + '.rels']
+    const layout = rel && strFromU8(rel).match(/slideLayouts\/(slideLayout\d+\.xml)/)?.[1]
+    const key = 'ppt/slides/' + file
+    if (!layout || !files[key] || !files['ppt/slideLayouts/' + layout])
+      throw new Error('第 ' + (i + 1) + ' 页缺少对应的演示版式。')
+    const slots: ReusableSlots = reusable.get(layout) ?? new Map()
+    reusable.set(layout, slots)
+    files[key] = edit(files[key], (doc) => nativeSlide(doc, spec, slots))
+  })
+  for (const [layout, slots] of reusable) {
+    const key = 'ppt/slideLayouts/' + layout
+    files[key] = edit(files[key], (doc) => nativeLayout(doc, slots))
+  }
+  const types = '[Content_Types].xml'
+  files[types] = edit(files[types], (doc) => {
+    for (const item of direct(doc.documentElement, 'Override')) {
+      const path = item.getAttribute('PartName')?.replace(/^\//, '')
+      if (path && !files[path]) item.remove()
+    }
   })
   for (const key of Object.keys(files))
     if (/^ppt\/charts\/chart\d+\.xml$/.test(key)) files[key] = edit(files[key], chartOrder)

@@ -1,9 +1,10 @@
 import PptxGenJS from 'pptxgenjs'
 import { officeOrder } from './pptx-xml'
+import type { PageSpec } from './pptx-native'
 import { containsEquation } from './math-text'
 import type { Deck, SlideTheme } from '../model'
 import { slideLayout } from './layout'
-import { bodyLines, themes } from './outline'
+import { bodyLines, themes, layouts } from './format'
 import { isData, parseData, type ChartData } from './data'
 import { onBrand, reveal, revealCount, seriesColors, type CellStyle, type Piece } from './typography'
 
@@ -108,7 +109,7 @@ function table(
     row.map((text, j) => ({
       text,
       options: {
-        align: j ? 'center' : 'left',
+        align: style.align[j],
         valign: 'middle',
         bold: !i || !j,
         color: hex(i ? palette.ink : onBrand(theme)),
@@ -124,7 +125,7 @@ function table(
     colW: widths.map((v) => v / 96),
     rowH: rowHeight / 96,
     fontFace: font,
-    fontSize: size * 0.75,
+    fontSize: Math.round(size * 1.5) / 2,
     border: { type: 'none' },
     valign: 'middle',
   })
@@ -138,6 +139,8 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
   ppt.theme = { headFontFace: font, bodyFontFace: font }
   let emitted = 0
   const charts: ChartData[] = []
+  const pages: PageSpec[] = []
+  const layoutsUsed = new Set<string>()
   deck.slides.forEach((slide, index) => {
     const theme = slide.theme || deck.theme
     if (isData(slide.layout)) {
@@ -148,14 +151,42 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
     if (['steps', 'metrics'].includes(slide.layout) && bodyLines(slide.body).length > 8)
       throw new Error('第 ' + (index + 1) + ' 页条目过多，请先使用自动排版拆分。')
     const all = slideLayout(slide, deck.theme, index + 1, deck.slides.length)
+    const masterName = [
+      themes[theme].label,
+      layouts[slide.layout],
+      slide.layout === 'cover' && slide.image
+        ? { fit: '全图', split: '分栏', backdrop: '底图' }[slide.coverArt || 'fit']
+        : '',
+      slide.subtitle ? '含副标题' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    if (!layoutsUsed.has(masterName)) {
+      ppt.defineSlideMaster({ title: masterName, objects: [] })
+      layoutsUsed.add(masterName)
+    }
     const count = stepCopies ? revealCount(slide, all) : 1
     for (let step = 1; step <= count; step++) {
       if (++emitted > 300) throw new Error('分步后超过 300 页。请减少步骤或选择普通 PPTX。')
-      const page = ppt.addSlide()
+      const page = ppt.addSlide({ masterName })
       const items = stepCopies ? reveal(all, slide, step) : all
+      pages.push({ items, ink: themes[theme].brand, number: emitted })
+      let bg = 0
+      while (bg < items.length - 1) {
+        const p = items[bg]
+        if (p.shape !== 'rect' || p.opacity !== undefined || p.x || p.y || p.w !== 1280 || p.h !== 720)
+          break
+        page.background = { color: hex(p.color) }
+        bg++
+      }
       items.forEach((piece, item) => {
+        if (item < bg || piece.marker) return
         const color = hex(piece.color),
           pos = bounds(piece)
+        if (piece.bullet) {
+          pos.x -= 38 / 96
+          pos.w += 38 / 96
+        }
         const label = piece.chart?.category || ''
         const objectName = [
           'Lingyuan',
@@ -166,9 +197,13 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
           stepCopies ? '' : slide.build || '',
           deck.theme,
           encodeURIComponent(label),
+          piece.column ?? '',
+          encodeURIComponent(piece.joiner ?? ''),
+          slide.coverArt ?? '',
+          slide.layout === 'compare' && /\n\s*\n/.test(slide.body) ? 'two' : '',
         ].join('|')
         if (piece.chart) {
-          charts.push(piece.chart)
+          charts.push({ ...piece.chart, source: slide.source })
           chart(ppt, page, piece, piece.chart, theme, objectName)
         } else if (piece.table) table(page, piece, piece.table, theme, objectName)
         else if (piece.shape === 'image') page.addImage({ ...pos, objectName, data: piece.value })
@@ -179,11 +214,13 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
             bold: !!piece.bold,
             fontFace: font,
             color,
-            fontSize: (piece.size ?? 28) * 0.75,
+            fontSize: Math.round((piece.size ?? 28) * 1.5) / 2,
+            lang: 'zh-CN',
+            lineSpacing: (piece.size ?? 28) * 0.75 * 1.27,
             margin: 0,
             align: piece.align || 'left',
             valign: 'middle',
-            fit: 'shrink',
+            fit: piece.clipped ? 'shrink' : 'none',
             paraSpaceAfter: 0,
             paraSpaceBefore: 0,
           })
@@ -192,19 +229,22 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
             ...pos,
             objectName,
             line: { transparency: 100 },
-            fill: { color },
+            fill: {
+              color,
+              transparency: piece.opacity === undefined ? 0 : Math.round(100 * (1 - piece.opacity)),
+            },
           })
       })
       if (slide.notes && step === 1) page.addNotes(slide.notes)
     }
   })
   const formulas = deck.slides.some((slide) =>
-    containsEquation([slide.title, slide.body, slide.source, slide.kicker].join('\n')),
+    containsEquation([slide.title, slide.subtitle, slide.body, slide.source, slide.kicker].join('\n')),
   )
   const result = await ppt.write({ outputType: 'uint8array', compression: true })
-  if (result instanceof Uint8Array) return officeOrder(result, formulas, charts)
-  if (result instanceof ArrayBuffer) return officeOrder(new Uint8Array(result), formulas, charts)
+  if (result instanceof Uint8Array) return officeOrder(result, formulas, charts, pages)
+  if (result instanceof ArrayBuffer) return officeOrder(new Uint8Array(result), formulas, charts, pages)
   if (result instanceof Blob)
-    return officeOrder(new Uint8Array(await result.arrayBuffer()), formulas, charts)
+    return officeOrder(new Uint8Array(await result.arrayBuffer()), formulas, charts, pages)
   throw new Error('演示文件打包失败，请重试。')
 }

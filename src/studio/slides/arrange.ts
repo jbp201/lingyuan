@@ -1,7 +1,7 @@
 import type { Deck, Slide, SlideLayout, SlideTheme } from '../model'
 import { gridText, isData, pageData, parseData, readGrid, safeRowCount, toChart, type Grid } from './data'
 import { slideLayout } from './layout'
-import { barSeries, bodyLines } from './outline'
+import { barSeries, bodyLines } from './format'
 import { builds, em, metric, wrapText } from './typography'
 
 export type Problem = { message: string; blocking?: boolean }
@@ -45,7 +45,9 @@ function inspectPage(slide: Slide, theme: SlideTheme): Problem[] {
     else if (slide.layout === 'compare' && lines.length < 2) warn('双栏对照至少需要两行。')
     else if (slide.layout === 'metrics' && lines.some((line) => !metric(line).label))
       warn('指标使用“名称：数值｜补充说明”。')
-    else if (lines.length > 6) warn('正文要点超过六条，建议拆成多页。')
+    else if (slide.layout === 'compare') {
+      if (lines.length > 8) warn('双栏对照内容较多，请确认两侧文字都能清楚投影。')
+    } else if (lines.length > 6) warn('正文要点超过六条，建议拆成多页。')
   }
   if (issues.some((i) => i.blocking)) return issues
   const parts = slideLayout(slide, theme, 1, 1)

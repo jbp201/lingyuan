@@ -1,4 +1,4 @@
-import { memo, useMemo, lazy, Suspense } from 'react'
+import { memo, useId, useMemo, lazy, Suspense } from 'react'
 import type { Deck, SlideTheme } from '../model'
 import { slideLayout } from './layout'
 import { containsEquation } from './math-text'
@@ -205,11 +205,11 @@ function DataTable({ table, theme }: { table: CellStyle; theme: SlideTheme }) {
                 {visible.map((str, n) => (
                   <text
                     key={n}
-                    x={j ? x + width / 2 : x + 14}
+                    x={table.align[j] === 'right' ? x + width - 14 : x + 14}
                     y={y + rowHeight / 2 + size * 0.35 + (n - (visible.length - 1) / 2) * size * 1.25}
                     fontSize={size}
                     fontWeight={!i || !j ? 620 : 430}
-                    textAnchor={j ? 'middle' : 'start'}
+                    textAnchor={table.align[j] === 'right' ? 'end' : 'start'}
                     fill={i ? palette.ink : onBrand(theme)}
                   >
                     {n === max - 1 && lines.length > max ? str.slice(0, -1) + '…' : str}
@@ -224,13 +224,39 @@ function DataTable({ table, theme }: { table: CellStyle; theme: SlideTheme }) {
   )
 }
 
+function CoverShade({ piece: p }: { piece: Piece }) {
+  const id = 'shade-' + useId().replace(/[^a-z0-9_-]/gi, '')
+  return (
+    <g>
+      <defs>
+        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0" stopColor={p.color} stopOpacity={p.opacity} />
+          <stop offset={p.fade} stopColor={p.color} stopOpacity={p.opacity} />
+          <stop offset="1" stopColor={p.color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x={p.x} y={p.y} width={p.w} height={p.h} fill={'url(#' + id + ')'} />
+    </g>
+  )
+}
+
 function Part({ piece: p, theme }: { piece: Piece; theme: SlideTheme }) {
   const { x, y, w, h, color, shape } = p
+  if (p.fade !== undefined) return <CoverShade piece={p} />
   if (shape === 'ellipse')
     return <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} fill={color} />
-  if (shape === 'rect') return <rect x={x} y={y} width={w} height={h} fill={color} />
+  if (shape === 'rect') return <rect x={x} y={y} width={w} height={h} fill={color} opacity={p.opacity} />
   if (shape === 'image')
-    return <image href={p.value} x={x} y={y} width={w} height={h} preserveAspectRatio="xMidYMid meet" />
+    return (
+      <image
+        href={p.value}
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        preserveAspectRatio={p.crop ? 'xMidYMid slice' : 'xMidYMid meet'}
+      />
+    )
   if (p.chart)
     return (
       <g transform={`translate(${x} ${y})`}>
@@ -256,7 +282,7 @@ function Part({ piece: p, theme }: { piece: Piece; theme: SlideTheme }) {
     <g
       fill={color}
       fontSize={size}
-      fontWeight={p.bold ? 670 : 430}
+      fontWeight={p.bold ? 700 : 400}
       textAnchor={p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start'}
     >
       {rows.map((str, n) => (

@@ -258,9 +258,13 @@ function contentFrom(raw: unknown): StudioContent {
       for (const rawSlide of slides) {
         const slide = object(rawSlide)
         if (slide.image !== undefined) requireShape(isFigure(slide.image))
+        if (slide.coverArt !== undefined)
+          requireShape(
+            slide.coverArt === 'fit' || slide.coverArt === 'split' || slide.coverArt === 'backdrop',
+          )
         if (slide.theme !== undefined) requireShape(text(slide.theme) && Object.hasOwn(themes, slide.theme))
         if (slide.build !== undefined) requireShape(slide.build === 'each' || slide.build === 'pairs')
-        for (const name of ['kicker', 'source'])
+        for (const name of ['kicker', 'source', 'subtitle'])
           requireShape(slide[name] === undefined || text(slide[name]))
         requireShape(
           text(slide.title) &&

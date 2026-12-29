@@ -80,15 +80,19 @@ export async function readDeck(bytes: Uint8Array): Promise<Deck> {
     const shapes = nodes(slideDoc, 'sp')
     const lines: string[] = []
     let title = '',
+      subtitle = '',
+      lastColumn = '',
       kicker = '',
       source = '',
       lastRole = ''
     let pageTheme: SlideTheme | undefined, build: Slide['build']
+    let coverArt: Slide['coverArt']
     let structured: string | undefined
     let layout: SlideLayout = slides.length === 0 ? 'cover' : 'bullets'
     for (const shape of shapes) {
       const name = nodes(shape, 'cNvPr')[0]?.getAttribute('name') ?? ''
-      const [brand, role, design, palette, , sequence, base] = name.split('|')
+      const [brand, role, design, palette, , sequence, base, , column, encoded, picture, split] =
+        name.split('|')
       const value = shapeText(shape)
       if (brand === 'Lingyuan') {
         if (Object.hasOwn(themes, base)) {
@@ -96,20 +100,28 @@ export async function readDeck(bytes: Uint8Array): Promise<Deck> {
           if (base !== palette && Object.hasOwn(themes, palette)) pageTheme = palette as SlideTheme
         } else if (Object.hasOwn(themes, palette)) theme = palette as SlideTheme
         if (sequence === 'each' || sequence === 'pairs') build = sequence
+        if (picture === 'fit' || picture === 'split' || picture === 'backdrop') coverArt = picture
         if (Object.hasOwn(layouts, design)) layout = design as SlideLayout
         if (!value || role === 'art') continue
+        if (column === '2' && lastColumn === '1' && split === 'two') lines.push('')
+        if (column === '1' || column === '2') lastColumn = column
         if (role === 'title') title = value
+        else if (role === 'subtitle') subtitle = value
         else if (role === 'kicker') kicker = value
         else if (role === 'source') source = value
         else if (role === 'value' && lastRole === 'metric' && lines.length)
           lines[lines.length - 1] += '：' + value
-        else if (role === 'detail' && lines.length) lines[lines.length - 1] += '｜' + value
-        else lines.push(value)
+        else if (role === 'detail' && lines.length) {
+          const separator =
+            ['｜', '|', '：', ':'].find((mark) => encodeURIComponent(mark) === encoded) ?? '｜'
+          lines[lines.length - 1] += separator + value
+        } else lines.push(value)
         lastRole = role
       } else if (value) {
         const placeholder = nodes(shape, 'ph')[0]?.getAttribute('type')
         if (['dt', 'sldNum', 'ftr', 'hdr'].includes(placeholder ?? '')) continue
         if (!title && (placeholder === 'title' || placeholder === 'ctrTitle')) title = value
+        else if (!subtitle && placeholder === 'subTitle') subtitle = value
         else lines.push(value)
       }
     }
@@ -185,13 +197,15 @@ export async function readDeck(bytes: Uint8Array): Promise<Deck> {
           next,
         )
         image = next
-        if (!structured) layout = 'image'
+        if (!structured && !(original && layout === 'cover')) layout = 'image'
       } catch {
         /* Unsupported image data must not discard the text of this slide. */
       }
     }
     slides.push({
       title,
+      subtitle: subtitle || undefined,
+      coverArt: layout === 'cover' && image ? coverArt : undefined,
       body: structured ?? lines.join('\n'),
       layout,
       notes,

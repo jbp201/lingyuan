@@ -6,6 +6,7 @@ export type Grid = { header: string[]; rows: string[][] }
 export type Series = { name: string; values: number[] }
 export type ChartData = {
   kind: Exclude<DataLayout, 'table'>
+  source?: string
   category: string
   labels: string[]
   series: Series[]
@@ -118,7 +119,12 @@ export function toChart(grid: Grid, kind: ChartData['kind']): ChartData {
     })
     return { name, values }
   })
-  return { kind, labels, category: grid.header[0], percent: !!percent, series, ...measureAxis(series) }
+  const axis = measureAxis(series)
+  if (percent && axis.min === 0 && axis.max >= 0.6 && axis.max <= 1 && axis.step <= 0.25) {
+    axis.max = 1
+    axis.step = 0.2
+  }
+  return { kind, labels, category: grid.header[0], percent: !!percent, series, ...axis }
 }
 export type DataView =
   | { grid: Grid; chart?: ChartData; error?: undefined }

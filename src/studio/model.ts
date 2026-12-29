@@ -170,6 +170,8 @@ export type SlideLayout =
   | 'equation'
 export type Slide = {
   title: string
+  subtitle?: string
+  coverArt?: 'fit' | 'split' | 'backdrop'
   body: string
   layout: SlideLayout
   notes: string

@@ -86,7 +86,7 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
     columns: '柱状图数据 · 首行列名',
     line: '折线图数据 · 首行列名',
     table: '表格内容 · 首行列名',
-    compare: '左右两栏 · 按行数平分',
+    compare: '双栏对照 · 空行分栏，或按行数平分',
     metrics: '每行一个指标，名称：数值｜说明',
     equation: '第一行输入 $$公式$$，后续可加说明',
     steps: '每行一个步骤，标题｜说明',
@@ -110,7 +110,7 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
               slides.map((s, i) => (i === active ? undefined : s.image)),
               image,
             )
-            patch({ image, layout: 'image' })
+            patch({ image, layout: current.layout === 'cover' ? 'cover' : 'image' })
           })
         }}
       />
@@ -248,6 +248,16 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
                 onChange={(e) => patch({ title: e.target.value }, 'title')}
               />
             </label>
+            {current.subtitle !== undefined && (
+              <label className="lyx-field">
+                副标题
+                <input
+                  aria-label="本页副标题"
+                  value={current.subtitle}
+                  onChange={(e) => patch({ subtitle: e.target.value }, 'subtitle')}
+                />
+              </label>
+            )}
             <div className="lyx-fields">
               <label className="lyx-field">
                 {hint[current.layout] || '内容 · 每行一个要点'}
@@ -273,6 +283,17 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
             </div>
             {(current.image || current.layout === 'image') && (
               <div className="lyx-wrap">
+                {current.layout === 'cover' && current.image && (
+                  <select
+                    aria-label="封面配图方式"
+                    value={current.coverArt || 'fit'}
+                    onChange={(e) => patch({ coverArt: e.target.value as Slide['coverArt'] })}
+                  >
+                    <option value="fit">保留全图</option>
+                    <option value="split">右侧铺满</option>
+                    <option value="backdrop">全幅背景</option>
+                  </select>
+                )}
                 <Button icon={ImagePlus} tone="outline" onClick={() => file.current?.click()}>
                   {current.image ? '替换配图' : '上传本机配图'}
                 </Button>
@@ -368,7 +389,7 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
       {tool === 'ai' && (
         <Assistant
           title="演示助手"
-          excerpt={current.title + '\n' + current.body}
+          excerpt={[current.title, current.subtitle, current.body].filter(Boolean).join('\n')}
           choices={[
             '根据本页撰写一段 60 秒演讲备注',
             '把内容精炼成不超过五条要点',

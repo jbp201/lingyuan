@@ -105,6 +105,14 @@ export function Design({ deck, save, close }: Props) {
             />
           </label>
           <label className="lyx-field">
+            副标题
+            <input
+              value={slide.subtitle || ''}
+              placeholder="可选，补充口径或给出背景"
+              onChange={(e) => patch({ subtitle: e.target.value || undefined })}
+            />
+          </label>
+          <label className="lyx-field">
             页脚来源与单位
             <input
               value={slide.source || ''}

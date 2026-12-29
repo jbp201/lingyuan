@@ -1,32 +1,38 @@
 import type { Slide, SlideTheme } from '../model'
 import { fit } from '../media'
-import { themes, bodyLines } from './outline'
+import { themes, bodyLines } from './format'
 import { isData, parseData } from './data'
 import {
+  em,
   fitText,
-  labelDetail,
   metric,
   onBrand,
   ordinal,
+  splitPoint,
   typography,
+  typeSize,
   type Piece,
   type Role,
 } from './typography'
 export type { Piece } from './typography'
 
-/** One 1280 × 720 coordinate system for projection, editor, thumbnails and native Office objects. */
-export function slideLayout(slide: Slide, theme: SlideTheme, page: number, total: number): Piece[] {
+type Detail = Pick<Piece, 'align' | 'column' | 'folio' | 'bullet' | 'joiner'>
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+
+/** Physical slide size is 13⅓ × 7½ inches. Every renderer consumes the same
+ * scene in 96 dpi coordinates, including the chosen line breaks and styles. */
+export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _total: number): Piece[] {
   const effective = slide.theme || theme
   const c = themes[effective]
   const result: Piece[] = []
   const box = (x: number, y: number, w: number, h: number, color: string, step?: number) => {
-    result.push({ shape: 'rect', x, y, w, h, color, step })
+    result.push({ shape: 'rect', x, y, w: Math.min(w, 1280 - x), h: Math.min(h, 720 - y), color, step })
   }
-  const dot = (x: number, y: number, diameter: number, color: string, step?: number) => {
-    result.push({ shape: 'ellipse', x, y, w: diameter, h: diameter, color, step })
+  const dot = (x: number, y: number, diameter: number, color: string, step?: number, marker?: boolean) => {
+    result.push({ shape: 'ellipse', x, y, w: diameter, h: diameter, color, step, marker })
   }
   const text = (
-    value: string,
+    value: string | undefined,
     x: number,
     y: number,
     w: number,
@@ -36,179 +42,350 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, total
     role?: Role,
     bold = false,
     step?: number,
-    align: Piece['align'] = 'left',
+    extra: Detail = {},
   ) => {
     if (!value) return
-    result.push({
+    const piece: Piece = {
       shape: 'text',
-      value,
       x,
       y,
       w,
       h,
+      value,
       color,
       role,
       bold,
       step,
-      align,
+      ...extra,
       ...fitText(value, w, h, size),
-    })
-  }
-  const { layout, title, body, source, kicker } = slide
-  const inverted = onBrand(effective)
-  const numbers = ordinal(page) + '   /   ' + ordinal(total)
-  const lines = bodyLines(body)
-  const caption = (ink: string) => {
-    text(source || '', 72, 648, 984, 43, 17, ink, 'source')
-    text(numbers, 1054, 648, 150, 43, 17, ink, undefined, true, undefined, 'right')
-  }
-  box(0, 0, 1280, 720, c.base)
-  if (layout === 'cover') {
-    const business = effective === 'business'
-    const ink = business ? '#F3FBF4' : c.ink
-    const accent = business ? c.accent : c.brand
-    if (effective === 'campus') {
-      // An arch cut from native circles and rectangles, kept editable in the exported deck.
-      box(801, 0, 479, 720, c.brand)
-      dot(988, 84, 166, '#DF8A64')
-      box(853, 319, 382, 275, c.base)
-      dot(853, 128, 382, c.base)
-      box(925, 319, 238, 278, c.brand)
-      dot(925, 200, 238, c.brand)
-      box(944, 320, 200, 276, c.soft)
-      dot(944, 220, 200, c.soft)
-      box(956, 320, 176, 276, c.brand)
-      dot(956, 232, 176, c.brand)
-      dot(1006, 292, 76, '#DF8A64')
-      for (let i = 0; i < 5; i++) box(840 - i * 12, 594 + i * 24, 408 + i * 24, 10, c.base)
-      box(75, 83, 60, 6, c.accent)
-    } else if (business) {
-      box(0, 0, 1280, 720, '#083D36')
-      box(817, 0, 463, 720, '#0B5045')
-      for (let i = 0; i < 5; i++) {
-        const x = 845 + i * 82,
-          y = 448 - i * 70
-        box(x, y, 58, 720 - y, i === 4 ? c.accent : i === 3 ? '#88C080' : '#006956')
-        dot(x, y - 29, 58, i === 4 ? c.accent : i === 3 ? '#88C080' : '#006956')
-      }
-      box(75, 85, 72, 6, c.accent)
-    } else {
-      box(810, 0, 470, 720, c.soft)
-      const foreground = effective === 'night' ? c.base : '#FFFFFF'
-      for (const [i, size] of [362, 278, 194, 110].entries())
-        dot(1045 - size / 2, 326 - size / 2, size, i % 2 ? c.soft : c.brand)
-      box(858, 326, 374, 186, c.soft)
-      for (let i = 0; i < 3; i++)
-        box(865, 347 + i * 66, 360 - i * 42, 40, [c.brand, c.accent, foreground][i])
-      box(75, 83, 58, 6, c.brand)
     }
-    text(kicker || '', 76, 107, 663, 40, 20, accent, 'kicker', true)
-    text(title, 73, 171, 686, 218, 66, ink, 'title', true)
-    text(body, 77, 419, 658, 138, 27, ink, 'line')
-    text(source || '', 76, 607, 660, 47, 18, accent, 'source')
-    text(numbers, 75, 653, 160, 35, 16, accent, undefined, true)
-    return result
+    result.push(piece)
+    return piece
   }
-  if (layout === 'section') {
-    box(0, 0, 1280, 720, c.brand)
-    box(74, 95, 66, 6, c.accent)
-    text(kicker || '', 75, 127, 805, 44, 24, inverted, 'kicker', true)
-    text(title, 70, 196, 800, 202, 66, inverted, 'title', true)
-    text(body, 75, 431, 780, 134, 27, inverted, 'line')
-    dot(903, 196, 303, c.soft)
-    text(ordinal(page), 903, 201, 303, 284, 136, c.ink, undefined, true, undefined, 'center')
-    caption(inverted)
-    return result
+  const height = (value: string | undefined, w: number, max: number, size: number) => {
+    if (!value) return 0
+    const match = fitText(value, w, max, size)
+    return Math.min(max, Math.ceil(match.size * match.rows.length * 1.27) + 2)
   }
-  if (layout === 'closing') {
-    box(0, 0, 466, 720, c.brand)
-    box(64, 92, 61, 6, c.accent)
-    text(kicker || '', 65, 124, 342, 53, 20, inverted, 'kicker', true)
-    text(title, 62, 204, 352, 244, 50, inverted, 'title', true)
-    text(source || '', 65, 565, 346, 80, 16, inverted, 'source')
-    const step = 542 / Math.max(1, lines.length)
-    lines.forEach((line, i) => {
-      const y = 67 + i * step
-      const split = labelDetail(line)
-      text(ordinal(i + 1), 534, y, 65, step, 24, c.brand, undefined, true, i + 1)
-      if (split.detail) {
-        text(split.label, 611, y + step * 0.13, 586, step * 0.34, 30, c.ink, 'line', true, i + 1)
-        text(split.detail, 611, y + step * 0.48, 590, step * 0.39, 22, c.ink, 'detail', false, i + 1)
-      } else text(line, 611, y + 10, 587, step - 20, 31, c.ink, 'line', true, i + 1)
-      if (i) box(534, y, 665, 2, c.soft, i + 1)
-    })
-    text(numbers, 1050, 647, 150, 43, 17, c.brand, undefined, true, undefined, 'right')
-    return result
-  }
-  const head = 72
-  box(head, 51, 34, 5, c.accent)
-  if (kicker) text(kicker, 121, 36, 945, 37, 18, c.brand, 'kicker', true)
-  text(title, 70, 83, 1140, 80, 46, c.ink, 'title', true)
-  box(72, 635, 1134, 2, c.soft)
-  box(72, 635, (1134 * page) / Math.max(1, total), 3, c.brand)
-  caption(c.brand)
-  const x = 73,
-    y = 189,
-    w = 1134,
-    h = 414
-  if (layout === 'equation') {
-    const [expression = '', ...detail] = body.split(/\r?\n/)
-    const note = detail.join('\n')
-    const formulaY = note ? 196 : 207,
-      formulaH = note ? 263 : 352
-    box(x, formulaY, w, formulaH, c.soft)
-    box(x, formulaY, 6, formulaH, c.brand)
-    const coefficient = /\\begin\{/.test(expression) ? 34 : 44
-    text(
-      expression,
-      x + 30,
-      formulaY + 15,
-      w - 60,
-      formulaH - 30,
-      coefficient,
-      c.ink,
-      'line',
-      false,
-      undefined,
-      'center',
-    )
-    if (note) text(note, x + 20, 487, w - 40, 114, 25, c.ink, 'line', false, undefined, 'center')
-    return result
-  }
-  if (layout === 'image' && slide.image) {
-    const hasText = !!body.trim()
-    const maxWidth = hasText ? 653 : w
-    const size = fit(slide.image, maxWidth - 14, h - 14)
-    if (hasText) box(x, y, maxWidth, h, c.soft)
+  const picture = (x: number, y: number, w: number, h: number, crop = false) => {
+    if (!slide.image) return
+    if (crop) {
+      const scale = Math.max(w / slide.image.width, h / slide.image.height)
+      const dx = Math.max(0, (1 - w / (scale * slide.image.width)) / 2)
+      const dy = Math.max(0, (1 - h / (scale * slide.image.height)) / 2)
+      result.push({
+        shape: 'image',
+        x,
+        y,
+        w,
+        h,
+        color: c.base,
+        value: slide.image.data,
+        crop: { x: dx, y: dy },
+      })
+      return
+    }
+    const size = fit(slide.image, w, h)
     result.push({
       shape: 'image',
-      x: x + (maxWidth - size.width) / 2,
+      x: x + (w - size.width) / 2,
       y: y + (h - size.height) / 2,
       w: size.width,
       h: size.height,
       color: c.base,
       value: slide.image.data,
     })
-    if (hasText) text(body, 780, y + 7, 425, h - 14, 28, c.ink, 'line')
-    return result
   }
-  if (layout === 'quote') {
-    box(74, 214, 8, 343, c.accent)
-    text(body, 135, 211, 1018, 345, 44, c.ink, 'line')
-    return result
+  const { layout, title, body, subtitle, source, kicker } = slide
+  const inverted = onBrand(effective)
+  const lines = bodyLines(body)
+  const x = 72,
+    w = 1136
+  const footer = (ink: string, display = true) => {
+    text(source, x, 648, display ? 983 : w, 47, 14.67, ink, 'source')
+    if (display)
+      text(String(page), 1116, 648, 92, 47, 17.34, ink, undefined, false, undefined, {
+        align: 'right',
+        folio: true,
+      })
   }
-  if (layout === 'compare') {
-    const split = Math.ceil(lines.length / 2)
-    for (let i = 0; i < 2; i++) {
-      const left = x + i * 586
-      const group = lines.slice(i * split, (i + 1) * split)
-      const bg = i ? c.soft : c.brand,
-        ink = i ? c.ink : inverted
-      box(left, y, 548, h, bg, i + 1)
-      box(left + 38, y + 42, 43, 5, i ? c.brand : c.accent, i + 1)
-      text(group[0] || '', left + 36, y + 70, 478, 94, 35, ink, 'line', true, i + 1)
-      text(group.slice(1).join('\n'), left + 37, y + 186, 474, 191, 25, ink, 'line', false, i + 1)
+  box(0, 0, 1280, 720, c.base)
+  if (layout === 'cover' || layout === 'section') {
+    const chapter = layout === 'section'
+    const full = em(title) > 54 || em(body) + em(subtitle || '') > 119
+    const shortImage = !!slide.image && !chapter
+    const backdrop = shortImage && slide.coverArt === 'backdrop'
+    const dark = chapter || (!shortImage && (effective === 'business' || full))
+    const fill = dark ? (effective === 'business' ? '#083D36' : c.brand) : c.base
+    const ink = backdrop ? '#FFFFFF' : dark ? inverted : c.ink
+    const accent = backdrop ? '#E6F5FF' : dark ? inverted : c.brand
+    let available = w
+    if (dark) box(0, 0, 1280, 720, fill)
+    if (backdrop) {
+      picture(0, 0, 1280, 720, true)
+      const shade = full ? 1280 : 660
+      result.push({
+        shape: 'rect',
+        x: 0,
+        y: 0,
+        w: full ? 1280 : 1040,
+        h: 720,
+        color: '#091332',
+        opacity: 0.72,
+        fade: full ? undefined : shade / 1040,
+      })
+      available = shade - x - 45
+    } else if (shortImage && slide.image) {
+      // Preserve the supplied artwork. A full-height portrait sits flush with
+      // the edge, while landscape figures stay uncropped and undistorted.
+      const width = clamp(Math.round((720 * slide.image.width) / slide.image.height), 510, full ? 542 : 704)
+      const left = 1280 - width
+      available = left - x - 45
+      box(left, 0, width, 720, c.soft)
+      picture(left, 0, width, 720, slide.coverArt === 'split')
+    } else if (!full && !chapter) {
+      available = 681
+      if (effective === 'campus') {
+        box(801, 0, 479, 720, c.brand)
+        dot(988, 84, 166, '#DF8A64')
+        box(853, 319, 382, 275, c.base)
+        dot(853, 128, 382, c.base)
+        box(925, 319, 238, 278, c.brand)
+        dot(925, 200, 238, c.brand)
+        box(944, 320, 200, 276, c.soft)
+        dot(944, 220, 200, c.soft)
+        box(956, 320, 176, 276, c.brand)
+        dot(956, 232, 176, c.brand)
+        dot(1006, 292, 76, '#DF8A64')
+        for (let i = 0; i < 5; i++) box(840 - i * 12, 594 + i * 24, 408 + i * 24, 10, c.base)
+      } else if (effective === 'business') {
+        box(817, 0, 463, 720, '#0B5045')
+        for (let i = 0; i < 5; i++) {
+          const left = 845 + i * 82,
+            top = 448 - i * 70,
+            tint = i === 4 ? c.accent : i === 3 ? '#88C080' : '#006956'
+          box(left, top, 58, 720 - top, tint)
+          dot(left, top - 29, 58, tint)
+        }
+      } else {
+        box(804, 0, 476, 720, c.soft)
+        for (const [i, size] of [386, 301, 216, 131].entries())
+          dot(1042 - size / 2, 327 - size / 2, size, i % 2 ? c.soft : c.brand)
+        box(834, 327, 416, 228, c.soft)
+        for (let i = 0; i < 3; i++)
+          box(
+            856,
+            350 + i * 65,
+            368 - i * 47,
+            35,
+            [c.brand, c.accent, effective === 'night' ? c.base : '#FFFFFF'][i],
+          )
+      }
     }
+    const size = chapter ? 64 : shortImage ? 65 : 72
+    const k = height(kicker, available, 65, 21.34)
+    const t = height(title, available, full ? 328 : 272, size)
+    const s = height(subtitle, available, subtitle && body ? 105 : 155, 30.67)
+    const b = height(body, available, subtitle ? 106 : 150, subtitle ? 24 : 29.34)
+    const blockHeight = t + (k ? k + 27 : 0) + (s ? s + 25 : 0) + (b ? b + 24 : 0)
+    const area = source ? 530 : 585
+    let top = 57 + Math.max(0, (area - blockHeight) / 2)
+    const ratio = Math.min(1, area / Math.max(blockHeight, 1))
+    const put = (
+      value: string | undefined,
+      h: number,
+      pt: number,
+      color: string,
+      role: Role,
+      bold = false,
+    ) => {
+      if (!value) return
+      text(value, x, top, available, h * ratio, pt, color, role, bold)
+      top += h * ratio
+    }
+    if (k) {
+      put(kicker, k, 21.34, accent, 'kicker', true)
+      top += 27 * ratio
+    }
+    put(title, t, size, ink, 'title', true)
+    if (s) {
+      top += 25 * ratio
+      put(subtitle, s, 30.67, ink, 'subtitle')
+    }
+    if (b) {
+      top += 24 * ratio
+      put(body, b, subtitle ? 24 : 29.34, ink, 'line')
+    }
+    if (chapter) footer(inverted)
+    else text(source, x, 615, available, 64, 14.67, accent, 'source')
+    return result
+  }
+  const rowList = (left: number, top: number, width: number, space: number, ordered: boolean) => {
+    if (!lines.length) return
+    const entries = lines.map(splitPoint)
+    const labeled = entries.every((s) => s.detail && em(s.label) <= 18)
+    const lead = ordered ? 70 : labeled ? 0 : 42
+    const labelW = labeled
+      ? clamp(Math.max(...entries.map((s) => em(s.label))) * 30 + 21, width * 0.22, width * 0.405)
+      : 0
+    const textX = left + lead + (labeled ? labelW + 28 : 0)
+    const contentW = width - (textX - left)
+    const measure = (px: number) =>
+      entries.map((s) => {
+        const rhs = height(
+          labeled ? s.detail : s.label + (s.detail ? (s.joiner || '｜') + s.detail : ''),
+          contentW,
+          space,
+          px,
+        )
+        const lhs = labeled ? height(s.label, labelW, space, px) : 0
+        return Math.max(lhs, rhs, 30)
+      })
+    let px = typeSize(ordered ? 29.34 : lines.length <= 3 ? 33.34 : 29.34)
+    let sizes = measure(px)
+    const gapMin = Math.min(18, space / Math.max(2, lines.length * 6))
+    const used = () => sizes.reduce((a, b) => a + b, 0)
+    while (px > 18 && used() + gapMin * (lines.length - 1) > space) {
+      px = typeSize(px - 2)
+      sizes = measure(px)
+    }
+    const gap =
+      lines.length === 1 ? 0 : clamp((space - used()) / (lines.length - 1), 0, lines.length < 4 ? 58 : 42)
+    const scale = Math.min(1, (space - gap * (lines.length - 1)) / used())
+    const rendered = used() * scale + gap * (lines.length - 1)
+    let at = top + Math.max(0, space - rendered) * 0.38
+    entries.forEach((entry, i) => {
+      const step = i + 1
+      const rowH = sizes[i] * scale
+      if (ordered) text(ordinal(step), left, at, 56, rowH, Math.min(px, 27), c.brand, undefined, true, step)
+      if (labeled) {
+        text(entry.label, left + lead, at, labelW, rowH, px, c.ink, 'line', true, step)
+        text(entry.detail, textX, at, contentW, rowH, px, c.ink, 'detail', false, step, {
+          joiner: entry.joiner,
+        })
+      } else {
+        const bullet = !ordered && lines.length > 1
+        const line = text(lines[i], textX, at, contentW, rowH, px, c.ink, 'line', false, step, { bullet })
+        if (bullet && line?.size) {
+          const d = line.size * 0.3
+          const baseline = at + rowH / 2 - (((line.rows?.length || 1) - 1) * line.size * 1.27) / 2
+          dot(textX - 31, baseline - d / 2, d, c.brand, step, true)
+        }
+      }
+      at += rowH + gap
+    })
+  }
+
+  if (layout === 'closing' && em(title) <= 35 && em(subtitle || '') <= 60 && em(kicker || '') <= 36) {
+    const side = 488
+    box(0, 0, side, 720, c.brand)
+    const tw = side - 123
+    const k = height(kicker, tw, 55, 19.34)
+    const t = height(title, tw, 252, 52)
+    const s = height(subtitle, tw, 120, 23.34)
+    const top = 98 + (474 - k - t - s) / 2
+    text(kicker, 63, top, tw, k, 19.34, inverted, 'kicker', true)
+    text(title, 60, top + k + (k ? 20 : 0), tw, t, 52, inverted, 'title', true)
+    text(subtitle, 63, top + k + (k ? 20 : 0) + t + 20, tw, s, 23.34, inverted, 'subtitle')
+    text(source, 63, 594, tw, 90, 14.67, inverted, 'source')
+    rowList(558, 90, 650, 504, true)
+    text(String(page), 1116, 648, 92, 47, 17.34, c.brand, undefined, false, undefined, {
+      folio: true,
+      align: 'right',
+    })
+    return result
+  }
+
+  let top = kicker ? 39 : 55
+  if (kicker) {
+    const h = height(kicker, w, 50, 18.67)
+    text(kicker, x, top, w, h, 18.67, c.brand, 'kicker', true)
+    top += h + 10
+  }
+  const titleHeight = height(title, w, em(title) > 80 ? 176 : em(title) > 32 ? 122 : 65, 46.67)
+  text(title, x, top, w, titleHeight, 46.67, c.ink, 'title', true)
+  top += titleHeight
+  if (subtitle) {
+    const h = height(subtitle, w, 96, 25.34)
+    text(subtitle, x, top + 11, w, h, 25.34, c.ink, 'subtitle')
+    top += h + 11
+  }
+  const y = Math.max(158, top + 36)
+  const h = (source ? 622 : 632) - y
+  footer(c.brand)
+  if (layout === 'equation') {
+    const [expression = '', ...rest] = body.split(/\r?\n/)
+    const note = rest.join('\n')
+    const area = note ? h * 0.67 : h
+    box(x, y, w, area, c.soft)
+    text(
+      expression,
+      x + 25,
+      y + 13,
+      w - 50,
+      area - 26,
+      /\\begin\{/.test(expression) ? 34 : 46.67,
+      c.ink,
+      'line',
+      false,
+      undefined,
+      { align: 'center' },
+    )
+    if (note)
+      text(note, x + 8, y + area + 9, w - 16, h - area - 9, 24, c.ink, 'line', false, undefined, {
+        align: 'center',
+      })
+    return result
+  }
+  if (layout === 'image' && slide.image) {
+    const hasText = !!body.trim()
+    const picW = hasText ? Math.round(w * 0.565) : w
+    picture(x, y, picW, h)
+    if (hasText) text(body, x + picW + 51, y + 6, w - picW - 51, h - 12, 28, c.ink, 'line')
+    return result
+  }
+  if (layout === 'quote' || (layout === 'bullets' && lines.length === 1 && em(body) < 82)) {
+    const content = layout === 'quote' ? body : lines[0]
+    const block = height(content, w - 85, h - 56, 46.67)
+    const at = y + (h - block) * 0.4
+    box(x, at, 6, block, c.brand, 1)
+    text(content, x + 53, at, w - 85, block, 46.67, c.ink, 'line', false, 1)
+    return result
+  }
+  if (layout === 'compare' && lines.length > 1) {
+    const split = Math.ceil(lines.length / 2)
+    const explicit = body
+      .split(/\n\s*\n/)
+      .map(bodyLines)
+      .filter((group) => group.length)
+    const groups = explicit.length === 2 ? explicit : [lines.slice(0, split), lines.slice(split)]
+    const sides = groups.map((group) => {
+      const pair = splitPoint(group[0])
+      return { lead: pair.label, body: [pair.detail, ...group.slice(1)].filter(Boolean).join('\n') }
+    })
+    const [a, b] = sides.map((side) => em(side.body))
+    const gap = 74
+    const width = (w - gap) * clamp(a + b ? (a + 36) / (a + b + 72) : 0.5, 0.435, 0.565)
+    const widths = [width, w - gap - width]
+    const hasText = !!(a + b)
+    const titleH = Math.max(...sides.map((s, i) => height(s.lead, widths[i], h * 0.33, 35.34)))
+    for (const [i, side] of sides.entries()) {
+      const col = i === 0 ? 1 : 2
+      const left = i ? x + width + gap : x
+      const tw = widths[i]
+      if (!hasText) {
+        text(side.lead, left, y + 20, tw, h - 40, 39.34, c.ink, 'line', true, col, { column: col })
+      } else {
+        const leadY = y + Math.min(24, h * 0.055)
+        text(side.lead, left, leadY, tw, titleH, 35.34, c.ink, 'line', true, col, { column: col })
+        const rule = leadY + titleH + 16
+        box(left, rule, tw, 3, i ? seriesSecond(effective) : c.brand, col)
+        const available = y + h - rule - 26
+        const measure = height(side.body, tw, available, 27.34)
+        text(side.body, left, rule + 23, tw, measure, 27.34, c.ink, 'line', false, col, { column: col })
+      }
+    }
+    if (!hasText) box(x + width + gap / 2, y + 44, 2, h - 88, c.soft, 2)
     return result
   }
   if ((layout === 'steps' || layout === 'metrics') && lines.length > 8) {
@@ -216,32 +393,64 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, total
     return result
   }
   if (layout === 'steps' && lines.length) {
-    const width = w / lines.length
-    lines.forEach((line, i) => {
-      const at = x + i * width,
-        cx = at + width / 2
-      const entry = labelDetail(line)
-      if (i && width > 68) box(cx - width + 34, 270, width - 68, 4, c.brand, i + 1)
-      dot(cx - 34, 238, 68, c.brand, i + 1)
-      text(ordinal(i + 1), cx - 32, 240, 64, 64, 22, inverted, undefined, true, i + 1, 'center')
-      text(entry.label, at + 14, 329, width - 28, 88, 29, c.ink, 'line', true, i + 1, 'center')
-      text(entry.detail, at + 15, 426, width - 30, 124, 21, c.ink, 'detail', false, i + 1, 'center')
+    const entries = lines.map(splitPoint),
+      each = w / entries.length
+    if (entries.length > 4 || h < 300 || entries.some((e) => em(e.label) > 16 || em(e.detail) > 53)) {
+      rowList(x, y, w, h, true)
+      return result
+    }
+    const start = y + h * 0.1,
+      numberH = 68
+    const tw = each - 32
+    const labelH = Math.max(...entries.map((e) => height(e.label, tw, Math.min(101, h * 0.24), 30.67)))
+    const detailY = start + numberH + labelH + 28
+    entries.forEach((entry, i) => {
+      const left = x + i * each
+      const step = i + 1
+      text(ordinal(step), left, start, 86, numberH, 48, c.brand, undefined, true, step)
+      if (step < entries.length) box(left + 88, start + numberH * 0.51, each - 113, 2, c.soft, step + 1)
+      text(entry.label, left, start + numberH + 13, tw, labelH, 30.67, c.ink, 'line', true, step)
+      const max = y + h - detailY
+      const dh = height(entry.detail, tw, max, 23.34)
+      text(entry.detail, left, detailY, tw, dh, 23.34, c.ink, 'detail', false, step, {
+        joiner: entry.joiner,
+      })
     })
     return result
   }
   if (layout === 'metrics' && lines.length) {
-    const gap = 18,
-      width = (w - (lines.length - 1) * gap) / lines.length
-    lines.forEach((line, i) => {
-      const left = x + i * (width + gap),
-        item = metric(line)
-      const bg = i ? c.soft : c.brand,
-        ink = i ? c.ink : inverted
-      box(left, 213, width, 362, bg, i + 1)
-      box(left + 30, 256, 39, 5, i ? c.brand : c.accent, i + 1)
-      text(item.label, left + 29, 281, width - 58, 53, 25, ink, 'metric', true, i + 1)
-      text(item.value, left + 26, 337, width - 52, 111, 64, ink, 'value', true, i + 1)
-      text(item.detail, left + 30, 464, width - 60, 78, 21, ink, 'detail', false, i + 1)
+    const entries = lines.map(metric)
+    if (entries.length > 4 || h < 275 || entries.some((e) => em(e.label) > 24 || em(e.value) > 24)) {
+      rowList(x, y, w, h, true)
+      return result
+    }
+    const each = w / lines.length
+    const tw = each - 38
+    const n = entries.length
+    const start = y + h * 0.125
+    const labelH = Math.max(43, ...entries.map((e) => height(e.label, tw, h * 0.19, 25.34)))
+    const numberH = Math.min(140, h * 0.34)
+    entries.forEach((item, i) => {
+      const left = x + i * each,
+        step = i + 1
+      const center = n === 1 ? { align: 'center' as const } : {}
+      text(item.label, left, start, tw, labelH, 25.34, c.ink, 'metric', true, step, center)
+      text(
+        item.value,
+        left,
+        start + labelH + 4,
+        tw,
+        numberH,
+        n === 1 ? 100 : n === 2 ? 84 : 68,
+        c.brand,
+        'value',
+        true,
+        step,
+        center,
+      )
+      const detailY = start + labelH + numberH + 22
+      const dh = height(item.detail, tw, y + h - detailY, 23.34)
+      text(item.detail, left, detailY, tw, dh, 23.34, c.ink, 'detail', false, step, center)
     })
     return result
   }
@@ -253,16 +462,18 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, total
         return result
       }
       if (parsed.chart) result.push({ shape: 'chart', x, y, w, h, color: c.ink, chart: parsed.chart })
-      else result.push({ shape: 'table', x, y, w, h, color: c.ink, table: typography(parsed.grid, w, h) })
+      else {
+        const table = typography(parsed.grid, w, h)
+        const height = table.rowHeight * (parsed.grid.rows.length + 1)
+        result.push({ shape: 'table', x, y: y + (h - height) * 0.31, w, h: height, color: c.ink, table })
+      }
       return result
     }
   }
-  const step = h / Math.max(lines.length, 1)
-  lines.forEach((line, i) => {
-    const at = y + i * step
-    text(ordinal(i + 1), x, at, 58, step, 22, c.brand, undefined, true, i + 1)
-    text(line, x + 78, at + 2, w - 78, step - 4, Math.min(33, step * 0.51), c.ink, 'line', false, i + 1)
-    if (i) box(x + 78, at, w - 78, 1.6, c.soft, i + 1)
-  })
+  rowList(x, y, w, h, false)
   return result
+}
+
+function seriesSecond(theme: SlideTheme) {
+  return theme === 'business' ? '#659131' : theme === 'forest' ? '#AD6B14' : themes[theme].accent
 }

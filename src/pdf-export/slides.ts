@@ -1,3 +1,4 @@
+import { clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from 'pdf-lib'
 import type { SlideTheme } from '../studio/model'
 import { slideLayout } from '../studio/slides/layout'
 import { bodyLines, themes } from '../studio/slides/outline'
@@ -149,6 +150,22 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
     w = piece.w * scale,
     h = piece.h * scale
   const palette = themes[theme]
+  if (piece.shape === 'rect' && piece.opacity !== undefined) {
+    sheet.flush()
+    const color = Number.parseInt(piece.color.slice(1), 16)
+    const fill = rgb((color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255)
+    const flat = w * (piece.fade ?? 1)
+    const band = (left: number, width: number, opacity: number) =>
+      sheet.page.drawRectangle({ x: left, y: sheet.height - y - h, width, height: h, color: fill, opacity })
+    band(x, flat, piece.opacity)
+    if (flat < w) {
+      const count = 96
+      const width = (w - flat) / count
+      for (let i = 0; i < count; i++)
+        band(x + flat + i * width, width, piece.opacity * (1 - (i + 0.5) / count))
+    }
+    return
+  }
   if (piece.shape === 'rect') return sheet.rect(x, y, w, h, piece.color)
   if (piece.shape === 'ellipse') return sheet.ellipse(x, y, w, h, piece.color)
   if (piece.chart) return plot(sheet, piece, piece.chart, theme)
@@ -171,7 +188,7 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
           size * scale,
           {
             bold: !i || !j,
-            align: j ? 'center' : 'left',
+            align: piece.table.align[j],
             color: i ? palette.ink : onBrand(theme),
             minSize: 7,
             spacing: 1.15,
@@ -185,6 +202,17 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
   }
   if (piece.shape === 'image' && piece.value) {
     const image = await sheet.book.image(piece.value)
+    if (piece.crop) {
+      const ratio = Math.max(w / image.width, h / image.height)
+      const width = image.width * ratio,
+        height = image.height * ratio
+      const bottom = sheet.height - y - h
+      sheet.flush()
+      sheet.page.pushOperators(pushGraphicsState(), rectangle(x, bottom, w, h), clip(), endPath())
+      sheet.page.drawImage(image, { x: x + (w - width) / 2, y: bottom + (h - height) / 2, width, height })
+      sheet.page.pushOperators(popGraphicsState())
+      return
+    }
     const factor = Math.min(w / image.width, h / image.height)
     const width = image.width * factor,
       height = image.height * factor

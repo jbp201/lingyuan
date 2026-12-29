@@ -26,7 +26,10 @@ export default function Delivery({
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const hasMath = useMemo(
-    () => deck.slides.some((s) => containsEquation([s.title, s.body, s.kicker, s.source].join('\n'))),
+    () =>
+      deck.slides.some((s) =>
+        containsEquation([s.title, s.subtitle, s.body, s.kicker, s.source].join('\n')),
+      ),
     [deck],
   )
   const [formulas, checked] = useState<ReturnType<typeof import('./pptx-math').mathReport>>()

@@ -114,7 +114,7 @@ export async function requestContent(request: StudioRequest): Promise<StudioCont
     case 'sheet':
       return workbookFromText(text)
     case 'slides':
-      return deckFromText(text)
+      return deckFromText(text, request.title)
     case 'research':
       return { kind: 'research', sources: parseSources(text), style: 'gb' }
     case 'pdf':
