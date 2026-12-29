@@ -1,0 +1,55 @@
+.ly-out-save,
+.ly-out-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 35px;
+  min-width: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 550;
+  border-radius: 9px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.ly-out-link {
+  background: transparent;
+}
+.ly-out-link:hover {
+  background: var(--hover);
+}
+.ly-out-save {
+  background: var(--text);
+  color: var(--surface);
+}
+.ly-out-save:hover {
+  opacity: 0.85;
+}
+.ly-work-actions .ly-revise-copy {
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 8px;
+}
+.ly-work-actions .ly-revise-copy:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ly-work-actions .artifact-link {
+  flex-basis: 100%;
+  max-width: none;
+  margin-bottom: 0;
+}
+.ly-work-actions {
+  gap: 4px;
+  margin: 12px 0;
+}
+@media (max-width: 760px) {
+  .ly-out-save,
+  .ly-out-link,
+  .ly-work-actions .ly-revise-copy {
+    min-height: 42px;
+    min-width: 42px;
+  }
+}

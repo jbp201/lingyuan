@@ -1,0 +1,34 @@
+import { isDesktop, platform } from '../platform'
+import { scope } from '../core/app'
+import { ensureFolderReady, getWorkspace } from '../core/workspace'
+import { deliveryExtension } from '../code/delivery'
+import { ensureOwner, type FolderRef } from './state'
+
+/** Only call for a user-initiated save. Never infer the destination from the last open editor. */
+export async function saveToFolder(
+  selection: FolderRef | undefined,
+  name: string,
+  mime: string,
+  bytes: Uint8Array,
+): Promise<{ name: string; inFolder: boolean } | undefined> {
+  const owner = scope()
+  ensureOwner(owner)
+  try {
+    if (isDesktop && selection && /^[0-9a-f]{64}$/i.test(selection.id)) {
+      deliveryExtension(name)
+      await ensureFolderReady(selection)
+      ensureOwner(owner)
+      const workspace = await getWorkspace()
+      ensureOwner(owner)
+      const result = await workspace.saveDelivery(selection.id, name, bytes)
+      return result ? { name: result.name, inFolder: true } : undefined
+    }
+    await platform.saveFile(name, mime, bytes)
+    return { name, inFolder: false }
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'CANCELLED' ||
+        (error instanceof Error && (error.name === 'AbortError' || /^已取消保存[。.]?$/.test(error.message))))
+      return
+    throw error
+  }
+}

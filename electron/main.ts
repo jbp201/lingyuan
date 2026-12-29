@@ -164,6 +164,14 @@ function mount(win: BrowserWindow) {
     vault,
     activeScope: () => profileName,
     emit: (data) => emit('workspace.event', data),
+    chooseDelivery: async (defaultPath) => {
+      const result = await dialog.showSaveDialog(win, {
+        title: '另存交付文件到本项目',
+        defaultPath,
+        buttonLabel: '保存副本',
+      })
+      return result.canceled ? null : (result.filePath ?? null)
+    },
     chooseDirectory: async () => {
       const result = await dialog.showOpenDialog(win, {
         title: '打开本机项目',

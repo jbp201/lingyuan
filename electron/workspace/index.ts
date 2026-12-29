@@ -12,7 +12,8 @@ import { Journal, type WorkspaceVault } from './journal'
 import { executeCommand, planCommand } from './commands'
 import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
 import { LocalGitReview } from './git-review'
-import { DesktopFolders } from './folders'
+import { DesktopFolders, presentFolder } from './folders'
+import { saveDelivery } from './delivery'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
@@ -63,7 +64,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       const owner = action.scope ?? 'guest'
       requireScope(owner)
       const folders = new DesktopFolders(options.vault, owner, () => requireScope(owner))
-      if (action.type === 'recentFolders') return folders.list()
+      if (action.type === 'recentFolders') return (await folders.list()).map(presentFolder)
       if (action.type === 'forgetFolder') {
         if (current?.root.project.id === action.id) throw new Error('请先关闭正在使用的文件夹。')
         return folders.forget(action.id)
@@ -90,7 +91,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       requireScope(owner)
       clear()
       current = { root, owner, journal: new Journal(options.vault, root), git: new LocalGitReview(root) }
-      return { ...root.project }
+      return presentFolder(root.project)
     }
     if (action.type === 'close' && current?.root.project.lease === action.lease) return clear()
     const { root, journal, git } = validate(action.lease)
@@ -100,6 +101,10 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
     switch (action.type) {
       case 'checkFolder':
         return
+      case 'saveDelivery': {
+        if (!options.chooseDelivery) throw new Error('当前版本暂不支持保存到项目，请使用普通另存为。')
+        return saveDelivery(root, action.name, action.bytes, options.chooseDelivery, () => validate(action.lease))
+      }
       case 'tree':
         return enumerate(root)
       case 'read': {

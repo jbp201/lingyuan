@@ -56,6 +56,7 @@ import {
 } from '../core/runner'
 import { skillById } from '../core/skills'
 import { effortNames } from '../engine/effort'
+import { WorkActions } from '../delivery/FileActions'
 import { openPdfExport } from '../core/pdf'
 import { markSeen } from '../core/activity'
 import { priorRequest } from '../core/recovery'
@@ -716,6 +717,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             </span>
             <ArrowRight size={16} />
           </button>
+          {!t.origin && <WorkActions item={item} thread={t} />}
           {item.kind === 'document' && !edit && !t.origin && (
             <button className="ly-revise-copy" onClick={() => choosePaper(t.id, item.id)}>
               <PenLine size={14} />

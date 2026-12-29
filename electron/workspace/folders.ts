@@ -1,7 +1,13 @@
-import { basename, isAbsolute } from 'node:path'
+import { basename, dirname, isAbsolute } from 'node:path'
 import type { DesktopFolder } from '../../src/code/contracts'
 import { selectRoot, verifyRoot, type Root } from './disk'
 import type { WorkspaceVault } from './journal'
+
+// A short local label distinguishes same-name folders. Full paths stay in the main process.
+export function presentFolder<T extends { name: string; location?: string }>(value: T): T {
+  const parent = value.location && basename(dirname(value.location))
+  return { ...value, location: parent ? '…/' + parent + '/' + value.name : value.name }
+}
 
 /** Bookmarks are local to the desktop vault. A picker is the only way to introduce a path. */
 export class DesktopFolders {

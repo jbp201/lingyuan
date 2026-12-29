@@ -1,0 +1,139 @@
+import { useState } from 'react'
+import { ArrowDownToLine, FolderDown, Send, Share2 } from 'lucide-react'
+import { platform, isDesktop } from '../platform'
+import { scope, threadById, toast, warn } from '../core/app'
+import type { Artifact, Thread } from '../core/types'
+import { Spinner } from '../ui/primitives'
+import './actions.css'
+
+type Handoff = { name: string; mime: string; bytes: Uint8Array }
+type Operation = 'save' | 'folder' | 'device' | 'share'
+export function FileActions({
+  file,
+  format,
+  thread,
+  canExport = true,
+  allowFolder = true,
+}: {
+  file: () => Promise<Handoff>
+  format: string
+  thread?: Thread
+  canExport?: boolean
+  allowFolder?: boolean
+}) {
+  const [running, set] = useState<Operation>()
+  const selected = thread?.workspace
+  const bound = isDesktop && !thread?.origin && selected && /^[a-f0-9]{64}$/i.test(selected.id)
+  const exportFile = async (action: Operation) => {
+    if (running || !canExport) return
+    set(action)
+    const owner = scope()
+    try {
+      const { name, bytes, mime } = await file()
+      if (scope() !== owner) return
+      if (!bytes.length) throw Error('未生成可用内容，请先打开文件检查。')
+      if (action === 'device') {
+        const { beginSend } = await import('../ui/Reach')
+        if (scope() === owner) beginSend({ file: new File([Uint8Array.from(bytes)], name, { type: mime }) })
+      } else if (action === 'share' && platform.shareFile) {
+        await platform.shareFile(name, mime, bytes)
+      } else {
+        const { saveToFolder } = await import('../folders/delivery')
+        if (scope() !== owner) return
+        if (
+          action === 'folder' &&
+          (!selected || !thread || threadById(thread.id)?.workspace?.id !== selected.id)
+        )
+          throw Error('项目文件夹已切换，请重新选择保存位置。')
+        const result = await saveToFolder(action === 'folder' ? selected : undefined, name, mime, bytes)
+        if (result && scope() === owner)
+          toast(result.inFolder ? '已保存到 ' + selected!.name + ' · ' + result.name : '已保存文件')
+      }
+    } catch (error) {
+      if (scope() === owner) warn(error)
+    } finally {
+      set(undefined)
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="ly-out-save"
+        disabled={!!running || !canExport}
+        title={'另存为 ' + format}
+        onClick={() => void exportFile('save')}
+      >
+        {running === 'save' ? <Spinner /> : <ArrowDownToLine size={15} />} 保存 {format}
+      </button>
+      {bound && allowFolder && (
+        <button
+          type="button"
+          className="ly-out-link"
+          disabled={!!running || !canExport}
+          onClick={() => void exportFile('folder')}
+          title={'在项目「' + selected.name + '」中另存一份'}
+        >
+          {running === 'folder' ? <Spinner /> : <FolderDown size={15} />} 保存到项目
+        </button>
+      )}
+      {!thread?.private && (
+        <button
+          type="button"
+          className="ly-out-link"
+          disabled={!!running || !canExport}
+          onClick={() => void exportFile('device')}
+          title="发送给已配对设备"
+          aria-label="发送给已配对设备"
+        >
+          {running === 'device' ? <Spinner /> : <Send size={15} />}
+        </button>
+      )}
+      {platform.shareFile && (
+        <button
+          type="button"
+          className="ly-out-link"
+          disabled={!!running || !canExport}
+          onClick={() => void exportFile('share')}
+          title="系统分享"
+          aria-label="系统分享"
+        >
+          {running === 'share' ? <Spinner /> : <Share2 size={15} />}
+        </button>
+      )}
+    </>
+  )
+}
+
+const extensions = { document: 'docx', sheet: 'xlsx', slides: 'pptx', pdf: 'pdf', research: 'bib' } as const
+export function WorkActions({ item, thread }: { item: Artifact; thread: Thread }) {
+  const format = extensions[item.kind]
+  return (
+    <FileActions
+      format={format.toUpperCase()}
+      thread={thread}
+      allowFolder={format !== 'bib'}
+      file={async () => {
+        const owner = scope()
+        const [{ flushStudioItem, loadWork }, { renderFile }, { fileStem }, { mimeTypes }] =
+          await Promise.all([
+            import('../studio/library'),
+            import('../studio/files'),
+            import('../studio/model'),
+            import('../studio/ingest'),
+          ])
+        await flushStudioItem(item.id, owner)
+        const work = await loadWork(item.id, owner)
+        if (work.kind !== item.kind || owner !== scope()) throw Error('当前作品不在此账号中，请重新打开。')
+        const raw = fileStem(work.title)
+          .replace(/\.(?:docx|xlsx|pptx|pdf|bib)$/iu, '')
+          .replace(/[\uD800-\uDBFF]$/u, '')
+        return {
+          name: (raw || '灵元作品') + '.' + format,
+          mime: mimeTypes[format],
+          bytes: await renderFile(work, format, owner),
+        }
+      }}
+    />
+  )
+}

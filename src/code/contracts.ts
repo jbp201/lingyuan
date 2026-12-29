@@ -188,6 +188,7 @@ interface Calls {
   reopenFolder: [{ scope: string; id: string }, WorkspaceProject]
   forgetFolder: [{ scope: string; id: string }, void]
   checkFolder: [Bound, void]
+  saveDelivery: [Bound & { name: string; bytes: Uint8Array }, { name: string } | null]
   close: [Bound, void]
   tree: [Bound, ProjectTree]
   read: [Bound & { path: string }, FileSnapshot]

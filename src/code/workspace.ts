@@ -374,6 +374,21 @@ export class CodeWorkspace {
       return this.#host.workspace!({ type: 'reopenFolder', scope: this.#scope, id })
     })
   }
+  async saveDelivery(id: string, name: string, bytes: Uint8Array) {
+    const current = this.project
+    if (current?.kind !== 'desktop' || current.id !== id)
+      throw new Error('目标文件夹已变化，请重新确认交付位置。')
+    if (this.#opening || this.#state.running || this.#state.writing)
+      throw new Error('文件夹正在使用，请稍后再另存。')
+    this.#set({ writing: true })
+    try {
+      const saved = await this.#call({ type: 'saveDelivery', lease: current.lease, name, bytes })
+      if (saved) await this.refresh().catch((error) => this.notice(error))
+      return saved
+    } finally {
+      this.#set({ writing: false })
+    }
+  }
   async forgetFolder(id: string) {
     if (!this.desktop) throw new Error('只能移除本机目录的最近记录。')
     if (this.project?.id === id) await this.close()

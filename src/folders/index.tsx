@@ -12,6 +12,7 @@ import { FolderPicker } from './Picker'
 import './folders.css'
 
 export { chooseFolder } from './actions'
+export { saveToFolder } from './delivery'
 export { openFolders, useFolderState, type FolderOptions, type FolderRef } from './state'
 export { ensureFolderReady } from '../core/workspace'
 
