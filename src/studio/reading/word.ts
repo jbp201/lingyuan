@@ -150,6 +150,7 @@ export async function writeNotes(data: Composition, evidence = false) {
   const output = new Document({
     title: data.title,
     creator: '灵元',
+    lastModifiedBy: '灵元',
     sections: [
       {
         properties: {

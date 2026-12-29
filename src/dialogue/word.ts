@@ -59,6 +59,7 @@ export async function render(input: Extract) {
   }
   const doc = new Document({
     creator: '灵元',
+    lastModifiedBy: '灵元',
     title: input.title,
     sections: [
       {

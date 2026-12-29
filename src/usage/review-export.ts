@@ -38,6 +38,7 @@ export async function reviewWorkbook(
   const XLSX = await import('exceljs')
   const book = new XLSX.Workbook()
   book.creator = '灵元'
+  book.lastModifiedBy = '灵元'
   book.title = '灵元 · 方案复盘'
   const unit = quotaUnit(site)
   const omitted = (Object.keys(exclusions) as Array<keyof typeof exclusions>).map((key) => [

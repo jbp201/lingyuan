@@ -107,6 +107,7 @@ export async function quiz(file: Plan, signal: AbortSignal, step: Step) {
   await yieldToScreen(signal)
   const doc = new Document({
     creator: '灵元',
+    lastModifiedBy: '灵元',
     title: file.title,
     sections: [
       {

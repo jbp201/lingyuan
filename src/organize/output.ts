@@ -94,6 +94,7 @@ export async function spreadsheet(items: OutputRow[], original: boolean, job: Jo
   job.signal.throwIfAborted()
   const workbook = new Excel.Workbook()
   workbook.creator = '灵元'
+  workbook.lastModifiedBy = '灵元'
   const groups = [
     ['整理清单', items.filter((item) => item.state === 'included')],
     ['排除项', items.filter((item) => item.state !== 'included')],

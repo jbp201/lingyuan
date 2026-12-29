@@ -12,6 +12,7 @@ export async function writeExcel(
   signal.throwIfAborted()
   const book = new ExcelJS.Workbook()
   book.creator = '灵元'
+  book.lastModifiedBy = '灵元'
   const tables = workbookData(p, options)
   for (const { title, widths, rows } of tables) {
     update('写入 ' + title)

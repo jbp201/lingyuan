@@ -15,6 +15,7 @@ function pieces(value: string) {
 export async function checklist(report: Report, decisions: Decisions) {
   const book = new ExcelJS.Workbook()
   book.creator = '灵元'
+  book.lastModifiedBy = '灵元'
   const sheet = book.addWorksheet('改动核对表', { views: [{ state: 'frozen', ySplit: 1, xSplit: 1 }] })
   const write = (cells: (string | number)[], header = false) => {
     const row = sheet.addRow(cells)

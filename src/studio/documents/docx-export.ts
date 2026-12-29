@@ -315,6 +315,7 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
     comments,
     title,
     creator: paper.author || '灵元',
+    lastModifiedBy: '灵元',
     footnotes,
     features: {
       updateFields: layout.contents || !!(thesis?.captions.size && thesis.rules.captions !== 'keep'),

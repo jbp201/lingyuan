@@ -101,6 +101,7 @@ export async function handout(output: Output, plan: Timing) {
   }
   const doc = new Document({
     creator: '灵元',
+    lastModifiedBy: '灵元',
     title: '答辩逐页讲稿',
     sections: [
       {

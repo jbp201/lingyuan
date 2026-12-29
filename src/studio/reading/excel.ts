@@ -22,6 +22,7 @@ function lineCount(text: string, width: number) {
 export async function writeTable(data: Composition, evidence = false) {
   const book = new ExcelJS.Workbook()
   book.creator = '灵元'
+  book.lastModifiedBy = '灵元'
   for (const [i, [name, rows]] of tableRows(data, evidence).entries()) {
     const sheet = book.addWorksheet(name, {
       views: [{ state: 'frozen', xSplit: 1, ySplit: 1 }],

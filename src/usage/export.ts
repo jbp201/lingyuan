@@ -81,6 +81,7 @@ export async function buildAccountWorkbook(
   const XLSX = await import('exceljs')
   const book = new XLSX.Workbook()
   book.creator = '灵元'
+  book.lastModifiedBy = '灵元'
   book.title = '灵元 · 使用分析'
   const rows = apply(analysis.rows, chosen)
   if (!rows.length) throw Error('当前选择没有消费记录。')

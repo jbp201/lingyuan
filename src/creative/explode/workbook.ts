@@ -17,6 +17,7 @@ export async function workbook(plan: Plan, recipe: Recipe) {
   const { default: Excel } = await import('exceljs')
   const book = new Excel.Workbook()
   book.creator = '灵元创作工坊'
+  book.lastModifiedBy = '灵元创作工坊'
   const { inventory: inv, review, steps, total } = plan
   const { notes, settings } = recipe
   const unit = notes.unit
