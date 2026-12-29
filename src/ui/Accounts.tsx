@@ -502,12 +502,13 @@ export function AccountDialogs() {
   return null
 }
 export function IdentityRow() {
-  const { snapshot, busy, online, reauth } = useAccount()
+  const { snapshot, busy, online, reauth, signingOut } = useAccount()
   const profile = snapshot?.profile
   return (
     <button
       className="user-pill"
-      title={reauth ? '重新登录灵元' : profile ? '账号与设置' : '登录灵元'}
+      disabled={signingOut}
+      title={signingOut ? '正在退出账号' : reauth ? '重新登录灵元' : profile ? '账号与设置' : '登录灵元'}
       onClick={() =>
         profile && !reauth ? go('settings') : show({ activeDialog: 'login', sidebar: false })
       }
@@ -516,15 +517,19 @@ export function IdentityRow() {
         {profile ? (profile.displayName || profile.username).slice(0, 1) : <UserRound size={18} />}
       </span>
       <span className="row-data">
-        <strong>{profile ? profile.displayName || profile.username : '登录灵元'}</strong>
+        <strong>
+          {signingOut ? '正在退出账号' : profile ? profile.displayName || profile.username : '登录灵元'}
+        </strong>
         <small>
-          {reauth
-            ? '重新登录'
-            : profile
-              ? online
-                ? '余额 ' + formatQuota(snapshot, profile.quota)
-                : '离线资料'
-              : '连接模型和设备'}
+          {signingOut
+            ? '等待站点确认'
+            : reauth
+              ? '重新登录'
+              : profile
+                ? online
+                  ? '余额 ' + formatQuota(snapshot, profile.quota)
+                  : '离线资料'
+                : '连接模型和设备'}
         </small>
       </span>
       {busy ? <Spinner /> : <ChevronDown size={15} className="muted" />}

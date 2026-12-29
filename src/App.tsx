@@ -325,6 +325,7 @@ function Top({ settingUp }: { settingUp: boolean }) {
   const [menu, setMenu] = useState(false)
   const [name, Icon] = pages[page]
   const profile = useAccount((s) => s.snapshot?.profile)
+  const signingOut = useAccount((s) => s.signingOut)
   const pending =
     useLocal((s) => s.host?.pending.length ?? 0) +
     useHub((s) => s.cloud?.invites.filter((i) => i.to === s.cloud?.selfId).length || 0) +
@@ -418,8 +419,12 @@ function Top({ settingUp }: { settingUp: boolean }) {
               onClick={() => go('link')}
             />
             {!profile && (
-              <button className="connect-chip" onClick={() => show({ activeDialog: 'login' })}>
-                登录
+              <button
+                className="connect-chip"
+                disabled={signingOut}
+                onClick={() => show({ activeDialog: 'login' })}
+              >
+                {signingOut ? '退出中' : '登录'}
               </button>
             )}
           </>

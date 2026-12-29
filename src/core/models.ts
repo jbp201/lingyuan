@@ -62,6 +62,8 @@ type AccountState = {
   reauth?: boolean
   busy: boolean
   authBusy?: boolean
+  signingOut?: boolean
+  pendingRemoteLogout?: boolean
   error: string
   online: boolean
 }
@@ -208,6 +210,7 @@ export async function init() {
   if (platform.kind !== 'browser') void refreshAccount(true)
 }
 export async function login(value: StationLogin | 'web', signal?: AbortSignal) {
+  if (account().signingOut) return false
   refreshing?.abort()
   const attempt = ++revision
   change({ busy: true, authBusy: true, error: '' })
@@ -238,20 +241,30 @@ export async function login(value: StationLogin | 'web', signal?: AbortSignal) {
   }
 }
 export async function logout() {
+  if (account().signingOut) return
   refreshing?.abort()
   ++revision
-  change({ busy: true, authBusy: true, snapshot: undefined, online: false, reauth: false, error: '' })
+  change({
+    busy: true,
+    authBusy: true,
+    signingOut: true,
+    snapshot: undefined,
+    online: false,
+    reauth: false,
+    error: '',
+  })
   try {
     window.dispatchEvent(new Event('lingyuan:sign-out'))
     const [result] = await Promise.all([engine.station.logout(), openScope('guest')])
-    if (result === 'unconfirmed')
+    if (result === 'unconfirmed') {
+      change({ pendingRemoteLogout: true })
       toast('本机已退出，站点未确认。可重新登录，在设置的「登录设备」中核对旧记录。', 'alert')
-    else if (result === 'local') toast('本机已退出。个人访问令牌仍由站点管理。')
+    } else if (result === 'local') toast('本机已退出。个人访问令牌仍由站点管理。')
     else toast('站点已确认退出。本机资料在重新登录后可用。')
   } catch (e) {
     warn(e)
   } finally {
-    change({ busy: false, authBusy: false })
+    change({ busy: false, authBusy: false, signingOut: false })
     if (scope() === 'guest') void refreshAccount(true)
   }
 }

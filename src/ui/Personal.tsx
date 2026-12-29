@@ -33,12 +33,22 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
   const [diagnostics, inspect] = useState(false)
   const [downloads, setDownloads] = useState(false)
   const [devices, manageDevices] = useState<string>()
-  const { snapshot } = useAccount(),
+  const { snapshot, pendingRemoteLogout } = useAccount(),
     binding = useBinding()
   const { instructions, defaultMode } = useData()
   const [expanded, setExpanded] = useState(false)
   return (
     <Page title="我的灵元" extra="settings-page">
+      {pendingRemoteLogout && (
+        <div className="alert-panel" role="status">
+          <p>
+            此前有一次退出未收到站点确认。可登录对应账号，在「登录设备」中核对那次记录。若使用过设备接力，请另外检查配对关系。
+          </p>
+          <button className="text-btn" onClick={() => useAccount.setState({ pendingRemoteLogout: false })}>
+            知道了
+          </button>
+        </div>
+      )}
       <div className="group-list">
         <IdentityRow />
         <Row
