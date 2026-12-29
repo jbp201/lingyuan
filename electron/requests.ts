@@ -1,9 +1,11 @@
 import { isIP } from 'node:net'
-import type { NativeRequest, NativeReply } from '../src/platform/contracts'
+import type { NativeRequest } from '../src/platform/contracts'
+import type { NativeCalls, NetworkStop } from '../src/platform/desktop-contract'
 
-export type ResponseStart = Omit<NativeReply, 'body'> & { text?: string }
+export type ResponseStart = NativeCalls['net.open'][1]
 type Live = {
   control: AbortController
+  stopped?: NetworkStop['stopped']
   stream?: ReadableStreamDefaultReader<string>
   timer?: NodeJS.Timeout
   count: number
@@ -76,13 +78,17 @@ export class Requests {
   private live = new Map<string, Live>()
   private touch(id: string, request: Live, ms: number) {
     if (request.timer) clearTimeout(request.timer)
-    request.timer = setTimeout(() => this.abort(id), ms)
+    request.timer = setTimeout(() => this.abort(id, 'timeout'), ms)
     request.timer.unref()
   }
-  abort(id: string) {
+  abort(id: string, reason: NetworkStop['stopped'] = 'cancelled') {
     const request = this.live.get(id)
     if (!request) return
-    this.live.delete(id)
+    request.stopped = reason
+    this.release(id, request)
+  }
+  private release(id: string, request: Live) {
+    if (this.live.get(id) === request) this.live.delete(id)
     clearTimeout(request.timer)
     request.control.abort()
     void request.stream?.cancel().catch(() => {})
@@ -104,6 +110,7 @@ export class Requests {
         redirect: 'manual',
         signal: item.control.signal,
       })
+      if (item.stopped) return { stopped: item.stopped }
       const responseHeaders = Object.fromEntries([...res.headers].filter(([name]) => name !== 'set-cookie'))
       const cookies = url.origin === 'https://tonkenbyg.com' ? res.headers.getSetCookie() : []
       const start = { status: res.status, headers: responseHeaders, cookies }
@@ -113,37 +120,42 @@ export class Requests {
         return { ...start, text: '' }
       }
       item.stream = res.body.pipeThrough(new TextDecoderStream()).getReader()
-      if (options.stream) return start
+      // Read error payloads directly so an early HTTP error cannot leave a
+      // streaming handle waiting for a consumer which never starts reading.
+      if (options.stream && res.ok) return start
       const parts: string[] = []
       while (true) {
-        const { done, text } = await this.read(id)
+        const chunk = await this.read(id)
+        if ('stopped' in chunk) return chunk
+        const { done, text } = chunk
         if (text) parts.push(text)
         if (done) break
       }
       return { ...start, text: parts.join('') }
     } catch (err) {
-      const timeout = item.control.signal.aborted
-      this.abort(id)
-      if (timeout) throw new Error('连接已取消或超时')
+      if (item.stopped) return { stopped: item.stopped }
+      this.release(id, item)
       if (err instanceof TypeError) throw new Error('无法连接到服务。请检查网络或模型地址。')
       throw err
     }
   }
-  async read(id: string) {
+  async read(id: string): Promise<NativeCalls['net.read'][1]> {
     const request = this.live.get(id)
-    if (!request?.stream) throw new Error('数据流已经结束')
-    this.touch(id, request, 185000)
+    if (!request?.stream) return { stopped: 'closed' }
     try {
       const { done, value } = await request.stream.read()
+      if (request.stopped) return { stopped: request.stopped }
       if (done) {
         this.live.delete(id)
         clearTimeout(request.timer)
-      }
+      } else this.touch(id, request, 185000)
       if (value) request.count += Buffer.byteLength(value)
       if (request.count > maxSize) throw new Error('数据量超出限制')
       return { done, text: value }
-    } catch {
-      this.abort(id)
+    } catch (e) {
+      if (request.stopped) return { stopped: request.stopped }
+      this.release(id, request)
+      if (request.count > maxSize) throw e
       throw new Error('连接中断，请检查网络')
     }
   }

@@ -1,12 +1,17 @@
 import type { NativeRequest, NativeReply, NoticeTarget, SharePayload } from './contracts'
 import type { HostAction, HostStatus } from '../shared/lan'
 
+export type NetworkStop = { stopped: 'cancelled' | 'timeout' | 'closed' }
+
 export type NativeCalls = {
   'secret.read': [string, string | null]
   'secret.write': [{ key: string; value: string | null }, void]
   'session.login': [undefined, { refresh: string }]
-  'net.open': [{ id: string; options: NativeRequest }, Omit<NativeReply, 'body'> & { text?: string }]
-  'net.read': [string, { done: boolean; text?: string }]
+  'net.open': [
+    { id: string; options: NativeRequest },
+    (Omit<NativeReply, 'body'> & { text?: string }) | NetworkStop,
+  ]
+  'net.read': [string, { done: boolean; text?: string } | NetworkStop]
   'net.abort': [string, void]
   'file.save': [{ name: string; bytes: Uint8Array; exclusive?: boolean }, boolean]
   'external.open': [string, void]

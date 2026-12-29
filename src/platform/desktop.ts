@@ -1,5 +1,5 @@
 import type { PlatformBridge, NativeRequest, NativeReply, NoticeTarget } from './contracts'
-import type { NativeTopic, NativeCalls } from './desktop-contract'
+import type { NativeTopic, NativeCalls, NetworkStop } from './desktop-contract'
 import type { WorkspaceAction, WorkspaceReply, WorkspaceOutput } from '../code/contracts'
 
 export async function call<K extends NativeTopic>(
@@ -15,6 +15,12 @@ export async function call<K extends NativeTopic>(
     throw e
   }
 }
+function failure(stop: NetworkStop) {
+  if (stop.stopped === 'cancelled') return new DOMException('请求已取消。', 'AbortError')
+  return Error(
+    stop.stopped === 'timeout' ? '等待服务响应超时，请检查网络后重试。' : '数据流已关闭，请重新请求。',
+  )
+}
 async function transport(options: NativeRequest, signal: AbortSignal): Promise<NativeReply> {
   signal.throwIfAborted()
   const id = crypto.randomUUID()
@@ -24,8 +30,10 @@ async function transport(options: NativeRequest, signal: AbortSignal): Promise<N
   const cleanup = () => signal.removeEventListener('abort', abort)
   signal.addEventListener('abort', abort, { once: true })
   try {
-    const { text, ...result } = await call('net.open', { id, options })
+    const response = await call('net.open', { id, options })
     signal.throwIfAborted()
+    if ('stopped' in response) throw failure(response)
+    const { text, ...result } = response
     if (text !== undefined) {
       cleanup()
       return { ...result, body: text }
@@ -36,6 +44,8 @@ async function transport(options: NativeRequest, signal: AbortSignal): Promise<N
         while (!ended) {
           signal.throwIfAborted()
           const next = await call('net.read', id)
+          signal.throwIfAborted()
+          if ('stopped' in next) throw failure(next)
           ended = next.done
           if (next.text) yield next.text
         }
