@@ -23,6 +23,8 @@ import type { Attachment } from '../../core/types'
 import MaterialPreview from '../../ui/MaterialPreview'
 import { formatBytes } from '../../shared/lan'
 import { fileMatches, fileQuery, type ProjectQuote } from './project'
+import { DocumentRange } from './DocumentRange'
+import { documentGroup } from '../../code/project-documents'
 import { useProjectFiles } from './useProjectFiles'
 import { CodeRange } from './CodeRange'
 import { Modal, Spinner, errorCaption } from '../../ui/primitives'
@@ -269,7 +271,14 @@ export default function Chooser({ session, area, keys, finish }: Props) {
             ? (code?.source ?? reading.item.label) + ' · ' + short(project.editor!.name, 28)
             : (code?.source ?? reading.item.label),
           inline: (file) => insert(file, true),
-          range: code ? (control) => <CodeRange source={code} control={control} /> : undefined,
+          range: code
+            ? (control) =>
+                code.document ? (
+                  <DocumentRange doc={code.document} path={code.path} control={control} />
+                ) : (
+                  <CodeRange source={code} control={control} />
+                )
+            : undefined,
           check: code ? (file, value, inline) => project.attach(code, file, value, inline) : undefined,
         }}
         change={(file) => insert(file, false)}
@@ -300,7 +309,7 @@ export default function Chooser({ session, area, keys, finish }: Props) {
         </p>
       )}
       {shown.map((item, i) => {
-        const Icon = icons[item.group]
+        const Icon = item.file?.kind === 'document' ? FileText : icons[item.group]
         return (
           <button
             key={item.key}
@@ -325,9 +334,10 @@ export default function Chooser({ session, area, keys, finish }: Props) {
                 {item.label}
                 {item.file?.size !== undefined ? ' · ' + formatBytes(item.file.size) : ''}
                 {item.file && query.lines
-                  ? ' · L' +
+                  ? (item.file.kind === 'document' ? ' · 第 ' : ' · L') +
                     query.lines.from +
-                    (query.lines.to === query.lines.from ? '' : '–' + query.lines.to)
+                    (query.lines.to === query.lines.from ? '' : '–' + query.lines.to) +
+                    (item.file.kind === 'document' ? ' ' + documentGroup(item.file.path) : '')
                   : ''}
                 {item.project ? ' · 本项目' : ''}
                 {item.group !== '代码' && ' · ' + when(item.time)}
@@ -359,7 +369,7 @@ export default function Chooser({ session, area, keys, finish }: Props) {
                 ? '已打开的标签中没有匹配的文件。'
                 : term
                   ? '当前项目里没有匹配的文件。试试文件名或相对路径。'
-                  : '当前项目没有可引用的文本文件。'
+                  : '当前项目没有可引用的文件。'
               : term
                 ? '没找到匹配的资料。可换个关键词，或按 Esc 保留原文字。'
                 : '当前没有可用资料。可先保存笔记、文稿或回复。'}
@@ -406,7 +416,13 @@ export default function Chooser({ session, area, keys, finish }: Props) {
           <Search size={16} />
           <input
             aria-label="查找可引用的资料"
-            placeholder={codeOnly ? '文件名、路径或 app.ts:8-16' : '查找笔记、作品和回复'}
+            placeholder={
+              codeOnly
+                ? specific && project.project?.kind === 'desktop'
+                  ? '文件名、路径、报告.pdf:2-5 或 app.ts:8-16'
+                  : '文件名、路径或 app.ts:8-16'
+                : '查找笔记、作品和回复'
+            }
             autoFocus
             type="search"
             value={search}

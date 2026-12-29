@@ -87,6 +87,8 @@ export interface CodeState {
   draftBatch?: DraftBatch
   undoneBatch?: DraftBatch
   files: ProjectFile[]
+  documents?: ProjectFile[]
+  documentsTruncated?: boolean
   truncated: boolean
   tabs: BufferTab[]
   active: string | null
@@ -474,12 +476,24 @@ export class CodeWorkspace {
     this.assertCurrent(lease)
     this.#set({
       files: tree.files.sort((a, b) => a.path.localeCompare(b.path)),
+      documents: tree.documents,
+      documentsTruncated: tree.documentsTruncated,
       truncated: tree.truncated,
       history,
     })
   }
   read(path: string, lease = this.#lease()) {
     return this.#call({ type: 'read', lease, path: relativeName(path) })
+  }
+  async readDocument(path: string, lease: string, verify?: string) {
+    if (
+      this.assertCurrent(lease).kind !== 'desktop' ||
+      !this.#state.documents?.some((d) => d.path === path)
+    )
+      throw Error('项目资料已变化，请刷新文件列表。')
+    const snapshot = await this.#call({ type: 'readDocument', path, lease, verify })
+    this.assertCurrent(lease)
+    return snapshot
   }
   setContextParts(lease: string, parts: ContextPart[]) {
     this.assertCurrent(lease)

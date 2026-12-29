@@ -7,7 +7,7 @@ import type {
   WorkspaceReply,
 } from '../../src/code/contracts'
 import { findFiles, preparePlan, relativeName } from '../../src/code/files'
-import { enumerate, readDisk, selectRoot, verifyRoot, type Root } from './disk'
+import { enumerate, readDisk, readDocument, selectRoot, verifyRoot, type Root } from './disk'
 import { Journal, type WorkspaceVault } from './journal'
 import { executeCommand, planCommand } from './commands'
 import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
@@ -118,8 +118,17 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
           validate(action.lease),
         )
       }
-      case 'tree':
-        return enumerate(root)
+      case 'tree': {
+        const tree = await enumerate(root, true)
+        validate(action.lease)
+        return tree
+      }
+      case 'readDocument': {
+        const file = await readDocument(root, action.path, action.verify)
+        await verifyRoot(root)
+        validate(action.lease)
+        return file
+      }
       case 'read': {
         const file = await read(action.path)
         if (!file) throw new Error('文件已不存在，请刷新项目。')

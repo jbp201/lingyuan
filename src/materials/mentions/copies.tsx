@@ -68,12 +68,12 @@ export function useProjectCopies(
   const problem =
     code.length > MAX_CONTEXT_PARTS || size > MAX_CONTEXT_CHARS
       ? prior.length
-        ? '项目代码合计最多 8 份、24,000 字符，请在「上文资料」中关闭沿用或缩短选段。'
-        : '项目代码合计最多 8 份、24,000 字符，请缩短选段。'
+        ? '项目摘录合计最多 8 份、24,000 字符，请在「上文资料」中关闭沿用或缩短选段。'
+        : '项目摘录合计最多 8 份、24,000 字符，请缩短选段。'
       : stale
         ? '有来自其他资料空间的项目附件，请移除后重新选择。'
         : other.length && !allowed
-          ? '请先核对来自原项目的代码副本。'
+          ? '请先核对来自原项目的文件摘录。'
           : ''
   function remove() {
     const current = ui()
@@ -95,15 +95,15 @@ export function useProjectCopies(
     approve(undefined)
   }
   const banner = other.length ? (
-    <aside className="ly-at-origin" aria-label="原项目代码">
+    <aside className="ly-at-origin" aria-label="原项目摘录">
       <span role="status">
         {stale
-          ? '其他资料空间的代码副本不能直接发送。'
+          ? '其他资料空间的文件摘录不能直接发送。'
           : '来自原项目「' +
             source +
             '」的 ' +
             other.length +
-            (carried.length ? ' 份代码副本，含上文 ' + carried.length + ' 份。' : ' 份代码副本。') +
+            (carried.length ? ' 份文件摘录，含上文 ' + carried.length + ' 份。' : ' 份文件摘录。') +
             (allowed ? '已允许用于本次提问。' : '继续使用只会带入已选文字。')}
       </span>
       <div>

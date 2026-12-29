@@ -3,6 +3,7 @@ import { constants } from 'node:fs'
 import { copyFile, link, lstat, mkdir, open, readdir, realpath, rename, unlink } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, relative } from 'node:path'
 import { deliveryExtension } from '../../src/code/delivery'
+import { DOCUMENT_BYTES, projectDocument } from '../../src/code/project-documents'
 import type { FileSnapshot, ProjectFile, ProjectTree, WorkspaceProject } from '../../src/code/contracts'
 import {
   conflict,
@@ -80,7 +81,9 @@ async function directory(root: Root, parts: string[], create = false): Promise<s
   return dir
 }
 async function targetPath(root: Root, path: string, create = false): Promise<string | null> {
-  const parts = relativeName(path).split('/')
+  return resolveParts(root, relativeName(path).split('/'), create)
+}
+async function resolveParts(root: Root, parts: string[], create = false) {
   const file = parts.pop()!
   const dir = await directory(root, parts, create)
   if (!dir) return null
@@ -91,6 +94,31 @@ async function targetPath(root: Root, path: string, create = false): Promise<str
 
 export async function readDisk(root: Root, path: string): Promise<DiskFile | null> {
   const absolute = await targetPath(root, path)
+  const file = await guardedRead(root, path, absolute, FILE_BYTES)
+  if (!file) return null
+  const { bytes, proof, mode, modified } = file
+  return {
+    bytes,
+    proof,
+    mode,
+    document: { ...decodeFile(bytes), path, size: bytes.length, version: digest(bytes), modified },
+  }
+}
+
+export async function readDocument(root: Root, path: string, verify?: string) {
+  if (!projectDocument(path)) throw Error('请在项目内选择 PDF、Word、Excel 或 PPTX。')
+  const absolute = await resolveParts(root, path.split('/'))
+  const file = await guardedRead(root, path, absolute, DOCUMENT_BYTES)
+  if (!file) throw Error('项目资料已移动或删除。请刷新列表。')
+  const version = digest(file.bytes)
+  if (verify !== undefined) {
+    if (version !== verify) throw Error('文档已更新，请重新打开，核对最新内容。')
+    return { version }
+  }
+  return { version, bytes: file.bytes }
+}
+
+async function guardedRead(root: Root, path: string, absolute: string | null, limit: number) {
   if (!absolute) return null
   const current = await info(absolute)
   if (!current) return null
@@ -102,7 +130,8 @@ export async function readDisk(root: Root, path: string): Promise<DiskFile | nul
   ) {
     throw new Error('不能打开目录、链接或特殊文件。')
   }
-  if (current.size > FILE_BYTES) throw new Error('单个文本文件不能超过 2 MiB。')
+  if (current.size > limit)
+    throw new Error(limit === FILE_BYTES ? '单个文本文件不能超过 2 MiB。' : '单份项目资料不能超过 50 MiB。')
   const handle = await open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   try {
     const opened = await handle.stat({ bigint: true })
@@ -123,26 +152,27 @@ export async function readDisk(root: Root, path: string): Promise<DiskFile | nul
       offset += part.bytesRead
     }
     const end = await handle.stat({ bigint: true })
-    if (opened.size !== end.size || opened.mtimeNs !== end.mtimeNs) throw conflict(path)
+    if (opened.size !== end.size || opened.mtimeNs !== end.mtimeNs || end.nlink !== 1n) throw conflict(path)
     return {
       bytes,
       proof: [end.dev, end.ino, end.mtimeNs, end.ctimeNs, end.mode].join('/'),
       mode: Number(opened.mode & 0o777n),
-      document: {
-        ...decodeFile(bytes),
-        path,
-        size: bytes.length,
-        version: digest(bytes),
-        modified: Number(end.mtimeMs),
-      },
+      modified: Number(end.mtimeMs),
     }
   } finally {
     await handle.close()
   }
 }
 
-export async function enumerate(root: Root): Promise<ProjectTree> {
+export async function enumerate(root: Root, includeDocuments = false): Promise<ProjectTree> {
   const files: ProjectFile[] = []
+  const documents: ProjectFile[] = []
+  let documentsTruncated = false
+  const result = (truncated: boolean) => ({
+    files,
+    truncated,
+    ...(includeDocuments ? { documents, documentsTruncated } : {}),
+  })
   const folders = ['']
   let visited = 0
   while (folders.length) {
@@ -151,9 +181,20 @@ export async function enumerate(root: Root): Promise<ProjectTree> {
     if (!absolute) continue
     const entries = await readdir(absolute, { withFileTypes: true })
     for (const entry of entries) {
-      if (!safeSegment(entry.name) || entry.isSymbolicLink()) continue
-      if (++visited > MAX_FILES * 2 || files.length >= MAX_FILES) return { files, truncated: true }
+      if (entry.isSymbolicLink()) continue
       const path = dir ? dir + '/' + entry.name : entry.name
+      if (includeDocuments && entry.isFile() && projectDocument(path)) {
+        if (documents.length >= MAX_FILES) {
+          documentsTruncated = true
+          continue
+        }
+        const meta = await info(join(root.base, path))
+        if (meta?.isFile() && !meta.isSymbolicLink() && meta.nlink === 1n && meta.size <= DOCUMENT_BYTES)
+          documents.push({ path, size: Number(meta.size), modified: Number(meta.mtimeMs) })
+        continue
+      }
+      if (!safeSegment(entry.name)) continue
+      if (++visited > MAX_FILES * 2 || files.length >= MAX_FILES) return result(true)
       if (path.length > 600 || path.split('/').length > 32) continue
       if (entry.isDirectory()) {
         if (path.split('/').length < 32) folders.push(path)
@@ -165,7 +206,7 @@ export async function enumerate(root: Root): Promise<ProjectTree> {
       }
     }
   }
-  return { files, truncated: false }
+  return result(false)
 }
 
 async function installExclusive(from: string, to: string) {

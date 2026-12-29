@@ -32,7 +32,7 @@ export function useProjectFiles(session: Session, opened?: string) {
       state && project && (folder || tabsOnly)
         ? fileChoices(state, project, work?.codeSelection, tabsOnly)
         : [],
-    [project, folder, tabsOnly, state?.tabs, state?.files, state?.active, work],
+    [project, folder, tabsOnly, state?.tabs, state?.files, state?.documents, state?.active, work],
   )
   const check = () => {
     const live = useCode.getState()
@@ -75,6 +75,6 @@ export function useProjectFiles(session: Session, opened?: string) {
     read,
     refresh,
     attach,
-    truncated: !!folder && !!state?.truncated,
+    truncated: !!folder && !!(state?.truncated || state?.documentsTruncated),
   }
 }

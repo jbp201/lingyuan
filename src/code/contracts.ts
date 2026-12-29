@@ -84,6 +84,9 @@ export interface WriteResult {
 }
 export interface ProjectTree {
   files: ProjectFile[]
+  /** Picker-only metadata. Never include in the agent's text file tools. */
+  documents?: ProjectFile[]
+  documentsTruncated?: boolean
   truncated: boolean
 }
 export interface FileHit {
@@ -198,6 +201,7 @@ interface Calls {
   close: [Bound, void]
   tree: [Bound, ProjectTree]
   read: [Bound & { path: string }, FileSnapshot]
+  readDocument: [Bound & { path: string; verify?: string }, { version: string; bytes?: Uint8Array }]
   search: [Bound & FindOptions, FindResult]
   prepare: [Bound & { title: string; files: FileChange[]; runId?: string }, ChangePlan]
   apply: [Bound & { planId: string; paths?: string[] }, WriteResult]

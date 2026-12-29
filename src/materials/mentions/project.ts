@@ -1,4 +1,5 @@
 import type { Attachment } from '../../core/types'
+import { documentKind, projectDocument } from '../../code/project-documents'
 import type { CodeSelection, WorkspaceProject } from '../../code/contracts'
 import type { BufferTab, CodeState, CodeWorkspace } from '../../code/workspace'
 import { FILE_BYTES, relativeName, validateText } from '../../code/files'
@@ -21,13 +22,14 @@ export type FileChoice = {
   filename: string
   rank: number
   size?: number
-  kind: 'saved' | 'draft' | 'selection'
+  kind: 'saved' | 'draft' | 'selection' | 'document'
   tabOnly?: boolean
   position?: string
 }
 export type Lines = { from: number; to: number }
 export type FileQuery = { term: string; lines?: Lines; invalid?: boolean }
 export type ProjectQuote = {
+  document?: import('./document').DocumentSource
   path: string
   source: string
   lines: number
@@ -135,6 +137,32 @@ export function fileChoices(
     for (const tab of tabs.values()) add(tab.path, 0, tab.base?.size)
     return rows
   }
+  if (project.kind === 'desktop') {
+    for (const f of state.documents ?? []) {
+      const path = f.path
+      if (!projectDocument(path) || blocked.test(path)) continue
+      const basename = path.slice(path.lastIndexOf('/') + 1)
+      rows.push({
+        key: 'document-' + path,
+        name: path,
+        group: '代码',
+        content: '',
+        time: f.modified,
+        label: documentKind(path),
+        file: {
+          path,
+          basename,
+          kind: 'document',
+          projectId: project.id,
+          lease: project.lease,
+          size: f.size,
+          normalized: normalize(path),
+          filename: normalize(basename),
+          rank: 1,
+        },
+      })
+    }
+  }
   for (const f of state.files) {
     if (seen.has(f.path)) continue
     if (drafts.has(f.path.toLowerCase()) && !dirty(tabs.get(f.path))) continue
@@ -200,6 +228,11 @@ export async function readChoice(
   check: () => void,
 ): Promise<ProjectQuote> {
   if (query.invalid) throw Error('请补全有效行号，例如 app.ts:8-16。')
+  if (choice.kind === 'document') {
+    if (blocked.test(choice.path)) throw changed()
+    const { documentQuote } = await import('./document')
+    return documentQuote(work, choice, query, check)
+  }
   const { lease, path, projectId } = choice
   const valid = () => {
     check()
@@ -373,10 +406,10 @@ export async function codeMaterial(
       : value.name
   if (!inline) {
     const other = attachments().filter((a) => a.id.startsWith('lyc_') && a.id !== id)
-    if (other.length >= MAX_CONTEXT_PARTS) throw Error('一次最多引用 8 份项目代码。')
+    if (other.length >= MAX_CONTEXT_PARTS) throw Error('一次最多引用 8 份项目摘录。')
     const available = MAX_CONTEXT_CHARS - other.reduce((n, f) => n + (f.text?.length ?? 0), 0)
     if (text.length > available)
-      throw Error('项目代码还可加入 ' + Math.max(0, available) + ' 字符，请缩小选段或移除已有代码。')
+      throw Error('项目摘录还可加入 ' + Math.max(0, available) + ' 字符，请缩小选段或移除已有摘录。')
     const old = attachments().find((a) => a.id === id)
     if (old && (old.text !== value.text || old.name !== name))
       throw Error('草稿中已有同一范围的不同副本，请核对并移除旧版后再加入。')
