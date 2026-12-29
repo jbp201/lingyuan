@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Code2, FileArchive, FileCode2, Files, FolderInput, ScanEye, X } from 'lucide-react'
-import { go, scope, toast, warn, threadById } from '../core/app'
+import { go, scope, toast, warn, threadById, ui } from '../core/app'
+import { FilePenLine } from 'lucide-react'
 import { ensureFolderReady, getWorkspace } from '../core/workspace'
 import type { Thread } from '../core/types'
 import type { CodeWorkspace } from '../code/workspace'
@@ -13,6 +14,7 @@ import './files.css'
 
 const InspectChanges = lazy(() => import('./WriteToProject'))
 const OutputPreview = lazy(() => import('./OutputPreview'))
+const ChooseSources = lazy(() => import('./ChooseSources'))
 
 export const typeOf = (path: string) => (path.includes('.') ? path.split('.').at(-1)!.toLowerCase() : 'txt')
 const types: Record<string, string> = {
@@ -71,6 +73,7 @@ export function FileSetCard({
   const [preview, show] = useState<Source>()
   const [active, wait] = useState(false)
   const [changes, review] = useState<Review>()
+  const [revising, revise] = useState(false)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -172,6 +175,12 @@ export function FileSetCard({
         <button type="button" className="ly-out-link" onClick={() => show(main)}>
           {viewable(main) ? <ScanEye size={15} /> : <Files size={15} />} {viewable(main) ? '预览' : '查看'}
         </button>
+        {runId && !thread.origin && ui().thread === thread.id && (
+          <button type="button" className="ly-out-link" onClick={() => revise(true)}>
+            <FilePenLine size={15} />
+            修订副本
+          </button>
+        )}
         <button type="button" className="ly-out-link" disabled={active} onClick={() => void run(false)}>
           <Code2 size={15} />
           编程台打开副本
@@ -183,6 +192,11 @@ export function FileSetCard({
           </button>
         )}
       </div>
+      {revising && runId && (
+        <Suspense fallback={<Spinner />}>
+          <ChooseSources thread={thread} choices={[{ entry: runId, set }]} close={() => revise(false)} />
+        </Suspense>
+      )}
       {preview && (
         <Modal
           wide

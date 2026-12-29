@@ -158,7 +158,8 @@ export function modeForDraft(
 ): Mode {
   if (input.mode !== 'auto') return input.mode
   if (input.web && input.web !== 'off') return 'chat'
-  if (input.attachments.some((a) => a.analysis || a.work) || computer || workspace) return 'execute'
+  if (input.attachments.some((a) => a.analysis || a.work || a.sourceVersion) || computer || workspace)
+    return 'execute'
   const prompt = input.draft.trim()
   if (
     !input.attachments.length &&
@@ -180,7 +181,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
     turn.mode !== 'execute' ||
     turn.planStep ||
     turn.writing ||
-    turn.attachments?.some((a) => a.analysis || a.work)
+    turn.attachments?.some((a) => a.analysis || a.work || a.sourceVersion)
   )
     return tools
   const h = taskHint(turn.text)

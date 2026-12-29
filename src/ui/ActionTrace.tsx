@@ -15,6 +15,7 @@ const names: Record<string, string> = {
   find_papers: '检索文献',
   calculate: '核算数据',
   create_files: '生成源文件',
+  revise_files: '修订源文件',
   create_work: '制作文件',
   save_note: '保存笔记',
   project_notes: '查找项目笔记',
@@ -93,14 +94,40 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
   const working = visible.find((s) => s.status === 'running' || s.status === 'pending')
   const complete = visible.filter((s) => s.status === 'success').length
   const problems = visible.length - complete - (working ? 1 : 0)
+  const recovered =
+    problems > 0 &&
+    (entry.artifacts?.length || entry.outputs?.length) &&
+    visible.every(
+      (step, i) =>
+        step.status === 'success' ||
+        (step.status === 'error' &&
+          [
+            'create_work',
+            'create_files',
+            'revise_document',
+            'revise_slides',
+            'revise_workbook',
+            'revise_files',
+          ].includes(step.name) &&
+          visible
+            .slice(i + 1)
+            .some(
+              (v) => v.name === step.name && v.status === 'success' && v.args?.kind === step.args?.kind,
+            )),
+    )
   const label = working
     ? headline(working)
-    : problems
-      ? '完成 ' + complete + ' 步，另有 ' + problems + ' 步未完成'
-      : '已完成 ' + complete + ' 步'
-  const Icon = working ? TimerReset : problems ? CircleAlert : ListChecks
+    : recovered
+      ? '已生成文件 · 此前有 ' + problems + ' 次尝试未成功'
+      : problems
+        ? '完成 ' + complete + ' 步，另有 ' + problems + ' 步未完成'
+        : '已完成 ' + complete + ' 步'
+  const Icon = working ? TimerReset : problems && !recovered ? CircleAlert : ListChecks
   return (
-    <details className="ly-action-trace" data-state={working ? 'active' : problems ? 'review' : 'done'}>
+    <details
+      className="ly-action-trace"
+      data-state={working ? 'active' : problems && !recovered ? 'review' : 'done'}
+    >
       <summary aria-label={'查看操作记录 · ' + label}>
         {working && !thread.sourceUnavailable ? <Spinner /> : <Icon size={16} />}
         <span>{label}</span>

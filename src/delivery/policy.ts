@@ -140,7 +140,7 @@ export function deliverableTurn(user: ChatEntry) {
     !user.sentBy &&
     !user.origin &&
     !user.planStep &&
-    !user.attachments?.some((x) => x.analysis || x.work)
+    !user.attachments?.some((x) => x.analysis || x.work || x.sourceVersion)
   )
 }
 

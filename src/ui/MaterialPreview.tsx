@@ -96,7 +96,7 @@ export default function MaterialPreview({
   const changed = !!file.text && value !== file.text
   const excerpt = changed || name.trim() !== file.name
   const selected = selection.right - selection.left
-  const original = !!file.work
+  const original = !!(file.work || file.sourceVersion)
   const valid = !!name.trim() && (!file.text || !!value.trim())
   const table = file.analysis
   const editable = !!change
@@ -152,6 +152,7 @@ export default function MaterialPreview({
         excerpt: changed || file.excerpt,
         size: changed ? new Blob([value]).size : file.size,
         work: !excerpt && allowEdit ? file.work : undefined,
+        sourceVersion: !excerpt && allowEdit ? file.sourceVersion : undefined,
         evidence: !excerpt && linked ? file.evidence : undefined,
         kind: excerpt ? 'file' : file.kind,
         source: excerpt && !file.id.startsWith('lyc_') ? undefined : file.source,

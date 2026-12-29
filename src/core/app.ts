@@ -186,7 +186,7 @@ export async function openScope(account: string) {
               draft: prev.draft,
               attachments: prev.attachments
                 .filter((f) => !f.analysis)
-                .map(({ work: _, evidence: _hit, ...f }) => f),
+                .map(({ work: _, evidence: _hit, sourceVersion: _source, ...f }) => f),
               skillId: prev.skillId,
               mode: prev.mode,
               effort: prev.effort,
@@ -201,7 +201,8 @@ export async function openScope(account: string) {
     useStoreStatus.setState({ scope: account, ready: true, error: '' })
     if (
       pendingLogin &&
-      (prev.knowledgeIds?.length || prev.attachments.some((f) => f.analysis || f.work || f.evidence))
+      (prev.knowledgeIds?.length ||
+        prev.attachments.some((f) => f.analysis || f.work || f.sourceVersion || f.evidence))
     )
       toast('已切换资料空间。若需本机分析、修订作品或回查证据，请在当前账号下重新选择。')
     if (repairedIds.length || profile.upgrade) queueMicrotask(queueSave)

@@ -456,7 +456,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
           <Suspense fallback={<Spinner />}>
             <OfficeReview request={a} />
           </Suspense>
-        ) : ['edit_files', 'revise_document', 'revise_slides'].includes(a.name) ? (
+        ) : ['edit_files', 'revise_files', 'revise_document', 'revise_slides'].includes(a.name) ? (
           <Suspense fallback={<pre>{a.detail}</pre>}>
             <ProjectPatch text={a.detail} />
           </Suspense>

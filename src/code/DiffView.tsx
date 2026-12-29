@@ -140,7 +140,7 @@ export function DiffView({ patch, navigate, target = 'after', attach }: Props) {
               <span>{row.old}</span>
               <span>{row.next}</span>
             </button>
-            <code>{row.text}</code>
+            <code>{row.text === '\\ No newline at end of file' ? '文件末尾没有换行符' : row.text}</code>
           </div>
         ))}
       </div>

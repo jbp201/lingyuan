@@ -13,7 +13,7 @@ export function MaterialChip({ file, execute }: { file: Attachment; execute: boo
   const [open, edit] = useState(false)
   const text = file.analysis
     ? '本机分析 · '
-    : file.work && execute
+    : (file.work || file.sourceVersion) && execute
       ? '可修订 · '
       : file.excerpt
         ? '选段 · '

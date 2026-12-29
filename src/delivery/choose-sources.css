@@ -1,0 +1,92 @@
+.ly-choose-sources .modal-foot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ly-change-title {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.ly-change-recap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 46px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-change-recap button {
+  min-height: 40px;
+}
+.ly-source-selection {
+  max-height: 44dvh;
+  overflow: auto;
+  margin-bottom: 14px;
+  border-block: 1px solid var(--line);
+}
+.ly-select-line {
+  padding: 5px 0;
+}
+.ly-select-line + .ly-select-line {
+  border-top: 1px solid var(--line);
+}
+.ly-select-line label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 2px;
+  min-height: 44px;
+}
+.ly-select-line label strong {
+  font-size: 14px;
+  font-weight: 580;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.55;
+}
+.ly-select-line label svg,
+.ly-select-line label small {
+  color: var(--muted);
+  flex: none;
+}
+.ly-select-line input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.ly-select-line summary {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 2px 0 7px 28px;
+  cursor: pointer;
+}
+.ly-select-line pre {
+  overflow: auto;
+  font: 13px/1.68 var(--mono, monospace);
+  border-radius: 8px;
+  margin: 2px 0 10px;
+  padding: 12px;
+  background: var(--panel);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 28dvh;
+}
+@media (max-width: 760px) {
+  .ly-select-line summary {
+    min-height: 38px;
+    padding-block: 4px;
+  }
+  .ly-choose-sources .modal-foot {
+    gap: 4px;
+  }
+  .ly-choose-sources .modal-foot button {
+    min-height: 44px;
+  }
+}

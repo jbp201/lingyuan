@@ -67,6 +67,7 @@ import { useReplyChoice } from './Questions'
 import { useMention } from '../materials/mentions/useMention'
 import { useProjectCopies } from '../materials/mentions/copies'
 import { revisionCandidates, type Editable } from '../office/follow'
+import { recentSources, type SourceVersion } from '../delivery/source-review'
 import { MathDesk } from '../calculation/Entry'
 import { typedExpression } from '../calculation/observe'
 import { waitingFor } from '../sync/dispatch'
@@ -218,6 +219,7 @@ function AttachPicker({ close }: { close: () => void }) {
 }
 const WindowAccess = lazy(() => import('../computer/ComputerPanel'))
 const RevisionSheet = lazy(() => import('../office/RevisionSheet'))
+const ChooseSources = lazy(() => import('../delivery/ChooseSources'))
 export function Composer({ thread }: { thread?: Thread }) {
   const narrow = useMedia('(max-width: 760px)')
   const touch = isAndroid || narrow
@@ -238,6 +240,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const privacy = useThreadPrivacy(thread)
   const [windowAccess, allowWindow] = useState(false)
   const [targets, reviewTargets] = useState<{ thread: string; items: Editable[] }>()
+  const [fileChoices, showFiles] = useState<{ thread: string; items: SourceVersion[] }>()
   const computer = useComputer()
   const ownsWindow = ownsComputer(scope(), thread?.id)
   const showWindows = computer.available && !thread?.origin
@@ -385,6 +388,12 @@ export function Composer({ thread }: { thread?: Thread }) {
           if (items.length) {
             close()
             reviewTargets({ thread: thread.id, items })
+            return
+          }
+          const files = recentSources(thread, draft)
+          if (files.length) {
+            close()
+            showFiles({ thread: thread.id, items: files })
             return
           }
         }
@@ -784,6 +793,16 @@ export function Composer({ thread }: { thread?: Thread }) {
       )}
       {ownsWindow && showWindows && <ComputerBar open={() => allowWindow(true)} />}
       {reply.dialog}
+      {fileChoices && thread?.id === fileChoices.thread && (
+        <Suspense fallback={<Spinner />}>
+          <ChooseSources
+            thread={thread}
+            choices={fileChoices.items}
+            close={() => showFiles(undefined)}
+            send={queueOrSend}
+          />
+        </Suspense>
+      )}
       {targets && thread?.id === targets.thread && (
         <Suspense fallback={<Spinner />}>
           <RevisionSheet

@@ -33,6 +33,7 @@ import { skillById } from './skills'
 import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
 import { workTools } from './tools'
 import { newFileTool, type FileSet } from '../delivery/files'
+import { originalFiles } from '../delivery/source-review'
 import {
   deliverableTurn,
   deliveryInstruction,
@@ -366,6 +367,8 @@ export async function submit(input: Submission): Promise<string | undefined> {
     throw new Error('需要在空闲的原对话里执行计划。')
   const prompt = input.text.trim()
   if (!prompt && !input.files?.length) throw new Error('先输入问题或添加资料。')
+  if (!prompt && input.files?.some((f) => f.work?.focused || f.sourceVersion))
+    throw Error('请补充这次要改的内容。')
   const tables = analysisFiles(input.files || [])
   if (tables.length) {
     if (input.mode !== 'execute') throw new Error('本机分析需要执行模式，发送前可先检查列名和授权范围。')
@@ -389,12 +392,27 @@ export async function submit(input: Submission): Promise<string | undefined> {
     return existing.id
   }
   const target = existing?.workspace || input.workspace
+  const versions = input.files?.filter((f) => f.sourceVersion) ?? []
+  if (versions.length) {
+    if (
+      versions.length !== 1 ||
+      !existing ||
+      input.files?.some((f) => f.analysis || f.work) ||
+      input.writing ||
+      input.planStep ||
+      input.origin ||
+      input.sentBy ||
+      onlyReply
+    )
+      throw Error('请在原对话单独修改一组源文件。')
+    originalFiles(scope(), existing, versions[0])
+  }
   if (input.planStep && codeProduct(input.planStep.product) && !target)
     throw new Error('请先在原对话关联一个代码项目，再执行这一步。')
   if (
     target &&
     !tables.length &&
-    !input.files?.some((file) => file.work?.focused) &&
+    !input.files?.some((file) => file.work?.focused || file.sourceVersion) &&
     !onlyReply &&
     input.mode !== 'chat' &&
     target.id !== useCode.getState().workspace?.project?.id
@@ -469,7 +487,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     !input.planStep &&
     !input.writing &&
     !tables.length &&
-    !input.files?.some((f) => f.work) &&
+    !input.files?.some((f) => f.work || f.sourceVersion) &&
     input.mode !== 'chat' &&
     ownsComputer(scope(), existing?.id) &&
     bindComputer(scope(), thread.id)
@@ -510,7 +528,7 @@ export async function sendDraft() {
     folder &&
     !thread?.origin &&
     mode !== 'chat' &&
-    !s.attachments.some((a) => a.analysis || a.work?.focused)
+    !s.attachments.some((a) => a.analysis || a.work?.focused || a.sourceVersion)
   ) {
     const current = selectConversation(thread, thread?.project ?? s.project, s.nextBinding)
     if (!current) return
@@ -657,7 +675,8 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         thread.usePriorMaterials !== false,
       )
   let materialRefs: ChatEntry['materialRefs']
-  const focusedRevision = !!user.attachments?.some((f) => f.work?.focused)
+  const versionFile = user.attachments?.find((f) => f.sourceVersion)
+  const focusedRevision = !!versionFile || !!user.attachments?.some((f) => f.work?.focused)
   const currentWorkspace = useCode.getState().workspace
   const work =
     !user.onlyReply &&
@@ -807,6 +826,26 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         '选定的知识库摘录已经在本机与来源比对。回答时使用本轮 [D1]、[D2] 编号逐条标注，不把个人批注或识字结果当作已经核实的结论。对文献未报告的内容明确指出缺口，不得猜测其他页或省略部分。',
       )
     }
+    if (user.mode === 'execute' && versionFile) {
+      const readThread = () => (scope() === account ? threadById(tid) : undefined)
+      originalFiles(account, readThread(), versionFile)
+      const { reviseFilesTool } = await import('../delivery/revise-files')
+      const revise = reviseFilesTool(account, readThread, versionFile, (item) => {
+        if (!current() || control.signal.aborted) throw Error('任务已经结束。')
+        outputs.push(item)
+        flush()
+      })
+      tools.splice(
+        0,
+        tools.length,
+        ...tools.filter((t) => t.name === 'ask_user' || t.name === 'calculate'),
+        revise,
+      )
+      context.push(
+        '本次只修改对话中的源文件副本。必须使用 revise_files 一次提交要求的所有变更。未选文件由灵元原样保留，禁止修改。不要尝试读取本机目录或执行程序。请在实际交付后再简要说明。所选的相对路径为 ' +
+          JSON.stringify(versionFile.sourceVersion?.paths),
+      )
+    }
     if (user.mode === 'execute' && user.attachments?.some((f) => f.work)) {
       const change = (await import('../office/agent')).revisionTools(account, user.attachments, addArtifact)
       if (focusedRevision) {
@@ -874,6 +913,12 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     )
     if (!current()) return
     if (frame) clearTimeout(frame)
+    const missingRevision =
+      focusedRevision &&
+      user.mode === 'execute' &&
+      r.status === 'completed' &&
+      !artifacts.length &&
+      !outputs.length
     revise(tid, runId, {
       state: r.status === 'completed' ? 'done' : r.status === 'cancelled' ? 'stopped' : 'failed',
       text: r.text || text,
@@ -884,7 +929,11 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       error: r.error,
       deliveryOffer: offerDelivery(user, r, !!(artifacts.length || outputs.length)),
       info:
-        [user.onlyReply && '独立请求 · ' + replyStyles[user.onlyReply] + ' · 未调用模型工具', info]
+        [
+          missingRevision && '本轮没有生成修订副本，原件保持不变。',
+          user.onlyReply && '独立请求 · ' + replyStyles[user.onlyReply] + ' · 未调用模型工具',
+          info,
+        ]
           .filter(Boolean)
           .join(' · ') || undefined,
       duration: Date.now() - at,

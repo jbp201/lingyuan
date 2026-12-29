@@ -98,6 +98,7 @@ export type Note = {
   history?: NoteSnapshot[]
 }
 export type Attachment = {
+  sourceVersion?: import('../delivery/source-review').SourceSelection
   analysis?: AnalysisTable
   evidence?: KnowledgeHit
   /** Text can be provided with later follow-up questions unless explicitly turned off. */
