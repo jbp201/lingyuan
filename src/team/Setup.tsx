@@ -38,6 +38,7 @@ const thoughts: Record<Thinking, string> = {
   low: '低',
   medium: '中',
   high: '高',
+  xhigh: '更高',
   max: '最高',
 }
 type Props = { doc: TeamRecord; desk: Desk; view: (file: Attachment) => void; review: () => void }

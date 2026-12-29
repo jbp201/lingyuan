@@ -21,7 +21,7 @@ export type StationLogin = { kind: 'pat'; pat: string } | { kind: 'web'; refresh
 
 export type Protocol = 'chat' | 'responses' | 'anthropic'
 export type Mode = 'chat' | 'plan' | 'execute'
-export type Thinking = 'auto' | 'off' | 'low' | 'medium' | 'high' | 'max'
+export type Thinking = 'auto' | 'off' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 export interface StationRoute {
   kind: 'station'

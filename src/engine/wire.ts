@@ -3,6 +3,7 @@ import type { Prompt, Exchange } from './context'
 import type { Turn } from './turn'
 import { bounded, EngineError, type JsonObject } from './common'
 import { hostedTools } from './web-sources'
+import { effectiveThinking, deepRoute as deepSeek, modernClaude as usesAdaptiveThinking } from './effort'
 
 export function declareTools(tools: readonly Tool[], protocol: Protocol): JsonObject[] {
   return tools.map(({ name, description, parameters }) => {
@@ -12,15 +13,12 @@ export function declareTools(tools: readonly Tool[], protocol: Protocol): JsonOb
   })
 }
 
-function deepSeek(route: Route): boolean {
-  return route.kind === 'deepseek' || /^deepseek(?:-|\/)/i.test(route.model)
-}
-
 function inference(request: RunRequest, maximum: number): JsonObject {
-  const { route, thinking, temperature } = request
+  const { route, temperature } = request
+  const thinking = effectiveThinking(route, request.thinking)
   const config: JsonObject = {}
   const deep = deepSeek(route)
-  const modernClaude = /claude[-_](?:sonnet|opus|haiku)[-_](?:4[-.][6-9]|[5-9])/i.test(route.model)
+  const modernClaude = usesAdaptiveThinking(route)
   if (
     typeof temperature === 'number' &&
     Number.isFinite(temperature) &&
@@ -31,7 +29,7 @@ function inference(request: RunRequest, maximum: number): JsonObject {
     config.temperature = Math.min(route.protocol === 'anthropic' ? 1 : 2, Math.max(0, temperature))
   }
   if (!thinking || thinking === 'auto') return config
-  const effort = thinking === 'off' ? 'none' : deep && thinking === 'medium' ? 'high' : thinking
+  const effort = thinking === 'off' ? 'none' : thinking
   if (route.protocol === 'responses') {
     config.reasoning = { effort, ...(!deep && thinking !== 'off' && { summary: 'auto' }) }
   } else if (route.protocol === 'chat') {
@@ -46,7 +44,7 @@ function inference(request: RunRequest, maximum: number): JsonObject {
     config.output_config = { effort }
   } else {
     if (maximum <= 1024) throw new EngineError('启用思考时需将输出上限设为 1024 以上。', 'thinking_budget')
-    const amount = { low: 1024, medium: 2048, high: 4096, max: 8192 }[thinking]
+    const amount = { low: 1024, medium: 2048, high: 4096, xhigh: 6144, max: 8192 }[thinking]
     config.thinking = { type: 'enabled', budget_tokens: Math.min(maximum - 1, amount) }
   }
   return config

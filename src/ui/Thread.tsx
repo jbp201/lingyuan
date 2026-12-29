@@ -55,6 +55,7 @@ import {
   submit,
 } from '../core/runner'
 import { skillById } from '../core/skills'
+import { effortNames } from '../engine/effort'
 import { openPdfExport } from '../core/pdf'
 import { markSeen } from '../core/activity'
 import { priorRequest } from '../core/recovery'
@@ -130,6 +131,7 @@ function stageAgain(thread: ChatThread, m: ChatEntry) {
     draft: m.text,
     attachments: m.attachments || [],
     mode: m.mode || 'chat',
+    effort: m.effort ?? thread.effort,
     skillId: m.skill,
     web: m.web || 'off',
     focusEntry: undefined,
@@ -211,6 +213,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
         text: source.text,
         files: source.attachments,
         mode: source.mode || 'chat',
+        effort: source.effort ?? thread.effort,
         web: source.web,
         skill: source.skill,
       }).catch(warn)
@@ -525,6 +528,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         <Mark size={25} />
         <b>{m.skillName || skillById(m.skill)?.name || '灵元'}</b>
         <span>{m.model}</span>
+        {m.effort && m.effort !== 'auto' && <small title="本轮思考强度">{effortNames[m.effort]}</small>}
         {m.duration != null && <small>{(m.duration / 1000).toFixed(1)} 秒</small>}
       </div>
       {m.thinking && (

@@ -8,6 +8,7 @@ export type Draft = Pick<
   | 'attachments'
   | 'skillId'
   | 'mode'
+  | 'effort'
   | 'web'
   | 'project'
   | 'localOnly'
@@ -72,6 +73,7 @@ export class Drafts {
       thread,
       draft,
       mode,
+      effort,
       attachments,
       skillId,
       project,
@@ -91,6 +93,7 @@ export class Drafts {
       old &&
       old.draft === draft &&
       old.mode === mode &&
+      old.effort === effort &&
       old.skillId === skillId &&
       old.web === web &&
       old.localOnly === localOnly &&
@@ -107,6 +110,7 @@ export class Drafts {
       value: {
         draft,
         mode,
+        effort,
         attachments,
         skillId,
         project,

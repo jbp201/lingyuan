@@ -182,6 +182,7 @@ export async function openScope(account: string) {
                 .map(({ work: _, evidence: _hit, ...f }) => f),
               skillId: prev.skillId,
               mode: prev.mode,
+              effort: prev.effort,
               localOnly: prev.localOnly || next.privateByDefault,
             }
           : (drafts.get() ?? {})),
@@ -283,6 +284,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   }
   const base: Partial<UiState> = {
     page,
+    effort: undefined,
     projectTab: undefined,
     remoteSpaceKey: undefined,
     nextWorkspace: undefined,
@@ -314,6 +316,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
         draft: '',
         attachments: [],
         mode: item?.mode || data().defaultMode,
+        effort: item?.effort,
         localOnly: item?.private || data().privateByDefault,
         web: 'off',
         skillId: item?.skill,

@@ -1,0 +1,63 @@
+.ly-effort {
+  display: grid;
+  gap: 2px;
+}
+.ly-effort button {
+  min-height: 56px;
+  display: flex;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 13px;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 10px;
+  color: var(--text);
+}
+.ly-effort button:hover {
+  background: var(--panel);
+}
+.ly-effort button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-effort .row-data {
+  flex: 1;
+  min-width: 0;
+}
+.ly-effort small {
+  color: var(--muted);
+  line-height: 1.5;
+  white-space: normal;
+}
+.ly-effort-bottom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 12px;
+  color: var(--muted);
+}
+.compose-actions .effort-button {
+  flex: none;
+}
+.compose-actions .effort-button:not([data-level='auto']) {
+  color: var(--accent);
+}
+@media (max-width: 740px) {
+  .compose-actions .effort-button {
+    padding-inline: 5px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .effort-button svg:last-child {
+    display: none;
+  }
+}
+@media (max-width: 410px) {
+  .compose-actions .effort-button > svg {
+    display: none;
+  }
+}

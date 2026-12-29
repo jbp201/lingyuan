@@ -26,6 +26,7 @@ import {
 import { remind } from './notifications'
 import { engine, getBinding, refreshAccount } from './models'
 import { selectConversation } from './conversation-model'
+import { effectiveThinking } from '../engine/effort'
 import { skillById } from './skills'
 import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
 import { workTools } from './tools'
@@ -223,6 +224,7 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 }
 
 export type Submission = {
+  effort?: ChatEntry['effort']
   writing?: ChatEntry['writing']
   planStep?: ChatEntry['planStep']
   carryFiles?: boolean
@@ -315,6 +317,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     text: prompt || (tables.length ? '请对选中的表做本机描述统计。' : '请阅读附件并整理要点。'),
     at: Date.now(),
     mode: input.mode,
+    effort: effectiveThinking(route.route, input.effort ?? existing?.effort ?? data().thinking),
     skill: input.skill,
     origin: input.origin,
     sentBy: input.sentBy,
@@ -349,6 +352,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   if (!input.planStep && !input.writing) {
     thread.skill = input.skill
     thread.mode = input.mode
+    if (!input.sentBy && input.effort !== undefined) thread.effort = input.effort
   }
   replaceThread(thread)
   if (!input.quiet) {
@@ -376,6 +380,7 @@ export function sendDraft() {
     thread: s.thread,
     workspace: s.thread ? undefined : s.nextWorkspace,
     mode: s.mode,
+    effort: s.effort,
     skill: s.skillId,
     files: s.attachments,
     knowledgeIds: s.knowledgeIds,
@@ -444,6 +449,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     web: user.web,
     skill: user.skill,
     mode: user.mode,
+    effort: user.effort,
     rounds: [],
     steps: [],
   }
@@ -599,7 +605,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
         route: binding.route,
         web: user.web,
         mode: user.mode || 'chat',
-        thinking: data().thinking,
+        thinking: user.effort ?? effectiveThinking(binding.route, thread.effort ?? data().thinking),
         messages,
         materials,
         instructions: context.filter(Boolean).join('\n\n'),
@@ -710,6 +716,7 @@ export function forkThread(thread: Thread, entry?: string) {
     })),
     skill: thread.skill,
     mode: thread.mode,
+    effort: thread.origin ? undefined : thread.effort,
     private: thread.private || !!thread.origin,
   }
   replaceThread(copy)

@@ -136,6 +136,8 @@ export type ChatEntry = {
   info?: string
   error?: string
   thinking?: string
+  /** Actual effort sent for this turn, independent of any streamed reasoning text. */
+  effort?: Thinking
   usage?: Usage
   rounds?: Round[]
   steps?: AuditEntry[]
@@ -163,6 +165,7 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  effort?: Thinking
   /** Existing local works opened alongside this thread; never sent to paired devices. */
   openPapers?: string[]
   writingDesk?: string
@@ -253,6 +256,7 @@ export type Data = {
 export type UiState = {
   page: PageId
   nextWorkspace?: Thread['workspace']
+  effort?: Thinking
   nextBinding?: string
   knowledgeIds?: string[]
   thread?: string

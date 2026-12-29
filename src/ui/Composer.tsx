@@ -25,7 +25,6 @@ import {
   X,
   Zap,
   MessagesSquare,
-  BrainCircuit,
   Globe2,
   ScanLine,
   UsersRound,
@@ -43,7 +42,6 @@ import {
   short,
   show,
   ui,
-  update,
   useData,
   useUI,
   warn,
@@ -71,7 +69,8 @@ import { allSkills, commandSkill, skillCommand, skillById, skillSearch } from '.
 import { profiles } from '../guides/specialists'
 import { stepMode } from '../plans/state'
 import type { Skill, Thread } from '../core/types'
-import type { Mode, Thinking } from '../engine'
+import type { Mode } from '../engine'
+import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import type { StudioSummary } from '../studio/contract'
 import { isAndroid, platform } from '../platform'
 import { icons } from './navigation'
@@ -223,7 +222,9 @@ export function Composer({ thread }: { thread?: Thread }) {
     toast(localChat ? '这条新对话可按设备权限同步。' : '已关闭设备同步。发送后仍会使用选定的模型服务。')
   }
   const projects = useData((s) => s.projects),
-    thinking = useData((s) => s.thinking)
+    defaultEffort = useData((s) => s.thinking)
+  const preference = useUI((s) => s.effort)
+  const effort = preference ?? thread?.effort ?? defaultEffort
   const plan = useConversationModel(thread, project, nextBinding)
   const { binding } = plan
   const kind = webCapability(binding?.route)
@@ -629,37 +630,15 @@ export function Composer({ thread }: { thread?: Thread }) {
       {privacy.prompt}
       {reply.dialog}
       {menu === 'options' && (
-        <Modal
-          small
-          title="思考强度"
-          hint="强度越高，可能需要更多时间和模型额度。实际可用档位取决于模型。"
+        <ThinkingPicker
+          route={binding?.route}
+          wanted={effort}
           close={close}
-        >
-          <div className="group-list">
-            {(
-              [
-                ['auto', '跟随模型'],
-                ['off', '关闭思考'],
-                ['low', '轻量'],
-                ['medium', '中等'],
-                ['high', '深入'],
-                ['max', '最高'],
-              ] as [Thinking, string][]
-            ).map(([k, v]) => (
-              <Row
-                title={v}
-                icon={BrainCircuit}
-                key={k}
-                onClick={() => {
-                  update({ thinking: k })
-                  close()
-                }}
-              >
-                {thinking === k && <span className="tag">当前</span>}
-              </Row>
-            ))}
-          </div>
-        </Modal>
+          choose={(choice) => {
+            show({ effort: choice })
+            if (thread && !thread.origin) patchThread(thread.id, () => ({ effort: choice }))
+          }}
+        />
       )}
       {menu === 'projects' && (
         <div className="composer-menu">
@@ -892,6 +871,12 @@ export function Composer({ thread }: { thread?: Thread }) {
               </span>
               <ChevronDown size={14} />
             </button>
+            <ThinkingButton
+              route={binding?.route}
+              wanted={effort}
+              active={menu === 'options'}
+              open={() => setMenu('options')}
+            />
           </>
         ) : (
           <>
