@@ -10,6 +10,7 @@ import {
   redactShare,
   remoteId,
   snapshotFor,
+  sameLink,
   type Peer,
   type PeerRef,
   type Wire,
@@ -19,6 +20,9 @@ import {
   type Permissions,
   type Snapshot,
   type DispatchRecord,
+  type SpaceHost,
+  type SpaceLink,
+  type RemoteSpace,
 } from './wire'
 import { progressFor, queuedReport, terminal, timeLimit, waitingFor } from './dispatch'
 import { account, engine, useAccount } from '../core/models'
@@ -85,6 +89,8 @@ type Out = {
 }
 type Saved = {
   nodeId: string
+  hosts: SpaceHost[]
+  rooms: RemoteSpace[]
   rules: Record<string, Permissions>
   noticed: string[]
   outgoing: Out[]
@@ -107,6 +113,8 @@ export type HubState = Saved & {
 }
 const blank = (): Saved => ({
   nodeId: '',
+  hosts: [],
+  rooms: [],
   rules: {},
   noticed: [],
   outgoing: [],
@@ -145,8 +153,20 @@ const storeName = () => scope() + '.sync-work'
 const fileName = (key: string, n: number, owner = scope()) => owner + '.packet.' + key + '.' + n
 async function persist() {
   if (!hub().loaded) return
-  const { rules, noticed, outgoing, requests, reports, inbox, known, name, nodeId } = hub()
-  await writeData(storeName(), { rules, noticed, outgoing, requests, reports, inbox, known, name, nodeId })
+  const { rules, noticed, outgoing, requests, reports, inbox, known, name, nodeId, hosts, rooms } = hub()
+  await writeData(storeName(), {
+    rules,
+    noticed,
+    outgoing,
+    requests,
+    reports,
+    inbox,
+    known,
+    name,
+    nodeId,
+    hosts,
+    rooms,
+  })
 }
 function patch(next: Partial<Saved>) {
   set(next)
@@ -235,18 +255,22 @@ function reconcilePairings(channel: PeerRef['channel'], peers: Peer[]) {
       ),
     }))
   }
-  const { outgoing, requests, reports, rules, known } = hub()
+  const { outgoing, requests, reports, rules, known, hosts, rooms } = hub()
   const interrupted = (r: DispatchRecord) => !terminal(r.stage) && retired(r.peer)
   if (
     !known.some(retiredKey) &&
     !Object.keys(rules).some(retiredKey) &&
     !outgoing.some((i) => retired(i.peer)) &&
     !requests.some((i) => retired(i.peer)) &&
+    !hosts.some((i) => retired(i.peer)) &&
+    !rooms.some((i) => retired(i.peer)) &&
     !reports.some(interrupted)
   )
     return
   void patch({
     known: known.filter((k) => !retiredKey(k)),
+    hosts: hosts.filter((h) => !retired(h.peer)),
+    rooms: rooms.filter((h) => !retired(h.peer)),
     rules: Object.fromEntries(Object.entries(rules).filter(([k]) => !retiredKey(k))),
     requests: requests.filter((r) => !retired(r.peer)),
     outgoing: outgoing.filter((r) => !retired(r.peer)),
@@ -310,6 +334,8 @@ export async function setPermission(peer: PeerRef, edit: Partial<Permissions>) {
   await patch({ rules: { ...hub().rules, [peerKey(peer)]: permission } })
   refreshPeers()
   if (edit.share === false) {
+    for (const grant of hub().hosts.filter((h) => peerKey(h.peer) === peerKey(peer)))
+      await endSpaceLink(grant).catch(warn)
     await patch({
       outgoing: hub().outgoing.filter(
         (v) => !(peerKey(v.peer) === peerKey(peer) && ['thread', 'history'].includes(v.wire.body.type)),
@@ -332,6 +358,11 @@ export function cloudDevices() {
 }
 const time = () => Date.now()
 useData.subscribe((state, previous) => {
+  if (hub().loaded && state.projects !== previous.projects && hub().hosts.length) {
+    for (const host of hub().hosts) {
+      if (!state.projects.some((p) => p.id === host.project)) void endSpaceLink(host).catch(warn)
+    }
+  }
   if (
     hub().loaded &&
     hub().requests.some((r) => r.part) &&
@@ -375,7 +406,7 @@ useData.subscribe((state, previous) => {
       })
       return false
     }
-    if (packet.type !== 'thread' && packet.type !== 'history') return true
+    if (packet.type !== 'thread' && packet.type !== 'history' && packet.type !== 'space-label') return true
     const item = threadById(packet.type === 'history' ? packet.snapshot.thread : packet.thread)
     return !!(state.syncConversations && item && !item.private)
   })
@@ -461,14 +492,19 @@ function drain() {
             : body.type === 'history'
               ? body.snapshot.thread
               : row.fromThread
+        const roomLost =
+          body.type === 'space-share'
+            ? !data().syncConversations || !target?.permission.share || !hostSpace(row.peer, body.space)
+            : body.type === 'space-task' && !pairedSpace(row.peer, body.space)
         const drop =
-          source &&
-          (!data().syncConversations ||
-            !target?.permission.share ||
-            !threadById(source) ||
-            threadById(source)?.private)
+          roomLost ||
+          (source &&
+            (!data().syncConversations ||
+              !target?.permission.share ||
+              !threadById(source) ||
+              threadById(source)?.private))
         if (!drop) await transmit(row)
-        else if (body.type === 'handoff')
+        else if (body.type === 'handoff' || roomLost)
           report(mid, { stage: 'stopped', note: '共享权限已移除，未发送。', draft: undefined })
         if (serial !== generation) break
         if (hub().reports.some((r) => r.id === mid && r.stage === 'sending')) report(mid, { stage: 'sent' })
@@ -568,7 +604,163 @@ export async function shareThread(ref: PeerRef, t: Thread) {
   if (!p || !p.permission.share || t.private || t.origin || !t.entries.length) return
   const snapshot = snapshotFor(t, p)
   snapshot.sourceNode = hub().nodeId
+  if (t.project)
+    snapshot.space = hub().hosts.find((h) => h.project === t.project && peerKey(h.peer) === peerKey(p))?.id
   await forward(p, snapshot, 'thread/' + t.id)
+}
+window.addEventListener('lingyuan:space-move', (event) => {
+  const change = (event as CustomEvent<{ id: string; from?: string; previous: number }>).detail
+  const t = threadById(change.id)
+  if (!hub().loaded || !data().syncConversations || !t || t.origin || t.private) return
+  for (const peer of hub().peers) {
+    if (!peer.permission.share) continue
+    const links = hub().hosts.filter((h) => peerKey(h.peer) === peerKey(peer))
+    const label = links.find((h) => h.project === t.project)
+    if (!label && !links.some((h) => h.project === change.from)) continue
+    void forward(
+      peer,
+      {
+        type: 'space-label',
+        thread: t.id,
+        space: label?.id,
+        previous: change.previous,
+        updated: t.updated,
+      },
+      'space-label/' + t.id,
+      t.id,
+    ).catch(warn)
+  }
+})
+
+// The pairing owns an opaque label. Project IDs, instructions, file names and
+// routing preferences stay in the initiating profile. Any new task must be
+// approved there, even when ordinary chat replies are allowed to auto-start.
+function hostSpace(peer: PeerRef, key: string) {
+  const host = hub().hosts.find((h) => sameLink(h, peer, key))
+  return host && data().projects.find((p) => p.id === host.project)
+}
+function pairedSpace(peer: PeerRef, key: string) {
+  return hub().rooms.find((r) => !r.closed && sameLink(r, peer, key))
+}
+
+export async function startSpaceLink(
+  project: string,
+  recipient: PeerRef,
+  title: string,
+  threads: string[],
+) {
+  const serial = generation
+  const peer = addr(recipient)
+  const source = data().projects.find((p) => p.id === project)
+  if (!source || source.done) throw Error('请先打开一个进行中的项目。')
+  if (!peer?.permission.share || !data().syncConversations) throw Error('请先允许向该设备同步对话。')
+  const label = redactShare(title.trim())
+  if (!label || label.length > 96) throw Error('请填写 96 字以内的接力名称。')
+  const selected = new Set(threads)
+  if (selected.size > 40) throw Error('一次最多补发 40 条历史对话。')
+  const prior = hub().hosts.find((h) => h.project === project && peerKey(h.peer) === peerKey(peer))
+  const link: SpaceHost = prior ?? { id: id(), project, peer: copyPeer(peer), at: time(), title: label }
+  if (!prior) set((s) => ({ hosts: [link, ...s.hosts] }))
+  try {
+    await forward(peer, { type: 'space-share', space: link.id, title: link.title }, 'space/' + link.id)
+  } catch (e) {
+    if (!prior && serial === generation) await patch({ hosts: hub().hosts.filter((h) => h !== link) })
+    throw e
+  }
+  let count = 0
+  for (const key of [...selected].reverse()) {
+    if (serial !== generation) return count
+    if (!hostSpace(peer, link.id) || !addr(peer)?.permission.share || !data().syncConversations)
+      throw Error('项目接力已暂停，部分任务可能已经发送。')
+    const item = threadById(key)
+    if (
+      !item ||
+      item.project !== project ||
+      item.origin ||
+      item.archived ||
+      item.private ||
+      !item.entries.length
+    )
+      continue
+    await shareThread(peer, item)
+    count++
+  }
+  return count
+}
+
+export async function endSpaceLink(link: SpaceLink) {
+  const serial = generation
+  const matches = (peer: PeerRef, key?: string) => key === link.id && peerKey(peer) === peerKey(link.peer)
+  if (!hub().hosts.some((h) => matches(h.peer, h.id))) return
+  const retired = hub().requests.filter((r) => matches(r.peer, r.space))
+  const outgoing = hub().outgoing.filter((row) => {
+    const packet = row.wire.body
+    if (packet.type !== 'space-share' || !matches(row.peer, packet.space)) return true
+    report(row.wire.id, { stage: 'stopped', note: '已停止项目接力。' })
+    return false
+  })
+  await patch({
+    hosts: hub().hosts.filter((h) => !matches(h.peer, h.id)),
+    requests: hub().requests.filter((r) => !matches(r.peer, r.space)),
+    outgoing,
+  })
+  if (serial !== generation || !addr(link.peer)) return
+  await forward(link.peer, { type: 'space-end', space: link.id }, 'space/' + link.id)
+  for (const r of retired) {
+    if (serial !== generation) return
+    await receipt(r.peer, r.id, '原设备已停止项目接力。')
+  }
+}
+
+async function receiveSpace(
+  peer: Peer,
+  wire: Wire,
+  packet: Extract<Message, { type: 'space-share' | 'space-end' }>,
+) {
+  const serial = generation
+  const same = (s: RemoteSpace) => sameLink(s, peer, packet.space)
+  const existing = hub().rooms.find(same)
+  const closing = packet.type === 'space-end'
+  if (!closing && existing?.closed) return receipt(peer, wire.id, '该项目接力入口已关闭。')
+  const room: RemoteSpace = {
+    id: packet.space,
+    peer: copyPeer(peer),
+    title: closing ? '' : packet.title,
+    at: time(),
+    closed: closing,
+  }
+  // A delayed retry of the old invitation cannot republish the label.
+  const rooms = [room, ...hub().rooms.filter((r) => !same(r) && (!r.closed || r.at > time() - ttl))]
+  const outgoing = hub().outgoing.filter((row) => {
+    const body = row.wire.body
+    if (!closing || body.type !== 'space-task' || !sameLink(room, row.peer, body.space)) return true
+    report(row.wire.id, { stage: 'stopped', note: '对方已停止本项目的接力。' })
+    return false
+  })
+  await patch({ rooms, outgoing })
+  if (serial !== generation) return
+  if (!closing && !existing) {
+    toast(peer.name + ' 共享了项目「' + room.title + '」')
+    remind('灵元设备接力', '有新项目可在项目空间中继续。', 'tasks')
+  }
+  await receipt(peer, wire.id, closing ? '已移除项目入口。' : '对方已收到项目入口。', 'confirmed')
+}
+
+export async function launchSpaceTask(
+  link: SpaceLink,
+  text: string,
+  mode: HandOff['mode'],
+  skill?: string,
+) {
+  if (!text.trim() || text.length > 60000) throw Error('请填写 1 至 60000 字的任务内容。')
+  if (!pairedSpace(link.peer, link.id)) throw Error('对方已停止项目接力。')
+  return forward(link.peer, {
+    type: 'space-task',
+    space: link.id,
+    text: redactShare(text.trim()),
+    mode,
+    skill: skill || undefined,
+  })
 }
 // Retire the controls on other screens without sending another snapshot.
 // Existing text on those devices stays there. Each channel has its own queue.
@@ -653,6 +845,8 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     title: existing?.localAlias || body.title,
     localAlias: existing?.localAlias,
     originAt: body.updated,
+    remoteSpace: (existing?.remoteSpaceAt ?? 0) > body.updated ? existing?.remoteSpace : body.space,
+    remoteSpaceAt: Math.max(body.updated, existing?.remoteSpaceAt ?? 0),
     sharedPlan: anchor >= 0 ? undefined : head,
     historyEnabled: body.historyEnabled,
     entries,
@@ -731,6 +925,9 @@ async function executeRequest(item: HandOff, confirmed = false) {
   if (item.thread && (!original || original.origin || original.private))
     throw new Error('原始对话已删除或停止共享。')
   const action = item.part && resolveStep(original, item.part)
+  const project = item.space ? hostSpace(peer, item.space) : undefined
+  if (item.space && (!confirmed || !project || project.done || item.thread))
+    throw Error('请核对原项目和此设备的项目接力设置。已结项的项目需重新打开。')
   if (item.part && !action) throw new Error('原计划已变化，请拒绝这次旧请求，再让对方刷新。')
   const actor = action && original && currentActor(original, action.step)
   if (action && original) {
@@ -741,7 +938,9 @@ async function executeRequest(item: HandOff, confirmed = false) {
     const message = planBlock(original, action.step) || actor?.problem
     if (message) throw Error(message)
   }
-  const bound = actor ? actor.binding : selectConversation(original, original?.project, undefined, true)
+  const bound = actor
+    ? actor.binding
+    : selectConversation(original, project?.id ?? original?.project, undefined, true)
   if (!bound) throw new Error('原设备的对话方案不可用，请在本机检查模型、分组和令牌。')
   const tid = await submit({
     thread: original?.id,
@@ -763,7 +962,7 @@ async function executeRequest(item: HandOff, confirmed = false) {
     mode: action?.mode ?? original?.mode ?? item.mode,
     binding: bound,
     quiet: true,
-    project: original?.project,
+    project: project?.id ?? original?.project,
     origin: peer.name,
     sentBy: peerKey(peer),
     skill: actor ? actor.skill?.id : original?.skill || item.skill,
@@ -997,8 +1196,13 @@ async function takeTask(item: HandOff) {
     await receipt(peer, item.id, '原设备没有这项内置技能，请更新灵元或选择通用助手。')
     return
   }
+  if (item.space) {
+    const project = hostSpace(peer, item.space)
+    if (!project || project.done) return receipt(peer, item.id, '原设备已停止项目接力或项目已结项。')
+  }
   if (
     !item.work &&
+    !item.space &&
     !inBackground() &&
     peer.permission.autoStart &&
     (item.part
@@ -1079,7 +1283,7 @@ export async function withdrawRequest(peer: PeerRef, ref: string) {
   if (!original?.draft || !['waiting', 'sent'].includes(original.stage))
     throw new Error('仅可取回尚未执行的请求。')
   await forward(peer, { type: 'withdraw', ref })
-  toast('已请求取回。原设备确认后将恢复草稿。')
+  toast('已请求取回。原设备确认后，可在对话草稿或设备回执中找回内容。')
 }
 async function takeBack(peer: Peer, wire: Wire, ref: string) {
   if (Math.abs(Date.now() - wire.time) > 180000) return receipt(peer, wire.id, '取回请求已超时。')
@@ -1135,7 +1339,16 @@ async function deliver(peer: Peer, wire: Wire) {
       }).catch(() => {})
     }
   } else if (body.type === 'link-result') acceptCheck(peer, body.ref, body.access)
-  else if (body.type === 'thread') rememberSnapshot(peer, body)
+  else if (body.type === 'space-share' || body.type === 'space-end') await receiveSpace(peer, wire, body)
+  else if (body.type === 'space-label') {
+    const t = threadById(remoteId(peer, body.thread))
+    if (t?.origin && !t.sourceUnavailable && (t.remoteSpaceAt ?? t.originAt ?? 0) < body.updated)
+      patchThread(t.id, () => ({
+        remoteSpace: body.space,
+        remoteSpaceAt: body.updated,
+        originAt: t.originAt === body.previous ? body.updated : t.originAt,
+      }))
+  } else if (body.type === 'thread') rememberSnapshot(peer, body)
   else if (body.type === 'history') acceptHistory(peer, body)
   else if (body.type === 'earlier') {
     const t = threadById(body.thread)
@@ -1181,9 +1394,10 @@ async function deliver(peer: Peer, wire: Wire) {
       })
   } else if (body.type === 'withdraw') await takeBack(peer, wire, body.ref)
   else if (body.type === 'command') await processCommand(peer, wire, body.thread, body.command)
-  else if (body.type === 'launch' || body.type === 'handoff')
+  else if (body.type === 'launch' || body.type === 'handoff' || body.type === 'space-task')
     await takeTask({
       id: wire.id,
+      space: body.type === 'space-task' ? body.space : undefined,
       text: body.text,
       excerpt: body.type === 'handoff' ? body.excerpt : undefined,
       mode: body.mode,
@@ -1491,6 +1705,7 @@ export async function initHub() {
   set({
     ...blank(),
     ...saved,
+    hosts: (saved.hosts ?? []).filter((h) => data().projects.some((p) => p.id === h.project)),
     outgoing,
     loaded: true,
     name: saved.name || appName,

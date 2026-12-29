@@ -23,6 +23,12 @@
   background: var(--accent);
   border-radius: 16px;
 }
+.ly-task-rooms {
+  margin: 0 0 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 .ly-task-filters,
 .ly-task-ranges,
 .ly-task-ranges label,

@@ -37,6 +37,21 @@ export function queuedReport(
 ): DispatchRecord | undefined {
   const { body, id, time } = wire
   const base = { id, peer: copyPeer(peer), at: time, stage: 'sending' as const }
+  if (body.type === 'space-share' || body.type === 'space-end')
+    return {
+      ...base,
+      space: body.space,
+      title: body.type === 'space-share' ? '项目接力' : '停止项目接力',
+      text: body.type === 'space-share' ? body.title : '移除设备上的项目入口',
+    }
+  if (body.type === 'space-task')
+    return {
+      ...base,
+      space: body.space,
+      title: '交办项目任务',
+      text: body.text.replace(/\s+/g, ' ').slice(0, 700),
+      draft: body.text,
+    }
   if (body.type === 'run-step')
     return {
       ...base,

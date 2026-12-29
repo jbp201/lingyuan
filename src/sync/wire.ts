@@ -16,6 +16,9 @@ import { answerLimit, readQuestions, pendingQuestion } from '../core/questions'
 import { readPlanPacket, type PlanPacket } from './plan-wire'
 
 export type PeerRef = Omit<SourceLink, 'originalId'>
+export type SpaceLink = { id: string; title: string; peer: PeerRef; at: number }
+export type SpaceHost = SpaceLink & { project: string }
+export type RemoteSpace = SpaceLink & { closed?: boolean }
 export type Permissions = { share: boolean; autoStart: boolean; review: boolean; recent?: boolean }
 export type Peer = PeerRef & {
   platform: 'android' | 'desktop'
@@ -25,6 +28,7 @@ export type Peer = PeerRef & {
 }
 export type Snapshot = {
   type: 'thread'
+  space?: string
   sharedPlan?: SharedPlan
   historyEnabled?: boolean
   sourceNode?: string
@@ -39,6 +43,10 @@ export type Snapshot = {
 }
 export type Message =
   | Snapshot
+  | { type: 'space-share'; space: string; title: string }
+  | { type: 'space-end'; space: string }
+  | { type: 'space-label'; thread: string; space?: string; previous: number; updated: number }
+  | { type: 'space-task'; space: string; mode: Mode; text: string; skill?: string }
   | PlanPacket
   | { type: 'check-link' }
   | { type: 'link-result'; ref: string; access: Permissions }
@@ -75,6 +83,7 @@ export type Message =
 export type Wire = { v: 1; id: string; time: number; body: Message }
 export type HandOff = {
   peer: PeerRef
+  space?: string
   part?: StepRequest
   id: string
   when: number
@@ -100,6 +109,7 @@ export type DispatchStage =
   | 'unpaired'
 export type DispatchRecord = {
   id: string
+  space?: string
   fromThread?: string
   peer: PeerRef
   at: number
@@ -128,6 +138,11 @@ export type InboxItem = {
   read?: boolean
 }
 export const peerKey = (peer: PeerRef) => [peer.channel, peer.device, peer.linkId].join('/')
+export const spaceKey = (peer: PeerRef, space: string) => peerKey(peer) + '/' + space
+export const sameLink = (item: SpaceLink, peer: PeerRef, id: string) =>
+  item.id === id && peerKey(item.peer) === peerKey(peer)
+export const threadSpace = (t: Thread) =>
+  t.origin && t.remoteSpace ? spaceKey(t.origin, t.remoteSpace) : undefined
 export const inboxKey = (item: InboxItem) => peerKey(item.peer) + '/' + item.id
 export const copyPeer = ({ channel, device, name, linkId }: PeerRef): PeerRef => ({
   channel,
@@ -469,6 +484,7 @@ export function parseWire(text: string): Wire | undefined {
       v.body = {
         type: 'thread',
         historyEnabled: body.historyEnabled === true,
+        space: validId(body.space) ? body.space : undefined,
         sharedPlan: readSharedPlan(body.sharedPlan, redactShare),
         thread: body.thread,
         sourceNode: validId(body.sourceNode) ? body.sourceNode : undefined,
@@ -540,6 +556,66 @@ export function parseWire(text: string): Wire | undefined {
             mode: body.mode,
             text: body.text,
             excerpt: body.excerpt,
+            skill: readText(body.skill, 80),
+          },
+        }
+      return
+    case 'space-share':
+      if (
+        validId(body.space) &&
+        typeof body.title === 'string' &&
+        body.title.trim() &&
+        body.title.length <= 96
+      )
+        return {
+          v: 1,
+          time: v.time,
+          id: v.id,
+          body: { type: 'space-share', space: body.space, title: redactShare(body.title.trim()) },
+        }
+      return
+    case 'space-end':
+      if (validId(body.space))
+        return { v: 1, time: v.time, id: v.id, body: { type: 'space-end', space: body.space } }
+      return
+    case 'space-label':
+      if (
+        validId(body.thread) &&
+        (body.space === undefined || validId(body.space)) &&
+        Number.isSafeInteger(body.previous) &&
+        Number.isSafeInteger(body.updated) &&
+        body.updated > body.previous
+      )
+        return {
+          v: 1,
+          time: v.time,
+          id: v.id,
+          body: {
+            type: 'space-label',
+            thread: body.thread,
+            space: body.space,
+            previous: body.previous,
+            updated: body.updated,
+          },
+        }
+      return
+    case 'space-task':
+      if (
+        validId(body.space) &&
+        typeof body.text === 'string' &&
+        body.text.trim() &&
+        body.text.length <= 60000 &&
+        isMode(body.mode)
+      )
+        return {
+          v: 1,
+          time: v.time,
+          id: v.id,
+          body: {
+            type: 'space-task',
+            space: body.space,
+            mode: body.mode,
+            text: body.text.trim(),
             skill: readText(body.skill, 80),
           },
         }

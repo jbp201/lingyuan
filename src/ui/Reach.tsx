@@ -58,7 +58,7 @@ import {
   setPermission,
   useHub,
 } from '../sync/coordinator'
-import { peerKey, type HandOff, type InboxItem, type Peer } from '../sync/wire'
+import { peerKey, sameLink, type HandOff, type InboxItem, type Peer } from '../sync/wire'
 import { formatBytes, MAX_TRANSFER } from '../shared/lan'
 import type { CloudDevice } from '../sync/cloud'
 import { Confirm, Field, IconButton, Modal, Row, Spinner, Toggle, errorCaption } from './primitives'
@@ -282,7 +282,16 @@ export function RequestInbox() {
     current?.thread ? s.threads.find((t) => t.id === current.thread) : undefined,
   )
   const part = current?.part && resolveStep(original, current.part)
-  const plan = useActors(original).choose(part?.step)
+  const originSpace = useHub((s) =>
+    current?.space ? s.hosts.find((h) => sameLink(h, current.peer, current.space!)) : undefined,
+  )
+  const project = useData((s) =>
+    originSpace ? s.projects.find((p) => p.id === originSpace.project) : undefined,
+  )
+  const unavailable = !!current?.space && (!project || !!project.done)
+  const plan = useActors(original, project?.id).choose(
+    part?.step ?? { role: original?.skill || current?.skill },
+  )
   const stale = !!current?.part && !part
   const lacksSources = part && missingSources(part.plan, part.step)
   const editPlan =
@@ -295,9 +304,9 @@ export function RequestInbox() {
   const [busy, wait] = useState(false)
   const [issue, problem] = useState('')
   useEffect(() => {
-    if (current?.part && !busy && !requests.some((r) => r.id === current.id)) {
+    if ((current?.part || current?.space) && !busy && !requests.some((r) => r.id === current.id)) {
       select(undefined)
-      toast('这项计划请求已结束，请查看最新进度。')
+      toast('这项请求已结束，请查看最新进度。')
     }
   }, [current, busy, requests])
   if (!requests.length && !current) return null
@@ -330,11 +339,13 @@ export function RequestInbox() {
                 ? '申请取回作品'
                 : r.part
                   ? '执行计划下一步'
-                  : r.thread
-                    ? '继续对话'
-                    : r.excerpt
-                      ? '交接对话'
-                      : '新任务')
+                  : r.space
+                    ? '新建项目任务'
+                    : r.thread
+                      ? '继续对话'
+                      : r.excerpt
+                        ? '交接对话'
+                        : '新任务')
           }
           note={short(r.text, 72)}
           onClick={() => {
@@ -379,7 +390,7 @@ export function RequestInbox() {
                   disabled={
                     busy ||
                     !!(current.recent && !target?.permission.share) ||
-                    (needsModel && (editPlan || !plan.binding))
+                    (needsModel && (editPlan || unavailable || !plan.binding))
                   }
                   onClick={() => (current.recent ? choose(true) : void send(true))}
                 >
@@ -390,6 +401,24 @@ export function RequestInbox() {
             }
           >
             <p className="share-message">{current.text}</p>
+            {current.space &&
+              (project && !unavailable ? (
+                <div className="ly-task-price">
+                  <small>本机项目 · 对方看到的名称为「{originSpace?.title}」</small>
+                  <strong>{project.title}</strong>
+                  <span>
+                    执行时将带上项目目标。不会自动添加常用资料。生成的对话会按本机设备共享设置同步。
+                  </span>
+                  {project.goal && (
+                    <details className="fold">
+                      <summary>核对项目目标</summary>
+                      <p className="share-message">{project.goal}</p>
+                    </details>
+                  )}
+                </div>
+              ) : (
+                <p className="alert-panel">项目已结项或接力已停止，无法执行新任务。</p>
+              ))}
             {part && !!part.sources.length && (
               <>
                 <p className="alert-panel">

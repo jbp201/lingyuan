@@ -2,7 +2,7 @@ import { ArrowUpRight, Copy, Undo2, X } from 'lucide-react'
 import { openThread, short, threadById, toast, warn, when } from '../core/app'
 import { copyText } from '../core/clipboard'
 import { clearReport, useHub, withdrawRequest } from '../sync/coordinator'
-import type { DispatchStage, DispatchRecord } from '../sync/wire'
+import { sameLink, type SpaceLink, type DispatchStage, type DispatchRecord } from '../sync/wire'
 import { waitingFor } from '../sync/dispatch'
 import { IconButton } from './primitives'
 
@@ -52,9 +52,23 @@ function ReportAction({ item }: { item: DispatchRecord }) {
     )
   return null
 }
-export function DispatchHistory({ thread, compact = false }: { thread?: string; compact?: boolean }) {
+export function DispatchHistory({
+  thread,
+  compact = false,
+  space,
+}: {
+  thread?: string
+  compact?: boolean
+  space?: SpaceLink
+}) {
   const reports = useHub((s) => s.reports)
-  const list = reports.filter((r) => (thread ? r.thread === thread || r.fromThread === thread : true))
+  const list = reports.filter((r) =>
+    space
+      ? !!r.space && sameLink(space, r.peer, r.space)
+      : thread
+        ? r.thread === thread || r.fromThread === thread
+        : true,
+  )
   if (compact) {
     const item = list[0]
     if (!item) return null

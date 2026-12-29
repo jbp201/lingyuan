@@ -1,0 +1,127 @@
+.ly-space-directory {
+  margin-bottom: 24px;
+}
+.ly-space-directory > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 13px;
+}
+.ly-space-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 11px;
+  text-align: left;
+  padding: 14px;
+  min-width: 0;
+}
+.ly-space-directory button {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.ly-space-directory .ly-project-mini {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-space-row > span:not(.ly-project-mini) {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ly-space-row b,
+.ly-space-row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ly-space-row b {
+  font-size: 14px;
+  font-weight: 620;
+}
+.ly-space-row small,
+.ly-space-row em {
+  font-size: 12px;
+  color: var(--muted);
+  font-style: normal;
+}
+.ly-space-row em[data-online='true'] {
+  color: var(--success);
+}
+.ly-space-existing {
+  padding: 5px 8px;
+  background: var(--panel);
+  border-radius: 15px;
+  margin-bottom: 15px;
+}
+.ly-space-existing h3 {
+  padding: 8px 7px 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ly-space-existing .ly-space-row {
+  padding: 9px;
+}
+.ly-space-explainer {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  background: var(--accent-soft);
+  border-radius: 14px;
+  color: var(--text);
+  margin: 16px 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.ly-space-explainer svg {
+  margin-top: 2px;
+  color: var(--accent);
+}
+.ly-space-explainer p {
+  margin: 0;
+}
+.ly-space-history summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+}
+.ly-space-history summary::-webkit-details-marker {
+  display: none;
+}
+.ly-space-history summary span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--accent);
+}
+.ly-space-history summary span::after {
+  content: ' ＋';
+}
+.ly-space-history[open] summary span::after {
+  content: ' −';
+}
+.ly-space-history .footnote {
+  margin: 0 0 10px;
+}
+.ly-space-share .dispatch-list,
+.ly-remote-project .dispatch-list {
+  margin-top: 20px;
+}
+.ly-space-share .dispatch-list .group-list {
+  margin: 12px 0;
+}
+@media (hover: hover) {
+  .ly-space-directory button:hover {
+    background: var(--panel);
+    border-color: var(--accent);
+  }
+}

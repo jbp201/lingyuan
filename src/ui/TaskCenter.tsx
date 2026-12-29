@@ -33,7 +33,7 @@ import { latestPlan } from '../plans/state'
 import type { Thread } from '../core/types'
 import { pollCloud, useHub } from '../sync/coordinator'
 import { resumeLocal } from '../sync/local'
-import { peerKey } from '../sync/wire'
+import { peerKey, spaceKey, threadSpace } from '../sync/wire'
 import { Empty, IconButton, Page, Spinner } from './primitives'
 import { DeviceActions } from './DeviceActions'
 import { PlanLinks } from './PlanLinks'
@@ -126,6 +126,8 @@ const matches = (t: Thread, q: string) =>
 export default function TaskCenter() {
   const tasks = useTasks()
   const projects = useData((s) => s.projects)
+  const rooms = useHub((s) => s.rooms).filter((r) => !r.closed)
+  const remoteTitles = new Map(rooms.map((r) => [spaceKey(r.peer, r.id), r.title]))
   const sharing = useData((s) => s.syncConversations)
   const peers = useHub((s) => s.peers)
   const filter = useTaskFilter()
@@ -143,7 +145,14 @@ export default function TaskCenter() {
   const device = filter.device === 'local' || sources.has(filter.device) ? filter.device : ''
   const project = names.has(filter.project) ? filter.project : ''
   const scoped = tasks.filter(
-    (t) => (!device || deviceId(t) === device) && (!project || t.project === project) && matches(t, q),
+    (t) =>
+      (!device || deviceId(t) === device) &&
+      (!project || t.project === project) &&
+      (matches(t, q) ||
+        remoteTitles
+          .get(threadSpace(t) || '')
+          ?.toLocaleLowerCase()
+          .includes(q)),
   )
   const totals = Object.fromEntries(
     tabs.map((label) => [label, scoped.filter((t) => match(t, label)).length]),
@@ -234,6 +243,20 @@ export default function TaskCenter() {
       }
     >
       <RequestInbox />
+      {!!rooms.length && (
+        <button
+          className="text-btn ly-task-rooms"
+          onClick={() =>
+            go('spaces', {
+              project: undefined,
+              remoteSpaceKey: rooms.length === 1 ? spaceKey(rooms[0].peer, rooms[0].id) : undefined,
+            })
+          }
+        >
+          <MonitorSmartphone size={16} />
+          项目接力 · {rooms.length === 1 ? short(rooms[0].title, 26) : rooms.length + ' 个配对项目'}
+        </button>
+      )}
       <PlanLinks />
       <DeviceActions />
       <DraftShelf />
@@ -477,6 +500,9 @@ export default function TaskCenter() {
                         )}
                         {t.project && names.has(t.project) && (
                           <span>{short(names.get(t.project)!, 18)}</span>
+                        )}
+                        {t.origin && remoteTitles.has(threadSpace(t) || '') && (
+                          <span>{short(remoteTitles.get(threadSpace(t)!)!, 18)}</span>
                         )}
                         {t.workspace && <span>{short(t.workspace.name, 18)}</span>}
                       </span>

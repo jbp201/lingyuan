@@ -14,7 +14,6 @@ import {
 } from 'lucide-react'
 import { id, go, toast, update, useData, useUI, warn } from '../core/app'
 import { builtin, skillById, skillSearch } from '../core/skills'
-import { notifyThread } from '../core/runner'
 import type { Skill } from '../core/types'
 import { emptyPart, type WorkPlan } from '../plans/state'
 import { platform } from '../platform'
@@ -106,7 +105,6 @@ export function SkillEditor({
       return setProblem('这个指令已有技能在使用，请换一个指令。')
     if (item.system.length > 32000) return setProblem('请将工作说明精简到 32000 字以内。')
     const changed = previous && previous !== item.id
-    const affected: string[] = []
     const renamePlan = <T extends WorkPlan>(plan: T): T => {
       if (!changed || !plan.steps.some((s) => s.role === previous)) return plan
       return {
@@ -142,7 +140,6 @@ export function SkillEditor({
               const plan = renamePlan(e.plan)
               return plan === e.plan ? e : { ...e, plan }
             })
-            affected.push(t.id)
             return {
               ...t,
               entries,
@@ -152,7 +149,6 @@ export function SkillEditor({
           })
         : s.threads,
     }))
-    for (const key of affected) notifyThread(key, true)
     done(item)
     toast('技能已保存，输入 /' + item.id + ' 即可使用')
   }

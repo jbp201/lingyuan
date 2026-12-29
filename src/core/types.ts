@@ -175,6 +175,9 @@ export type Thread = {
   historyEnabled?: boolean
   historyWait?: { before: string; nonce: string; at: number }
   originNode?: string
+  /** Paired project label, scoped to the exact channel and link in origin. */
+  remoteSpace?: string
+  remoteSpaceAt?: number
   sharedPlan?: SharedPlan
   localAlias?: string
   sourceUnavailable?: boolean
@@ -241,6 +244,7 @@ export type UiState = {
   thread?: string
   project?: string
   projectTab?: 'overview' | 'tasks' | 'schedule' | 'files'
+  remoteSpaceKey?: string
   sidebar: boolean
   compact: boolean
   search: boolean

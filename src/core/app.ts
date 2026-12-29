@@ -249,7 +249,10 @@ export function resumeDraft(key: string) {
   }
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())
 }
-const history: Pick<UiState, 'page' | 'thread' | 'project' | 'projectTab' | 'noteId' | 'currentTool'>[] = []
+const history: Pick<
+  UiState,
+  'page' | 'thread' | 'project' | 'projectTab' | 'remoteSpaceKey' | 'noteId' | 'currentTool'
+>[] = []
 window.addEventListener('lingyuan:scope-leave', () => {
   history.length = 0
 })
@@ -262,6 +265,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
       thread: prev.thread,
       project: prev.project,
       projectTab: prev.projectTab,
+      remoteSpaceKey: prev.remoteSpaceKey,
       noteId: prev.noteId,
       currentTool: prev.currentTool,
     })
@@ -279,6 +283,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   const base: Partial<UiState> = {
     page,
     projectTab: undefined,
+    remoteSpaceKey: undefined,
     nextWorkspace: undefined,
     nextBinding: undefined,
     knowledgeIds: undefined,

@@ -53,6 +53,9 @@ import { useInventory } from './shelf'
 import Schedule, { TaskLine } from './Schedule'
 import Conversations, { ThreadLine } from './Conversations'
 import Report from './Report'
+import { LinkSpace, RemoteProject, SharedDirectory } from './Relay'
+import { useHub } from '../sync/coordinator'
+import { spaceKey } from '../sync/wire'
 import './projects.css'
 import './views.css'
 
@@ -160,6 +163,7 @@ function Directory({ create, spaces, today }: { spaces: Space[]; today: string }
           新建项目
         </button>
       </header>
+      <SharedDirectory />
       {!spaces.length ? (
         <div className="ly-project-welcome">
           <div>
@@ -456,6 +460,7 @@ function Detail({ space, view, store, today, edit }: DetailProps) {
         </button>
         <div className="row">
           <StarButton item={p} />
+          <LinkSpace space={space} />
           <IconButton label="编辑" icon={PenLine} size={16} onClick={() => edit(p)} />
           <IconButton label="项目选项" icon={Ellipsis} onClick={() => open('more')} />
         </div>
@@ -571,6 +576,12 @@ function Detail({ space, view, store, today, edit }: DetailProps) {
 
 export default function Projects() {
   const key = useUI((s) => s.project)
+  const remoteKey = useUI((s) => s.remoteSpaceKey)
+  const remote = useHub((s) =>
+    remoteKey
+      ? s.rooms.find((room) => !room.closed && spaceKey(room.peer, room.id) === remoteKey)
+      : undefined,
+  )
   const tab = useUI((s) => s.projectTab)
   const threads = useData((s) => s.threads)
   const notes = useData((s) => s.notes)
@@ -582,21 +593,23 @@ export default function Projects() {
     [selected, projects, threads, notes, view.items],
   )
   useEffect(() => {
-    if (!selected) return
+    if (!selected && !remote) return
     const back = (e: Event) => {
       const { sidebar, search, activeDialog } = useUI.getState()
       if (e.defaultPrevented || sidebar || search || activeDialog || document.querySelector('dialog[open]'))
         return
       e.preventDefault()
-      openSpace(tab && tab !== 'overview' ? selected.id : undefined)
+      openSpace(tab && tab !== 'overview' ? selected?.id : undefined)
     }
     window.addEventListener('lingyuan:back', back)
     return () => window.removeEventListener('lingyuan:back', back)
-  }, [selected, tab])
+  }, [selected, remote, tab])
   return (
-    <div className="page-scroll ly-projects" key={selected?.id || 'list'}>
+    <div className="page-scroll ly-projects" key={remote?.id || selected?.id || 'list'}>
       <div className="page-wrap">
-        {selected ? (
+        {remote ? (
+          <RemoteProject room={remote} />
+        ) : selected ? (
           <Detail space={spaces[0]} view={view} store={store} today={today} edit={edit} />
         ) : (
           <Directory

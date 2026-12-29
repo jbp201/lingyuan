@@ -1,7 +1,7 @@
 import { data, go, id, newChat, openStudio, saveLocal, scope, show, toast, update, warn } from '../core/app'
 import type { Project } from '../core/types'
 import { studioMaterial } from '../core/material'
-import { notifyThread, busy } from '../core/runner'
+import { busy } from '../core/runner'
 import { fresh } from '../notes/library'
 import { selectionLimit, snapshotText, type LocalText } from '../materials/text'
 import type { LocalItem } from '../transfer/contracts'
@@ -23,7 +23,7 @@ export function changeProject(key: string, patch: Partial<Project>) {
   }))
 }
 export function openSpace(project?: string, tab: Tab = 'overview') {
-  show({ project, projectTab: tab })
+  show({ project, projectTab: tab, remoteSpaceKey: undefined })
 }
 
 export function addNotes(project: string, files: LocalText[]) {
@@ -105,7 +105,6 @@ export async function dissolve(project: string) {
         : n,
     ),
   }))
-  for (const t of related) notifyThread(t.id, true)
   openSpace()
   await saveLocal()
 }

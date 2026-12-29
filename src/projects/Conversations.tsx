@@ -26,17 +26,19 @@ export function ThreadLine({ thread, remove }: { thread: Thread; remove?: () => 
   const active = latestPlan(thread)
   const running = usePlanJobs((s) => !!s.active[thread.id])
   const question = pendingQuestion(entry)
-  const badge = question
-    ? '待补答'
-    : entry?.approval
-      ? '待审批'
-      : entry || running
-        ? '进行中'
-        : thread.archived
-          ? '归档'
-          : active
-            ? '待继续'
-            : ''
+  const badge = thread.sourceUnavailable
+    ? '已停止共享'
+    : question
+      ? '待补答'
+      : entry?.approval
+        ? '待审批'
+        : entry || running
+          ? '进行中'
+          : thread.archived
+            ? '归档'
+            : active
+              ? '待继续'
+              : ''
   const last = thread.entries.findLast((m) => m.text && !m.plan)
   const summary = active
     ? active.summary.finished + ' / ' + active.summary.total + ' 步 · ' + active.summary.next?.step.title
