@@ -59,6 +59,7 @@ import { priorRequest } from '../core/recovery'
 import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
 import WritingFrame from '../writing/Frame'
+import { ReplyCheck, ReviewButton } from '../calculation/Entry'
 import { choosePaper, showResult, useWriter, changeTarget } from '../writing/state'
 import { usageCoverage } from '../core/receipts'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
@@ -227,6 +228,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
           />
           <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note} />
           <AnswerToPlan entry={entry} thread={thread} />
+          {!edit && <ReviewButton thread={thread} entry={entry} />}
           {!thread.origin && !edit && !entry.writingResult && entry.state === 'done' && (
             <IconButton
               label={inPaper ? '写入当前文稿' : '把回复建为并排文稿'}
@@ -533,6 +535,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           </details>
         ))}
       {m.text && <AnswerText thread={t} entry={m} />}
+      {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (
         <button className="ly-writing-review-jump" onClick={() => showResult(t, m)}>
           <PenLine size={16} />

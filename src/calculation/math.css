@@ -1,0 +1,218 @@
+.ly-math-jump {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 13px;
+  color: var(--accent);
+  font-size: 13px;
+  background: var(--surface);
+}
+.ly-math-jump[data-disagree='true'] {
+  color: light-dark(#914c08, #ffce89);
+  background: color-mix(in srgb, currentColor 6%, var(--surface));
+  border-color: color-mix(in srgb, currentColor 20%, var(--line));
+}
+.ly-math-jump span,
+.ly-math-out span,
+.ly-math-desk article header,
+.ly-math-desk summary,
+.ly-math-hint,
+.ly-math-recipes,
+.ly-math-out,
+.ly-math-add {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ly-math-jump b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ly-math-jump small {
+  font-size: 12px;
+}
+.ly-math-jump:hover {
+  border-color: currentColor;
+}
+.ly-math-recipes {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ly-math-recipes button {
+  font-size: 13px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+}
+.ly-math-recipes button:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ly-math-desk article {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+}
+.ly-math-rows {
+  display: grid;
+  gap: 11px;
+}
+.ly-math-desk article header {
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ly-math-desk article header > span {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 560;
+  flex-shrink: 0;
+}
+.ly-math-name {
+  border: 1px solid transparent;
+  min-width: 0;
+  flex: 1;
+  background: none;
+  font-size: 14px;
+  font-weight: 620;
+  color: var(--text);
+  padding: 6px;
+  border-radius: 7px;
+}
+.ly-math-name:hover,
+.ly-math-name:focus {
+  border-color: var(--line);
+  background: var(--panel);
+}
+.ly-math-hint {
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  gap: 9px;
+  background: var(--panel);
+  margin: 0 0 14px;
+}
+.ly-math-hint svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.ly-math-hint p,
+.ly-math-desk .ly-math-source,
+.ly-math-desk summary,
+.ly-math-desk small,
+.ly-math-desk details p {
+  font-size: 12.5px;
+  line-height: 1.68;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ly-math-desk .ly-math-source {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+.ly-math-edit,
+.ly-math-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 9px;
+}
+.ly-math-inputs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.ly-math-edit input:first-child {
+  font-family: var(--mono, monospace);
+  font-size: 16px;
+}
+.ly-math-out {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 11px 0 4px;
+}
+.ly-math-formula {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.ly-math-formula b,
+.ly-math-out output {
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ly-math-out span {
+  color: var(--success);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.ly-math-out[data-conflict='true'] span {
+  color: light-dark(#97500c, #ffce89);
+}
+.ly-math-desk summary {
+  cursor: pointer;
+  list-style: none;
+  width: fit-content;
+}
+.ly-math-desk article details[open] {
+  display: grid;
+  gap: 9px;
+}
+.ly-math-desk details .field {
+  margin: 9px 0;
+}
+.ly-math-desk .ly-math-add {
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.ly-math-help {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.ly-math-help summary {
+  margin-bottom: 6px;
+}
+@media (max-width: 520px) {
+  .ly-math-recipes button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .ly-math-desk article {
+    padding: 11px;
+  }
+  .ly-math-edit {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+  .ly-math-desk .modal-foot {
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-inline: 12px;
+  }
+  .ly-math-desk .modal-foot .btn {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import {
   ArrowUp,
   AtSign,
+  Calculator,
   ChartScatter,
   CodeXml,
   ChevronDown,
@@ -55,6 +56,8 @@ import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
 import { useReplyChoice } from './Questions'
 import { useMention } from '../materials/mentions/useMention'
+import { MathDesk } from '../calculation/Entry'
+import { typedExpression } from '../calculation/observe'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
@@ -225,7 +228,16 @@ export function Composer({ thread }: { thread?: Thread }) {
   const { binding } = plan
   const kind = webCapability(binding?.route)
   const [menu, setMenu] = useState<
-    'add' | 'mode' | 'skills' | 'files' | 'options' | 'projects' | 'web' | 'evidence' | 'reviewEvidence'
+    | 'add'
+    | 'mode'
+    | 'skills'
+    | 'files'
+    | 'calculate'
+    | 'options'
+    | 'projects'
+    | 'web'
+    | 'evidence'
+    | 'reviewEvidence'
   >()
   useEffect(() => {
     if (web && web !== 'off' && (mode !== 'chat' || !kind || (web === 'links' && kind !== 'deepseek')))
@@ -481,6 +493,10 @@ export function Composer({ thread }: { thread?: Thread }) {
             <ChartScatter size={17} />
             本机分析表格
           </button>
+          <button onClick={() => setMenu('calculate')}>
+            <Calculator size={17} />
+            本机核算
+          </button>
           <button onClick={() => go('scan')}>
             <ScanLine size={17} />
             扫描与识字
@@ -526,6 +542,11 @@ export function Composer({ thread }: { thread?: Thread }) {
         </div>
       )}
       {menu === 'files' && <AttachPicker close={close} />}
+      {menu === 'calculate' && (
+        <Suspense fallback={<Spinner />}>
+          <MathDesk composer initial={typedExpression(draft)} close={close} />
+        </Suspense>
+      )}
       {!analysis && !isRemote && (menu === 'evidence' || menu === 'reviewEvidence') && (
         <Suspense fallback={<Spinner />}>
           <ChatSearch

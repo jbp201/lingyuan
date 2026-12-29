@@ -32,6 +32,8 @@ import { workTools } from './tools'
 import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types'
 import { useCode } from './workspace'
 import { createSceneTool } from '../creative/agent'
+import { arithmeticTool } from '../calculation/tool'
+import { question as arithmeticQuestion } from '../calculation/observe'
 import { createBoardTool } from '../board/agent'
 import { plannerTools } from '../planner/tools'
 import { sameTask } from '../sync/paths'
@@ -524,6 +526,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       flush()
     }
     const tools: Tool[] = [
+      arithmeticTool,
       questionTool((q, ctx) => waitForInput(tid, runId, q, ctx.signal)),
       ...workTools(thread.project, addArtifact, !user.sentBy && !user.planStep),
       ...plannerTools(account, { thread: tid, project: thread.project }),
@@ -532,6 +535,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       ...(work?.tools() ?? []),
     ]
     const context = [user.writing ? writingInstruction : system(thread, user)]
+    if (!user.writing && !user.attachments?.some((f) => f.analysis) && arithmeticQuestion.test(user.text)) {
+      context.push(
+        user.mode === 'chat'
+          ? '涉及具体数量请核对各分项和单位，先列出可复算的算式，用户要求简短时只输出所需结果。'
+          : '涉及数量、比例或合计时，先核对口径与单位，用 calculate 核算完整算式，然后依据实际结果作答。',
+      )
+    }
     if (user.planStep) context.push(forStep(user.planStep))
     else if (user.mode === 'plan') {
       context.push(planInstruction)
