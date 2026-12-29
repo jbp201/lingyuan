@@ -27,6 +27,7 @@ import { create } from 'zustand'
 import { go, newChat, newest, openPlan, openThread, short, toast, useData, warn, when } from '../core/app'
 import { activityKey, markSeen, markTasks, unread } from '../core/activity'
 import { busy } from '../core/runner'
+import { pendingQuestion } from '../core/questions'
 import type { Thread } from '../core/types'
 import { pollCloud, useHub } from '../sync/coordinator'
 import { resumeLocal } from '../sync/local'
@@ -95,6 +96,9 @@ const matches = (t: Thread, q: string) =>
   t.entries.some(
     (m) =>
       m.text.toLocaleLowerCase().includes(q) ||
+      m.questions?.some(
+        (x) => x.title.toLocaleLowerCase().includes(q) || x.answer?.toLocaleLowerCase().includes(q),
+      ) ||
       m.attachments?.some((f) => f.name.toLocaleLowerCase().includes(q)) ||
       m.artifacts?.some((a) => a.title.toLocaleLowerCase().includes(q)),
   )
@@ -389,6 +393,7 @@ export default function TaskCenter() {
                     ? Laptop
                     : Smartphone
               const preview =
+                (!t.sourceUnavailable && pendingQuestion(last)?.title) ||
                 (!t.sourceUnavailable && last?.approval?.summary) ||
                 last?.error ||
                 last?.text ||
@@ -430,7 +435,9 @@ export default function TaskCenter() {
                       </strong>
                       <small>{short(preview, 92)}</small>
                       <span className="ly-task-detail">
-                        <span data-state={state}>{status[state]}</span>
+                        <span data-state={state}>
+                          {state === 'review' && pendingQuestion(last) ? '待回答' : status[state]}
+                        </span>
                         {src && Icon && (
                           <span title={src.name}>
                             <Icon size={13} />

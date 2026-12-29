@@ -25,8 +25,9 @@ import {
   showCodeThread,
   useProjectChat,
 } from '../core/project-chat'
-import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
-import { busy, modeHelp, modeLabels, notifyThread, stopEntry, submit } from '../core/runner'
+import { newest, openThread, show, toast, useData, warn } from '../core/app'
+import { busy, modeHelp, modeLabels, stopEntry, submit } from '../core/runner'
+import { useThreadPrivacy } from './ThreadPrivacy'
 import { selectConversation, useConversationModel } from '../core/conversation-model'
 import { markSeen } from '../core/activity'
 import type { Mode } from '../engine'
@@ -35,6 +36,7 @@ import type { ChatEntry } from '../core/types'
 import { isAndroid } from '../platform'
 import { IconButton, Mark, Spinner } from './primitives'
 import { Message } from './Thread'
+import { useReplyChoice } from './Questions'
 import './project-assistant.css'
 
 const modes: Mode[] = ['chat', 'plan', 'execute']
@@ -65,6 +67,8 @@ export function ProjectAssistant({
   const t = list.find((t) => t.id === s?.active)
   const { binding, problem, source } = useConversationModel(t)
   const running = busy(t)
+  const reply = useReplyChoice(t)
+  const privacy = useThreadPrivacy(t, () => editCodeDraft({ local: !t?.private }))
   const [menu, toggle] = useState(false)
   const [locked, setLocked] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -129,7 +133,17 @@ export function ProjectAssistant({
       </div>
     )
   const isPrivate = t ? !!t.private : !!draft.local
-  const send = async () => {
+  const send = () =>
+    reply.choose(
+      draft.text,
+      () => void sendRequest(),
+      () => {
+        const current = useProjectChat.getState().session
+        if (current?.active === t?.id && activeDraft(current).text === draft.text)
+          editCodeDraft({ text: '', location: undefined })
+      },
+    )
+  const sendRequest = async () => {
     if (locked || !draft.text.trim()) return
     const selected = selectConversation(t)
     if (!selected) return
@@ -169,6 +183,8 @@ export function ProjectAssistant({
   }
   return (
     <div className="ly-project-assistant">
+      {reply.dialog}
+      {privacy.prompt}
       <div className="ly-pa-toolbar">
         <Mark size={24} />
         <button className="ly-pa-title" aria-label="项目对话历史" onClick={() => toggle(!menu)}>
@@ -288,13 +304,10 @@ export function ProjectAssistant({
           <button
             className="ly-pa-access"
             aria-label="切换项目对话接力"
-            title={isPrivate ? '仅本机，点击允许后续消息同步' : '可同步到已配对设备，点击设为仅本机'}
+            title={isPrivate ? '仅本机，点击查看同步范围' : '可同步到已配对设备，点击设为仅本机'}
             onClick={() => {
-              if (t) {
-                patchThread(t.id, () => ({ private: !isPrivate }))
-                if (isPrivate) notifyThread(t.id, true)
-              }
-              editCodeDraft({ local: !isPrivate })
+              if (t) privacy.toggle()
+              else editCodeDraft({ local: !isPrivate })
             }}
           >
             {isPrivate ? <LockKeyhole size={13} /> : <MonitorSmartphone size={14} />}{' '}
@@ -312,7 +325,13 @@ export function ProjectAssistant({
             ref={area}
             rows={2}
             aria-label="项目助手输入"
-            placeholder={running ? '补充下一步要求…' : '询问项目或描述一项改动…'}
+            placeholder={
+              reply.question
+                ? '回答当前问题，或继续补充…'
+                : running
+                  ? '补充下一步要求…'
+                  : '询问项目或描述一项改动…'
+            }
             value={draft.text}
             onChange={(e) =>
               editCodeDraft({ text: e.target.value, location: e.target.value ? draft.location : undefined })

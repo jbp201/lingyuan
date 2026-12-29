@@ -1,9 +1,13 @@
 import type { Attachment, ChatEntry } from './types'
+import { answeredText } from './questions'
 
 type EntryFile = { entry: string; file: Attachment }
 
 function eligible(m: ChatEntry) {
-  return !!m.text && (!m.state || m.state === 'done' || (m.role === 'assistant' && m.state === 'stopped'))
+  return (
+    !!(m.text || answeredText(m)) &&
+    (!m.state || m.state === 'done' || (m.role === 'assistant' && m.state === 'stopped'))
+  )
 }
 
 // The compose panel and the engine agree on which earlier texts are eligible.
@@ -34,7 +38,7 @@ export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string, c
   const files = (user.attachments ?? []).filter((f) => !f.analysis)
   const messages = [...prior, user].map((m) => ({
     role: m.role,
-    content: m.text,
+    content: [answeredText(m), m.text].filter(Boolean).join('\n\n'),
     reasoning: m.role === 'assistant' && m.model === model ? m.thinking : undefined,
     images: m.id === user.id ? files.flatMap((f) => (f.image ? [f.image] : [])) : undefined,
   }))

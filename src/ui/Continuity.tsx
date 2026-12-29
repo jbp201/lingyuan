@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, CircleCheckBig, FileCode2, MessageSquareText 
 import { go, newest, openThread, scope, when } from '../core/app'
 import { useTasks } from './useTasks'
 import { busy } from '../core/runner'
+import { pendingQuestion } from '../core/questions'
 import { useHub } from '../sync/coordinator'
 import { usePlanLinks } from '../sync/plan-bridge'
 import { moreIndex, type Result } from './search-index'
@@ -10,14 +11,19 @@ import { moreIndex, type Result } from './search-index'
 export function Attention() {
   const requests = useHub((s) => s.requests.length)
   const calendars = usePlanLinks((s) => s.links.filter((l) => l.phase === 'invite' || l.conflict).length)
-  const needs = useTasks().filter((t) => !t.archived && busy(t)?.approval).length
-  if (!needs && !requests && !calendars) return null
+  const active = useTasks()
+    .filter((t) => !t.archived)
+    .map(busy)
+  const needs = active.filter((entry) => !!entry?.approval).length
+  const questions = active.filter(pendingQuestion).length
+  if (!needs && !requests && !calendars && !questions) return null
   return (
     <button className="ly-next-review" onClick={() => go('tasks')}>
       <CircleCheckBig size={19} />
       <b>
         {[
           requests ? requests + ' 个接力请求' : '',
+          questions ? questions + ' 个问题待回答' : '',
           needs ? needs + ' 项操作待审核' : '',
           calendars ? calendars + ' 条日程待确认' : '',
         ]
@@ -60,7 +66,9 @@ export function ContinueWork() {
       const running = busy(t)
       const caption =
         running?.state === 'review'
-          ? '待审核'
+          ? pendingQuestion(running)
+            ? '待回答'
+            : '待审核'
           : running
             ? '执行中'
             : (t.origin?.name ?? (t.workspace ? '项目助手' : '对话'))

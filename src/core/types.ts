@@ -12,6 +12,7 @@ import type { OrganizeRequest } from '../organize/contracts'
 import type { AssembleRequest } from '../assemble/contract'
 import type { KnowledgeHit } from '../knowledge/contract'
 import type { BilingualRequest } from '../bilingual/contract'
+import type { TaskQuestion } from './questions'
 export type PageId =
   | 'home'
   | 'thread'
@@ -102,6 +103,7 @@ export type Approval = Omit<ApprovalRequest, 'args'> & { at: number }
 export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | 'queued'
 export type ChatEntry = {
   id: string
+  questions?: TaskQuestion[]
   interrupted?: boolean
   role: 'user' | 'assistant'
   text: string

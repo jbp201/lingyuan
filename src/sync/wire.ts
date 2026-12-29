@@ -2,6 +2,7 @@ import type { Artifact, ChatEntry, SourceLink, Thread } from '../core/types'
 import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
 import type { RemoteInput } from '../core/runner'
+import { answerLimit, readQuestions, pendingQuestion } from '../core/questions'
 import { readPlanPacket, type PlanPacket } from './plan-wire'
 
 export type PeerRef = Omit<SourceLink, 'originalId'>
@@ -216,6 +217,8 @@ function syncEntry(m: ChatEntry, peer: Peer): ChatEntry {
       .slice(-12)
       .map((a) => ({ id: a.id, kind: a.kind, title: redactShare(a.title.slice(0, 110)) }))
   if (m.role === 'assistant') {
+    item.questions = readQuestions(m.questions, redactShare)
+    if (pendingQuestion(m)) item.info = '原设备正在等待回答，请在支持任务补答的版本中回复。'
     const sources = m.rounds?.flatMap((r) => r.web?.sources || []) || m.sharedSources || []
     if (sources.length)
       item.sharedSources = references(
@@ -417,6 +420,10 @@ export function parseWire(text: string): Wire | undefined {
               startedAt: s.startedAt,
               args: {},
             }))
+        if (m.role === 'assistant') {
+          item.questions = readQuestions(m.questions, redactShare)
+          if (pendingQuestion(item)) item.info = undefined
+        }
         const a = m.approval
         if (
           item.state === 'review' &&
@@ -527,6 +534,14 @@ export function parseWire(text: string): Wire | undefined {
       )
         return v
       if (c.kind === 'stop' && validId(c.run)) return v
+      if (
+        c.kind === 'answer' &&
+        validId(c.run) &&
+        validId(c.id) &&
+        (c.answer === null ||
+          (typeof c.answer === 'string' && c.answer.trim() && c.answer.length <= answerLimit))
+      )
+        return v
       if (
         c.kind === 'decision' &&
         validId(c.run) &&

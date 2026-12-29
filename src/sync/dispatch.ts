@@ -15,9 +15,11 @@ export const terminal = (stage: DispatchStage) =>
 export const mutableKey = (c: RemoteInput) =>
   c.kind === 'reply'
     ? undefined
-    : c.kind === 'decision'
-      ? 'decision/' + c.run + '/' + c.id
-      : 'stop/' + c.run
+    : c.kind === 'answer'
+      ? 'answer/' + c.run + '/' + c.id
+      : c.kind === 'decision'
+        ? 'decision/' + c.run + '/' + c.id
+        : 'stop/' + c.run
 export const waitingFor = (record: DispatchRecord, key: string) =>
   record.key === key && !terminal(record.stage) && record.at > Date.now() - 180000
 export const timeLimit = (body: Message) =>
@@ -68,6 +70,14 @@ export function queuedReport(
   const thread = body.type === 'command' ? remoteId(peer, body.thread) : undefined
   const key = request ? mutableKey(request) : undefined
   if (request?.kind === 'stop') return { ...base, thread, key, title: '停止任务', text: '请求停止' }
+  if (request?.kind === 'answer')
+    return {
+      ...base,
+      thread,
+      key,
+      title: '回答提问',
+      text: request.answer === null ? '请求跳过问题' : '已提交补充信息',
+    }
   if (request?.kind === 'decision')
     return {
       ...base,

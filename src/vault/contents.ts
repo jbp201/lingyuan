@@ -1,5 +1,6 @@
 import type { Attachment, ChatEntry, Data, Flow, Note, Project, Skill, Thread } from '../core/types'
 import { redactShare } from '../sync/wire'
+import { readQuestions } from '../core/questions'
 
 export type Choices = {
   chats: boolean
@@ -141,6 +142,7 @@ function message(r: Bag, attachments: boolean): ChatEntry {
     role: r.role,
     at: stamp(r.at),
     text: plain(r.text, 8000000),
+    questions: r.role === 'assistant' ? readQuestions(r.questions, redactShare) : undefined,
     mode: 'chat',
     state: r.role === 'assistant' ? (r.state === 'done' ? 'done' : 'stopped') : undefined,
     attachments:

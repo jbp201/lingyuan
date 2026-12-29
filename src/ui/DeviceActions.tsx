@@ -31,6 +31,7 @@ import {
 import { useDraftList } from '../core/drafts'
 import type { Artifact, Thread } from '../core/types'
 import { busy, forkThread } from '../core/runner'
+import { pendingQuestion } from '../core/questions'
 import { builtin } from '../core/skills'
 import { kindLabels } from '../core/tools'
 import { openSharedWork, requestRecent, requestWork, useHub, refreshThread } from '../sync/coordinator'
@@ -321,7 +322,9 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
       : !peer.online
         ? '离线，回复将排队'
         : working?.state === 'review'
-          ? '等待审核'
+          ? pendingQuestion(working)
+            ? '等待回答'
+            : '等待审核'
           : working
             ? '正在执行'
             : '在线，回复发回原设备'

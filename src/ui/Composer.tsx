@@ -52,6 +52,7 @@ import { peerKey } from '../sync/wire'
 import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
+import { useReplyChoice } from './Questions'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
@@ -203,6 +204,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const localChat = thread ? !!thread.private : !!localOnly
   const activeCode = thread ? thread.workspace : nextWorkspace
   const privacy = useThreadPrivacy(thread)
+  const reply = useReplyChoice(thread)
   const flipPrivacy = () => {
     setMenu(undefined)
     if (thread) return privacy.toggle()
@@ -280,7 +282,7 @@ export function Composer({ thread }: { thread?: Thread }) {
       submitting.current = false
     })
   }
-  const send = () => {
+  const queueOrSend = () => {
     if (loading || submitting.current) return
     if (!draft.trim() && !attachments.length) {
       area.current?.focus()
@@ -291,6 +293,12 @@ export function Composer({ thread }: { thread?: Thread }) {
       return
     }
     submitNow()
+  }
+  const send = () => {
+    if (attachments.length) return queueOrSend()
+    reply.choose(draft, queueOrSend, () => {
+      if (ui().thread === thread?.id && ui().draft === draft) show({ draft: '' })
+    })
   }
   const select = (skill: Skill) => {
     show({ draft: query !== undefined ? '' : draft, skillId: skill.id })
@@ -567,6 +575,7 @@ export function Composer({ thread }: { thread?: Thread }) {
         </Modal>
       )}
       {privacy.prompt}
+      {reply.dialog}
       {menu === 'options' && (
         <Modal
           small
@@ -702,17 +711,19 @@ export function Composer({ thread }: { thread?: Thread }) {
         placeholder={
           dragging
             ? '松开以添加文件'
-            : isRemote
-              ? '回复 ' + thread?.origin?.name + ' 上的任务…'
-              : working
-                ? '补充要求，将在当前任务结束后继续…'
-                : role
-                  ? '交给' + role.name + '处理…'
-                  : linked
-                    ? '提问后先从已选资料里找证据…'
-                    : thread
-                      ? '继续提问…'
-                      : '说说你想做什么，输入 / 调用技能'
+            : reply.question
+              ? '回答当前问题，或补充下一条要求…'
+              : isRemote
+                ? '回复 ' + thread?.origin?.name + ' 上的任务…'
+                : working
+                  ? '补充要求，将在当前任务结束后继续…'
+                  : role
+                    ? '交给' + role.name + '处理…'
+                    : linked
+                      ? '提问后先从已选资料里找证据…'
+                      : thread
+                        ? '继续提问…'
+                        : '说说你想做什么，输入 / 调用技能'
         }
         aria-label="输入任务"
         onChange={(e) => edit(e.target.value)}

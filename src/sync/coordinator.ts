@@ -43,8 +43,10 @@ import {
 } from '../core/app'
 import { readData, writeData } from '../core/storage'
 import { activityFor } from '../core/activity'
+import { pendingQuestion } from '../core/questions'
 import {
   busy,
+  answerQuestion,
   decide,
   dequeue,
   registerRemoteHandler,
@@ -654,6 +656,7 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
   if (sibling && copy.activity !== sibling.activity)
     patchThread(sibling.id, () => ({ activity: copy.activity }))
   const pending = busy(copy)?.approval
+  const inquiry = pendingQuestion(busy(copy))
   // A short operation can finish entirely between Android background polls.
   const last = entries.at(-1)
   const freshEnd =
@@ -665,6 +668,13 @@ function rememberSnapshot(peer: Peer, body: Snapshot) {
     Math.abs(Date.now() - body.updated) < 180000 &&
     ![existing, sibling].some((t) => t?.entries.some((e) => e.id === last.id && e.state === last.state))
   if (
+    inquiry &&
+    pendingQuestion(busy(existing))?.id !== inquiry.id &&
+    pendingQuestion(busy(sibling))?.id !== inquiry.id
+  ) {
+    toast(peer.name + ' 有任务需要补充信息')
+    remind('灵元设备接力', '配对设备有一项任务正在等待回答。', 'thread', tid)
+  } else if (
     pending &&
     busy(existing)?.approval?.id !== pending.id &&
     busy(sibling)?.approval?.id !== pending.id
@@ -957,6 +967,19 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
   if (cmd.kind === 'stop') {
     stopEntry(thread, cmd.run)
     await receipt(peer, wire.id, '任务已停止。', 'stopped')
+  } else if (cmd.kind === 'answer') {
+    if (pendingQuestion(running)?.id !== cmd.id) {
+      await receipt(peer, wire.id, '问题已回答或已过期，未重复提交。')
+      scheduleThread(thread.id, true)
+      return
+    }
+    await answerQuestion(thread, cmd.run, cmd.id, cmd.answer)
+    await receipt(
+      peer,
+      wire.id,
+      cmd.answer === null ? '已跳过问题。' : '原设备已收到补充，正在继续。',
+      'confirmed',
+    )
   } else if (cmd.kind === 'decision') {
     if (cmd.allow && inBackground()) {
       await receipt(peer, wire.id, '手机在后台，未执行确认。请在手机中查看或回到前台后重试。')
@@ -1013,7 +1036,11 @@ function restoreWithdrawn(peer: PeerRef, ref: string) {
   })
 }
 function foregroundOnly(body: Message) {
-  return body.type === 'bundle' || body.type === 'schedule'
+  return (
+    body.type === 'bundle' ||
+    body.type === 'schedule' ||
+    (body.type === 'command' && body.command.kind === 'answer')
+  )
 }
 async function deliver(peer: Peer, wire: Wire) {
   const serial = generation

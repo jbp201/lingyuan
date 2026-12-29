@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, Check, ChevronLeft, SendHorizontal } from 'lucide-react'
 import type { Thread } from '../core/types'
+import { answeredText } from '../core/questions'
 import type { Mode } from '../engine'
 import { scope, short, toast, ui, when, safeError } from '../core/app'
 import { modeLabels } from '../core/runner'
@@ -18,7 +19,13 @@ export default function ConversationTransfer({ thread, close }: { thread: Thread
   })
   const peer = peers.find((p) => peerKey(p) === key)
   const [rows] = useState(() =>
-    thread.entries.filter((m) => m.text.trim() && (!m.state || m.state === 'done')).reverse(),
+    thread.entries
+      .filter((m) => !m.state || m.state === 'done')
+      .map((m) =>
+        m.questions?.length ? { ...m, text: [answeredText(m), m.text].filter(Boolean).join('\n\n') } : m,
+      )
+      .filter((m) => m.text.trim())
+      .reverse(),
   )
   const [limit, more] = useState(16)
   const [marked, mark] = useState(() => new Set(rows.slice(0, 2).map((r) => r.id)))
@@ -72,7 +79,7 @@ export default function ConversationTransfer({ thread, close }: { thread: Thread
       hint={
         review
           ? '在对方设备建立独立任务。原对话和未发草稿保留。'
-          : '只带入勾选的对话正文。附件原件、思考过程、操作记录与审批信息留在本机。'
+          : '带入勾选的对话正文和其中的补答。附件原件、思考过程、操作记录与审批信息留在本机。'
       }
       close={() => {
         if (!saving) close()

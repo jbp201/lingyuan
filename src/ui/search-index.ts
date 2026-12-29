@@ -15,6 +15,7 @@ import {
   Sparkles,
   SquarePen,
 } from 'lucide-react'
+import { answeredText, pendingQuestion } from '../core/questions'
 import {
   data,
   go,
@@ -335,9 +336,12 @@ export function find(
           ...(m.attachments || []).map((a) => a.name),
           ...(m.artifacts || []).map((a) => a.title),
         ].join(' ')
-        const score = match('', words, files, m.text)
-        if (!score || (!m.text && !files)) continue
-        const snippet = sample(m.text, words)
+        const body = m.questions?.length
+          ? [pendingQuestion(m)?.title, answeredText(m), m.text].filter(Boolean).join('\n')
+          : m.text
+        const score = match('', words, files, body)
+        if (!score || (!body && !files)) continue
+        const snippet = sample(body, words)
         found.push({
           score,
           item: {

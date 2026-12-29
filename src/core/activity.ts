@@ -1,6 +1,7 @@
 import type { ChatEntry, Thread } from './types'
 import { sourceKey } from '../sync/paths'
 import { data, update } from './app'
+import { pendingQuestion } from './questions'
 
 type Seen = NonNullable<Thread['activity']>
 
@@ -11,7 +12,8 @@ function eventOf(entries: ChatEntry[]) {
     const row = entries[n]
     if (row.state === 'queued') continue
     if (row.role !== 'assistant' || !row.state || row.state === 'running') return
-    return row.id + '/' + row.state + (row.approval ? '/' + row.approval.id : '')
+    const request = row.approval?.id ?? pendingQuestion(row)?.id
+    return row.id + '/' + row.state + (request ? '/' + request : '')
   }
 }
 

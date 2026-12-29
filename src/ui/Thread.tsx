@@ -77,6 +77,8 @@ import { DispatchHistory } from './DispatchHistory'
 import { RemoteStrip, WorkTile } from './DeviceActions'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { TaskFiles } from './TaskFiles'
+import { Questions } from './Questions'
+import { answeredText } from '../core/questions'
 import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
@@ -442,32 +444,35 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <div>{m.thinking}</div>
         </details>
       )}
-      {m.steps?.map((step) => (
-        <details className="tool-call" key={step.id}>
-          <summary>
-            {step.status === 'success' ? (
-              <CheckCircle2 size={15} className="success" />
-            ) : step.status === 'running' || step.status === 'pending' ? (
-              t.sourceUnavailable ? (
-                <History size={15} />
+      {m.steps
+        ?.filter((step) => step.name !== 'ask_user' || step.status === 'error')
+        .map((step) => (
+          <details className="tool-call" key={step.id}>
+            <summary>
+              {step.status === 'success' ? (
+                <CheckCircle2 size={15} className="success" />
+              ) : step.status === 'running' || step.status === 'pending' ? (
+                t.sourceUnavailable ? (
+                  <History size={15} />
+                ) : (
+                  <Spinner />
+                )
               ) : (
-                <Spinner />
-              )
+                <X size={15} />
+              )}
+              <span>{step.summary}</span>
+              <ChevronDown size={14} />
+            </summary>
+            {step.note && <p>{step.note}</p>}
+            {t.origin ? (
+              <p className="footnote">操作参数和详细结果仅在原设备上显示。</p>
             ) : (
-              <X size={15} />
+              <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
             )}
-            <span>{step.summary}</span>
-            <ChevronDown size={14} />
-          </summary>
-          {step.note && <p>{step.note}</p>}
-          {t.origin ? (
-            <p className="footnote">操作参数和详细结果仅在原设备上显示。</p>
-          ) : (
-            <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
-          )}
-        </details>
-      ))}
+          </details>
+        ))}
       {m.text && <AnswerText thread={t} entry={m} />}
+      {!!m.questions?.length && <Questions entry={m} thread={t} />}
       {!t.sourceUnavailable && m.state === 'running' && !m.text && (
         <div className="stream-pulse">
           <i />
@@ -718,7 +723,11 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
                     t.entries
                       .map(
                         (e) =>
-                          '## ' + (e.role === 'user' ? '我' : '灵元') + '\n\n' + e.text + sourceList(e),
+                          '## ' +
+                          (e.role === 'user' ? '我' : '灵元') +
+                          '\n\n' +
+                          [answeredText(e), e.text].filter(Boolean).join('\n\n') +
+                          sourceList(e),
                       )
                       .join('\n\n'),
                 ),
@@ -733,8 +742,15 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           note="保存本机已收到的对话正文和来源"
           onClick={() => {
             const text = t.entries
-              .filter((m) => m.text && m.state !== 'queued')
-              .map((m) => '## ' + (m.role === 'user' ? '我' : '灵元') + '\n\n' + m.text + sourceList(m))
+              .filter((m) => (m.text || answeredText(m)) && m.state !== 'queued')
+              .map(
+                (m) =>
+                  '## ' +
+                  (m.role === 'user' ? '我' : '灵元') +
+                  '\n\n' +
+                  [answeredText(m), m.text].filter(Boolean).join('\n\n') +
+                  sourceList(m),
+              )
               .join('\n\n')
             close()
             openPdfExport({ kind: 'text', text, title: t.title })

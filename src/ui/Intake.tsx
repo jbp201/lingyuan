@@ -155,7 +155,7 @@ function SharedText({ text: initial, issue, selection, after, close }: IntakePro
       {issue && errorCaption(issue)}
       <textarea
         className="input ly-intake-text"
-        aria-label="分享的文字"
+        aria-label={selection ? '选中的文字' : '分享的文字'}
         rows={6}
         value={text}
         onChange={(e) => edit(e.currentTarget.value)}

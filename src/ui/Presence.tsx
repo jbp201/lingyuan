@@ -33,7 +33,7 @@ export function TrayActivity() {
   )
   const invites = useLocal((s) => s.host?.pending.length || 0)
   const threads = useTasks()
-  const waiting = enabled ? threads.filter((t) => busy(t)?.approval).length : 0
+  const waiting = enabled ? threads.filter((t) => busy(t)?.state === 'review').length : 0
   const running = enabled ? threads.filter((t) => busy(t)?.state === 'running').length : 0
   useEffect(() => {
     if (!isDesktop) return
