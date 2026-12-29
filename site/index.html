@@ -8,6 +8,7 @@
   <meta name="description" content="电脑端写代码、看论文和做表格。手机端可独立使用，或用局域网和灵元账号接续桌面任务。下载灵元 Windows 客户端和安卓 App。">
   <link rel="icon" href="./media/mark.svg">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./market.css">
   <link rel="preload" href="./media/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <script type="module" src="./main.js"></script>
 </head>
@@ -115,13 +116,44 @@
       <div class="skill-poster">
         <p class="eyebrow">03　技能市场</p>
         <h2>让熟悉的搭档<br>加入这次工作</h2>
-        <p>52 个内置技能，<span id="skill-count">64</span> 个可选扩展。用 <b>/</b> 调用，或从 20 份可填写的模板开始。在课题组之间分享同一套要求，项目和材料各自选择。</p>
-        <button id="show-skills" class="cta clear" type="button">浏览灵元精选 <span>↓</span></button>
+        <p>灵元 3.3 提供 52 个内置技能和 20 份内置任务模板。另有 <span id="skill-count">80</span> 个扩展可离线选用，其中 <span id="practice-count">16</span> 个附带演练和专属模板。</p>
+        <div class="market-entry">
+          <button id="show-skills" class="cta clear" type="button" aria-controls="catalog" aria-expanded="false">浏览灵元精选 <span>↓</span></button>
+          <button id="show-practice" type="button" aria-controls="catalog">看演练 <span aria-hidden="true">↗</span></button>
+        </div>
       </div>
-      <section id="catalog" class="catalog" hidden>
-        <div class="catalog-header"><h3>在线扩展</h3><input type="search" placeholder="按名字或任务搜索" aria-label="搜索技能" id="skill-query"></div>
-        <p id="catalog-state" role="status">正在读取已签名目录…</p>
+      <section id="catalog" class="catalog" aria-labelledby="catalog-title" hidden>
+        <header class="market-head">
+          <div><h3 id="catalog-title" tabindex="-1">灵元精选</h3><span id="market-stamp" hidden>已核验签名</span></div>
+          <button type="button" id="market-close">收起列表 ↑</button>
+        </header>
+        <p class="market-intro">点技能看用法和示例。下载 SKILL.md 后，在灵元「技能市场」中选择「导入技能」。</p>
+        <div class="market-bar" id="market-bar" hidden>
+          <div class="market-tools">
+            <label class="market-search">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
+              <input type="search" placeholder="搜技能、指令或案例" aria-label="搜索技能" aria-description="可搜索技能名称、提问示例、指令和案例名" id="skill-query" autocomplete="off" maxlength="120">
+            </label>
+            <div id="market-groups" role="group" aria-label="技能分组" aria-description="使用左右方向键切换分组"></div>
+            <label class="market-filter"><input id="practice-only" type="checkbox">只看演练 <span id="practice-total"></span></label>
+          </div>
+          <div class="market-meta">
+            <p id="catalog-results" role="status"></p>
+            <button id="market-reset" type="button" hidden>清空筛选</button>
+          </div>
+        </div>
+        <div id="market-feedback">
+          <p id="catalog-state" role="status">正在读取已签名目录…</p>
+          <button id="market-retry" type="button" hidden>重试</button>
+        </div>
+        <nav id="market-picks" hidden aria-label="演练推荐"></nav>
         <div id="skill-list" class="skill-list"></div>
+        <div id="market-empty" hidden>
+          <strong>没有找到匹配的技能</strong>
+          <p>可换个关键词，或取消分组和演练筛选。</p>
+          <button type="button" id="market-all">查看全部技能</button>
+        </div>
+        <button id="market-top" type="button" hidden>回到筛选 ↑</button>
       </section>
     </section>
     <section class="wrap downloads" id="download">
@@ -167,5 +199,27 @@
     <div><a href="./guide.html">使用指南</a><a href="./privacy.html">数据与隐私</a><a href="https://github.com/jbp201/lingyuan/issues">反馈</a><a href="/">灵元站点 ↗</a></div>
   </footer>
   <dialog id="zoom"><button type="button" aria-label="关闭放大图">×</button><img alt="工作台界面"></dialog>
+  <dialog id="skill-detail" aria-labelledby="detail-name" aria-describedby="detail-description">
+    <header class="detail-head">
+      <div id="detail-icon"></div>
+      <div><p id="detail-group"></p><h2 id="detail-name" tabindex="-1"></h2></div>
+      <button type="button" id="detail-close" aria-label="关闭技能详情">×</button>
+    </header>
+    <div id="detail-scroll" tabindex="0" role="region" aria-label="技能用法与演练">
+      <p id="detail-description"></p>
+      <div class="detail-columns" id="detail-columns"></div>
+    </div>
+    <div id="market-message" role="status" hidden></div>
+    <div id="market-manual" hidden>
+      <label>浏览器未允许自动复制。请长按或按 Ctrl+C 复制已选内容。
+        <textarea readonly aria-label="手动复制内容" rows="3"></textarea>
+      </label>
+      <button type="button" aria-label="关闭手动复制">×</button>
+    </div>
+    <footer class="detail-foot">
+      <div id="detail-travel" role="group" aria-label="切换技能"></div>
+      <div id="detail-actions"></div>
+    </footer>
+  </dialog>
 </body>
 </html>

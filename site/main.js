@@ -152,35 +152,20 @@ function saveSkill(s){
   const a=reference('',url);a.download=s.id+'-SKILL.md';a.click()
   setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
-let catalog
-function render(){
-  if(!catalog)return
-  const q=$('#skill-query').value.toLocaleLowerCase()
-  const items=catalog.filter(s=>[s.name,s.group,s.id,s.description].join(' ').toLowerCase().includes(q))
-  $('#skill-list').replaceChildren(...items.map(s=>{
-    const article=document.createElement('article'),name=document.createElement('strong'),desc=document.createElement('p'),button=document.createElement('button')
-    name.textContent=s.name;desc.textContent=s.description;button.textContent='下载 SKILL.md'
-    button.type='button';button.onclick=()=>saveSkill(s);article.append(name,desc,button)
-    return article
-  }))
-  $('#catalog-state').textContent='共 '+items.length+' 项。在应用内打开「技能市场 → 灵元精选」可以直接安装。下载文件后，也可选择「导入技能」使用。'
-}
-$('#skill-query').oninput=render
-$('#show-skills').onclick=async()=>{
-  const panel=$('#catalog')
-  panel.hidden=!panel.hidden
-  $('#show-skills').textContent=panel.hidden?'浏览灵元精选 ↓':'收起技能 ↑'
-  if(panel.hidden)return
-  panel.scrollIntoView({block:'start'})
-  if(catalog)return
-  try{
-    const data=await verified('./skills/catalog.json')
-    if(!Array.isArray(data.skills))throw Error('invalid')
-    catalog=data.skills
-    $('#skill-count').textContent=String(catalog.length)
-    render()
-  }catch{$('#catalog-state').textContent='没有获取到可验证的技能目录。你仍可使用客户端里的内置技能。'}
-}
+// Load the catalogue UI independently of release verification and the showcase.
+let marketIntent
+$('#show-skills').onclick=()=>{marketIntent='all'}
+$('#show-practice').onclick=()=>{marketIntent='practice'}
+import('./market.js').then(({setupMarket})=>setupMarket(verified,saveSkill,marketIntent)).catch(()=>{
+  const unavailable=()=>{
+    $('#catalog').hidden=false
+    $('#catalog-state').textContent='技能浏览组件未能加载，请刷新页面。你仍可使用客户端内的技能。'
+    $('#catalog').scrollIntoView({block:'start'})
+  }
+  $('#show-skills').onclick=$('#show-practice').onclick=unavailable
+  $('#market-close').onclick=()=>{$('#catalog').hidden=true}
+  if(marketIntent||location.hash.startsWith('#skill-'))unavailable()
+})
 function packageItem(r,f){
   const github=repo+'/releases/download/v'+r.version+'/'+f.name
   const url=f.local?'./downloads/'+f.name:github

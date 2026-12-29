@@ -1,0 +1,1259 @@
+/* Scoped to the catalogue and its native detail dialog. */
+#catalog[hidden],
+#catalog [hidden],
+#skill-detail [hidden],
+#show-practice[hidden] {
+  display: none !important;
+}
+.market-entry,
+.market-head,
+.market-head > div,
+.market-search,
+.market-filter,
+.market-meta,
+.market-row,
+.market-case-actions,
+.market-case-label,
+.detail-head,
+.detail-foot,
+#detail-actions,
+#detail-travel,
+#market-feedback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.market-entry {
+  margin-top: 25px;
+  flex-wrap: wrap;
+  gap: 10px 17px;
+}
+.skill-poster .market-entry .cta {
+  margin-top: 0;
+}
+#show-practice {
+  min-height: 43px;
+  padding: 7px 3px;
+  color: #b6f6e9;
+  font-size: 14px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+#show-practice span {
+  font-size: 15px;
+  margin-left: 2px;
+}
+#show-practice:hover {
+  color: white;
+}
+#catalog {
+  scroll-margin-top: 10px;
+  padding-top: 38px;
+}
+#catalog svg,
+#skill-detail svg {
+  display: block;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#catalog :is(input, button, a):focus-visible,
+#skill-detail :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.market-head,
+.market-meta {
+  justify-content: space-between;
+}
+#catalog-title {
+  font-size: clamp(23px, 2.4vw, 30px);
+  outline: none;
+}
+#market-stamp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #067569;
+}
+#market-stamp::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1ab19c;
+}
+#market-close,
+#market-top,
+#market-reset,
+#market-retry {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 35px;
+  padding: 3px 4px;
+  white-space: nowrap;
+}
+#market-close {
+  color: var(--muted);
+}
+#market-close:is(:hover, :focus-visible),
+#market-top:hover,
+#market-reset:hover,
+#market-retry:hover {
+  color: #3528b7;
+  text-decoration: underline;
+}
+.market-intro {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
+  margin: 8px 0 11px;
+}
+.market-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #fff;
+  padding: 14px 0 5px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 19px;
+}
+.market-tools {
+  display: grid;
+  grid-template-columns: minmax(225px, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+}
+.market-search {
+  border: 1px solid #d8deec;
+  background: #f9faff;
+  border-radius: 12px;
+  padding: 0 12px;
+  gap: 8px;
+  height: 45px;
+  color: #646e89;
+}
+.market-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #5649d81a;
+  background: white;
+}
+#catalog .market-search input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  outline: none;
+  font-size: 14px;
+  color: var(--ink);
+  border: none;
+}
+.market-search input::placeholder {
+  color: #6a728b;
+}
+#market-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.market-chip {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #535b76;
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-height: 38px;
+  white-space: nowrap;
+}
+.market-chip small {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 580;
+  color: #6e7796;
+}
+.market-chip[aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+}
+.market-chip[aria-pressed='true'] small {
+  color: #eeeaff;
+}
+.market-chip:not([aria-pressed='true']):hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.market-filter {
+  display: flex;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 7px;
+  min-height: 41px;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 11px;
+  color: #3d4963;
+}
+.market-filter input {
+  flex: none;
+  cursor: pointer;
+  accent-color: #087567;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.market-filter:has(input:checked) {
+  background: #e5f9f3;
+  border-color: #85c9bb;
+  color: #056759;
+}
+.market-filter span {
+  font-size: 12px;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+}
+.market-meta {
+  min-height: 36px;
+  margin-top: 4px;
+}
+#catalog .market-meta #catalog-state {
+  font-size: 13px;
+  color: #59627d;
+  margin: 0;
+}
+#market-feedback {
+  flex-wrap: wrap;
+}
+#market-picks {
+  display: flex;
+  align-items: center;
+  gap: 9px 22px;
+  flex-wrap: wrap;
+  margin: -1px 0 20px;
+  background: linear-gradient(102deg, #f0f9fb, #f7f7ff);
+  border-radius: 13px;
+  padding: 9px 16px;
+  font-size: 13.5px;
+}
+#market-picks > span {
+  font-weight: 660;
+  font-size: 13px;
+  color: #3d5369;
+}
+.market-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  color: #325478;
+  font-weight: 590;
+  line-height: 1.5;
+}
+#catalog .market-pick svg {
+  width: 15px;
+  height: 15px;
+  color: #057b71;
+}
+.market-pick:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#catalog .skill-list {
+  gap: 16px;
+}
+#catalog .skill-list article {
+  min-width: 0;
+  position: relative;
+  padding: 21px 20px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 6px #253c6604;
+  border-radius: 17px;
+  background: white;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+  scroll-margin-top: 180px;
+}
+#catalog .skill-list article:hover,
+#catalog .skill-list article:focus-within {
+  border-color: #afa9ed;
+  box-shadow: 0 10px 29px #493f9e0d;
+}
+#skill-list article > .market-row:first-child {
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  row-gap: 2px;
+}
+.market-info {
+  display: contents;
+}
+.market-group {
+  grid-area: 1/2;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.market-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  grid-row: 1/-1;
+  grid-column: 1;
+  height: 43px;
+  width: 43px;
+  border-radius: 13px;
+  background: #eeefff;
+  color: #5145cf;
+}
+.market-icon[data-tone='teal'] {
+  background: #dcf7f6;
+  color: #08716e;
+}
+.market-icon[data-tone='green'] {
+  background: #e6f6e7;
+  color: #257348;
+}
+.market-icon[data-tone='blue'] {
+  background: #e9f2ff;
+  color: #2e61bf;
+}
+.market-icon[data-tone='violet'] {
+  background: #f3ebff;
+  color: #793cb7;
+}
+.market-icon[data-tone='rose'] {
+  background: #ffeaf2;
+  color: #b73f6b;
+}
+.market-icon[data-tone='amber'] {
+  background: #ffefd6;
+  color: #995314;
+}
+#catalog .market-icon svg,
+#skill-detail .market-icon svg {
+  height: 24px;
+  width: 24px;
+}
+.market-title {
+  display: block;
+  grid-column: 2/-1;
+  grid-row: 2;
+  line-height: 1.42;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market-title strong {
+  font-size: 18px;
+  font-weight: 710;
+  letter-spacing: -0.012em;
+}
+#catalog .market-title,
+#catalog .market-file,
+#market-picks a {
+  scroll-margin-top: 195px;
+}
+.market-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 17px;
+}
+#catalog .market-title:focus-visible {
+  outline: none;
+}
+#catalog .market-title:focus-visible::after {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.market-flag {
+  grid-area: 1/3;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  color: #006e60;
+  font-weight: 660;
+}
+#catalog .market-flag svg {
+  width: 13px;
+  height: 13px;
+}
+#catalog .market-description {
+  color: #535d78;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.market-card-note {
+  min-width: 0;
+  margin-top: auto;
+}
+.market-preview {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.65;
+  color: #626d86;
+}
+.market-preview > span:first-child {
+  flex: none;
+  display: inline-flex;
+  border-radius: 5px;
+  padding: 2px 6px;
+  background: #f1f3f9;
+  color: #505b76;
+  font-size: 11.5px;
+  font-weight: 610;
+}
+.market-preview > span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.market-preview mark {
+  background: #fff0bd;
+  color: #55370c;
+  border-radius: 3px;
+}
+.market-card-actions {
+  border-top: 1px solid #edf0f6;
+  padding-top: 9px;
+  justify-content: space-between;
+  gap: 5px;
+}
+.market-route {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 630;
+  color: var(--accent);
+}
+#catalog .market-route svg {
+  width: 15px;
+  height: 15px;
+}
+#catalog .market-file {
+  position: relative;
+  z-index: 1;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  font-weight: 630;
+  color: #495575;
+  padding: 6px 8px;
+  min-height: 36px;
+  font-size: 12px;
+}
+#catalog .market-file svg {
+  width: 15px;
+  height: 15px;
+}
+#catalog .market-file:hover,
+#catalog .market-file:focus-visible {
+  background: var(--soft);
+  color: var(--accent);
+}
+#market-empty {
+  text-align: center;
+  background: #f8f9fd;
+  padding: 34px 14px;
+  border-radius: 16px;
+  line-height: 1.7;
+}
+#market-empty p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 7px auto 13px;
+}
+#market-all {
+  background: var(--accent);
+  color: white;
+  font-size: 14px;
+  min-height: 41px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  font-weight: 640;
+}
+#market-top {
+  display: block;
+  margin: 21px auto 0;
+  min-height: 42px;
+}
+
+html:has(#skill-detail[open]) {
+  overflow: hidden;
+}
+#skill-detail {
+  padding: 0;
+  width: min(1030px, calc(100vw - 48px));
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+  border: none;
+  border-radius: 24px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 27px 120px #13193639;
+  font-size: 15px;
+}
+#skill-detail[open] {
+  display: flex;
+  flex-direction: column;
+}
+#skill-detail[data-practice='false'] {
+  width: min(708px, calc(100vw - 48px));
+}
+#skill-detail::backdrop {
+  background: #171d3d7a;
+  backdrop-filter: blur(4px);
+}
+.detail-head {
+  flex: none;
+  gap: 14px;
+  padding: 25px 30px 16px;
+  border-bottom: 1px solid #eef0f6;
+}
+.detail-head > div:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#detail-icon .market-icon {
+  width: 49px;
+  height: 49px;
+  border-radius: 15px;
+}
+#detail-group {
+  color: #616b86;
+  font-size: 12px;
+  font-weight: 590;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+#skill-detail h2 {
+  font-size: 24px;
+  margin: 3px 0 0;
+  letter-spacing: -0.018em;
+  line-height: 1.38;
+  outline: none;
+}
+#skill-detail #detail-name:focus {
+  outline: none;
+}
+#detail-close,
+.market-move,
+#market-manual button {
+  color: #4c5877;
+  border-radius: 10px;
+  height: 38px;
+  width: 38px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+#detail-close,
+#market-manual button {
+  margin-left: auto;
+  font-size: 27px;
+  background: #f3f5fa;
+  font-weight: 400;
+}
+#detail-close:hover,
+#market-manual button:hover,
+#skill-detail .market-move:hover {
+  background: #e9eafa;
+  color: var(--accent);
+}
+#detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 30px 25px;
+  outline-offset: -3px;
+  scrollbar-width: thin;
+}
+#skill-detail #detail-scroll:focus-visible {
+  outline-offset: -3px;
+}
+#detail-description {
+  line-height: 1.7;
+  color: #555f7c;
+  margin-bottom: 16px;
+}
+.detail-columns {
+  display: grid;
+  gap: 26px;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#skill-detail[data-practice='false'] .detail-columns {
+  display: block;
+}
+#skill-detail h3 {
+  font-size: 17px;
+  letter-spacing: -0.014em;
+  line-height: 1.42;
+}
+#skill-detail .market-row {
+  justify-content: space-between;
+}
+#skill-detail button {
+  touch-action: manipulation;
+}
+#skill-detail :is(.market-copy, .market-primary, .market-secondary, .market-share) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-weight: 640;
+  padding: 8px 12px;
+  min-height: 40px;
+  border: 1px solid transparent;
+}
+#skill-detail .market-primary {
+  background: var(--accent);
+  color: #fff;
+}
+#skill-detail .market-secondary {
+  background: #fff;
+  border-color: #bcc7dc;
+  color: #324573;
+}
+#skill-detail .market-primary:hover {
+  background: #4134bd;
+}
+#skill-detail .market-copy,
+#skill-detail .market-share {
+  color: var(--accent);
+}
+#skill-detail .market-copy {
+  font-size: 12.5px;
+  min-height: 34px;
+  padding: 5px 7px;
+}
+#skill-detail :is(.market-share, .market-copy, .market-secondary):hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.market-case {
+  border-radius: 17px;
+  border: 1px solid #d0e8e8;
+  background: linear-gradient(142deg, #edf9f7, #f8fbff 76%);
+  padding: 21px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.market-case-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  color: #046d62;
+  font-weight: 710;
+  margin-bottom: 7px;
+}
+#skill-detail .market-case-label svg {
+  height: 15px;
+  width: 15px;
+}
+#skill-detail .market-case h3 {
+  font-size: 20px;
+}
+.market-sample,
+.market-instruction {
+  font-size: 14.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+  color: #323d59;
+}
+.market-sample {
+  margin: 14px 0 17px;
+}
+.market-case-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.market-checks,
+.market-quiz {
+  border-top: 1px solid #d2e3e7;
+  margin-top: 17px;
+}
+.market-checks summary,
+.market-quiz summary {
+  font-size: 14px;
+  color: #075f57;
+  font-weight: 660;
+  cursor: pointer;
+  min-height: 43px;
+  padding: 12px 0 9px;
+  -webkit-tap-highlight-color: transparent;
+}
+.market-quiz + .market-checks {
+  margin-top: 2px;
+}
+.market-result {
+  margin-left: 10px;
+  font-weight: 580;
+  font-size: 12px;
+  color: #53657a;
+}
+.market-quiz[data-verdict='right'] :is(.market-result, p) {
+  color: #066458;
+}
+.market-quiz[data-verdict='again'] :is(.market-result, p) {
+  color: #854a05;
+}
+.market-quiz fieldset {
+  min-width: 0;
+  margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+}
+.market-quiz legend {
+  padding: 0;
+  margin: 0 0 9px;
+  font-size: 14px;
+  font-weight: 630;
+  line-height: 1.7;
+}
+.market-quiz label {
+  display: flex;
+  min-height: 41px;
+  gap: 9px;
+  align-items: center;
+  cursor: pointer;
+  background: #ffffffbf;
+  border: 1px solid #d9e6ec;
+  color: #334560;
+  font-size: 14px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  margin: 0 0 6px;
+  line-height: 1.6;
+}
+.market-quiz input {
+  flex: none;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #08715f;
+}
+.market-quiz label:has(input:checked) {
+  border-color: #169985;
+  background: #e2f6ef;
+}
+.market-quiz[data-verdict='again'] label:has(input:checked) {
+  border-color: #d6ac77;
+  background: #fff6e9;
+}
+.market-quiz[data-verdict='again'] input {
+  accent-color: #9e5a0d;
+}
+.market-quiz .market-row {
+  min-height: 38px;
+  margin-bottom: 6px;
+  gap: 6px;
+  align-items: center;
+}
+.market-quiz .market-row button {
+  flex: none;
+}
+.market-quiz p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #53657a;
+}
+.market-checks ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #2c4861;
+}
+.market-checks li + li {
+  margin-top: 6px;
+}
+.market-checks li::marker {
+  color: #087466;
+  font-weight: 650;
+}
+.market-guidance {
+  font-size: 13px;
+  color: #505f75;
+  line-height: 1.78;
+  border-top: 1px solid #d2e3e7;
+  padding-top: 13px;
+  margin-top: 5px;
+}
+.market-checks[open] + .market-guidance {
+  margin-top: 15px;
+}
+.market-guidance p + p {
+  margin-top: 6px;
+}
+.market-guidance p:last-child {
+  font-weight: 640;
+}
+.market-usage {
+  min-width: 0;
+}
+.market-instruction {
+  margin: 9px 0 20px;
+}
+.market-examples {
+  padding: 0;
+  margin: 9px 0 0;
+  list-style: none;
+}
+.market-examples li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #3b4662;
+  line-height: 1.72;
+  border-top: 1px solid #e6eaf2;
+  padding: 10px 0;
+}
+.market-examples li > span {
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+}
+#skill-detail .market-examples .market-copy {
+  flex: none;
+  background: #f4f5fc;
+}
+#skill-detail .market-examples .market-copy:hover {
+  background: #e7e8fa;
+}
+#market-message {
+  padding: 8px 24px;
+  color: #076456;
+  text-align: center;
+  background: #eaf9f6;
+  font-size: 13px;
+  font-weight: 640;
+}
+#market-manual {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 22px;
+  flex: none;
+  background: #f5f6fc;
+  font-size: 13px;
+  color: #4d5772;
+}
+#market-manual label {
+  flex: 1;
+  min-width: 0;
+}
+#market-manual textarea {
+  font: inherit;
+  color: var(--ink);
+  max-height: 18vh;
+  background: #fff;
+  width: 100%;
+  resize: vertical;
+  padding: 7px;
+  border: 1px solid #c9d0e3;
+  border-radius: 7px;
+  display: block;
+  margin-top: 6px;
+}
+#skill-detail .detail-foot {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 13px 30px 17px;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #e6eaf1;
+}
+#detail-actions,
+#detail-travel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#detail-travel > span {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.market-move:disabled {
+  opacity: 0.33;
+}
+#skill-detail .detail-foot {
+  flex-direction: row;
+  flex-wrap: nowrap;
+}
+#skill-detail .detail-foot > div {
+  flex-wrap: nowrap;
+  row-gap: 0;
+}
+.market-move span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+@media (max-width: 1220px) {
+  .market-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 9px 16px;
+  }
+  #market-groups {
+    grid-column: 1/-1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+@media (max-width: 930px) {
+  #catalog .skill-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .market-chip {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  #market-picks {
+    gap: 4px 14px;
+    font-size: 13px;
+  }
+  .detail-columns {
+    gap: 18px;
+  }
+  .market-case {
+    padding: 17px;
+  }
+  #detail-scroll {
+    padding: 18px 22px;
+  }
+  .detail-head {
+    padding: 20px 22px 15px;
+  }
+}
+@media (max-width: 760px) {
+  .detail-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #skill-detail,
+  #skill-detail[data-practice='false'] {
+    width: min(620px, calc(100vw - 28px));
+    max-height: calc(100dvh - 28px);
+  }
+  #market-groups {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .market-bar {
+    padding: 10px 0 3px;
+    margin-bottom: 13px;
+  }
+  .market-chip {
+    min-height: 35px;
+    font-size: 13px;
+  }
+  .market-tools {
+    gap: 8px 9px;
+  }
+  .market-meta {
+    margin-top: 2px;
+  }
+  #market-picks .market-pick:nth-of-type(3) {
+    display: none;
+  }
+  #catalog .skill-list article {
+    padding: 17px 15px 12px;
+  }
+  #catalog .market-description {
+    font-size: 13px;
+  }
+  #skill-list article > .market-row:first-child {
+    gap: 1px 9px;
+  }
+  .market-title strong {
+    font-size: 16px;
+  }
+}
+@media (max-width: 650px) {
+  .market-head > div {
+    gap: 8px;
+  }
+  .market-intro {
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  #catalog {
+    padding-top: 25px;
+    scroll-margin-top: 4px;
+  }
+  #catalog .skill-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #market-stamp {
+    font-size: 11px;
+  }
+  #market-close {
+    font-size: 12px;
+  }
+  #market-picks {
+    padding: 7px 11px;
+    gap: 4px 10px;
+  }
+  #market-picks .market-pick:nth-of-type(2) {
+    display: none;
+  }
+  #market-picks > span {
+    font-size: 12px;
+  }
+  .market-chip small {
+    font-size: 11px;
+  }
+  #catalog .market-search input {
+    font-size: 14px;
+  }
+  .market-filter {
+    min-height: 44px;
+    font-size: 12px;
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  .market-search {
+    height: 44px;
+    padding-inline: 10px;
+  }
+  .skill-poster .market-entry {
+    margin-top: 19px;
+    gap: 8px 13px;
+  }
+  .skill-poster .market-entry .cta {
+    min-height: 42px;
+    gap: 9px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+  .skill-poster #show-practice {
+    font-size: 13px;
+  }
+  .skill-poster::before {
+    background: linear-gradient(155deg, #101947f9 10%, #101947b5 54%, #1019470a 85%);
+  }
+  .skill-poster #show-practice {
+    padding: 6px 10px;
+    background: #12234fdd;
+    border-radius: 11px;
+  }
+  #skill-detail .detail-foot {
+    padding: 11px 16px calc(11px + env(safe-area-inset-bottom));
+  }
+  #detail-actions,
+  #detail-travel {
+    gap: 4px;
+  }
+  .detail-head {
+    padding: 16px;
+  }
+  .market-move {
+    width: 33px;
+    height: 36px;
+  }
+  #skill-detail h2 {
+    font-size: 20px;
+  }
+  .detail-head {
+    gap: 10px;
+  }
+  #detail-icon .market-icon {
+    width: 39px;
+    height: 39px;
+    border-radius: 12px;
+  }
+  #detail-scroll {
+    padding: 16px 17px 21px;
+  }
+  #detail-description,
+  .market-sample,
+  .market-instruction {
+    font-size: 14px;
+  }
+  #detail-group {
+    font-size: 11px;
+  }
+  #skill-detail .market-primary,
+  #skill-detail .market-secondary {
+    padding-inline: 10px;
+  }
+  #skill-detail .market-share {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 465px) {
+  #skill-detail,
+  #skill-detail[data-practice='false'] {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 8px);
+    border-radius: 19px 19px 0 0;
+    margin: auto auto 0;
+  }
+  .market-case {
+    padding: 15px 14px;
+  }
+  #skill-detail .market-case h3 {
+    font-size: 18px;
+  }
+  #skill-detail .market-share span {
+    display: none;
+  }
+  #skill-detail .market-share {
+    width: 38px;
+    height: 40px;
+  }
+  #skill-detail .market-share svg {
+    width: 19px;
+    height: 19px;
+  }
+  .market-case-actions > button {
+    flex: auto;
+  }
+  #skill-detail .detail-foot {
+    gap: 6px;
+  }
+  #market-manual {
+    padding: 8px 12px;
+  }
+  .market-filter span {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .market-entry {
+    gap: 5px;
+  }
+  .market-filter {
+    padding-inline: 7px;
+  }
+  .market-search {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  #catalog .market-search input {
+    font-size: 13px;
+  }
+  .market-chip {
+    gap: 4px;
+    font-size: 12px;
+  }
+  #market-stamp {
+    font-size: 10px;
+  }
+  #detail-icon {
+    display: none;
+  }
+  #detail-travel > span {
+    font-size: 11px;
+  }
+  #skill-detail .detail-foot {
+    padding-inline: 10px;
+  }
+  #skill-detail .market-primary,
+  #skill-detail .market-secondary {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .market-move {
+    width: 31px;
+  }
+  #skill-detail .market-case-actions > button {
+    min-width: 0;
+  }
+  .market-case {
+    padding-inline: 12px;
+  }
+  .skill-poster .market-entry {
+    gap: 6px;
+  }
+  .skill-poster .market-entry .cta {
+    padding-inline: 10px;
+  }
+  .skill-poster #show-practice {
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 550px) {
+  .market-bar {
+    position: static;
+  }
+  #skill-detail[open] {
+    max-height: calc(100dvh - 10px);
+    overflow: auto;
+  }
+  .detail-head {
+    padding-block: 10px;
+  }
+  #detail-icon .market-icon {
+    width: 36px;
+    height: 36px;
+  }
+  #skill-detail h2 {
+    font-size: 18px;
+  }
+  #detail-scroll {
+    padding-block: 10px;
+    min-height: min(150px, 37vh);
+  }
+  #skill-detail .detail-foot {
+    padding-block: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #catalog *,
+  #skill-detail * {
+    transition: none !important;
+  }
+}
