@@ -3,6 +3,13 @@ import type { PageId } from '../core/types'
 export const entries: [string, string, string, PageId, string][] = [
   ['getting-started', '第一次使用', '安装、练习与快捷键', 'samples', '试用练习材料'],
   [
+    'chat-files',
+    '从一句话拿到文件',
+    '六步引导、智能模式、思考强度、项目文件夹和电脑操作',
+    'home',
+    '打开工作台',
+  ],
+  [
     'toolbox',
     '工具箱和两稿对照',
     '常用入口、数字与条件、Excel 核对表、字数和二维码',

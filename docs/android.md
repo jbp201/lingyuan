@@ -2,6 +2,12 @@
 
 应用包为 `com.lingyuan.workbench`，首版 `3.0.0` 的版本号为 `30000`。应用把 React 资源打包在本机，手机端可独立登录和使用模型。电脑配对由用户单独发起。
 
+## 手机首页
+
+没有电脑也可以使用。默认从「对话」开始，底部切换任务、工具和个人设置。点「＋」打开添加面板，顶部放拍照、相册、文件和扫描。需要关联项目、团队或多模型时，展开「更多操作」。布局可以在本机调整。
+
+拍照或选图后，可选「问这张图」「提取文字」或「扫描成文档」。仅在发送任务后才会把所选内容提交给当前模型。可以先在本机核对文字，移除原图。长按启动图标进「拍照问灵元」会准备一条新草稿，原草稿仍可从草稿箱找回。
+
 ## 本地构建
 
 按 [Capacitor 9 Android 要求](https://capacitorjs.com/docs/updating/9-0) 准备 Node.js 24、JDK 21 或兼容版本、Android SDK Platform 37 和 Build Tools 36.0.0。设置 `JAVA_HOME` 和 `ANDROID_HOME`。最低系统为 Android 8.0，建议先更新 Android System WebView。应用使用 Gradle Wrapper，首次构建会下载依赖。
@@ -55,8 +61,8 @@ $env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
 - 在系统文件管理器中点“打开方式”并选择灵元，可以打开 Office、PDF、CSV、日历、图片、灵元作品等文件。接收端只读取这次打开的 `content://` 文件。若来源未提供[显示名称](https://developer.android.com/reference/android/provider/OpenableColumns#DISPLAY_NAME)，会尝试单文件标题、文件链接末尾的名称和 MIME 类型。点文件名旁的铅笔可修正副本名称和扩展名，原件不变。
 - 从其他应用[分享](https://developer.android.com/training/sharing/receive)时，文件和文字按批次排队。处理或关闭当前批次后即可查看下一批。文字可先编辑，再选择追加到当前草稿、另起对话、保存笔记或打开为文稿。接收不会自动发送给模型。
 - 同一批重复的文件链接只读取一次，按来源顺序最多处理 48 份，共 64 MB。部分文件无法访问或超过上限时，会说明未读入的数量，保留已成功读取的文件。可先把云端文件下载到本机，再分批分享。待处理队列仅在当前账号和应用进程中保留，切换账号前请先处理。
-- 长按启动图标可直接进入新对话、任务中心、随手扫描或设备接力。可见条目数由[系统桌面](https://developer.android.com/develop/ui/views/launch/shortcuts/creating-shortcuts)决定。快捷方式和通知只负责打开页面，接收、批准或停止任务仍需手动确认。Android 13 起会隐藏最近任务中的工作台缩略图，仍可主动截取普通工作页面。
-- 点“拍照扫描”才会请求相机权限并启动系统相机。扫描底图和修订内容保存在当前空间的本机加密存储中。PDF 以图像方式导出，文字可另存、送到科研办公或带入对话。
+- 长按启动图标可直接进入新对话、拍照问灵元、任务中心、随手扫描或设备接力。可见条目数由[系统桌面](https://developer.android.com/develop/ui/views/launch/shortcuts/creating-shortcuts)决定。快捷方式可打开页面或相机，接收、批准或停止任务仍需手动确认。Android 13 起会隐藏最近任务中的工作台缩略图，仍可主动截取普通工作页面。
+- 主动拍照、扫描或扫码时才会用到相机。扫描底图和修订内容保存在当前空间的本机加密存储中。PDF 以图像方式导出，文字可另存、送到科研办公或带入对话。
 - 图片识字使用随包发布的 [ML Kit 中文识别模型](https://developers.google.com/ml-kit/vision/text-recognition/v2/android)。它同时支持中文和拉丁文字，首次使用无需额外下载模型。处理时会按照片方向旋转，限制解码尺寸，结束后删除临时文件。根据 [ML Kit 数据处理说明](https://developers.google.com/ml-kit/terms)，图片和识别结果在设备上处理，SDK 仍可能连接 Google 获取更新，并发送性能和功能使用指标。
 - 语音输入可选普通话或英语。点开始听写时才申请麦克风权限，离开听写窗口会停止录音。Android 12 及以上优先使用设备端识别。没有设备端模型时，可选择系统语音服务。[系统的离线偏好](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) 由识别服务自行处理，仍可能联网。灵元不保存录音，确认后仅将识别出的文字插入输入框。
 
