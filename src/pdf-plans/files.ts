@@ -89,8 +89,12 @@ export async function addBatch(existing: Source[], files: File[], room: Room, ta
         errors.slice(0, 3).join(' ') +
         (errors.length > 3 ? ' 另有 ' + (errors.length - 3) + ' 份无法处理。' : ''),
     )
-  return added.reduce((deck, { file, info }) => append(deck, file, info), { ...blank(), sources: existing })
-    .sources
+  // The worker returns structured clones. For a fully accepted ordered
+  // batch retain the caller's File references so a draft is only offered once.
+  return added.reduce((deck, { info }, index) => append(deck, files[index], info), {
+    ...blank(),
+    sources: existing,
+  }).sources
 }
 
 export function describeSize(bytes: number) {

@@ -398,7 +398,7 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
   }
   const talk = async (team: boolean) => {
     const materials = []
-    for (const file of active) materials.push(await asMaterial(file))
+    for (const file of active) materials.push(await asMaterial(file, !team))
     checkScope()
     if (team) go('team', { teamRequest: { id: id(), mode: 'roles', attachments: materials, prompt: text } })
     else {

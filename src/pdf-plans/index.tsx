@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type DragEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, ChevronRight, Download, LibraryBig } from 'lucide-react'
 import { safeError, scope, show as setUI, useData, useUI } from '../core/app'
@@ -19,11 +19,14 @@ import { Adjust, Review } from './Review'
 import { KeepDialog, Progress, Result } from './Result'
 import { retain, type Choice, type Proposal, type Saved } from './retain'
 import { useWork, type Task } from './work'
+import { draftDocuments } from './draft'
 import './plans.css'
 
 const Refine = lazy(() => import('./Refine'))
 type Props = {
   initial: string
+  draftFiles?: File[]
+  fromDraft?: boolean
   attachments: number
   binding?: Binding
   effort?: Thinking
@@ -66,7 +69,7 @@ function defaultName(proposal: Proposal) {
 // Keep the work session mounted while Home moves its composer between
 // the center column and the phone dock at the responsive breakpoint.
 export function PdfPlansDialog() {
-  const { thread: id, project, nextBinding, draft, attachments, effort } = useUI()
+  const { thread: id, project, nextBinding, draft, attachments, effort, activeDialog } = useUI()
   const thread = useData((state) => state.threads.find((t) => t.id === id))
   const defaultEffort = useData((state) => state.thinking)
   const plan = useConversationModel(thread, project, nextBinding)
@@ -75,6 +78,8 @@ export function PdfPlansDialog() {
     <PdfPlans
       key={scope() + '/' + (id ?? 'home')}
       initial={draft}
+      draftFiles={draftDocuments(attachments)}
+      fromDraft={activeDialog === 'pdfFromDraft'}
       attachments={attachments.length}
       binding={plan.binding}
       unavailable={plan.problem}
@@ -84,7 +89,16 @@ export function PdfPlansDialog() {
   )
 }
 
-export default function PdfPlans({ initial, attachments, binding, effort, unavailable, close }: Props) {
+export default function PdfPlans({
+  initial,
+  draftFiles = [],
+  fromDraft,
+  attachments,
+  binding,
+  effort,
+  unavailable,
+  close,
+}: Props) {
   const flow = useWork(close)
   const [room] = useState(capacity)
   const [stage, show] = useState<Stage>('input')
@@ -159,6 +173,21 @@ export default function PdfPlans({ initial, attachments, binding, effort, unavai
   function add(files: File[]) {
     if (files.length) read(async () => files)
   }
+  const remainingDraft = draftFiles.filter((file) => !sources.some((s) => s.file === file))
+  const autoRead = useRef(fromDraft ? draftFiles : [])
+  useEffect(() => {
+    let here = true
+    queueMicrotask(() => {
+      if (here && autoRead.current.length) {
+        const current = autoRead.current
+        autoRead.current = []
+        add(current)
+      }
+    })
+    return () => {
+      here = false
+    }
+  }, [])
   function drop(e: DragEvent) {
     // The surrounding composer has its own upload target. Never let a
     // drop inside this flow bubble to the normal attachment pipeline.
@@ -408,7 +437,9 @@ export default function PdfPlans({ initial, attachments, binding, effort, unavai
                   setText(s)
                   flow.clear()
                 }}
-                attachments={attachments}
+                attachments={attachments - (draftFiles.length - remainingDraft.length)}
+                selectedDraft={draftFiles.length - remainingDraft.length}
+                draftFiles={remainingDraft}
                 endpoint={endpoint?.route.model}
                 unavailable={unavailable}
                 retryText={textRetry}

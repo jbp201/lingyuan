@@ -963,7 +963,7 @@ export function App() {
         </Suspense>
       )}
       <AccountDialogs />
-      {activeDialog === 'pdfPlans' && (
+      {(activeDialog === 'pdfPlans' || activeDialog === 'pdfFromDraft') && (
         <Suspense fallback={null}>
           <PdfPlansDialog />
         </Suspense>

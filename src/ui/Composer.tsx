@@ -79,6 +79,7 @@ import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../c
 import { moveChat } from '../core/move-space'
 import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
+import { draftDocuments, pageInstruction } from '../pdf-plans/draft'
 import { webNames, webTarget } from '../web-work/intent'
 import { busy, modeHelp, sendDraft, stopEntry } from '../core/runner'
 import { composerNames as modeLabels, composeModes, requestRoute, taskHint } from '../core/task-mode'
@@ -373,7 +374,21 @@ export function Composer({ thread }: { thread?: Thread }) {
     }
     submitNow()
   }
+  const localPDFs = isRemote || ownsWindow || working ? [] : draftDocuments(attachments)
+  const usePages =
+    !!localPDFs.length &&
+    localPDFs.length === attachments.length &&
+    mode === 'auto' &&
+    !linked &&
+    (!web || web === 'off') &&
+    pageInstruction(draft)
+  const pagePanel = () => {
+    if (loading || submitting.current) return
+    close()
+    show({ activeDialog: 'pdfFromDraft' })
+  }
   const send = () => {
+    if (usePages) return pagePanel()
     if (attachments.length) return queueOrSend()
     reply.choose(
       draft,
@@ -918,6 +933,18 @@ export function Composer({ thread }: { thread?: Thread }) {
             </button>
           )}
           {thread && earlier.length > 0 && <FollowUp key={thread.id} thread={thread} earlier={earlier} />}
+          {!!localPDFs.length && (
+            <button
+              className={'chip' + (usePages ? ' selected' : '')}
+              type="button"
+              onClick={pagePanel}
+              disabled={loading}
+              title="使用当前草稿中的原始 PDF，不发送给模型"
+            >
+              <FileStack size={14} />
+              {usePages ? '先核对页序' : '本机排页'} · {localPDFs.length} 份
+            </button>
+          )}
           {attachments.map((file) => (
             <MaterialChip key={file.id} file={file} execute={mode === 'execute' || mode === 'auto'} />
           ))}
@@ -1150,8 +1177,8 @@ export function Composer({ thread }: { thread?: Thread }) {
         {(!working || draft.trim() || attachments.length > 0) && (
           <button
             className="send"
-            title="发送"
-            aria-label="发送任务"
+            title={usePages ? '先在本机核对 PDF 页序，不发送附件' : '发送'}
+            aria-label={usePages ? '核对 PDF 页序' : '发送任务'}
             disabled={
               loading ||
               (analysis && mode !== 'execute' && mode !== 'auto') ||

@@ -1,6 +1,7 @@
 import { id, scope, show, toast, ui, newChat } from './app'
 import type { Attachment, Note } from './types'
 import { base64Encode } from '../shared/lan'
+import { rememberOriginal } from '../pdf-plans/draft'
 
 export const attachmentTypes =
   '.docx,.pptx,.xlsx,.txt,.md,.csv,.tsv,.json,.py,.css,.js,.ts,.html,.tex,.bib,.ris,.pdf,.png,.jpg,.jpeg,.webp,.gif'
@@ -64,7 +65,8 @@ export async function reviseInChat(itemId: string, title: string) {
   newChat(prompt, { mode: 'execute', skillId })
   selected(file)
 }
-export async function asMaterial(file: File): Promise<Attachment> {
+export async function asMaterial(file: File, keepPdf = false): Promise<Attachment> {
+  const owner = scope()
   const { name, size } = file
   if (size > 50 * 1024 * 1024) throw new Error(name + ' 超过 50 MB')
   const bytes = new Uint8Array(await file.arrayBuffer())
@@ -97,13 +99,15 @@ export async function asMaterial(file: File): Promise<Attachment> {
     text = text.slice(0, 120000) + '\n[仅载入前 12 万字，余下部分未提交。]'
     toast(name + ' 已截取前 12 万字')
   }
-  return { id: id(), name, size, text, kind: 'file' }
+  const material: Attachment = { id: id(), name, size, text, kind: 'file' }
+  if (keepPdf) rememberOriginal(owner, material, bytes)
+  return material
 }
 export async function loadAttachments(files: File[]) {
   const start = scope()
   const { thread, page } = ui()
   for (const file of files) {
-    const material = await asMaterial(file)
+    const material = await asMaterial(file, true)
     if (start !== scope()) return
     if (thread !== ui().thread || page !== ui().page) throw new Error('已切换对话，未加入余下材料。')
     selected(material)

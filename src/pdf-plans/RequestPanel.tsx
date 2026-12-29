@@ -31,6 +31,8 @@ export function RequestPanel({
   prompt,
   setPrompt,
   attachments,
+  draftFiles,
+  selectedDraft,
   add,
   works,
   sample,
@@ -46,6 +48,8 @@ export function RequestPanel({
   prompt: string
   setPrompt: (value: string) => void
   attachments: number
+  draftFiles: File[]
+  selectedDraft: number
   add: (files: File[]) => void
   works: () => void
   sample: () => void
@@ -92,6 +96,12 @@ export function RequestPanel({
           }}
         />
         <div className="pdpl-selectors">
+          {draftFiles.length > 0 && (
+            <button className="btn" disabled={!free.sources} onClick={() => add(draftFiles)}>
+              <FilePlus2 size={16} />
+              加入草稿原件 · {draftFiles.length}
+            </button>
+          )}
           <button className="btn" disabled={!free.sources} onClick={() => picker.current?.click()}>
             <FilePlus2 size={16} />
             选择 PDF
@@ -158,9 +168,14 @@ export function RequestPanel({
           MB。合计不超过 {room.bytes / MB} MB、{room.pages} 页。
         </p>
         <p className="pdpl-hint">请选择你有权处理的 PDF。这里不上传原件，也不带入科研办公里的阅读笔记。</p>
+        {!!selectedDraft && (
+          <p className="pdpl-hint">
+            已从当前草稿取用 {selectedDraft} 份原件。排页不发送普通对话，原有附件仍留在输入框。
+          </p>
+        )}
         {!!attachments && (
           <p className="pdpl-warn">
-            对话输入框里另有 {attachments} 个普通附件，本次不会使用。稍后发送普通对话时，请单独检查附件。
+            对话里另有 {attachments} 个附件未加入本次排页。稍后发送普通对话时，请单独检查附件。
           </p>
         )}
       </section>
