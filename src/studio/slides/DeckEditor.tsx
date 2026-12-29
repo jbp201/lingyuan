@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   PanelsTopLeft,
+  ListTree,
   ChartColumn,
   WandSparkles,
   TriangleAlert,
@@ -24,14 +25,15 @@ import { isData } from './data'
 import { inspectSlide } from './arrange'
 import { DataEditor } from './DataEditor'
 import { Design, Arrange } from './Design'
+import { OutlineImport, isBlankPresentation } from './OutlineImport'
 
 import { Canvas, Presenter, RehearsalDialog } from './Presenter'
 
-export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
+export default function DeckEditor({ value: deck, change, title }: EditorProps<Deck>) {
   const { run, notify } = useStudio()
   const file = useRef<HTMLInputElement>(null)
   const [tool, setTool] = useState<
-    'play' | 'ai' | 'remove' | 'rehearse' | 'timing' | 'design' | 'data' | 'arrange'
+    'play' | 'ai' | 'remove' | 'rehearse' | 'timing' | 'design' | 'data' | 'arrange' | 'outline'
   >()
   const [goal, setGoal] = useState(deck.goalSeconds ?? 600)
   const { active, slides } = deck
@@ -120,6 +122,9 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
         </Button>
         <Button icon={PanelsTopLeft} onClick={() => setTool('design')}>
           页面设计
+        </Button>
+        <Button icon={ListTree} onClick={() => setTool('outline')} disabled={slides.length >= 300}>
+          从大纲排版
         </Button>
         <Button icon={ChartColumn} onClick={() => setTool('data')}>
           {dataPage ? '编辑数据' : '新增数据页'}
@@ -232,13 +237,19 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
             </Button>
           </div>
           <div className="lyx-slide-edit">
-            {audit[active].length > 0 && (
-              <button className="lyx-deck-notice lyx-check-row" onClick={() => setTool('arrange')}>
-                <strong>
-                  <TriangleAlert size={15} /> 本页投影提示
-                </strong>
-                <span>{audit[active].map((i) => i.message).join(' ')}</span>
-              </button>
+            {isBlankPresentation(deck) ? (
+              <Button icon={ListTree} tone="soft" onClick={() => setTool('outline')}>
+                用现有大纲或示例开始
+              </Button>
+            ) : (
+              audit[active].length > 0 && (
+                <button className="lyx-deck-notice lyx-check-row" onClick={() => setTool('arrange')}>
+                  <strong>
+                    <TriangleAlert size={15} /> 本页投影提示
+                  </strong>
+                  <span>{audit[active].map((i) => i.message).join(' ')}</span>
+                </button>
+              )
             )}
             <label className="lyx-field">
               第 {active + 1} 页 · 标题
@@ -281,7 +292,7 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
                 />
               </label>
             </div>
-            {(current.image || current.layout === 'image') && (
+            {(current.image || current.layout === 'image' || current.layout === 'cover') && (
               <div className="lyx-wrap">
                 {current.layout === 'cover' && current.image && (
                   <select
@@ -331,6 +342,7 @@ export default function DeckEditor({ value: deck, change }: EditorProps<Deck>) {
         <Arrange deck={deck} close={close} save={save} goto={(i) => save({ ...deck, active: i })} />
       )}
       {tool === 'design' && <Design deck={deck} close={close} save={save} />}
+      {tool === 'outline' && <OutlineImport deck={deck} title={title} save={save} close={close} />}
       {tool === 'data' && (
         <DataEditor
           deck={deck}

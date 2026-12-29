@@ -112,7 +112,13 @@ export type Attachment = {
   kind?: 'note' | 'file' | 'studio' | 'image'
   source?: string
 }
-export type Artifact = { id: string; kind: StudioKind; title: string }
+export type Artifact = {
+  id: string
+  kind: StudioKind
+  title: string
+  pageCount?: number
+  warnings?: string[]
+}
 export type SharedResult = Artifact | { id: string; kind: 'study'; title: string }
 export type Approval = Omit<ApprovalRequest, 'args'> & { at: number }
 export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | 'queued'

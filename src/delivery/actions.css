@@ -1,3 +1,16 @@
+.ly-result-notes {
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted);
+  padding: 5px 1px;
+}
+.ly-result-notes summary {
+  cursor: pointer;
+}
+.ly-result-notes p {
+  margin-top: 5px;
+}
 .ly-out-save,
 .ly-out-link {
   display: inline-flex;

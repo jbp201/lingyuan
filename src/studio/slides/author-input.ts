@@ -6,7 +6,7 @@ import { layouts, plainLine, themes } from './format'
 export interface Draft extends Omit<Slide, 'layout'> {
   layout?: SlideLayout
   grid?: Grid
-  lead?: boolean
+  directions?: string
 }
 export interface Brief {
   title?: string
@@ -22,7 +22,7 @@ const rawText = (value: unknown): string => {
   if (typeof value !== 'string') return ''
   return value
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/gu, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/gu, '')
     .trim()
 }
 const inline = (value: unknown) =>
@@ -134,8 +134,11 @@ function item(value: unknown): string {
     'explanation',
     '说明',
   )
+  const children = pick(row, 'bullets', 'items', 'details', 'points')
+  const description =
+    detail || (Array.isArray(children) ? children.map(inline).filter(Boolean).join('　') : '')
   const parts = [heading, measure].filter(Boolean).join('：')
-  return [parts, detail].filter(Boolean).join('｜')
+  return [parts, description].filter(Boolean).join('｜')
 }
 function prose(value: unknown): string {
   if (!Array.isArray(value)) return item(value)
@@ -175,9 +178,20 @@ function cell(value: unknown) {
 }
 function dataGrid(source: unknown, record: Fields): Grid | undefined {
   if (source == null) return
-  const spec = fields(source) ?? record
+  const root = fields(source) ?? record
+  const nested = fields(root.data)
+  const spec = nested ? { ...root, ...nested } : root
   const labels = pick(spec, 'categories', 'labels', 'xAxis')
-  const series = pick(spec, 'series', 'datasets')
+  let series = pick(spec, 'series', 'datasets')
+  const direct = pick(spec, 'values', 'data')
+  if (
+    Array.isArray(labels) &&
+    !series &&
+    Array.isArray(direct) &&
+    direct.every((v) => v == null || typeof v !== 'object')
+  ) {
+    series = [{ name: label(spec, 'name', 'seriesName', 'valueLabel', 'label') || '数值', values: direct }]
+  }
   if (Array.isArray(labels) && Array.isArray(series)) {
     if (!labels.length || !series.length || labels.length > 1500 || series.length > 59)
       throw new Error('图表需要 1 至 1,500 个类别和至少一列数值，请按主题拆分大表。')
@@ -217,7 +231,11 @@ function dataGrid(source: unknown, record: Fields): Grid | undefined {
     if (!header) header = matrix.shift()!
   } else if (rows.every((r) => fields(r))) {
     const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))]
-    if (!header) header = keys
+    if (!header) {
+      header = keys
+      if (keys.length === 2 && ['name', 'label', 'category'].includes(keys[0]) && keys[1] === 'value')
+        header = [label(spec, 'categoryLabel') || '类别', label(spec, 'valueLabel', 'seriesName') || '数值']
+    }
     const order = header.length === keys.length && header.every((s) => keys.includes(s)) ? header : keys
     matrix = rows.map((row) => order.map((key) => cell(row[key])))
   } else return
@@ -236,7 +254,7 @@ function objectSlide(source: unknown, index: number): Draft {
   if (!row) throw new Error('第 ' + (index + 1) + ' 页缺少标题和内容。')
   const format = pick(row, 'layout', 'type', 'kind', '版式')
   const chart = fields(row.chart)
-  let layout = layoutName(format) ?? layoutName(chart?.type ?? row.chartType)
+  let layout = layoutName(format) ?? layoutName(chart?.type ?? row.chartType ?? row.chart)
   const title = label(row, 'title', 'heading', 'headline', '标题')
   let subtitle = label(row, 'subtitle', 'subTitle', 'subheading', 'summary', '副标题')
   const notes = prose(
@@ -244,14 +262,41 @@ function objectSlide(source: unknown, index: number): Draft {
   )
   const kicker = label(row, 'kicker', 'section', 'chapter', 'eyebrow', '章节')
   const credit = prose(pick(row, 'source', 'sources', 'footnote', '来源'))
+  const directions = Object.entries(row)
+    .flatMap(([key, value]) => {
+      const field = key.toLowerCase().replace(/[_ -]/g, '')
+      if (
+        !/^(?:visual|design|layout|image)(?:suggestions?|notes?|guidance|brief|prompts?|description|instructions?|direction)?$/.test(
+          field,
+        ) &&
+        !/^(?:视觉|设计|配图|排版|布局)(?:说明|建议|提示|风格|描述)$/.test(key)
+      )
+        return []
+      if (field === 'layout' || field === 'image') return []
+      const text = prose(value)
+      return text ? ['设计说明　' + text] : []
+    })
+    .join('\n')
   const image = isFigure(row.image) ? row.image : undefined
   const coverArt =
     row.coverArt === 'fit' || row.coverArt === 'split' || row.coverArt === 'backdrop'
       ? row.coverArt
       : undefined
   const side = fields(row.compare) ?? fields(row.comparison) ?? row
-  const left = column(pick(side, 'left', 'before', '左栏')),
-    right = column(pick(side, 'right', 'after', '右栏'))
+  const duo =
+    layout === 'compare' && Array.isArray(side.columns) && side.columns.length === 2 ? side.columns : []
+  const left = [
+    label(side, 'leftTitle', 'leftHeading'),
+    column(pick(side, 'left', 'before', '左栏') ?? duo[0]),
+  ]
+    .filter(Boolean)
+    .join('\n')
+  const right = [
+    label(side, 'rightTitle', 'rightHeading'),
+    column(pick(side, 'right', 'after', '右栏') ?? duo[1]),
+  ]
+    .filter(Boolean)
+    .join('\n')
   const text = pick(
     row,
     'body',
@@ -266,19 +311,43 @@ function objectSlide(source: unknown, index: number): Draft {
     '正文',
     '内容',
   )
-  let body = prose(text)
+  const matrixBody =
+    Array.isArray(text) && text.length > 0 && text.every(Array.isArray) && layout && isData(layout)
+  let body = matrixBody ? '' : prose(text)
   const table = pick(row, 'table', 'grid', '表格')
-  const sourceData = table ?? chart ?? pick(row, 'data', 'rows', '数据') ?? (row.series ? row : undefined)
+  const external = pick(row, 'data', 'rows', '数据') ?? (matrixBody ? text : undefined)
+  const sourceData =
+    table ??
+    (chart
+      ? {
+          headers: row.headers ?? row.header,
+          data: external,
+          labels: row.labels,
+          series: row.series,
+          values: row.values,
+          category: row.category,
+          percent: row.percent,
+          ...chart,
+        }
+      : (external ?? (row.series || row.labels ? row : undefined)))
   let grid: Grid | undefined
   if (left && right) {
     layout = 'compare'
     body = left + '\n\n' + right
   } else if (row.metrics != null || row.stats != null) {
     layout = 'metrics'
-    body = prose(row.metrics ?? row.stats)
+    const metrics = row.metrics ?? row.stats
+    const list = fields(metrics)
+    const cards =
+      list && !pick(list, 'label', 'name', 'title', 'value')
+        ? Object.entries(list).map(([label, value]) =>
+            fields(value) ? { label, ...fields(value) } : { label, value },
+          )
+        : metrics
+    body = prose(cards) || body
   } else if (row.steps != null || row.timeline != null) {
     layout = 'steps'
-    body = prose(row.steps ?? row.timeline)
+    body = prose(row.steps ?? row.timeline) || body
   } else if (row.quote != null) {
     layout = 'quote'
     body = prose(row.quote)
@@ -293,7 +362,11 @@ function objectSlide(source: unknown, index: number): Draft {
       body = gridText(grid)
       if (table !== undefined || format === 'table') layout = 'table'
       else if (layout && !isData(layout)) layout = undefined
-    } else if (!body) body = prose(sourceData)
+    } else if (!body) {
+      body = prose(external ?? sourceData)
+      if (!body)
+        throw new Error('第 ' + (index + 1) + ' 页未读到有效数据。请提供表头和记录，或类别与系列。')
+    }
   }
   if (!title && !body && !subtitle && !image && !notes && !kicker && !credit)
     throw new Error('第 ' + (index + 1) + ' 页没有可用内容，请检查页面结构。')
@@ -302,6 +375,7 @@ function objectSlide(source: unknown, index: number): Draft {
     body,
     layout,
     notes,
+    directions: directions || undefined,
     grid,
     image,
     coverArt,
@@ -317,7 +391,7 @@ const directive =
   /^\s*(?:>\s*)?(讲稿|备注|讲者备注|演讲者备注|演讲备注|演讲稿|notes?|speaker notes|章节|来源|副标题|主题|本页主题|版式|布局|呈现|kicker|source|subtitle|theme|layout|build)\s*[：:]\s*(.*)$/i
 const pageLabel = /^(?:第\s*[一二三四五六七八九十百\d]+\s*[页张]|[Ss]lide\s*\d+)(?:\s*[:：、.．-]\s*|\s+|$)/
 function markdown(value: string): Brief {
-  const clean = value.replace(/\r\n?/g, '\n')
+  const clean = rawText(value)
   const blocks: string[][] = []
   let block: string[] = []
   const flush = () => {
@@ -334,7 +408,15 @@ function markdown(value: string): Brief {
       /^#{1,2}\s+\S/.test(line) ||
       (!explicit && /^###\s+\S/.test(line)) ||
       pageLabel.test(line.replace(/^#{1,4}\s+/, ''))
-    if (heading) flush()
+    if (
+      heading &&
+      !(
+        block.length === 1 &&
+        pageLabel.test(block[0].trim()) &&
+        !block[0].trim().replace(pageLabel, '').trim()
+      )
+    )
+      flush()
     block.push(line)
   }
   flush()
@@ -343,13 +425,17 @@ function markdown(value: string): Brief {
     while (group.length && !group[0].trim()) group.shift()
     const header = group[0]?.trim() || ''
     const heading = /^#{1,6}\s+/.test(header) || pageLabel.test(header)
-    const title =
+    let title =
       heading || !directive.test(header)
         ? plainLine(group.shift() || '')
             .replace(pageLabel, '')
             .trim()
         : ''
-    const draft: Draft = { title, body: '', notes: '', lead: /^#\s+/.test(header) }
+    if (heading && !title) {
+      while (group.length && !group[0].trim()) group.shift()
+      if (group.length && !directive.test(group[0])) title = plainLine(group.shift()!)
+    }
+    const draft: Draft = { title, body: '', notes: '' }
     const visible: string[] = [],
       notes: string[] = []
     let speaking = false
@@ -426,7 +512,10 @@ export function readBrief(content: unknown): Brief {
     if (
       /^(?:from\s+pptx\s+import|import\s+(?:pptx|pptxgenjs)\b|(?:let|var|const)\s+\w+\s*=\s*require\(['"]pptxgenjs|<!doctype\s+html)/i.test(
         text,
-      )
+      ) ||
+      (/^```(?:js|javascript|python[23]?|py|typescript|ts)\s*$/im.test(text) &&
+        /\b(?:pptxgenjs|pptx\s+import\s+Presentation|import\s+pptx)\b/i.test(text) &&
+        !/^#{1,2}\s+\S/m.test(text.replace(/```[\s\S]*?```/g, '')))
     )
       throw new Error('收到的是代码，无法直接生成演示。请使用逐页大纲或结构化幻灯片内容。')
     if (/^[{[]/.test(text)) {

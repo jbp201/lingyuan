@@ -152,6 +152,11 @@ export default function Delivery({
             中包含演讲备注
           </label>
         )}
+        {!notes && deck.slides.some((s) => /(?:^|\n)(?:合并前的)?完整原文\n/.test(s.notes)) && (
+          <p className="lyx-deck-notice">
+            部分页面只展示提要。关闭备注后，原文和补充材料将不会写入这个文件。
+          </p>
+        )}
         {count > 300 && <p className="lyx-error">分步后超过 300 页，请减少步骤或导出完整页面。</p>}
         {error && (
           <p className="lyx-error" role="alert">

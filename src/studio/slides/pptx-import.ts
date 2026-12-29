@@ -9,6 +9,15 @@ import { gridText } from './data'
 
 const nodes = (element: Document | Element, name: string) =>
   Array.from(element.getElementsByTagNameNS('*', name))
+function separator(raw: string | undefined, fallback: string) {
+  if (!raw || raw.length > 128) return fallback
+  try {
+    const value = decodeURIComponent(raw)
+    return /^[ \t　]{0,12}[:：｜|][ \t　]{0,12}$/.test(value) ? value : fallback
+  } catch {
+    return fallback
+  }
+}
 function shapeText(shape: Element): string {
   return nodes(shape, 'p')
     .map((p) =>
@@ -110,11 +119,9 @@ export async function readDeck(bytes: Uint8Array): Promise<Deck> {
         else if (role === 'kicker') kicker = value
         else if (role === 'source') source = value
         else if (role === 'value' && lastRole === 'metric' && lines.length)
-          lines[lines.length - 1] += '：' + value
+          lines[lines.length - 1] += separator(encoded, '：') + value
         else if (role === 'detail' && lines.length) {
-          const separator =
-            ['｜', '|', '：', ':'].find((mark) => encodeURIComponent(mark) === encoded) ?? '｜'
-          lines[lines.length - 1] += separator + value
+          lines[lines.length - 1] += separator(encoded, '｜') + value
         } else lines.push(value)
         lastRole = role
       } else if (value) {

@@ -15,6 +15,7 @@ import { layouts } from './outline'
 import { Canvas } from './Canvas'
 import { builds, revealCount } from './typography'
 import { arrangeDeck, inspectSlide } from './arrange'
+import { continuationCount, reflowOutline } from './reflow'
 import { DeckPreview, ThemeChoice, preview } from './CreateDeck'
 import { slideLayout } from './layout'
 
@@ -192,9 +193,15 @@ export function Design({ deck, save, close }: Props) {
 export function Arrange({ deck, save, close, goto }: Props & { goto: (at: number) => void }) {
   const [scope, choose] = useState<'page' | 'all'>('page')
   const [smart, enable] = useState(true)
+  const [recover, group] = useState(false)
+  const continuations = useMemo(() => continuationCount(deck), [deck])
+  const rebuild = scope === 'all' && recover
   const result = useMemo(
-    () => preview(() => arrangeDeck(deck, scope === 'all', smart)),
-    [deck, scope, smart],
+    () =>
+      preview(() =>
+        rebuild ? reflowOutline(deck) : { deck: arrangeDeck(deck, scope === 'all', smart), notices: [] },
+      ),
+    [deck, scope, smart, rebuild],
   )
   const notes = useMemo(
     () =>
@@ -216,7 +223,7 @@ export function Arrange({ deck, save, close, goto }: Props & { goto: (at: number
             icon={WandSparkles}
             tone="primary"
             disabled={!result.value}
-            onClick={() => result.value && save(result.value)}
+            onClick={() => result.value && save(result.value.deck)}
           >
             应用排版
           </Button>
@@ -235,16 +242,32 @@ export function Arrange({ deck, save, close, goto }: Props & { goto: (at: number
             ]}
           />
           <label className="lyx-check">
-            <input type="checkbox" checked={smart} onChange={(e) => enable(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={rebuild || smart}
+              disabled={rebuild}
+              onChange={(e) => enable(e.target.checked)}
+            />
             自动推荐版式
           </label>
         </div>
+        {scope === 'all' && (
+          <label className="lyx-check">
+            <input type="checkbox" checked={recover} onChange={(e) => group(e.target.checked)} />
+            合并同名文字续页并重新识别大纲{continuations ? '（' + continuations + ' 张续页）' : ''}
+          </label>
+        )}
         {result.value ? (
           <>
-            <DeckPreview key={scope + String(smart)} deck={result.value} start={result.value.active} />
+            <DeckPreview
+              key={scope + String(smart) + String(rebuild)}
+              deck={result.value.deck}
+              start={result.value.deck.active}
+            />
             <p className="lyx-muted">
-              排版后共 {result.value.slides.length}{' '}
-              页。长内容与数据表会拆页，原讲稿保留在对应的第一页。确认后可撤销。
+              排版后共 {result.value.deck.slides.length}{' '}
+              页。长内容与数据表会拆页，原讲稿保留在对应的第一页。{result.value.notices.join('')}
+              确认后可撤销。
             </p>
           </>
         ) : (

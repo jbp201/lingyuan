@@ -1,4 +1,13 @@
-import { clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from 'pdf-lib'
+import {
+  clip,
+  concatTransformationMatrix,
+  drawObject,
+  endPath,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
+  rgb,
+} from 'pdf-lib'
 import type { SlideTheme } from '../studio/model'
 import { slideLayout } from '../studio/slides/layout'
 import { bodyLines, themes } from '../studio/slides/outline'
@@ -153,17 +162,48 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
   if (piece.shape === 'rect' && piece.opacity !== undefined) {
     sheet.flush()
     const color = Number.parseInt(piece.color.slice(1), 16)
-    const fill = rgb((color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255)
-    const flat = w * (piece.fade ?? 1)
-    const band = (left: number, width: number, opacity: number) =>
-      sheet.page.drawRectangle({ x: left, y: sheet.height - y - h, width, height: h, color: fill, opacity })
-    band(x, flat, piece.opacity)
-    if (flat < w) {
-      const count = 96
-      const width = (w - flat) / count
-      for (let i = 0; i < count; i++)
-        band(x + flat + i * width, width, piece.opacity * (1 - (i + 0.5) / count))
+    const red = color >> 16,
+      green = (color >> 8) & 255,
+      blue = color & 255
+    const bottom = sheet.height - y - h
+    if (piece.fade === undefined) {
+      sheet.page.drawRectangle({
+        x,
+        y: bottom,
+        width: w,
+        height: h,
+        color: rgb(red / 255, green / 255, blue / 255),
+        opacity: piece.opacity,
+      })
+      return
     }
+    // A single soft mask avoids seams between adjacent translucent bands
+    // and repeated colour rounding. The picture and all text remain separate.
+    const ctx = sheet.book.pdf.context
+    const width = Math.ceil(piece.w)
+    const mask = new Uint8Array(width)
+    const paint = new Uint8Array(width * 3)
+    for (let i = 0; i < width; i++) {
+      mask[i] = Math.round(255 * piece.opacity * Math.min(1, (1 - (i + 0.5) / width) / (1 - piece.fade)))
+      paint.set([red, green, blue], i * 3)
+    }
+    const image = {
+      Type: 'XObject',
+      Subtype: 'Image',
+      Width: width,
+      Height: 1,
+      BitsPerComponent: 8,
+      Interpolate: true,
+    }
+    const alpha = ctx.register(ctx.flateStream(mask, { ...image, ColorSpace: 'DeviceGray' }))
+    const strip = ctx.register(ctx.flateStream(paint, { ...image, ColorSpace: 'DeviceRGB', SMask: alpha }))
+    const key = sheet.page.node.newXObject('LYWash', strip)
+    sheet.page.pushOperators(
+      pushGraphicsState(),
+      concatTransformationMatrix(w, 0, 0, h, x, bottom),
+      drawObject(key),
+      popGraphicsState(),
+    )
     return
   }
   if (piece.shape === 'rect') return sheet.rect(x, y, w, h, piece.color)
@@ -222,13 +262,18 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
   if (piece.shape === 'text' && piece.value) {
     const display =
       record.equation && piece.align === 'center' && piece.role === 'line' && !containsEquation(piece.value)
-    const shown = await textBox(sheet, piece.value, x, y, w, h, (piece.size ?? 24) * scale, {
+    const literal = !display && !containsEquation(piece.value)
+    const value =
+      literal && !piece.clipped && piece.rows?.length && !piece.value.includes('\n')
+        ? piece.rows.join('\n')
+        : piece.value
+    const shown = await textBox(sheet, value, x, y, w, h, (piece.size ?? 24) * scale, {
       color: piece.color,
       bold: !!piece.bold,
       align: piece.align,
       display,
       minSize: 7.5,
-      literal: !display && !containsEquation(piece.value),
+      literal,
     })
     if (!shown) throw new Error('文字放不下，请缩短内容或使用自动排版。')
   }

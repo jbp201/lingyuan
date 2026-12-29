@@ -3,16 +3,18 @@ import type { ChatEntry } from '../core/types'
 import { taskHint } from '../core/task-mode'
 import { fileInstruction, replyFiles, titleOf } from './files'
 
-type OfficeKind = 'document' | 'slides' | 'sheet'
+type OfficeKind = 'document' | 'slides' | 'sheet' | 'pdf'
 const label: Record<OfficeKind, string> = {
   slides: '可编辑的 PPTX 演示文稿',
   document: '可编辑的 Word 文档',
   sheet: '可编辑的 Excel 工作簿',
+  pdf: '可下载的 PDF 文件',
 }
 
 function officeType(text: string): OfficeKind | undefined {
   const h = taskHint(text)
-  return h.direct && (h.format === 'document' || h.format === 'sheet' || h.format === 'slides')
+  return h.direct &&
+    (h.format === 'document' || h.format === 'sheet' || h.format === 'slides' || h.format === 'pdf')
     ? h.format
     : undefined
 }
@@ -21,7 +23,7 @@ export function deliveryInstruction(request: string, project: boolean) {
   const hint = taskHint(request)
   const toolGuide = [
     '交付优先。以用户这次要拿到的结果决定工具，即使已选择角色，也要遵循用户最新的格式要求。问题说明或只看示例才直接回答。涉及原文件的修改先读取，永远不要假称已运行、下载或发送。',
-    'Word、表格、PPT 通过 create_work 创建可编辑作品。演示用 slides，每一页以 ## 标题开头，紧跟正文、要点或表格。Word 用 document，内容为完整 Markdown。工作簿用 sheet，内容为带表头的制表符数据。题目、文件与版式已足够明确时直接调用，缺少关键内容时用 ask_user 只问最关键的问题。',
+    '用 create_work 创建完整的 Word、Excel、PPT、PDF。题目、文件与要求足够明确时直接调用，缺少关键内容时用 ask_user 只问最关键的问题。',
     fileInstruction(project),
   ]
   if (kind)
@@ -34,7 +36,7 @@ export function deliveryInstruction(request: string, project: boolean) {
     )
   if (kind === 'slides')
     toolGuide.push(
-      '先确定主题。没有主题也没有可用材料时先问主题，不要编造无关题目。每页只讲一个观点。给出题目明确的封面和有内容的正文页，按内容组织为步骤、比较、关键指标或小结。没有数据就不编造数据。',
+      '没有主题也没有可用材料时先问主题。每页只讲一个观点，含封面，按要求传 page_count，用 ## 分页。正文控制在四个短要点内，长解释放进讲者备注，不写画面建议。对照数据用完整表格。没有数据就不编造数据。以生成结果中实际页数为准。',
     )
   if (hint.direct && hint.format === 'files')
     toolGuide.push(

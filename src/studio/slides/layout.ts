@@ -110,8 +110,13 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
       })
   }
   box(0, 0, 1280, 720, c.base)
-  if (layout === 'cover' || layout === 'section') {
-    const chapter = layout === 'section'
+  if (
+    layout === 'cover' ||
+    layout === 'section' ||
+    (layout === 'closing' && lines.length <= 1 && em(body) <= 112)
+  ) {
+    const chapter = layout !== 'cover'
+    const centered = layout === 'closing' && em(title) <= 50
     const full = em(title) > 54 || em(body) + em(subtitle || '') > 119
     const shortImage = !!slide.image && !chapter
     const backdrop = shortImage && slide.coverArt === 'backdrop'
@@ -182,7 +187,7 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
           )
       }
     }
-    const size = chapter ? 64 : shortImage ? 65 : 72
+    const size = centered && !body ? 83 : chapter ? 64 : shortImage ? 65 : 72
     const k = height(kicker, available, 65, 21.34)
     const t = height(title, available, full ? 328 : 272, size)
     const s = height(subtitle, available, subtitle && body ? 105 : 155, 30.67)
@@ -200,7 +205,19 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
       bold = false,
     ) => {
       if (!value) return
-      text(value, x, top, available, h * ratio, pt, color, role, bold)
+      text(
+        value,
+        x,
+        top,
+        available,
+        h * ratio,
+        pt,
+        color,
+        role,
+        bold,
+        undefined,
+        centered ? { align: 'center' } : {},
+      )
       top += h * ratio
     }
     if (k) {
@@ -223,25 +240,30 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
   const rowList = (left: number, top: number, width: number, space: number, ordered: boolean) => {
     if (!lines.length) return
     const entries = lines.map(splitPoint)
-    const labeled = entries.every((s) => s.detail && em(s.label) <= 18)
+    const labeled = entries.some((s) => s.detail) && entries.every((s) => !s.detail || em(s.label) <= 18)
     const lead = ordered ? 70 : labeled ? 0 : 42
     const labelW = labeled
-      ? clamp(Math.max(...entries.map((s) => em(s.label))) * 30 + 21, width * 0.22, width * 0.405)
+      ? clamp(
+          Math.max(...entries.map((s) => (s.detail ? em(s.label) : 0))) * 30 + 21,
+          width * 0.22,
+          width * 0.405,
+        )
       : 0
     const textX = left + lead + (labeled ? labelW + 28 : 0)
     const contentW = width - (textX - left)
     const measure = (px: number) =>
       entries.map((s) => {
         const rhs = height(
-          labeled ? s.detail : s.label + (s.detail ? (s.joiner || '｜') + s.detail : ''),
-          contentW,
+          labeled ? s.detail || s.label : s.label + (s.detail ? (s.joiner || '｜') + s.detail : ''),
+          labeled && !s.detail ? width - lead : contentW,
           space,
           px,
         )
-        const lhs = labeled ? height(s.label, labelW, space, px) : 0
+        const lhs = labeled && s.detail ? height(s.label, labelW, space, px) : 0
         return Math.max(lhs, rhs, 30)
       })
-    let px = typeSize(ordered ? 29.34 : lines.length <= 3 ? 33.34 : 29.34)
+    const brief = lines.length <= 4 && em(body) < 77
+    let px = typeSize(ordered ? 29.34 : brief && width > 900 ? 37.34 : lines.length <= 3 ? 33.34 : 29.34)
     let sizes = measure(px)
     const gapMin = Math.min(18, space / Math.max(2, lines.length * 6))
     const used = () => sizes.reduce((a, b) => a + b, 0)
@@ -258,8 +280,10 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
       const step = i + 1
       const rowH = sizes[i] * scale
       if (ordered) text(ordinal(step), left, at, 56, rowH, Math.min(px, 27), c.brand, undefined, true, step)
-      if (labeled) {
-        text(entry.label, left + lead, at, labelW, rowH, px, c.ink, 'line', true, step)
+      if (labeled && !entry.detail) {
+        text(entry.label, left + lead, at, width - lead, rowH, px, c.ink, 'line', false, step)
+      } else if (labeled) {
+        text(entry.label, left + lead, at, labelW, rowH, px, c.brand, 'line', true, step)
         text(entry.detail, textX, at, contentW, rowH, px, c.ink, 'detail', false, step, {
           joiner: entry.joiner,
         })
@@ -276,6 +300,34 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
     })
   }
 
+  // When the heading and framing sentence can stand alone, set them as
+  // one left-hand headline and give the evidence its own reading column.
+  if (
+    layout === 'bullets' &&
+    subtitle &&
+    title &&
+    lines.length >= 2 &&
+    lines.length <= 4 &&
+    em(subtitle) <= 36 &&
+    em(title) <= 16 &&
+    em(kicker || '') <= 20 &&
+    em(body) <= 92 &&
+    lines.every((line) => em(line) <= 34) &&
+    !lines.every((line) => splitPoint(line).detail)
+  ) {
+    const width = 410
+    const k = height(kicker, width, 56, 21.34)
+    const t = height(title, width, 230, 56)
+    const s = height(subtitle, width, 122, 26.67)
+    const start = 332 - (k + t + s + (k ? 21 : 0) + 24) / 2
+    const head = start + k + (k ? 21 : 0)
+    text(kicker, x, start, width, k, 21.34, c.brand, 'kicker', true)
+    text(title, x, head, width, t, 56, c.brand, 'title', true)
+    text(subtitle, x, head + t + 24, width, s, 26.67, c.ink, 'subtitle')
+    rowList(548, 104, 660, 493, false)
+    footer(c.brand)
+    return result
+  }
   if (layout === 'closing' && em(title) <= 35 && em(subtitle || '') <= 60 && em(kicker || '') <= 36) {
     const side = 488
     box(0, 0, side, 720, c.brand)
@@ -346,10 +398,11 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
   }
   if (layout === 'quote' || (layout === 'bullets' && lines.length === 1 && em(body) < 82)) {
     const content = layout === 'quote' ? body : lines[0]
-    const block = height(content, w - 85, h - 56, 46.67)
+    const emphasis = layout === 'quote' && em(content) < 45 ? 56 : 46.67
+    const block = height(content, w - 85, h - 56, emphasis)
     const at = y + (h - block) * 0.4
     box(x, at, 6, block, c.brand, 1)
-    text(content, x + 53, at, w - 85, block, 46.67, c.ink, 'line', false, 1)
+    text(content, x + 53, at, w - 85, block, emphasis, c.ink, 'line', false, 1)
     return result
   }
   if (layout === 'compare' && lines.length > 1) {
@@ -361,7 +414,11 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
     const groups = explicit.length === 2 ? explicit : [lines.slice(0, split), lines.slice(split)]
     const sides = groups.map((group) => {
       const pair = splitPoint(group[0])
-      return { lead: pair.label, body: [pair.detail, ...group.slice(1)].filter(Boolean).join('\n') }
+      return {
+        lead: pair.label,
+        joiner: pair.joiner,
+        body: [pair.detail, ...group.slice(1)].filter(Boolean).join('\n'),
+      }
     })
     const [a, b] = sides.map((side) => em(side.body))
     const gap = 74
@@ -369,6 +426,11 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
     const widths = [width, w - gap - width]
     const hasText = !!(a + b)
     const titleH = Math.max(...sides.map((s, i) => height(s.lead, widths[i], h * 0.33, 35.34)))
+    const bodySize = Math.max(a, b) > 115 ? 27.34 : 29.34
+    const bodyH = Math.max(
+      ...sides.map((s, i) => height(s.body, widths[i], Math.max(24, h - titleH - 50), bodySize)),
+    )
+    const leadY = y + clamp((h - titleH - bodyH - 39) * 0.39, Math.min(17, h * 0.04), 77)
     for (const [i, side] of sides.entries()) {
       const col = i === 0 ? 1 : 2
       const left = i ? x + width + gap : x
@@ -376,13 +438,24 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
       if (!hasText) {
         text(side.lead, left, y + 20, tw, h - 40, 39.34, c.ink, 'line', true, col, { column: col })
       } else {
-        const leadY = y + Math.min(24, h * 0.055)
         text(side.lead, left, leadY, tw, titleH, 35.34, c.ink, 'line', true, col, { column: col })
         const rule = leadY + titleH + 16
         box(left, rule, tw, 3, i ? seriesSecond(effective) : c.brand, col)
         const available = y + h - rule - 26
-        const measure = height(side.body, tw, available, 27.34)
-        text(side.body, left, rule + 23, tw, measure, 27.34, c.ink, 'line', false, col, { column: col })
+        const measure = height(side.body, tw, available, bodySize)
+        text(
+          side.body,
+          left,
+          rule + 23,
+          tw,
+          measure,
+          bodySize,
+          c.ink,
+          side.joiner ? 'detail' : 'line',
+          false,
+          col,
+          { column: col, joiner: side.joiner },
+        )
       }
     }
     if (!hasText) box(x + width + gap / 2, y + 44, 2, h - 88, c.soft, 2)
@@ -399,10 +472,13 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
       rowList(x, y, w, h, true)
       return result
     }
-    const start = y + h * 0.1,
-      numberH = 68
+    const numberH = 68
     const tw = each - 32
     const labelH = Math.max(...entries.map((e) => height(e.label, tw, Math.min(101, h * 0.24), 30.67)))
+    const details = Math.max(
+      ...entries.map((e) => height(e.detail, tw, Math.max(32, h - 110 - labelH), 23.34)),
+    )
+    const start = y + Math.max(8, (h - numberH - labelH - (details ? 28 : 13) - details) * 0.4)
     const detailY = start + numberH + labelH + 28
     entries.forEach((entry, i) => {
       const left = x + i * each
@@ -420,7 +496,11 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
   }
   if (layout === 'metrics' && lines.length) {
     const entries = lines.map(metric)
-    if (entries.length > 4 || h < 275 || entries.some((e) => em(e.label) > 24 || em(e.value) > 24)) {
+    if (
+      entries.length > 4 ||
+      h < 275 ||
+      entries.some((e) => em(e.label) > 24 || em(e.value) > 24 || em(e.detail) > 94)
+    ) {
       rowList(x, y, w, h, true)
       return result
     }
@@ -446,11 +526,14 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
         'value',
         true,
         step,
-        center,
+        { ...center, joiner: item.separator },
       )
       const detailY = start + labelH + numberH + 22
       const dh = height(item.detail, tw, y + h - detailY, 23.34)
-      text(item.detail, left, detailY, tw, dh, 23.34, c.ink, 'detail', false, step, center)
+      text(item.detail, left, detailY, tw, dh, 23.34, c.ink, 'detail', false, step, {
+        ...center,
+        joiner: item.pipe,
+      })
     })
     return result
   }

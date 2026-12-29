@@ -32,7 +32,7 @@ export interface Piece {
   opacity?: number
   /** Keep the contrast wash opaque enough for the entire text column. */
   fade?: number
-  joiner?: '：' | ':' | '｜' | '|'
+  joiner?: string
   step?: number
   chart?: ChartData
   table?: CellStyle
@@ -277,22 +277,23 @@ export function labelDetail(line: string) {
 /** Keep prose punctuation when splitting a short heading from its explanation. */
 export function splitPoint(line: string) {
   const parts = labelDetail(line)
-  const pipe = line.match(/[|｜]/)?.[0]
-  if (parts.detail && parts.label) return { ...parts, joiner: pipe as '|' | '｜' }
-  const hit = line.match(/^([^:：]{1,19})([:：])\s*(.+)$/)
+  if (parts.detail && parts.label)
+    return { ...parts, joiner: line.slice(parts.label.length, line.length - parts.detail.length) }
+  const hit = line.match(/^([^:：]{1,19}?)(\s*[:：]\s*)(.+)$/)
   if (
     hit &&
     !/^(?:https?|mailto|ftp|[0-9 ]+)$/i.test(hit[1].trim()) &&
     hit[3].trim() &&
     !hit[3].startsWith('//')
   )
-    return { label: hit[1].trim(), detail: hit[3].trim(), joiner: hit[2] as ':' | '：' }
+    return { label: hit[1].trim(), detail: hit[3].trim(), joiner: hit[2] }
   return { label: line, detail: '', joiner: undefined }
 }
 export function metric(line: string) {
   const parts = labelDetail(line)
-  const match = parts.label.match(/^(.+?)\s*[:：]\s*(.+)$/)
+  const match = parts.label.match(/^(.+?)(\s*[:：]\s*)(.+)$/)
+  const pipe = parts.detail ? line.slice(parts.label.length, line.length - parts.detail.length) : undefined
   return match
-    ? { label: match[1], value: match[2], detail: parts.detail }
-    : { label: '', value: parts.label, detail: parts.detail }
+    ? { label: match[1], value: match[3], detail: parts.detail, separator: match[2], pipe }
+    : { label: '', value: parts.label, detail: parts.detail, separator: undefined, pipe }
 }

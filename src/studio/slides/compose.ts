@@ -6,9 +6,16 @@ import { isData, readGrid, toChart, type Grid } from './data'
 import { chartType } from './arrange'
 import { em, labelDetail, metric } from './typography'
 import { assertDeck, paginate } from './paginate'
+import { structure, sourceText, joinProse, looksLikeCover } from './brief-structure'
+import { settlePages, type SourcePage } from './page-count'
 
 const themeFor = (value: string): SlideTheme => {
-  if (/论文|学术|答辩|研究|课程|课题|学院|校园|讲座|科研|教学|图书馆/.test(value)) return 'campus'
+  if (
+    /论文|学术|答辩|研究|课程|课题|学院|校园|讲座|科研|教学|图书馆|课堂|大一|新生|大学|学生|学习笔记|共享笔记/.test(
+      value,
+    )
+  )
+    return 'campus'
   if (/营销|季度|月度|经营|财务|运营|销售|商业|业务|预算|董事会/.test(value)) return 'business'
   if (/环保|自然|生态|植物|低碳|森林|绿色/.test(value)) return 'forest'
   if (/夜间|夜幕|星空|光影|天文/.test(value)) return 'night'
@@ -45,7 +52,7 @@ function choose(draft: Draft, first: boolean, last: boolean): SlideLayout {
   if (/^\$\$[^\n]+\$\$/.test(draft.body)) return 'equation'
   const lines = bodyLines(draft.body)
   const heading = draft.title
-  if (first && (draft.lead || lines.length <= 2) && em(draft.body) < 88) return 'cover'
+  if (first && looksLikeCover(heading, draft.body)) return 'cover'
   if (draft.image) return 'image'
   if (last && /总结|结论|下一步|行动建议|展望|致谢|结束语|感谢聆听|答疑|Q\s*&\s*A/i.test(heading))
     return 'closing'
@@ -88,9 +95,48 @@ function choose(draft: Draft, first: boolean, last: boolean): SlideLayout {
   }
   return 'bullets'
 }
+/** Keep short surrounding context outside the editable grid. A paragraph
+ * around a Markdown table must not turn the entire page into pipe characters. */
+function embeddedGrid(value: string) {
+  const lines = value.split('\n')
+  const rule = lines.findIndex(
+    (l, i) => i > 0 && lines[i - 1].includes('|') && l.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*\|/.test(l),
+  )
+  if (rule < 1) return
+  let last = rule + 1
+  while (last < lines.length && lines[last].includes('|')) last++
+  const context = lines
+    .slice(0, rule - 1)
+    .concat(lines.slice(last))
+    .filter((s) => s.trim())
+  if (!context.length || context.some((s) => s.includes('|'))) return
+  return { body: lines.slice(rule - 1, last).join('\n'), description: context.map(plainLine).join('\n') }
+}
 function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide; grid?: Grid } {
   let { grid } = draft
   let body = draft.body
+  if (!draft.layout || draft.layout === 'equation') {
+    const math = body.match(/^\s*\$\$\s*\n([\s\S]*?)\n\s*\$\$[ \t]*(?:\n|$)([\s\S]*)$/)
+    if (math)
+      body =
+        '$$' +
+        math[1].trim().replace(/\s*\n\s*/g, ' ') +
+        '$$' +
+        (math[2].trim() ? '\n' + math[2].trim() : '')
+  }
+  if (!grid && (!draft.layout || isData(draft.layout))) {
+    const embedded = embeddedGrid(body)
+    if (embedded) {
+      try {
+        grid = readGrid(embedded.body)
+        body = embedded.body
+        draft.subtitle = [draft.subtitle, embedded.description].filter(Boolean).join('\n')
+        draft.layout ??= 'table'
+      } catch {
+        /* Keep malformed source as plain text. */
+      }
+    }
+  }
   if (!grid && tableLike(body)) {
     try {
       grid = readGrid(body)
@@ -100,7 +146,7 @@ function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide;
       /* A malformed table is retained as editable text. */
     }
   }
-  let layout = choose({ ...draft, grid }, first, last)
+  let layout = choose({ ...draft, body, grid }, first, last)
   if (isData(layout)) {
     try {
       grid ??= readGrid(body, layout !== 'table')
@@ -127,36 +173,80 @@ function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide;
   }
 }
 
-/** Create a native editable deck. The same conversion powers pasted outlines,
- * chat-created works, native-file delivery and structured local calls.
- * Explicit layouts win. The only new pages are requested covers and real overflow. */
-export function composeDeck(title: string, content: unknown, theme?: SlideTheme): Deck {
+export interface ComposeOptions {
+  theme?: SlideTheme
+  pageCount?: number
+}
+export interface Composition {
+  deck: Deck
+  notices: string[]
+  condensedPages: number[]
+}
+
+/** A caller delivering a file can give the reader a precise page count and
+ * distinguish a verbatim layout from an outline with full notes attached. */
+export function composePresentation(
+  title: string,
+  content: unknown,
+  options: ComposeOptions = {},
+): Composition {
   const brief = readBrief(content)
+  if (brief.pages.length > 300) throw new Error('每份演示最多 300 页，请拆分后再试。')
+  if (options.pageCount && brief.pages.length > options.pageCount)
+    brief.pages = joinProse(brief.pages).pages
   const name = brief.title?.trim() || title.trim()
   const palette =
-    themeName(theme) ??
+    themeName(options.theme) ??
     brief.theme ??
-    themeFor([name, ...brief.pages.slice(0, 4).map((s) => s.title)].join(' '))
-  const slides: Slide[] = []
-  if (brief.cover === true && brief.pages[0]?.layout !== 'cover' && name)
-    slides.push({ ...emptySlide(), layout: 'cover', title: name })
+    themeFor(
+      [
+        name,
+        ...brief.pages.slice(0, 4).map((s) => s.title),
+        brief.pages[0]?.subtitle,
+        brief.pages[0]?.body.slice(0, 80),
+      ].join(' '),
+    )
+  const groups: SourcePage[] = []
+  const lead = brief.pages[0]
+  const authoredCover =
+    lead?.layout === 'cover' ||
+    (!lead?.layout && lead?.title === name && !lead.grid && looksLikeCover(lead.title, lead.body))
+  if (!lead || (brief.cover === true && !authoredCover && name)) {
+    const cover: Slide = { ...emptySlide(), layout: 'cover', title: name }
+    groups.push({ original: cover, pages: [cover], raw: name, condensed: false, directions: false })
+  }
+  let planned = groups.length
   for (const [i, input] of brief.pages.entries()) {
-    const first = !slides.length && brief.cover !== false
-    const draft = { ...input }
+    const first = !groups.length && brief.cover !== false
+    const { draft, condensed, directions } = structure(input, first, i === brief.pages.length - 1)
     if (!draft.title) draft.title = i === 0 && name ? name : ''
     const { slide, grid } = normalize(draft, first, i === brief.pages.length - 1)
     if (slide.image)
       budget(
-        slides.map((s) => s.image),
+        groups.map((s) => s.original.image),
         slide.image,
       )
-    for (const page of paginate(slide, palette, grid)) {
-      if (slides.length >= 300) throw new Error('排版后超过 300 页，请按章节分开制作。')
-      slides.push(page)
-    }
+    const pages = paginate(slide, palette, grid)
+    planned += pages.length
+    if (planned > 300) throw new Error('排版后超过 300 页，请按章节分开制作。')
+    const chartRequested = draft.layout && isData(draft.layout) && draft.layout !== 'table'
+    const gridFallback = !!chartRequested && pages.some((page) => page.layout === 'table')
+    groups.push({ original: slide, pages, raw: sourceText(input), condensed, directions, gridFallback })
   }
-  if (!slides.length) slides.push({ ...emptySlide(), layout: 'cover', title: name })
-  return { kind: 'slides', slides, theme: palette, active: 0 }
+  const { slides, condensedPages, notices } = settlePages(
+    groups,
+    palette,
+    name,
+    options.pageCount,
+    brief.cover !== false,
+  )
+  const deck: Deck = { kind: 'slides', slides, theme: palette, active: 0 }
+  if (options.pageCount !== undefined) assertDeck(deck)
+  return { deck, notices, condensedPages }
+}
+
+export function composeDeck(title: string, content: unknown, theme?: SlideTheme, pageCount?: number): Deck {
+  return composePresentation(title, content, { theme, pageCount }).deck
 }
 
 /** The browser/desktop/Android client owns saving and naming the file. */
@@ -164,8 +254,9 @@ export async function composePptx(
   title: string,
   content: unknown,
   theme?: SlideTheme,
+  pageCount?: number,
 ): Promise<Uint8Array> {
-  const deck = composeDeck(title, content, theme)
+  const deck = composeDeck(title, content, theme, pageCount)
   if (!deck.slides.some((s) => s.title.trim() || s.body.trim() || s.image || s.subtitle))
     throw new Error('演示内容为空，请先提供主题或逐页大纲。')
   assertDeck(deck)

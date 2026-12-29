@@ -151,9 +151,11 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
     if (['steps', 'metrics'].includes(slide.layout) && bodyLines(slide.body).length > 8)
       throw new Error('第 ' + (index + 1) + ' 页条目过多，请先使用自动排版拆分。')
     const all = slideLayout(slide, deck.theme, index + 1, deck.slides.length)
+    const heading = all.find((piece) => piece.role === 'title')
     const masterName = [
       themes[theme].label,
       layouts[slide.layout],
+      heading?.align === 'center' ? '居中' : heading && heading.w < 445 ? '侧题' : '',
       slide.layout === 'cover' && slide.image
         ? { fit: '全图', split: '分栏', backdrop: '底图' }[slide.coverArt || 'fit']
         : '',

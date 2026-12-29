@@ -47,6 +47,7 @@ function fits(slide: Slide, theme: SlideTheme, comfortable = true) {
   }
   return true
 }
+export { fits as slideFits }
 
 /** Prefer punctuation over breaking an English word or a Chinese clause.
  * The text is never truncated to the preview's pixel budget. */
@@ -84,7 +85,12 @@ function tablePages(slide: Slide, theme: SlideTheme, grid: Grid): Slide[] {
     if (isData(layout) && layout !== 'table') {
       try {
         const chart = toChart(g, layout)
-        if (chart.labels.some((s) => em(s) > 24) || chart.series.some((s) => em(s.name) > 42))
+        const labelLimit = layout === 'bars' ? 8.8 : Math.max(1, (965 / chart.labels.length - 24) / 21)
+        const legendLimit = (1134 / chart.series.length - 62) / 18
+        if (
+          chart.labels.some((s) => em(s) > labelLimit) ||
+          chart.series.some((s) => em(s.name) > legendLimit)
+        )
           layout = 'table'
       } catch {
         layout = 'table'
@@ -163,15 +169,24 @@ function textPages(slide: Slide, theme: SlideTheme): Slide[] {
     if (fits(slide, theme, false)) return [slide]
   }
   const pages: Slide[] = []
-  const entries = lines.flatMap((line) => phrases(line, layout === 'image' ? 86 : 125))
+  // Keep a step or measure and its explanation together whenever they fit
+  // as one row. Exceptionally long entries become prose, never stray values.
+  const structured = layout === 'metrics' || layout === 'steps'
+  const entries = lines.flatMap((line) => {
+    if (structured && em(line) <= 315 && fits(fragment(slide, 0, line), theme, false))
+      return [{ value: line, prose: false }]
+    return phrases(line, layout === 'image' ? 86 : 125).map((value) => ({ value, prose: structured }))
+  })
   let cursor = 0
   while (cursor < entries.length) {
     if (pages.length >= 300) throw tooLong()
-    let style: SlideLayout = layout === 'compare' ? 'bullets' : layout
+    const prose = entries[cursor].prose
+    let style: SlideLayout = layout === 'compare' || prose ? 'bullets' : layout
     if (pages.length && ['image', 'cover', 'section'].includes(style)) style = 'bullets'
     const group: string[] = []
     while (cursor < entries.length && group.length < amount) {
-      const text = [...group, entries[cursor]].join('\n')
+      if (entries[cursor].prose !== prose) break
+      const text = [...group, entries[cursor].value].join('\n')
       if (group.length && em(text) > 265) break
       const candidate = fragment(slide, pages.length, text, style)
       if (!fits(candidate, theme)) {
@@ -185,7 +200,7 @@ function textPages(slide: Slide, theme: SlideTheme): Slide[] {
           continue
         }
       }
-      group.push(entries[cursor++])
+      group.push(entries[cursor++].value)
     }
     pages.push(fragment(slide, pages.length, group.join('\n'), style))
   }

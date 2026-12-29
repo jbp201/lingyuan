@@ -650,7 +650,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     const tools: Tool[] = [
       arithmeticTool,
       questionTool((q, ctx) => waitForInput(tid, runId, q, ctx.signal)),
-      ...workTools(thread.project, addArtifact, !user.sentBy && !user.planStep),
+      ...workTools(thread.project, addArtifact, !user.sentBy && !user.planStep, user.text),
       ...plannerTools(account, { thread: tid, project: thread.project }),
       createSceneTool(account),
       createBoardTool(account),

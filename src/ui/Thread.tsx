@@ -760,10 +760,22 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             <FileText size={22} />
             <span className="row-data">
               <ArtifactLabel id={item.id} title={item.title} />
-              <small>{kindLabels[item.kind]} · 打开编辑</small>
+              <small>
+                {kindLabels[item.kind]}
+                {item.pageCount ? ' · 生成时 ' + item.pageCount + ' 页' : ''} ·{' '}
+                {item.kind === 'pdf' ? '打开阅读' : '打开编辑'}
+              </small>
             </span>
             <ArrowRight size={16} />
           </button>
+          {!!item.warnings?.length && (
+            <details className="ly-result-notes">
+              <summary>排版说明 · {item.warnings.length}</summary>
+              {item.warnings.map((notice, index) => (
+                <p key={index}>{notice}</p>
+              ))}
+            </details>
+          )}
           {!t.origin && <WorkActions item={item} thread={t} />}
           {item.kind === 'document' && !edit && !t.origin && (
             <button className="ly-revise-copy" onClick={() => choosePaper(t.id, item.id)}>

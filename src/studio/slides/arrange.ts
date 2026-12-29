@@ -1,6 +1,7 @@
 import type { Deck, Slide, SlideLayout, SlideTheme } from '../model'
 import { gridText, isData, pageData, parseData, readGrid, safeRowCount, toChart, type Grid } from './data'
 import { slideLayout } from './layout'
+import { paginate } from './paginate'
 import { barSeries, bodyLines } from './format'
 import { builds, em, metric, wrapText } from './typography'
 
@@ -17,7 +18,13 @@ function inspectPage(slide: Slide, theme: SlideTheme): Problem[] {
   const issues: Problem[] = []
   const warn = (message: string, blocking = false) => issues.push({ message, blocking })
   if (!slide.title.trim()) warn('标题为空。')
-  if (!slide.body.trim() && !slide.image && slide.layout !== 'cover' && slide.layout !== 'section')
+  if (
+    !slide.body.trim() &&
+    !slide.image &&
+    slide.layout !== 'cover' &&
+    slide.layout !== 'section' &&
+    slide.layout !== 'closing'
+  )
     warn('正文为空。')
   if (slide.layout === 'equation' && !/^\s*\$\$[^\n]+\$\$/.test(slide.body))
     warn('公式页第一行请用双美元符号包围完整表达式。')
@@ -84,7 +91,7 @@ export function recommend(slide: Slide): SlideLayout {
     ['cover', 'section', 'closing', 'quote', 'equation'].includes(layout)
   )
     return layout
-  if (isData(layout)) return layout
+  if (isData(layout) || layout === 'compare' || layout === 'metrics' || layout === 'steps') return layout
   const lines = bodyLines(body)
   if (lines.length < 2) return layout
   if (body.includes('\t') || /\|\s*:?-{3,}/.test(body)) {
@@ -111,7 +118,14 @@ export function recommend(slide: Slide): SlideLayout {
       return 'bullets'
     }
   }
-  if (layout === 'compare' && lines.length <= 6) return 'compare'
+  if (/对比|对照|比较|区别|预期与实际|优缺点|利弊|\bvs\.?\b/i.test(slide.title) && lines.length >= 2)
+    return 'compare'
+  if (/步骤|操作流程|路线图|时间轴|实施计划|推进计划/.test(slide.title)) return 'steps'
+  if (
+    /关键指标|数据概览|数说/.test(slide.title) &&
+    lines.every((l) => !!metric(l).label && /\d/.test(metric(l).value))
+  )
+    return 'metrics'
   if (lines.length >= 2 && lines.every((l) => l.includes('｜') || l.includes('|'))) return 'steps'
   return 'bullets'
 }
@@ -231,8 +245,22 @@ export function arrangeDeck(deck: Deck, all: boolean, smart: boolean) {
   let active = 0
   deck.slides.forEach((slide, i) => {
     if (i === deck.active) active = slides.length
-    if (all || i === deck.active) slides.push(...splitSlide(slide, smart))
-    else slides.push(slide)
+    if (all || i === deck.active) {
+      const layout = smart ? recommend(slide) : slide.layout
+      let model: Grid | undefined
+      if (isData(layout)) {
+        try {
+          model = readGrid(slide.body, layout !== 'table')
+        } catch {
+          if (!smart) {
+            slides.push(slide)
+            return
+          }
+        }
+      }
+      const chosen = isData(layout) && !model ? 'bullets' : layout
+      slides.push(...paginate({ ...slide, layout: chosen }, deck.theme, model))
+    } else slides.push(slide)
   })
   if (slides.length > 300) throw new Error('拆分后超过 300 页，请先减少数据量。')
   return { ...deck, slides, active }

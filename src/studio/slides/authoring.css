@@ -16,6 +16,23 @@
   justify-content: center;
   gap: 14px;
 }
+.lyx-outline-import {
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.lyx-outline-import textarea {
+  resize: vertical;
+  max-height: 36dvh;
+}
+.lyx-outline-import summary {
+  color: var(--x-accent);
+  cursor: pointer;
+}
+.lyx-outline-import details p {
+  color: var(--x-muted);
+  margin-top: 8px;
+}
 .lyx-convert-head {
   display: flex;
   gap: 10px;
