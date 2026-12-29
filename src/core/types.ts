@@ -48,7 +48,7 @@ export type PageId =
   | 'assemble'
   | 'bilingual'
 export type Theme = 'system' | 'dark' | 'light'
-export type HomeMode = 'daily' | 'research' | 'office' | 'coding' | 'design'
+export type HomeMode = 'daily' | 'research' | 'office' | 'campus' | 'coding' | 'design'
 export type Layout = {
   preset: HomeMode
   quick: string[]
@@ -292,5 +292,6 @@ export type UiState = {
   focusForm?: string
   flowDraft?: Flow
   currentTool?: string
+  compareRequest?: { id: string; files: [File, File] }
   notice?: { id: number; text: string; type: 'alert' | 'ok' }
 }

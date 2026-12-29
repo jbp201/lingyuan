@@ -60,6 +60,10 @@ export default function FormLibrary() {
   const [panel, show] = useState<Panel>()
   useEffect(() => {
     if (!focus) return
+    if (focus === '@templates') {
+      useUI.setState({ focusForm: undefined })
+      return
+    }
     const item = list.find((t) => t.id === focus) || templates.find((t) => t.id === focus)
     if (item) show({ mode: 'fill', item })
     useUI.setState({ focusForm: undefined })

@@ -1,0 +1,253 @@
+.sheet-modal.ly-compare[open] {
+  width: min(1040px, 100vw - 28px);
+}
+.ly-compare .modal-scroll {
+  scrollbar-gutter: stable;
+}
+.ly-compare .row.wrap {
+  max-width: 100%;
+}
+.lycm-inputs,
+.lycm-versions {
+  display: grid;
+  gap: 13px;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.lycm-inputs > section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.lycm-inputs textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  font-size: 14px;
+  min-height: 125px;
+}
+.lycm-inputs header,
+.lycm-summary,
+.lycm-change > header,
+.lycm-controls,
+.lycm-actions,
+.lycm-actions summary,
+.lycm-foot,
+.lycm-empty {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lycm-inputs header,
+.lycm-actions {
+  justify-content: space-between;
+}
+.lycm-inputs > button svg {
+  transform: rotate(90deg);
+}
+.lycm-foot {
+  width: 100%;
+  justify-content: flex-end;
+}
+.lycm-foot .btn:first-child {
+  margin-right: auto;
+}
+.lycm-summary {
+  background: var(--panel);
+  padding: 11px 15px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lycm-summary b {
+  margin-right: auto;
+  color: var(--text);
+  font-size: 14px;
+}
+.lycm-controls {
+  font-size: 13px;
+  gap: 12px;
+  color: var(--muted);
+}
+.lycm-controls .search-box {
+  min-width: 160px;
+  flex: 1;
+}
+.lycm-controls > span {
+  margin-right: auto;
+}
+.ly-compare select.input {
+  width: auto;
+  font-size: 13px;
+}
+.lycm-change {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.lycm-change > header {
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.lycm-change > header span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lycm-change > header :is([data-tag='number'], [data-tag='meaning']) {
+  color: var(--warning);
+  font-weight: 620;
+}
+.lycm-change > header small {
+  margin-left: auto;
+}
+.lycm-change[data-choice] > header small {
+  color: var(--success);
+}
+.lycm-change[data-choice='adopt'] {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.lycm-versions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  align-items: stretch;
+}
+.lycm-versions > div {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  background: var(--surface);
+  padding: 14px 16px;
+  min-width: 0;
+}
+.lycm-versions > div + div {
+  border-left: 1px solid var(--line);
+}
+.lycm-versions p,
+.lycm-actions p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.85;
+  max-height: 270px;
+  overflow: auto;
+  margin: 0;
+}
+.lycm-versions mark {
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+  color: var(--danger);
+  border-radius: 3px;
+  font-weight: 640;
+}
+.lycm-versions [data-side='after'] mark {
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+}
+.lycm-versions em {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lycm-actions {
+  padding: 9px 14px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.lycm-actions summary {
+  cursor: pointer;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lycm-actions details[open] {
+  flex-basis: 100%;
+}
+.lycm-actions p {
+  padding: 10px 0 6px;
+  color: var(--muted);
+}
+.lycm-actions p strong {
+  color: var(--text);
+}
+.lycm-actions .row {
+  margin-left: auto;
+}
+.lycm-actions .btn[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.lycm-empty {
+  justify-content: center;
+  min-height: 142px;
+  color: var(--success);
+}
+@media (max-width: 670px) {
+  .sheet-modal.ly-compare[open] {
+    width: 100%;
+  }
+  .lycm-inputs,
+  .lycm-versions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .lycm-inputs > button {
+    justify-self: center;
+  }
+  .lycm-inputs > button svg {
+    transform: none;
+  }
+  .lycm-inputs textarea {
+    height: 145px;
+  }
+  .lycm-controls {
+    gap: 9px;
+  }
+  .lycm-controls .text-btn {
+    font-size: 12px;
+  }
+  .lycm-controls > span {
+    font-size: 12px;
+  }
+  .lycm-controls select.input {
+    flex: 1;
+    min-width: 130px;
+  }
+  .lycm-versions > div + div {
+    border-left: 0;
+    border-top: 1px dashed var(--line);
+  }
+  .lycm-actions {
+    gap: 6px;
+    padding: 9px;
+  }
+  .lycm-actions .row {
+    gap: 6px;
+  }
+  .lycm-actions .btn,
+  .lycm-foot .btn {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .lycm-foot {
+    gap: 6px;
+  }
+  .lycm-foot:has(.lyutil-actions) {
+    justify-content: flex-start;
+  }
+  .lycm-change > header {
+    padding: 10px;
+  }
+  .lycm-summary {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .lycm-summary b {
+    font-size: 13px;
+  }
+  .lycm-versions > div {
+    padding: 12px;
+  }
+}

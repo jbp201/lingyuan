@@ -1,4 +1,14 @@
-import { BookOpen, FileText, FileSpreadsheet, Presentation } from 'lucide-react'
+import {
+  BookOpen,
+  FileText,
+  FileSpreadsheet,
+  Presentation,
+  Calculator,
+  QrCode,
+  TextCursorInput,
+  ScanText,
+  Columns2,
+} from 'lucide-react'
 import { go, openStudio, scope, warn } from '../core/app'
 import type { HomeMode, Layout, PageId } from '../core/types'
 import { extras, mobileIds, pages, sidebarIds } from './navigation'
@@ -115,6 +125,22 @@ export const shortcuts: Shortcut[] = [
     icon: pages[key][1],
     open: () => go(key),
   })),
+  ...(
+    [
+      ['math', '本机核算', '算式、比例与合计', Calculator, 'teal'],
+      ['qr', '制作二维码', '本机生成并保存 PNG', QrCode, 'violet'],
+      ['text', '文字整理', '字数、去重和空白', TextCursorInput, 'blue'],
+      ['ocr', '图片识字', '提取图中文字', ScanText, 'green'],
+      ['compare', '文字对照', '文件和段落逐处核对', Columns2, 'rose'],
+    ] as const
+  ).map(([key, title, desc, icon, tone]) => ({
+    key,
+    title,
+    desc,
+    icon,
+    tone,
+    open: () => go('tools', { currentTool: key }),
+  })),
 ]
 export const shortcut = (key: string) => shortcuts.find((s) => s.key === key)
 type Preset = {
@@ -158,6 +184,14 @@ export const modes: Record<HomeMode, Preset> = {
     tabs: ['code', 'link'],
     roles: ['full-stack', 'debug', 'architecture', 'ui', 'product'],
   },
+  campus: {
+    name: '学习',
+    note: '从课堂录音、讲义或一道没想通的问题开始。',
+    quick: ['listen', 'study', 'library', 'bilingual'],
+    side: ['study', 'listen', 'library', 'planner', 'studio', 'knowledge', 'link'],
+    tabs: ['study', 'listen'],
+    roles: ['tutor', '_ly_card-coach', '_ly_oral-exam', 'calendar-study', 'translate'],
+  },
   design: {
     name: '创作',
     note: '从场景、分镜或一张草图出发，逐步构思作品。',
@@ -180,6 +214,11 @@ export const preset = (key: HomeMode): Layout => {
 }
 export const defaultLayout = preset('daily')
 export const promptNames: Record<string, string> = {
+  tutor: '讲懂概念',
+  '_ly_card-coach': '制作复习卡',
+  '_ly_oral-exam': '模拟口试',
+  'calendar-study': '安排复习',
+  translate: '精读翻译',
   'research-team': '研究课题',
   'office-clerk': '起草文档',
   statistics: '分析数据',

@@ -1,249 +1,269 @@
-import { useState, useRef } from 'react'
-import { FileText, FlaskConical, Folder, Image, Presentation, QrCode, ScanText, Table2 } from 'lucide-react'
-import QRCode from 'qrcode'
-import { go, newChat, openStudio, show, toast, useUI, warn } from '../core/app'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpenText,
+  FolderOpen,
+  Search,
+  SlidersHorizontal,
+  Star,
+  X,
+} from 'lucide-react'
+import { show, toast, update, useUI, useData } from '../core/app'
 import { platform } from '../platform'
-import { base64Decode } from '../shared/lan'
-import type { PageId } from '../core/types'
-import { pages } from './navigation'
-import { Page, Row, Modal, Field, Spinner } from './primitives'
-import { copyText } from '../core/clipboard'
+import { IconButton, Spinner } from './primitives'
 import { intake } from './Intake'
+import { directory, flatDirectory, type Entry } from './tool-directory'
+import { defaultLayout } from './layout'
+import { HomeGlyph } from './HomeGlyph'
+import './toolbox.css'
+
+const Calculator = lazy(() => import('../calculation/Desk'))
+const Utilities = lazy(() => import('../toolkit/Utilities'))
+const Compare = lazy(() => import('../toolkit/CompareDesk'))
+const utility = new Set(['ocr', 'qr', 'text'])
+const labels = ['全部', '常用', ...directory.map((g) => g.name)]
+const norm = (s: string) => s.normalize('NFKC').toLocaleLowerCase().trim()
+
 export default function Tools() {
   const current = useUI((s) => s.currentTool)
-  const [source, setSource] = useState('')
-  const [image, setImage] = useState('')
-  const [result, setResult] = useState('')
-  const [busy, setBusy] = useState(false)
-  const file = useRef<HTMLInputElement>(null)
-  const receive = useRef<HTMLInputElement>(null)
-  const tools: PageId[] = [
-    'spaces',
-    'planner',
-    'team',
-    'transfer',
-    'organize',
-    'samples',
-    'library',
-    'knowledge',
-    'code',
-    'python',
-    'board',
-    'scan',
-    'listen',
-    'study',
-    'assemble',
-    'bilingual',
-    'workflow',
-    'creative',
-    'link',
-    'models',
-    'usage',
-    'settings',
-  ]
-  const read = async (f: File) => {
-    if (!platform.recognizeText) return
-    setBusy(true)
-    try {
-      setResult(await platform.recognizeText(new Uint8Array(await f.arrayBuffer())))
-    } catch (e) {
-      warn(e)
-    } finally {
-      setBusy(false)
-    }
+  const pair = useUI((s) => s.compareRequest)
+  const layout = useData((s) => s.layout) || defaultLayout
+  const [query, find] = useState('')
+  const [group, category] = useState('全部')
+  const [ran, keep] = useState(() => !!current && utility.has(current))
+  const source = useRef<HTMLInputElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLInputElement>(null)
+  const hot = layout.quick
+  const starred = useMemo(
+    () => hot.map((key) => flatDirectory.find((t) => t.key === key)).filter((v): v is Entry => !!v),
+    [hot],
+  )
+  const visible = useMemo(() => {
+    const terms = norm(query).split(/\s+/).filter(Boolean)
+    const groups = group === '常用' ? [{ name: '首页常用', items: starred }] : directory
+    return groups
+      .filter((g) => group === '全部' || group === '常用' || group === g.name)
+      .map((g) => ({
+        ...g,
+        items: g.items.filter(
+          (t) =>
+            (t.key !== 'ocr' || !!platform.recognizeText) &&
+            terms.every((word) => (t.keywords + ' ' + g.name).includes(word)),
+        ),
+      }))
+      .filter((g) => g.items.length)
+  }, [query, group, starred])
+  const matches = visible.flatMap((g) => g.items)
+  const first = matches[0]
+  const top = () => {
+    if (scroll.current) scroll.current.scrollTop = 0
   }
-  const makeQR = async () => {
-    try {
-      setImage(
-        await QRCode.toDataURL(source, {
-          width: 640,
-          margin: 3,
-          color: { dark: '#171b38' },
-          errorCorrectionLevel: 'M',
-        }),
-      )
-    } catch {
-      toast('内容过长，请缩短后重试。', 'alert')
+  const choose = (key: string) => {
+    category(key)
+    top()
+  }
+  const search = (s: string) => {
+    find(s)
+    top()
+  }
+  const close = () => show({ currentTool: undefined, compareRequest: undefined })
+  const launch = (item: Entry) => {
+    if (utility.has(item.key)) keep(true)
+    item.open()
+  }
+  const pin = (item: Entry) => {
+    const present = hot.includes(item.key)
+    if (present && hot.length === 1) return toast('首页至少保留一个常用工具，可以先加一个。', 'alert')
+    if (!present && hot.length >= 8) {
+      toast('常用工具已满，请先移除或替换一项。', 'alert')
+      show({ activeDialog: 'layout' })
+      return
     }
+    update({
+      layout: { ...layout, quick: present ? hot.filter((k) => k !== item.key) : hot.concat(item.key) },
+    })
+    toast((present ? '已从首页移除「' : '已加入首页「') + item.title + '」。')
+  }
+  const input = () => {
+    const files = Array.from(source.current?.files || [])
+    if (source.current) source.current.value = ''
+    if (files.length) intake(files)
   }
   return (
-    <Page title="工具箱" caption="不必切换应用，就能把工作接着做完。">
-      <div className="tool-grid">
-        {(
-          [
-            ['document', FileText, 'Word 文稿', 'blue'],
-            ['sheet', Table2, 'Excel 表格', 'teal'],
-            ['slides', Presentation, 'PPT 演示', 'amber'],
-            ['research', FlaskConical, '研究文献', 'violet'],
-          ] as const
-        ).map(([kind, Icon, title, tone]) => (
-          <button key={kind} onClick={() => openStudio({ kind })}>
-            <span className={'tone ' + tone}>
-              <Icon size={21} />
-            </span>
-            {title}
-          </button>
-        ))}
-      </div>
-      <div className="group-list">
-        <input
-          type="file"
-          multiple
-          hidden
-          ref={receive}
-          onChange={(e) => {
-            if (e.target.files?.length) intake([...e.target.files])
-            e.target.value = ''
-          }}
-        />
-        <Row
-          icon={Folder}
-          title="智能打开文件"
-          note="识别格式，选择交给对话、阅读、扫描、三维或编程工具"
-          onClick={() => receive.current?.click()}
-        />
-        <Row
-          icon={Folder}
-          title="打开本地文档"
-          note="PDF、Word、Excel、演示稿与题录"
-          onClick={() => openStudio()}
-        />
-        {platform.recognizeText && (
-          <Row
-            icon={ScanText}
-            title="图片识字"
-            note="在设备上提取中文和英文"
-            onClick={() => show({ currentTool: 'ocr' })}
-          />
-        )}
-        <Row
-          icon={QrCode}
-          title="制作二维码"
-          note="文字或链接转为 PNG 图片"
-          onClick={() => show({ currentTool: 'qr' })}
-        />
-        <Row
-          icon={FileText}
-          title="文字整理"
-          note="去除空行、重复行与多余空格"
-          onClick={() => show({ currentTool: 'text' })}
-        />
-      </div>
-      <h2 className="section-title">其他入口</h2>
-      <div className="group-list">
-        <Row
-          icon={FileText}
-          title="灵元使用手册"
-          note="离线查找功能和操作步骤"
-          onClick={() => show({ activeDialog: 'manual' })}
-        />
-        {tools.map((page) => (
-          <Row key={page} title={pages[page][0]} icon={pages[page][1]} onClick={() => go(page)} />
-        ))}
-      </div>
-      {current && (
-        <Modal
-          title={current === 'qr' ? '制作二维码' : current === 'ocr' ? '图片识字' : '文字整理'}
-          close={() => show({ currentTool: undefined })}
-        >
-          <div className="form-stack">
-            {current === 'ocr' ? (
-              <>
-                <input
-                  type="file"
-                  hidden
-                  accept="image/*"
-                  ref={file}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    e.target.value = ''
-                    if (f) void read(f)
-                  }}
-                />
-                <button className="btn" onClick={() => file.current?.click()}>
-                  {busy ? <Spinner /> : <Image size={16} />}选择图片
-                </button>
-              </>
-            ) : (
-              <>
-                <Field label="原始内容">
-                  <textarea
-                    value={source}
-                    rows={6}
-                    onChange={(e) => {
-                      setSource(e.target.value)
-                      setImage('')
-                    }}
-                  />
-                </Field>
-                <button
-                  className="btn primary"
-                  disabled={!source.trim()}
-                  onClick={() =>
-                    current === 'qr'
-                      ? void makeQR()
-                      : setResult(
-                          [
-                            ...new Set(
-                              source
-                                .split('\n')
-                                .map((t) => t.trim().replace(/[ \t]+/g, ' '))
-                                .filter(Boolean),
-                            ),
-                          ].join('\n'),
-                        )
-                  }
-                >
-                  {current === 'qr' ? '生成二维码' : '整理文字'}
-                </button>
-              </>
-            )}
-            {current === 'qr' && image && (
-              <>
-                <img src={image} alt="生成的二维码" style={{ width: 220, alignSelf: 'center' }} />
-                <button
-                  className="btn"
-                  onClick={() =>
-                    void platform
-                      .saveFile('灵元二维码.png', 'image/png', base64Decode(image.split(',')[1]))
-                      .catch(warn)
-                  }
-                >
-                  保存到本机
-                </button>
-              </>
-            )}
-            {current !== 'qr' && result && (
-              <>
-                <Field label="结果">
-                  <textarea value={result} rows={7} onChange={(e) => setResult(e.target.value)} />
-                </Field>
-                <div className="row wrap">
-                  <button
-                    className="btn"
-                    onClick={() =>
-                      void copyText(result)
-                        .then(() => toast('已复制'))
-                        .catch(warn)
-                    }
-                  >
-                    复制
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => openStudio({ kind: 'document', text: result, title: '识别与整理' })}
-                  >
-                    转为文稿
-                  </button>
-                  <button className="btn" onClick={() => newChat(result)}>
-                    带入对话
-                  </button>
-                </div>
-              </>
+    <div className="ly-toolbox" data-ly-page="tools">
+      <div className="lytb-frame">
+        <header className="lytb-head">
+          <div>
+            <h1>工具箱</h1>
+            <p>按工作内容查找，或直接打开一份材料。</p>
+          </div>
+          <div className="row">
+            <IconButton
+              icon={BookOpenText}
+              label="灵元使用手册"
+              onClick={() => show({ activeDialog: 'manual' })}
+            />
+            <button className="btn primary" onClick={() => source.current?.click()}>
+              <FolderOpen size={16} />
+              智能打开文件
+            </button>
+            <input
+              type="file"
+              multiple
+              hidden
+              ref={source}
+              onChange={input}
+              aria-label="选择需要处理的文件"
+            />
+          </div>
+        </header>
+        <div className="lytb-control">
+          <div className="lytb-search">
+            <Search size={17} />
+            <input
+              type="search"
+              placeholder="搜索工具，如字幕、对账、PDF"
+              aria-label="搜索工具"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              ref={box}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                if (e.key === 'Enter' && first) {
+                  e.preventDefault()
+                  launch(first)
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  search('')
+                }
+              }}
+            />
+            {!!query && (
+              <IconButton
+                icon={X}
+                size={15}
+                label="清除工具搜索"
+                onClick={() => {
+                  search('')
+                  box.current?.focus()
+                }}
+              />
             )}
           </div>
-        </Modal>
-      )}
-    </Page>
+          <button
+            className="btn"
+            onClick={() => show({ activeDialog: 'layout' })}
+            aria-label="编辑工作台布局"
+          >
+            <SlidersHorizontal size={15} /> <span>编辑布局</span>
+          </button>
+        </div>
+        <nav className="lytb-nav" aria-label="按用途查找工具">
+          {labels.map((label) => (
+            <button
+              key={label}
+              aria-pressed={group === label}
+              onClick={(e) => {
+                choose(label)
+                e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+              }}
+            >
+              {label === '常用' && <Star size={13} />}
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="lytb-scroll" ref={scroll}>
+          {group === '全部' && !query && (
+            <section className="lytb-hot" aria-label="我的常用工具">
+              {starred.slice(0, 4).map((t) => (
+                <button key={t.key} onClick={() => launch(t)} data-tone={t.tone}>
+                  <HomeGlyph tool={t} />
+                  <span>{t.title}</span>
+                  <ArrowUpRight size={14} />
+                </button>
+              ))}
+            </section>
+          )}
+          {(!!query || group === '常用') && (
+            <div className="lytb-found" role="status">
+              <span>
+                {group === '常用' && !query
+                  ? '首页常用 ' + hot.length + ' / 8 · 点击星标可以移除'
+                  : '找到 ' + matches.length + ' 个工具'}
+              </span>
+              {query && first && (
+                <button className="text-btn" onClick={() => launch(first)}>
+                  打开「{first.title}」<ArrowRight size={13} />
+                </button>
+              )}
+            </div>
+          )}
+          {!matches.length && (
+            <div className="lytb-none">
+              <Search size={23} />
+              <b>没有找到这个工具</b>
+              <span>可换个词试试，或切换到全部分类。</span>
+              <button
+                className="text-btn"
+                onClick={() => {
+                  choose('全部')
+                  if (group === '全部') search('')
+                  box.current?.focus()
+                }}
+              >
+                {group === '全部' ? '清空搜索' : '搜索全部分类'}
+              </button>
+            </div>
+          )}
+          {visible.map((g) => (
+            <section className="lytb-group" key={g.name}>
+              <h2>
+                {g.name}
+                <span>{g.items.length}</span>
+              </h2>
+              <div className="lytb-grid">
+                {g.items.map((item) => {
+                  const on = hot.includes(item.key)
+                  return (
+                    <div className="lytb-item" key={item.key}>
+                      <button className="lytb-launch" aria-label={item.title} onClick={() => launch(item)}>
+                        <span className={'tone ' + item.tone}>
+                          <item.icon size={19} />
+                        </span>
+                        <span>
+                          <b>{item.title}</b>
+                          <small>{item.desc}</small>
+                        </span>
+                      </button>
+                      {item.quick && (
+                        <button
+                          className="lytb-favorite"
+                          onClick={() => pin(item)}
+                          aria-pressed={on}
+                          aria-label={(on ? '从首页移除' : '加入首页') + ' · ' + item.title}
+                          title={on ? '从常用工具移除' : '加到首页常用工具'}
+                        >
+                          <Star size={16} fill={on ? 'currentColor' : 'none'} />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
+          <p className="lytb-note">星标工具会显示在首页。最多可放 8 个，在「编辑布局」中调整顺序。</p>
+        </div>
+      </div>
+      <Suspense fallback={<Spinner />}>
+        {(ran || (!!current && utility.has(current))) && <Utilities current={current} close={close} />}
+        {current === 'math' && <Calculator close={close} />}
+        {current === 'compare' && <Compare key={pair?.id} initial={pair?.files} close={close} />}
+      </Suspense>
+    </div>
   )
 }

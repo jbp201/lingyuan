@@ -7,6 +7,7 @@ import {
   Braces,
   CalendarDays,
   Check,
+  Columns2,
   ChartScatter,
   FileBox,
   FileStack,
@@ -326,6 +327,9 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
     single = active.length === 1
   const match = (ext: RegExp) => active.length > 0 && active.every((f) => ext.test(f.name))
   const zip = single && match(/\.zip$/i)
+  const compare =
+    active.length === 2 &&
+    match(/\.(txt|md|markdown|tex|pdf|docx|xlsx|pptx|csv|tsv|yaml|xml|css|html|ts|js|py|log)$/i)
   const formFile = single && match(/\.lytask\.json$/i)
   const cards = single && match(/\.(lycards\.json|tsv|csv|xlsx)$/i)
   const proofFile = single && match(/\.lyproof\.json$/i)
@@ -507,6 +511,13 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
       {first && (
         <div className="group-list">
           {!busy && renaming === undefined && <QuickEntry open={() => send('')} />}
+          {compare &&
+            entry(Columns2, '文字对照', '把两份材料按顺序放入原稿和修改稿，可在对照前交换。', () => {
+              go('tools', {
+                currentTool: 'compare',
+                compareRequest: { id: id(), files: [first, active[1]] },
+              })
+            })}
           {forListening &&
             entry(AudioLines, '录音整理', '在本机打开音轨或字幕，检查后再开始转写。', () =>
               go('listen', { listenRequest: { id: id(), file: first } }),

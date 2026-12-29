@@ -30,7 +30,37 @@ export function HomeGlyph({ tool }: { tool: Shortcut }) {
           <stop offset="1" stopColor={light} />
         </linearGradient>
       </defs>
-      {kind === 'knowledge' ? (
+      {kind === 'listen' ? (
+        <>
+          <rect x="9" y="12" rx="11" width="56" height="38" fill={dark} />
+          <rect x="9" y="8" rx="11" width="56" height="39" fill={front} />
+          <g stroke="white" strokeLinecap="round" strokeWidth="3.1">
+            {[5, 11, 19, 12, 26, 16, 8, 12, 5].map((h, i) => (
+              <path key={i} d={'M' + (17 + i * 5) + ' ' + (27 - h / 2) + 'v' + h} />
+            ))}
+          </g>
+          <circle cx="59" cy="43" r="8" fill="white" />
+          <circle cx="59" cy="43" r="5" fill="#ff785e" />
+        </>
+      ) : kind === 'study' ? (
+        <>
+          <rect x="10" y="10" width="46" height="35" rx="6" fill={dark} transform="rotate(-16 33 27)" />
+          <rect x="18" y="7" width="48" height="36" rx="6" fill={front} />
+          <g transform="rotate(8 41 33)">
+            <rect x="19" y="14" width="48" height="36" rx="6" fill={paper} stroke={light} />
+            <path d="M27 24h16M27 29h9" stroke={dark} strokeWidth="2.5" strokeLinecap="round" />
+            <path d="M54 14v12l4-4 4 4V14" fill="#ff8964" />
+            <path
+              d="m35 39 4 4 9-9"
+              fill="none"
+              stroke={dark}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+        </>
+      ) : kind === 'knowledge' ? (
         <>
           <path d="M11 14q0-5 5-5h13l5 6h21q5 0 5 5v24q0 6-6 6H17q-6 0-6-6Z" fill={dark} />
           <rect x="18" y="14" width="35" height="26" rx="3" fill={light} transform="rotate(-9 35 27)" />

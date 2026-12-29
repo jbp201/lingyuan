@@ -2,6 +2,13 @@ import type { PageId } from '../core/types'
 
 export const entries: [string, string, string, PageId, string][] = [
   ['getting-started', '第一次使用', '安装、练习与快捷键', 'samples', '试用练习材料'],
+  [
+    'toolbox',
+    '工具箱和两稿对照',
+    '常用入口、数字与条件、Excel 核对表、字数和二维码',
+    'tools',
+    '打开工具箱',
+  ],
   ['task-plans', '任务计划与交付', '拆分步骤、补答、审批、用量与打包', 'tasks', '打开任务中心'],
   ['projects', '项目空间', '目标、里程碑、固定资料与进度简报', 'spaces', '打开项目空间'],
   ['devices', '手机与电脑接力', '配对、同步、后台提醒', 'link', '打开设备接力'],

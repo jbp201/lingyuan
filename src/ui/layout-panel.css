@@ -3,7 +3,7 @@
 }
 .ly-layout-presets {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 9px;
   margin-bottom: 21px;
 }
@@ -135,10 +135,13 @@
     width: 100%;
   }
   .ly-layout-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     margin-bottom: 13px;
   }
   .ly-layout-presets button {
+    flex-direction: row;
+    justify-content: center;
     padding: 10px 3px;
     align-items: center;
     gap: 7px;

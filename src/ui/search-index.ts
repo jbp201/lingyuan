@@ -31,6 +31,7 @@ import {
   when,
 } from '../core/app'
 import { allSkills, skillCommand } from '../core/skills'
+import { shortcuts } from './layout'
 import { kindLabels } from '../core/tools'
 import { pinChat, pinForm } from './pins'
 import { useDraftList } from '../core/drafts'
@@ -148,6 +149,17 @@ export function baseIndex(): Result[] {
       words: key + ' ' + (hints[key] || ''),
       icon: Icon,
       open: () => go(key as keyof typeof pages),
+    })
+  }
+  for (const tool of shortcuts.filter((t) => ['math', 'qr', 'text', 'ocr', 'compare'].includes(t.key))) {
+    collect.push({
+      key: 'utility/' + tool.key,
+      title: tool.title,
+      note: tool.desc,
+      group: '工具',
+      icon: tool.icon,
+      words: '工具箱 ' + tool.key + ' ' + tool.desc,
+      open: tool.open,
     })
   }
   for (const project of d.projects)

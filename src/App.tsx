@@ -646,7 +646,7 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
     case 'workflow':
       return <Workflows />
     case 'tools':
-      return <Tools />
+      return <Tools key={scope()} />
     case 'python':
       return (
         <PythonStudio

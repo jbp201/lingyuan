@@ -2,7 +2,7 @@ import type { PageId } from '../core/types'
 import { entries } from './directory'
 
 const sources = import.meta.glob<string>(
-  '../../docs/{accounts,backup,bilingual,captions,card-files,coding,creative,defense,devices,explode,getting-started,knowledge,listen,match,materials,organize,pdf-assemble,pdf-export,pivot,planner,poster,preview,projects,python,reading,return-review,route-review,scan,screening,skills,studio,study,submission,task-plans,writing}.md',
+  '../../docs/{accounts,backup,bilingual,captions,card-files,coding,creative,defense,devices,explode,getting-started,knowledge,listen,match,materials,organize,pdf-assemble,pdf-export,pivot,planner,poster,preview,projects,python,reading,return-review,route-review,scan,screening,skills,studio,study,submission,task-plans,toolbox,writing}.md',
   { query: '?raw', import: 'default', eager: true },
 )
 

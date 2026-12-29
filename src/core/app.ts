@@ -302,6 +302,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
     focusForm: undefined,
     flowDraft: undefined,
     currentTool: undefined,
+    compareRequest: undefined,
     noteId: undefined,
     newNoteRequest: undefined,
   }
