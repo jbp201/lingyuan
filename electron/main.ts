@@ -130,7 +130,7 @@ function mount(win: BrowserWindow) {
   const vault = createVault(join(user, 'keystore'), (pending) =>
     emit('desktop.command', { op: 'storage', pending }),
   )
-  const requests = new Requests()
+  const requests = new Requests(app.getVersion())
   const makeHost = (profile: string) =>
     new LinkHost(
       {

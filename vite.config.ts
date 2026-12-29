@@ -2,12 +2,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { compilerAssets } from './src/code/compiler/plugin.ts'
+import manifest from './package.json'
 
 export default defineConfig({
   base: './',
   define: {
     'import.meta.env.VITE_LINGYUAN_VERSION': JSON.stringify(
-      process.env.LINGYUAN_VERSION ?? process.env.npm_package_version ?? '3.0.1',
+      process.env.LINGYUAN_VERSION ?? manifest.version,
     ),
   },
   plugins: [react(), compilerAssets()],

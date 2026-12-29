@@ -157,7 +157,7 @@ final class NetworkTarget {
         Request.Builder request = new Request.Builder().url(local
             ? url.newBuilder().host(DESKTOP_NAME).build() : url);
         boolean station = STATION.equals(url.host()) && url.port() == 443;
-        if (!local) request.header("User-Agent", "Lingyuan/3.0 (https://tonkenbyg.com/lingyuan/)");
+        if (!local) request.header("User-Agent", "Lingyuan/" + BuildConfig.VERSION_NAME + " (https://tonkenbyg.com/lingyuan/)");
         String contentType = null;
         for (Iterator<String> it = headers.keys(); it.hasNext();) {
             String name = it.next();

@@ -113,7 +113,10 @@ export async function webHandbook(version) {
   )
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const version = process.argv[2] || JSON.parse(await readFile('package.json', 'utf8')).version
+  const version =
+    process.argv[2] ||
+    process.env.LINGYUAN_VERSION ||
+    JSON.parse(await readFile('package.json', 'utf8')).version
   if (!/^\d+\.\d+\.\d+(?:[.-][a-z0-9]+)*$/i.test(version)) throw Error('Invalid version')
   const page = await webHandbook(version)
   await writeFile('site/manual.html', page)

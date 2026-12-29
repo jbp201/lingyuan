@@ -1,8 +1,11 @@
 apply plugin: 'com.android.application'
 
-def releaseName = providers.environmentVariable('LINGYUAN_VERSION').orElse('3.0.1').get()
+def manifestInfo = providers.fileContents(rootProject.layout.projectDirectory.file('../package.json'))
+    .asText.map { new groovy.json.JsonSlurper().parseText(it) }
+def releaseName = providers.environmentVariable('LINGYUAN_VERSION')
+    .orElse(manifestInfo.map { it.version.toString() }).get()
 def releaseCode = providers.environmentVariable('LINGYUAN_VERSION_CODE')
-    .map { it.toInteger() }.orElse(30001).get()
+    .map { it.toInteger() }.orElse(manifestInfo.map { it.androidVersionCode.toInteger() }).get()
 
 def signingPath = providers.environmentVariable('LINGYUAN_ANDROID_SIGNING')
     .orElse(providers.gradleProperty('lingyuanSigningFile')).orNull
@@ -15,6 +18,9 @@ if (signingFile != null) {
 android {
     namespace = "com.lingyuan.workbench"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        buildConfig = true
+    }
     defaultConfig {
         applicationId = "com.lingyuan.workbench"
         minSdk = rootProject.ext.minSdkVersion

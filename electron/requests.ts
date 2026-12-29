@@ -43,7 +43,7 @@ const libraryHosts = new Set([
   'export.arxiv.org',
 ])
 const maxSize = 60 * 1024 * 1024
-function validate(options: NativeRequest) {
+function validate(options: NativeRequest, version: string) {
   const url = new URL(options.url)
   const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   if (
@@ -62,7 +62,9 @@ function validate(options: NativeRequest) {
   if (!station && !model && !library) throw new Error('请使用受支持的模型、知识和资料接口')
   if (!station && !isLoopback && isIP(url.hostname) && url.hostname.startsWith('169.254.'))
     throw new Error('地址不可用')
-  const headers: Record<string, string> = { 'user-agent': 'Lingyuan/3.0 (https://tonkenbyg.com/lingyuan/)' }
+  const headers: Record<string, string> = {
+    'user-agent': 'Lingyuan/' + version + ' (https://tonkenbyg.com/lingyuan/)',
+  }
   for (const [key, value] of Object.entries(options.headers)) {
     const name = key.toLowerCase()
     if (!allowedHeaders.has(name) || (!station && privateHeaders.has(name))) continue
@@ -75,6 +77,7 @@ function validate(options: NativeRequest) {
   return { url, headers }
 }
 export class Requests {
+  constructor(private readonly version: string) {}
   private live = new Map<string, Live>()
   private touch(id: string, request: Live, ms: number) {
     if (request.timer) clearTimeout(request.timer)
@@ -98,7 +101,7 @@ export class Requests {
   }
   async open(id: string, options: NativeRequest): Promise<ResponseStart> {
     if (!id || this.live.has(id)) throw new Error('请求编号重复')
-    const { url, headers } = validate(options)
+    const { url, headers } = validate(options, this.version)
     const item: Live = { control: new AbortController(), count: 0 }
     this.live.set(id, item)
     this.touch(id, item, options.stream ? 185000 : 75000)
