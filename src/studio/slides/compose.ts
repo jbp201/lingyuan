@@ -176,11 +176,40 @@ function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide;
 export interface ComposeOptions {
   theme?: SlideTheme
   pageCount?: number
+  generated?: boolean
 }
 export interface Composition {
   deck: Deck
   notices: string[]
   condensedPages: number[]
+}
+
+/** Short generated outlines often omit layout hints. Respect explicit layouts,
+ * tables and supplied images, and keep all on-slide copy editable. */
+function placeGenerated(draft: Draft, first: boolean, last: boolean) {
+  if (draft.layout || draft.grid || draft.image || /[|\t]|\$\$/.test(draft.body)) return
+  const lines = bodyLines(draft.body)
+  if (lines.length < 2 || lines.length > 6 || lines.some((line) => em(line) > 42)) return
+  if (
+    first &&
+    !draft.subtitle &&
+    lines.length === 3 &&
+    em(draft.body) < 66 &&
+    !/数字|指标|分析|统计|对比|流程|步骤/.test(draft.title) &&
+    !lines.some((line) => /\d\s*[%％]|[：:]\s*\d/.test(line))
+  ) {
+    draft.layout = 'cover'
+    draft.subtitle = lines[0]
+    draft.body = lines.slice(1).join('\n')
+  } else if (last && /邀请|欢迎加入|来吧|一起行动|加入我们|结语|报名|\bjoin us\b/i.test(draft.title)) {
+    draft.layout = 'closing'
+  } else if (
+    /如何参与|怎样参与|参与方式|怎么加入|如何加入|报名方式|如何开始|新手上路|参与指南|\bhow to join\b/i.test(
+      draft.title,
+    )
+  ) {
+    draft.layout = 'steps'
+  }
 }
 
 /** A caller delivering a file can give the reader a precise page count and
@@ -190,7 +219,7 @@ export function composePresentation(
   content: unknown,
   options: ComposeOptions = {},
 ): Composition {
-  const brief = readBrief(content)
+  const brief = readBrief(content, options.generated)
   if (brief.pages.length > 300) throw new Error('每份演示最多 300 页，请拆分后再试。')
   if (options.pageCount && brief.pages.length > options.pageCount)
     brief.pages = joinProse(brief.pages).pages
@@ -218,9 +247,11 @@ export function composePresentation(
   let planned = groups.length
   for (const [i, input] of brief.pages.entries()) {
     const first = !groups.length && brief.cover !== false
-    const { draft, condensed, directions } = structure(input, first, i === brief.pages.length - 1)
+    const last = i === brief.pages.length - 1
+    const { draft, condensed, directions } = structure(input, first, last)
+    if (options.generated) placeGenerated(draft, first, last)
     if (!draft.title) draft.title = i === 0 && name ? name : ''
-    const { slide, grid } = normalize(draft, first, i === brief.pages.length - 1)
+    const { slide, grid } = normalize(draft, first, last)
     if (slide.image)
       budget(
         groups.map((s) => s.original.image),

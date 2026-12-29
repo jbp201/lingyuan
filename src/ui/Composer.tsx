@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
+  FileOutput,
   Folder,
   FolderOpen,
   LayoutPanelTop,
@@ -75,7 +76,7 @@ import { moveChat } from '../core/move-space'
 import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
 import { busy, modeHelp, sendDraft, stopEntry } from '../core/runner'
-import { composerNames as modeLabels, composeModes, requestRoute } from '../core/task-mode'
+import { composerNames as modeLabels, composeModes, requestRoute, taskHint } from '../core/task-mode'
 import { useAccount } from '../core/models'
 import { allSkills, commandSkill, skillCommand, skillById, skillSearch } from '../core/skills'
 import { profiles } from '../guides/specialists'
@@ -419,7 +420,16 @@ export function Composer({ thread }: { thread?: Thread }) {
     close()
     area.current?.focus()
   }
+  const checkOnline = (action: 'search' | 'links') => {
+    if (ownsWindow) stopComputer()
+    // Smart mode already runs this one turn as chat. Keep the user's mode
+    // so their next request for a file can still call the delivery tools.
+    show({ mode: mode === 'auto' ? 'auto' : 'chat', web: action })
+    close()
+  }
   const ModeIcon = mode === 'execute' ? Zap : mode === 'plan' ? ClipboardList : MessagesSquare
+  const plainTask =
+    mode === 'chat' && !isRemote && !analysis && (!web || web === 'off') ? taskHint(draft) : undefined
   return (
     <div
       className={'compose-shell ' + (thread ? 'compact-compose' : '') + (dragging ? ' dragging' : '')}
@@ -688,7 +698,10 @@ export function Composer({ thread }: { thread?: Thread }) {
           small
           title="联网查证"
           close={close}
-          hint="只对下一次对话生效。模型服务会决定是否搜索和阅读网页，可能增加费用。"
+          hint={
+            (ownsWindow ? '开启后会结束当前窗口授权。' : '') +
+            '只对下一次发送生效。模型服务会决定是否搜索和阅读网页，可能增加费用。'
+          }
         >
           {kind ? (
             <div className="group-list">
@@ -700,20 +713,14 @@ export function Composer({ thread }: { thread?: Thread }) {
                     ? '使用 DeepSeek 搜索与网页阅读'
                     : '使用 Responses 联网工具，需服务商支持'
                 }
-                onClick={() => {
-                  show({ mode: 'chat', web: 'search' })
-                  close()
-                }}
+                onClick={() => checkOnline('search')}
               />
               {kind === 'deepseek' && (
                 <Row
                   icon={FileText}
                   title="只读消息里的链接"
                   note="不主动搜索其他网页"
-                  onClick={() => {
-                    show({ mode: 'chat', web: 'links' })
-                    close()
-                  }}
+                  onClick={() => checkOnline('links')}
                 />
               )}
               <Row
@@ -788,6 +795,14 @@ export function Composer({ thread }: { thread?: Thread }) {
       )}
       {(codePanel || activeCode) && !isRemote && (
         <CodeScope thread={thread} open={codePanel} setOpen={inspectCode} />
+      )}
+      {plainTask?.direct && plainTask.format && (
+        <button type="button" className="ly-deliver-mode" onClick={() => quick('auto')}>
+          <FileOutput size={16} />
+          <span>当前只回复文字</span>
+          <strong>切到智能生成文件</strong>
+          <ChevronRight size={14} />
+        </button>
       )}
       {(localChat ||
         role ||

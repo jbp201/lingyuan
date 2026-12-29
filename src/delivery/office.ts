@@ -71,7 +71,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
   return {
     name: 'create_work',
     description:
-      '创建完整文件。document 为 Word，sheet 为 Excel，slides 为 PPTX，pdf 为带文字的中文 PDF。文稿和 PDF 用 Markdown 正文，表格用带表头的制表符数据或 Markdown 表格。每张幻灯片以 ## 标题开始，> 讲者备注 用于讲稿，数据表格单独一段。生成后会返回真实文件信息。',
+      '创建完整文件。document 为 Word，sheet 为 Excel，slides 为 PPTX，pdf 为带文字的中文 PDF。文稿和 PDF 用 Markdown 正文，表格用带表头的制表符数据或 Markdown 表格。幻灯片每页先写 ## 标题，紧跟可见正文或要点列表，数据表格单独一段。讲稿可省略，放该页最后一行，以「> 讲者备注：」开头。生成后返回真实文件信息。',
     risk: 'write',
     parameters: {
       type: 'object',
@@ -99,8 +99,20 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         ctx.signal.throwIfAborted()
         const pageCount =
           slideCount(request) ?? (typeof args.page_count === 'number' ? args.page_count : undefined)
-        prepared = composePresentation(title, text, { pageCount })
+        prepared = composePresentation(title, text, { pageCount, generated: true })
         if (!prepared.deck.slides.length) throw Error('没有可用的幻灯片，请提供内容。')
+        const pages = prepared.deck.slides.slice(1)
+        if (
+          pages.length &&
+          (pages.length > 1 || pages[0].notes.trim()) &&
+          pages.every((s) => !s.body.trim() && !s.subtitle && !s.image) &&
+          !/(?:只|仅)(?:有|要|含|保留|做|写)?(?:标题|页名)|空白|标题页|分隔页|章节页|title[- ]only/i.test(
+            request,
+          )
+        )
+          throw Error(
+            '封面之后只有标题，缺少放映时可见的正文。请重新调用 create_work，每页先用 - 写可见要点，讲者备注只能放在本页最后，或省略讲稿。',
+          )
       }
       return {
         summary:

@@ -36,7 +36,7 @@ export function deliveryInstruction(request: string, project: boolean) {
     )
   if (kind === 'slides')
     toolGuide.push(
-      '没有主题也没有可用材料时先问主题。每页只讲一个观点，含封面，按要求传 page_count，用 ## 分页。正文控制在四个短要点内，长解释放进讲者备注，不写画面建议。对照数据用完整表格。没有数据就不编造数据。以生成结果中实际页数为准。',
+      '没有主题也没有可用材料时先问主题。每页只讲一个观点，含封面，按要求传 page_count，用 ## 分页。每页标题下先写可见正文，以 - 起行，控制在四个短要点内。需要讲稿时最后另起一行写 > 讲者备注：…，后面不能再放正文。不写画面建议。对照数据用完整表格。没有数据就不编造数据。以生成结果中实际页数为准。',
     )
   if (hint.direct && hint.format === 'files')
     toolGuide.push(

@@ -1,3 +1,33 @@
+.ly-deliver-mode {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 8px;
+  line-height: 1.5;
+  font-size: 13px;
+  text-align: left;
+  max-width: 100%;
+  min-height: 36px;
+}
+.ly-deliver-mode strong {
+  color: var(--accent);
+  font-weight: 610;
+}
+.ly-deliver-mode svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.ly-deliver-mode:hover strong {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .ly-deliver-mode {
+    min-height: 44px;
+    gap: 5px;
+    margin: 0 auto 3px;
+  }
+}
 .ly-add-sheet .modal-scroll {
   padding-block-start: 4px;
 }

@@ -263,7 +263,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
             )}
             {own && !paused && (
               <p>
-                规划模式只可申请观察。需要操作时，在本机选择执行模式，例如“查看当前表单，先告诉我可填写的字段，再按我的要求录入”。
+                「规划」只可申请查看控件。要实际操作，请用「智能」或「执行」。例如“查看当前表单，先告诉我可填写的字段，再按我的要求录入”。
               </p>
             )}
           </>

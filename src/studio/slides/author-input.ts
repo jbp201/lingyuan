@@ -390,7 +390,7 @@ function objectSlide(source: unknown, index: number): Draft {
 const directive =
   /^\s*(?:>\s*)?(讲稿|备注|讲者备注|演讲者备注|演讲备注|演讲稿|notes?|speaker notes|章节|来源|副标题|主题|本页主题|版式|布局|呈现|kicker|source|subtitle|theme|layout|build)\s*[：:]\s*(.*)$/i
 const pageLabel = /^(?:第\s*[一二三四五六七八九十百\d]+\s*[页张]|[Ss]lide\s*\d+)(?:\s*[:：、.．-]\s*|\s+|$)/
-function markdown(value: string): Brief {
+function markdown(value: string, generated: boolean): Brief {
   const clean = rawText(value)
   const blocks: string[][] = []
   let block: string[] = []
@@ -439,13 +439,29 @@ function markdown(value: string): Brief {
     const visible: string[] = [],
       notes: string[] = []
     let speaking = false
+    let hasBody = false
+    let quotedIntro = false
+    let endedQuote = false
     for (const line of group) {
+      // Some models put a quoted presenter note above the on-slide content.
+      // An unquoted block after a blank line is the start of the visible copy.
+      // Keep legacy editor notes (including multiple paragraphs) intact.
+      if (quotedIntro) {
+        if (!line.trim()) endedQuote = true
+        else if (/^\s*>/.test(line)) endedQuote = false
+        else if (endedQuote || /^\s*(?:[-*•+]\s+|\d+[.)、]\s*|#{3,6}\s+|\|.+\|)/.test(line)) {
+          speaking = false
+          quotedIntro = false
+        }
+      }
       const hit = line.match(directive)
       const key = hit?.[1].toLowerCase() ?? ''
       const content = hit?.[2]?.trim() ?? ''
       if (hit) {
-        if (/备注|讲稿|notes?/.test(key)) {
+        if (/备注|讲稿|演讲稿|notes?/.test(key)) {
           speaking = true
+          quotedIntro = generated && /^\s*>/.test(line) && !!content && !hasBody
+          endedQuote = false
           notes.push(content)
           continue
         }
@@ -484,7 +500,10 @@ function markdown(value: string): Brief {
         }
       }
       if (speaking) notes.push(line.replace(/^\s*>\s?/, ''))
-      else visible.push(line)
+      else {
+        visible.push(line)
+        if (line.trim()) hasBody = true
+      }
     }
     draft.notes = notes.join('\n').trim()
     draft.body = visible.join('\n').trim()
@@ -505,7 +524,7 @@ function markdown(value: string): Brief {
 }
 
 /** A local conversion, not a code runner. No script, URL or model output is executed. */
-export function readBrief(content: unknown): Brief {
+export function readBrief(content: unknown, generated = false): Brief {
   if (typeof content === 'string') {
     const text = withoutFence(content.replace(/^\uFEFF/, '')).trim()
     if (!text) return { pages: [] }
@@ -526,9 +545,9 @@ export function readBrief(content: unknown): Brief {
         if (/^\{\s*"(?:title|slides|pages|theme)"\s*:/.test(text))
           throw new Error('演示结构不完整，请核对 JSON 或改用逐页大纲。')
       }
-      if (Array.isArray(parsed) || fields(parsed)) return readBrief(parsed)
+      if (Array.isArray(parsed) || fields(parsed)) return readBrief(parsed, generated)
     }
-    return markdown(text)
+    return markdown(text, generated)
   }
   const obj = fields(content)
   const pages = Array.isArray(content)
