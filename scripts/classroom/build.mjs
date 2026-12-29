@@ -22,11 +22,7 @@ assert(
   ),
 )
 const catalog = JSON.parse(unpack.payload)
-assert.equal(
-  String(catalog.revision),
-  edition,
-  'Verify the teaching material against this new catalog before shipping',
-)
+assert(Number.isSafeInteger(catalog.revision) && catalog.revision >= Number(edition))
 const lessonIds = [
   'quote-keeper',
   'report-cluster',
@@ -47,6 +43,13 @@ const lessonIds = [
 ]
 const exercises = lessonIds.map((id) => catalog.skills.find((s) => s.id === id && s.practice?.quiz))
 assert(exercises.every(Boolean), 'Every teaching example must be present in the signed catalog')
+// Later catalogs can add unrelated roles. Pin the complete reviewed lessons in
+// teaching order so a changed question, prompt or answer still requires review.
+assert.equal(
+  sha(JSON.stringify(exercises)),
+  '648a564805b2d1f75c4ab4185745bbac07f1b1bc5fb75c36ed8ed65209bde1dd',
+  'Review updated lessons and issue a new classroom edition before shipping',
+)
 const mark = readFileSync('site/media/mark.svg').toString('base64')
 const script = text(join(here, 'player.js')).trim()
 const { buildSync } = createRequire(resolve('package.json'))('esbuild')
@@ -59,7 +62,10 @@ function teacherModule() {
     format: 'iife',
     platform: 'browser',
     write: false,
-    minify: true,
+    // Identifier frequency in unrelated, tree-shaken modules must not change
+    // either the offline teacher page or its embedded CSP digest.
+    minifySyntax: true,
+    minifyWhitespace: true,
     bundle: true,
     legalComments: 'none',
     define: { __REVIEWED_XLSX__: JSON.stringify(xlsx) },

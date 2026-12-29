@@ -19,6 +19,7 @@ import { skillById } from '../core/skills'
 import { installBundle, type Listing } from '../catalog/market'
 import { Modal, errorCaption } from './primitives'
 import './skill-bundles.css'
+import { generalBundles } from './general-bundles'
 
 const collections = [
   {
@@ -91,6 +92,7 @@ const collections = [
     caption: '采集节令材料、解读传统意象、创作短篇和复核出处',
     roles: ['calendar-story', 'image-lexicon', 'folk-story', 'culture-proof'],
   },
+  ...generalBundles,
 ]
 type Collection = (typeof collections)[number]
 function installable(item: Listing) {
