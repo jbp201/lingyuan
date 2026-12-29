@@ -1,6 +1,8 @@
 import type { Slide, SlideTheme } from '../model'
 import { fit } from '../media'
 import { themes, bodyLines } from './format'
+import { themedPage } from './themes/layout'
+import { photoShade } from './themes/catalog'
 import { isData, parseData } from './data'
 import {
   em,
@@ -23,6 +25,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
  * scene in 96 dpi coordinates, including the chosen line breaks and styles. */
 export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _total: number): Piece[] {
   const effective = slide.theme || theme
+  const designed = themedPage(slide, effective, page)
+  if (designed) return designed
   const c = themes[effective]
   const result: Piece[] = []
   const box = (x: number, y: number, w: number, h: number, color: string, step?: number) => {
@@ -135,7 +139,7 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
         y: 0,
         w: full ? 1280 : 1040,
         h: 720,
-        color: '#091332',
+        color: photoShade(effective),
         opacity: 0.72,
         fade: full ? undefined : shade / 1040,
       })

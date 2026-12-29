@@ -99,7 +99,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         ctx.signal.throwIfAborted()
         const pageCount =
           slideCount(request) ?? (typeof args.page_count === 'number' ? args.page_count : undefined)
-        prepared = composePresentation(title, text, { pageCount, generated: true })
+        prepared = composePresentation(title, text, { pageCount, generated: true, styleHint: request })
         if (!prepared.deck.slides.length) throw Error('没有可用的幻灯片，请提供内容。')
         const pages = prepared.deck.slides.slice(1)
         if (

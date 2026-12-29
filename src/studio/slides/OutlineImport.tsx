@@ -7,6 +7,7 @@ import { Canvas } from './Canvas'
 import { composePresentation } from './compose'
 import { layouts, themes } from './format'
 import { assertDeck } from './paginate'
+import { Gallery } from './themes/Gallery'
 
 const example = `# 两个小组的总到课率
 > 主题：学院蓝
@@ -60,6 +61,7 @@ export function OutlineImport({
   const [reading, read] = useState(false)
   const [theme, choose] = useState<SlideTheme | ''>(fill ? '' : deck.theme)
   const [draft, set] = useState<Deck>()
+  const [gallery, browse] = useState(false)
   const [requested, request] = useState('')
   const [notices, inform] = useState<string[]>([])
   const [page, turn] = useState(0)
@@ -238,6 +240,11 @@ export function OutlineImport({
             </label>
           )}
           {draft && (
+            <Button tone="outline" onClick={() => browse(true)}>
+              挑选风格
+            </Button>
+          )}
+          {draft && (
             <Button tone="outline" onClick={() => set(undefined)}>
               修改大纲
             </Button>
@@ -294,6 +301,18 @@ export function OutlineImport({
           </p>
         </details>
       </div>
+      {draft && gallery && (
+        <Gallery
+          mode="draft"
+          deck={{ ...draft, active: page }}
+          close={() => browse(false)}
+          apply={(next, style) => {
+            choose(style)
+            set({ ...next, active: 0 })
+            browse(false)
+          }}
+        />
+      )}
     </Dialog>
   )
 }

@@ -1,4 +1,5 @@
 import type { Slide, SlideLayout, SlideTheme } from '../model'
+import { collections } from './themes/catalog'
 
 export const themes: Record<
   SlideTheme,
@@ -52,6 +53,7 @@ export const themes: Record<
     soft: '#273552',
     accent: '#56D7CA',
   },
+  ...collections,
 }
 
 export const layouts: Record<SlideLayout, string> = {

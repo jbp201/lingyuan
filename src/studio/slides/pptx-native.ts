@@ -17,6 +17,9 @@ function setText(node: Element, value: string) {
 }
 
 export interface PageSpec {
+  theme?: string
+  deckTheme?: string
+  font?: string
   items: Piece[]
   ink: string
   number: number
@@ -72,7 +75,7 @@ function lineRuns(doc: Document, body: Element, piece: Piece) {
   }
 }
 
-function addBullet(doc: Document, para: Element, color: string) {
+function addBullet(doc: Document, para: Element, color: string, font = 'Microsoft YaHei') {
   let prop = children(para, 'pPr')[0]
   if (!prop) {
     prop = make(doc, 'a', 'pPr')
@@ -87,7 +90,7 @@ function addBullet(doc: Document, para: Element, color: string) {
   for (const element of [
     paint,
     make(doc, 'a', 'buSzPct', { val: 110000 }),
-    make(doc, 'a', 'buFont', { typeface: 'Microsoft YaHei' }),
+    make(doc, 'a', 'buFont', { typeface: font }),
     make(doc, 'a', 'buChar', { char: '•' }),
   ])
     prop.insertBefore(element, tail ?? null)
@@ -147,7 +150,7 @@ export function nativeLayout(doc: Document, items: ReusableSlots) {
   for (const item of items.values()) tree.append(doc.importNode(item, true))
 }
 
-export function nativeSlide(doc: Document, { items, ink, number }: PageSpec, roles: ReusableSlots) {
+export function nativeSlide(doc: Document, { items, ink, number, font }: PageSpec, roles: ReusableSlots) {
   for (const kind of ['sp', 'pic']) {
     for (const shape of Array.from(doc.getElementsByTagNameNS(p, kind))) {
       const title = one(shape, 'cNvPr')?.getAttribute('name')?.split('|')
@@ -187,7 +190,7 @@ export function nativeSlide(doc: Document, { items, ink, number }: PageSpec, rol
       const body = one(shape, 'txBody')
       if (!body) continue
       if (piece.folio) folio(doc, shape, number)
-      if (piece.bullet) for (const para of children(body, 'p')) addBullet(doc, para, ink)
+      if (piece.bullet) for (const para of children(body, 'p')) addBullet(doc, para, ink, font)
       lineRuns(doc, body, piece)
       const slot = piece.folio ? 'folio' : piece.role
       if (slot && Object.hasOwn(slots, slot)) placeholder(doc, shape, slot as Slot, roles)

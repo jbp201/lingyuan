@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowDownToLine, FolderDown, Send, Share2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ArrowDownToLine, FolderDown, Palette, Send, Share2 } from 'lucide-react'
 import { platform, isDesktop } from '../platform'
 import { scope, threadById, toast, warn } from '../core/app'
 import type { Artifact, Thread } from '../core/types'
@@ -105,35 +105,72 @@ export function FileActions({
   )
 }
 
+function StyleAction({ id }: { id: string }) {
+  const [dialog, set] = useState<ReactNode>()
+  const [busy, wait] = useState(false)
+  async function show() {
+    if (busy) return
+    const owner = scope()
+    wait(true)
+    try {
+      const { chooseSlideStyle } = await import('./SlideStyles')
+      const modal = await chooseSlideStyle(owner, id, () => set(undefined))
+      if (owner === scope()) set(modal)
+    } catch (error) {
+      if (scope() === owner) warn(error)
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="ly-out-link"
+        title="预览不同风格并另存"
+        disabled={busy}
+        onClick={() => void show()}
+      >
+        {busy ? <Spinner /> : <Palette size={15} />}换风格
+      </button>
+      {dialog}
+    </>
+  )
+}
+
 const extensions = { document: 'docx', sheet: 'xlsx', slides: 'pptx', pdf: 'pdf', research: 'bib' } as const
 export function WorkActions({ item, thread }: { item: Artifact; thread: Thread }) {
   const format = extensions[item.kind]
   return (
-    <FileActions
-      format={format.toUpperCase()}
-      thread={thread}
-      allowFolder={format !== 'bib'}
-      file={async () => {
-        const owner = scope()
-        const [{ flushStudioItem, loadWork }, { renderFile }, { fileStem }, { mimeTypes }] =
-          await Promise.all([
-            import('../studio/library'),
-            import('../studio/files'),
-            import('../studio/model'),
-            import('../studio/ingest'),
-          ])
-        await flushStudioItem(item.id, owner)
-        const work = await loadWork(item.id, owner)
-        if (work.kind !== item.kind || owner !== scope()) throw Error('当前作品不在此账号中，请重新打开。')
-        const raw = fileStem(work.title)
-          .replace(/\.(?:docx|xlsx|pptx|pdf|bib)$/iu, '')
-          .replace(/[\uD800-\uDBFF]$/u, '')
-        return {
-          name: (raw || '灵元作品') + '.' + format,
-          mime: mimeTypes[format],
-          bytes: await renderFile(work, format, owner),
-        }
-      }}
-    />
+    <>
+      <FileActions
+        format={format.toUpperCase()}
+        thread={thread}
+        allowFolder={format !== 'bib'}
+        file={async () => {
+          const owner = scope()
+          const [{ flushStudioItem, loadWork }, { renderFile }, { fileStem }, { mimeTypes }] =
+            await Promise.all([
+              import('../studio/library'),
+              import('../studio/files'),
+              import('../studio/model'),
+              import('../studio/ingest'),
+            ])
+          await flushStudioItem(item.id, owner)
+          const work = await loadWork(item.id, owner)
+          if (work.kind !== item.kind || owner !== scope())
+            throw Error('当前作品不在此账号中，请重新打开。')
+          const raw = fileStem(work.title)
+            .replace(/\.(?:docx|xlsx|pptx|pdf|bib)$/iu, '')
+            .replace(/[\uD800-\uDBFF]$/u, '')
+          return {
+            name: (raw || '灵元作品') + '.' + format,
+            mime: mimeTypes[format],
+            bytes: await renderFile(work, format, owner),
+          }
+        }}
+      />
+      {format === 'pptx' && <StyleAction id={item.id} />}
+    </>
   )
 }

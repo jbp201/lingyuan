@@ -152,7 +152,14 @@ export type Workbook = {
   active: number
   message?: string
 }
-export type SlideTheme = 'iris' | 'ocean' | 'forest' | 'night' | 'campus' | 'business'
+export type SlideTheme =
+  | 'iris'
+  | 'ocean'
+  | 'forest'
+  | 'night'
+  | 'campus'
+  | 'business'
+  | import('./slides/themes/catalog').CollectionId
 export type SlideLayout =
   | 'cover'
   | 'bullets'

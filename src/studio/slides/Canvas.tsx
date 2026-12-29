@@ -4,9 +4,12 @@ import { slideLayout } from './layout'
 import { containsEquation } from './math-text'
 const Equation = lazy(() => import('./Equation'))
 import { themes } from './outline'
+import { canvasFamily, hasDesign } from './themes/catalog'
+import { unitRun } from './themes/readability'
 import { printNumber, type ChartData } from './data'
 import {
   abbreviate,
+  em,
   onBrand,
   reveal,
   seriesColors,
@@ -46,16 +49,26 @@ function Plot({
   const ticks = Array.from({ length: Math.round(range / c.step) + 1 }, (_, i) => c.min + c.step * i)
   const labelSize = Math.min(21, Math.max(14, spacing * 0.55))
   const chartLabels = one && length <= 10
+  const col = w / c.series.length
+  const names = c.series.map((series) => abbreviate(series.name, (col - 62) / 18))
+  const sizes = names.map((s) => 32 + em(s) * 18)
+  const total = sizes.reduce((a, b) => a + b, 0)
+  const gap = Math.max(0, Math.min(36, (w - total - 12) / Math.max(1, sizes.length - 1)))
+  let next = (w - total - gap * (sizes.length - 1)) * 0.5
+  const legends = sizes.map((size, i) => {
+    const x = hasDesign(theme) ? next : i * col + 10
+    next += size + gap
+    return x
+  })
   return (
     <g>
-      {c.series.map((series, i) => {
-        const col = w / c.series.length,
-          x = i * col + 10
+      {names.map((name, i) => {
+        const x = legends[i]
         return (
           <g key={i}>
             <rect x={x} y={8} width={22} height={12} fill={colors[i]} rx={2} />
             <text x={x + 32} y={22} fontWeight={600} fill={style.ink} fontSize={18}>
-              {abbreviate(series.name, (col - 62) / 18)}
+              {name}
             </text>
           </g>
         )
@@ -277,6 +290,7 @@ function Part({ piece: p, theme }: { piece: Piece; theme: SlideTheme }) {
     )
   const size = p.size || 24
   const rows = p.rows || [p.value]
+  const measure = unitRun(p, theme)
   const axis = p.align === 'center' ? x + w / 2 : p.align === 'right' ? x + w : x
   return (
     <g
@@ -286,8 +300,21 @@ function Part({ piece: p, theme }: { piece: Piece; theme: SlideTheme }) {
       textAnchor={p.align === 'center' ? 'middle' : p.align === 'right' ? 'end' : 'start'}
     >
       {rows.map((str, n) => (
-        <text key={n} x={axis} y={y + h / 2 + size * 0.35 + (n - (rows.length - 1) / 2) * size * 1.27}>
-          {str}
+        <text
+          key={n}
+          x={axis}
+          y={y + h / 2 + size * 0.35 + (n - (rows.length - 1) / 2) * size * (p.leading ?? 1.27)}
+        >
+          {measure ? (
+            <>
+              {measure.number}
+              <tspan fontSize={measure.px} fontWeight={400}>
+                {measure.unit}
+              </tspan>
+            </>
+          ) : (
+            str
+          )}
         </text>
       ))}
     </g>
@@ -308,6 +335,7 @@ export const Canvas = memo(
         role="img"
         aria-label={slide.title || '空白页'}
         className="lyx-slide"
+        style={{ fontFamily: canvasFamily(slide.theme || deck.theme) }}
         viewBox="0 0 1280 720"
         xmlns="http://www.w3.org/2000/svg"
       >

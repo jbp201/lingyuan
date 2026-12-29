@@ -1,4 +1,6 @@
 import type { ChartData } from './data'
+import { hasDesign } from './themes/catalog'
+import { officeTheme, darkSceneMapping } from './themes/native'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { nativeSlide, nativeLayout, type PageSpec, type ReusableSlots } from './pptx-native'
 
@@ -49,7 +51,8 @@ function chartOrder(doc: Document) {
   }
 }
 
-function chartSheet(bytes: Uint8Array, chart: ChartData) {
+export type ChartSpec = ChartData & { font?: string }
+function chartSheet(bytes: Uint8Array, chart: ChartSpec) {
   const files = unzipSync(bytes)
   const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
   const header = chart.category || '类别'
@@ -75,7 +78,7 @@ function chartSheet(bytes: Uint8Array, chart: ChartData) {
     let percent = 0
     files[style] = edit(files[style], (doc) => {
       for (const font of Array.from(doc.getElementsByTagNameNS(ns, 'font'))) {
-        direct(font, 'name')[0]?.setAttribute('val', 'Microsoft YaHei')
+        direct(font, 'name')[0]?.setAttribute('val', chart.font || 'Microsoft YaHei')
         const size = direct(font, 'sz')[0]
         if (size && Number(size.getAttribute('val')) < 11) size.setAttribute('val', '11')
       }
@@ -181,11 +184,15 @@ function chartSheet(bytes: Uint8Array, chart: ChartData) {
 export async function officeOrder(
   bytes: Uint8Array,
   formulas = false,
-  charts: ChartData[] = [],
+  charts: ChartSpec[] = [],
   specs: PageSpec[] = [],
 ) {
   const files = unzipSync(bytes)
   const name = 'ppt/presentation.xml'
+  const palette = specs[0]?.deckTheme
+  const themePath = 'ppt/theme/theme1.xml'
+  if (palette && hasDesign(palette) && files[themePath])
+    files[themePath] = edit(files[themePath], (doc) => officeTheme(doc, palette))
   files[name] = edit(files[name], (doc) => {
     const root = doc.documentElement
     const notes = direct(root, 'notesMasterIdLst')[0]
@@ -202,7 +209,10 @@ export async function officeOrder(
       throw new Error('第 ' + (i + 1) + ' 页缺少对应的演示版式。')
     const slots: ReusableSlots = reusable.get(layout) ?? new Map()
     reusable.set(layout, slots)
-    files[key] = edit(files[key], (doc) => nativeSlide(doc, spec, slots))
+    files[key] = edit(files[key], (doc) => {
+      nativeSlide(doc, spec, slots)
+      if (spec.theme) darkSceneMapping(doc, spec.theme, spec.items)
+    })
   })
   for (const [layout, slots] of reusable) {
     const key = 'ppt/slideLayouts/' + layout

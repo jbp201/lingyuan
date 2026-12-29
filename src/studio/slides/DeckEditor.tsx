@@ -7,6 +7,7 @@ import {
   TriangleAlert,
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   Copy,
   ImagePlus,
   Plus,
@@ -26,6 +27,8 @@ import { inspectSlide } from './arrange'
 import { DataEditor } from './DataEditor'
 import { Design, Arrange } from './Design'
 import { OutlineImport, isBlankPresentation } from './OutlineImport'
+import { Gallery } from './themes/Gallery'
+import { themeChip } from './themes/catalog'
 
 import { Canvas, Presenter, RehearsalDialog } from './Presenter'
 
@@ -33,11 +36,12 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
   const { run, notify } = useStudio()
   const file = useRef<HTMLInputElement>(null)
   const [tool, setTool] = useState<
-    'play' | 'ai' | 'remove' | 'rehearse' | 'timing' | 'design' | 'data' | 'arrange' | 'outline'
+    'play' | 'ai' | 'remove' | 'rehearse' | 'timing' | 'design' | 'data' | 'arrange' | 'outline' | 'gallery'
   >()
   const [goal, setGoal] = useState(deck.goalSeconds ?? 600)
   const { active, slides } = deck
   const current = slides[active]
+  const palette = themes[current.theme || deck.theme]
   const selected = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     selected.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -223,9 +227,18 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
           </div>
           <div className="lyx-page-visuals">
             <div className="lyx-inline lyx-flex">
-              <strong className="lyx-truncate">
-                {layouts[current.layout]} · {themes[current.theme || deck.theme].label}
-              </strong>
+              <button
+                type="button"
+                className="ly-themed-trigger"
+                aria-label={'选择演示风格，当前' + palette.label}
+                title="预览并选择演示风格"
+                onClick={() => setTool('gallery')}
+              >
+                <i aria-hidden style={{ background: themeChip(current.theme || deck.theme, palette) }} />
+                {palette.label}
+                <ChevronDown size={14} aria-hidden />
+              </button>
+              <strong className="lyx-truncate">{layouts[current.layout]}</strong>
               {dataPage && (
                 <Button icon={ChartColumn} tone="soft" onClick={() => setTool('data')}>
                   数据表
@@ -342,6 +355,7 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
         <Arrange deck={deck} close={close} save={save} goto={(i) => save({ ...deck, active: i })} />
       )}
       {tool === 'design' && <Design deck={deck} close={close} save={save} />}
+      {tool === 'gallery' && <Gallery deck={deck} close={close} apply={save} />}
       {tool === 'outline' && <OutlineImport deck={deck} title={title} save={save} close={close} />}
       {tool === 'data' && (
         <DataEditor

@@ -8,6 +8,8 @@ import { em, labelDetail, metric } from './typography'
 import { assertDeck, paginate } from './paginate'
 import { structure, sourceText, joinProse, looksLikeCover } from './brief-structure'
 import { settlePages, type SourcePage } from './page-count'
+import { recommendDesign } from './themes/recommend'
+import { organiseGenerated } from './themes/generated'
 
 const themeFor = (value: string): SlideTheme => {
   if (
@@ -177,6 +179,7 @@ export interface ComposeOptions {
   theme?: SlideTheme
   pageCount?: number
   generated?: boolean
+  styleHint?: string
 }
 export interface Composition {
   deck: Deck
@@ -224,17 +227,17 @@ export function composePresentation(
   if (options.pageCount && brief.pages.length > options.pageCount)
     brief.pages = joinProse(brief.pages).pages
   const name = brief.title?.trim() || title.trim()
+  const subject = [
+    name,
+    ...brief.pages.slice(0, 4).map((s) => s.title),
+    brief.pages[0]?.subtitle,
+    brief.pages[0]?.body.slice(0, 80),
+  ].join(' ')
   const palette =
     themeName(options.theme) ??
-    brief.theme ??
-    themeFor(
-      [
-        name,
-        ...brief.pages.slice(0, 4).map((s) => s.title),
-        brief.pages[0]?.subtitle,
-        brief.pages[0]?.body.slice(0, 80),
-      ].join(' '),
-    )
+    (options.styleHint === undefined && !options.generated
+      ? (brief.theme ?? themeFor(subject))
+      : recommendDesign(options.styleHint ?? '', subject, brief.theme))
   const groups: SourcePage[] = []
   const lead = brief.pages[0]
   const authoredCover =
@@ -252,6 +255,7 @@ export function composePresentation(
     if (options.generated) placeGenerated(draft, first, last)
     if (!draft.title) draft.title = i === 0 && name ? name : ''
     const { slide, grid } = normalize(draft, first, last)
+    if (options.generated) organiseGenerated(slide)
     if (slide.image)
       budget(
         groups.map((s) => s.original.image),

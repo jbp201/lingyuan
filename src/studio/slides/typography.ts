@@ -1,5 +1,6 @@
 import type { Slide, SlideLayout, SlideTheme } from '../model'
 import { numeric, type ChartData, type Grid } from './data'
+import { designSeries } from './themes/catalog'
 
 export type Role = 'subtitle' | 'title' | 'line' | 'metric' | 'value' | 'detail' | 'source' | 'kicker'
 export type CellStyle = {
@@ -22,6 +23,7 @@ export interface Piece {
   role?: Role
   align?: 'left' | 'center' | 'right'
   rows?: string[]
+  leading?: number
   clipped?: boolean
   /** Stable grouping for short labels, editable data and the two comparison columns. */
   column?: 1 | 2
@@ -260,6 +262,7 @@ export function reveal(parts: Piece[], slide: Slide, step?: number) {
 }
 
 export const seriesColors: Record<SlideTheme, string[]> = {
+  ...designSeries,
   campus: ['#174974', '#BB4C32', '#28817D', '#8F6A21'],
   business: ['#006452', '#63921F', '#375A96', '#B55443'],
   iris: ['#5542C4', '#AC5323', '#147A70', '#AC4378'],
@@ -267,7 +270,8 @@ export const seriesColors: Record<SlideTheme, string[]> = {
   forest: ['#176759', '#AD5538', '#536B9A', '#536F2A'],
   night: ['#A89CFF', '#61D7C9', '#FFBE77', '#FB88A8'],
 }
-export const onBrand = (theme: SlideTheme) => (theme === 'night' ? '#142139' : '#FFFFFF')
+export const onBrand = (theme: SlideTheme) =>
+  theme === 'night' ? '#142139' : theme === 'launch' ? '#041D23' : '#FFFFFF'
 export function labelDetail(line: string) {
   const split = line.search(/[|｜]/)
   return split < 0

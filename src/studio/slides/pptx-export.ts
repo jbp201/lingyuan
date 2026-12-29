@@ -1,5 +1,5 @@
 import PptxGenJS from 'pptxgenjs'
-import { officeOrder } from './pptx-xml'
+import { officeOrder, type ChartSpec } from './pptx-xml'
 import type { PageSpec } from './pptx-native'
 import { containsEquation } from './math-text'
 import type { Deck, SlideTheme } from '../model'
@@ -8,7 +8,8 @@ import { bodyLines, themes, layouts } from './format'
 import { isData, parseData, type ChartData } from './data'
 import { onBrand, reveal, revealCount, seriesColors, type CellStyle, type Piece } from './typography'
 
-const font = 'Microsoft YaHei'
+import { fontFace } from './themes/catalog'
+import { unitRun } from './themes/readability'
 const hex = (color: string) => color.slice(1)
 const bounds = (piece: Piece) => ({ x: piece.x / 96, y: piece.y / 96, w: piece.w / 96, h: piece.h / 96 })
 
@@ -21,6 +22,7 @@ function chart(
   objectName: string,
 ) {
   const style = themes[theme],
+    font = fontFace(theme),
     ink = hex(style.ink),
     line = data.kind === 'line',
     horizontal = data.kind === 'bars'
@@ -104,6 +106,7 @@ function table(
   objectName: string,
 ) {
   const palette = themes[theme]
+  const font = fontFace(theme)
   const { grid, size, rowHeight, widths } = style
   const rows: PptxGenJS.TableRow[] = [grid.header, ...grid.rows].map((row, i) =>
     row.map((text, j) => ({
@@ -136,13 +139,14 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
   ppt.layout = 'LAYOUT_WIDE'
   ppt.title = title
   ppt.author = '灵元'
-  ppt.theme = { headFontFace: font, bodyFontFace: font }
+  ppt.theme = { headFontFace: fontFace(deck.theme), bodyFontFace: fontFace(deck.theme) }
   let emitted = 0
-  const charts: ChartData[] = []
+  const charts: ChartSpec[] = []
   const pages: PageSpec[] = []
   const layoutsUsed = new Set<string>()
   deck.slides.forEach((slide, index) => {
     const theme = slide.theme || deck.theme
+    const font = fontFace(theme)
     if (isData(slide.layout)) {
       const data = parseData(slide.body, slide.layout)
       if (data.grid && (data.grid.rows.length > 24 || data.grid.header.length > 10))
@@ -172,7 +176,7 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
       if (++emitted > 300) throw new Error('分步后超过 300 页。请减少步骤或选择普通 PPTX。')
       const page = ppt.addSlide({ masterName })
       const items = stepCopies ? reveal(all, slide, step) : all
-      pages.push({ items, ink: themes[theme].brand, number: emitted })
+      pages.push({ items, ink: themes[theme].brand, number: emitted, font, theme, deckTheme: deck.theme })
       let bg = 0
       while (bg < items.length - 1) {
         const p = items[bg]
@@ -205,12 +209,22 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
           slide.layout === 'compare' && /\n\s*\n/.test(slide.body) ? 'two' : '',
         ].join('|')
         if (piece.chart) {
-          charts.push({ ...piece.chart, source: slide.source })
+          charts.push({ ...piece.chart, source: slide.source, font })
           chart(ppt, page, piece, piece.chart, theme, objectName)
         } else if (piece.table) table(page, piece, piece.table, theme, objectName)
         else if (piece.shape === 'image') page.addImage({ ...pos, objectName, data: piece.value })
-        else if (piece.shape === 'text')
-          page.addText(piece.value ?? '', {
+        else if (piece.shape === 'text') {
+          const measure = unitRun(piece, theme)
+          const value = measure
+            ? [
+                { text: measure.number },
+                {
+                  text: measure.unit,
+                  options: { bold: false, fontSize: Math.round(measure.px * 1.5) / 2 },
+                },
+              ]
+            : (piece.value ?? '')
+          page.addText(value, {
             ...pos,
             objectName,
             bold: !!piece.bold,
@@ -218,7 +232,7 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
             color,
             fontSize: Math.round((piece.size ?? 28) * 1.5) / 2,
             lang: 'zh-CN',
-            lineSpacing: (piece.size ?? 28) * 0.75 * 1.27,
+            lineSpacing: (piece.size ?? 28) * 0.75 * (piece.leading ?? 1.27),
             margin: 0,
             align: piece.align || 'left',
             valign: 'middle',
@@ -226,7 +240,7 @@ export async function writeDeck(title: string, deck: Deck, stepCopies = false): 
             paraSpaceAfter: 0,
             paraSpaceBefore: 0,
           })
-        else
+        } else
           page.addShape(piece.shape === 'ellipse' ? ppt.ShapeType.ellipse : ppt.ShapeType.rect, {
             ...pos,
             objectName,
