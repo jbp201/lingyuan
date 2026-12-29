@@ -1,0 +1,128 @@
+.sheet-modal.ly-dialogue-export[open] {
+  width: min(970px, 100vw - 24px);
+}
+.ly-dialogue-export .row {
+  font-size: 13px;
+}
+.ly-dialogue-export :is(button, section, select, input, textarea, label, div, span) {
+  min-width: 0;
+}
+.lycex-choose,
+.lycex-columns,
+.lycex-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(117px, auto);
+  gap: 12px;
+}
+.lycex-pair {
+  grid-template-columns: 1fr 1fr;
+}
+.lycex-columns {
+  grid-template-columns: minmax(240px, 0.84fr) minmax(0, 1.35fr);
+  gap: 22px;
+}
+.lycex-rows {
+  display: grid;
+  gap: 9px;
+}
+.lycex-rows label {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  cursor: pointer;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.lycex-rows [data-on='true'] {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 48%, var(--surface));
+}
+.lycex-rows input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.lycex-rows label > span {
+  display: grid;
+  gap: 6px;
+  line-height: 1.7;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lycex-rows label b {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lycex-preview {
+  padding: 16px 18px;
+  max-height: 65dvh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.lycex-preview header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lycex-preview h3 {
+  font-size: 19px;
+  margin: 10px 0 16px;
+}
+.lycex-preview article {
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+}
+.lycex-preview h4 {
+  font-size: 13px;
+  margin: 0 0 8px;
+  color: var(--accent);
+}
+.lycex-preview [data-role='assistant'] h4,
+.lycex-saved {
+  color: var(--success);
+}
+.lycex-preview p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.lycex-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.lycex-note svg {
+  vertical-align: text-bottom;
+  color: var(--success);
+}
+@media (max-width: 680px) {
+  .sheet-modal.ly-dialogue-export[open] {
+    width: 100%;
+  }
+  .lycex-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  .lycex-preview {
+    max-height: 53dvh;
+  }
+  .lycex-rows label {
+    padding: 11px;
+  }
+  .lycex-choose {
+    gap: 8px;
+  }
+  .ly-dialogue-export .modal-foot .btn {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}

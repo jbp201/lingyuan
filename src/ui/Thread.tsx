@@ -72,6 +72,7 @@ import { lazy, Suspense } from 'react'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
+const DialogueExport = lazy(() => import('../dialogue'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const ContinueTask = lazy(() => import('./ContinueTask'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
@@ -729,6 +730,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
 export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
   const [choosing, select] = useState(false)
   const [delegating, delegate] = useState(false)
+  const [extracting, extract] = useState(false)
   const [charges, account] = useState(false)
   const privacy = useThreadPrivacy(t, close)
   const peers = useHub((s) => s.peers.some((p) => p.permission.share))
@@ -739,6 +741,12 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
     renameThread(t.id, title)
     close()
   }
+  if (extracting)
+    return (
+      <Suspense fallback={<Spinner />}>
+        <DialogueExport thread={t} close={close} />
+      </Suspense>
+    )
   if (delegating)
     return (
       <Suspense fallback={null}>
@@ -833,6 +841,12 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             onClick={privacy.toggle}
           />
         )}
+        <Row
+          icon={FileDown}
+          title="整理对话节选"
+          note="选择问答、隐去指定文字，保存为 Word、PDF 或笔记"
+          onClick={() => extract(true)}
+        />
         <Row
           icon={FileText}
           title="导出 Markdown"
