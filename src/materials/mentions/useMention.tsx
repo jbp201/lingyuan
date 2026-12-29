@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import type { Project } from '../../core/types'
-import { scope, show, ui } from '../../core/app'
+import type { Project, Thread } from '../../core/types'
+import { scope, show, ui, threadById } from '../../core/app'
 import { findSpan, type Span } from './find'
 const Chooser = lazy(() => import('./Chooser'))
 
@@ -11,6 +11,7 @@ export type Session = Span & {
   project?: Project
   remote?: string
   browser: boolean
+  folder?: Thread['workspace']
 }
 type Options = {
   draft: string
@@ -20,25 +21,42 @@ type Options = {
   disabled: boolean
   menu: boolean
   thread?: string
+  folder?: Thread['workspace']
+}
+function boundFolder(thread?: string) {
+  if (!thread) return ui().nextWorkspace
+  const target = threadById(thread)
+  return !target?.origin ? target?.workspace : undefined
 }
 export const stillHere = (session: Session) =>
   scope() === session.owner &&
   ui().page === session.page &&
   ui().thread === session.thread &&
+  boundFolder(session.thread)?.id === session.folder?.id &&
   ui().draft === session.draft
 
-export function useMention({ draft, area, project, disabled, remote, thread, menu }: Options) {
+export function useMention({ draft, area, project, disabled, remote, thread, menu, folder }: Options) {
   const [target, set] = useState<Session>()
   const keys = useRef<((key: string) => void) | undefined>(undefined)
   const live =
-    target && !disabled && !menu && target.thread === thread && draft === target.draft ? target : undefined
+    target &&
+    !disabled &&
+    !menu &&
+    target.thread === thread &&
+    draft === target.draft &&
+    target.owner === scope() &&
+    target.folder?.id === folder?.id &&
+    target.project?.id === project?.id &&
+    target.remote === remote
+      ? target
+      : undefined
   const close = () => set(undefined)
   const begin = (mark: Span, browser: boolean) =>
-    set({ ...mark, owner: scope(), page: ui().page, thread, project, remote, browser })
+    set({ ...mark, owner: scope(), page: ui().page, thread, project, remote, browser, folder })
   const typed = (input: HTMLTextAreaElement) => {
     const span =
       !disabled && input.selectionStart === input.selectionEnd
-        ? findSpan(input.value, input.selectionStart)
+        ? findSpan(input.value, input.selectionStart, !!folder && !remote)
         : undefined
     if (!span) {
       close()
@@ -112,7 +130,13 @@ export function useMention({ draft, area, project, disabled, remote, thread, men
     shown: !!live,
     layer: live && (
       <Suspense fallback={null}>
-        <Chooser key={live.thread || 'home'} session={live} area={area} keys={keys} finish={finish} />
+        <Chooser
+          key={[live.owner, live.thread || 'home', live.folder?.id, live.project?.id].join('/')}
+          session={live}
+          area={area}
+          keys={keys}
+          finish={finish}
+        />
       </Suspense>
     ),
   }

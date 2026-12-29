@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, Check, Copy, FileText, RotateCcw, Scissors, Search, ShieldCheck } from 'lucide-react'
 import { copyText } from '../core/clipboard'
 import { data, go, id, openStudio, safeError, scope, short, update } from '../core/app'
@@ -6,12 +6,21 @@ import type { Attachment, Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
 
+export type QuoteRange = {
+  file: Attachment
+  changed: boolean
+  busy: boolean
+  replace: (next: Attachment) => void
+  pending: (value: boolean) => void
+}
 type Props = {
   file: Attachment
   quote?: {
     source: string
     remote?: string
     inline: (value: Attachment) => void
+    range?: (control: QuoteRange) => ReactNode
+    check?: (view: Attachment, value: Attachment, inline: boolean) => Promise<Attachment>
   }
   snapshot?: boolean
   close: () => void
@@ -33,7 +42,7 @@ function mask(text: string) {
 }
 
 export default function MaterialPreview({
-  file,
+  file: initial,
   change,
   close,
   position,
@@ -41,6 +50,10 @@ export default function MaterialPreview({
   snapshot,
   quote,
 }: Props) {
+  const [segment, load] = useState<Attachment>()
+  const [pending, block] = useState(false)
+  const including = useRef(false)
+  const file = segment ?? initial
   const input = useRef<HTMLTextAreaElement>(null)
   const [name, rename] = useState(file.name)
   const [value, set] = useState(file.text || '')
@@ -141,12 +154,12 @@ export default function MaterialPreview({
         work: !excerpt && allowEdit ? file.work : undefined,
         evidence: !excerpt && linked ? file.evidence : undefined,
         kind: excerpt ? 'file' : file.kind,
-        source: excerpt ? undefined : file.source,
+        source: excerpt && !file.id.startsWith('lyc_') ? undefined : file.source,
       })
     close()
   }
-  const include = (inline: boolean) => {
-    if (!valid || !quote) return
+  const include = async (inline: boolean) => {
+    if (!valid || !quote || pending || including.current) return
     const content = selected ? value.slice(selection.left, selection.right) : value
     if (!content.trim()) return fail('请先选择包含文字的内容。')
     const request: Attachment = {
@@ -159,11 +172,18 @@ export default function MaterialPreview({
       excerpt: !!selected || changed || file.excerpt,
     }
     try {
-      if (inline) quote.inline(request)
-      else change?.(request)
+      including.current = true
+      if (quote.check) wait(true)
+      const approved = quote.check ? await quote.check(file, request, inline) : request
+      if (quote.check && (!input.current || input.current.value !== value)) return
+      if (inline) quote.inline(approved)
+      else change?.(approved)
       close()
     } catch (reason) {
       fail(safeError(reason))
+    } finally {
+      including.current = false
+      if (quote.check) wait(false)
     }
   }
   const saveNote = () => {
@@ -195,7 +215,7 @@ export default function MaterialPreview({
             : '这里显示加入对话时的本机副本。'
   return (
     <Modal
-      extra="ly-material-view"
+      extra={'ly-material-view' + (quote?.range ? ' ly-at-code-view' : '')}
       title={preview}
       hint={
         quote?.remote
@@ -216,13 +236,17 @@ export default function MaterialPreview({
               )}
               <button
                 className={'btn' + (quote.remote ? ' primary' : '')}
-                disabled={!valid}
+                disabled={!valid || pending || verifying}
                 onClick={() => include(true)}
               >
                 {quote.remote ? (selected ? '选段放入回复' : '放入回复草稿') : '写进提问'}
               </button>
               {!quote.remote && (
-                <button className="btn primary" disabled={!valid} onClick={() => include(false)}>
+                <button
+                  className="btn primary"
+                  disabled={!valid || pending || verifying}
+                  onClick={() => include(false)}
+                >
                   <Check size={15} />
                   {selected ? '选段作附件' : '作为文字附件'}
                 </button>
@@ -275,6 +299,7 @@ export default function MaterialPreview({
             className="input"
             aria-label="提交时使用的材料名"
             value={name}
+            disabled={verifying}
             maxLength={180}
             onChange={(e) => rename(e.target.value)}
           />
@@ -283,6 +308,20 @@ export default function MaterialPreview({
         )}
         <small>{formatBytes(file.size)}</small>
       </div>
+      {quote?.range?.({
+        file,
+        changed: excerpt,
+        busy: verifying,
+        pending: block,
+        replace: (next) => {
+          if (including.current) return
+          load(next)
+          rename(next.name)
+          replace(next.text ?? '')
+          find('')
+          block(false)
+        },
+      })}
       {file.evidence && (
         <div className="ly-material-round">
           <span>
@@ -390,7 +429,7 @@ export default function MaterialPreview({
               set(e.target.value)
               note('')
             }}
-            readOnly={!editable}
+            readOnly={!editable || verifying}
             onSelect={(e) =>
               select({ left: e.currentTarget.selectionStart, right: e.currentTarget.selectionEnd })
             }

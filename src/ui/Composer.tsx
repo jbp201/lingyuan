@@ -65,6 +65,7 @@ import { ownsComputer, stopComputer, useComputer } from '../computer/session'
 import ComputerBar from '../computer/ComputerBar'
 import { useReplyChoice } from './Questions'
 import { useMention } from '../materials/mentions/useMention'
+import { useProjectCopies } from '../materials/mentions/copies'
 import { MathDesk } from '../calculation/Entry'
 import { typedExpression } from '../calculation/observe'
 import { waitingFor } from '../sync/dispatch'
@@ -290,6 +291,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const mention = useMention({
     draft,
     area,
+    folder: isRemote ? undefined : activeCode,
     project: space,
     thread: thread?.id,
     remote: thread?.origin?.name,
@@ -297,6 +299,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     menu: !!menu,
   })
   const earlier = thread && !isRemote && !analysis ? earlierMaterials(thread.entries, attachments) : []
+  const copies = useProjectCopies(attachments, activeCode, thread, earlier)
   const linked = !!knowledgeIds?.length && !isRemote && !analysis
   const rememberSources = (sources: string[] | undefined) => {
     if (thread && !isRemote) patchThread(thread.id, () => ({ knowledgeIds: sources }))
@@ -342,6 +345,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   }, [draft])
   const submitNow = () => {
     if (submitting.current) return
+    if (copies.problem) return toast(copies.problem, 'alert')
     close()
     submitting.current = true
     void sendDraft().finally(() => {
@@ -459,6 +463,7 @@ export function Composer({ thread }: { thread?: Thread }) {
         }}
       />
       {mention.layer}
+      {copies.banner}
       {visible && !mention.shown && (
         <div className="composer-menu skill-suggestions">
           <div className="menu-label">
@@ -598,7 +603,7 @@ export function Composer({ thread }: { thread?: Thread }) {
                 }}
               >
                 <AtSign size={17} />
-                选取文字与回复
+                {activeCode ? '引用项目文件或资料' : '选取文字与回复'}
               </button>
               <button
                 disabled={analysis}
@@ -904,11 +909,13 @@ export function Composer({ thread }: { thread?: Thread }) {
                     ? '交给' + role.name + '处理…'
                     : linked
                       ? '提问后先从已选资料里找证据…'
-                      : thread
-                        ? '继续提问…'
-                        : touch
-                          ? '发消息或交代任务'
-                          : '描述任务，@ 引用资料，/ 选择技能'
+                      : activeCode
+                        ? '输入 @ 引用项目文件，可指定行号'
+                        : thread
+                          ? '继续提问…'
+                          : touch
+                            ? '发消息或交代任务'
+                            : '描述任务，@ 引用资料，/ 选择技能'
         }
         aria-label="输入任务"
         onChange={(e) => {

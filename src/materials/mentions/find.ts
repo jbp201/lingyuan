@@ -1,12 +1,19 @@
 /** A mention lives only during typing. Pasted or restored prompts never open a local record. */
 export type Span = { draft: string; from: number; to: number; query: string }
-export function findSpan(value: string, caret: number): Span | undefined {
+export function findSpan(value: string, caret: number, files = false): Span | undefined {
   if (!caret || caret > value.length) return
-  const prefix = value.slice(Math.max(0, caret - 52), caret)
-  const hit =
-    /(?:^|[\s，。；！？、：《「（(,;!?:\p{Script=Han}])([@＠])([^\s@＠，。；！？、：《》「」（）\[\]{}!?;,<>:]{0,48})$/u.exec(
+  const prefix = value.slice(Math.max(0, caret - (files ? 636 : 52)), caret)
+  const quoted =
+    files &&
+    /(?:^|[\s，。；！？、：《「（(,;!?:\p{Script=Han}])([@＠])(["“][^"”\n\r]{0,600}(?:["”](?:[:：#＃][0-9０-９lL\-－–]{0,21})?)?)$/u.exec(
       prefix,
     )
+  const hit =
+    quoted ||
+    (files
+      ? /(?:^|[\s，。；！？、：《「（(,;!?:\p{Script=Han}])([@＠])([^\s@＠，。；！？、：《》「」（）{}!?;,<>:]{0,600}(?:[:：][0-9０-９lL\-－–]{0,21})?)$/u
+      : /(?:^|[\s，。；！？、：《「（(,;!?:\p{Script=Han}])([@＠])([^\s@＠，。；！？、：《》「」（）\[\]{}!?;,<>:]{0,48})$/u
+    ).exec(prefix)
   if (!hit) return
   const from = caret - hit[2].length - 1
   if (from > 0 && /[\w.+\/\\\-@＠]/u.test(value[from - 1])) return

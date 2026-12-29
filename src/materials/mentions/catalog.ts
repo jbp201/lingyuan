@@ -1,7 +1,7 @@
 import { data, scope } from '../../core/app'
 import type { Attachment, Project } from '../../core/types'
 import type { StudioSummary } from '../../studio/contract'
-import { useCode } from '../../core/workspace'
+import type { FileChoice } from './project'
 import { snapshotText, textLimit } from '../text'
 
 export const kinds = ['全部', '本项目', '笔记', '作品', '回复', '代码', '文字稿'] as const
@@ -17,6 +17,7 @@ export type Source = {
   project?: boolean
   pinned?: boolean
   load?: () => Promise<string>
+  file?: FileChoice
 }
 const workNames = { document: '文稿', sheet: '工作簿', slides: '演示', research: '题录', pdf: 'PDF' }
 export function records(project?: Project) {
@@ -72,31 +73,6 @@ export function records(project?: Project) {
       })
     }
   }
-  const code = useCode.getState().workspace
-  if (code?.project) {
-    const pick = code.codeSelection
-    if (pick?.text?.trim())
-      rows.push({
-        key: 'selection',
-        group: '代码',
-        label: '已选代码',
-        name: pick.path + ' 第 ' + pick.fromLine + '–' + pick.toLine + ' 行',
-        time: Date.now(),
-        content: pick.text,
-        pinned: true,
-      })
-    for (const tab of code.getState().tabs) {
-      if (!tab.text.trim()) continue
-      rows.push({
-        key: 'tab:' + tab.path,
-        group: '代码',
-        label: tab.base?.text === tab.text ? '已打开' : '代码草稿',
-        name: tab.path,
-        time: Date.now(),
-        content: tab.text,
-      })
-    }
-  }
   const extend = (works: StudioSummary[]) =>
     works.map<Source>((it) => {
       const key = it.kind + ':' + it.id
@@ -145,6 +121,7 @@ export function suggestions(all: Source[], terms: string, group: Group) {
   return ranked.sort((a, b) => b.weight - a.weight || b.item.time - a.item.time).map((r) => r.item)
 }
 export async function textOf(item: Source): Promise<Attachment> {
+  if (item.file) throw Error('请在原项目中选择代码范围。')
   const raw = item.load ? await item.load() : item.content
   const text = raw.replace(/\r\n?/g, '\n')
   const value = snapshotText({

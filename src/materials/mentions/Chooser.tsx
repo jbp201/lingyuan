@@ -13,6 +13,7 @@ import {
   Filter,
   MessageCircle,
   Pin,
+  RefreshCw,
   Search,
   X,
 } from 'lucide-react'
@@ -20,11 +21,16 @@ import { safeError, short, when } from '../../core/app'
 import { selected } from '../../core/material'
 import type { Attachment } from '../../core/types'
 import MaterialPreview from '../../ui/MaterialPreview'
+import { formatBytes } from '../../shared/lan'
+import { fileMatches, fileQuery, type ProjectQuote } from './project'
+import { useProjectFiles } from './useProjectFiles'
+import { CodeRange } from './CodeRange'
 import { Modal, Spinner, errorCaption } from '../../ui/primitives'
 import { kinds, records, suggestions, textOf, type Source, type Group } from './catalog'
 import { placeAt, quotation } from './find'
 import { stillHere, type Session } from './useMention'
 import './quote.css'
+import './project.css'
 
 type Props = {
   session: Session
@@ -63,34 +69,54 @@ function measure(area: HTMLTextAreaElement, panel: HTMLElement) {
 }
 
 export default function Chooser({ session, area, keys, finish }: Props) {
-  const [base] = useState(() => records(session.project))
+  const project = useProjectFiles(session)
+  const specific = !!project.folder
+  const [base, initialize] = useState(() => (specific ? undefined : records(session.project)))
   const [works, add] = useState<Source[]>([])
-  const [pending, wait] = useState(true)
+  const [waiting, wait] = useState(true)
   const [wide, open] = useState(session.browser)
   const [search, find] = useState(session.query)
-  const [kind, filter] = useState<Group>('全部')
+  const [kind, filter] = useState<Group>(specific ? '代码' : '全部')
   const [limit, more] = useState(50)
   const [loading, load] = useState('')
   const [failure, fail] = useState('')
   const [sourceIssue, alert] = useState('')
   const [focus, move] = useState(0)
-  const [reading, read] = useState<{ item: Source; file: Attachment }>()
+  const [reading, read] = useState<{ item: Source; file: Attachment; code?: ProjectQuote }>()
   const placed = useRef<ReturnType<typeof placeAt> | undefined>(undefined)
   const alive = useRef(true)
   const panel = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const term = wide ? search : session.query
+  const codeOnly = specific && kind === '代码'
+  const pending = !codeOnly && (!base || waiting)
+  const query = useMemo(() => fileQuery(term), [term])
   const choices = useMemo(
-    () => suggestions([...base.rows, ...works], term, wide ? kind : '全部'),
-    [base, works, term, wide, kind],
+    () =>
+      codeOnly
+        ? fileMatches(project.files, query)
+        : suggestions([...(base?.rows ?? []), ...works, ...project.files], term, kind),
+    [base, works, term, kind, query, codeOnly, project.files],
   )
   // Load the local summary index before enabling keyboard selection. A title match
   // from that index can rank above a recent message.
   const shown = pending ? [] : choices.slice(0, wide ? limit : 6)
   const active = Math.min(focus, Math.max(0, shown.length - 1))
-  const filters = kinds.filter((g) => g !== '本项目' || !!session.project)
+  const filters = [
+    ...(specific ? ['代码' as const] : []),
+    ...kinds.filter((g) => g !== '代码' && (g !== '本项目' || !!session.project)),
+  ]
+  function selectGroup(next: Group) {
+    if (next !== '代码' && !base) initialize(records(session.project))
+    filter(next)
+    fail('')
+  }
   useEffect(() => {
     alive.current = true
+    if (!base)
+      return () => {
+        alive.current = false
+      }
     let live = true
     void Promise.allSettled([
       import('../../studio/library')
@@ -147,21 +173,52 @@ export default function Chooser({ session, area, keys, finish }: Props) {
     fail('')
     load(item.key)
     try {
-      const file = await textOf(item)
+      const code = item.file ? await project.read(item.file, query) : undefined
+      const file = code?.file ?? (await textOf(item))
       if (!alive.current || !stillHere(session)) return
-      read({ item, file })
+      read({ item, file, code })
     } catch (error) {
-      fail(safeError(error))
+      if (alive.current && stillHere(session)) fail(safeError(error))
     } finally {
       load('')
     }
   }
-  const browse = () => {
+  useEffect(() => {
+    const old = reading?.item.file
+    if (old && project.project?.lease !== old.lease) {
+      read(undefined)
+      fail('项目已切换，请重新选择要引用的文件。')
+    }
+  }, [project.project?.lease, reading])
+  const browse = (all = false) => {
+    if (all) selectGroup('全部')
     find(session.query)
     open(true)
   }
+  async function refresh() {
+    if (loading) return
+    fail('')
+    load('project-refresh')
+    try {
+      await project.refresh()
+      move(0)
+      if (list.current) list.current.scrollTop = 0
+    } catch (e) {
+      fail(safeError(e))
+    } finally {
+      load('')
+    }
+  }
+  async function reopen() {
+    if (!project.folder || loading) return
+    const { openFolders } = await import('../../folders/state')
+    if (!alive.current || !stillHere(session)) return
+    finish()
+    openFolders({ intent: 'bind', threadId: session.thread, folderId: project.folder.id })
+  }
   const keyPress = (key: string) => {
     if (loading || reading || pending) return
+    if (codeOnly && query.invalid) return
     if (key === 'Enter' || key === 'Tab') {
       if (shown[active]) void pick(shown[active])
       else if (!wide) browse()
@@ -189,11 +246,18 @@ export default function Chooser({ session, area, keys, finish }: Props) {
     if (!asText) selected(file)
     placed.current = result
   }
+  const code = reading?.code
   if (reading)
     return (
       <MaterialPreview
         file={reading.file}
-        quote={{ remote: session.remote, source: reading.item.label, inline: (file) => insert(file, true) }}
+        quote={{
+          remote: session.remote,
+          source: code?.source ?? reading.item.label,
+          inline: (file) => insert(file, true),
+          range: code ? (control) => <CodeRange source={code} control={control} /> : undefined,
+          check: code ? (file, value, inline) => project.attach(code, file, value, inline) : undefined,
+        }}
         change={(file) => insert(file, false)}
         close={() => {
           if (placed.current) finish(placed.current)
@@ -207,6 +271,20 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   const content = (
     <div ref={list} className="ly-at-results" role="group" aria-label="引用候选">
       {failure && errorCaption(failure)}
+      {codeOnly && !project.project && (
+        <div className="ly-at-empty" role="status">
+          <p>本对话的「{project.folder?.name}」尚未打开。请在项目文件夹中核对。</p>
+          <button type="button" className="text-btn" onClick={() => void reopen()}>
+            项目文件夹
+            <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
+      {codeOnly && query.invalid && (
+        <p className="ly-at-empty" role="status">
+          请补全行号，例如 app.ts:8-16
+        </p>
+      )}
       {shown.map((item, i) => {
         const Icon = icons[item.group]
         return (
@@ -216,7 +294,8 @@ export default function Chooser({ session, area, keys, finish }: Props) {
             data-active={i === active}
             data-kind={item.group}
             aria-label={item.label + ' · ' + item.name}
-            disabled={!!loading}
+            disabled={!!loading || (!!item.file && !!query.invalid)}
+            title={item.file?.path}
             onClick={() => void pick(item)}
             onMouseDown={(e) => e.preventDefault()}
           >
@@ -226,14 +305,25 @@ export default function Chooser({ session, area, keys, finish }: Props) {
             <span className="ly-at-label">
               <b>
                 {item.pinned && <Pin size={12} />}
-                {item.name}
+                {item.file?.basename ?? item.name}
               </b>
               <small>
                 {item.label}
+                {item.file?.size !== undefined ? ' · ' + formatBytes(item.file.size) : ''}
+                {item.file && query.lines
+                  ? ' · L' +
+                    query.lines.from +
+                    (query.lines.to === query.lines.from ? '' : '–' + query.lines.to)
+                  : ''}
                 {item.project ? ' · 本项目' : ''}
                 {item.group !== '代码' && ' · ' + when(item.time)}
                 {wide && item.tags ? ' · ' + short(item.tags, 30) : ''}
               </small>
+              {item.file && item.file.path !== item.file.basename && (
+                <span className="ly-at-path" dir="ltr">
+                  {item.file.path}
+                </span>
+              )}
               {wide && item.content && <span>{short(item.content.replace(/\s+/g, ' '), 130)}</span>}
             </span>
             {item.key === loading ? (
@@ -246,16 +336,23 @@ export default function Chooser({ session, area, keys, finish }: Props) {
           </button>
         )
       })}
-      {!shown.length && (
+      {!shown.length && (!codeOnly || (project.project && !query.invalid)) && (
         <p className="ly-at-empty" role="status">
           {pending
             ? '正在取本机清单…'
-            : term
-              ? '没找到匹配的资料。可换个关键词，或按 Esc 保留原文字。'
-              : '当前没有可用资料。可先保存笔记、文稿或回复。'}
+            : codeOnly
+              ? term
+                ? '当前项目里没有匹配的文件。试试文件名或相对路径。'
+                : '当前项目没有可引用的文本文件。'
+              : term
+                ? '没找到匹配的资料。可换个关键词，或按 Esc 保留原文字。'
+                : '当前没有可用资料。可先保存笔记、文稿或回复。'}
         </p>
       )}
-      {sourceIssue && errorCaption(sourceIssue)}
+      {!codeOnly && sourceIssue && errorCaption(sourceIssue)}
+      {codeOnly && project.truncated && (
+        <p className="ly-at-empty">项目清单只包含部分文件，可在编程台检查其他路径。</p>
+      )}
       {wide && choices.length > limit && (
         <button className="text-btn ly-at-next" onClick={() => more((n) => n + 50)}>
           继续显示 · 还有 {choices.length - limit} 项<ArrowRight size={15} />
@@ -263,11 +360,27 @@ export default function Chooser({ session, area, keys, finish }: Props) {
       )}
     </div>
   )
+  const refreshButton = codeOnly && project.project?.kind === 'desktop' && (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label="刷新项目文件列表"
+      title="刷新项目文件列表"
+      disabled={!!loading}
+      onClick={() => void refresh()}
+    >
+      {loading === 'project-refresh' ? <Spinner /> : <RefreshCw size={15} />}
+    </button>
+  )
   if (wide)
     return (
       <Modal
-        title="从本机选取文字"
-        hint="按名称或摘要查找，选中后可以核对原文。搜索和预览只在本机进行。"
+        title={codeOnly ? '引用项目文件' : '从本机选取文字'}
+        hint={
+          codeOnly
+            ? '仅搜索「' + project.folder?.name + '」的文件名和相对路径。选中后才读取，预览只在本机显示。'
+            : '按名称或摘要查找，选中后可以核对原文。搜索和预览只在本机进行。'
+        }
         extra="ly-at-library"
         close={() => finish()}
       >
@@ -275,30 +388,43 @@ export default function Chooser({ session, area, keys, finish }: Props) {
           <Search size={16} />
           <input
             aria-label="查找可引用的资料"
-            placeholder="查找笔记、作品、回复和已打开的代码"
+            placeholder={codeOnly ? '文件名、路径或 app.ts:8-16' : '查找笔记、作品和回复'}
+            autoFocus
             type="search"
             value={search}
             onChange={(e) => find(e.target.value)}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || !['ArrowUp', 'ArrowDown', 'Enter'].includes(e.key)) return
+              if (
+                e.nativeEvent.isComposing ||
+                e.nativeEvent.keyCode === 229 ||
+                !['ArrowUp', 'ArrowDown', 'Enter'].includes(e.key)
+              )
+                return
               e.preventDefault()
               keyPress(e.key)
             }}
           />
+          {refreshButton}
         </div>
         <div className="categories" role="group" aria-label="资料范围">
           {filters.map((g) => (
-            <button key={g} data-active={g === kind} onClick={() => filter(g)}>
+            <button key={g} data-active={g === kind} onClick={() => selectGroup(g)}>
               {g === kind && <Check size={13} />}
-              {g}
+              {g === '代码' ? '项目文件' : g}
             </button>
           ))}
         </div>
         {content}
-        <p className="footnote">
-          回复取最近 700 条未归档的本机模型回答，跳过写作修订建议。作品按标题和摘要匹配。工作簿、PDF
-          和文献资料可能含私人内容，请先挑选需要的文字。
-        </p>
+        {codeOnly ? (
+          <p className="footnote">
+            可引用磁盘或内置项目中的已保存版本。文件有草稿时优先读取未保存内容。添加前可选取行号、编辑副本或遮去常见标识。
+          </p>
+        ) : (
+          <p className="footnote">
+            回复取最近 700 条未归档的本机模型回答，跳过写作修订建议。作品按标题和摘要匹配。工作簿、PDF
+            和文献资料可能含私人内容，请先挑选需要的文字。
+          </p>
+        )}
       </Modal>
     )
   return createPortal(
@@ -306,11 +432,26 @@ export default function Chooser({ session, area, keys, finish }: Props) {
       <header>
         <span>
           <AtSign size={14} />
-          {session.remote ? '摘录放入回复' : '引用本机文字'}
+          {session.remote ? (
+            '摘录放入回复'
+          ) : codeOnly ? (
+            <button
+              type="button"
+              className="ly-at-open-files"
+              title={project.folder?.name}
+              aria-label="展开项目文件"
+              onClick={() => browse()}
+            >
+              项目文件 · {project.folder?.name}
+            </button>
+          ) : (
+            '引用本机文字'
+          )}
           {pending && <Spinner />}
         </span>
         <div className="row">
-          <button className="text-btn" onClick={browse}>
+          {refreshButton}
+          <button className="text-btn" onClick={() => browse(true)}>
             <Filter size={13} />
             全部资料
           </button>
