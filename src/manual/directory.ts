@@ -10,6 +10,13 @@ export const entries: [string, string, string, PageId, string][] = [
     '打开工作台',
   ],
   [
+    'share-pictures',
+    '把回复做成分享图',
+    '筛选问答、遮盖敏感内容、保存长图和分页 PNG',
+    'home',
+    '打开对话',
+  ],
+  [
     'toolbox',
     '工具箱和两稿对照',
     '常用入口、数字与条件、Excel 核对表、字数和二维码',

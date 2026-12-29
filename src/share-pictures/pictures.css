@@ -1,0 +1,864 @@
+.lypic-shell {
+  display: contents;
+}
+.lypic-shell,
+.lypic-modal {
+  --accent: #096655;
+  --accent-soft: #e0f1e9;
+  --on-accent: #fff;
+  --lypic-sage: #eaf2ec;
+  --lypic-board: #e7eee9;
+  --lypic-edge: color-mix(in srgb, var(--accent) 24%, var(--line));
+  --lypic-ink: color-mix(in srgb, var(--text) 67%, var(--accent));
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme='dark'] .lypic-shell,
+:root[data-theme='dark'] .lypic-modal {
+  --accent: #7ce3c0;
+  --accent-soft: #193f37;
+  --on-accent: #0c3029;
+  --lypic-sage: #193831;
+  --lypic-board: #101d1c;
+}
+.lypic-modal .modal-title h2 {
+  color: var(--lypic-ink);
+}
+.lypic-shell .btn.primary {
+  box-shadow: none;
+}
+.lypic-modal .modal-foot {
+  gap: 9px;
+}
+.lypic-modal :is(.btn, .text-btn, .icon-btn) {
+  min-height: 37px;
+}
+.lypic-modal .icon-btn {
+  height: 37px;
+  min-width: 37px;
+}
+.lypic-modal button:not(:disabled):focus-visible,
+.lypic-modal summary:focus-visible,
+.lypic-modal input:focus-visible,
+.lypic-modal textarea:focus-visible,
+.lypic-modal select:focus-visible,
+.lypic-viewport:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lypic-modal small,
+.lypic-help,
+.lypic-summary-line small,
+.lypic-between span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lypic-modal .lypic-warn {
+  color: var(--warning);
+  font-size: 13px;
+}
+.lypic-help,
+.lypic-warn {
+  margin-top: 8px;
+  line-height: 1.7;
+}
+.lypic-modal .lypic-field {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  outline-offset: 1px;
+  min-height: 39px;
+}
+.lypic-modal textarea.lypic-field {
+  display: block;
+  resize: vertical;
+  max-height: 47dvh;
+  line-height: 1.65;
+}
+.lypic-label {
+  display: block;
+  font-weight: 600;
+  margin-top: 13px;
+  font-size: 13px;
+}
+.lypic-label small {
+  font-weight: 450;
+  margin-left: 6px;
+}
+.lypic-label .lypic-field {
+  margin-top: 6px;
+}
+.lypic-actions,
+.lypic-between,
+.lypic-message-nav,
+.lypic-nav,
+.lypic-tools,
+.lypic-bar,
+.lypic-shipping-row,
+.lypic-feedback,
+.lypic-filter,
+.lypic-summary > span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.lypic-actions,
+.lypic-between {
+  flex-wrap: wrap;
+}
+.lypic-between,
+.lypic-tools,
+.lypic-bar,
+.lypic-shipping-row {
+  justify-content: space-between;
+}
+.lypic-between {
+  margin: 16px 0 7px;
+  gap: 4px;
+}
+.lypic-actions > .btn.sm {
+  font-weight: 550;
+  padding-inline: 10px;
+}
+.lypic-modal .lypic-draft {
+  min-height: 160px;
+  font-size: 14px;
+  background: color-mix(in srgb, var(--panel) 44%, var(--surface));
+}
+.lypic-actions.lypic-cut {
+  margin-top: 9px;
+}
+.lypic-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  margin-top: 5px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lypic-checkbox input,
+.lypic-choices input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  margin-top: 2px;
+}
+.lypic-message-nav {
+  gap: 4px;
+  margin-top: 14px;
+}
+.lypic-message-nav .lypic-field {
+  flex: 1;
+  padding-inline: 6px;
+  text-align: center;
+  font-size: 13px;
+}
+.lypic-message-nav .text-btn {
+  margin-left: 8px;
+}
+.lypic-locked {
+  background: var(--lypic-sage);
+  padding: 12px;
+  border: 1px solid var(--lypic-edge);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.lypic-locked svg {
+  color: var(--accent);
+  float: left;
+  margin: 1px 6px 0 0;
+}
+.lypic-edit fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.lypic-edit fieldset:disabled {
+  opacity: 0.68;
+}
+.lypic-choose .modal-foot .text-btn {
+  margin-right: auto;
+}
+.lypic-choose .lypic-filter {
+  margin-bottom: 12px;
+}
+.lypic-choices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.lypic-choices li {
+  margin: 8px 0;
+}
+.lypic-choices label {
+  display: flex;
+  gap: 11px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 12px;
+}
+.lypic-choices label[data-picked='true'] {
+  background: var(--lypic-sage);
+  border-color: var(--lypic-edge);
+}
+.lypic-choices label > span {
+  min-width: 0;
+}
+.lypic-choices label b {
+  font-size: 12px;
+  color: var(--accent);
+}
+.lypic-choices label span span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.lypic-main.sheet-modal.wide {
+  width: min(1110px, calc(100vw - 38px));
+  height: min(875px, 93dvh);
+  max-height: calc(95dvh - var(--top));
+}
+.lypic-main > .modal-title {
+  padding: 15px 22px 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.lypic-main > .modal-scroll {
+  padding: 0 !important;
+  overflow: hidden;
+  flex: 1;
+  display: flex;
+}
+.lypic-work {
+  display: grid;
+  grid-template-columns: minmax(332px, 40%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+}
+.lypic-tabs,
+.lypic-switches {
+  display: flex;
+  align-items: center;
+  background: var(--panel);
+  padding: 4px;
+  border-radius: 12px;
+  gap: 3px;
+}
+.lypic-tabs {
+  grid-area: 1/1;
+  margin: 16px 20px 2px;
+}
+.lypic-tabs button,
+.lypic-switches button {
+  flex: 1 1 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 9px;
+  min-height: 35px;
+  padding: 6px 12px;
+}
+.lypic-tabs button[aria-pressed='true'],
+.lypic-switches button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 2px 5px #12211d10;
+}
+.lypic-switches button {
+  white-space: nowrap;
+}
+.lypic-edit {
+  grid-area: 2/1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 20px 22px;
+}
+.lypic-summary-line {
+  margin-right: auto;
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.lypic-summary-line span {
+  font-size: 13px;
+  font-weight: 570;
+}
+.lypic-main > .modal-foot .btn {
+  min-width: 153px;
+  min-height: 42px;
+}
+
+.lypic-settings > b {
+  font-size: 13px;
+}
+.lypic-papers,
+.lypic-formats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 8px 0 14px;
+}
+.lypic-papers button,
+.lypic-formats button {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  padding: 6px;
+}
+.lypic-formats {
+  margin-bottom: 5px;
+}
+.lypic-formats button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+}
+.lypic-formats b {
+  font-weight: 600;
+}
+.lypic-formats small {
+  font-size: 11px;
+}
+.lypic-papers button[aria-pressed='true'],
+.lypic-formats button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--lypic-sage);
+  border-color: var(--accent);
+}
+.lypic-papers button > span:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 6px auto 2px;
+}
+.lypic-mini {
+  --paper: #fbfdfb;
+  --band: #103b34;
+  --stroke: #07655a;
+  --decor: #91f4d6;
+  --light: #c5dad3;
+  display: block;
+  min-height: 73px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 7px;
+  position: relative;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px #0656451a;
+}
+[data-paper='linen'] .lypic-mini {
+  --paper: #fcf6e8;
+  --band: #f8eed9;
+  --stroke: #934a27;
+  --decor: #e2a16f;
+  --light: #dfcfac;
+}
+[data-paper='night'] .lypic-mini {
+  --paper: #0c2425;
+  --band: #163334;
+  --stroke: #97e5cd;
+  --decor: #8ff1cd;
+  --light: #345954;
+}
+.lypic-mini i {
+  position: absolute;
+  display: block;
+}
+.lypic-mini i:first-child {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 18px;
+  background: var(--band);
+}
+.lypic-mini i:first-child:before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: var(--decor);
+  margin: 5px 0 0 9px;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.lypic-mini i:nth-child(2) {
+  top: 5px;
+  right: -7px;
+  width: 60%;
+  height: 35px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px var(--decor),
+    0 0 0 4px var(--band),
+    0 0 0 5px var(--decor);
+  clip-path: inset(-8px 0 22px);
+}
+[data-paper='linen'] .lypic-mini i:nth-child(2) {
+  border-radius: 0;
+  box-shadow: none;
+  background: #b5b58f;
+  top: 2px;
+  height: 16px;
+  clip-path: polygon(0 100%, 36% 20%, 61% 87%, 76% 48%, 100% 100%);
+}
+[data-paper='night'] .lypic-mini i:nth-child(2) {
+  rotate: -14deg;
+  right: 12px;
+  width: 30px;
+  height: 8px;
+  clip-path: none;
+}
+.lypic-mini i:nth-child(3) {
+  top: 28px;
+  left: 10px;
+  width: 49%;
+  height: 5px;
+  background: var(--stroke);
+  border-radius: 2px;
+}
+.lypic-mini i:nth-child(4) {
+  top: 41px;
+  left: 10px;
+  right: 9px;
+  height: 3px;
+  background: var(--light);
+  box-shadow: 0 8px var(--light);
+}
+.lypic-mini i:nth-child(5) {
+  top: 57px;
+  left: 10px;
+  width: 57%;
+  height: 3px;
+  background: var(--light);
+}
+
+.lypic-proof {
+  grid-area: 1/2/3/3;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lypic-board);
+  border-left: 1px solid var(--line);
+}
+.lypic-bar,
+.lypic-tools {
+  padding: 8px 15px;
+  min-height: 52px;
+  flex: none;
+  background: var(--surface);
+}
+.lypic-bar {
+  border-bottom: 1px solid var(--line);
+}
+.lypic-bar b {
+  font-size: 13px;
+}
+.lypic-tools {
+  border-top: 1px solid var(--line);
+}
+.lypic-nav {
+  gap: 4px;
+}
+.lypic-nav > button:not(.icon-btn),
+.lypic-nav > select {
+  color: var(--lypic-ink);
+  background: var(--panel);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 9px;
+  min-height: 35px;
+  padding: 6px 11px;
+  font-weight: 550;
+  border: 1px solid transparent;
+}
+.lypic-nav > select {
+  appearance: auto;
+  text-align: center;
+  padding-inline: 5px;
+  max-width: 118px;
+}
+.lypic-nav > button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.lypic-modal .lypic-bar .icon-btn,
+.lypic-modal .lypic-tools .icon-btn {
+  min-width: 33px;
+  height: 35px;
+}
+.lypic-viewport {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 20px 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-image: radial-gradient(circle, #48826b22 1px, transparent 1px);
+  background-size: 17px 17px;
+  scrollbar-color: color-mix(in srgb, var(--muted) 46%, transparent) transparent;
+}
+.lypic-bitmap {
+  position: relative;
+  margin: auto;
+  overflow: hidden;
+  box-shadow:
+    0 6px 19px #16393217,
+    0 1px 3px #16393218;
+  background: var(--surface);
+  touch-action: pan-x pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.lypic-bitmap[data-painting='true'] {
+  touch-action: none;
+  cursor: crosshair;
+}
+.lypic-bitmap img,
+.lypic-bitmap i {
+  display: block;
+  pointer-events: none;
+  max-width: none;
+}
+.lypic-bitmap img {
+  width: 100%;
+  height: 100%;
+}
+.lypic-bitmap i {
+  position: absolute;
+  outline: 2px solid #fff9;
+  outline-offset: -2px;
+}
+.lypic-progress-image {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lypic-notice {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 9px;
+  font-size: 14px;
+  text-align: center;
+}
+.lypic-notice b {
+  flex-basis: 100%;
+}
+.lypic-brush-hint {
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--lypic-sage);
+  font-size: 12px;
+  text-align: center;
+  color: var(--lypic-ink);
+}
+
+.lypic-summary {
+  padding: 14px 15px;
+  color: var(--lypic-ink);
+  background: var(--lypic-sage);
+  border: 1px solid var(--lypic-edge);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.lypic-summary p {
+  margin-top: 5px;
+}
+.lypic-check .lypic-help {
+  font-size: 13px;
+}
+.lypic-shipping-row {
+  margin-top: 14px;
+}
+.lypic-shipping-row > span {
+  font-weight: 600;
+  font-size: 13px;
+}
+.lypic-zip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 7px 11px;
+  margin-top: 16px;
+}
+.lypic-zip label {
+  min-width: 0;
+  font-size: 13px;
+}
+.lypic-zip label input {
+  display: block;
+  margin-top: 4px;
+}
+.lypic-zip small {
+  grid-column: 1/-1;
+}
+.lypic-zip .btn {
+  min-height: 41px;
+}
+.lypic-outbound {
+  margin: 14px 0 5px;
+  border-top: 1px solid var(--line);
+}
+.lypic-feedback {
+  flex: 1;
+  font-size: 13px;
+}
+.lypic-feedback svg {
+  flex: none;
+}
+.lypic-check .lypic-actions button {
+  flex: 1;
+}
+@media (max-width: 800px) {
+  .lypic-main.sheet-modal.wide {
+    width: 100%;
+    max-width: 100%;
+    margin: auto auto 0;
+    height: calc(95dvh - var(--top));
+    border-radius: 20px 20px 0 0;
+  }
+  .lypic-main > .modal-title {
+    padding: 13px 16px 9px;
+    border-bottom: none;
+  }
+  .lypic-main > .modal-title h2 {
+    font-size: 18px;
+  }
+  .lypic-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lypic-proof {
+    grid-area: 2/1;
+    border-left: 0;
+  }
+  .lypic-tabs {
+    margin: 0 13px 7px;
+  }
+  .lypic-tabs button {
+    padding-inline: 4px;
+    min-height: 37px;
+  }
+  .lypic-edit {
+    padding: 8px 15px 20px;
+  }
+  .lypic-modal .lypic-draft {
+    min-height: 119px;
+    height: clamp(125px, 24dvh, 245px);
+  }
+  .lypic-modal .lypic-field {
+    font-size: 16px;
+  }
+  .lypic-main > .modal-foot {
+    padding: 10px 14px calc(12px + var(--bottom));
+    gap: 8px;
+  }
+  .lypic-main > .modal-foot .btn {
+    padding-inline: 11px;
+    font-size: 14px;
+    min-width: 0;
+    min-height: 43px;
+  }
+  .lypic-viewport {
+    padding: 11px;
+  }
+  .lypic-bar,
+  .lypic-tools {
+    padding: 4px 12px;
+    min-height: 45px;
+  }
+  .lypic-nav > button:not(.icon-btn),
+  .lypic-nav > select {
+    min-height: 36px;
+  }
+  .lypic-tools .lypic-nav {
+    gap: 2px;
+  }
+  .lypic-modal .icon-btn {
+    height: 38px;
+  }
+  .lypic-choices label span span {
+    -webkit-line-clamp: 2;
+  }
+}
+@media (max-width: 430px) {
+  .lypic-modal .modal-foot .btn {
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+  .lypic-modal .modal-scroll {
+    padding-inline: 13px;
+  }
+  .lypic-actions {
+    gap: 6px;
+  }
+  .lypic-modal .lypic-cut > .btn {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .lypic-main .lypic-summary-line small {
+    font-size: 11px;
+  }
+  .lypic-proof .lypic-nav > button:not(.icon-btn) {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .lypic-zip .btn,
+  .lypic-check .lypic-actions .btn {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .lypic-main > .modal-foot {
+    padding-inline: 11px;
+  }
+  .lypic-modal .lypic-actions > .btn {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .lypic-modal .lypic-summary-line span {
+    font-size: 12px;
+  }
+  .lypic-modal .lypic-summary-line small {
+    display: none;
+  }
+  .lypic-papers,
+  .lypic-formats {
+    gap: 5px;
+  }
+  .lypic-choose .modal-foot {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .lypic-choose .modal-foot .text-btn {
+    font-size: 12px;
+  }
+  .lypic-modal .lypic-tools {
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 450px) {
+  .lypic-main > .modal-title {
+    padding-block: 4px;
+  }
+  .lypic-main > .modal-foot {
+    padding-block: 5px calc(5px + var(--bottom));
+  }
+  .lypic-main .lypic-tabs {
+    margin-block: 0 3px;
+  }
+  .lypic-main .lypic-tools,
+  .lypic-main .lypic-bar {
+    min-height: 34px;
+    padding-block: 1px;
+  }
+  .lypic-main .lypic-summary-line small {
+    display: none;
+  }
+}
+@media (min-width: 550px) and (max-width: 800px) and (max-height: 450px) {
+  .lypic-main.sheet-modal.wide {
+    height: calc(100dvh - var(--top));
+    max-height: calc(100dvh - var(--top));
+    border-radius: 0;
+  }
+  .lypic-work[data-preview='true'] {
+    grid-template-columns: 163px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .lypic-work[data-preview='true'] .lypic-tabs {
+    grid-area: 1/1;
+    margin: 0 7px;
+    padding: 2px;
+  }
+  .lypic-work[data-preview='true'] .lypic-tabs button {
+    font-size: 12px;
+    min-height: 30px;
+    padding-inline: 3px;
+    flex: auto;
+  }
+  .lypic-work[data-preview='true'] .lypic-tabs button[aria-pressed='true'] {
+    display: none;
+  }
+  .lypic-work[data-preview='true'] .lypic-proof {
+    display: contents;
+  }
+  .lypic-work[data-preview='true'] .lypic-viewport {
+    grid-area: 1/2/5/3;
+    background-color: var(--lypic-board);
+    padding: 8px;
+  }
+  .lypic-work[data-preview='true'] .lypic-bar,
+  .lypic-work[data-preview='true'] .lypic-tools {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    border: 0;
+    padding: 0 5px;
+  }
+  .lypic-work[data-preview='true'] .lypic-bar {
+    grid-area: 2/1;
+  }
+  .lypic-work[data-preview='true'] .lypic-tools {
+    grid-area: 4/1;
+  }
+  .lypic-work[data-preview='true'] .lypic-brush-hint {
+    grid-area: 3/1;
+    font-size: 11px;
+    padding: 3px;
+  }
+  .lypic-work[data-preview='true'] .lypic-nav {
+    gap: 2px;
+  }
+  .lypic-work[data-preview='true'] .lypic-nav button,
+  .lypic-work[data-preview='true'] .lypic-nav select {
+    font-size: 12px;
+    min-height: 30px;
+    height: 30px;
+  }
+}

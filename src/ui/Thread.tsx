@@ -14,6 +14,7 @@ import {
   GraduationCap,
   GitBranch,
   History,
+  Images,
   PenLine,
   Pin,
   Presentation,
@@ -82,6 +83,7 @@ const RenewCopy = lazy(() => import('../sync/renewal/Actions').then((m) => ({ de
 const OfficeReview = lazy(() => import('../office/OfficeReview'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
+const SharePictures = lazy(() => import('../share-pictures'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const ContinueTask = lazy(() => import('./ContinueTask'))
 const RetryContent = lazy(() => import('../delivery/RetryContent'))
@@ -158,6 +160,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
   const coverage = usageCoverage(entry.usage, entry.rounds)
   const [open, setOpen] = useState(false)
   const [more, menu] = useState(false)
+  const [pictures, setPictures] = useState(false)
   const [saving, setSaving] = useState(false)
   const create = async (kind: StudioKind, alongside = false) => {
     const origin = scope()
@@ -303,6 +306,18 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
                 }}
               />
             )}
+            {!entry.windowTask && entry.text.trim() && (
+              <Row
+                icon={Images}
+                accent="teal"
+                title="做成分享图"
+                note="选消息、遮盖文字，导出长图或分页图"
+                onClick={() => {
+                  menu(false)
+                  setPictures(true)
+                }}
+              />
+            )}
             <Row
               icon={FileDown}
               title="导出回复为 PDF"
@@ -334,6 +349,22 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             />
           </div>
         </Modal>
+      )}
+      {pictures && (
+        <Suspense fallback={<Spinner />}>
+          <SharePictures
+            initial={entry.id}
+            items={thread.entries
+              .filter((m) => !m.windowTask && !isWaiting(m) && m.state !== 'queued' && m.text?.trim())
+              .map(({ id, role, text, state }) => ({
+                id,
+                role,
+                text,
+                partial: state === 'failed' || state === 'stopped',
+              }))}
+            close={() => setPictures(false)}
+          />
+        </Suspense>
       )}
       {entry.usage && (
         <details className="run-meta">
