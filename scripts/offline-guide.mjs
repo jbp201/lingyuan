@@ -1,5 +1,6 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { handbook } from './handbook.mjs'
 const version =
   process.argv[2] ||
   process.env.LINGYUAN_VERSION ||
@@ -30,18 +31,31 @@ const style = (await readFile('site/style.css', 'utf8'))
   .replace(/@font-face\{[^}]+\}/, '')
   .replaceAll("url('./media/academy.webp')", 'none')
 const content = privacy.match(/<article>([\s\S]*?)<\/article>/)[1]
+const manual = await handbook(version)
+const bookStyle = await readFile('site/handbook.css', 'utf8')
+const bookScript = await readFile('site/handbook.js', 'utf8')
 let html = main.replace(
   '</article>',
-  '<hr><section id="privacy">' + content.replace('id="link"', 'id="privacy-link"') + '</section></article>',
+  () =>
+    '<hr>' +
+    manual +
+    '<hr><section id="privacy">' +
+    content.replace('id="link"', 'id="privacy-link"') +
+    '</section></article>',
 )
 // Embed media first. The tab icon also uses href, just like an ordinary link.
 for (const [ref, value] of media) html = html.replaceAll(ref, value)
 html = html
-  .replace('<link rel="stylesheet" href="./style.css">', '<style>' + style + '</style>')
+  .replace(
+    '<link rel="stylesheet" href="./style.css">',
+    () => '<style>' + style + '\n' + bookStyle + '</style>',
+  )
+  .replace('</body>', () => '<script>' + bookScript + '</script></body>')
+  .replaceAll('href="./manual.html"', 'href="#handbook"')
   .replaceAll('href="./guide.html"', 'href="#install"')
   .replaceAll('href="./privacy.html"', 'href="#privacy"')
   .replaceAll('href="./', 'href="' + site)
-  .replace('LINGYUAN / 3.0', 'LINGYUAN / ' + version)
+  .replace(/LINGYUAN \/ \d+\.\d+(?:\.\d+)?/, 'LINGYUAN / ' + version)
 if (html.includes('src="./') || html.includes('href="./') || /<link\b[^>]*href="https?:/i.test(html))
   throw Error('Missing offline assets')
 await writeFile(join(dir, 'Lingyuan-' + version + '-Guide.html'), html)

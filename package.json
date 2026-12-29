@@ -16,6 +16,7 @@
     "start": "npm run desktop && electron .",
     "build:win": "npm run build && npm run desktop && node scripts/windows.mjs && npm run build:portable",
     "build:portable": "node scripts/offline-guide.mjs && node scripts/portable.mjs",
+    "build:manual": "node scripts/handbook.mjs",
     "release:check": "node scripts/check-release.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleRelease",
