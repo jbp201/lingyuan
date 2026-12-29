@@ -54,6 +54,21 @@ export default function Send({
     )
     .join('\n\n')
   const valid = !!list.length && content.length <= 120000
+  const makeCards = async () => {
+    try {
+      await flush()
+      if (scope() !== owner) return
+      const clips = list.map((c) => ({
+        source: record.title.slice(0, 190) + ' · ' + duration(c.start),
+        text: c.text,
+        origin: { key: 'transcript/' + record.id, cue: c.id },
+      }))
+      close()
+      go('study', { studyRequest: { id: id(), clips } })
+    } catch (error) {
+      fail(safeError(error))
+    }
+  }
   const actions = list.filter((c) => c.mark === 'action')
   const reviewSchedule = async () => {
     try {
@@ -211,6 +226,13 @@ export default function Send({
             <ArrowRight size={15} />
           </button>
         )}
+        <button type="button" className="lya-plan" disabled={!valid} onClick={() => void makeCards()}>
+          <span>
+            <b>做学习卡片</b>
+            <small>只带正文和本机来源，保留回听位置。可选词填空或核对原句后请模型出题。</small>
+          </span>
+          <ArrowRight size={15} />
+        </button>
         {!valid && (
           <p role="alert">
             {list.length ? '请选取更少片段。一次最多带入 12 万个字符。' : '请选择有文字的片段。'}

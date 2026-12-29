@@ -87,6 +87,7 @@ const hints: Record<string, string> = {
   board: '白板 思维导图 流程图 甘特图 画布',
   scan: '扫描 ocr 识字 pdf 选页 手写 照片 遮挡 可检索 pdf',
   listen: '本机音频 语音识别 录音转写 会议纪要 访谈 课堂 字幕 srt vtt wav mp3',
+  study: '学习卡片 闪卡 复习 记忆 间隔复习 抽认卡 错题 题库 知识卡 练习 自测',
   tools: '工具箱 二维码 智能打开',
   transfer: '打包 导入 恢复 zip',
   vault: '加密备份 换机 密码 恢复',
@@ -223,6 +224,9 @@ export async function moreIndex(scope: string): Promise<Result[]> {
   await Promise.allSettled([
     import('../listen/references').then(async (m) => {
       more.push(...(await m.indexItems(scope)))
+    }),
+    import('../study/library').then(async (m) => {
+      more.push(...(await m.studyIndex(scope)))
     }),
     import('../guides/forms/presets').then(({ templates }) => {
       for (const form of templates)

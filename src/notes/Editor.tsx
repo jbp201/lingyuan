@@ -14,6 +14,7 @@ import {
   Eye,
   FileDown,
   FileText,
+  GraduationCap,
   Heading2,
   History,
   Italic,
@@ -357,6 +358,24 @@ export function Editor({
                           bilingualRequest: { id: id(), text: n.content, title: n.title },
                         }),
                       )
+                  : undefined
+              }
+            />
+            <Row
+              title="做学习卡片"
+              icon={GraduationCap}
+              note="从笔记选词填空或制作问答，留一条回看原文的路径。"
+              onClick={
+                active
+                  ? () =>
+                      carry(async (n) => {
+                        const owner = scope()
+                        const { noteClips } = await import('../study/sources')
+                        if (scope() === owner)
+                          go('study', {
+                            studyRequest: { id: id(), clips: noteClips(n.id, titleOf(n), n.content) },
+                          })
+                      })
                   : undefined
               }
             />

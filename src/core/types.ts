@@ -39,6 +39,7 @@ export type PageId =
   | 'board'
   | 'scan'
   | 'listen'
+  | 'study'
   | 'team'
   | 'transfer'
   | 'vault'
@@ -276,6 +277,7 @@ export type UiState = {
   boardRequest?: BoardRequest
   scanRequest?: ScanRequest
   listenRequest?: { id: string; file?: File; record?: string; cue?: string }
+  studyRequest?: import('../study/types').Request
   teamRequest?: TeamRequest
   plannerRequest?: PlannerRequest
   organizeRequest?: OrganizeRequest

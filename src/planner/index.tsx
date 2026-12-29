@@ -278,6 +278,7 @@ function Panel(props: PlannerProps) {
           ...fresh(request.title ?? '', date ?? (request.recording ? undefined : today), linked),
           details: request.text ?? '',
           recording: request.recording,
+          studyDeck: request.studyDeck,
         },
         existing: false,
       })

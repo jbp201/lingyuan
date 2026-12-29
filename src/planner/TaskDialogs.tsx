@@ -329,7 +329,7 @@ export function TaskEditor({
     set({ ...dates, day, end })
   }
   const related = data()
-  const linked = !!(draft.project || draft.thread || draft.note || draft.recording)
+  const linked = !!(draft.project || draft.thread || draft.note || draft.recording || draft.studyDeck)
   const stale =
     existing && !store.read().items.some((item) => item.id === task.id && item.updated === task.updated)
   const allowReturn = existing && !changed && !stale && !busy
@@ -602,6 +602,14 @@ export function TaskEditor({
           <div className="field">
             <span>关联来源</span>
             <div className="lyd-links">
+              {draft.studyDeck && (
+                <button
+                  disabled={!allowReturn}
+                  onClick={() => go('study', { studyRequest: { id: requestId(), deck: draft.studyDeck } })}
+                >
+                  打开学习卡组 <ArrowUpRight size={13} />
+                </button>
+              )}
               {draft.recording && (
                 <button
                   disabled={!allowReturn}

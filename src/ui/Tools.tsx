@@ -31,6 +31,7 @@ export default function Tools() {
     'board',
     'scan',
     'listen',
+    'study',
     'assemble',
     'bilingual',
     'workflow',

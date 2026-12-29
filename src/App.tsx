@@ -88,6 +88,7 @@ const PythonStudio = lazy(() => import('./python'))
 const Board = lazy(() => import('./board'))
 const ScanStudio = lazy(() => import('./scan'))
 const ListeningRoom = lazy(() => import('./listen'))
+const StudyRoom = lazy(() => import('./study'))
 const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
@@ -384,9 +385,18 @@ function MobileNav() {
   const tabs = useData((s) => s.layout?.tabs) ?? defaultLayout.tabs
   const mobileIds: PageId[] = ['home', 'tasks', ...tabs, 'settings']
   if (
-    ['thread', 'code', 'creative', 'python', 'board', 'scan', 'assemble', 'bilingual', 'listen'].includes(
-      page,
-    )
+    [
+      'thread',
+      'code',
+      'creative',
+      'python',
+      'board',
+      'scan',
+      'assemble',
+      'bilingual',
+      'listen',
+      'study',
+    ].includes(page)
   )
     return null
   return (
@@ -664,6 +674,8 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       )
     case 'listen':
       return <ListeningRoom key={scope()} />
+    case 'study':
+      return <StudyRoom key={scope()} />
     case 'scan':
       return (
         <ScanStudio

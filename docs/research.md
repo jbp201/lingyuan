@@ -25,6 +25,8 @@
 
 ## 2026 年 12 月 29 日的迭代
 
+- [Anki 的学习流程](https://docs.ankiweb.net/studying.html)、[文本导入格式](https://docs.ankiweb.net/importing/text-files.html)与 [RemNote 的来源关联](https://help.remnote.com/en/articles/6030712-document-sources)提供了制卡和回查的参考。灵元在设备内按自评排期，保留原句和学习位置。每次练习可在默写、选择和回忆三种方式中挑选。
+
 - [Vosk 模型清单](https://alphacephei.com/vosk/models)、[Vosk 浏览器端实现](https://github.com/ccoreilly/vosk-browser)和 [Mediabunny](https://github.com/Vanilagy/mediabunny)用于评估普通话识别、离线打包和分段读取。灵元使用独立的本机工作线程加载小型中文模型，按停顿、时长和字数切段，并保留原始时间。没有训练或收集用户语音。
 - [pinyin-pro](https://github.com/zh-lx/pinyin-pro)提供拼音转换。灵元把候选改词和原文并排，允许逐处回听后采纳。听辨提示、常用词和模型校对各自独立，原件不参与在线校对。
 - [Electron Session](https://www.electronjs.org/docs/latest/api/session) 提供权限检查和请求处理。电脑端把麦克风许可限定到当前前台的录音操作，窗口失焦、暂停和结束时释放输入。

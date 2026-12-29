@@ -1,0 +1,601 @@
+.lys-session,
+.lys-finish {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ys-quiet);
+}
+.lys-finish {
+  overflow: auto;
+  align-items: stretch;
+  padding: 24px clamp(16px, 5cqw, 72px) 56px;
+}
+.lys-session > header {
+  background: var(--surface);
+  padding: 14px clamp(16px, 4cqw, 58px);
+  gap: 18px;
+  flex: none;
+}
+.lys-session > header > span {
+  font-size: 14px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  text-align: center;
+}
+.lys-session > header b {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.lys-session > progress {
+  width: 100%;
+  height: 4px;
+  border: 0;
+  appearance: none;
+  flex: none;
+}
+.lys-session > progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.lys-session > progress::-webkit-progress-value {
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.lys-arena {
+  flex: 1 1 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(22px, 5cqw, 58px) clamp(16px, 4cqw, 58px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-image: radial-gradient(
+    ellipse at 50% 40%,
+    color-mix(in srgb, var(--accent) 7%, transparent),
+    transparent 72%
+  );
+}
+.lys-flip,
+.lys-round-end {
+  padding: clamp(25px, 4.5cqw, 54px);
+  background: var(--surface);
+  border: 1px solid var(--ys-edge);
+  border-radius: 25px;
+  width: min(760px, 100%);
+  box-shadow:
+    0 6px 0 -2px var(--ys-book),
+    0 7px 0 -2px var(--ys-edge),
+    0 18px 35px -15px #24216125;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 22px;
+  flex: none;
+  margin: auto;
+}
+.lys-flip {
+  min-height: clamp(275px, 45cqh, 490px);
+}
+.lys-question-top {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lys-question-top > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.lys-question-top small {
+  font-weight: 480;
+  color: var(--muted);
+}
+.lys-flip h2 {
+  font-size: clamp(21px, 2.7cqw, 30px);
+  line-height: 1.63;
+  font-weight: 630;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.lys-flip > .text-btn {
+  align-self: flex-start;
+}
+.lys-hint {
+  font-size: 14px;
+  color: var(--ys-copper);
+  line-height: 1.7;
+}
+.lys-flip > textarea {
+  width: 100%;
+  min-height: 100px;
+  border-radius: 14px;
+  resize: vertical;
+  font-size: 16px;
+  padding: 13px;
+}
+.lys-revealed {
+  border-top: 1px dashed var(--ys-edge);
+  padding-top: 23px;
+  display: grid;
+  gap: 12px;
+}
+.ly-study .lys-revealed > small {
+  color: var(--ys-teal);
+  font-weight: 600;
+  font-size: 13px;
+}
+.lys-answer {
+  font-size: clamp(18px, 2.4cqw, 23px);
+  line-height: 1.78;
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+}
+.lys-own {
+  font-size: 14px;
+  background: var(--ys-quiet);
+  border-radius: 13px;
+  padding: 11px 16px;
+}
+.lys-own > span {
+  font-weight: 550;
+  gap: 8px;
+}
+.lys-own p {
+  font-size: 14px;
+  padding-top: 8px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.lys-evidence {
+  display: grid;
+  gap: 11px;
+  margin-top: 6px;
+}
+.lys-evidence .row small {
+  flex: 1 1 120px;
+}
+.lys-evidence button {
+  font-size: 13px;
+}
+.lys-choices {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.lys-choices button {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  padding: 12px 15px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lys-choices b {
+  color: var(--accent);
+  font-family: var(--mono);
+}
+.lys-session > footer {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 15px clamp(15px, 4cqw, 52px) 18px;
+  display: grid;
+  gap: 9px;
+  flex: none;
+}
+.lys-session > footer > small {
+  justify-content: center;
+}
+.lys-grade,
+.lys-counts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 740px);
+  max-width: 100%;
+  margin: auto;
+  gap: 11px;
+}
+.lys-grade button,
+.lys-counts div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-direction: column;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--score) 9%, var(--surface));
+  padding: 13px 4px;
+  color: var(--score);
+  border: 1px solid color-mix(in srgb, var(--score) 20%, var(--surface));
+  transition:
+    background 0.18s,
+    transform 0.15s;
+}
+.ly-study [data-grade='again'] {
+  --score: var(--danger);
+}
+.ly-study [data-grade='hard'] {
+  --score: var(--warning);
+}
+.ly-study [data-grade='good'] {
+  --score: var(--ys-teal);
+}
+.ly-study [data-grade='easy'] {
+  --score: var(--accent);
+}
+.lys-grade b {
+  font-weight: 650;
+  font-size: 15px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.lys-grade span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.lys-grade kbd {
+  padding: 0 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 16px;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.lys-respond {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.lys-respond .btn {
+  min-width: 120px;
+  min-height: 46px;
+}
+.lys-respond .primary {
+  min-width: 162px;
+}
+.lys-round-end {
+  align-items: center;
+  text-align: center;
+  max-width: 620px;
+  margin-block: auto;
+}
+.lys-round-end > span {
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  width: 68px;
+  height: 68px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lys-round-end h2 {
+  font-size: 26px;
+}
+.lys-round-end > p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.lys-round-end .row {
+  justify-content: center;
+}
+.lys-counts b {
+  font-size: 20px;
+}
+@media (hover: hover) {
+  .lys-deck:hover {
+    border-color: var(--ys-accent, var(--accent));
+    transform: translateY(-2px);
+  }
+  .lys-choices button:hover,
+  .lys-options button:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .lys-open:hover b {
+    color: var(--accent);
+  }
+  .lys-grade button:hover {
+    background: color-mix(in srgb, var(--score) 15%, var(--surface));
+    transform: translateY(-2px);
+  }
+  .lys-menu button:hover,
+  .lys-docs button:hover,
+  .lys-switches button[aria-pressed='false']:hover {
+    background: var(--hover);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lys-flip,
+  .lys-revealed {
+    animation: lys-shift 0.23s ease-out;
+  }
+}
+@keyframes lys-shift {
+  from {
+    opacity: 0.45;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@container lesson (max-width:830px) {
+  .lys-cover:has(aside) .lys-illustration {
+    display: none;
+  }
+  .lys-respond small {
+    display: none;
+  }
+  .lys-grade kbd {
+    display: none;
+  }
+  .lys-cover {
+    gap: 20px;
+  }
+}
+@container lesson (max-width:585px) {
+  .lys-top {
+    align-items: flex-start;
+  }
+  .lys-top .row {
+    gap: 9px;
+  }
+  .lys-cover {
+    align-items: stretch;
+    flex-direction: column;
+    margin: 20px 0 27px;
+    gap: 18px;
+    border-radius: 18px;
+  }
+  .lys-cover-main {
+    position: relative;
+  }
+  .lys-cover h2 {
+    max-width: 82%;
+  }
+  .lys-cover-main > div > span {
+    font-size: 12px;
+  }
+  .lys-cover aside {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid var(--ys-edge);
+    padding: 14px 0 0;
+  }
+  .lys-bars {
+    min-height: 60px;
+    margin-top: 4px;
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .lys-bars div {
+    gap: 1px;
+  }
+  .lys-bars i {
+    max-height: 32px;
+  }
+  .lys-illustration {
+    position: absolute;
+    width: 80px;
+    top: -11px;
+    right: -10px;
+  }
+  .lys-cover-main .row {
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .lys-steps {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin: 20px auto 6px;
+  }
+  .lys-steps article {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    align-items: center;
+    row-gap: 7px;
+    padding-top: 16px;
+  }
+  .lys-steps h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+  .lys-steps p {
+    grid-column: 2;
+    font-size: 13px;
+  }
+  .lys-shelf {
+    grid-template-columns: 1fr;
+  }
+  .lys-summary small {
+    font-size: 11px;
+  }
+  .lys-deck {
+    padding: 14px;
+    gap: 9px;
+  }
+  .lys-stack {
+    width: 37px;
+    height: 40px;
+  }
+  .lys-deck-head {
+    margin-top: 15px;
+    gap: 13px;
+  }
+  .lys-deck-head .lys-stack {
+    width: 42px;
+    height: 44px;
+  }
+  .lys-deck-head > div:first-of-type {
+    flex-basis: calc(100% - 65px);
+  }
+  .lys-deck-head > .row {
+    width: 100%;
+  }
+  .lys-deck-head .btn.primary {
+    flex: 1;
+  }
+  .lys-progress-row {
+    margin-bottom: 22px;
+  }
+  .lys-open {
+    gap: 9px;
+    padding: 10px 0;
+  }
+  .lys-open b {
+    font-size: 14px;
+  }
+  .lys-open small {
+    font-size: 11px;
+  }
+  .lys-open > span:first-child {
+    display: none;
+  }
+  .lys-line-details {
+    margin-left: 0;
+    padding: 14px;
+  }
+  .lys-browse .lys-switches {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 3px;
+  }
+  .lys-browse .lys-switches button {
+    flex: none;
+    font-size: 12px;
+    gap: 5px;
+    padding: 8px 9px;
+  }
+  .lys-flip,
+  .lys-round-end {
+    border-radius: 18px;
+    gap: 15px;
+    padding: 20px;
+    box-shadow:
+      0 4px 0 -1px var(--ys-book),
+      0 5px 0 -1px var(--ys-edge);
+  }
+  .lys-arena {
+    padding: 19px 13px 29px;
+  }
+  .lys-session > header {
+    gap: 10px;
+    padding: 9px 13px;
+  }
+  .lys-session > footer {
+    padding: 11px;
+    gap: 5px;
+  }
+  .lys-grade,
+  .lys-counts {
+    gap: 5px;
+  }
+  .lys-grade button {
+    padding: 10px 2px;
+    gap: 4px;
+    border-radius: 11px;
+  }
+  .lys-grade b {
+    font-size: 13px;
+  }
+  .lys-grade span {
+    font-size: 11px;
+  }
+  .lys-respond .btn {
+    min-width: 80px;
+  }
+  .lys-respond .primary {
+    flex: 1;
+  }
+  .lys-counts b {
+    font-size: 18px;
+  }
+  .lys-counts small {
+    font-size: 11px;
+  }
+}
+@container lesson (max-width:365px) {
+  .lys-deck-tools h2 {
+    display: none;
+  }
+  .lys-deck-tools {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .lys-illustration {
+    width: 63px;
+  }
+  .lys-flip {
+    padding: 17px;
+  }
+}
+@media (max-width: 580px) {
+  .ly-learn-modal .modal-foot {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ly-learn-modal .modal-foot > .btn {
+    min-height: 40px;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  .ly-learn-modal .modal-foot > .text-btn {
+    font-size: 12px;
+  }
+  .lys-review-tools .input {
+    flex-basis: 140px;
+  }
+  .lys-clip-nav > .search-box {
+    flex-basis: 100%;
+  }
+  .lys-ai-head {
+    grid-template-columns: 1fr;
+  }
+  .lys-switches button {
+    padding: 8px;
+  }
+  .lys-switches {
+    gap: 4px;
+  }
+  .lys-review-row {
+    gap: 6px;
+  }
+  .lys-options button {
+    padding: 11px;
+  }
+}
+@media (max-height: 505px) {
+  .lys-session > header {
+    padding-block: 4px;
+  }
+  .lys-session > footer {
+    padding-block: 6px;
+  }
+  .lys-session > footer > small {
+    display: none;
+  }
+  .lys-grade button {
+    flex-direction: row;
+    gap: 5px;
+    padding-block: 9px;
+  }
+  .lys-arena {
+    padding-block: 10px 18px;
+  }
+  .lys-flip {
+    min-height: 0;
+    gap: 10px;
+    padding: 14px 18px;
+  }
+  .lys-flip h2 {
+    font-size: 18px;
+  }
+}

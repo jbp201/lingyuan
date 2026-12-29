@@ -290,6 +290,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
     knowledgeIds: undefined,
     vaultFile: undefined,
     listenRequest: undefined,
+    studyRequest: undefined,
     delivery: undefined,
     focusEntry: undefined,
     searchWithin: undefined,

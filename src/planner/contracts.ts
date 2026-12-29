@@ -13,6 +13,7 @@ export interface PlannerRequest extends PlannerLinks {
   file?: { name: string; bytes: Uint8Array }
   preset?: MilestonePreset
   meeting?: ImportSet
+  studyDeck?: string
   recording?: RecordingLocation
 }
 export interface PlannerProps {
@@ -43,6 +44,7 @@ export type Schedule = {
 }
 export interface Task extends PlannerLinks, Schedule {
   id: string
+  studyDeck?: string
   recording?: RecordingLocation
   title: string
   details: string
