@@ -1,4 +1,5 @@
 import type { WorkspaceAction, WorkspaceReply, WorkspaceOutput } from '../code/contracts'
+import type { ComputerBridge } from '../computer/contracts'
 export type NativeRequest = {
   url: string
   method: string
@@ -50,6 +51,7 @@ export type NoticeTarget = {
 }
 export interface PlatformBridge {
   kind: 'android' | 'desktop' | 'browser'
+  computer?: ComputerBridge
   readSecret(key: string): Promise<string | null>
   writeSecret(key: string, value: string | null): Promise<void>
   transport(request: NativeRequest, signal: AbortSignal): Promise<NativeReply>
@@ -80,7 +82,9 @@ export interface PlatformBridge {
   recognizeLayout?(bytes: Uint8Array): Promise<TextLayout>
   dictate?(): Promise<string>
   capturePage?(): Promise<{ name: string; bytes: Uint8Array }>
-  onShortcut?(callback: (action: 'compose' | 'photo' | 'scan' | 'link' | 'tasks' | 'note') => void): () => void
+  onShortcut?(
+    callback: (action: 'compose' | 'photo' | 'scan' | 'link' | 'tasks' | 'note') => void,
+  ): () => void
   requestWidgetPin?(): Promise<{ status: 'requested' | 'unsupported' }>
   quickTarget?(id?: string): Promise<{ status: 'enabled' | 'off' | 'unsupported' | 'limited' }>
   workspace?<A extends WorkspaceAction>(action: A): Promise<WorkspaceReply<A>>

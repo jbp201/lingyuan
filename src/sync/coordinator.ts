@@ -1332,6 +1332,7 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
       !peer.permission.review ||
       running.approval?.name === 'analyze_table' ||
       running.approval?.name === 'query_tasks' ||
+      running.approval?.name.startsWith('computer_') ||
       running.approval?.id !== cmd.id
     ) {
       await receipt(peer, wire.id, '此设备没有审核权限或请求已结束。')

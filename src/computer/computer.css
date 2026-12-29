@@ -1,0 +1,236 @@
+.ly-window-panel .modal-title p {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ly-window-body,
+.ly-window-body span,
+.ly-window-limits,
+.ly-window-preview,
+.ly-window-map > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ly-window-body {
+  gap: 18px;
+  color: var(--text);
+  font-size: 14px;
+}
+.ly-window-body small,
+.ly-window-body p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 0;
+}
+.ly-window-body svg {
+  flex: none;
+}
+.ly-window-instructions,
+.ly-window-list label,
+.ly-window-current > div,
+.ly-window-consent,
+.ly-window-preview header,
+.ly-window-current time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ly-window-instructions > span,
+.ly-window-current span,
+.ly-window-list span {
+  flex: 1;
+}
+.ly-window-list,
+.ly-window-current,
+.ly-window-preview {
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.ly-window-list {
+  max-height: min(310px, 38dvh);
+  overflow: auto;
+}
+.ly-window-list label,
+.ly-window-list p {
+  padding: 11px 14px;
+}
+.ly-window-list label {
+  cursor: pointer;
+}
+.ly-window-list label + label {
+  border-top: 1px solid var(--line);
+}
+.ly-window-list label[data-selected='true'],
+.ly-window-controls button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-window-list label:hover,
+.ly-window-controls button:hover {
+  background: var(--hover);
+}
+.ly-window-body input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--accent);
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+}
+.ly-window-consent {
+  align-items: flex-start;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ly-window-consent input {
+  margin-top: 2px;
+}
+.ly-window-panel .ly-window-stop {
+  margin-right: auto;
+}
+.ly-window-current,
+.ly-window-preview,
+.ly-window-limits {
+  padding: 14px 16px;
+}
+.ly-window-current p {
+  margin-top: 10px;
+}
+.ly-window-current time {
+  font-size: 14px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-window-limits {
+  background: var(--panel);
+  border-radius: 11px;
+  font-size: 13px;
+}
+.ly-window-map {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  margin-block: 9px;
+}
+.ly-window-geometry > svg {
+  width: 100%;
+  height: 212px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px;
+}
+.ly-window-map .ly-window-canvas {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.ly-window-geometry > svg g {
+  cursor: pointer;
+}
+.ly-window-geometry > svg g rect {
+  stroke: var(--line);
+  stroke-width: 1;
+  fill: var(--panel);
+  vector-effect: non-scaling-stroke;
+}
+.ly-window-geometry > svg g[data-action='true'] rect {
+  stroke: var(--muted);
+  stroke-opacity: 0.7;
+  fill: var(--surface);
+}
+.ly-window-geometry > svg g:is([data-selected='true'], :hover) rect {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.ly-window-geometry > svg text {
+  fill: var(--muted);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.ly-window-geometry > svg g[data-selected='true'] text {
+  fill: var(--accent);
+  font-weight: 600;
+}
+.ly-window-geometry > svg .ly-window-focus {
+  fill: none;
+  pointer-events: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+.ly-window-geometry {
+  align-content: start;
+}
+.ly-window-browser {
+  min-width: 0;
+  display: grid;
+  gap: 9px;
+}
+.ly-window-browser > div:first-child {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.ly-window-browser .search-box {
+  min-width: 0;
+  flex: 1;
+}
+.ly-window-browser .search-box input {
+  min-width: 0;
+  font-size: 13px;
+}
+.ly-window-browser .btn[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ly-window-controls {
+  display: grid;
+  gap: 3px;
+  max-height: 244px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ly-window-controls button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 7px 9px;
+  min-width: 0;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.ly-window-controls button > b {
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 20px;
+  text-align: center;
+}
+.ly-window-controls button > span {
+  gap: 0;
+}
+.ly-window-preview {
+  scroll-margin-block: 8px;
+}
+.ly-window-preview header {
+  justify-content: space-between;
+}
+.ly-window-body .ly-window-message {
+  color: var(--warning);
+}
+@media (max-width: 680px) {
+  .ly-window-map {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ly-window-panel .modal-foot .btn {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+}

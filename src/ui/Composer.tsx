@@ -4,6 +4,7 @@ import {
   AtSign,
   Calculator,
   ChartScatter,
+  Monitor,
   CodeXml,
   ChevronDown,
   ChevronRight,
@@ -53,6 +54,8 @@ import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
 import { FolderButton } from '../folders'
+import { ownsComputer, stopComputer, useComputer } from '../computer/session'
+import ComputerBar from '../computer/ComputerBar'
 import { useReplyChoice } from './Questions'
 import { useMention } from '../materials/mentions/useMention'
 import { MathDesk } from '../calculation/Entry'
@@ -203,6 +206,7 @@ function AttachPicker({ close }: { close: () => void }) {
     </Modal>
   )
 }
+const WindowAccess = lazy(() => import('../computer/ComputerPanel'))
 export function Composer({ thread }: { thread?: Thread }) {
   const {
     draft,
@@ -219,9 +223,14 @@ export function Composer({ thread }: { thread?: Thread }) {
   const localChat = thread ? !!thread.private : !!localOnly
   const activeCode = thread ? thread.workspace : nextWorkspace
   const privacy = useThreadPrivacy(thread)
+  const [windowAccess, allowWindow] = useState(false)
+  const computer = useComputer()
+  const ownsWindow = ownsComputer(scope(), thread?.id)
+  const showWindows = computer.available && !thread?.origin
   const reply = useReplyChoice(thread)
   const flipPrivacy = () => {
     setMenu(undefined)
+    if (ownsWindow && localChat) return toast('请先撤销电脑操作授权，再更改同步范围。', 'alert')
     if (thread) return privacy.toggle()
     show({ localOnly: !localChat })
     toast(localChat ? '这条新对话可按设备权限同步。' : '已关闭设备同步。发送后仍会使用选定的模型服务。')
@@ -395,6 +404,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     close()
   }
   const quick = (type: ComposerMode) => {
+    if (type === 'chat' && ownsWindow) stopComputer()
     show({ mode: type })
     close()
     area.current?.focus()
@@ -540,6 +550,18 @@ export function Composer({ thread }: { thread?: Thread }) {
             <Sparkles size={17} />
             选择技能
           </button>
+          {showWindows && (
+            <button
+              disabled={analysis || !!working}
+              onClick={() => {
+                close()
+                allowWindow(true)
+              }}
+            >
+              <Monitor size={17} />
+              电脑操作
+            </button>
+          )}
           <button onClick={() => setMenu('projects')}>
             <Folder size={17} />
             关联项目
@@ -640,6 +662,20 @@ export function Composer({ thread }: { thread?: Thread }) {
         </Modal>
       )}
       {privacy.prompt}
+      {windowAccess && showWindows && (
+        <Suspense fallback={<Spinner />}>
+          <WindowAccess
+            scope={scope()}
+            threadId={thread?.id}
+            close={() => allowWindow(false)}
+            activated={() => {
+              if (thread && !thread.private) privacy.toggle()
+              show({ localOnly: true, mode: mode === 'chat' ? 'auto' : mode, web: 'off' })
+            }}
+          />
+        </Suspense>
+      )}
+      {ownsWindow && showWindows && <ComputerBar open={() => allowWindow(true)} />}
       {reply.dialog}
       {menu === 'options' && (
         <ThinkingPicker
@@ -844,6 +880,21 @@ export function Composer({ thread }: { thread?: Thread }) {
             </button>
             {!analysis && !activeCode && (
               <FolderButton className="wide-tool" thread={thread} projectId={thread?.project ?? project} />
+            )}
+            {showWindows && !ownsWindow && !analysis && !working && (
+              <button
+                type="button"
+                className="tool-btn wide-tool ly-computer-entry"
+                title="电脑操作"
+                aria-label="授权电脑操作"
+                onClick={() => {
+                  close()
+                  allowWindow(true)
+                }}
+              >
+                <Monitor size={16} />
+                <span>电脑操作</span>
+              </button>
             )}
             <div className="flex-1" />
             {kind && (mode === 'chat' || mode === 'auto') && (

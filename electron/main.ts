@@ -22,6 +22,7 @@ import { createVault } from './vault'
 import { openLogin } from './login'
 import { presence, reveal } from './presence'
 import { installMicrophone } from './microphone'
+import { installComputer } from './computer'
 import { Incoming, documentArguments } from './incoming'
 import { LinkHost } from './link/host'
 import { createWorkspaceService } from './workspace'
@@ -144,6 +145,7 @@ function mount(win: BrowserWindow) {
     )
   let link = makeHost('guest')
   let profileName = 'guest'
+  const computer = installComputer(win, startPage, !hidden, () => profileName)
   let closing = ''
   let timer: ReturnType<typeof setTimeout> | undefined
   const finish = () => {
@@ -248,6 +250,7 @@ function mount(win: BrowserWindow) {
       if (!/^(guest|account-[0-9]+)$/.test(name)) throw new Error('设备配置不可用')
       if (profileName !== name) {
         discardRecording()
+        computer.stop()
         await link.action({ op: 'stop' })
         profileName = name
         link = makeHost(name)
@@ -286,6 +289,7 @@ function mount(win: BrowserWindow) {
   })
   win.on('closed', () => {
     clearTimeout(timer)
+    computer.dispose()
     requests.stop()
     link.stop()
     workspace.dispose()

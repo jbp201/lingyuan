@@ -18,7 +18,7 @@ for (const entry of await readdir(root, { withFileTypes: true, recursive: true }
   const name = relative(root, path).split(sep).join('/')
   if (
     !entry.isFile() ||
-    !/^(?:Lingyuan\.exe|resources\/(?:app\.asar|elevate\.exe)|locales\/[\w-]+\.pak|[\w.-]+\.(?:pak|dll|dat|bin)|version|vk_swiftshader_icd\.json|LICENSE\.electron\.txt|LICENSES\.chromium\.html)$/.test(
+    !/^(?:Lingyuan\.exe|resources\/(?:app\.asar|elevate\.exe|lingyuan-window\.exe)|locales\/[\w-]+\.pak|[\w.-]+\.(?:pak|dll|dat|bin)|version|vk_swiftshader_icd\.json|LICENSE\.electron\.txt|LICENSES\.chromium\.html)$/.test(
       name,
     )
   )
@@ -28,6 +28,7 @@ for (const entry of await readdir(root, { withFileTypes: true, recursive: true }
 for (const name of [
   'Lingyuan.exe',
   'resources/app.asar',
+  'resources/lingyuan-window.exe',
   'locales/zh-CN.pak',
   'LICENSE.electron.txt',
   'LICENSES.chromium.html',

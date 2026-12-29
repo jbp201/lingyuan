@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { call as desktopCall } from '../platform/desktop'
+import { useComputer, stopComputer } from '../computer/session'
 import type { Data, PageId, Thread, UiState } from './types'
 import type { StudioRequest } from '../studio/contract'
 import type { PlannerRequest } from '../planner/contracts'
@@ -266,6 +267,12 @@ window.addEventListener('lingyuan:scope-leave', () => {
 })
 export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   const prev = ui()
+  const grant = useComputer.getState()
+  if (
+    (grant.status === 'active' || grant.status === 'paused') &&
+    !(page === 'thread' && extra.thread && grant.threadId === extra.thread)
+  )
+    stopComputer()
   const same = prev.page === page && prev.thread === extra.thread
   if (!same && !pop) {
     history.push({

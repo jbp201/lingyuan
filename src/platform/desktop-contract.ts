@@ -1,6 +1,7 @@
 import type { NativeRequest, NativeReply, NoticeTarget, SharePayload } from './contracts'
 import type { HostAction, HostStatus } from '../shared/lan'
 import type { DesktopRecording } from './recording'
+import type { ComputerBridge } from '../computer/contracts'
 
 export type NetworkStop = { stopped: 'cancelled' | 'timeout' | 'closed' }
 
@@ -32,6 +33,7 @@ export type NativeCalls = {
 export type NativeTopic = keyof NativeCalls
 export interface DesktopAPI {
   recording?: DesktopRecording
+  computer?: ComputerBridge
   request<T extends NativeTopic>(topic: T, args: NativeCalls[T][0]): Promise<NativeCalls[T][1]>
   listen(
     topic: 'host.changed' | 'desktop.command' | 'workspace.event',

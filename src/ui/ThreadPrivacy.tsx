@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { data, patchThread, threadById, toast } from '../core/app'
+import { data, patchThread, threadById, toast, scope } from '../core/app'
 import { busy, notifyThread } from '../core/runner'
 import type { Thread } from '../core/types'
 import { stopSharing } from '../sync/coordinator'
 import { Confirm } from './primitives'
+import { ownsComputer } from '../computer/session'
 
 // Both the composer and the conversation menu change the same sharing scope.
 export function useThreadPrivacy(thread?: Thread, done?: () => void) {
@@ -21,6 +22,8 @@ export function useThreadPrivacy(thread?: Thread, done?: () => void) {
   }
   const toggle = () => {
     if (!thread || thread.origin) return
+    if (thread.private && ownsComputer(scope(), thread.id))
+      return toast('请先撤销当前电脑操作授权，再更改同步范围。', 'alert')
     if (thread.private) confirm(thread.id)
     else apply(true)
   }

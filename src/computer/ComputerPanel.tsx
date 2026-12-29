@@ -1,0 +1,374 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  AppWindow,
+  ArrowRight,
+  Check,
+  Eye,
+  Monitor,
+  Pause,
+  Play,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Square,
+  Timer,
+} from 'lucide-react'
+import { Modal, Spinner, errorCaption } from '../ui/primitives'
+import type { Surface, Target } from './contracts'
+import ControlPreview from './ControlPreview'
+import {
+  authorize,
+  inspectWindow,
+  listWindows,
+  message,
+  ownsComputer,
+  pauseComputer,
+  resumeWindow,
+  stopComputer,
+  useComputer,
+} from './session'
+import './computer.css'
+
+type Props = { scope: string; threadId?: string; close: () => void; activated?: () => void }
+export default function ComputerPanel({ scope, threadId, close, activated }: Props) {
+  const session = useComputer()
+  const [windows, setWindows] = useState<Target[]>()
+  const [filter, search] = useState('')
+  const [offset, page] = useState(0)
+  const [selected, pick] = useState('')
+  const [consent, allow] = useState(false)
+  const [error, fail] = useState('')
+  const [surface, preview] = useState<Surface>()
+  const [now, time] = useState(Date.now)
+  const mounted = useRef(false)
+  const pendingGrant = useRef(false)
+  const current = session.status === 'active' || session.status === 'paused'
+  const own = ownsComputer(scope, threadId)
+  const paused = session.status === 'paused'
+  const busy = session.busy
+  const remaining = Math.max(0, Math.ceil(((session.expiresAt ?? 0) - now) / 1000))
+  const clock = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')
+  useEffect(() => {
+    mounted.current = true
+    const timer = setInterval(() => time(Date.now()), 1000)
+    return () => {
+      mounted.current = false
+      clearInterval(timer)
+      if (pendingGrant.current && useComputer.getState().status !== 'active') stopComputer()
+    }
+  }, [])
+  useEffect(() => {
+    if (session.status !== 'active') preview(undefined)
+  }, [session.status])
+  const stop = () => {
+    stopComputer()
+    fail('')
+    preview(undefined)
+    setWindows(undefined)
+    pick('')
+    allow(false)
+  }
+  const dismiss = () => {
+    if (!current) stop()
+    close()
+  }
+  async function attempt(work: () => Promise<void>) {
+    fail('')
+    try {
+      await work()
+    } catch (e) {
+      if (mounted.current) fail(message(e))
+    }
+  }
+  function refresh() {
+    setWindows(undefined)
+    pick('')
+    allow(false)
+    search('')
+    void attempt(async () => {
+      const items = await listWindows(scope)
+      if (mounted.current) setWindows(items)
+    })
+  }
+  const grant = () => {
+    if (!consent || !selected) return
+    void attempt(async () => {
+      pendingGrant.current = true
+      try {
+        await authorize(scope, threadId, selected)
+        if (mounted.current) activated?.()
+        else stopComputer()
+      } finally {
+        pendingGrant.current = false
+      }
+      if (mounted.current) {
+        setWindows(undefined)
+        pick('')
+        allow(false)
+        time(Date.now())
+      }
+    })
+  }
+  const name = windows?.find((item) => item.id === selected)
+  const visible = windows?.filter((w) =>
+    (w.title + ' ' + w.app).toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
+  )
+  function localView(start: number) {
+    void attempt(async () => {
+      preview(undefined)
+      const data = await inspectWindow(start)
+      if (mounted.current) {
+        page(start)
+        preview(data)
+      }
+    })
+  }
+  return (
+    <Modal
+      title="电脑操作"
+      hint={
+        surface && own && !paused
+          ? '剩余 ' + clock + ' · ' + session.app + ' · ' + session.title
+          : '只授权一个可见窗口。每次读取和操作都由你在本机核对。'
+      }
+      close={dismiss}
+      wide
+      extra="ly-window-panel"
+      foot={
+        <>
+          {busy && <Spinner />}
+          {current ? (
+            <>
+              <button type="button" className="btn negative ly-window-stop" onClick={stop}>
+                <Square size={14} />
+                撤销授权
+              </button>
+              {!paused && (
+                <button type="button" className="btn" onClick={() => pauseComputer()}>
+                  <Pause size={14} />
+                  暂停
+                </button>
+              )}
+              {own && paused ? (
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy}
+                  data-ly-window-action="resume"
+                  onClick={() => void attempt(resumeWindow)}
+                >
+                  <Play size={14} />
+                  继续授权
+                </button>
+              ) : (
+                <button type="button" className="btn primary" onClick={dismiss}>
+                  返回对话
+                  <ArrowRight size={15} />
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={dismiss}>
+                取消
+              </button>
+              {session.available && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  data-ly-window-action="grant"
+                  data-ly-window-choice={selected}
+                  disabled={busy || !name || !consent}
+                  onClick={grant}
+                >
+                  <ShieldCheck size={16} />
+                  授权 5 分钟
+                </button>
+              )}
+            </>
+          )}
+        </>
+      }
+    >
+      <div className="ly-window-body">
+        {current ? (
+          <>
+            <section className="ly-window-current">
+              <div>
+                <AppWindow size={21} />
+                <span>
+                  <b>{session.title}</b>
+                  <small>
+                    {session.app} · {paused ? '已暂停' : '授权中'}
+                  </small>
+                </span>
+                <time>
+                  <Timer size={15} />
+                  {clock}
+                </time>
+              </div>
+              <p>
+                {!own
+                  ? '此窗口已绑定其他对话。请回到原对话或撤销后再选择。'
+                  : paused
+                    ? session.reason || '本机授权已暂停，需手动继续。'
+                    : threadId
+                      ? '只有当前对话能够申请操作。'
+                      : '授权将在本机发送新对话后绑定，未发送前不会交给模型。'}
+              </p>
+            </section>
+            {own && !paused && (
+              <div className="ly-window-instructions">
+                <span>
+                  <b>先在本机查看窗口结构</b>
+                  <small>模型申请观察时，会另行列出要发送的文字。</small>
+                </span>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy}
+                  data-ly-window-action="inspect"
+                  onClick={() => localView(0)}
+                >
+                  <Eye size={16} />
+                  {surface ? '刷新控件' : '本机预览'}
+                </button>
+              </div>
+            )}
+            {surface && own && !paused && <ControlPreview view={surface} />}
+            {surface && own && !paused && (offset > 0 || surface.next != null) && (
+              <div className="row wrap">
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy || !offset}
+                  data-ly-window-action="inspect"
+                  onClick={() => localView(Math.max(0, offset - 90))}
+                >
+                  上一批
+                </button>
+                <small>
+                  第 {offset + 1} 至 {offset + surface.controls.length} 项
+                </small>
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={busy || surface.next == null}
+                  data-ly-window-action="inspect"
+                  onClick={() => localView(surface.next ?? 0)}
+                >
+                  下一批
+                </button>
+              </div>
+            )}
+            {own && !paused && (
+              <p>
+                规划模式只可申请观察。需要操作时，在本机选择执行模式，例如“查看当前表单，先告诉我可填写的字段，再按我的要求录入”。
+              </p>
+            )}
+          </>
+        ) : !session.available ? (
+          <p>请使用支持本机窗口操作的灵元 Windows 版。</p>
+        ) : (
+          <>
+            {session.status === 'expired' && !windows && (
+              <p role="status" className="ly-window-message">
+                {session.reason || '上次窗口授权已结束。'}
+              </p>
+            )}
+            <div className="ly-window-instructions">
+              <span>
+                <b>选择要操作的窗口</b>
+                <small>先在电脑上打开目标应用，保持窗口可见。列表只在本机显示。</small>
+              </span>
+              <button
+                type="button"
+                className="btn sm"
+                data-ly-window-action="windows"
+                disabled={busy}
+                onClick={refresh}
+              >
+                {windows ? <RefreshCw size={15} /> : <Monitor size={16} />}
+                {windows ? '刷新列表' : '查看窗口'}
+              </button>
+            </div>
+            {windows && windows.length > 5 && (
+              <label className="search-box">
+                <Search size={15} />
+                <input
+                  type="search"
+                  value={filter}
+                  placeholder="按应用名或窗口标题查找"
+                  aria-label="查找窗口"
+                  onChange={(e) => {
+                    search(e.target.value)
+                    pick('')
+                    allow(false)
+                  }}
+                />
+              </label>
+            )}
+            {visible && (
+              <div className="ly-window-list" role="radiogroup" aria-label="可授权窗口">
+                {visible.map((item) => (
+                  <label key={item.id} data-selected={selected === item.id}>
+                    <input
+                      type="radio"
+                      name="ly-window"
+                      data-ly-window=""
+                      checked={selected === item.id}
+                      value={item.id}
+                      onChange={() => {
+                        pick(item.id)
+                        allow(false)
+                      }}
+                    />
+                    <span>
+                      <b>{item.title}</b>
+                      <small>
+                        {item.app}
+                        {item.placement ? ' · ' + item.placement : ''}
+                      </small>
+                    </span>
+                    {selected === item.id && <Check size={16} />}
+                  </label>
+                ))}
+                {!visible.length && (
+                  <p>
+                    {filter
+                      ? '没有匹配的窗口，请换个关键词。'
+                      : '没有可选窗口。请打开普通应用并取消最小化，再刷新列表。'}
+                  </p>
+                )}
+              </div>
+            )}
+            {name && (
+              <label className="ly-window-consent" key={name.id}>
+                <input
+                  type="checkbox"
+                  data-ly-window-consent=""
+                  checked={consent}
+                  onChange={(e) => allow(e.target.checked)}
+                />
+                <span>
+                  我有权操作「{name.title}」，同意在{threadId ? '当前对话' : '接下来发送的新对话'}
+                  中申请读取和操作该窗口。此对话会切到仅本机，停止设备同步。
+                </span>
+              </label>
+            )}
+          </>
+        )}
+        {errorCaption(error)}
+        <div className="ly-window-limits">
+          <b>授权范围</b>
+          <p>
+            只支持应用公开的可见控件。不读取屏幕图像和输入框原文。请勿选择登录、支付、密钥或其他含隐私信息的窗口。
+          </p>
+          <p>
+            模型只能收到你确认的预览及动作回执。批准后会短暂切到目标窗口。失去焦点会暂停，窗口变化或切换账号可能结束授权。已完成的操作需在目标应用中撤销。
+          </p>
+        </div>
+      </div>
+    </Modal>
+  )
+}

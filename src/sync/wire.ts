@@ -258,6 +258,13 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     origin: m.origin,
     canWithdraw: (m.state === 'queued' && m.sentBy === peerKey(peer)) || undefined,
   }
+  if (
+    m.windowTask ||
+    m.approval?.name.startsWith('computer_') ||
+    m.steps?.some((s) => s.name.startsWith('computer_'))
+  ) {
+    return { id: m.id, role: m.role, at: m.at, text: '该条窗口操作仅在原电脑上可见。', state: m.state }
+  }
   if (m.plan) item.plan = projectPlan(thread, m.id, m.plan, redactShare)
   if (m.planStep) item.planStep = readStepLink(m.planStep, redactShare)
   if (m.attachments?.length)
@@ -494,6 +501,7 @@ export function parseWire(text: string): Wire | undefined {
           item.state === 'review' &&
           a &&
           a.runId === m.id &&
+          !readText(a.name).startsWith('computer_') &&
           typeof a.id === 'string' &&
           typeof a.summary === 'string' &&
           (a.detail?.length || 0) <= 32000

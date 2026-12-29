@@ -1,0 +1,70 @@
+.ly-computer-strip {
+  border-radius: 13px;
+  background: var(--panel);
+  margin-bottom: 10px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ly-computer-strip button {
+  min-height: 34px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  text-align: left;
+}
+.ly-computer-strip .ly-computer-target {
+  min-width: 105px;
+  flex: 1;
+  gap: 11px;
+}
+.ly-computer-target span {
+  min-width: 0;
+  flex: 1;
+}
+.ly-computer-target strong,
+.ly-computer-target small {
+  font-weight: 570;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ly-computer-target small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ly-computer-target time {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-weight: 630;
+}
+.ly-computer-strip button:hover {
+  background: var(--hover);
+}
+.workspace .compose-actions .ly-computer-entry {
+  white-space: nowrap;
+}
+@container compose (max-width:730px) {
+  .workspace .compose-actions .ly-computer-entry span {
+    display: none;
+  }
+  .workspace .compose-actions .ly-computer-entry {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 460px) {
+  .ly-computer-target {
+    flex-basis: 100%;
+  }
+  .ly-computer-strip button {
+    min-height: 43px;
+  }
+}

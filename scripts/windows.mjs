@@ -19,6 +19,7 @@ if (runtimeVersion !== electronVersion) throw Error('Check the installed Electro
 for (const path of [
   'build/app.cjs',
   'build/preload.cjs',
+  'build/computer/lingyuan-window.exe',
   'dist/index.html',
   'dist/licenses/components.txt',
   'resources/lingyuan.ico',
@@ -58,6 +59,9 @@ const files = await build({
     asar: true,
     compression: 'normal',
     directories: { output, buildResources: join(stage, 'resources') },
+    extraResources: [
+      { from: resolve(root, 'build/computer/lingyuan-window.exe'), to: 'lingyuan-window.exe' },
+    ],
     files: [
       'build/**',
       'dist/**',
@@ -68,6 +72,8 @@ const files = await build({
     ],
     npmRebuild: false,
     afterPack: async ({ appOutDir }) => {
+      const helper = await stat(join(appOutDir, 'resources', 'lingyuan-window.exe'))
+      if (!helper.isFile() || helper.size < 4096) throw Error('Missing Windows UI Automation helper')
       const handoff = join(appOutDir, 'resources', 'default_app.asar')
       await unlink(handoff).catch((e) => {
         if (e.code !== 'ENOENT') throw e

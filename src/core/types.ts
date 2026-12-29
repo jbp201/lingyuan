@@ -119,6 +119,8 @@ export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | '
 export type ComposerMode = Mode | 'auto'
 export type ChatEntry = {
   id: string
+  /** The local model turn was given a window grant. Never relay the observation or its approval. */
+  windowTask?: boolean
   composerMode?: ComposerMode
   requestProtocol?: import('../engine').Protocol
   writing?: WritingTarget

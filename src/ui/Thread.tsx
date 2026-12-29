@@ -393,18 +393,24 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
   )
   if (!a) return null
+  const localWindow = a.name === 'computer_observe' || a.name === 'computer_act'
+  if (localWindow && thread.origin) return <p className="footnote">窗口操作需在原电脑确认。</p>
   return (
     <section className="approval">
       <div className="row">
         <ShieldCheck size={17} />
         <strong>
-          {a.name === 'query_tasks'
-            ? '确认向模型提供日程'
-            : a.risk === 'command'
-              ? '确认运行命令'
-              : a.risk === 'external'
-                ? '确认访问外部服务'
-                : '确认修改'}
+          {localWindow
+            ? a.name === 'computer_observe'
+              ? '确认把下列窗口内容发给模型'
+              : '确认对目标窗口执行一次操作'
+            : a.name === 'query_tasks'
+              ? '确认向模型提供日程'
+              : a.risk === 'command'
+                ? '确认运行命令'
+                : a.risk === 'external'
+                  ? '确认访问外部服务'
+                  : '确认修改'}
         </strong>
       </div>
       <p>{a.summary}</p>
@@ -434,6 +440,8 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         </button>
         <button
           className="btn primary"
+          data-ly-computer-approve={localWindow ? a.id : undefined}
+          data-ly-computer-run={localWindow ? a.runId : undefined}
           disabled={isSending}
           onClick={() => decide(thread, entry.id, a.id, true, note)}
         >
