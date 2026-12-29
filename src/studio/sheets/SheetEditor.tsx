@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ChartNoAxesCombined,
+  ChartSpline,
   ClipboardCheck,
   TableProperties,
   ListFilter,
@@ -60,12 +61,14 @@ import {
 } from './pivot-workbook'
 import './sheet.css'
 const CreateDeck = lazy(() => import('../slides/CreateDeck'))
+const Figures = lazy(() => import('./figures'))
 const PivotReport = lazy(() => import('./PivotReport'))
 const MatchTables = lazy(() => import('./MatchTables'))
 const Review = lazy(() => import('./generated/Review'))
 
 type Tool =
   | 'review'
+  | 'figures'
   | 'presentation'
   | 'analysis'
   | 'match'
@@ -428,6 +431,9 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
         <Button icon={ChartNoAxesCombined} onClick={() => open('analysis')} tone="soft">
           分析
         </Button>
+        <Button icon={ChartSpline} onClick={() => open('figures')} tone="soft">
+          制图
+        </Button>
         <Button icon={TableProperties} onClick={() => open('pivot')} tone="soft">
           透视报表
         </Button>
@@ -745,6 +751,20 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
       {tool === 'presentation' && (
         <Suspense fallback={null}>
           <CreateDeck title={title} book={book} area={end ? rangeLabel : undefined} close={close} />
+        </Suspense>
+      )}
+      {tool === 'figures' && (
+        <Suspense fallback={null}>
+          <Figures
+            book={book}
+            evaluate={evaluate}
+            selection={end ? range : undefined}
+            close={close}
+            locate={(y, x) => {
+              close()
+              highlight(y, x, y, x)
+            }}
+          />
         </Suspense>
       )}
       {tool === 'range' && (

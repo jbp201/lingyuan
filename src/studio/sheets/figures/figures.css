@@ -1,0 +1,704 @@
+.lyfig-root {
+  display: contents;
+  --x-accent: #066956;
+  --x-tint: #e5f2ec;
+  --x-on: #fff;
+  --lyfg-soft: color-mix(in srgb, var(--x-tint) 46%, var(--x-base));
+  --lyfg-edge: color-mix(in srgb, var(--x-accent) 28%, var(--x-line));
+}
+:root[data-theme='dark'] .lyfig-root {
+  --x-accent: #87e2c5;
+  --x-tint: #193e38;
+  --x-on: #0d2722;
+}
+.lyfig-root > .lyx-dialog.lyx-wide {
+  width: min(1190px, 96vw);
+}
+.lyfig-root .lyx-dialog-frame {
+  height: min(868px, 93dvh);
+  max-height: calc(100dvh - var(--top, 0px) - var(--bottom, 0px) - 12px);
+}
+.lyfig-root .lyx-dialog-frame > header,
+.lyfig-root .lyx-dialog-frame > footer {
+  padding: 11px 18px;
+  gap: 9px;
+}
+.lyfig-root .lyx-dialog-frame > footer .lyx-btn {
+  min-height: 39px;
+}
+.lyfig-root .lyx-dialog-content {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.lyfig-work {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(336px, 34%, 411px) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.lyfig-status {
+  margin-right: auto;
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 5em;
+  overflow: auto;
+}
+.lyfig-status[role='alert'],
+.lyfig-warn {
+  color: var(--warning, #935719);
+}
+.lyfig-top,
+.lyfig-top > div,
+.lyfig-kinds,
+.lyfig-tabs,
+.lyfig-inline,
+.lyfig-between,
+.lyfig-check,
+.lyfig-point,
+.lyfig-link,
+.lyfig-stage-head,
+.lyfig-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lyfig-top {
+  grid-column: 1/-1;
+  grid-row: 1;
+  justify-content: space-between;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lyfig-top strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyfig-top span {
+  font: 600 12px var(--x-mono);
+  color: var(--x-accent);
+  white-space: nowrap;
+}
+.lyfig-top small {
+  white-space: nowrap;
+}
+.lyfig-kinds {
+  flex: none;
+  border-radius: 11px;
+  padding: 3px;
+  background: var(--x-panel);
+}
+.lyfig-kinds button,
+.lyfig-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 33px;
+  gap: 5px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--x-muted);
+  border-radius: 8px;
+}
+.lyfig-kinds button[aria-pressed='true'] {
+  color: var(--x-accent);
+  background: var(--x-base);
+  box-shadow: 0 1px 4px #0b231913;
+}
+.lyfig-tabs {
+  grid-area: 2/1;
+  padding: 10px 17px 4px;
+}
+.lyfig-tabs button {
+  flex: 1 1 0;
+}
+.lyfig-tabs button[aria-pressed='true'] {
+  background: var(--x-tint);
+  color: var(--x-accent);
+}
+.lyfig-controls {
+  grid-area: 3/1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 17px 20px;
+}
+.lyfig-controls fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.lyfig-controls :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--x-base);
+  color: var(--x-ink);
+  border: 1px solid var(--x-line);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 430;
+  padding: 7px 9px;
+  border-radius: 9px;
+  min-height: 36px;
+  text-overflow: ellipsis;
+}
+.lyfig-controls .lyfig-inline :is(select, input) {
+  flex: 1;
+}
+.lyfig-controls input.lyfig-area {
+  font-family: var(--x-mono);
+}
+.lyfig-controls .lyfig-link {
+  color: var(--x-accent);
+  font-size: 12px;
+  font-weight: 570;
+  min-height: 32px;
+  gap: 3px;
+  flex: none;
+}
+.lyfig-controls .lyfig-link:not(:disabled):hover {
+  text-decoration: underline;
+}
+.lyfig-between {
+  margin: 4px 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.lyfig-field {
+  display: grid;
+  gap: 5px;
+  font-weight: 570;
+  min-width: 0;
+  margin: 10px 0;
+}
+.lyfig-pair,
+.lyfig-axis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.lyfig-axis {
+  grid-template-columns: minmax(0, 1fr) minmax(95px, 38%);
+}
+.lyfig-axis .lyfig-field:only-child,
+.lyfig-axis > .lyfig-input {
+  grid-column: 1/-1;
+}
+.lyfig-pair .lyfig-field,
+.lyfig-axis .lyfig-field {
+  margin-block: 6px;
+}
+.lyfig-controls .lyfig-check {
+  min-height: 33px;
+  cursor: pointer;
+  gap: 9px;
+  font-weight: 470;
+  margin: 4px 0;
+}
+.lyfig-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--x-accent);
+  flex: none;
+}
+.lyfig-series {
+  display: grid;
+  gap: 7px;
+  margin: 6px 0 12px;
+}
+.lyfig-series > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 11px;
+  background: var(--x-board);
+}
+.lyfig-series .lyfig-inline {
+  gap: 4px;
+}
+.lyfig-controls .lyfig-series .lyx-btn {
+  min-width: 31px;
+  padding-inline: 6px;
+}
+.lyfig-series input.lyfig-input {
+  min-height: 31px;
+  padding-block: 5px;
+  font-size: 12px;
+}
+.lyfig-spread summary {
+  cursor: pointer;
+  min-height: 29px;
+  padding: 5px 2px;
+  color: var(--x-accent);
+  font-size: 12px;
+}
+.lyfig-spread select {
+  margin-top: 4px;
+}
+.lyfig-measure {
+  background: var(--lyfg-soft);
+  padding: 5px 12px;
+  border-radius: 11px;
+  margin-bottom: 12px;
+}
+.lyfig-controls .lyfig-muted,
+.lyfig-controls .lyfig-warn {
+  margin: 7px 0;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.lyfig-controls .lyfig-muted {
+  color: var(--x-muted);
+}
+.lyfig-controls .lyfig-sub {
+  font-weight: 650;
+  border-top: 1px solid var(--x-line);
+  padding-top: 13px;
+  margin: 11px 0;
+}
+.lyfig-stage {
+  grid-area: 2/2/4/3;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--x-line);
+  background: var(--x-base);
+  display: flex;
+  flex-direction: column;
+}
+.lyfig-stage-head {
+  justify-content: flex-end;
+  padding: 7px 15px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lyfig-stage-head > span {
+  margin-right: auto;
+  white-space: nowrap;
+  font-weight: 550;
+  color: var(--x-accent);
+}
+.lyfig-scroll {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  background: var(--x-board);
+}
+.lyfig-scroll .lyfig-paper {
+  flex: none;
+  min-width: 0;
+  display: block;
+  line-height: 0;
+  padding: 0;
+  margin: auto;
+  box-shadow:
+    0 2px 12px #12262210,
+    0 0 0 1px #11272712;
+  border-radius: 1px;
+  cursor: crosshair;
+  background: white;
+  user-select: none;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.lyfig-scroll .lyfig-paper:active {
+  transform: none;
+}
+.lyfig-paper img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+}
+.lyfig-stage .lyfig-explain,
+.lyfig-notes {
+  padding: 10px 17px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--x-muted);
+  border-top: 1px solid var(--x-line);
+}
+.lyfig-notes {
+  max-height: clamp(72px, 16dvh, 150px);
+  overflow-y: auto;
+}
+.lyfig-notes:empty {
+  display: none;
+}
+.lyfig-notes p + p {
+  margin-top: 4px;
+}
+.lyfig-point {
+  justify-content: space-between;
+}
+.lyfig-point > div {
+  min-width: 0;
+}
+.lyfig-point b {
+  color: var(--x-accent);
+}
+.lyfig-point p {
+  color: var(--x-ink);
+}
+.lyfig-empty {
+  display: grid;
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  font-size: 14px;
+  color: var(--x-muted);
+  background: var(--x-panel);
+}
+.lyfig-empty svg {
+  color: var(--x-accent);
+}
+.lyfig-audit {
+  margin-top: 8px;
+}
+.lyfig-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+.lyfig-facts span {
+  border-radius: 9px;
+  background: var(--x-panel);
+  padding: 9px 8px;
+  font-size: 12px;
+}
+.lyfig-facts b {
+  color: var(--x-accent);
+}
+.lyfig-detail {
+  padding: 8px 11px 12px;
+  background: var(--lyfg-soft);
+  border-radius: 12px;
+  margin: 8px 0 12px;
+  border: 1px solid var(--lyfg-edge);
+}
+.lyfig-ends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 3px 0 10px;
+  font-size: 12px;
+}
+.lyfig-ends span {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--x-base);
+}
+.lyfig-ends b {
+  color: var(--x-accent);
+  margin-left: 4px;
+}
+.lyfig-detail dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 12px;
+  gap: 6px 12px;
+  max-height: 235px;
+  overflow: auto;
+}
+.lyfig-detail dt {
+  color: var(--x-muted);
+}
+.lyfig-detail dd {
+  margin: 0;
+  font-family: var(--x-mono);
+  white-space: pre-wrap;
+  user-select: text;
+}
+.lyfig-detail p {
+  margin-top: 7px;
+  color: var(--warning, #a26021);
+  font-size: 12px;
+}
+.lyfig-table-scroll {
+  overflow: auto;
+  border-radius: 9px;
+  border: 1px solid var(--x-line);
+  max-height: 380px;
+}
+.lyfig-table-scroll table {
+  min-width: 100%;
+  border-spacing: 0;
+  font-size: 12px;
+  text-align: left;
+}
+.lyfig-table-scroll :is(th, td) {
+  padding: 0;
+  min-width: 82px;
+  max-width: 175px;
+  border-bottom: 1px solid var(--x-line);
+  border-right: 1px solid var(--x-line);
+}
+.lyfig-table-scroll th {
+  padding: 6px 8px;
+  background: var(--x-panel);
+}
+.lyfig-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  vertical-align: bottom;
+}
+.lyfig-table-scroll th:first-child {
+  min-width: 34px;
+  position: sticky;
+  left: 0;
+}
+.lyfig-table-scroll thead th:first-child {
+  z-index: 2;
+}
+.lyfig-table-scroll td button {
+  padding: 7px 8px;
+  display: grid;
+  width: 100%;
+  text-align: left;
+  max-height: 95px;
+  overflow: auto;
+}
+.lyfig-table-scroll td button[aria-pressed='true'] {
+  background: var(--x-tint);
+  box-shadow: inset 0 0 0 1px var(--x-accent);
+}
+.lyfig-table-scroll td button small {
+  font-size: 11px;
+  color: var(--x-accent);
+}
+.lyfig-table-scroll td button[data-issue='true'] small {
+  color: var(--warning, #a26021);
+}
+.lyfig-table-scroll tr[data-excluded='true'] {
+  color: var(--x-muted);
+}
+.lyfig-pages {
+  margin-top: 9px;
+  justify-content: center;
+}
+@media (max-width: 790px) {
+  .lyfig-root > .lyx-dialog.lyx-wide {
+    width: 100%;
+    max-width: 100%;
+    margin: auto auto 0;
+    border-radius: 19px 19px 0 0;
+    max-height: calc(100dvh - var(--top, 0px));
+  }
+  .lyfig-root .lyx-dialog-frame {
+    height: calc(96dvh - var(--top, 0px));
+    max-height: calc(100dvh - var(--top, 0px));
+  }
+  .lyfig-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyfig-root .lyx-dialog-frame > header {
+    padding: 7px 14px;
+  }
+  .lyfig-root .lyx-dialog-frame > footer {
+    padding: 10px 12px calc(12px + var(--bottom, 0px));
+    gap: 6px;
+  }
+  .lyfig-root .lyx-dialog-frame > footer .lyx-btn {
+    min-height: 40px;
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .lyfig-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 9px 13px;
+  }
+  .lyfig-top > div:first-child {
+    justify-content: space-between;
+  }
+  .lyfig-kinds {
+    gap: 3px;
+  }
+  .lyfig-kinds button {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 12px;
+  }
+  .lyfig-tabs {
+    padding: 6px 13px 4px;
+    gap: 4px;
+  }
+  .lyfig-tabs button {
+    padding: 5px 2px;
+    min-height: 37px;
+  }
+  .lyfig-controls {
+    padding-inline: 13px;
+  }
+  .lyfig-controls :is(input:not([type='checkbox']), select, textarea) {
+    font-size: 15px;
+    min-height: 40px;
+  }
+  .lyfig-controls .lyfig-check {
+    min-height: 38px;
+  }
+  .lyfig-stage {
+    grid-area: 3/1;
+    border-left: none;
+  }
+  .lyfig-scroll {
+    padding: 8px;
+  }
+  .lyfig-stage-head {
+    padding: 4px 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .lyfig-stage-head small {
+    font-size: 11px;
+  }
+  .lyfig-stage-head .lyx-btn {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .lyfig-stage .lyfig-explain,
+  .lyfig-notes {
+    padding: 8px 11px;
+    max-height: 100px;
+    overflow: auto;
+  }
+  .lyfig-controls .lyfig-notes {
+    max-height: none;
+    padding-inline: 0;
+    margin-top: 12px;
+  }
+  .lyfig-status {
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .lyfig-root .lyx-dialog-frame > footer .lyx-btn svg {
+    display: none;
+  }
+  .lyfig-root .lyx-dialog-frame > footer .lyx-btn {
+    font-size: 12px;
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .lyfig-stage-head .lyx-btn svg {
+    display: none;
+  }
+  .lyfig-top small {
+    font-size: 11px;
+  }
+  .lyfig-pair {
+    gap: 0 9px;
+  }
+}
+@media (max-height: 440px) {
+  .lyfig-root .lyx-dialog-frame {
+    height: calc(100dvh - var(--top, 0px));
+    max-height: calc(100dvh - var(--top, 0px));
+  }
+  .lyfig-root .lyx-dialog-frame > header,
+  .lyfig-root .lyx-dialog-frame > footer {
+    padding-block: 4px;
+  }
+  .lyfig-top {
+    padding-block: 3px;
+  }
+  .lyfig-top > div:first-child {
+    display: none;
+  }
+  .lyfig-top .lyfig-kinds button {
+    flex-direction: row;
+    gap: 4px;
+    padding-block: 1px;
+  }
+  .lyfig-tabs {
+    padding-block: 2px;
+  }
+  .lyfig-tabs button,
+  .lyfig-root .lyx-dialog-frame > footer .lyx-btn {
+    min-height: 30px;
+  }
+  .lyfig-stage {
+    overflow-y: auto;
+  }
+  .lyfig-scroll {
+    min-height: 205px;
+  }
+}
+@media (max-width: 790px) {
+  .lyfig-work:has(.lyfig-stage) .lyfig-kinds button {
+    flex-direction: row;
+    min-height: 33px;
+    gap: 4px;
+  }
+  .lyfig-work:has(.lyfig-stage) .lyfig-kinds button svg {
+    height: 14px;
+    width: 14px;
+  }
+  .lyfig-stage .lyfig-notes {
+    max-height: 61px;
+  }
+  .lyfig-work:has(.lyfig-stage-head[data-zoom='true']) .lyfig-top,
+  .lyfig-stage:has(.lyfig-stage-head[data-zoom='true']) .lyfig-notes {
+    display: none;
+  }
+}
+@media (min-width: 550px) and (max-width: 790px) and (max-height: 440px) {
+  .lyfig-work:has(.lyfig-stage) {
+    grid-template-columns: 155px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .lyfig-work:has(.lyfig-stage) .lyfig-top {
+    grid-area: 1/1;
+    padding: 6px;
+  }
+  .lyfig-work:has(.lyfig-stage) :is(.lyfig-kinds, .lyfig-tabs) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lyfig-work:has(.lyfig-stage) .lyfig-tabs {
+    padding: 6px;
+  }
+  .lyfig-work:has(.lyfig-stage) .lyfig-stage {
+    grid-area: 1/2/4/3;
+    overflow: hidden;
+  }
+  .lyfig-stage .lyfig-notes,
+  .lyfig-stage .lyfig-explain:not(:has(.lyfig-point)) {
+    display: none;
+  }
+  .lyfig-scroll {
+    min-height: 0;
+  }
+  .lyfig-stage .lyfig-explain {
+    max-height: 69px;
+  }
+}
