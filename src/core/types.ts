@@ -16,6 +16,7 @@ import type { TaskQuestion } from './questions'
 import type { PlanLink, WorkPlan } from '../plans/state'
 import type { SharedPlan } from '../plans/transfer'
 import type { WritingTarget, WritingResult } from '../writing/contracts'
+import type { Pattern } from '../guides/forms/model'
 export type PageId =
   | 'home'
   | 'thread'
@@ -226,6 +227,7 @@ export type Data = {
   activeBinding: string
   bindings: Binding[]
   flows: Flow[]
+  taskForms: Pattern[]
   planTemplates?: (WorkPlan & { id: string })[]
   workflowRuns: FlowProgress[]
   defaultMode: Mode
@@ -281,6 +283,7 @@ export type UiState = {
   noteId?: string
   newNoteRequest?: string
   focusSkill?: string
+  focusForm?: string
   flowDraft?: Flow
   currentTool?: string
   notice?: { id: number; text: string; type: 'alert' | 'ok' }

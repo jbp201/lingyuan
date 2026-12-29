@@ -24,6 +24,7 @@ import { icons } from './navigation'
 import { useMarket, install, loadCatalog } from '../catalog/market'
 import { Bundles } from './SkillBundles'
 import TaskForm, { Shortcuts } from '../guides/TaskForm'
+const FormLibrary = lazy(() => import('../guides/forms/Library'))
 
 export function serializeSkill(s: Skill) {
   return [
@@ -121,6 +122,9 @@ export function SkillEditor({
       )
     update((s) => ({
       skills: [item, ...s.skills.filter((v) => v.id !== previous)],
+      taskForms: previous
+        ? s.taskForms.map((t) => (t.role === previous ? { ...t, role: item.id, roleName: item.name } : t))
+        : s.taskForms,
       favorites: s.favorites.map((v) => (v === previous ? item.id : v)),
       flows: changed ? s.flows.map((f) => ({ ...f, steps: rename(f.steps) })) : s.flows,
       planTemplates: changed ? s.planTemplates?.map(renamePlan) : s.planTemplates,
@@ -233,7 +237,8 @@ export default function Skills() {
   const [plan, createPlan] = useState<WorkPlan>()
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('全部')
-  const [tab, setTab] = useState('发现')
+  const [tab, setTab] = useState(useUI.getState().focusForm ? '任务模板' : '发现')
+  const forms = tab === '任务模板'
   const [pick, setPick] = useState<Skill | undefined>(() => skillById(useUI.getState().focusSkill))
   const [editing, setEditing] = useState<{ skill: Skill; previous?: string }>()
   const [confirm, setConfirm] = useState(false)
@@ -300,7 +305,7 @@ export default function Skills() {
           <div>
             <small>LINGYUAN SKILLS</small>
             <h1>技能市场</h1>
-            <p>为手头的事找一位专业搭档</p>
+            <p>按任务挑选专业搭档</p>
             <button onClick={() => go('workflow')}>
               <Workflow size={16} />
               组合为工作流
@@ -310,12 +315,13 @@ export default function Skills() {
         </div>
         <div className="row spread wrap">
           <div className="switch-tabs">
-            {['发现', '灵元精选', '已收藏', '我的技能'].map((v) => (
+            {['发现', '任务模板', '灵元精选', '已收藏', '我的技能'].map((v) => (
               <button
                 key={v}
                 data-active={v === tab}
                 onClick={() => {
                   setTab(v)
+                  useUI.setState({ focusForm: undefined })
                   setGroup('全部')
                   setQuery('')
                   if (v === '灵元精选') void loadCatalog()
@@ -325,123 +331,133 @@ export default function Skills() {
               </button>
             ))}
           </div>
-          <div className="row">
-            <input
-              type="file"
-              hidden
-              accept=".md,.markdown"
-              ref={file}
-              onChange={(e) => {
-                void upload(e.target.files?.[0]).catch(warn)
-                e.target.value = ''
-              }}
-            />
-            <button className="btn sm" onClick={() => file.current?.click()}>
-              <Upload size={15} />
-              导入技能
-            </button>
-            <button className="btn primary sm" onClick={() => setEditing({ skill: newSkill() })}>
-              <Plus size={15} />
-              新建
-            </button>
-          </div>
-        </div>
-        <div className="row spread wrap skill-filters">
-          <div className="categories">
-            {tags.map((t) => (
-              <button data-active={group === t} key={t} onClick={() => setGroup(t)}>
-                {t}
+          {!forms && (
+            <div className="row">
+              <input
+                type="file"
+                hidden
+                accept=".md,.markdown"
+                ref={file}
+                onChange={(e) => {
+                  void upload(e.target.files?.[0]).catch(warn)
+                  e.target.value = ''
+                }}
+              />
+              <button className="btn sm" onClick={() => file.current?.click()}>
+                <Upload size={15} />
+                导入技能
               </button>
-            ))}
-          </div>
-          <div className="search-box">
-            <Search size={16} />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={'搜索 ' + total.length + ' 个技能'}
-            />
-          </div>
-        </div>
-        {tab === '发现' && group === '全部' && !query.trim() && <Shortcuts open={prepare} />}
-        {online && (
-          <>
-            <div className="section-line">
-              <span>
-                {catalog ? '已验证来源 · ' + catalog.skills.length + ' 个扩展技能' : '按需安装额外技能'}
-                {busy && <Spinner />}
-              </span>
-              <button className="text-btn" disabled={busy} onClick={() => void loadCatalog(true)}>
-                <CloudDownload size={16} />
-                检查更新
+              <button className="btn primary sm" onClick={() => setEditing({ skill: newSkill() })}>
+                <Plus size={15} />
+                新建
               </button>
             </div>
-            {errorCaption(error)}
-            {catalog && group === '全部' && !query.trim() && <Bundles catalog={catalog.skills} />}
-          </>
-        )}
-        <div className="skill-grid">
-          {list.map((s) => (
-            <article key={s.id} className="skill-card">
-              <button className="skill-main" onClick={() => setPick(s)}>
-                <SkillIcon skill={s} size={23} />
-                <strong>{s.name}</strong>
-                <small>{s.description}</small>
-              </button>
-              {!installable(s) && !conflict(s) && (
-                <IconButton
-                  icon={Star}
-                  size={17}
-                  active={favorite.includes(s.id)}
-                  extra="favorite"
-                  label={favorite.includes(s.id) ? '取消收藏' : '收藏'}
-                  onClick={() => toggle(s)}
-                />
-              )}
-              <div className="row spread">
-                <span className="muted">
-                  {s.group} ·{' '}
-                  {s.source === 'local'
-                    ? '个人'
-                    : s.source === 'catalog'
-                      ? conflict(s)
-                        ? '指令重名'
-                        : installable(s)
-                          ? '精选 v' + s.version
-                          : '已安装'
-                      : '内置'}
-                </span>
-                {!installable(s) && !conflict(s) && (
-                  <button className="text-btn ly-brief-start" onClick={() => prepare(s)}>
-                    填任务单
-                  </button>
-                )}
-                <button className="text-btn" onClick={() => handleSkill(s)}>
-                  {actionText(s)}
-                  {installable(s) ? <CloudDownload size={15} /> : <ArrowRight size={14} />}
-                </button>
-              </div>
-            </article>
-          ))}
+          )}
         </div>
-        {!list.length && (!online || !busy) && (
-          <Empty
-            icon={Sparkles}
-            title={tab === '已收藏' ? '点击星号收藏常用技能' : '没有匹配的技能'}
-            action={
-              <button
-                className="btn"
-                onClick={() => {
-                  setQuery('')
-                  setGroup('全部')
-                  setTab('发现')
-                }}
-              >
-                查看全部
-              </button>
-            }
-          />
+        {forms ? (
+          <Suspense fallback={<Spinner />}>
+            <FormLibrary />
+          </Suspense>
+        ) : (
+          <>
+            <div className="row spread wrap skill-filters">
+              <div className="categories">
+                {tags.map((t) => (
+                  <button data-active={group === t} key={t} onClick={() => setGroup(t)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <div className="search-box">
+                <Search size={16} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={'搜索 ' + total.length + ' 个技能'}
+                />
+              </div>
+            </div>
+            {tab === '发现' && group === '全部' && !query.trim() && <Shortcuts open={prepare} />}
+            {online && (
+              <>
+                <div className="section-line">
+                  <span>
+                    {catalog ? '已验证来源 · ' + catalog.skills.length + ' 个扩展技能' : '按需安装额外技能'}
+                    {busy && <Spinner />}
+                  </span>
+                  <button className="text-btn" disabled={busy} onClick={() => void loadCatalog(true)}>
+                    <CloudDownload size={16} />
+                    检查更新
+                  </button>
+                </div>
+                {errorCaption(error)}
+                {catalog && group === '全部' && !query.trim() && <Bundles catalog={catalog.skills} />}
+              </>
+            )}
+            <div className="skill-grid">
+              {list.map((s) => (
+                <article key={s.id} className="skill-card">
+                  <button className="skill-main" onClick={() => setPick(s)}>
+                    <SkillIcon skill={s} size={23} />
+                    <strong>{s.name}</strong>
+                    <small>{s.description}</small>
+                  </button>
+                  {!installable(s) && !conflict(s) && (
+                    <IconButton
+                      icon={Star}
+                      size={17}
+                      active={favorite.includes(s.id)}
+                      extra="favorite"
+                      label={favorite.includes(s.id) ? '取消收藏' : '收藏'}
+                      onClick={() => toggle(s)}
+                    />
+                  )}
+                  <div className="row spread">
+                    <span className="muted">
+                      {s.group} ·{' '}
+                      {s.source === 'local'
+                        ? '个人'
+                        : s.source === 'catalog'
+                          ? conflict(s)
+                            ? '指令重名'
+                            : installable(s)
+                              ? '精选 v' + s.version
+                              : '已安装'
+                          : '内置'}
+                    </span>
+                    {!installable(s) && !conflict(s) && (
+                      <button className="text-btn ly-brief-start" onClick={() => prepare(s)}>
+                        填任务单
+                      </button>
+                    )}
+                    <button className="text-btn" onClick={() => handleSkill(s)}>
+                      {actionText(s)}
+                      {installable(s) ? <CloudDownload size={15} /> : <ArrowRight size={14} />}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {!list.length && (!online || !busy) && (
+              <Empty
+                icon={Sparkles}
+                title={tab === '已收藏' ? '点击星号收藏常用技能' : '没有匹配的技能'}
+                action={
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      setQuery('')
+                      setGroup('全部')
+                      setTab('发现')
+                    }}
+                  >
+                    查看全部
+                  </button>
+                }
+              />
+            )}
+          </>
         )}
         {brief && <TaskForm skill={brief} close={() => prepare(undefined)} />}
         {plan && (
@@ -620,12 +636,13 @@ export default function Skills() {
                 confirm={() => {
                   update((s) => ({
                     skills: s.skills.filter((v) => v.id !== pick.id),
+                    taskForms: s.taskForms.map((t) => (t.role === pick.id ? { ...t, role: '' } : t)),
                     favorites: s.favorites.filter((v) => v !== pick.id),
                   }))
                   setPick(undefined)
                 }}
               >
-                原有对话保留在本机。
+                原有对话保留在本机。引用它的任务模板会保留，使用前需要重新选择技能。
               </Confirm>
             )}
           </Modal>

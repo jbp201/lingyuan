@@ -533,6 +533,31 @@
 .skill-filters {
   margin: 18px 0;
 }
+.skill-hall .switch-tabs {
+  max-width: 100%;
+}
+.skill-hall :is(.categories, .switch-tabs) > button {
+  flex: none;
+}
+@media (max-width: 560px) {
+  .skill-hall .switch-tabs {
+    gap: 1px;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .skill-hall .switch-tabs > button {
+    font-size: 12px;
+    min-height: 35px;
+    padding: 7px clamp(4px, 1.24vw, 7px);
+  }
+  .skill-hall .skills-art {
+    min-height: 144px;
+    padding-block: 14px;
+  }
+  .skill-hall .categories > button {
+    padding: 8px 12px;
+  }
+}
 .skill-filters .search-box {
   width: 204px;
 }

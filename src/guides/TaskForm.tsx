@@ -1,21 +1,34 @@
 import { lazy, Suspense, useState } from 'react'
-import { ArrowRight, Check, ChevronDown, ClipboardList, Paperclip, Plus } from 'lucide-react'
+import { ArrowRight, BookmarkPlus, ChevronDown, ClipboardList, Paperclip, Plus } from 'lucide-react'
 import { newChat, short, useData } from '../core/app'
 import { modeLabels } from '../core/runner'
 import { skillById, skillCommand } from '../core/skills'
 import { useConversationModel } from '../core/conversation-model'
 import type { Skill } from '../core/types'
-import { Field, Modal, Spinner, Toggle } from '../ui/primitives'
-import { products, type WorkPlan } from '../plans/state'
+import { Field, Modal, Spinner } from '../ui/primitives'
+import { type WorkPlan } from '../plans/state'
 import LocalPicker, { TextList } from '../materials/LocalPicker'
 import { selectionLimit, type LocalText } from '../materials/text'
-import { defaultBrief, fieldsFor, formats, toDraft, toPlan, type Brief, type Format } from './brief'
+import { defaultBrief, fieldsFor, toDraft, toPlan, type Brief } from './brief'
+import Deliverables from './Deliverables'
 import './guide.css'
+const DesignForm = lazy(() => import('./forms/Designer'))
 
 const Editor = lazy(() => import('../plans/Editor'))
 
-export default function TaskForm({ skill, close }: { skill: Skill; close: () => void }) {
-  const [form, change] = useState<Brief>(() => defaultBrief(skill))
+export default function TaskForm({
+  skill,
+  close,
+  initial,
+  back,
+}: {
+  skill: Skill
+  close: () => void
+  initial?: Brief
+  back?: () => void
+}) {
+  const [design, create] = useState(false)
+  const [form, change] = useState<Brief>(() => initial ?? defaultBrief(skill))
   const [materials, put] = useState<LocalText[]>([])
   const [picking, select] = useState(false)
   const [project, attach] = useState('')
@@ -24,13 +37,6 @@ export default function TaskForm({ skill, close }: { skill: Skill; close: () => 
   const { binding, problem } = useConversationModel(undefined, project || undefined)
   const [who, context, requirements, check] = fieldsFor(skill)
   const patch = (values: Partial<Brief>) => change({ ...form, ...values })
-  const toggle = (product: Format) => {
-    if (form.spec.includes(product)) {
-      if (form.spec.length > 1) patch({ spec: form.spec.filter((p) => p !== product) })
-      return
-    }
-    if (form.spec.length < 3) patch({ spec: [...form.spec, product] })
-  }
   const draft = toDraft(skill, form)
   const verify = form.check && !form.spec.includes('inspect')
   const steps = form.spec.length + Number(verify)
@@ -76,6 +82,19 @@ export default function TaskForm({ skill, close }: { skill: Skill; close: () => 
       }
     >
       <div className="form-stack">
+        <div className="row spread wrap">
+          {back && !project && !materials.length && initial === form ? (
+            <button className="text-btn" onClick={back}>
+              上一步 · 调整填空
+            </button>
+          ) : (
+            <small>经常做同类任务？</small>
+          )}
+          <button className="text-btn" onClick={() => create(true)}>
+            <BookmarkPlus size={15} />
+            保存为模板
+          </button>
+        </div>
         <Field label="这次要完成什么">
           <textarea
             maxLength={210}
@@ -151,38 +170,7 @@ export default function TaskForm({ skill, close }: { skill: Skill; close: () => 
             onChange={(e) => patch({ constraints: e.target.value })}
           />
         </Field>
-        <div>
-          <div className="row spread">
-            <b>交付内容</b>
-            <small>按选择顺序，最多 3 项</small>
-          </div>
-          <div className="ly-brief-formats" role="group" aria-label="选择交付内容">
-            {formats.map((key) => {
-              const at = form.spec.indexOf(key)
-              return (
-                <button
-                  key={key}
-                  aria-pressed={at >= 0}
-                  aria-label={products[key]}
-                  disabled={at < 0 && form.spec.length === 3}
-                  onClick={() => toggle(key)}
-                >
-                  {at >= 0 && (form.spec.length > 1 ? <small>{at + 1}</small> : <Check size={14} />)}
-                  {products[key]}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        {!form.spec.includes('inspect') && (
-          <div className="row spread ly-brief-review">
-            <span>
-              <b>先核对材料</b>
-              <small>分步计划会在核对后暂停，等你确定再继续。</small>
-            </span>
-            <Toggle label="先核对材料" value={form.check} onChange={(check) => patch({ check })} />
-          </div>
-        )}
+        <Deliverables form={form} patch={patch} />
         <div className="ly-brief-choice">
           <b>草稿模式 · {modeLabels[draft.mode]}</b>
           <span>{binding?.name || problem || '稍后选择模型'}</span>
@@ -198,6 +186,11 @@ export default function TaskForm({ skill, close }: { skill: Skill; close: () => 
           放入草稿可一次提交这些要求。选择分步计划时，各步可更换技能和方案，每步都可能产生多次模型调用。
         </p>
       </div>
+      {design && (
+        <Suspense fallback={<Spinner />}>
+          <DesignForm seed={form} skill={skill} close={() => create(false)} />
+        </Suspense>
+      )}
       {picking && (
         <LocalPicker
           items={materials}

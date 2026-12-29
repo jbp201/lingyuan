@@ -44,7 +44,7 @@
 }
 .lyv-summary {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   border-radius: 13px;
   background: linear-gradient(130deg, var(--accent-soft), var(--panel));
   padding: 17px 4px;
@@ -159,6 +159,13 @@
   }
   .lyv-summary span strong {
     font-size: 16px;
+  }
+  .lyv-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  .lyv-summary span:nth-child(4) {
+    border: 0;
   }
   .lyv-summary span small {
     font-size: 11px;

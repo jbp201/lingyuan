@@ -5,6 +5,7 @@ import { copyPlan, projectPlan, readPlan, readStepLink, remapStep } from '../pla
 import { stepSources, type WorkPlan } from '../plans/state'
 import { selectionLimit, snapshotText, textLimit } from '../materials/text'
 import { profiles } from '../guides/specialists'
+import { decodePattern, type Pattern } from '../guides/forms/model'
 
 export type Choices = {
   chats: boolean
@@ -33,6 +34,7 @@ export type Contents = {
   projects: Project[]
   notes: Note[]
   skills: Skill[]
+  taskForms: Pattern[]
   favorites: string[]
   flows: Flow[]
   preferences: string | undefined
@@ -277,6 +279,7 @@ export function readContents(raw: unknown, attachments = true): Contents {
     notes: list(r.notes, 30000, note),
     threads: list(r.threads, 30000, (t) => thread(t, attachments)),
     skills: list(r.skills, 10000, role),
+    taskForms: list(r.taskForms ?? [], 10000, (item) => decodePattern(item, redactShare)),
     flows: list(r.flows, 10000, flow),
     favorites: tags(r.favorites, 10000, 100),
     preferences: plain(r.preferences, 400000, true) || undefined,
@@ -292,12 +295,13 @@ export function selected(data: Data, choose: Choices) {
       ? data.projects.filter((p) => !choose.project || p.id === choose.project)
       : []
   const skills = choose.roles ? data.skills : []
+  const taskForms = choose.roles ? data.taskForms : []
   const flows = choose.flows ? data.flows : []
   const favorites = choose.roles ? data.favorites : []
   const preferences = choose.preferences
     ? [data.instructions, ...data.memories].filter(Boolean).join('\n\n')
     : undefined
-  return { threads, notes, projects, skills, flows, favorites, preferences }
+  return { threads, notes, projects, skills, taskForms, flows, favorites, preferences }
 }
 export function makeContents(data: Data, choices: Choices) {
   const chosen = selected(data, choices)
@@ -336,7 +340,7 @@ export function makeContents(data: Data, choices: Choices) {
 
 export type Additions = Pick<
   Data,
-  'projects' | 'notes' | 'threads' | 'flows' | 'skills' | 'favorites' | 'imports'
+  'projects' | 'notes' | 'threads' | 'flows' | 'skills' | 'taskForms' | 'favorites' | 'imports'
 >
 export function mergeContent(data: Data, c: Contents, builtins: Skill[], choices: Choices): Additions {
   if (data.imports.includes(c.uid)) throw new Error('这份备份已经导入过，未重复添加。')
@@ -354,6 +358,14 @@ export function mergeContent(data: Data, c: Contents, builtins: Skill[], choices
   }
   const role = (id: string) => (official.has(id) ? id : skillMap.get(id))
   const favorites = choices.roles ? c.favorites.flatMap((id) => (role(id) ? [role(id)!] : [])) : []
+  const taskForms = choices.roles
+    ? c.taskForms.map((form) => ({
+        ...form,
+        id: uid(),
+        role: role(form.role) || '',
+        pinned: false,
+      }))
+    : []
   const projectMap = new Map<string, string>()
   const projects: Project[] = []
   for (const p of choices.notes || choices.chats ? c.projects : []) {
@@ -411,6 +423,7 @@ export function mergeContent(data: Data, c: Contents, builtins: Skill[], choices
     notes: [...notes, ...data.notes],
     threads: [...threads, ...data.threads],
     skills: [...skills, ...data.skills],
+    taskForms: [...taskForms, ...data.taskForms],
     flows: [...flows, ...data.flows],
     favorites: Array.from(new Set([...data.favorites, ...favorites])),
     imports: [c.uid, ...data.imports].slice(0, 500),

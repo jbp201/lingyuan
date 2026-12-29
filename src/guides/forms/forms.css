@@ -1,0 +1,339 @@
+.ly-form-library {
+  min-width: 0;
+}
+.ly-form-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 22px 0 16px;
+}
+.ly-form-intro h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+.ly-form-intro p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ly-form-library .categories {
+  max-width: 100%;
+}
+.ly-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(285px, 100%), 1fr));
+  gap: 14px;
+}
+.ly-form-card {
+  --form-ink: var(--accent);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+  transition:
+    box-shadow 0.16s,
+    border-color 0.16s;
+}
+.ly-form-card[data-kind='办公'] {
+  --form-ink: light-dark(#18795e, #74d9b2);
+}
+.ly-form-card[data-kind='数据'] {
+  --form-ink: light-dark(#106db9, #9dcaf2);
+}
+.ly-form-card[data-kind='创意'] {
+  --form-ink: light-dark(#aa476d, #f09bbf);
+}
+.ly-form-card[data-kind='学习'],
+.ly-form-card[data-kind='生活'] {
+  --form-ink: light-dark(#a25e18, #ffd484);
+}
+.ly-form-card[data-own='true'] {
+  --form-ink: var(--accent);
+  background: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--accent) 6%, var(--surface)),
+    var(--surface) 70%
+  );
+}
+.ly-form-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 18px 18px 14px;
+  text-align: left;
+  min-width: 0;
+}
+.ly-form-source,
+.ly-form-blanks,
+.ly-form-tags,
+.ly-form-tags span,
+.ly-form-home-toggle > span,
+.ly-form-summary > b,
+.ly-form-variables b,
+.ly-form-good,
+.ly-form-same small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ly-form-source {
+  font-size: 12px;
+  color: var(--form-ink);
+  font-weight: 620;
+}
+.ly-form-source > span {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 450;
+}
+.ly-form-source > span,
+.ly-form-blanks span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ly-form-card svg {
+  flex-shrink: 0;
+}
+.ly-form-open > b {
+  font-size: 17px;
+  font-weight: 660;
+  overflow-wrap: anywhere;
+}
+.ly-form-blanks {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 5px;
+}
+.ly-form-tags {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+.ly-form-tags span {
+  padding: 4px 7px;
+  gap: 3px;
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.44;
+}
+.ly-form-card footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 13px;
+  padding: 7px 0 9px;
+  border-top: 1px solid var(--line);
+}
+.ly-form-card footer .row {
+  gap: 3px;
+}
+.ly-form-card footer .icon-btn {
+  width: 31px;
+  height: 31px;
+}
+.ly-form-card footer .text-btn {
+  color: var(--form-ink);
+  font-size: 13px;
+}
+.ly-form-design-grid,
+.ly-form-fill-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(270px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ly-form-fill-grid {
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 1.18fr);
+}
+.ly-form-design-grid > *,
+.ly-form-fill-grid > * {
+  min-width: 0;
+}
+.ly-form-design-grid b,
+.ly-form-fill-grid b {
+  font-size: 14px;
+  font-weight: 620;
+}
+.ly-form-note,
+.ly-form-summary p,
+.ly-form-fill-grid small,
+.ly-form-same small,
+.ly-form-warning,
+.ly-form-how {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.ly-form-note code,
+.ly-form-how mark {
+  font-family: inherit;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.ly-form-design .ly-form-note {
+  font-size: 12px;
+}
+.ly-form-how {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 13px;
+}
+.ly-form-summary {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.ly-form-summary > b {
+  color: var(--accent);
+}
+.ly-form-summary p {
+  color: var(--text);
+  white-space: pre-wrap;
+  margin-top: 4px;
+}
+.ly-form-summary small {
+  font-size: 12px;
+}
+.ly-form-summary .ly-form-tags span {
+  background: var(--surface);
+}
+.ly-form-fill-grid .ly-form-good {
+  color: var(--success);
+}
+.ly-form-fill-grid .field input[type='date'] {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ly-form-origin label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ly-form-origin .row {
+  margin-bottom: 4px;
+}
+.ly-form-origin .text-btn {
+  font-size: 12px;
+}
+.ly-form-var {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.ly-form-var select {
+  width: auto;
+  max-width: 105px;
+  font-size: 13px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--surface);
+}
+.ly-form-var b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ly-form-home-toggle > span {
+  font-size: 14px;
+  font-weight: 570;
+}
+.ly-form-warning {
+  color: var(--muted);
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+.ly-form-same {
+  margin-top: 16px;
+  display: grid;
+  gap: 8px;
+}
+.ly-form-same button {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-form-picked,
+.ly-form-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 23dvh;
+  overflow: auto;
+  background: var(--panel);
+  border-radius: 11px;
+  padding: 12px;
+  font-size: 13px;
+}
+.ly-form-preview {
+  margin-top: 10px;
+}
+.ly-form-preview summary {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .ly-form-card:hover {
+    border-color: color-mix(in srgb, var(--form-ink) 36%, var(--line));
+    box-shadow: 0 4px 18px #1825490b;
+  }
+  .ly-form-open:hover > b {
+    color: var(--form-ink);
+  }
+}
+@media (max-width: 730px) {
+  .ly-form-design-grid,
+  .ly-form-fill-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .ly-form-summary {
+    padding: 15px;
+    gap: 10px;
+  }
+  .ly-form-grid {
+    gap: 11px;
+  }
+  .ly-form-intro h2 {
+    font-size: 17px;
+  }
+  .ly-form-open {
+    gap: 8px;
+    padding: 14px;
+  }
+  .ly-form-card footer .icon-btn {
+    width: 35px;
+    height: 35px;
+  }
+  .ly-form-card footer {
+    padding: 3px 0 5px;
+  }
+  .ly-form-intro {
+    gap: 12px;
+    margin-top: 16px;
+  }
+}

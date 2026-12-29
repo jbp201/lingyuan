@@ -52,6 +52,7 @@ const empty = (x: ReturnType<typeof selected>) =>
   !x.threads.length &&
   !x.notes.length &&
   !x.skills.length &&
+  !x.taskForms.length &&
   !x.projects.length &&
   !x.flows.length &&
   !x.preferences &&
@@ -89,6 +90,7 @@ function Summary({ item }: { item: ReturnType<typeof selected> }) {
         [item.projects.length, '项目'],
         [item.notes.length, '笔记'],
         [item.skills.length, '技能'],
+        [item.taskForms.length, '任务模板'],
         [item.flows.length, '工作流'],
       ].map(([count, label]) => (
         <span key={label}>
@@ -218,7 +220,11 @@ function Backup() {
           >
             <Toggle value={choose.notes} onChange={(notes) => patch({ notes })} label="备份资料笔记" />
           </Row>
-          <Row icon={Sparkles} title="个人技能与收藏" note="安装的市场技能在新设备上按个人技能导入。">
+          <Row
+            icon={Sparkles}
+            title="个人技能、收藏与任务模板"
+            note="包含模板内的固定文字和选项。安装的市场技能在新设备上按个人技能导入。"
+          >
             <Toggle value={choose.roles} onChange={(roles) => patch({ roles })} label="备份技能与收藏" />
           </Row>
           <Row
@@ -349,6 +355,7 @@ function ImportBackup({ first }: { first?: File }) {
     ...pack.notes.map((n) => '笔记 · ' + n.title),
     ...pack.projects.map((n) => '项目 · ' + n.title),
     ...pack.flows.map((f) => '工作流 · ' + f.title),
+    ...pack.taskForms.map((f) => '任务模板 · ' + f.title),
   ]
   const duplicate = !pending && !!pack && prior.includes(pack.uid)
   return (

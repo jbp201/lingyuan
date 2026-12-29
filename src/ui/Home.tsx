@@ -55,6 +55,9 @@ export function Home() {
   const role = skillById(useUI((s) => s.skillId))
   const layout = useData((s) => s.layout) || defaultLayout
   const favorites = useData((s) => s.favorites)
+  const fixed = useData((s) => s.taskForms)
+    .filter((t) => t.pinned)
+    .sort((a, b) => b.updated - a.updated)
   const prompts = [...new Set([...favorites.slice(0, 4), ...modes[layout.preset].roles])]
     .filter((k) => !!skillById(k))
     .slice(0, 5)
@@ -98,6 +101,21 @@ export function Home() {
                 )
               })}
         </div>
+        {!role && fixed.length > 0 && (
+          <nav className="ly-home-forms" aria-label="固定任务模板">
+            <button onClick={() => go('skills', { focusForm: 'all' })}>
+              任务模板 <ArrowUpRight size={14} />
+            </button>
+            {fixed.slice(0, 4).map((t) => (
+              <button key={t.id} title={t.title} onClick={() => go('skills', { focusForm: t.id })}>
+                {t.title}
+              </button>
+            ))}
+            {fixed.length > 4 && (
+              <button onClick={() => go('skills', { focusForm: 'all' })}>全部 {fixed.length} 项</button>
+            )}
+          </nav>
+        )}
         <Attention />
         <DeviceActions home />
         {layout.showAgenda && due > 0 && <PlannerCompact scope={scope()} open={openPlan} />}
