@@ -53,7 +53,7 @@ type Tool =
   | 'presentation'
 
 const pageStyles: Record<PaperStyle, string> = { paper: '论文', report: '报告', memo: '简报' }
-export default function PaperEditor({ value, title, change, locator }: EditorProps<Paper>) {
+export default function PaperEditor({ value, title, id, change, locator }: EditorProps<Paper>) {
   const { run, notify } = useStudio()
   const figurePick = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -359,7 +359,7 @@ export default function PaperEditor({ value, title, change, locator }: EditorPro
       )}
       {tool === 'presentation' && (
         <Suspense fallback={null}>
-          <CreateDeck title={title} paper={value} close={close} />
+          <CreateDeck title={title} paper={value} paperId={id} close={close} />
         </Suspense>
       )}
       {tool === 'review' && (

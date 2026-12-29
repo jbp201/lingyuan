@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, FileText, Presentation, Table2 } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight, BookOpenCheck, FileText, Presentation, Table2 } from 'lucide-react'
 import type { Deck, Paper, SlideTheme, Workbook } from '../model'
 import { errorText } from '../model'
 import { Button, Dialog, useStudio } from '../shared'
@@ -22,7 +22,8 @@ interface Common {
   title: string
   close: () => void
 }
-type Props = Common & ({ paper: Paper } | { book: Workbook; area?: string })
+type Props = Common & ({ paper: Paper; paperId?: string } | { book: Workbook; area?: string })
+const Defense = lazy(() => import('./defense'))
 
 export function DeckPreview({ deck, start = 0 }: { deck: Deck; start?: number }) {
   const [selected, set] = useState(start)
@@ -85,16 +86,22 @@ function Frame({
   children,
   result,
   source,
+  alternate,
+  titleInput,
 }: Common & {
   children: React.ReactNode
+  alternate?: React.ReactNode
+  titleInput?: { value: string; set: (next: string) => void }
   result: ReturnType<typeof preview<DraftDeck>>
   source: 'paper' | 'sheet'
 }) {
   const { start } = useStudio()
   const draft = result.value
-  const [name, rename] = useState(
+  const [fallback, renameFallback] = useState(
     (title + (source === 'paper' ? ' · 答辩稿' : ' · 数据汇报')).slice(0, 150),
   )
+  const name = titleInput?.value ?? fallback
+  const rename = titleInput?.set ?? renameFallback
   return (
     <Dialog
       title={source === 'paper' ? '论文转演示' : '表格转汇报'}
@@ -130,6 +137,7 @@ function Frame({
             {source === 'paper' ? '不附带导师批注或历史版本。' : '使用当前计算结果，原表后续修改不会同步。'}
           </span>
         </div>
+        {alternate}
         {draft ? (
           <DeckPreview deck={draft.deck} />
         ) : (
@@ -154,7 +162,9 @@ function Frame({
   )
 }
 
-function FromPaper({ title, paper, close }: Common & { paper: Paper }) {
+function FromPaper({ title, paper, close, paperId }: Common & { paper: Paper; paperId?: string }) {
+  const [defense, authoring] = useState(false)
+  const [name, rename] = useState(() => (title + ' · 答辩稿').slice(0, 150))
   const sections = useMemo(() => chaptersOf(title, paper), [title, paper])
   const [selected, pick] = useState(() => new Set(sections.chapters.map((item) => item.index)))
   const [references, cite] = useState(true)
@@ -168,8 +178,41 @@ function FromPaper({ title, paper, close }: Common & { paper: Paper }) {
       ),
     [title, paper, selected, references, images, theme, author],
   )
+  if (defense)
+    return (
+      <Suspense
+        fallback={
+          <div className="lyx-busy" role="status">
+            打开答辩编排…
+          </div>
+        }
+      >
+        <Defense
+          title={title}
+          paper={paper}
+          id={paperId}
+          theme={theme}
+          back={() => authoring(false)}
+          close={close}
+        />
+      </Suspense>
+    )
   return (
-    <Frame title={title} close={close} source="paper" result={draft}>
+    <Frame
+      title={title}
+      close={close}
+      source="paper"
+      result={draft}
+      titleInput={{ value: name, set: rename }}
+      alternate={
+        <div className="lyx-wrap">
+          <Button icon={BookOpenCheck} tone="soft" onClick={() => authoring(true)}>
+            编排答辩证据页
+          </Button>
+          <small>另选原文、图表和工作簿数据，逐页准备讲稿。下方快速生成设置保留。</small>
+        </div>
+      }
+    >
       <ThemeChoice theme={theme} choose={(value) => color(value || 'campus')} />
       <div className="lyx-wrap">
         <label className="lyx-check">
