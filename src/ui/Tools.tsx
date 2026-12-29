@@ -16,17 +16,20 @@ import { intake } from './Intake'
 import { directory, flatDirectory, type Entry } from './tool-directory'
 import { defaultLayout } from './layout'
 import { HomeGlyph } from './HomeGlyph'
+import { useShelf } from '../personal-tools/use-shelf'
 import './toolbox.css'
 
 const Calculator = lazy(() => import('../calculation/Desk'))
 const Utilities = lazy(() => import('../toolkit/Utilities'))
 const Compare = lazy(() => import('../toolkit/CompareDesk'))
+const Bench = lazy(() => import('../personal-tools/Bench'))
 const utility = new Set(['ocr', 'qr', 'text'])
 const labels = ['全部', '常用', ...directory.map((g) => g.name)]
 const norm = (s: string) => s.normalize('NFKC').toLocaleLowerCase().trim()
 
 export default function Tools() {
   const current = useUI((s) => s.currentTool)
+  const shelf = useShelf()
   const pair = useUI((s) => s.compareRequest)
   const layout = useData((s) => s.layout) || defaultLayout
   const [query, find] = useState('')
@@ -42,7 +45,22 @@ export default function Tools() {
   )
   const visible = useMemo(() => {
     const terms = norm(query).split(/\s+/).filter(Boolean)
-    const groups = group === '常用' ? [{ name: '首页常用', items: starred }] : directory
+    const base = flatDirectory.find((t) => t.key === 'personal')!
+    const saved = shelf.rows.map((t) => ({
+      ...base,
+      key: 'personal/' + t.id,
+      title: t.title,
+      quick: false,
+      desc: '打开小工具 · 本机版本 ' + t.versions.find((v) => v.id === t.current)?.number,
+      open: () => show({ currentTool: 'personal/' + t.id }),
+      keywords: norm(t.title + ' ' + t.versions[0].entry + ' 我的小工具 离线网页'),
+    }))
+    const groups =
+      group === '常用'
+        ? [{ name: '首页常用', items: starred }]
+        : saved.length
+          ? [{ name: '我的小工具', items: query ? saved : saved.slice(0, 4) }, ...directory]
+          : directory
     return groups
       .filter((g) => group === '全部' || group === '常用' || group === g.name)
       .map((g) => ({
@@ -54,7 +72,7 @@ export default function Tools() {
         ),
       }))
       .filter((g) => g.items.length)
-  }, [query, group, starred])
+  }, [query, group, starred, shelf.rows])
   const matches = visible.flatMap((g) => g.items)
   const first = matches[0]
   const top = () => {
@@ -263,6 +281,9 @@ export default function Tools() {
         {(ran || (!!current && utility.has(current))) && <Utilities current={current} close={close} />}
         {current === 'math' && <Calculator close={close} />}
         {current === 'compare' && <Compare key={pair?.id} initial={pair?.files} close={close} />}
+        {(current === 'personal' || current?.startsWith('personal/')) && (
+          <Bench key={shelf.owner + current} shelf={shelf} initial={current.split('/')[1]} close={close} />
+        )}
       </Suspense>
     </div>
   )

@@ -8,6 +8,7 @@ import {
   TextCursorInput,
   ScanText,
   Columns2,
+  AppWindow,
 } from 'lucide-react'
 import { go, openStudio, scope, warn } from '../core/app'
 import type { HomeMode, Layout, PageId } from '../core/types'
@@ -132,6 +133,7 @@ export const shortcuts: Shortcut[] = [
       ['text', '文字整理', '字数、去重和空白', TextCursorInput, 'blue'],
       ['ocr', '图片识字', '提取图中文字', ScanText, 'green'],
       ['compare', '文字对照', '文件和段落逐处核对', Columns2, 'rose'],
+      ['personal', '我的小工具', '直接使用保存的离线网页', AppWindow, 'teal'],
     ] as const
   ).map(([key, title, desc, icon, tone]) => ({
     key,

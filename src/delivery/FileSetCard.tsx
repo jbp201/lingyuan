@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Code2, FileArchive, FileCode2, Files, FolderInput, ScanEye, X } from 'lucide-react'
 import { go, scope, toast, warn, threadById, ui } from '../core/app'
-import { FilePenLine } from 'lucide-react'
+import { FilePenLine, AppWindow } from 'lucide-react'
 import { ensureFolderReady, getWorkspace } from '../core/workspace'
 import type { Thread } from '../core/types'
 import type { CodeWorkspace } from '../code/workspace'
@@ -15,6 +15,7 @@ import './files.css'
 const InspectChanges = lazy(() => import('./WriteToProject'))
 const OutputPreview = lazy(() => import('./OutputPreview'))
 const ChooseSources = lazy(() => import('./ChooseSources'))
+const Install = lazy(() => import('../personal-tools/Install'))
 
 export const typeOf = (path: string) => (path.includes('.') ? path.split('.').at(-1)!.toLowerCase() : 'txt')
 const types: Record<string, string> = {
@@ -41,7 +42,7 @@ export function downloadable(file: Source) {
   }
 }
 
-async function bundle(set: FileSet) {
+export async function bundle(set: FileSet) {
   if (set.files.length === 1) return downloadable(set.files[0])
   const { zipSync, strToU8 } = await import('fflate')
   const entries: Record<string, Uint8Array> = Object.create(null)
@@ -74,6 +75,7 @@ export function FileSetCard({
   const [active, wait] = useState(false)
   const [changes, review] = useState<Review>()
   const [revising, revise] = useState(false)
+  const [installing, install] = useState(false)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -175,6 +177,12 @@ export function FileSetCard({
         <button type="button" className="ly-out-link" onClick={() => show(main)}>
           {viewable(main) ? <ScanEye size={15} /> : <Files size={15} />} {viewable(main) ? '预览' : '查看'}
         </button>
+        {!thread.origin && files.some((f) => /\.html?$/iu.test(f.path)) && (
+          <button type="button" className="ly-out-link" onClick={() => install(true)}>
+            <AppWindow size={15} />
+            加入工具箱
+          </button>
+        )}
         {runId && !thread.origin && ui().thread === thread.id && (
           <button type="button" className="ly-out-link" onClick={() => revise(true)}>
             <FilePenLine size={15} />
@@ -195,6 +203,11 @@ export function FileSetCard({
       {revising && runId && (
         <Suspense fallback={<Spinner />}>
           <ChooseSources thread={thread} choices={[{ entry: runId, set }]} close={() => revise(false)} />
+        </Suspense>
+      )}
+      {installing && (
+        <Suspense fallback={<Spinner />}>
+          <Install set={set} close={() => install(false)} />
         </Suspense>
       )}
       {preview && (

@@ -5,7 +5,7 @@ import { safeError, toast, warn } from '../core/app'
 import { mountFrame, preparePage } from '../code/preview'
 import type { Source } from './files'
 
-function IsolatedPage({ file, all }: { file: Source; all: Source[] }) {
+export function IsolatedPage({ file, all }: { file: Source; all: Source[] }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [errors, set] = useState<string[]>([])
   useEffect(() => {

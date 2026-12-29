@@ -6,6 +6,9 @@
 
 | 参考 | 可借鉴的做法 | 灵元的设计选择 |
 | --- | --- | --- |
+| [Open WebUI 的 Artifacts](https://docs.openwebui.com/features/artifacts/) | 把可反复使用的交互网页从消息里单独保存并管理版本 | 用户选择入口和源码，独立保存到本机工具箱。仅手动打开时运行，默认不保留页面输入 |
+| [ChatGPT Canvas](https://openai.com/index/introducing-canvas/) | 对已有内容选取一部分进行迭代 | 文件夹中的表格按行、演示按页、Word 按段核对，代码修订按文件选择后另存 |
+| [Android 系统相册](https://developer.android.com/training/data-storage/shared/photo-picker) | 由用户选取一张或多张指定照片 | 使用所选文件的临时读取能力，逐张生成本机副本，保留调整和核对顺序，不申请整册访问 |
 | [Codex 移动工作](https://developers.openai.com/blog/mastering-codex-remote-for-engineering) | 离开电脑后查看进展、反馈和审阅 | 手机与电脑之间有独立的收件箱、任务状态和请求确认 |
 | [Claude Code Remote Control](https://code.claude.com/docs/zh-CN/remote-control) | 在其他设备接着处理原电脑上的会话 | 工作区仍属于原设备，手机能独立发起任务，连接只授权指定内容 |
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 将工具、技能与会话策略分开 | 统一工具契约，普通技能只包含说明和示例，不能改变本地权限 |
