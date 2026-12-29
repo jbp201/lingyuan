@@ -2,11 +2,17 @@ import { ArrowUpRight, FileText } from 'lucide-react'
 import type { RunInput } from '../contracts'
 import type { Project } from '../projects'
 import { classroom, type ResearchReport } from './analysis'
+import { schoolExample } from '../survey/model'
 
 export type Snapshot = { project: Project; input: RunInput; report: ResearchReport; at: number }
-export const teaching = (snapshot: Snapshot) => snapshot.input.datasets[0].csv === classroom().csv
+export const teaching = (snapshot: Snapshot) =>
+  snapshot.input.datasets[0].csv === classroom().csv || schoolExample(snapshot.input.datasets[0])
 function number(n: number) {
   return Number(n.toPrecision(5)).toString()
+}
+
+function surveyMetric(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? number(value) : '—'
 }
 
 export function Interval({ report }: { report: ResearchReport }) {
@@ -89,6 +95,9 @@ export function Summary({ snapshot, report: open }: { snapshot: Snapshot; report
         {teaching(snapshot) && <small>合成示例</small>}
       </div>
       <p>{data.direction}</p>
+      {(data.kind === 'likert' || data.kind === 'crosstab') && (
+        <p className="lyq-project-title">{snapshot.project.title}</p>
+      )}
       <div className="lyp-research-metrics">
         <span>
           <small>{data.kind === 'paired' ? '有效配对' : '纳入行数'}</small>
@@ -107,6 +116,28 @@ export function Summary({ snapshot, report: open }: { snapshot: Snapshot; report
               <b>{test.p < 0.0001 ? '<0.0001' : test.p.toFixed(4)}</b>
             </span>
           </>
+        ) : data.kind === 'likert' ? (
+          <>
+            <span>
+              <small>Cronbach α</small>
+              <b>{surveyMetric(data.measures.alpha)}</b>
+            </span>
+            <span>
+              <small>平均题分</small>
+              <b>{surveyMetric(data.measures.mean)}</b>
+            </span>
+          </>
+        ) : data.kind === 'crosstab' ? (
+          <>
+            <span>
+              <small>Pearson χ²</small>
+              <b>{surveyMetric(data.measures.chi2)}</b>
+            </span>
+            <span>
+              <small>Cramér V</small>
+              <b>{surveyMetric(data.measures.cramersV)}</b>
+            </span>
+          </>
         ) : (
           <span>
             <small>排除行数</small>
@@ -114,6 +145,36 @@ export function Summary({ snapshot, report: open }: { snapshot: Snapshot; report
           </span>
         )}
       </div>
+      {data.kind === 'likert' && (
+        <p>
+          排除 {data.total - data.used} 行。
+          {data.measures.alpha == null
+            ? data.used < 2
+              ? '完整答卷不足两份，α 留空。'
+              : '总分无变异，α 留空。'
+            : data.measures.alpha < 0
+              ? 'α 为负，请检查计分方向和题组。'
+              : data.measures.negativeItems
+                ? data.measures.negativeItems + ' 道题与其余题总分负相关，请检查题意与方向。'
+                : '所有题项使用同一批完整答卷。'}
+        </p>
+      )}
+      {data.kind === 'crosstab' && (
+        <p>
+          排除 {data.total - data.used} 行。
+          {!data.measures.df
+            ? '有效类别不足，未检验独立性。'
+            : data.measures.sparse
+              ? data.measures.sparse + ' 格预期频数低于 5，未报告近似 p 值。'
+              : '自由度 ' +
+                data.measures.df +
+                '，右尾 p ' +
+                (data.measures.tinyP || (data.measures.p != null && data.measures.p < 0.0001)
+                  ? '< 0.0001'
+                  : '= ' + surveyMetric(data.measures.p)) +
+                '。'}
+        </p>
+      )}
       {test && (
         <>
           <Interval report={data} />

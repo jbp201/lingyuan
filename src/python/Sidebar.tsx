@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChartNoAxesCombined,
   ChartScatter,
+  ClipboardList,
   Droplets,
   FilePlus2,
   FlaskConical,
@@ -36,6 +37,7 @@ interface Props {
   attach: () => void
   recipe: (kind: Recipe) => void
   analyze: () => void
+  survey?: () => void
   newScript: () => void
   library: () => void
 }
@@ -104,6 +106,15 @@ export function Sidebar(props: Props) {
         <button className="lyp-example lyp-science-side" disabled={props.disabled} onClick={props.analyze}>
           <FlaskConical size={16} />
           科研分析
+        </button>
+        <button
+          className="lyp-example lyp-science-side"
+          data-open-survey=""
+          disabled={props.disabled || !props.survey}
+          onClick={props.survey}
+        >
+          <ClipboardList size={16} />
+          问卷分析
         </button>
         {(Object.keys(samples) as Recipe[]).map((kind) => {
           const Icon = glyphs[kind]

@@ -6,6 +6,7 @@ import { baseName, errorText } from '../data'
 import type { PythonStudioProps, RunSummary } from '../contracts'
 import { Figure } from '../Figure'
 import { Interval, type Snapshot } from './Summary'
+import { isSurvey } from '../survey/model'
 import {
   archive,
   concise,
@@ -158,6 +159,11 @@ export function ReportDialog({ snapshot, result, stale, close, openReport, saveF
           </p>
         )}
         <h3>方法与样本</h3>
+        {isSurvey(r.kind) && meta.template && (
+          <p className="lyp-method-note">
+            本报告使用汇总数据。逐人得分和排除明细仅在本机结果表与复现包中提供。分享前请检查题目、类别名称和小样本格。
+          </p>
+        )}
         <p>
           {r.direction}。分析表共 {r.total} 行，纳入 {r.used} 行，排除 {r.total - r.used} 行。
         </p>
@@ -172,7 +178,7 @@ export function ReportDialog({ snapshot, result, stale, close, openReport, saveF
           <p key={i}>{text}</p>
         ))}
         <Interval report={r} />
-        {tablesFor(result).map((table, i) => (
+        {tablesFor(result, r.kind).map((table, i) => (
           <article key={i}>
             <h4>{table.title}</h4>
             <div className="lyp-grid">
@@ -185,7 +191,7 @@ export function ReportDialog({ snapshot, result, stale, close, openReport, saveF
                   </tr>
                 </thead>
                 <tbody>
-                  {table.rows.slice(0, 20).map((row, n) => (
+                  {table.rows.map((row, n) => (
                     <tr key={n}>
                       {row.map((cell, k) => (
                         <td key={k}>{concise(cell)}</td>
@@ -195,7 +201,9 @@ export function ReportDialog({ snapshot, result, stale, close, openReport, saveF
                 </tbody>
               </table>
             </div>
-            {table.total > 20 && <small>预览前 20 行，完整清单请查看复现包。</small>}
+            {table.total > table.rows.length && (
+              <small>预览前 {table.rows.length} 行，完整清单请查看复现包。</small>
+            )}
           </article>
         ))}
         <h3>图形与解释</h3>

@@ -14,6 +14,7 @@ import type { DataView, Field, PythonFile, PythonStudioProps, RunSummary } from 
 import { checkedCsv, tableFile, workbookFile, type Dataset } from './data'
 import { Figure } from './Figure'
 import { Summary, type Snapshot } from './research/Summary'
+import { Explorer } from './survey/Explorer'
 import { concise } from './research/records'
 
 export interface Running {
@@ -275,6 +276,7 @@ export function Output({ state, stale, active, preview, help, jump, report, ...a
         {tab === 'results' && (
           <>
             {state?.research && <Summary snapshot={state.research} report={report} />}
+            {state?.research && <Explorer report={state.research.report} output={display} />}
             {display.length ? (
               display.map((data, i) =>
                 data.type === 'figure' ? (

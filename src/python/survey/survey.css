@@ -1,0 +1,493 @@
+.lyq-body,
+.lyq-main,
+.lyq-aside,
+.lyq-preview {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  align-content: start;
+}
+.lyq-body {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lyq-body p {
+  margin: 0;
+}
+.lyq-source,
+.lyq-project-title {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.lyq-source {
+  margin-top: -7px;
+}
+.lyq-body .field,
+.lyq-body .field :is(input, select),
+.lyq-body details {
+  min-width: 0;
+  max-width: 100%;
+}
+.lyq-body .field :is(input, select) {
+  text-overflow: ellipsis;
+}
+.lyq-body small,
+.lyq-body .lyq-note,
+.lyq-between > span {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.lyq-body .lyq-demo,
+.lyq-note {
+  padding: 8px 12px;
+  background: var(--panel);
+  border-radius: 10px;
+}
+.lyq-check {
+  margin-right: auto;
+}
+.lyq-reuse {
+  padding: 10px 12px;
+  background: var(--panel);
+  border-radius: 10px;
+}
+.lyq-reuse small {
+  display: block;
+  margin-bottom: 9px;
+}
+.lyq-panels,
+.lyq-choose,
+.lyq-coding {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lyq-panels {
+  gap: 20px;
+}
+.lyq-choose button,
+.lyq-presets button {
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.lyq-body button:not(:disabled):hover {
+  background: var(--hover);
+}
+.lyq-body button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 39%, var(--line));
+}
+.lyq-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+}
+.lyq-presets,
+.lyq-between,
+.lyq-actions,
+.lyq-questions > div,
+.lyq-questions label,
+.lyq-body li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lyq-presets {
+  gap: 4px;
+}
+.lyq-presets button {
+  padding: 7px 8px;
+  min-height: 38px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lyq-between,
+.lyq-questions > div,
+.lyq-body li {
+  justify-content: space-between;
+}
+.lyq-between,
+.lyq-actions {
+  flex-wrap: wrap;
+}
+.lyq-actions {
+  gap: 13px;
+  margin-block: -5px;
+}
+.lyq-body .text-btn,
+.lyq-check {
+  font-size: 12.5px;
+  min-height: 32px;
+}
+.lyq-actions button:last-child {
+  margin-left: auto;
+}
+.lyq-actions button:disabled {
+  color: var(--muted);
+}
+.lyq-actions button {
+  padding-inline: 4px;
+  border-radius: 7px;
+}
+.lyq-insight {
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.lyq-insight summary {
+  color: var(--accent);
+  padding: 11px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lyq-insight .field select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.lyq-insight > p {
+  color: var(--muted);
+  line-height: 1.7;
+  font-size: 12px;
+  margin-block: 9px;
+}
+.lyq-insight .lyp-research-metrics {
+  padding: 9px;
+  background: var(--panel);
+  border-radius: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lyq-trace {
+  margin-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lyq-trace > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 9px;
+  flex-wrap: wrap;
+}
+.lyq-trace span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.lyq-trace b {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+.lyq-trace > div:last-child {
+  height: 7px;
+  border-radius: 5px;
+  background: var(--panel);
+  margin-top: 6px;
+  position: relative;
+}
+.lyq-trace i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--accent);
+}
+.lyq-trace em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.lyq-questions {
+  min-width: 0;
+  max-height: min(395px, 44dvh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lyq-questions > div {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.lyq-questions > div[data-picked='true'] {
+  background: color-mix(in srgb, var(--accent-soft) 42%, var(--surface));
+}
+.lyq-questions > div + div {
+  border-top: 1px solid var(--line);
+}
+.lyq-questions input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.lyq-questions label {
+  min-height: 44px;
+  cursor: pointer;
+}
+.lyq-questions label:first-child {
+  flex: 1;
+}
+.lyq-questions label:last-child {
+  gap: 5px;
+  flex: none;
+  color: var(--muted);
+}
+.lyq-questions label[data-flip='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.lyq-questions label:has(input:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.lyq-questions label > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lyq-questions strong {
+  font-weight: 550;
+}
+.lyq-questions small {
+  line-height: 1.2;
+  font-size: 11px;
+}
+.lyq-questions p {
+  padding: 13px;
+  color: var(--muted);
+}
+.lyq-preview {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 13px;
+  scroll-margin-block: 10px;
+}
+.lyq-preview:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.lyq-preview .alert-panel {
+  margin: 0;
+}
+.lyq-totals {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+.lyq-totals > span {
+  display: grid;
+  gap: 3px;
+  border-radius: 8px;
+  text-align: center;
+  background: var(--panel);
+  padding-block: 6px;
+  min-width: 0;
+}
+.lyq-totals > span:first-child {
+  background: var(--accent-soft);
+}
+.lyq-totals > span:first-child :is(b, small) {
+  color: var(--accent);
+}
+.lyq-totals b {
+  font-size: 16px;
+}
+.lyq-totals small {
+  font-size: 11.5px;
+}
+.lyq-alert {
+  color: var(--warning);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.lyq-body ol {
+  margin: 5px 0;
+  padding: 0;
+  list-style: none;
+  max-height: 238px;
+  overflow: auto;
+}
+.lyq-body li {
+  padding-block: 6px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lyq-body li b {
+  flex: none;
+  font-weight: 550;
+}
+.lyq-body li span {
+  color: var(--muted);
+}
+.lyq-skipped li span {
+  text-align: right;
+}
+.lyq-skipped li {
+  display: block;
+  padding: 0;
+}
+.lyq-skipped li > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 0;
+  min-height: 36px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.lyq-skipped li > button b {
+  color: var(--accent);
+}
+.lyq-original {
+  padding: 8px 10px;
+  background: var(--panel);
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.lyq-original p {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lyq-original code {
+  white-space: pre-wrap;
+  font: inherit;
+  color: var(--warning);
+}
+.lyq-pattern {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+}
+.lyq-pattern b {
+  margin-right: 5px;
+  color: var(--accent);
+}
+.lyq-research-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 10px 13px;
+  text-align: left;
+  border: 1px solid var(--line);
+  color: var(--accent);
+  border-radius: 10px;
+  font-weight: 600;
+}
+.lyq-research-entry small {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.lyq-research-entry:hover {
+  background: var(--hover);
+}
+@media (max-width: 820px) {
+  .lyq-panels {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .lyq-range {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .lyq-modal .modal-foot {
+    gap: 6px;
+    padding-inline: 14px;
+  }
+  .lyq-modal .modal-foot .btn {
+    padding: 9px 10px;
+    font-size: 13px;
+    gap: 5px;
+  }
+}
+@media (max-width: 415px) {
+  .lyq-range {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lyq-presets {
+    grid-column: 1/-1;
+  }
+  .lyq-presets button {
+    flex: 1;
+    min-height: 34px;
+  }
+  .lyq-totals {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .lyq-totals > span {
+    grid-column: span 2;
+  }
+  .lyq-totals > span:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .lyq-totals b {
+    font-size: 15px;
+  }
+  .lyq-body .field :is(select, input) {
+    padding-inline: 9px;
+  }
+  .lyq-research-entry {
+    font-size: 13px;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .lyq-research-entry small {
+    font-size: 11px;
+  }
+  .lyq-choose button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 345px) {
+  .lyq-modal .modal-foot .btn svg,
+  .lyq-research-entry > svg:last-child {
+    display: none;
+  }
+  .lyq-modal .modal-foot .btn {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .lyq-coding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 490px) {
+  .lyq-modal .modal-title {
+    padding-block: 9px 0;
+  }
+  .lyq-modal .modal-title p {
+    display: none;
+  }
+  .lyq-modal .modal-foot {
+    padding-block: 7px calc(7px + var(--bottom));
+  }
+}

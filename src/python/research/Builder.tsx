@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import {
   ChartScatter,
+  ChevronRight,
+  ClipboardList,
   FileCode2,
   FlaskConical,
   GitCompareArrows,
@@ -10,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Modal } from '../../ui/primitives'
 import { blank, type Project } from '../projects'
+import type { Dataset } from '../data'
 import {
   classroom,
   codeFor,
@@ -23,9 +26,9 @@ import {
 
 const icons = { welch: UsersRound, paired: GitCompareArrows, regression: ChartScatter, clean: ListFilter }
 export type Launch = (project: Project, run: boolean) => void
-type Props = { project: Project; close: () => void; start: Launch }
+type Props = { project: Project; close: () => void; start: Launch; survey?: (data: Dataset) => void }
 
-export function Builder({ project, close, start }: Props) {
+export function Builder({ project, close, start, survey }: Props) {
   const example = useMemo(classroom, [])
   const tables = project.tables.some((row) => row.name === example.name && row.csv === example.csv)
     ? project.tables
@@ -134,6 +137,14 @@ export function Builder({ project, close, start }: Props) {
             <FlaskConical size={15} />
             14 行合成课堂数据，仅供学习操作。正式分析请选择自己的表格。
           </p>
+        )}
+        {survey && (
+          <button type="button" className="lyq-research-entry" onClick={() => survey(data)}>
+            <ClipboardList size={16} />
+            问卷分析
+            <small>量表计分、Cronbach α 与交叉表</small>
+            <ChevronRight size={15} />
+          </button>
         )}
         <div className="lyp-method-picker">
           {(Object.keys(methods) as Method[]).map((method) => {

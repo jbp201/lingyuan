@@ -26,6 +26,7 @@ import { CodePanel, type CodeActions } from './CodePanel'
 import { Output, type Running } from './Output'
 import { Sidebar } from './Sidebar'
 import { Builder, type Launch } from './research/Builder'
+import { SurveyBuilder } from './survey/SurveyBuilder'
 import { reportFor } from './research/analysis'
 import { ReportDialog } from './research/ReportDialog'
 import './research/research.css'
@@ -52,6 +53,7 @@ type Dialog =
   | 'help'
   | 'export'
   | 'analysis'
+  | 'survey'
   | 'report'
 type WorkProps = Pick<PythonStudioProps, 'ask' | 'saveFile' | 'openTable' | 'openReport'> & {
   createAnalysis: Launch
@@ -114,6 +116,15 @@ function Workbench({
   const view = (data: Dataset) => {
     choose(data)
     show('preview')
+  }
+  const survey = (data?: Dataset) => {
+    if (disabled || running) return
+    choose(data)
+    show('survey')
+  }
+  const launch: Launch = (next, run) => {
+    close()
+    createAnalysis(next, run)
   }
   const choosePrimary = (name: string) => library.patch({ primary: name })
   const openRecipe = (target: Recipe) => {
@@ -376,6 +387,7 @@ function Workbench({
           attach={() => table.current?.click()}
           recipe={openRecipe}
           analyze={() => show('analysis')}
+          survey={running ? undefined : () => survey(chosen)}
           newScript={() => void library.create(blank())}
           library={() => show('scripts')}
         />
@@ -427,14 +439,10 @@ function Workbench({
       </nav>
       {dialog === 'scripts' && <Scripts {...shared} choose={() => script.current?.click()} />}
       {dialog === 'analysis' && (
-        <Builder
-          project={project}
-          close={close}
-          start={(next, run) => {
-            close()
-            createAnalysis(next, run)
-          }}
-        />
+        <Builder project={project} close={close} start={launch} survey={running ? undefined : survey} />
+      )}
+      {dialog === 'survey' && (
+        <SurveyBuilder project={project} source={selected} close={close} start={launch} />
       )}
       {dialog === 'report' && state?.research && state.result && (
         <ReportDialog

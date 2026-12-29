@@ -1,9 +1,32 @@
 import type { DataView, RunSummary } from '../contracts'
 import { projectBytes } from '../projects'
 import { teaching, type Snapshot } from './Summary'
-import { codeFor, type Method } from './analysis'
+import { codeFor, type ReportKind } from './analysis'
+import { describeOptions, isSurvey, itemLimit } from '../survey/model'
 
-const sources: Record<Method, string[][]> = {
+const sources: Record<ReportKind, string[][]> = {
+  likert: [
+    [
+      'UCLA OARC · Cronbach α 与维度',
+      'https://stats.oarc.ucla.edu/spss/faq/what-does-cronbachs-alpha-mean/',
+    ],
+    ['psych · 反向计分', 'https://personality-project.org/r/psych/help/reverse.code.html'],
+    ['psych · α 与修正项总相关', 'https://personality-project.org/r/psych/help/alpha.html'],
+    ['Sijtsma · α 的解释与局限', 'https://doi.org/10.1007/s11336-008-9101-0'],
+    ['AJPH · 以 α 估计信度的假设', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4816140/'],
+  ],
+  crosstab: [
+    ['Penn State · Pearson 卡方检验与预期频数', 'https://online.stat.psu.edu/stat200/Lesson11'],
+    [
+      'SciPy · 独立性检验',
+      'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.chi2_contingency.html',
+    ],
+    [
+      'SciPy · Cramér V',
+      'https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.contingency.association.html',
+    ],
+    ['NIST DLMF · 上不完全 Gamma 函数递推', 'https://dlmf.nist.gov/8.8'],
+  ],
   welch: [
     [
       'NIST · 两样本 t 检验与 Welch–Satterthwaite 自由度',
@@ -62,7 +85,7 @@ export async function fingerprint(snapshot: Snapshot): Promise<Provenance> {
 export function sourceOf(snapshot: Snapshot) {
   const { input, report } = snapshot
   const references = [...sources[report.kind]]
-  if (report.kind !== 'clean')
+  if (report.kind !== 'clean' && !isSurvey(report.kind))
     references.push(['NIST DLMF · 不完全 Beta 函数', 'https://dlmf.nist.gov/8.17'])
   return {
     title: report.method + ' · ' + input.datasets[0].name.replace(/\.csv$/i, ''),
@@ -70,7 +93,9 @@ export function sourceOf(snapshot: Snapshot) {
       !!report.defaults && input.source === codeFor(report.kind, input.datasets[0].name, report.defaults),
     demo: teaching(snapshot),
     date: new Date(snapshot.at).toLocaleString('zh-CN', { hour12: false }),
-    signature: JSON.stringify(report.settings),
+    signature: isSurvey(report.kind)
+      ? describeOptions(report.kind, report.settings)
+      : JSON.stringify(report.settings),
     versions: Object.entries(report.versions)
       .map(([key, value]) => key + ' ' + String(value))
       .join(' · '),
@@ -85,8 +110,21 @@ export const concise = (value: unknown) =>
         ? value.toExponential(4)
         : String(Number(value.toPrecision(6)))
     : String(value ?? '—')
-export const tablesFor = (result: RunSummary) =>
-  result.output.filter((item): item is DataView => item.type === 'table' && item.title !== '清洗后预览')
+export function tablesFor(result: RunSummary, kind?: ReportKind) {
+  const survey = kind === 'likert' || kind === 'crosstab'
+  return result.output
+    .filter(
+      (item): item is DataView =>
+        item.type === 'table' &&
+        item.title !== '清洗后预览' &&
+        !(survey && ['逐人得分', '排除明细'].includes(item.title)),
+    )
+    .map((item) => {
+      const allItems =
+        kind === 'likert' && ['题项诊断', '题项计分分布', '反向计分前的作答分布'].includes(item.title)
+      return { ...item, rows: item.rows.slice(0, allItems ? itemLimit : 20) }
+    })
+}
 
 function clean(text: string) {
   return text.replace(/[\r\n]/g, ' ').replace(/[\\|*~_<>[\]#`]/g, (match) => '\\' + match)
@@ -112,16 +150,15 @@ export function markdown(snapshot: Snapshot, result: RunSummary, audit: Provenan
     '## 主要结果',
     ...r.findings.map(clean),
   ]
-  for (const table of tablesFor(result)) {
+  for (const table of tablesFor(result, r.kind)) {
     const row = (values: unknown[]) =>
       '| ' + values.map((value) => clean(concise(value))).join(' | ') + ' |'
     parts.push(
       '### ' + clean(table.title),
-      [row(table.columns), row(table.columns.map(() => '---')), ...table.rows.slice(0, 20).map(row)].join(
-        '\n',
-      ),
+      [row(table.columns), row(table.columns.map(() => '---')), ...table.rows.map(row)].join('\n'),
     )
-    if (table.total > 20) parts.push('仅列前 20 行。完整记录可在分析项目查看。')
+    if (table.total > table.rows.length)
+      parts.push('仅列前 ' + table.rows.length + ' 行。完整记录可在分析项目查看。')
   }
   parts.push(
     '## 读图与局限',
@@ -198,6 +235,16 @@ export async function archive(snapshot: Snapshot, result: RunSummary, audit: Pro
     ),
   }
   const outputs = result.files.filter((item) => item.name.endsWith('.csv'))
+  if (isSurvey(snapshot.report.kind)) {
+    const index = result.output.filter((item): item is DataView => item.type === 'table' && !!item.file)
+    files['tables/README.txt'] = encoder.encode(
+      [
+        '问卷结果表 · 按 UTF-8 CSV 文本保存。请先核对再导入表格。',
+        '复现包包含分析输入和逐行记录。逐人得分与排除明细不会进入模板生成的图文报告或文稿。',
+        ...index.map((table) => table.file + '.txt　' + table.title + '　' + table.total + ' 行'),
+      ].join('\n'),
+    )
+  }
   for (const file of outputs) files['tables/' + file.name + '.txt'] = file.bytes
   return zipSync(files, { level: 3 })
 }

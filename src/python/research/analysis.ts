@@ -4,6 +4,10 @@ import paired from './paired.py?raw'
 import welch from './welch.py?raw'
 import regression from './regression.py?raw'
 import clean from './clean.py?raw'
+import survey from '../survey/survey.py?raw'
+import likert from '../survey/likert.py?raw'
+import crosstab from '../survey/crosstab.py?raw'
+import { isSurvey, surveyMethods, type SurveyMethod } from '../survey/model'
 import type { RunInput, RunSummary } from '../contracts'
 import { dataset, readRows, type Dataset } from '../data'
 
@@ -14,6 +18,7 @@ export const methods = {
   clean: { name: '清洗记录', summary: '从文本副本开始，明确选择去空白、缺失标记和整行去重规则。' },
 }
 export type Method = keyof typeof methods
+export type ReportKind = Method | SurveyMethod
 export interface Fields {
   group: string
   x: string
@@ -145,18 +150,18 @@ export function inspect(kind: Method, info: ReturnType<typeof columns>, config: 
 }
 
 const header = '# 灵元科研分析 · 1 · '
-const methodsPy = { paired, welch, regression, clean }
+const methodsPy = { paired, welch, regression, clean, likert, crosstab }
 export function settings(method: Method, fields: Fields): RunInput['params'] {
   const { x, y, group, id, first, second, confidence, trim, markers, dropBlank, dropDuplicates } = fields
   if (method === 'clean')
     return { trim, markers: markers.replace(/[，、；;]/g, ','), dropBlank, dropDuplicates }
   return method === 'welch' ? { group, y, first, second, id, confidence } : { x, y, id, confidence }
 }
-export function codeFor(method: Method, filename: string, params: RunInput['params']) {
+export function codeFor(method: ReportKind, filename: string, params: RunInput['params']) {
   const value = (item: unknown) =>
     typeof item === 'boolean' ? (item ? 'True' : 'False') : JSON.stringify(item)
   return [
-    header + methods[method].name,
+    header + (isSurvey(method) ? surveyMethods[method].name : methods[method].name),
     '# 变量、方向与处理选项可在下方调整。工作室中的同名运行参数覆盖默认设置。',
     '# 独立运行需 Python、pandas 和 NumPy。输入放入 data 目录，分析副本写入 output。',
     'from pathlib import Path',
@@ -171,15 +176,33 @@ export function codeFor(method: Method, filename: string, params: RunInput['para
     '',
     methodsPy[method].trim(),
     '',
-    ...(method === 'clean' ? [] : [inference.trim(), '']),
+    ...(isSurvey(method) ? [survey.trim(), ''] : method === 'clean' ? [] : [inference.trim(), '']),
     common.trim(),
     '',
   ].join('\n')
 }
 
+/** Reopen the field picker only for our own unmodified template. The
+ * settings block contains flat JSON scalars and is never evaluated. */
+export function surveyDefaults(source: string, filename: string) {
+  const code = source.replace(/\r\n?/g, '\n')
+  const kind = (Object.keys(surveyMethods) as SurveyMethod[]).find((key) =>
+    code.startsWith(header + surveyMethods[key].name + '\n'),
+  )
+  if (!kind) return
+  const block = /\n_options = \{\n([\s\S]*?)\n\}/.exec(code)
+  if (!block) return
+  try {
+    const params = JSON.parse('{' + block[1].trim().replace(/,$/, '') + '}') as RunInput['params']
+    if (code === codeFor(kind, filename, params)) return { kind, params }
+  } catch {
+    /* Regular custom scripts are not survey presets. */
+  }
+}
+
 export interface ResearchReport {
   version: 1
-  kind: Method
+  kind: ReportKind
   method: string
   variable: string
   direction: string
@@ -212,7 +235,7 @@ export function reportFor(input: RunInput, result: RunSummary) {
   try {
     const data = JSON.parse(new TextDecoder().decode(file.bytes)) as ResearchReport
     if (
-      !Object.hasOwn(methods, data.kind) ||
+      (!Object.hasOwn(methods, data.kind) && !isSurvey(data.kind)) ||
       data.version !== 1 ||
       !input.datasets.length ||
       ![data.method, data.variable, data.direction, data.chartNote].every(

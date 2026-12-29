@@ -369,9 +369,7 @@ export function Scripts({ library, project, close, choose }: Props & { choose: (
           </div>
         ))}
       </div>
-      <p className="footnote">
-        可打开 .py、.ipynb、.lypy 及旧的 .lypy.json。笔记本仅导入代码和注释。
-      </p>
+      <p className="footnote">可打开 .py、.ipynb、.lypy 及旧的 .lypy.json。笔记本仅导入代码和注释。</p>
       {removing && (
         <Confirm
           title="移除脚本"
@@ -544,6 +542,12 @@ export function HelpDialog({ close }: Close) {
 df = pd.read_csv(files[0], dtype=str)
 display(df.head(), title="前五行")
 print(params.get("seed", 42))`}</pre>
+        <h3>问卷分析</h3>
+        <p>
+          从数据页或科研分析打开问卷分析。用量表与信度核对反向题、逐人得分和 Cronbach
+          α，或用分类交叉表查看频数与关联。
+          在阅读空间合成示例上可先练习。正式分析请核对表头、缺失标记及一人一行的前提。
+        </p>
         <h3>绘图与保存</h3>
         <pre className="lyp-code-sample">{`data = pd.DataFrame({"月": [1, 2, 3], "值": [5, 8, 6]})
 plot(data, x="月", y="值", kind="bar", title="变化")
