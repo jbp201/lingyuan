@@ -38,13 +38,14 @@ function select(key){
     const bounds=strip.getBoundingClientRect(),rect=target.getBoundingClientRect()
     const rel=rect.left-bounds.left+rect.width/2-strip.clientWidth/2
     if(rect.left<bounds.left||rect.right>bounds.right)strip.scrollBy({left:rel,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
-    $('#feature-number').textContent=String(views.indexOf(target)+1).padStart(2,'0')+' / '+views.length
+    if(featureCounter)featureCounter.textContent=String(views.indexOf(target)+1).padStart(2,'0')+' / '+views.length
   }
   $('.feature').classList.remove('changing')
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('.feature').classList.add('changing')))
 }
 const views=[...document.querySelectorAll('[data-mode]')]
-$('#feature-number').textContent='01 / '+views.length
+const featureCounter=$('#feature-number')
+if(featureCounter)featureCounter.textContent='01 / '+views.length
 function shiftView(n){
   const current=views.findIndex(b=>b.getAttribute('aria-pressed')==='true')
   const next=views[(current+n+views.length)%views.length]
