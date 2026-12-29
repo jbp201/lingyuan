@@ -40,6 +40,9 @@
         <button type="button" data-result="slides" aria-pressed="true">做演示</button>
         <button type="button" data-result="code" aria-pressed="false">写网页</button>
         <button type="button" data-result="sheet" aria-pressed="false">整理报表</button>
+        <button type="button" data-result="word" aria-pressed="false">写讲义</button>
+        <button type="button" data-result="budget" aria-pressed="false">算预算</button>
+        <button type="button" data-result="timer" aria-pressed="false">做小工具</button>
       </div>
       <div class="example-view">
         <div class="example-prompt">
@@ -68,6 +71,9 @@
       </div>
       <div class="switches" role="group" aria-label="切换功能预览">
         <button type="button" aria-pressed="true" data-mode="office" data-series="office">科研办公</button>
+        <button type="button" aria-pressed="false" data-mode="slideThemes" data-series="office">演示风格</button>
+        <button type="button" aria-pressed="false" data-mode="revisionCompare" data-series="office">逐页修订</button>
+        <button type="button" aria-pressed="false" data-mode="wordLayout" data-series="office">Word 版式</button>
         <button type="button" aria-pressed="false" data-mode="reading" data-series="research">多篇研读</button>
         <button type="button" aria-pressed="false" data-mode="voice" data-series="learn">录音整理</button>
         <button type="button" aria-pressed="false" data-mode="study" data-series="learn">学习卡片</button>
@@ -84,6 +90,7 @@
         <button type="button" aria-pressed="false" data-mode="bilingual" data-series="learn">双语精读</button>
         <button type="button" aria-pressed="false" data-mode="notes" data-series="office">资料笔记</button>
         <button type="button" aria-pressed="false" data-mode="code" data-series="create">编写代码</button>
+        <button type="button" aria-pressed="false" data-mode="modules" data-series="create">运行模块</button>
         <button type="button" aria-pressed="false" data-mode="python" data-series="research">Python 分析</button>
         <button type="button" aria-pressed="false" data-mode="creative" data-series="create">3D 创作</button>
         <button type="button" aria-pressed="false" data-mode="parts" data-series="create">部件拆装</button>
@@ -117,6 +124,7 @@
           <div class="device-shot-choice" role="group" aria-label="切换手机画面">
             <button type="button" data-phone="mobileDay" aria-pressed="false">拍照与录音</button>
             <button type="button" data-phone="mobileAdd" aria-pressed="false">添加材料</button>
+            <button type="button" data-phone="mobileOcr" aria-pressed="false">多页识字</button>
             <button type="button" data-phone="mobileList" aria-pressed="true">任务中心</button>
             <button type="button" data-phone="mobileProgress" aria-pressed="false">跟进进度</button>
             <button type="button" data-phone="mobileTask" aria-pressed="false">审核操作</button>

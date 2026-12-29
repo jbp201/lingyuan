@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>数据与隐私 · 灵元</title><link rel="icon" href="./media/mark.svg"><link rel="stylesheet" href="./style.css"></head>
 <body><nav class="nav wrap"><a class="logo" href="./"><img width="38" height="38" src="./media/mark.svg" alt=""><strong>灵元</strong><span>Lingyuan</span></a><div><a href="./">工作台</a><a href="./guide.html">指南</a><a href="./privacy.html">隐私</a><a href="https://github.com/jbp201/lingyuan" rel="noreferrer">GitHub ↗</a></div><a class="cta small" href="./#download">下载灵元</a></nav>
-<main class="document wrap"><aside><a href="#local">本机数据</a><a href="#model">模型调用</a><a href="#relay">设备接力</a><a href="#phone">安卓权限</a><a href="#sharing">导出和移除</a></aside><article><p class="eyebrow">LINGYUAN / 3.4</p><h1>数据与隐私</h1>
+<main class="document wrap"><aside><a href="#local">本机数据</a><a href="#model">模型调用</a><a href="#relay">设备接力</a><a href="#phone">安卓权限</a><a href="#sharing">导出和移除</a></aside><article><p class="eyebrow">LINGYUAN / 3.5</p><h1>数据与隐私</h1>
 
 <p>本页说明灵元工作台在不同任务中处理的数据。应用使用灵元账号和模型服务时，站点及所选服务商还会按各自的规则处理请求。</p>
 <h2 id="local">本机保存什么</h2>
@@ -20,6 +20,7 @@
 <ul>
 <li>登录时使用站点页面或个人访问令牌。模型目录、账号信息、令牌状态、用量和费率通过站点接口获取。</li>
 <li>查看「登录设备」时，灵元会向站点请求当前账号的登录列表。设备名称根据客户端信息推断，界面只显示部分网络地址。退出指定登录不会解除设备配对。灵元模型令牌的密钥仅在当前登录会话的内存中短时复用，最长五分钟。客户端不会把这份缓存写入本机文件。</li>
+<li>修订文稿、表格、演示或一组源码时，请查看这次准备交给模型的文字、单元格或文件。材料可能含有客户信息、密钥和注释。演示稿的讲者备注默认不加入修订内容。请一并核对已有对话上下文。</li>
 <li>智能模式可能为明确要求的文件直接创建新的本机作品。关联项目文件夹后，模型可检索、读取工作目录中的可用文件。写入项目和运行命令会单独请求确认。对话文件由本机消息与作品整理，不会自动发布或上传。</li>
 <li>Windows 的「电脑操作」仅面向你选择的窗口。灵元在本机列出窗口，读取目标应用公开的可见控件。模型只会接收你批准的相关控件摘要和操作回执。控件名称和状态可能包含私人文字。输入框原文与整屏图像不会通过此工具采集。授权限定一条本机对话并停止设备同步，无法撤回已经同步的内容。执行后可在授权栏暂停或撤销后续访问。</li>
 <li>提交模型任务时，会将你的输入、必要的历史消息、选择的附件、任务指令和所用工具的结果发送至对应服务。编程助手可能读取并提交当前已授权项目中的代码。先核对保密要求和材料权限。</li>
@@ -46,6 +47,7 @@
 <p>你可以允许指定设备主动取回本机最近的可共享对话，也可由本机逐次选择。原设备确认取回历史时，配对端会收到对应的文字和状态。主动交接任务会发送你核对过的对话摘录和要求，目标设备按自己的模型与共享设置处理。对端已保存的内容不能通过关闭同步撤回。</p>
 <h2 id="phone">Android 权限</h2>
 <ul>
+<li>连续拍摄和相册多选都在本机整理。仅带入识别文字时，新草稿附件里不会包含原图。转成扫描件会把图像保存在本机，离开前请确认保存范围。</li>
 <li>相机用于拍照提问、扫描配对二维码和拍摄待处理的页面。将图片添加到草稿后，发送时才会提交给所选模型。选择「提取文字」可以只使用核对后的文字。也可以手动输入配对信息或从系统文件选择器导入图片。局域网权限用于发现和连接你选择的本地设备。</li>
 <li>录音需要麦克风权限。请取得参与者同意再开始录制，退出前台会暂停，回到前台后需手动继续。导入音频无需麦克风。输入框的系统听写也可能使用麦克风，是否联网由设备、提供者和语言包决定。拒绝后可继续键入。</li>
 <li>通知可提醒待确认操作、日程、配对、收件和预算。系统通知使用通用提示。点击通知时应用会核对当前资料空间。请注意设备锁屏通知的可见范围。</li>

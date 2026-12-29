@@ -28,6 +28,10 @@ const examples={
   notes:{title:'留住原话，\n也记下下一步。',text:'用 Markdown 写下会议重点和研究记录。回看前一版，或把一条笔记转成日程、文稿和可检索的资料。',type:'笔记　版本　待办',alt:'桌面端编辑和预览虚构课题的组会备忘'},
   python:{title:'带着数据，\n离线跑一次分析。',text:'Python 环境、NumPy 和 pandas 都在安装包里。从附带的样本开始，或选择本机数据。查看趋势与结果，保存为 Excel 文件。',type:'PYTHON　CSV　XLSX',alt:'在灵元 Python 实验室运行两组观测值趋势分析'},
   office:{title:'同一份课题，\n从开题写到答辩。',text:'从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。',type:'DOCX　XLSX　PPTX',alt:'灵元办公模板和作品库'},
+  slideThemes:{title:'先看自己的内容，\n再决定演示风格。',text:'直接在对话里翻页，对比四种新版式。看一眼你的长标题、表格和图表，再选喜欢的一版另存。',type:'演示预览　PPTX',alt:'用演示稿的实际页面对比四种排版风格',article:'presentation-designs',asset:'slide-themes.png'},
+  wordLayout:{title:'带上学院样稿，\n整理自己的文稿。',text:'在对话里核对 Word，选择现成版式或从本机样稿读取格式。逐项检查标题、段落和表格，保留原件，再导出一份新文档。',type:'版式读取　DOCX　DOTX',alt:'用课程讲义核对文稿版式和导出选项',article:'word-delivery',asset:'word-layout.png'},
+  revisionCompare:{title:'第几页改了哪里，\n并排看清楚。',text:'继续在对话中调整一份演示稿。逐页核对内容与顺序，按需展开文字差异。满意后保存副本，原稿仍然可用。',type:'演示修订　内容对照',alt:'演示修订中逐页查看原件和修改后的结果',article:'chat-files',asset:'revision-compare.png'},
+  modules:{title:'写完一个模块，\n连同依赖一起跑。',text:'在项目中拆分函数，引用本地模块和 JSON。确认实际参与运行的文件，离线查看输出。支持相对路径和项目根目录的路径映射。',type:'JavaScript　TypeScript　JSON',alt:'项目内多个源文件参与本机隔离运行',article:'coding',asset:'offline-modules.png'},
   evidence:{title:'每段摘录，\n都能回到原文。',text:'在本机查找笔记、论文和表格。按课题筛选来源，选中相关片段后再提问。点击引文核对原始页码和上下文。',type:'PDF　DOI　BibTeX',alt:'使用模拟参考资料在知识库检索证据'},
   code:{title:'在预览里点一下，\n找到对应源码。',text:'横竖屏切换、选择元素、查看尺寸和匹配样式。核对来源行，再把需要调整的内容放入项目助手。Windows 还可审阅本地 Git 提交。',type:'HTML　CSS　JS　TS',alt:'专注时钟在手机宽度下的预览，选中按钮后显示 HTML 与 CSS 来源',article:'preview'},
   creative:{title:'从搭建场景，\n到编排动作。',text:'编辑原创道具的部件、材质和灯光。在时间轴修改箱盖和拉扣的关键帧，导出动画 GLB 或保留可编辑项目。',type:'GLB　OBJ　PNG',alt:'灵元创作工坊中的雾航补给台与动画时间轴'}
@@ -35,7 +39,7 @@ const examples={
 function select(key){
   const item=examples[key]
   if(!item)return
-  $('#screen').src='./media/'+key+'.webp'
+  $('#screen').src='./media/'+(item.asset||key+'.webp')
   $('#screen').alt=item.alt
   const [first,second]=item.title.split('\n')
   $('#heading').replaceChildren(first,document.createElement('br'),second)
@@ -110,6 +114,21 @@ $('#scene-link').addEventListener('click',async event=>{
 addEventListener('hashchange',routeExample)
 routeExample()
 const workSamples={
+  word:{
+    prompt:'用模拟数据制作《数字校对入门》Word 讲义。甲组应到 10 人实到 8 人，乙组应到 30 人实到 9 人。保留数据表、用 Python 核对总到课率的示例和一道练习。',
+    name:'数字校对入门',format:'DOCX　·　课程讲义　·　下载示例',file:'lesson-notes.docx',
+    note:'课堂演示使用虚构数据。修改表格后，记得核对示例代码中的人数。'
+  },
+  budget:{
+    prompt:'做一份书市预算 Excel。海报 4 张，每张 12.5 元，书签 80 张，每张 0.85 元，展牌 3 块，每块 38 元。编号从 001 开始，保留前导零。小计和合计用公式。',
+    name:'校园书市预算',format:'XLSX　·　4 个公式　·　下载示例',file:'book-fair.xlsx',
+    note:'示例合计 232 元。试着把海报数量从 4 改为 6，重算后应为 257 元。'
+  },
+  timer:{
+    prompt:'给高校读书会写一个 25 分钟静读计时器。支持开始、暂停和重置，适配手机和电脑，把 HTML、CSS 和 JavaScript 分成三个文件，打包成可以离线使用的 ZIP。',
+    name:'静读时钟',format:'ZIP　·　3 个源文件　·　下载示例',file:'reading-clock.zip',
+    note:'解压后打开 index.html。点开始、暂停或重置。也可以在灵元中导入 ZIP，继续修改样式和交互。'
+  },
   slides:{
     prompt:$('#say-this').textContent,
     name:'从纸笔到共享笔记', format:'PPTX　·　4 页　·　下载示例',file:'shared-notes.pptx',
@@ -159,6 +178,7 @@ copyPrompt.addEventListener('click',async()=>{
 })
 
 const phoneCaptions={
+  mobileOcr:'灵元多页识字，重排照片，逐页核对提取的文字',
   mobileDay:'灵元手机端可直接拍照、选图、导入文件或录音',
   mobileAdd:'对话里添加照片和文档、选技能或查找知识库证据',
   mobileTable:'安卓端离线识表，核对模拟表格中的汉字、负金额与空白单元格',
@@ -172,7 +192,7 @@ for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('cli
   const mode=b.dataset.phone
   if(!Object.hasOwn(phoneCaptions,mode))return
   const image=$('#relay-screen')
-  image.src='./media/'+mode+(['mobileDay','mobileAdd'].includes(mode)?'.png':'.webp')
+  image.src='./media/'+(mode==='mobileOcr'?'multi-page-ocr.png':mode+(['mobileDay','mobileAdd'].includes(mode)?'.png':'.webp'))
   image.alt=phoneCaptions[mode]
   document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
   if(matchMedia('(max-width:730px)').matches)image.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
