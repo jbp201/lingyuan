@@ -27,6 +27,7 @@ import { remind } from './notifications'
 import { engine, getBinding, refreshAccount } from './models'
 import { selectConversation } from './conversation-model'
 import { skillById } from './skills'
+import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
 import { workTools } from './tools'
 import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types'
 import { useCode } from './workspace'
@@ -219,6 +220,7 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 }
 
 export type Submission = {
+  writing?: ChatEntry['writing']
   planStep?: ChatEntry['planStep']
   carryFiles?: boolean
   workspace?: Thread['workspace']
@@ -240,6 +242,30 @@ export type Submission = {
 }
 export async function submit(input: Submission): Promise<string | undefined> {
   const existing = threadById(input.thread)
+  if (input.writing) {
+    if (
+      !existing ||
+      existing.origin ||
+      busy(existing) ||
+      existing.entries.some((e) => e.state === 'queued')
+    )
+      throw Error('请等待本机对话空闲后再发送选段。')
+    const selected = input.files?.[0]
+    if (
+      input.mode !== 'chat' ||
+      input.files?.length !== 1 ||
+      !selected?.text?.trim() ||
+      selected.text.length > selectionLimit ||
+      input.sentBy ||
+      input.origin ||
+      input.planStep ||
+      selected.reuse !== false ||
+      selected.image ||
+      selected.analysis ||
+      selected.work
+    )
+      throw Error('请在文稿中重新选择要修改的文字。')
+  }
   if (input.planStep && (!existing || existing.origin || busy(existing)))
     throw new Error('需要在空闲的原对话里执行计划。')
   const prompt = input.text.trim()
@@ -280,6 +306,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   const user: ChatEntry = {
     id: input.refId || id(),
+    writing: input.writing,
     planStep: input.planStep,
     role: 'user',
     text: prompt || (tables.length ? '请对选中的表做本机描述统计。' : '请阅读附件并整理要点。'),
@@ -316,7 +343,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         entries: [user],
         private: input.origin ? false : (input.private ?? data().privateByDefault),
       }
-  if (!input.planStep) {
+  if (!input.planStep && !input.writing) {
     thread.skill = input.skill
     thread.mode = input.mode
   }
@@ -402,6 +429,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
   const runId = id()
   const assistant: ChatEntry = {
     id: runId,
+    writingResult: user.writing ? { request: user.id } : undefined,
     planStep: user.planStep,
     text: '',
     role: 'assistant',
@@ -409,7 +437,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     state: 'running',
     model: binding.route.model,
     routeName: binding.name,
-    skillName: skillById(user.skill)?.name,
+    skillName: user.writing ? '灵元文稿编辑' : skillById(user.skill)?.name,
     web: user.web,
     skill: user.skill,
     mode: user.mode,
@@ -427,12 +455,9 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     ],
   }))
   notifyThread(tid)
-  const { messages, materials, references, evidence } = inputForTurn(
-    thread.entries,
-    user,
-    binding.route.model,
-    thread.usePriorMaterials !== false,
-  )
+  const { messages, materials, references, evidence } = user.writing
+    ? { messages: writingInput(user), materials: [], references: [], evidence: [] }
+    : inputForTurn(thread.entries, user, binding.route.model, thread.usePriorMaterials !== false)
   let materialRefs: ChatEntry['materialRefs']
   const currentWorkspace = useCode.getState().workspace
   const work =
@@ -506,7 +531,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       createBoardTool(account),
       ...(work?.tools() ?? []),
     ]
-    const context = [system(thread, user)]
+    const context = [user.writing ? writingInstruction : system(thread, user)]
     if (user.planStep) context.push(forStep(user.planStep))
     else if (user.mode === 'plan') {
       context.push(planInstruction)
@@ -557,7 +582,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       },
       {
         signal: control.signal,
-        tools: user.planStep ? toolsForStep(tools, user.planStep) : tools,
+        tools: user.writing ? [] : user.planStep ? toolsForStep(tools, user.planStep) : tools,
         onEvent,
         approve: (request, signal) => localDecision(tid, request, signal),
       },
@@ -642,6 +667,8 @@ export function forkThread(thread: Thread, entry?: string) {
       ...m,
       id: ids.get(m.id)!,
       planStep: remapStep(m.planStep, ids),
+      writing: undefined,
+      writingResult: undefined,
       plan: copyPlan(m.plan, ids),
       materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),
       state: isWaiting(m) ? 'stopped' : m.state,

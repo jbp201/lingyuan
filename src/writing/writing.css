@@ -1,0 +1,745 @@
+.ly-writing-here {
+  margin-block: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-writing-here b,
+.ly-writing-here mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+.ly-writing-here p {
+  white-space: pre-wrap;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.ly-writing-here .ly-writing-excerpt {
+  margin: 8px 0 0;
+}
+@media (max-width: 530px) {
+  .ly-writing-here p {
+    white-space: normal;
+  }
+  .ly-writing-insert .ly-writing-directions button {
+    font-size: 13px;
+    padding: 7px 8px;
+  }
+}
+.ly-writing-here del {
+  color: var(--danger);
+}
+.ly-writing-here mark {
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  margin-inline: 4px;
+  padding: 2px 7px;
+}
+.ly-writing-insert .row {
+  color: var(--muted);
+  justify-content: space-between;
+}
+.ly-writing-insert .field textarea {
+  height: auto;
+  min-height: 112px;
+  line-height: 1.65;
+}
+.ly-writing-frame {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.ly-writing-frame[data-open='true'] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 0 11px 12px 0;
+}
+.ly-writing-chat {
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+}
+.ly-writing-frame[data-open='true'] .ly-writing-chat {
+  container-type: inline-size;
+}
+.ly-writing-frame[data-open='true'] :is(.message-inner, .compose-dock) {
+  width: min(790px, calc(100% - clamp(26px, 4vw, 58px)));
+}
+@container (max-width:565px) {
+  .ly-writing-chat .compose-actions {
+    gap: 4px;
+  }
+  .ly-writing-chat .compose-actions .wide-tool {
+    display: none;
+  }
+  .ly-writing-chat .compose-actions .model-switch {
+    flex: 0 1 auto;
+    min-width: 35px;
+    max-width: 145px;
+  }
+  .ly-writing-chat .compose-actions .tool-btn {
+    padding-inline: 7px;
+  }
+  .ly-writing-chat .ly-task-plan {
+    padding-inline: 13px;
+  }
+  .ly-writing-chat .ly-step-detail {
+    padding-left: 0;
+  }
+  .ly-writing-chat .ly-plan-strip span {
+    max-width: 33cqw;
+  }
+  .ly-writing-chat .ly-task-plan-top,
+  .ly-writing-chat .ly-plan-foot {
+    flex-wrap: wrap;
+  }
+}
+.ly-writing-separator {
+  position: relative;
+  touch-action: none;
+  cursor: col-resize;
+  user-select: none;
+}
+.ly-writing-separator::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 21px) 4px auto;
+  width: 3px;
+  height: 42px;
+  background: var(--line);
+  border-radius: 4px;
+}
+.ly-writing-separator:is(:hover, :active, :focus-visible)::after {
+  background: var(--accent);
+}
+.ly-writing-separator:focus-visible {
+  outline: none;
+}
+.ly-writing-separator:focus-visible::after {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--accent);
+}
+.ly-writing-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  border-radius: 17px;
+  background: var(--surface);
+  container: writing / inline-size;
+  box-shadow: 0 3px 16px #20284d07;
+}
+.ly-writing-side :is(header, footer, div, button, span) {
+  min-width: 0;
+}
+.ly-writing-side :is(h1, h2, h3, p, pre) {
+  margin: 0;
+}
+.ly-writing-bar,
+.ly-writing-title,
+.ly-writing-tools,
+.ly-writing-status,
+.ly-writing-review-title,
+.ly-writing-review-line,
+.ly-writing-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 17px;
+  flex: none;
+  flex-wrap: wrap;
+}
+.ly-writing-bar {
+  padding-block: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.ly-writing-bar b,
+.ly-writing-title span,
+.ly-writing-review-jump,
+.ly-writing-modes,
+.ly-writing-search,
+.ly-writing-tabs > div,
+.ly-writing-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ly-writing-bar b {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+.ly-writing-bar .text-btn,
+.ly-writing-status .text-btn,
+.ly-writing-review-line .text-btn,
+.ly-writing-confirm .text-btn,
+.ly-writing-review-title .text-btn {
+  font-size: 13px;
+}
+.ly-writing-title {
+  flex-wrap: nowrap;
+  padding-block: 12px 7px;
+}
+.ly-writing-title input {
+  font-size: 18px;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-weight: 660;
+  text-overflow: ellipsis;
+  flex: 1;
+  padding: 4px 1px;
+  border-bottom: 1px solid transparent;
+}
+.ly-writing-title input:focus {
+  border-bottom-color: var(--accent);
+}
+.ly-writing-title span {
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+  gap: 4px;
+}
+.ly-writing-title [data-status='ready'] svg {
+  color: var(--success);
+}
+.ly-writing-title [data-status='error'] {
+  color: var(--danger);
+}
+.ly-writing-tools {
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 0 15px 11px;
+}
+.ly-writing-modes,
+.ly-writing-tabs > div {
+  background: var(--panel);
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  padding: 3px;
+  gap: 3px;
+}
+.ly-writing-modes {
+  margin-right: auto;
+}
+.ly-writing-modes button,
+.ly-writing-tabs > div button {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.ly-writing-modes button[aria-pressed='true'],
+.ly-writing-tabs [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #191e3314;
+}
+.ly-writing-tools .icon-btn {
+  width: 33px;
+  height: 33px;
+}
+.ly-writing-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: clamp(20px, 5cqw, 42px) clamp(19px, 6cqw, 54px) 60px;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 430;
+  line-height: 1.95;
+  tab-size: 2;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
+.ly-writing-text:focus-visible {
+  box-shadow: inset 0 2px var(--accent-soft);
+}
+.ly-writing-text::selection {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  color: var(--text);
+}
+.ly-writing-status {
+  padding: 10px 16px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  gap: 15px;
+}
+.ly-writing-status > span,
+.ly-writing-review-title > span {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-writing-status > button:nth-child(2) > svg:last-child {
+  display: none;
+}
+.ly-writing-preview .lyx-reading {
+  height: 100%;
+  background: var(--panel);
+  padding: 14px;
+}
+.ly-writing-loading,
+.ly-writing-library header {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 13px;
+  padding: 24px 16px;
+  color: var(--muted);
+}
+.ly-writing-loading {
+  flex: 1;
+}
+.ly-writing-library {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px clamp(14px, 5cqw, 40px) 36px;
+}
+.ly-writing-library header {
+  max-width: 415px;
+  margin: 0 auto;
+}
+.ly-writing-library header > span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-writing-library h2 {
+  font-size: 20px;
+  color: var(--text);
+  letter-spacing: -0.035em;
+}
+.ly-writing-library header p {
+  font-size: 14px;
+  line-height: 1.8;
+}
+.ly-writing-create {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 26px;
+}
+.ly-writing-search {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.ly-writing-search:focus-within {
+  border-color: var(--accent);
+}
+.ly-writing-search input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  flex: 1;
+}
+.ly-writing-books {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  align-items: stretch;
+  grid-template-columns: 1fr;
+  margin-top: 13px;
+}
+.ly-writing-books > button {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  padding: 12px 10px;
+  border-radius: 10px;
+}
+.ly-writing-books > button span {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  flex: 1;
+}
+.ly-writing-books > button b,
+.ly-writing-books > button small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-writing-books b {
+  font-size: 14px;
+  font-weight: 590;
+}
+.ly-writing-books small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-writing-books svg {
+  color: var(--muted);
+}
+.ly-writing-books .footnote {
+  max-width: 34em;
+  text-align: center;
+  margin: 0 auto;
+}
+.ly-writing-pop {
+  width: min(570px, 100%);
+}
+.ly-writing-pop .field {
+  margin-block: 15px;
+}
+.ly-writing-excerpt {
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  background: var(--panel);
+  border-radius: 13px;
+  margin: 0 0 12px;
+}
+.ly-writing-excerpt summary,
+.ly-writing-change label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 570;
+  font-size: 13px;
+}
+.ly-writing-excerpt summary {
+  justify-content: space-between;
+}
+.ly-writing-excerpt[open] summary svg {
+  transform: rotate(180deg);
+}
+.ly-writing-excerpt pre,
+.ly-writing-stage pre,
+.ly-writing-change p {
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.84;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ly-writing-excerpt pre {
+  max-height: 25dvh;
+  overflow: auto;
+  margin: 9px 0 0;
+}
+.ly-writing-directions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ly-writing-directions button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 8px 13px;
+  color: var(--text);
+  font-size: 14px;
+}
+.ly-writing-directions button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ly-writing-account {
+  display: grid;
+  gap: 5px;
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 13px;
+  padding: 11px 14px;
+  margin: 13px 0;
+  overflow-wrap: anywhere;
+}
+.ly-writing-account small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-writing-review-jump {
+  font-size: 13px;
+  justify-content: space-between;
+  color: var(--accent);
+  background: var(--accent-soft);
+  width: 100%;
+  max-width: 360px;
+  padding: 11px 14px;
+  margin-block: 12px;
+  border-radius: 13px;
+  gap: 10px;
+  font-weight: 560;
+}
+.ly-writing-review-jump span {
+  margin-right: auto;
+}
+.ly-writing-revision {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.ly-writing-review-title {
+  padding-block: 5px 11px;
+  border-bottom: 1px solid var(--line);
+}
+.ly-writing-review-title > button:last-child {
+  display: none;
+}
+.ly-writing-review-line {
+  padding: 3px 0 12px;
+}
+.ly-writing-review-line b {
+  font-size: 14px;
+}
+.ly-writing-confirm {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+.ly-writing-confirm .text-btn {
+  margin-right: auto;
+}
+.ly-writing-diff-scroll,
+.ly-writing-stage {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 16px 20px 24px;
+}
+.ly-writing-stage {
+  line-height: 1.8;
+  color: var(--muted);
+}
+.ly-writing-stage > button {
+  margin-left: 12px;
+}
+.ly-writing-stage pre {
+  margin: 18px 0;
+  color: var(--text);
+}
+.ly-writing-stage details pre {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-writing-diff-scroll > small {
+  color: var(--muted);
+  display: block;
+  margin-bottom: 12px;
+}
+.ly-writing-change {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.ly-writing-change label {
+  padding: 10px 13px;
+}
+.ly-writing-change input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ly-writing-change > div {
+  padding: 10px 14px;
+  color: var(--text);
+}
+.ly-writing-change > div > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.ly-writing-change [data-side='before'] {
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+}
+.ly-writing-change [data-side='before'] span {
+  color: var(--danger);
+}
+.ly-writing-change [data-side='after'] {
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
+}
+.ly-writing-change [data-side='after'] span {
+  color: var(--success);
+}
+.ly-writing-change[data-skipped='true'] > div {
+  opacity: 0.65;
+  background: var(--panel);
+}
+.ly-writing-adjust {
+  margin: 8px 0 18px;
+}
+.ly-writing-adjust label {
+  font-size: 13px;
+  font-weight: 580;
+}
+.ly-writing-adjust textarea {
+  font-size: 15px;
+  line-height: 1.75;
+  resize: vertical;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 13px;
+  display: block;
+  width: 100%;
+  margin: 9px 0;
+}
+.ly-writing-caution,
+.ly-writing-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.7;
+  font-size: 13px;
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+.ly-writing-caution svg {
+  margin-top: 3px;
+}
+.ly-writing-revision .ly-writing-caution {
+  margin-bottom: 12px;
+}
+.ly-writing-alert {
+  padding: 10px 17px;
+  flex-wrap: wrap;
+}
+.ly-writing-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px 7px;
+  gap: 10px;
+}
+.ly-writing-tabs small {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.ly-writing-tabs > [role='group'] {
+  margin-right: auto;
+}
+.ly-writing-frame[data-mobile='true'] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+}
+.ly-writing-frame[data-mobile='true'] :is(.ly-writing-side, .ly-writing-chat) {
+  flex: 1;
+}
+.ly-writing-frame [aria-hidden='true']:is(.ly-writing-chat, .ly-writing-side) {
+  display: none;
+}
+.ly-writing-frame[data-mobile='true'] .ly-writing-bar {
+  display: none;
+}
+.ly-writing-frame[data-mobile='true'] .ly-writing-review-title > button:last-child {
+  display: flex;
+}
+.ly-writing-frame[data-mobile='true'] .ly-writing-side {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+@container writing (max-width:430px) {
+  .ly-writing-title {
+    padding: 9px 13px;
+  }
+  .ly-writing-title input {
+    font-size: 16px;
+  }
+  .ly-writing-tools {
+    padding: 0 10px 8px;
+    gap: 2px;
+  }
+  .ly-writing-tools .icon-btn {
+    width: 31px;
+    height: 33px;
+  }
+  .ly-writing-modes button {
+    padding: 5px 8px;
+  }
+  .ly-writing-text {
+    padding: 16px 16px 56px;
+  }
+  .ly-writing-status,
+  .ly-writing-confirm {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .ly-writing-confirm .btn.sm {
+    padding-inline: 10px;
+  }
+  .ly-writing-review-title {
+    padding: 5px 12px 10px;
+  }
+  .ly-writing-diff-scroll,
+  .ly-writing-stage {
+    padding: 14px;
+  }
+}
+@media (hover: hover) {
+  .ly-writing-books button:hover {
+    background: var(--panel);
+  }
+  .ly-writing-directions button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ly-writing-review-jump:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ly-writing-side,
+  .ly-writing-revision {
+    animation: ly-writing-appear 0.18s ease-out both;
+  }
+  @keyframes ly-writing-appear {
+    from {
+      opacity: 0.35;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

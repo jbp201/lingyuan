@@ -63,6 +63,7 @@ import { useJobs } from './core/workflow'
 import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
+import { WritingToggle } from './writing/Frame'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
 import { SettingsPage } from './ui/Personal'
 import Tasks from './ui/TaskCenter'
@@ -328,6 +329,7 @@ function Top({ settingUp }: { settingUp: boolean }) {
       <div className="top-tools">
         {t ? (
           <>
+            <WritingToggle thread={t} />
             <IconButton
               label="在对话中搜索"
               icon={Search}

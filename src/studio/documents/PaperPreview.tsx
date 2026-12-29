@@ -1,6 +1,6 @@
-import { useMemo, type RefObject } from 'react'
+import { useContext, useMemo, type RefObject } from 'react'
 import { Pilcrow } from 'lucide-react'
-import { Empty, useStudio } from '../shared'
+import { Empty, ServicesContext } from '../shared'
 import { CoverPage } from './PaperOptions'
 import { coverOf, layoutOf } from './layout'
 import { frontLabel, makePreview } from './thesis/preview'
@@ -16,14 +16,25 @@ import 'katex/dist/katex.min.css'
 interface Props {
   value: Paper
   title: string
+  openExternal?: (url: string) => void
   preview: RefObject<HTMLDivElement | null>
   reading: string
   structure: Heading[]
   focus: (at: number, end: number, scroll: boolean) => void
   citations: ReturnType<typeof compileCitations>
 }
-export function PaperPreview({ value, title, preview, reading, structure, focus, citations }: Props) {
-  const { openUrl } = useStudio()
+export function PaperPreview({
+  value,
+  title,
+  preview,
+  reading,
+  structure,
+  focus,
+  citations,
+  openExternal,
+}: Props) {
+  const services = useContext(ServicesContext)
+  const openUrl = openExternal ?? services?.openUrl
   const format = layoutOf(value)
   const { text } = value
   const planned = useMemo(
@@ -89,7 +100,7 @@ export function PaperPreview({ value, title, preview, reading, structure, focus,
                     if (href?.startsWith('#')) {
                       const target = preview.current?.querySelector('#' + CSS.escape(href.slice(1)))
                       target?.scrollIntoView({ block: 'center' })
-                    } else if (href) openUrl(href)
+                    } else if (href) openUrl?.(href)
                   }}
                 >
                   {children}

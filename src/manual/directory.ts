@@ -9,6 +9,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['materials', '发送与引用', '附件、选段与追问范围', 'home', '回到对话'],
   ['skills', '技能与工作流', '专题包、个人技能、团队', 'skills', '浏览技能市场'],
   ['studio', '科研与办公', '论文、文献、Word、Excel、PPT', 'studio', '打开科研办公'],
+  ['writing', '并排写作', '选段改写、逐处核对、回复入稿与 Word', 'studio', '打开科研办公'],
   ['reading', '多篇研读与回查', '多篇对照、原句、题录、文稿和证据表', 'studio', '进入科研办公'],
   ['defense', '编排答辩证据页', '论文、工作簿、图表、来源索引和逐页讲稿', 'studio', '打开科研办公'],
   ['pivot', '透视报表与月报', '分组、明细、按月汇总与刷新', 'studio', '打开科研办公'],

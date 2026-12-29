@@ -58,6 +58,8 @@ import { markSeen } from '../core/activity'
 import { priorRequest } from '../core/recovery'
 import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
+import WritingFrame from '../writing/Frame'
+import { choosePaper, showResult, useWriter, changeTarget } from '../writing/state'
 import { usageCoverage } from '../core/receipts'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
@@ -86,6 +88,37 @@ import { platform } from '../platform'
 
 type EditorAction = (entry: ChatEntry) => void
 type MessageProps = { entry: ChatEntry; thread: ChatThread; edit?: EditorAction }
+function ArtifactLabel({ id, title }: { id: string; title: string }) {
+  const [display, set] = useState<string>()
+  useEffect(() => {
+    let live = true
+    const owner = scope()
+    let detach: (() => void) | undefined
+    void import('../studio/library')
+      .then(({ studioLabel, changeEvent }) => {
+        if (!live) return
+        const read = () =>
+          void studioLabel(id, owner)
+            .then((current) => {
+              if (live && scope() === owner) set(current)
+            })
+            .catch(() => {})
+        const updated = (event: Event) => {
+          const item = (event as CustomEvent<{ scope: string; id: string }>).detail
+          if (item?.scope === owner && item.id === id) read()
+        }
+        addEventListener(changeEvent, updated)
+        detach = () => removeEventListener(changeEvent, updated)
+        read()
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+      detach?.()
+    }
+  }, [id])
+  return <strong title={display || title}>{display || title}</strong>
+}
 function stageAgain(thread: ChatThread, m: ChatEntry) {
   if (ui().thread !== thread.id) return
   if (ui().draft !== m.text || ui().attachments !== m.attachments) saveAside(thread.id)
@@ -100,10 +133,14 @@ function stageAgain(thread: ChatThread, m: ChatEntry) {
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())
 }
 export function MessageActions({ entry, thread, edit }: MessageProps) {
+  const inPaper = useWriter(
+    (s) => s.target?.thread === thread.id && !!s.target.document && !s.target.result,
+  )
   const coverage = usageCoverage(entry.usage, entry.rounds)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const create = async (kind: StudioKind) => {
+  const create = async (kind: StudioKind, alongside = false) => {
+    const origin = scope()
     setSaving(true)
     try {
       const { createStudioItem } = await import('../studio/library')
@@ -114,8 +151,9 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
           kind,
           text: entry.text + (kind === 'document' ? sourceList(entry) : ''),
         },
-        scope(),
+        origin,
       )
+      if (origin !== scope()) return
       if (!thread.origin) {
         patchThread(thread.id, (t) => ({
           updated: Math.max(t.updated + 1, Date.now()),
@@ -131,7 +169,8 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
         notifyThread(thread.id, true)
       }
       setOpen(false)
-      openStudio({ kind, itemId: item.id })
+      if (alongside && kind === 'document' && !thread.origin) choosePaper(thread.id, item.id)
+      else openStudio({ kind, itemId: item.id })
     } catch (e) {
       warn(e)
     } finally {
@@ -154,6 +193,11 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
   const draftFirst = entry.mode === 'execute' || entry.state === 'stopped' || entry.state === 'failed'
   const retry = () => {
     const source = priorRequest(thread, entry)
+    if (source?.writing && !edit) {
+      choosePaper(thread.id, source.writing.id)
+      toast('从文稿重新选段，可以按当前内容再次提问。')
+      return
+    }
     if (source && edit) return edit(source)
     if (source && (draftFirst || ui().draft.trim() || ui().attachments.length))
       return stageAgain(thread, source)
@@ -183,6 +227,19 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
           />
           <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note} />
           <AnswerToPlan entry={entry} thread={thread} />
+          {!thread.origin && !edit && !entry.writingResult && entry.state === 'done' && (
+            <IconButton
+              label={inPaper ? '写入当前文稿' : '把回复建为并排文稿'}
+              size={15}
+              icon={PenLine}
+              disabled={saving}
+              onClick={() =>
+                inPaper
+                  ? changeTarget({ insert: entry.id, mobile: 'paper' })
+                  : void create('document', true)
+              }
+            />
+          )}
           <IconButton
             icon={FileDown}
             size={15}
@@ -476,6 +533,21 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           </details>
         ))}
       {m.text && <AnswerText thread={t} entry={m} />}
+      {!edit && !t.origin && m.writingResult && m.state === 'done' && (
+        <button className="ly-writing-review-jump" onClick={() => showResult(t, m)}>
+          <PenLine size={16} />
+          <span>
+            {m.writingResult.resolution === 'copy'
+              ? '查看修订副本'
+              : m.writingResult.resolution === 'applied'
+                ? '曾采用 ' + (m.writingResult.count || 1) + ' 处 · 查看记录'
+                : m.writingResult.resolution === 'dismissed'
+                  ? '已保留原文 · 查看建议'
+                  : '对照选段与建议'}
+          </span>
+          <ArrowRight size={16} />
+        </button>
+      )}
       {m.plan && <PlanCard entry={m} thread={t} />}
       {!!m.questions?.length && <Questions entry={m} thread={t} />}
       {!t.sourceUnavailable && m.state === 'running' && !m.text && (
@@ -586,11 +658,17 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           >
             <FileText size={22} />
             <span className="row-data">
-              <strong>{item.title}</strong>
+              <ArtifactLabel id={item.id} title={item.title} />
               <small>{kindLabels[item.kind]} · 打开编辑</small>
             </span>
             <ArrowRight size={16} />
           </button>
+          {item.kind === 'document' && !edit && !t.origin && (
+            <button className="ly-revise-copy" onClick={() => choosePaper(t.id, item.id)}>
+              <PenLine size={14} />
+              并排编辑
+            </button>
+          )}
           {['document', 'sheet', 'slides'].includes(item.kind) && (
             <button
               className="ly-revise-copy"
@@ -860,80 +938,82 @@ export default function ThreadView() {
     center >= 0 ? Math.min(thread.entries.length, center + 1 + followingCount) : thread.entries.length
   const start = Math.max(0, (center >= 0 ? center + 15 : end) - limit)
   return (
-    <div className="thread-view">
-      {center >= 0 && (
-        <div className="ly-found-row">
-          第 {center + 1} 条消息
-          <button className="text-btn" onClick={() => show({ search: true, searchWithin: tid })}>
-            继续查找
-          </button>
-          <button className="text-btn" onClick={goBottom}>
-            回到最新
-          </button>
+    <WritingFrame thread={thread}>
+      <div className="thread-view">
+        {center >= 0 && (
+          <div className="ly-found-row">
+            第 {center + 1} 条消息
+            <button className="text-btn" onClick={() => show({ search: true, searchWithin: tid })}>
+              继续查找
+            </button>
+            <button className="text-btn" onClick={goBottom}>
+              回到最新
+            </button>
+          </div>
+        )}
+        {thread.origin && <RemoteStrip thread={thread} />}
+        <PlanBar thread={thread} />
+        {!thread.origin && !thread.private && <TaskFiles key={thread.id} thread={thread.id} />}
+        <div
+          className="message-scroll"
+          ref={scroller}
+          onScroll={(e) => {
+            const p = e.currentTarget
+            following.current = p.scrollHeight - p.scrollTop - p.clientHeight < 110
+            setBelow(!following.current)
+          }}
+        >
+          <div className="message-inner">
+            {start > 0 && (
+              <button
+                className="btn"
+                onClick={() => {
+                  const p = scroller.current!
+                  const old = p.scrollHeight
+                  following.current = false
+                  setLimit(limit + 40)
+                  requestAnimationFrame(() => (p.scrollTop += p.scrollHeight - old))
+                }}
+              >
+                查看更早消息
+              </button>
+            )}
+            {thread.entries.slice(start, end).map((m) => (
+              <Fragment key={m.id}>
+                {!thread.sourceUnavailable && thread.historyGaps?.includes(m.id) && (
+                  <Earlier thread={thread} before={m.id} />
+                )}
+                {m.id === focus ? (
+                  <div ref={target} key={m.id} className="ly-found-message">
+                    <Message entry={m} thread={thread} />
+                  </div>
+                ) : (
+                  <Message entry={m} key={m.id} thread={thread} />
+                )}
+              </Fragment>
+            ))}
+            {end < thread.entries.length && (
+              <button className="btn" onClick={() => extend(followingCount + 32)}>
+                查看后续消息
+              </button>
+            )}
+          </div>
         </div>
-      )}
-      {thread.origin && <RemoteStrip thread={thread} />}
-      <PlanBar thread={thread} />
-      {!thread.origin && !thread.private && <TaskFiles key={thread.id} thread={thread.id} />}
-      <div
-        className="message-scroll"
-        ref={scroller}
-        onScroll={(e) => {
-          const p = e.currentTarget
-          following.current = p.scrollHeight - p.scrollTop - p.clientHeight < 110
-          setBelow(!following.current)
-        }}
-      >
-        <div className="message-inner">
-          {start > 0 && (
-            <button
-              className="btn"
-              onClick={() => {
-                const p = scroller.current!
-                const old = p.scrollHeight
-                following.current = false
-                setLimit(limit + 40)
-                requestAnimationFrame(() => (p.scrollTop += p.scrollHeight - old))
-              }}
-            >
-              查看更早消息
-            </button>
+        <div className="compose-dock">
+          <DispatchHistory thread={thread.id} compact />
+          {below && !focus && (
+            <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
           )}
-          {thread.entries.slice(start, end).map((m) => (
-            <Fragment key={m.id}>
-              {!thread.sourceUnavailable && thread.historyGaps?.includes(m.id) && (
-                <Earlier thread={thread} before={m.id} />
-              )}
-              {m.id === focus ? (
-                <div ref={target} key={m.id} className="ly-found-message">
-                  <Message entry={m} thread={thread} />
-                </div>
-              ) : (
-                <Message entry={m} key={m.id} thread={thread} />
-              )}
-            </Fragment>
-          ))}
-          {end < thread.entries.length && (
-            <button className="btn" onClick={() => extend(followingCount + 32)}>
-              查看后续消息
-            </button>
+          {thread.sourceUnavailable ? (
+            <p className="hint">共享已停止或配对已解除，当前显示最后一次同步的记录。</p>
+          ) : (
+            <>
+              <Composer thread={thread} />
+              <div className="hint">重要内容请对照原始材料核实</div>
+            </>
           )}
         </div>
       </div>
-      <div className="compose-dock">
-        <DispatchHistory thread={thread.id} compact />
-        {below && !focus && (
-          <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
-        )}
-        {thread.sourceUnavailable ? (
-          <p className="hint">共享已停止或配对已解除，当前显示最后一次同步的记录。</p>
-        ) : (
-          <>
-            <Composer thread={thread} />
-            <div className="hint">重要内容请对照原始材料核实</div>
-          </>
-        )}
-      </div>
-    </div>
+    </WritingFrame>
   )
 }

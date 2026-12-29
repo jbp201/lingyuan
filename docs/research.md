@@ -1,4 +1,4 @@
-# 灵元 3.0 设计参考
+# 灵元设计参考
 
 2026 年 12 月 28 日
 
@@ -32,3 +32,4 @@
 - [Gemini Notebook 的笔记来源](https://support.google.com/gemininotebook/answer/16262519?hl=en)支持勾选资料。灵元在计划的每一步单独记录选择，并允许从回答回看当轮实际附入的范围。
 - [GitHub Projects 的项目视图](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/quickstart-for-projects)为跟踪进展提供了参考。灵元的项目日程使用同一批本机记录生成里程碑、看板和进度简报。
 - [New API 用户日志导出](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/controller/log.go)在逐条传输后返回最终状态和总数。灵元核对这个数目后再生成用量分析，按[记录类型](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/model/log.go)分开消费、退款与错误。
+- [Open WebUI Notes](https://docs.openwebui.com/features/notes/)、[ChatGPT for Word](https://help.openai.com/zh-hans-cn/articles/20001526-chatgpt-for-word) 和 [Gemini Canvas](https://support.google.com/gemini/answer/16047321?co=GENIE.Platform%3DAndroid&hl=en-SC) 为对话与稿件之间的切换提供了参考。灵元从本机作品直接打开并排写作，按选段独立发送，保留旧稿与逐处取舍后的实际文字。

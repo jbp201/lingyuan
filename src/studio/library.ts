@@ -101,6 +101,10 @@ export async function listStudioItems(scope = defaultScope): Promise<StudioSumma
   return items.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
+export async function studioLabel(id: string, scope = defaultScope) {
+  return (await (await db()).get('summaries', [scope, id]))?.title
+}
+
 export async function loadWork(id: string, scope = defaultScope): Promise<Work> {
   const value = await (await db()).get('works', [scope, id])
   if (!value) throw new Error('没有找到这份作品，请确认当前账号或重新导入。')

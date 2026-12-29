@@ -15,6 +15,7 @@ import type { BilingualRequest } from '../bilingual/contract'
 import type { TaskQuestion } from './questions'
 import type { PlanLink, WorkPlan } from '../plans/state'
 import type { SharedPlan } from '../plans/transfer'
+import type { WritingTarget, WritingResult } from '../writing/contracts'
 export type PageId =
   | 'home'
   | 'thread'
@@ -112,6 +113,8 @@ export type Approval = Omit<ApprovalRequest, 'args'> & { at: number }
 export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | 'queued'
 export type ChatEntry = {
   id: string
+  writing?: WritingTarget
+  writingResult?: WritingResult
   questions?: TaskQuestion[]
   plan?: WorkPlan
   planStep?: PlanLink
@@ -155,6 +158,9 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  /** Existing local works opened alongside this thread; never sent to paired devices. */
+  openPapers?: string[]
+  writingDesk?: string
   chatBinding?: string
   activity?: { id: string; at: number; read: boolean }
   usePriorMaterials?: boolean
