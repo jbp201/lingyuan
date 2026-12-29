@@ -28,6 +28,9 @@ const examples={
   notes:{title:'留住原话，\n也记下下一步。',text:'用 Markdown 写下会议重点和研究记录。回看前一版，或把一条笔记转成日程、文稿和可检索的资料。',type:'笔记　版本　待办',alt:'桌面端编辑和预览虚构课题的组会备忘'},
   python:{title:'带着数据，\n离线跑一次分析。',text:'Python 环境、NumPy 和 pandas 都在安装包里。从附带的样本开始，或选择本机数据。查看趋势与结果，保存为 Excel 文件。',type:'PYTHON　CSV　XLSX',alt:'在灵元 Python 实验室运行两组观测值趋势分析'},
   office:{title:'同一份课题，\n从开题写到答辩。',text:'从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。',type:'DOCX　XLSX　PPTX',alt:'灵元办公模板和作品库'},
+  pagePlans:{title:'两份 PDF，\n按你说的顺序排。',text:'在对话里选好原件，写下“各取首页，合并成一份”。本机先排出缩略图，核对页序，再导出新文件。也可以分别拆卷。',type:'PDF　合并　拆分　转向',alt:'核对两份合成活动资料的原页码、组合顺序和缩略图',article:'pdf-plans',asset:'page-plans.png'},
+  sourceCheck:{title:'这句话的依据，\n回到网页核对。',text:'联网查证后，区分回答引用的网页和只出现在检索记录里的条目。勾选所需材料，生成一张带网址、日期和核对栏的 Excel。',type:'网页出处　XLSX',alt:'两条模拟来源记录和回答片段，支持按站点筛选',article:'chat-files',asset:'source-check.png'},
+  localTool:{title:'常用的小工具，\n不用每次重做。',text:'保存对话生成的离线网页，按名字找到它。做一份修订副本，确认后另存新版本，原来的版本也可以随时切回。',type:'HTML　CSS　JS　ZIP',alt:'灵元工具箱内的活动分账器，232 元由八人分摊',article:'toolbox',asset:'local-tool.png'},
   slideThemes:{title:'先看自己的内容，\n再决定演示风格。',text:'直接在对话里翻页，对比四种新版式。看一眼你的长标题、表格和图表，再选喜欢的一版另存。',type:'演示预览　PPTX',alt:'用演示稿的实际页面对比四种排版风格',article:'presentation-designs',asset:'slide-themes.png'},
   wordLayout:{title:'带上学院样稿，\n整理自己的文稿。',text:'在对话里核对 Word，选择现成版式或从本机样稿读取格式。逐项检查标题、段落和表格，保留原件，再导出一份新文档。',type:'版式读取　DOCX　DOTX',alt:'用课程讲义核对文稿版式和导出选项',article:'word-delivery',asset:'word-layout.png'},
   revisionCompare:{title:'第几页改了哪里，\n并排看清楚。',text:'继续在对话中调整一份演示稿。逐页核对内容与顺序，按需展开文字差异。满意后保存副本，原稿仍然可用。',type:'演示修订　内容对照',alt:'演示修订中逐页查看原件和修改后的结果',article:'chat-files',asset:'revision-compare.png'},
@@ -178,6 +181,8 @@ copyPrompt.addEventListener('click',async()=>{
 })
 
 const phoneCaptions={
+  mobilePdf:'手机核对两份活动 PDF 材料的原始页码与新顺序',
+  mobileQuote:'在手机上把回复排成分享图，核对被遮盖的内容',
   mobileOcr:'灵元多页识字，重排照片，逐页核对提取的文字',
   mobileDay:'灵元手机端可直接拍照、选图、导入文件或录音',
   mobileAdd:'对话里添加照片和文档、选技能或查找知识库证据',
@@ -192,7 +197,8 @@ for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('cli
   const mode=b.dataset.phone
   if(!Object.hasOwn(phoneCaptions,mode))return
   const image=$('#relay-screen')
-  image.src='./media/'+(mode==='mobileOcr'?'multi-page-ocr.png':mode+(['mobileDay','mobileAdd'].includes(mode)?'.png':'.webp'))
+  const photos={mobileOcr:'multi-page-ocr.png',mobilePdf:'phone-pdf.png',mobileQuote:'phone-quote.png',mobileDay:'mobileDay.png',mobileAdd:'mobileAdd.png'}
+  image.src='./media/'+(photos[mode]||mode+'.webp')
   image.alt=phoneCaptions[mode]
   document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))
   if(matchMedia('(max-width:730px)').matches)image.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})

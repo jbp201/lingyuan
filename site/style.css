@@ -243,6 +243,15 @@ footer>div a{font-size:13px}
 #example-download small,#example-note{font-size:13px;line-height:1.6;color:var(--muted)}
 #example-download small{display:block;margin-top:4px}
 #example-note{margin-top:16px;max-width:55em}
+.keep-tools{margin-top:30px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px 38px;align-items:center;border-top:1px solid var(--line);padding-top:24px}
+.keep-tools h3{font-size:18px;line-height:1.45;font-weight:630}
+.keep-tools p,.keep-tools span{font-size:14px;color:var(--muted);line-height:1.7}
+.keep-tools p{margin:6px 0 0}
+.keep-tools p a{white-space:nowrap;color:var(--accent)}
+.keep-tools>a{display:grid;gap:3px;min-height:48px;padding:6px 2px}
+.keep-tools>a:hover span,.keep-tools>a:hover b{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.keep-tools b{font-weight:620}
+@media(max-width:800px){.keep-tools{grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:22px}.keep-tools>div{grid-column:1/-1}.keep-tools span{font-size:13px}}
 @media(max-width:930px){
  .example-tabs{gap:5px}
  .example-tabs button{padding-inline:9px}

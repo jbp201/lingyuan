@@ -1,7 +1,7 @@
 {
   "name": "lingyuan-workbench",
-  "version": "3.5.0",
-  "androidVersionCode": 35001,
+  "version": "3.6.0",
+  "androidVersionCode": 36000,
   "private": true,
   "description": "灵元 · 为研究、创作与开发而生的个人智能工作台",
   "author": "Lingyuan",
@@ -27,7 +27,9 @@
     "build:checker": "node scripts/release-worker.mjs",
     "workshop:build": "node scripts/build-workshop.mjs",
     "workshop:check": "node scripts/build-workshop.mjs --check",
-    "classroom:check": "node scripts/classroom/build.mjs --check"
+    "classroom:check": "node scripts/classroom/build.mjs --check",
+    "personal:build": "node scripts/personal-tools.mjs",
+    "personal:check": "node scripts/personal-tools.mjs --check"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",

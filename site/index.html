@@ -58,6 +58,14 @@
         </a>
       </div>
       <p id="example-note">可直接下载查看。打开灵元后粘贴任务，换成你自己的主题再发送。</p>
+      <div class="keep-tools" id="local-tools">
+        <div>
+          <h3>经常用的网页，留在工具箱</h3>
+          <p>下载 ZIP，在「我的小工具」中导入。核对源码后就能离线使用。<a href="./manual.html#chapter-toolbox">查看用法 ↗</a></p>
+        </div>
+        <a href="./samples/split-tool.zip" download><b>活动分账</b><span>同伴平摊，算到分 ↓</span></a>
+        <a href="./samples/rehearse-tool.zip" download><b>答辩计时</b><span>排练与超时提醒 ↓</span></a>
+      </div>
     </section>
     <section class="showcase wrap" id="showcase">
       <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>切换下方工具，查看灵元实际界面。截图中的账号、材料和用量均为演示数据。</p></div>
@@ -71,6 +79,9 @@
       </div>
       <div class="switches" role="group" aria-label="切换功能预览">
         <button type="button" aria-pressed="true" data-mode="office" data-series="office">科研办公</button>
+        <button type="button" aria-pressed="false" data-mode="pagePlans" data-series="office">本机排页</button>
+        <button type="button" aria-pressed="false" data-mode="sourceCheck" data-series="research">来源核对</button>
+        <button type="button" aria-pressed="false" data-mode="localTool" data-series="create">我的小工具</button>
         <button type="button" aria-pressed="false" data-mode="slideThemes" data-series="office">演示风格</button>
         <button type="button" aria-pressed="false" data-mode="revisionCompare" data-series="office">逐页修订</button>
         <button type="button" aria-pressed="false" data-mode="wordLayout" data-series="office">Word 版式</button>
@@ -111,7 +122,7 @@
       </div>
       <div class="feature-steer" role="group" aria-label="浏览工作台截图">
         <button type="button" data-shift="-1" aria-label="上一个工具">←</button>
-        <span id="feature-number">01 / 24</span>
+        <span id="feature-number">01 / 31</span>
         <button type="button" data-shift="1" aria-label="下一个工具">→</button>
       </div>
     </section>
@@ -125,6 +136,8 @@
             <button type="button" data-phone="mobileDay" aria-pressed="false">拍照与录音</button>
             <button type="button" data-phone="mobileAdd" aria-pressed="false">添加材料</button>
             <button type="button" data-phone="mobileOcr" aria-pressed="false">多页识字</button>
+            <button type="button" data-phone="mobilePdf" aria-pressed="false">核对页序</button>
+            <button type="button" data-phone="mobileQuote" aria-pressed="false">做分享图</button>
             <button type="button" data-phone="mobileList" aria-pressed="true">任务中心</button>
             <button type="button" data-phone="mobileProgress" aria-pressed="false">跟进进度</button>
             <button type="button" data-phone="mobileTask" aria-pressed="false">审核操作</button>
@@ -145,7 +158,7 @@
       <div class="skill-poster">
         <p class="eyebrow">03　技能市场</p>
         <h2>让熟悉的搭档<br>加入这次工作</h2>
-        <p>灵元提供 52 个内置技能和 20 份内置任务模板。另有 <span id="skill-count">104</span> 个扩展可离线选用，按 16 组专题挑选，其中 <span id="practice-count">16</span> 个附带演练和专属模板。</p>
+        <p>灵元提供 52 个内置技能和 20 份内置任务模板。另有 <span id="skill-count">128</span> 个扩展可离线选用，可按 22 组专题挑选，其中 <span id="practice-count">16</span> 个附带演练和专属模板。</p>
         <div class="market-entry">
           <button id="show-skills" class="cta clear" type="button" aria-controls="catalog" aria-expanded="false">浏览灵元精选 <span>↓</span></button>
           <button id="show-practice" type="button" aria-controls="catalog">看演练 <span aria-hidden="true">↗</span></button>

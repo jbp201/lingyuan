@@ -19,7 +19,11 @@
 
 **[从一句话拿到文件](docs/chat-files.md)**　选择模型后，输入「给读书会做一份 4 页可编辑的 PPT」。打开结果卡即可编辑、保存或交给另一台设备。写代码时直接打开项目文件夹，同一目录下可以开多条对话，分别选择模型和思考强度。项目写入和 Windows 窗口操作有独立的审核步骤。
 
-**在手机上随手记录**　拍照、选图、导入文件或录音。一次可整理 20 张照片，逐张调整方向与顺序，在本机核对文字，再把需要的部分交给模型。跨设备时，从「任务」跟进另一台设备正在做的事。
+**在手机上随手记录**　拍照、选图、导入文件或录音。一次可整理 20 张照片，逐张调整方向与顺序，在本机核对文字，再把需要的部分交给模型。可以[把问答做成分享图](docs/share-pictures.md)，先检查摘录与遮盖，再决定是否分享。跨设备时，从「任务」跟进另一台设备正在做的事。
+
+**从材料直接做到成品**　用「＋ → 本机处理 PDF」[排页和分卷](docs/pdf-plans.md)。在项目里输入 `@研究报告.pdf:2-4` 选取原页文字。支持联网查证的模型可在一次请求后制作带来源的文件，网页核对表可在本机单独生成。
+
+**把网页收进工具箱**　从「我的小工具」导入[活动分账](site/samples/split-tool.zip)和[答辩计时](site/samples/rehearse-tool.zip)。也可以保存对话里制作的离线网页、修订副本、切回早先版本。工具按设备与账号空间独立保存，详见[操作指南](docs/toolbox.md)。
 
 **直接打开示例**　[带公式的书市预算](site/samples/book-fair.xlsx)　·　[数字校对讲义](site/samples/lesson-notes.docx)　·　[静读时钟源码](site/samples/reading-clock.zip)。在对话里接着修改已有文件，逐页或逐项查看差异，单独保存修订副本。阅读[文稿版式](docs/word-delivery.md)、[演示设计](docs/presentation-designs.md)和[对话题录](docs/paper-cards.md)的操作说明。
 
@@ -130,7 +134,7 @@
 
 - [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。将多文件选区、Git 差异和诊断位置加入草稿。核对变更与命令后再执行。内置网页和 JavaScript 示例可以独立运行，已有项目的编译和版本控制仍可能需要其工具链。
 - [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
-- [技能市场](docs/skills.md)内置 52 项技能和 20 份任务模板，另有 104 项可选扩展、16 个专题包与 16 份带练习的扩展模板。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
+- [技能市场](docs/skills.md)内置 52 项技能和 20 份任务模板，另有 128 项可选扩展、22 个专题包与 16 份带练习的扩展模板。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
 - [灵元课堂](docs/classroom.md)支持断网作答，学生导出答题卡，教师最多一次汇总 30 份到 Excel。另附 8 页学生练习册、4 页教师核对要点和 16 份任务模板。[学生包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Student.zip) · [教师包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Teacher.zip)
 
 ## 灵元账号

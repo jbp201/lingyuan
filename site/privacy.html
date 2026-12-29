@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>数据与隐私 · 灵元</title><link rel="icon" href="./media/mark.svg"><link rel="stylesheet" href="./style.css"></head>
 <body><nav class="nav wrap"><a class="logo" href="./"><img width="38" height="38" src="./media/mark.svg" alt=""><strong>灵元</strong><span>Lingyuan</span></a><div><a href="./">工作台</a><a href="./guide.html">指南</a><a href="./privacy.html">隐私</a><a href="https://github.com/jbp201/lingyuan" rel="noreferrer">GitHub ↗</a></div><a class="cta small" href="./#download">下载灵元</a></nav>
-<main class="document wrap"><aside><a href="#local">本机数据</a><a href="#model">模型调用</a><a href="#relay">设备接力</a><a href="#phone">安卓权限</a><a href="#sharing">导出和移除</a></aside><article><p class="eyebrow">LINGYUAN / 3.5</p><h1>数据与隐私</h1>
+<main class="document wrap"><aside><a href="#local">本机数据</a><a href="#model">模型调用</a><a href="#relay">设备接力</a><a href="#phone">安卓权限</a><a href="#sharing">导出和移除</a></aside><article><p class="eyebrow">LINGYUAN / 3.6</p><h1>数据与隐私</h1>
 
 <p>本页说明灵元工作台在不同任务中处理的数据。应用使用灵元账号和模型服务时，站点及所选服务商还会按各自的规则处理请求。</p>
 <h2 id="local">本机保存什么</h2>
@@ -21,6 +21,11 @@
 <li>登录时使用站点页面或个人访问令牌。模型目录、账号信息、令牌状态、用量和费率通过站点接口获取。</li>
 <li>查看「登录设备」时，灵元会向站点请求当前账号的登录列表。设备名称根据客户端信息推断，界面只显示部分网络地址。退出指定登录不会解除设备配对。灵元模型令牌的密钥仅在当前登录会话的内存中短时复用，最长五分钟。客户端不会把这份缓存写入本机文件。</li>
 <li>修订文稿、表格、演示或一组源码时，请查看这次准备交给模型的文字、单元格或文件。材料可能含有客户信息、密钥和注释。演示稿的讲者备注默认不加入修订内容。请一并核对已有对话上下文。</li>
+<li>联网查证由当前模型服务处理。灵元可根据回答和服务返回的来源在本机生成文稿、表格、演示或 PDF。文件可能含来源网址、网页标题和原始摘录，请在分享前检查个人信息。</li>
+<li>项目内引用 PDF、Word、演示和工作簿时，选择并核对的是提取后的文字。选择本机 PDF 排页不会将原件上传。可选的模型排页会带上本次要求、原件代号与页数，名称需要另外选择。</li>
+<li>「我的小工具」在本机单独保存页面源码和各次版本。打开工具才运行，隔离页面不适合输入私密资料。移除工具不会删除原对话。换机前请另存需要的文件。</li>
+<li>分享图在本机生成。自动遮盖可能遗漏信息，导出前请逐页核对，必要时补画不透明遮盖。已导出的图片不会随原消息一同删除。</li>
+<li>网页与源文件的副本需要原设备同意才能传输。申请会显示接收方与文件，消息文本仍按原共享规则处理。已传出的内容无法通过停止后续传输收回。</li>
 <li>智能模式可能为明确要求的文件直接创建新的本机作品。关联项目文件夹后，模型可检索、读取工作目录中的可用文件。写入项目和运行命令会单独请求确认。对话文件由本机消息与作品整理，不会自动发布或上传。</li>
 <li>Windows 的「电脑操作」仅面向你选择的窗口。灵元在本机列出窗口，读取目标应用公开的可见控件。模型只会接收你批准的相关控件摘要和操作回执。控件名称和状态可能包含私人文字。输入框原文与整屏图像不会通过此工具采集。授权限定一条本机对话并停止设备同步，无法撤回已经同步的内容。执行后可在授权栏暂停或撤销后续访问。</li>
 <li>提交模型任务时，会将你的输入、必要的历史消息、选择的附件、任务指令和所用工具的结果发送至对应服务。编程助手可能读取并提交当前已授权项目中的代码。先核对保密要求和材料权限。</li>
