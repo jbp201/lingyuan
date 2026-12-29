@@ -22,6 +22,7 @@ export type FileChoice = {
   rank: number
   size?: number
   kind: 'saved' | 'draft' | 'selection'
+  tabOnly?: boolean
   position?: string
 }
 export type Lines = { from: number; to: number }
@@ -80,6 +81,7 @@ export function fileChoices(
   state: CodeState,
   project: WorkspaceProject,
   selection?: CodeSelection,
+  tabOnly = false,
 ): Source[] {
   if (state.opening || state.project?.lease !== project.lease || state.project.id !== project.id) return []
   const rows: Source[] = []
@@ -97,9 +99,11 @@ export function fileChoices(
         : '编辑器选段'
       : draft
         ? '未保存草稿'
-        : project.kind === 'desktop'
-          ? '磁盘文件'
-          : '内置项目'
+        : tabOnly
+          ? '编程台标签'
+          : project.kind === 'desktop'
+            ? '磁盘文件'
+            : '内置项目'
     const basename = path.slice(path.lastIndexOf('/') + 1)
     const file: FileChoice = {
       projectId: project.id,
@@ -107,6 +111,7 @@ export function fileChoices(
       path,
       basename,
       kind,
+      tabOnly,
       normalized: normalize(path),
       filename: normalize(basename),
       rank: pick ? 9 : path === state.active ? 7 : draft ? 6 : tab ? 4 : 0,
@@ -126,6 +131,10 @@ export function fileChoices(
   }
   if (selection && selection.text.length && tabs.has(selection.path))
     add(selection.path, 0, undefined, selection)
+  if (tabOnly) {
+    for (const tab of tabs.values()) add(tab.path, 0, tab.base?.size)
+    return rows
+  }
   for (const f of state.files) {
     if (seen.has(f.path)) continue
     if (drafts.has(f.path.toLowerCase()) && !dirty(tabs.get(f.path))) continue
@@ -239,14 +248,22 @@ export async function readChoice(
     }
   }
   const draft = choice.kind === 'draft'
+  const editor = draft || choice.tabOnly
+  if (editor && !current) throw changed()
   if (dirty(current) !== draft || (!draft && hasDraft())) throw changed()
-  const disk = draft ? undefined : await work.read(path, lease)
+  const disk = editor ? undefined : await work.read(path, lease)
   valid()
   if (dirty(active()) !== draft || (!draft && hasDraft()) || (disk && disk.path !== path)) throw changed()
-  const text = draft ? current!.text : disk!.text
+  const text = editor ? current!.text : disk!.text
   validateText(text)
   if (!text.trim()) throw Error('这个文件没有可引用的文字。')
-  const source = draft ? '未保存草稿' : work.project?.kind === 'desktop' ? '磁盘文件' : '内置项目'
+  const source = draft
+    ? '未保存草稿'
+    : choice.tabOnly
+      ? '编程台标签'
+      : work.project?.kind === 'desktop'
+        ? '磁盘文件'
+        : '内置项目'
   const index = indexSource({ path, text }, draft)
   const lines = index.count - (text.endsWith('\n') ? 1 : 0)
   const portion = (from: number, to: number) => {
@@ -294,9 +311,11 @@ export async function readChoice(
   const note = [
     draft
       ? '取自编辑器中尚未保存的内容，不会改动项目文件。'
-      : current?.base && current.base.version !== disk?.version
-        ? '文件在编辑器外有更新，下面是当前已保存的内容。'
-        : '',
+      : choice.tabOnly
+        ? '使用已打开的编辑器内容，不另读磁盘。'
+        : current?.base && current.base.version !== disk?.version
+          ? '文件在编辑器外有更新，下面是当前已保存的内容。'
+          : '',
     limited ? '文件较长，已选取开头一段。可按原文件行号调整。' : '',
   ]
     .filter(Boolean)
@@ -313,9 +332,14 @@ export async function readChoice(
     portion,
     verify: async () => {
       valid()
-      if (draft) {
+      if (editor) {
         const next = active()
-        if (!dirty(next) || next?.base?.version !== current?.base?.version || next?.text !== text)
+        if (
+          !next ||
+          dirty(next) !== draft ||
+          next.base?.version !== current?.base?.version ||
+          next.text !== text
+        )
           throw changed()
       } else {
         const next = await work.read(path, lease)

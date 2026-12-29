@@ -5,16 +5,25 @@ import { MAX_CONTEXT_CHARS, MAX_CONTEXT_PARTS } from '../../code/context-parts'
 import './copies.css'
 
 const prefix = 'project-quote:'
-export const originOf = (owner: string, id: string, name: string) =>
-  prefix + JSON.stringify([owner, id, name])
+export const originOf = (owner: string, id: string, name: string, tabsOnly = false) =>
+  prefix + JSON.stringify(tabsOnly ? [owner, id, name, 'tab'] : [owner, id, name])
 export const isCodeCopy = (file: Attachment) =>
   file.kind === 'file' && file.id.startsWith('lyc_') && file.source?.startsWith(prefix)
 
 function location(value: Attachment) {
   try {
     const origin = JSON.parse((value.source ?? '').slice(prefix.length))
-    if (Array.isArray(origin) && origin.length === 3 && origin.every((item) => typeof item === 'string')) {
-      return { owner: origin[0] as string, project: origin[1] as string, name: origin[2] as string }
+    if (
+      Array.isArray(origin) &&
+      (origin.length === 3 || (origin.length === 4 && origin[3] === 'tab')) &&
+      origin.every((item) => typeof item === 'string')
+    ) {
+      return {
+        owner: origin[0] as string,
+        project: origin[1] as string,
+        name: origin[2] as string,
+        fromTab: origin[3] === 'tab',
+      }
     }
   } catch {
     /* Unknown references require a new selection. */
@@ -38,7 +47,11 @@ export function useProjectCopies(
   const code = [...files.filter(isCodeCopy), ...prior.map((item) => item.file)]
   const other = code.filter((f) => {
     const origin = location(f)
-    return !origin || origin.owner !== owner || origin.project !== target
+    return (
+      !origin ||
+      origin.owner !== owner ||
+      (origin.project !== target && !(origin.fromTab && target === undefined))
+    )
   })
   const allowed =
     permit &&

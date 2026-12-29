@@ -69,7 +69,8 @@ function measure(area: HTMLTextAreaElement, panel: HTMLElement) {
 }
 
 export default function Chooser({ session, area, keys, finish }: Props) {
-  const project = useProjectFiles(session)
+  const [tabs, showTabs] = useState<string>()
+  const project = useProjectFiles(session, tabs)
   const specific = !!project.folder
   const [base, initialize] = useState(() => (specific ? undefined : records(session.project)))
   const [works, add] = useState<Source[]>([])
@@ -88,7 +89,8 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const term = wide ? search : session.query
-  const codeOnly = specific && kind === '代码'
+  const editorOnly = wide && !specific && !!tabs && tabs === project.editor?.lease
+  const codeOnly = (specific || editorOnly) && kind === '代码'
   const pending = !codeOnly && (!base || waiting)
   const query = useMemo(() => fileQuery(term), [term])
   const choices = useMemo(
@@ -106,11 +108,21 @@ export default function Chooser({ session, area, keys, finish }: Props) {
     ...(specific ? ['代码' as const] : []),
     ...kinds.filter((g) => g !== '代码' && (g !== '本项目' || !!session.project)),
   ]
+  if (wide && project.editor) filters.splice(1, 0, '代码')
   function selectGroup(next: Group) {
+    showTabs(next === '代码' ? project.editor?.lease : undefined)
     if (next !== '代码' && !base) initialize(records(session.project))
     filter(next)
     fail('')
   }
+  useLayoutEffect(() => {
+    if (tabs && project.editor?.lease !== tabs) {
+      showTabs(undefined)
+      filter('全部')
+      read(undefined)
+      fail('编程台已切换，请重新选择要引用的标签。')
+    }
+  }, [tabs, project.editor?.lease])
   useEffect(() => {
     alive.current = true
     if (!base)
@@ -253,7 +265,9 @@ export default function Chooser({ session, area, keys, finish }: Props) {
         file={reading.file}
         quote={{
           remote: session.remote,
-          source: code?.source ?? reading.item.label,
+          source: editorOnly
+            ? (code?.source ?? reading.item.label) + ' · ' + short(project.editor!.name, 28)
+            : (code?.source ?? reading.item.label),
           inline: (file) => insert(file, true),
           range: code ? (control) => <CodeRange source={code} control={control} /> : undefined,
           check: code ? (file, value, inline) => project.attach(code, file, value, inline) : undefined,
@@ -341,9 +355,11 @@ export default function Chooser({ session, area, keys, finish }: Props) {
           {pending
             ? '正在取本机清单…'
             : codeOnly
-              ? term
-                ? '当前项目里没有匹配的文件。试试文件名或相对路径。'
-                : '当前项目没有可引用的文本文件。'
+              ? editorOnly
+                ? '已打开的标签中没有匹配的文件。'
+                : term
+                  ? '当前项目里没有匹配的文件。试试文件名或相对路径。'
+                  : '当前项目没有可引用的文本文件。'
               : term
                 ? '没找到匹配的资料。可换个关键词，或按 Esc 保留原文字。'
                 : '当前没有可用资料。可先保存笔记、文稿或回复。'}
@@ -360,7 +376,7 @@ export default function Chooser({ session, area, keys, finish }: Props) {
       )}
     </div>
   )
-  const refreshButton = codeOnly && project.project?.kind === 'desktop' && (
+  const refreshButton = specific && codeOnly && project.project?.kind === 'desktop' && (
     <button
       type="button"
       className="icon-btn"
@@ -375,11 +391,13 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   if (wide)
     return (
       <Modal
-        title={codeOnly ? '引用项目文件' : '从本机选取文字'}
+        title={editorOnly ? '引用编程台内容' : codeOnly ? '引用项目文件' : '从本机选取文字'}
         hint={
-          codeOnly
-            ? '仅搜索「' + project.folder?.name + '」的文件名和相对路径。选中后才读取，预览只在本机显示。'
-            : '按名称或摘要查找，选中后可以核对原文。搜索和预览只在本机进行。'
+          editorOnly
+            ? '「' + project.editor!.name + '」 · 仅显示编程台已打开的标签和选段。不会关联文件夹。'
+            : codeOnly
+              ? '仅搜索「' + project.folder?.name + '」的文件名和相对路径。选中后才读取，预览只在本机显示。'
+              : '按名称或摘要查找，选中后可以核对原文。搜索和预览只在本机进行。'
         }
         extra="ly-at-library"
         close={() => finish()}
@@ -410,12 +428,16 @@ export default function Chooser({ session, area, keys, finish }: Props) {
           {filters.map((g) => (
             <button key={g} data-active={g === kind} onClick={() => selectGroup(g)}>
               {g === kind && <Check size={13} />}
-              {g === '代码' ? '项目文件' : g}
+              {g === '代码' ? (specific ? '项目文件' : '编程台已打开') : g}
             </button>
           ))}
         </div>
         {content}
-        {codeOnly ? (
+        {editorOnly ? (
+          <p className="footnote">
+            引用已打开的编辑器副本，不读取其他文件。可在预览中调整行号，确认后加入草稿。
+          </p>
+        ) : codeOnly ? (
           <p className="footnote">
             可引用磁盘或内置项目中的已保存版本。文件有草稿时优先读取未保存内容。添加前可选取行号、编辑副本或遮去常见标识。
           </p>
