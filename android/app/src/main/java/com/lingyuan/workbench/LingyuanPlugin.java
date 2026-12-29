@@ -406,6 +406,11 @@ public final class LingyuanPlugin extends Plugin {
 
     @Override protected void handleOnNewIntent(Intent intent) {
         if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        if (SelectionActivity.ACTION.equals(intent.getAction())) {
+            JSObject selection = SelectionActivity.take(intent);
+            if (selection != null) disk.execute(() -> deliver("shared", selection));
+            return;
+        }
         String ticket = noticeCenter.ticket(intent);
         if (ticket != null) {
             followNotification(ticket);
@@ -510,6 +515,16 @@ public final class LingyuanPlugin extends Plugin {
             return "prompt";
         }
         return "denied";
+    }
+
+    @PluginMethod public void requestWidgetPin(PluginCall call) {
+        var activity = getActivity();
+        activity.runOnUiThread(() -> {
+            boolean requested = !closed && activity.hasWindowFocus()
+                && activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)
+                && OfficeWidget.requestPin(activity);
+            call.resolve(new JSObject().put("status", requested ? "requested" : "unsupported"));
+        });
     }
 
     @PluginMethod public void notificationPermission(PluginCall call) {

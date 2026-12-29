@@ -91,6 +91,15 @@
                 <data android:mimeType="model/mtl"/>
             </intent-filter>
         </activity>
+        <activity android:name=".SelectionActivity" android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" android:label="@string/process_text"
+            android:noHistory="true" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter android:label="@string/process_text">
+                <action android:name="android.intent.action.PROCESS_TEXT"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
         <activity android:name=".LoginActivity" android:exported="false"
             android:process=":login" android:label="@string/account_title"
             android:windowSoftInputMode="adjustResize"
@@ -103,6 +112,13 @@
             android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|uiMode"/>
         <service android:name=".RelayService" android:exported="false"
             android:foregroundServiceType="remoteMessaging" android:stopWithTask="true"/>
+        <receiver android:name=".OfficeWidget" android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/office_widget"/>
+        </receiver>
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/paths"/>

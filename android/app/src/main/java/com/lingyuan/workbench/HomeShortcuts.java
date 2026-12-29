@@ -10,6 +10,7 @@ import java.util.List;
 
 /** These shortcuts navigate only. Neither capture nor an outbound message starts on launch. */
 final class HomeShortcuts {
+    static final String NOTE = "note";
     private record Action(String key, int title, int icon) {}
     private static final Action[] ACTIONS = {
         new Action("compose", R.string.shortcut_compose, R.drawable.ly_compose),
@@ -29,6 +30,8 @@ final class HomeShortcuts {
     }
 
     static String destination(Context context, Intent intent) {
+        // The widget has a note button without displacing device handoff on four-slot launchers.
+        if (actionName(context, NOTE).equals(intent.getAction())) return NOTE;
         for (Action action : ACTIONS) {
             if (actionName(context, action.key()).equals(intent.getAction())) return action.key();
         }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:baselineAligned="false">
+    <LinearLayout android:id="@+id/widget_note" style="@style/OfficeAction" android:orientation="vertical"
+        android:contentDescription="@string/shortcut_note">
+        <ImageView style="@style/OfficeIcon" android:src="@drawable/office_note" android:contentDescription="@null" />
+        <TextView android:id="@+id/widget_note_label" style="@style/OfficeLabel"
+            android:text="@string/widget_note" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_tasks" style="@style/OfficeAction" android:orientation="vertical"
+        android:contentDescription="@string/shortcut_tasks">
+        <ImageView style="@style/OfficeIcon" android:src="@drawable/office_tasks" android:contentDescription="@null" />
+        <TextView android:id="@+id/widget_tasks_label" style="@style/OfficeLabel"
+            android:text="@string/widget_tasks" />
+    </LinearLayout>
+</LinearLayout>

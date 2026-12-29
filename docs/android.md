@@ -60,6 +60,22 @@ $env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
 - 图片识字使用随包发布的 [ML Kit 中文识别模型](https://developers.google.com/ml-kit/vision/text-recognition/v2/android)。它同时支持中文和拉丁文字，首次使用无需额外下载模型。处理时会按照片方向旋转，限制解码尺寸，结束后删除临时文件。根据 [ML Kit 数据处理说明](https://developers.google.com/ml-kit/terms)，图片和识别结果在设备上处理，SDK 仍可能连接 Google 获取更新，并发送性能和功能使用指标。
 - 语音输入可选普通话或英语。点开始听写时才申请麦克风权限，离开听写窗口会停止录音。Android 12 及以上优先使用设备端识别。没有设备端模型时，可选择系统语音服务。[系统的离线偏好](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) 由识别服务自行处理，仍可能联网。灵元不保存录音，确认后仅将识别出的文字插入输入框。
 
+## 在其他应用中选中文字
+
+在浏览器、邮件或编辑器里长按选中文字，点“交给灵元”。有些应用会把[选文操作](https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT)放在“更多”里。如果没有这个入口，可以使用系统“分享”并选择灵元。
+
+“接收选中的文字”会显示可修改的副本。选“解释”“校对”或“整理待办”只会准备提问草稿，点发送后才会交给模型。也可以追加到当前输入框、保存为笔记、带入双语精读、记录为待办或打开为文稿。不想继续时关闭即可。连续选文和普通分享按到达顺序排队。
+
+灵元只从这次操作的 [`EXTRA_PROCESS_TEXT`](https://developer.android.com/reference/android/content/Intent#EXTRA_PROCESS_TEXT) 取出纯文字，保留缩进和换行，不读取剪贴板或附带的文件。即使原文可以编辑，灵元也不会回写或替换原文。
+
+## 主屏小组件
+
+在“我的 → 使用偏好 → 灵元快捷办公”点“添加到主屏”。如果桌面弹出确认框，可选择添加或取消。应用只负责[发出添加请求](<https://developer.android.com/reference/android/appwidget/AppWidgetManager#requestPinAppWidget(android.content.ComponentName,%20android.os.Bundle,%20android.app.PendingIntent)>)，请返回主屏查看结果。桌面不支持直接添加时，长按主屏空白处，打开“小组件 → 灵元”，拖放“灵元快捷办公”。
+
+“提问”打开新对话，“扫描”打开随手扫描，“笔记”进入空白笔记，“任务”打开任务中心。点入口不会自动提交提问、启动相机或批准任务。没有输入内容就离开笔记时，不会留下空白记录。
+
+组件默认使用一行四格，支持[调整大小](https://developer.android.com/develop/ui/views/appwidgets/layouts)。较高的组件分两排显示，较矮时保留图标和读屏名称。如果宽高都不足以放下四个按钮，会保留提问和笔记，拉宽或拉高即可恢复全部入口。组件跟随系统浅色或深色外观，只显示固定操作，不展示账号、任务标题、消息或笔记，也没有定时刷新。
+
 ## 限时后台接力
 
 先配对一台允许对话接力的设备，保持电脑端灵元运行。在手机前台进入“设备接力 → 限时后台接力”，选择 15、30、60 或 120 分钟，再点“开启”。灵元要求先允许通知，方便随时查看接力状态和停止按钮。若系统已允许通知却仍无法启动，请在灵元的通知设置中检查“灵元任务”和“限时后台接力”两个频道。

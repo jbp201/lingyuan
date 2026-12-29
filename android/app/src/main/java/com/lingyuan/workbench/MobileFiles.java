@@ -245,6 +245,28 @@ final class MobileFiles {
         }
     }
 
+    private static String selectionText(Intent intent) {
+        try {
+            // Android may provide styled text. Drop spans without resolving links, streams or
+            // ClipData. Preserve indentation and line breaks for code, quotes and meeting notes.
+            CharSequence source = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
+            return source == null ? null : source.toString();
+        } catch (RuntimeException malformed) {
+            return null;
+        }
+    }
+
+    static JSObject selection(Intent intent) {
+        JSObject event = new JSObject().put("selection", true);
+        String text = selectionText(intent);
+        if (text == null) return event.put("issue", "原应用没有提供可读文字。也可以尝试用系统分享发送给灵元。");
+        if (text.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c)
+                || Character.isISOControl(c) || Character.getType(c) == Character.FORMAT)) {
+            return event.put("issue", "选区里只有空白或不可见字符。");
+        }
+        return event.put("text", text);
+    }
+
     JSObject receive(Intent intent) {
         Set<Uri> sources = new LinkedHashSet<>();
         Set<String> lines = new LinkedHashSet<>();

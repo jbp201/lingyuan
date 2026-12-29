@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="office_surface">#FCFCFF</color>
+    <color name="office_border">#E2E3F0</color>
+    <color name="office_text">#1D2132</color>
+    <color name="office_ink">#3A365D</color>
+    <color name="office_primary">@color/brand</color>
+    <color name="office_accent">#5149D7</color>
+    <color name="office_ripple">#285149D7</color>
+    <dimen name="office_radius">24dp</dimen>
+
+    <style name="OfficeFrame">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:paddingHorizontal">4dp</item>
+        <item name="android:background">@drawable/office_surface</item>
+    </style>
+    <style name="OfficeAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/office_feedback</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:importantForAccessibility">yes</item>
+    </style>
+    <style name="OfficeIcon">
+        <item name="android:layout_width">32dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+    <style name="OfficeLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/office_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">11sp</item>
+        <item name="android:autoSizeMaxTextSize">13sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:baselineAligned="false">
+    <LinearLayout android:id="@+id/widget_compose" style="@style/OfficeAction" android:orientation="vertical"
+        android:contentDescription="@string/widget_compose_action">
+        <ImageView style="@style/OfficeIcon" android:src="@drawable/office_compose" android:contentDescription="@null" />
+        <TextView android:id="@+id/widget_compose_label" style="@style/OfficeLabel"
+            android:text="@string/widget_compose" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_scan" style="@style/OfficeAction" android:orientation="vertical"
+        android:contentDescription="@string/shortcut_scan">
+        <ImageView style="@style/OfficeIcon" android:src="@drawable/office_scan" android:contentDescription="@null" />
+        <TextView android:id="@+id/widget_scan_label" style="@style/OfficeLabel"
+            android:text="@string/widget_scan" />
+    </LinearLayout>
+</LinearLayout>
