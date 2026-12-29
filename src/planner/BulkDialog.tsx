@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, FileUp, Flag, Plus } from 'lucide-react'
 import type { Project } from '../core/types'
-import { safeError } from '../core/app'
+import { safeError, openPlan } from '../core/app'
 import { Modal, Spinner } from '../ui/primitives'
 import { addDays, dateKey, dateLabel, dateValid, dayOf, localZone, reschedule } from './dates'
 import { buildPlan, fromText, milestones } from './bulk'
@@ -12,7 +12,8 @@ import type { PlannerStore } from './store'
 import type { Candidate, ImportSet, MilestonePreset, PlannerLinks, Task } from './contracts'
 
 export type Bulk = {
-  kind: 'paste' | 'template' | 'file'
+  kind: 'paste' | 'template' | 'file' | 'meeting'
+  meeting?: ImportSet
   links: PlannerLinks
   source?: string
   preset?: MilestonePreset
@@ -35,8 +36,12 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
   const due = (id?: string) => projects.find((row) => row.id === id)?.due
   const [anchor, when] = useState(due(project) || addDays(dateKey(), period))
   const [source, select] = useState<File | Bulk['file']>(plan.file)
-  const [batch, set] = useState<ImportSet>()
-  const [excluded, skip] = useState(new Set<string>())
+  const meeting = plan.kind === 'meeting'
+  const [batch, set] = useState<ImportSet | undefined>(plan.meeting)
+  const [excluded, skip] = useState(
+    () => new Set(plan.meeting?.rows.filter((c) => c.needsReview).map((c) => c.task.id)),
+  )
+  const [batchDay, setDay] = useState('')
   const [error, warn] = useState('')
   const [busy, work] = useState(false)
   const [progress, report] = useState<number>()
@@ -49,7 +54,19 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
     () => batch?.rows.map((row) => ({ ...row.task, ...plan.links, project })) ?? [],
     [batch, project, plan],
   )
-  const blocked = useMemo(() => duplicates(items, rows, excluded), [items, rows, excluded])
+  const prior = useMemo(() => {
+    const map = new Map<string, string>()
+    if (meeting)
+      for (const t of items) if (t.recording) map.set(t.recording.transcript + '/' + t.recording.cue, t.id)
+    return rows.map((t) =>
+      t.recording ? map.get(t.recording.transcript + '/' + t.recording.cue) : undefined,
+    )
+  }, [items, rows, meeting])
+  const blocked = useMemo(() => {
+    const ignored = new Set(excluded)
+    for (const [i, t] of rows.entries()) if (prior[i]) ignored.add(t.id)
+    return duplicates(items, rows, ignored).map((v, i) => (prior[i] ? '这段发言已经有待办' : v))
+  }, [items, rows, excluded, prior])
   const selected = rows.filter((task, i) => !blocked[i] && !excluded.has(task.id))
   const pages = Math.ceil(rows.length / pageSize)
   const offset = page * pageSize
@@ -121,15 +138,27 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
   const available = rows.length - blocked.filter(Boolean).length
   return (
     <Modal
-      title={batch ? '核对待添加事项' : template ? '里程碑模板' : typing ? '粘贴整理' : '导入日历与清单'}
+      title={
+        meeting
+          ? '核对会议待办'
+          : batch
+            ? '核对待添加事项'
+            : template
+              ? '里程碑模板'
+              : typing
+                ? '粘贴整理'
+                : '导入日历与清单'
+      }
       hint={
-        batch
-          ? '可修改名称和日期。重复项自动跳过，现有日程保持不变。'
-          : template
-            ? '从目标日期往前排期，所有步骤均可在保存后编辑。'
-            : typing
-              ? '每行一个事项，缩进内容作为执行步骤。仅用本机规则整理。'
-              : '支持 .ics 日历和 UTF-8 清单。不会执行邀请、脚本或外部闹钟。'
+        meeting
+          ? '未核对的发言默认不选。没有明确年月日的期限会保留原话，请核对后自行排期。'
+          : batch
+            ? '可修改名称和日期。重复项自动跳过，现有日程保持不变。'
+            : template
+              ? '从目标日期往前排期，所有步骤均可在保存后编辑。'
+              : typing
+                ? '每行一个事项，缩进内容作为执行步骤。仅用本机规则整理。'
+                : '支持 .ics 日历和 UTF-8 清单。不会执行邀请、脚本或外部闹钟。'
       }
       close={cancel}
       wide={!!batch}
@@ -140,13 +169,13 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
             className="btn"
             disabled={busy && progress == null}
             onClick={() => {
-              if (batch) {
+              if (batch && !meeting) {
                 set(undefined)
                 warn('')
               } else cancel()
             }}
           >
-            {batch ? '返回调整' : progress != null ? '停止读取' : '取消'}
+            {batch && !meeting ? '返回调整' : progress != null ? '停止读取' : '取消'}
           </button>
           {batch ? (
             <button
@@ -270,6 +299,34 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
         </div>
         {batch && (
           <>
+            {meeting && (
+              <div className="lyd-meeting-batch">
+                <label>
+                  统一补日期
+                  <input
+                    type="date"
+                    className="input"
+                    value={batchDay}
+                    onChange={(e) => setDay(e.target.value)}
+                  />
+                </label>
+                <button
+                  className="btn sm"
+                  disabled={!dateValid(batchDay) || !selected.some((row) => !row.start) || busy}
+                  onClick={() => {
+                    const ids = new Set(selected.filter((row) => !row.start).map((t) => t.id))
+                    set({
+                      ...batch,
+                      rows: batch.rows.map((v) =>
+                        ids.has(v.task.id) ? { ...v, task: reschedule(v.task, batchDay) } : v,
+                      ),
+                    })
+                  }}
+                >
+                  只填已选的空日期
+                </button>
+              </div>
+            )}
             {!!batch.issues.length && (
               <div className="lyd-notice">
                 {batch.issues.slice(0, 6).map((message, i) => (
@@ -356,6 +413,17 @@ export function BulkDialog({ plan, store, items, projects, close, done }: Props)
                             .filter(Boolean)
                             .join(' · ')}
                       </small>
+                      {meeting && (
+                        <details>
+                          <summary>查看原话和来源</summary>
+                          <p className="lyd-source-detail">{row.details}</p>
+                          {prior[i] && (
+                            <button className="text-btn" onClick={() => openPlan({ taskId: prior[i] })}>
+                              打开已有待办
+                            </button>
+                          )}
+                        </details>
+                      )}
                       {!!row.checklist.length && (
                         <details>
                           <summary>执行步骤</summary>

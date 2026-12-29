@@ -313,6 +313,7 @@ export default function ListeningRoom() {
     unsavedAudio,
   } = session
   const incoming = useUI((s) => s.listenRequest)
+  const [locate, focusOn] = useState<{ id: string; record: string; cue: string }>()
   const source = useRef<HTMLInputElement>(null),
     subs = useRef<HTMLInputElement>(null)
   const audio = useRef<HTMLAudioElement>(null)
@@ -348,6 +349,11 @@ export default function ListeningRoom() {
     if (!incoming || consumed.current === incoming.id || !unlocked) return
     consumed.current = incoming.id
     show({ listenRequest: undefined })
+    focusOn(
+      incoming.record && incoming.cue
+        ? { id: incoming.id, record: incoming.record, cue: incoming.cue }
+        : undefined,
+    )
     if (incoming.record && record?.id === incoming.record) return
     open(incoming.file || incoming.record)
   }, [incoming, unlocked])
@@ -580,6 +586,7 @@ export default function ListeningRoom() {
             <TranscriptDesk
               key={record.id}
               record={record}
+              locate={locate?.record === record.id ? locate : undefined}
               position={position}
               playable={!!file && total > 0}
               playing={playing}

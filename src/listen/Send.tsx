@@ -1,6 +1,6 @@
 import { useState, lazy, Suspense } from 'react'
 import { ArrowRight, BookOpen, ChevronDown } from 'lucide-react'
-import { id, newChat, show, update, go, toast, scope } from '../core/app'
+import { id, newChat, show, update, go, toast, scope, openPlan, safeError } from '../core/app'
 import { Modal, Field, Toggle, Spinner } from '../ui/primitives'
 import type { WorkPlan } from '../plans/state'
 import { toPlan } from '../guides/brief'
@@ -8,6 +8,7 @@ import { skillById } from '../core/skills'
 import type { Cue, Transcript } from './exports/model'
 import { duration } from './edit'
 import { flush } from './session'
+import { arrange } from './agenda'
 const Editor = lazy(() => import('../plans/Editor'))
 
 const presets = [
@@ -53,6 +54,19 @@ export default function Send({
     )
     .join('\n\n')
   const valid = !!list.length && content.length <= 120000
+  const actions = list.filter((c) => c.mark === 'action')
+  const reviewSchedule = async () => {
+    try {
+      const meeting = arrange(record, actions)
+      await flush()
+      if (scope() === owner) {
+        close()
+        openPlan({ meeting })
+      }
+    } catch (error) {
+      fail(safeError(error))
+    }
+  }
   const plan = async () => {
     if (!valid || !text.trim() || text.length > 430) return
     try {
@@ -188,6 +202,15 @@ export default function Send({
           </summary>
           <pre>{content}</pre>
         </details>
+        {!!actions.length && (
+          <button type="button" className="lya-plan" onClick={() => void reviewSchedule()}>
+            <span>
+              <b>安排 {actions.length} 条会议待办</b>
+              <small>在本机核对日期和项目，保留原句、时间、负责人和期限。需要手动确认添加。</small>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+        )}
         {!valid && (
           <p role="alert">
             {list.length ? '请选取更少片段。一次最多带入 12 万个字符。' : '请选择有文字的片段。'}

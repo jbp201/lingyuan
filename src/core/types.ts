@@ -275,7 +275,7 @@ export type UiState = {
   pythonRequest?: PythonRequest
   boardRequest?: BoardRequest
   scanRequest?: ScanRequest
-  listenRequest?: { id: string; file?: File; record?: string }
+  listenRequest?: { id: string; file?: File; record?: string; cue?: string }
   teamRequest?: TeamRequest
   plannerRequest?: PlannerRequest
   organizeRequest?: OrganizeRequest

@@ -18,11 +18,12 @@ import {
   Sparkles,
   Undo2,
 } from 'lucide-react'
-import { openPlan, safeError, toast } from '../core/app'
+import { openPlan, safeError, toast, scope } from '../core/app'
 import { copyText } from '../core/clipboard'
 import { Confirm, IconButton, Modal, Spinner } from '../ui/primitives'
 import { type Transcript, type Cue, transcriptLimits as max } from './exports/model'
-import { change, report, undo, useSession } from './session'
+import { change, report, undo, useSession, flush } from './session'
+import { proposed } from './agenda'
 import { changeRows, combine, cueRange, duration, emptyCue } from './edit'
 import { flags } from './speech/segment'
 import Send from './Send'
@@ -33,6 +34,7 @@ const Assistant = lazy(() => import('./Assistant'))
 const Terms = lazy(() => import('./Terms'))
 type Props = {
   record: Transcript
+  locate?: { id: string; cue: string }
   position: number
   playable: boolean
   playing: boolean
@@ -54,7 +56,16 @@ type Overlay =
   'edit' | 'choices' | 'delivery' | 'delete' | 'merge' | 'send' | 'batch' | 'title' | 'terms' | 'ai'
 const per = 42
 
-export default function TranscriptDesk({ record, position, playable, playing, focus, play, pick }: Props) {
+export default function TranscriptDesk({
+  record,
+  position,
+  playable,
+  playing,
+  focus,
+  play,
+  pick,
+  locate,
+}: Props) {
   const { cues } = record
   const back = useSession((s) => !!s.back.length),
     ahead = useSession((s) => !!s.ahead.length)
@@ -68,6 +79,7 @@ export default function TranscriptDesk({ record, position, playable, playing, fo
   const [section, rename] = useState(record.title)
   const results = useRef<HTMLDivElement>(null)
   const [follow, track] = useState(true)
+  const [scrollTo, locating] = useState<string>()
   const lower = term.trim().toLocaleLowerCase()
   const ready = useMemo(() => {
     const issues = new Map(cues.map((c) => [c.id, flags(c)]))
@@ -121,6 +133,29 @@ export default function TranscriptDesk({ record, position, playable, playing, fo
   const here = rows.findIndex((c) => c.start <= position && c.end > position)
   const current = here < 0 ? undefined : rows[here]
   const part = rows.slice(at * per, (at + 1) * per)
+  useEffect(() => {
+    if (!locate) return
+    const n = cues.findIndex((c) => c.id === locate.cue)
+    if (n < 0) {
+      toast('原片段已移除，请在文字稿中查找原话。', 'alert')
+      return
+    }
+    filter('all')
+    person('')
+    search('')
+    track(false)
+    choose(Math.floor(n / per))
+    pick(locate.cue)
+    locating(locate.cue)
+  }, [locate?.id])
+  useEffect(() => {
+    if (!scrollTo || focus?.id !== scrollTo) return
+    const selected = results.current?.querySelector<HTMLElement>('[data-focused=true] .lya-body')
+    if (!selected) return
+    selected.scrollIntoView({ block: 'center' })
+    selected.focus({ preventScroll: true })
+    locating(undefined)
+  }, [scrollTo, focus, at])
   const all = !!rows.length && rows.every((c) => selected.has(c.id))
   const hide = () => show(undefined)
   const cancel = () => {
@@ -183,18 +218,18 @@ export default function TranscriptDesk({ record, position, playable, playing, fo
     search('')
     choose(0)
   }
-  const plan = () => {
+  const plan = async () => {
     if (!editing) return
-    const note = [
-      '来自「' + record.title + '」 ' + duration(editing.start),
-      editing.owner && '负责人　' + editing.owner,
-      editing.due && '原期限　' + editing.due,
-      editing.text,
-    ]
-      .filter(Boolean)
-      .join('\n')
-    cancel()
-    openPlan({ title: editing.text.slice(0, 80), text: note })
+    const owner = scope()
+    const { task } = proposed(record, editing)
+    try {
+      await flush()
+      if (owner !== scope()) return
+      cancel()
+      openPlan({ title: task.title, text: task.details, date: task.start, recording: task.recording })
+    } catch (error) {
+      report(error)
+    }
   }
   const keys = highlights.map((c) => c.id)
   const rangeKeys = selected.size || subset.length !== cues.length ? subset.map((c) => c.id) : []

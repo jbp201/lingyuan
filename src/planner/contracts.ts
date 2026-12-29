@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 
 export type MilestonePreset = 'thesis' | 'delivery' | 'office'
 export type PlannerLinks = { project?: string; thread?: string; note?: string }
+// Local navigation only. Calendar files and paired plans omit this pointer.
+export type RecordingLocation = { transcript: string; cue: string }
 export interface PlannerRequest extends PlannerLinks {
   id: string
   taskId?: string
@@ -10,6 +12,8 @@ export interface PlannerRequest extends PlannerLinks {
   text?: string
   file?: { name: string; bytes: Uint8Array }
   preset?: MilestonePreset
+  meeting?: ImportSet
+  recording?: RecordingLocation
 }
 export interface PlannerProps {
   scope: string
@@ -39,6 +43,7 @@ export type Schedule = {
 }
 export interface Task extends PlannerLinks, Schedule {
   id: string
+  recording?: RecordingLocation
   title: string
   details: string
   location?: string
@@ -53,7 +58,7 @@ export interface Task extends PlannerLinks, Schedule {
   completed?: number
 }
 export type Change = { next: Task; previous: number | null }
-export type Candidate = { task: Task; warning?: string }
+export type Candidate = { task: Task; warning?: string; needsReview?: boolean }
 export interface ImportSet {
   rows: Candidate[]
   issues: string[]

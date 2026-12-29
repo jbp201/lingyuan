@@ -267,13 +267,18 @@ function Panel(props: PlannerProps) {
         reveal(task)
         inspect({ task, existing: true })
       } else warn('当前账号找不到这项日程，可能已被删除。')
-    } else if (request.file) prepare({ kind: 'file', links: linked, file: request.file })
+    } else if (request.meeting) prepare({ kind: 'meeting', links: linked, meeting: request.meeting })
+    else if (request.file) prepare({ kind: 'file', links: linked, file: request.file })
     else if (request.preset) prepare({ kind: 'template', links: linked, preset: request.preset })
     else if (request.text && request.title === undefined)
       prepare({ kind: 'paste', links: linked, source: request.text })
     else if (request.title !== undefined || request.note || request.thread)
       inspect({
-        task: { ...fresh(request.title ?? '', date ?? today, linked), details: request.text ?? '' },
+        task: {
+          ...fresh(request.title ?? '', date ?? (request.recording ? undefined : today), linked),
+          details: request.text ?? '',
+          recording: request.recording,
+        },
         existing: false,
       })
     else if (date) {

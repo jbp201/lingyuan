@@ -643,6 +643,10 @@
 .lya-cue[data-current='true'] {
   background: color-mix(in srgb, var(--a-wave) 7%, var(--surface));
 }
+.lya-cue[data-focused='true'] {
+  background: color-mix(in srgb, var(--a-wave) 7%, transparent);
+  box-shadow: inset 3px 0 var(--a-wave);
+}
 .lya-cue[data-marked='true'] {
   background: color-mix(in srgb, var(--accent) 6%, var(--surface));
 }

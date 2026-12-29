@@ -1151,6 +1151,24 @@
 .lyd-pager select {
   text-align: center;
 }
+.lyd-meeting-batch,
+.lyd-meeting-batch label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lyd-meeting-batch .input {
+  width: auto;
+  max-width: 100%;
+}
+.lyd-imports details p.lyd-source-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
 .lyd-imports {
   max-height: 46dvh;
   overflow: auto;

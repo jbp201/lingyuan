@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Bell, Check, Flag, Plus, Sparkles, Trash2, X } from 'lucide-react'
-import { data, safeError, useData } from '../core/app'
+import { data, safeError, useData, go, id as requestId } from '../core/app'
 import { Confirm, IconButton, Modal, Spinner } from '../ui/primitives'
 import type { Project } from '../core/types'
 import type { PlannerProps, Priority, Task, TaskState } from './contracts'
@@ -329,7 +329,7 @@ export function TaskEditor({
     set({ ...dates, day, end })
   }
   const related = data()
-  const linked = !!(draft.project || draft.thread || draft.note)
+  const linked = !!(draft.project || draft.thread || draft.note || draft.recording)
   const stale =
     existing && !store.read().items.some((item) => item.id === task.id && item.updated === task.updated)
   const allowReturn = existing && !changed && !stale && !busy
@@ -602,6 +602,22 @@ export function TaskEditor({
           <div className="field">
             <span>关联来源</span>
             <div className="lyd-links">
+              {draft.recording && (
+                <button
+                  disabled={!allowReturn}
+                  onClick={() =>
+                    go('listen', {
+                      listenRequest: {
+                        id: requestId(),
+                        record: draft.recording!.transcript,
+                        cue: draft.recording!.cue,
+                      },
+                    })
+                  }
+                >
+                  回到发言 <ArrowUpRight size={13} />
+                </button>
+              )}
               {draft.project && openProject && (
                 <button
                   disabled={!allowReturn || !projects.some((row) => row.id === draft.project)}
