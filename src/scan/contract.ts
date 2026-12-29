@@ -4,6 +4,8 @@ import type { StudioRequest } from '../studio/contract'
 export interface ScanRequest {
   id: string
   files: File[]
+  /** Keep a separate camera batch out of an unrelated open scan. */
+  fresh?: boolean
 }
 
 export interface ScanProps {

@@ -57,8 +57,8 @@ import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
 import { FolderButton } from '../folders'
-import { CameraAction } from '../mobile/CaptureShortcuts'
-import { presentPhoto, takePhoto } from '../mobile/photo'
+import { AlbumInput, CameraAction } from '../mobile/CaptureShortcuts'
+import { takePhoto } from '../mobile/photo'
 import { useMedia } from './media'
 import { AddActions } from './AddActions'
 import { ownsComputer, stopComputer, useComputer } from '../computer/session'
@@ -522,20 +522,7 @@ export function Composer({ thread }: { thread?: Thread }) {
           ))}
         </div>
       )}
-      {touch && !isRemote && (
-        <input
-          ref={album}
-          type="file"
-          accept="image/*"
-          hidden
-          aria-label="为对话选取照片"
-          onChange={(e) => {
-            const image = e.currentTarget.files?.[0]
-            e.currentTarget.value = ''
-            if (image) presentPhoto(image)
-          }}
-        />
-      )}
+      {touch && !isRemote && <AlbumInput inputRef={album} label="为对话选取照片" />}
       {menu === 'add' && (
         <AddActions
           mobile={touch}

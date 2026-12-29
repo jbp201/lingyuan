@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   AudioLines,
   Camera,
@@ -12,7 +12,54 @@ import {
 import { go, newChat, warn } from '../core/app'
 import { attachmentTypes, loadAttachments } from '../core/material'
 import { platform } from '../platform'
-import { presentPhoto, takePhoto, usePhoto } from './photo'
+import { photoTarget, presentPhotos, takePhoto, usePhoto, type PhotoTarget } from './photo'
+
+export function AlbumInput({
+  inputRef,
+  camera,
+  label,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>
+  camera?: boolean
+  label: string
+}) {
+  const pending = useRef<PhotoTarget | undefined>(undefined)
+  useEffect(() => {
+    const input = inputRef.current
+    const clear = () => {
+      pending.current = undefined
+    }
+    input?.addEventListener('cancel', clear)
+    window.addEventListener('lingyuan:scope-leave', clear)
+    return () => {
+      clear()
+      input?.removeEventListener('cancel', clear)
+      window.removeEventListener('lingyuan:scope-leave', clear)
+    }
+  }, [inputRef])
+  return (
+    <input
+      hidden
+      type="file"
+      ref={inputRef}
+      accept="image/*"
+      multiple={!camera}
+      capture={camera ? 'environment' : undefined}
+      aria-label={label}
+      onClick={(e) => {
+        pending.current = photoTarget()
+        if (!pending.current) e.preventDefault()
+      }}
+      onChange={(e) => {
+        const target = pending.current
+        pending.current = undefined
+        const files = Array.from(e.currentTarget.files ?? [])
+        e.currentTarget.value = ''
+        if (target && files.length) presentPhotos(target, files)
+      }}
+    />
+  )
+}
 
 export function CameraAction({ compact = false }: { compact?: boolean }) {
   const active = usePhoto((s) => s.capturing)
@@ -33,20 +80,7 @@ export function CameraAction({ compact = false }: { compact?: boolean }) {
         <Camera size={compact ? 21 : 24} strokeWidth={1.75} />
         {!compact && <span>拍照</span>}
       </button>
-      {!platform.capturePage && (
-        <input
-          type="file"
-          ref={fallback}
-          hidden
-          capture="environment"
-          accept="image/*"
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0]
-            e.currentTarget.value = ''
-            if (file) presentPhoto(file)
-          }}
-        />
-      )}
+      {!platform.capturePage && <AlbumInput inputRef={fallback} camera label="拍摄照片" />}
     </>
   )
 }
@@ -70,18 +104,7 @@ export function CaptureShortcuts() {
         <AudioLines size={24} />
         <span>录音</span>
       </button>
-      <input
-        hidden
-        type="file"
-        ref={gallery}
-        accept="image/*"
-        aria-label="选择相册里的图片"
-        onChange={(e) => {
-          const file = e.currentTarget.files?.[0]
-          e.currentTarget.value = ''
-          if (file) presentPhoto(file)
-        }}
-      />
+      <AlbumInput inputRef={gallery} label="选择相册里的图片" />
       <input
         hidden
         type="file"

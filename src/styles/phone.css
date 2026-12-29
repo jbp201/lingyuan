@@ -367,6 +367,25 @@
     min-height: 44px;
   }
 }
+/* A focused draft may have no software keyboard (new chat, hardware keyboard,
+   or Back after typing). Keep the dock still until native IME insets change. */
+@media (max-width: 760px) {
+  :root[data-ly-android]:not([data-ly-ime])
+    .workspace.android[data-active-page='home']:has(.ly-phone-dock textarea[data-composer]:focus)
+    .bottom-nav {
+    display: flex;
+  }
+  :root[data-ly-android]:not([data-ly-ime])
+    .workspace.android[data-active-page='home']
+    .workspace-body:has(.bottom-nav):has(.ly-phone-dock textarea[data-composer]:focus) {
+    padding-bottom: 0;
+  }
+  :root[data-ly-android][data-ly-ime]
+    .workspace.android[data-active-page='home']
+    .workspace-body:has(.ly-phone-dock) {
+    padding-bottom: var(--bottom);
+  }
+}
 @media (min-width: 470px) and (max-width: 760px) {
   .workspace .compose-actions .ly-mobile-camera {
     display: inline-flex;

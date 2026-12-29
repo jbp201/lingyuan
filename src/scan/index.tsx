@@ -151,6 +151,7 @@ function ScanSession(props: ScanProps) {
   useEffect(() => {
     if (!book || busy || dialog || !props.request || seen.current === props.request.id) return
     seen.current = props.request.id
+    if (props.request.fresh && props.request.files.length && book.pages.length) archive.newDocument()
     add(props.request.files)
     props.onConsumed?.(props.request.id)
   }, [book?.id, props.request, busy, dialog])
