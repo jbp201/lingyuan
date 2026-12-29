@@ -1,0 +1,287 @@
+.ly-learn-title {
+  font-size: 17px;
+  margin: 0 0 13px;
+}
+.ly-learn-cases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 20px;
+}
+.ly-learn-cases button {
+  --lesson: var(--accent);
+  background: linear-gradient(130deg, color-mix(in srgb, var(--lesson) 9%, var(--surface)), var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  min-width: 0;
+  padding: 20px 21px 17px;
+  border: 1px solid color-mix(in srgb, var(--lesson) 18%, var(--line));
+  border-radius: 18px;
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+.ly-learn-cases button[data-case='monthly'] {
+  --lesson: light-dark(#007961, #6ce0b1);
+}
+.ly-learn-cases b {
+  font-size: 20px;
+  letter-spacing: -0.3px;
+  font-weight: 660;
+  line-height: 1.38;
+}
+.ly-learn-series,
+.ly-learn-line,
+.ly-learn-line > span,
+.ly-learn-items div,
+.ly-learn-resume,
+.ly-learn-sum,
+.ly-learn-session nav,
+.ly-learn-session nav button,
+.ly-learn-session footer,
+.ly-learn-answers button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ly-learn-series {
+  color: var(--lesson);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ly-learn-cases p,
+.ly-learn-session p,
+.ly-learn-info {
+  margin: 0;
+  line-height: 1.68;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.ly-learn-cases p {
+  flex: 1;
+}
+.ly-learn-line {
+  width: 100%;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.ly-learn-line > span {
+  color: var(--lesson);
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 570;
+}
+.ly-learn-info {
+  margin-bottom: 14px;
+}
+.ly-learn-items {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ly-learn-items div {
+  padding: 10px 0;
+}
+.ly-learn-items div + div {
+  border-top: 1px solid var(--line);
+}
+.ly-learn-items span,
+.ly-learn-items small,
+.ly-learn-session small,
+.ly-learn-resume small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ly-learn-items b {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 570;
+}
+.ly-learn-resume {
+  width: 100%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 11px;
+  padding: 12px 15px;
+  text-align: left;
+  margin: 10px 0 15px;
+}
+.ly-learn-resume span {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ly-learn-session {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.ly-learn-sum {
+  width: 100%;
+  padding: 15px 18px;
+  color: var(--accent);
+  text-align: left;
+}
+.ly-learn-sum b {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 620;
+  color: var(--text);
+}
+.ly-learn-sum span {
+  font-size: 13px;
+}
+.ly-learn-sum[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.ly-learn-session nav {
+  gap: 5px;
+  margin: 0 16px 13px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ly-learn-session nav button {
+  flex: 1 0 28px;
+  justify-content: center;
+  min-height: 34px;
+  gap: 6px;
+  border-radius: 10px;
+  min-width: 0;
+  font-size: 13px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.ly-learn-session nav button b {
+  display: none;
+}
+.ly-learn-session nav button[data-done='true'] {
+  color: var(--success);
+}
+.ly-learn-session nav button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ly-learn-step {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  padding: 4px 18px 18px;
+}
+.ly-learn-step > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-learn-step h3 {
+  margin: 6px 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.ly-learn-step b {
+  display: block;
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.6;
+}
+.ly-learn-step small {
+  display: block;
+}
+.ly-learn-step .btn {
+  max-width: 100%;
+  margin: 13px 0 9px;
+  white-space: normal;
+  text-align: left;
+}
+.ly-learn-step svg,
+.ly-learn-resume svg {
+  flex-shrink: 0;
+}
+.ly-learn-answers {
+  display: grid;
+  gap: 6px;
+  margin-top: 9px;
+}
+.ly-learn-answers button {
+  text-align: left;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 8px 10px;
+  color: var(--text);
+  line-height: 1.6;
+}
+.ly-learn-answers button span {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.ly-learn-answers button:hover {
+  border-color: var(--accent);
+}
+.ly-learn-answers button[data-match='true'],
+.ly-learn-step p[data-match='true'] {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 6%, var(--surface));
+}
+.ly-learn-answers button[data-match='false'],
+.ly-learn-step p[data-match='false'] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+}
+.ly-learn-step .ly-learn-answer {
+  margin: 9px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.ly-learn-session footer {
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+@media (hover: hover) {
+  .ly-learn-cases button:hover {
+    border-color: var(--lesson);
+    box-shadow: 0 5px 22px #1d255416;
+    transform: translateY(-2px);
+  }
+}
+@container (max-width:580px) {
+  .ly-learn-step {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .ly-learn-cases,
+  .ly-learn-step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  .ly-learn-cases button {
+    padding: 15px;
+    gap: 8px;
+  }
+  .ly-learn-cases b {
+    font-size: 17px;
+  }
+  .ly-learn-line {
+    margin-top: 4px;
+  }
+  .ly-learn-step {
+    padding: 4px 14px 13px;
+  }
+  .ly-learn-session nav {
+    margin-inline: 14px;
+  }
+}

@@ -297,6 +297,29 @@
 .lyx-tabs button:not([aria-pressed='true']):hover {
   color: var(--x-accent);
 }
+.lyx-learn-back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--x-accent);
+  background: var(--accent-soft);
+  padding: 5px var(--x-pad);
+  font-size: 12px;
+  flex: none;
+}
+.lyx-learn-back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.lyx-learn-back button {
+  color: var(--x-accent);
+  padding: 5px 7px;
+  font-weight: 600;
+  flex: none;
+}
 .lyx-editor,
 .lyx-surface {
   height: 100%;

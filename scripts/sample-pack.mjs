@@ -31,6 +31,24 @@ const metadata = [
     '中文论文 LaTeX 源项目',
     '同一篇统计练习的 XeLaTeX 源码、Markdown 文稿与编译说明。',
   ],
+  [
+    'service-month.xlsx',
+    '单位月报',
+    '服务站明细与汇总结果',
+    '三家服务站、18 条记录和跨年报表。需要可刷新配置时请在客户端创建月报练习项目。',
+  ],
+  [
+    'service-brief.docx',
+    '业务简报',
+    '服务站月度业务简报',
+    '核对三个月合计与单月实绩，查看差额说明和交付事项。',
+  ],
+  [
+    'service-review.pptx',
+    '演示汇报',
+    '三分钟服务站月报',
+    '在五页演示中核对数量与完成率。内含两张可编辑图表和逐页讲稿。',
+  ],
 ]
 const dir = resolve('site/samples')
 const keyPath = process.env.LINGYUAN_MARKET_SIGNING_KEY

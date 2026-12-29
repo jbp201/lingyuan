@@ -17,6 +17,7 @@ import { bytesOf, fetchSamples, type Example, type ExampleSet } from '../catalog
 import { formatBytes } from '../shared/lan'
 import { Empty, IconButton, Page, Spinner, errorCaption } from './primitives'
 import './samples.css'
+import Lessons from '../lessons/Lessons'
 
 const types = {
   docx: {
@@ -102,6 +103,7 @@ export default function Samples() {
         />
       }
     >
+      <Lessons pack={pack} />
       <div className="ly-samples-intro">
         <BookOpen size={24} />
         <div>

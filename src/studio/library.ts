@@ -121,6 +121,33 @@ export async function loadAttachment(id: string, scope = defaultScope): Promise<
   return bytes
 }
 
+/** Parse all lesson inputs before publishing a single editable project batch. */
+export async function createLessonFiles(files: { title: string; content: StudioContent }[], owner: string) {
+  const now = Date.now()
+  const works = files.map<Work>(({ title, content }, index) => ({
+    id: uid(),
+    kind: content.kind,
+    title,
+    revision: 1,
+    createdAt: now,
+    updatedAt: now - index,
+    content,
+    preview: previewOf(content),
+  }))
+  const tx = (await db()).transaction(['works', 'summaries'], 'readwrite')
+  const operations: Promise<unknown>[] = [tx.done]
+  for (const work of works) {
+    const key: Key = [owner, work.id]
+    operations.push(
+      tx.objectStore('works').add(work, key),
+      tx.objectStore('summaries').add({ ...summaryOf(work), revision: work.revision }, key),
+    )
+  }
+  await Promise.all(operations)
+  for (const work of works) broadcast(owner, work.id)
+  return works.map(summaryOf)
+}
+
 export async function createWork(
   title: string,
   content: StudioContent,

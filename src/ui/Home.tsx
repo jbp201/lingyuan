@@ -66,7 +66,9 @@ export function Home() {
     .slice(0, 5)
   const due = usePlannerStatus((s) => s.overdue + s.today)
   const name = useAccount((s) => s.snapshot?.profile?.displayName)
-  const showHelp = useData((s) => !s.threads.length && !s.notes.length && !s.projects.length)
+  const showHelp = useData(
+    (s) => !s.threads.length && !s.notes.length && !s.projects.some((project) => !project.exercise),
+  )
   return (
     <div className="home-surface">
       <div className="home-inner">

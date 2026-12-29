@@ -56,6 +56,7 @@ export type Layout = {
   showRecent: boolean
 }
 export type Project = {
+  exercise?: import('../lessons/model').Exercise
   id: string
   /** Default for conversations in this project, local to this account and device. */
   chatBinding?: string

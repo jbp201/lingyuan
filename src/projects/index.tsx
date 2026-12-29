@@ -61,6 +61,7 @@ import './views.css'
 
 const TaskUsage = lazy(() => import('../ui/TaskUsage'))
 const PlanEditor = lazy(() => import('../plans/Editor'))
+const PracticePanel = lazy(() => import('../lessons/PracticePanel'))
 
 type HeaderProps = { create: (preset?: Category) => void }
 function StarButton({ item }: { item: Project }) {
@@ -254,6 +255,11 @@ function Overview({
   const activePlans = plans.filter((r) => r.status.next && !r.thread.archived)
   return (
     <>
+      {project.exercise && (
+        <Suspense fallback={null}>
+          <PracticePanel project={project} key={project.id} />
+        </Suspense>
+      )}
       <section className="ly-project-summary">
         <div className="ly-project-summary-title">
           <span>项目目标</span>

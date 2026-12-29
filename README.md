@@ -16,7 +16,7 @@
 
 灵元是面向 Windows 和 Android 的个人智能工作台。两个客户端共用自研智能体、设备协议和作品编辑器。可使用灵元账号、个人 DeepSeek 或兼容的模型服务，无需另外安装 AI 桌面端或命令行客户端。
 
-**先用一份练习材料试试。** 在「练习材料」打开有导师批注的论文，核对建议，在「灵元工具」准备一份送审副本，或从表格生成答辩演示。从选材到导出都可以在本机完成。按 F1 或从设置打开离线手册。
+**先用一份练习材料试试。** 在「练习材料」打开有导师批注的论文，核对建议，在「灵元工具」准备一份送审副本，或从表格生成答辩演示。也可以选择「服务站月报交付」，在一个可刷新的工作簿、[Word 简报](site/samples/service-brief.docx)和[五页演示](site/samples/service-review.pptx)之间核对同一组记录。从选材到导出都可以在本机完成。按 F1 或从设置打开离线手册。
 
 ## 从一份任务单开始
 
@@ -111,6 +111,6 @@ npm start
 - Android 构建和签名见 [Android 文档](docs/android.md)。签名配置、发布密钥和个人令牌保存在仓库外。
 - [跨网接力服务](services/link/README.md)在 Docker 中运行，仅通过 New API 身份接口验证账号，不需要数据库口令或管理员令牌。
 - [三维体验页](docs/workshop.md)部署前运行 `npm run workshop:build` 和 `npm run workshop:check`。下载校验脚本可用 `npm run build:checker` 重建。
-- 使用 Git 标签复现指定版本。主分支可能包含后续改动。[产品调研](docs/research.md) · [视觉素材](docs/art.md) · [七份练习材料](https://tonkenbyg.com/lingyuan/samples.html)
+- 使用 Git 标签复现指定版本。主分支可能包含后续改动。[产品调研](docs/research.md) · [视觉素材](docs/art.md) · [十份练习材料](https://tonkenbyg.com/lingyuan/samples.html)
 
 灵元应用代码采用 [MIT 许可证](LICENSE)，依赖遵循各自的许可。截图与练习采用演示资料。提交[问题反馈](https://github.com/jbp201/lingyuan/issues)时请提供版本、平台和可复现步骤，并移除个人信息、凭据和文件路径。

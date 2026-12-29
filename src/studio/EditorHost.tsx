@@ -8,6 +8,7 @@ import type { FileFormat } from './ingest'
 import type { Draft } from './session'
 import { Button, useStudio } from './shared'
 import { openPdfExport } from '../core/pdf'
+import { go, useData, scope as currentScope } from '../core/app'
 import { Sparkles } from 'lucide-react'
 
 const StudioActions = lazy(() => import('./StudioActions'))
@@ -34,6 +35,7 @@ export function EditorHost({
   const { work, status, error, undo, redo } = useSyncExternalStore(draft.subscribe, draft.read)
   const { scope, run, save, notify } = useStudio()
   const { title, kind, content, id } = work
+  const exercise = useData((d) => d.projects.find((p) => p.exercise?.items.includes(id)))
   const hasReports = content.kind === 'sheet' && content.sheets.some((sheet) => sheet.pivot)
   const formats: FileFormat[] =
     content.kind === 'document' && content.references.length
@@ -219,6 +221,22 @@ export function EditorHost({
           <Button tone="outline" onClick={saveNow}>
             重试
           </Button>
+        </div>
+      )}
+      {exercise && (
+        <div className="lyx-learn-back">
+          <span>{exercise.title} · 模拟数据</span>
+          <button
+            type="button"
+            onClick={() =>
+              run('正在保存练习', async () => {
+                await draft.flush()
+                if (currentScope() === scope) go('spaces', { project: exercise.id, projectTab: 'overview' })
+              })
+            }
+          >
+            返回练习
+          </button>
         </div>
       )}
       {tools === 'actions' && (
