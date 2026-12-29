@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { scope, show, useUI, toast, safeError, ui } from '../core/app'
 import { Modal, Confirm, Field, Loading, Spinner, errorCaption } from '../ui/primitives'
@@ -9,30 +9,12 @@ import { books, loadBook, writeBook } from './library'
 import { cardFace, newDeck, preferences, queue, shortText, updateCards } from './core'
 import { demo, demoTitle } from './examples'
 import Session, { Prepare } from './Session'
-import type {
-  Card,
-  ActiveRound,
-  CardDraft,
-  CardFace,
-  Deck,
-  Drill,
-  Index,
-  StudyClip,
-  StudyImportProps,
-  StudyExportProps,
-} from './types'
+import type { Card, ActiveRound, CardDraft, CardFace, Deck, Drill, Index, StudyClip } from './types'
 import './study.css'
 import './practice.css'
 const Maker = lazy(() => import('./Maker'))
-const features = import.meta.glob('./io/{Import,Export}.tsx')
-const inbound = features['./io/Import.tsx']
-const outbound = features['./io/Export.tsx']
-const Inbound = inbound
-  ? lazy(inbound as () => Promise<{ default: ComponentType<StudyImportProps> }>)
-  : undefined
-const Outbound = outbound
-  ? lazy(outbound as () => Promise<{ default: ComponentType<StudyExportProps> }>)
-  : undefined
+const Inbound = lazy(() => import('./io/Import'))
+const Outbound = lazy(() => import('./io/Export'))
 type Dialog = 'new' | 'rename' | 'drop' | 'edit' | 'maker' | 'target' | 'prepare' | 'in' | 'out'
 export default function StudyRoom() {
   const [owner] = useState(scope)
@@ -179,7 +161,7 @@ export default function StudyRoom() {
     start(undefined)
     if (request.deck) visit(request.deck)
     else if (request.clips) from(request.clips)
-    else if (request.file && Inbound) take(request.file)
+    else if (request.file) take(request.file)
   }, [request, !!items, busy])
   useEffect(() => {
     if (dialog || round || !deck) return
@@ -234,8 +216,8 @@ export default function StudyRoom() {
                   start({ ...deck.resume, key: ++serial.current })
                 }
               }}
-              take={Inbound ? () => take() : undefined}
-              give={Outbound ? give : undefined}
+              take={() => take()}
+              give={give}
               rename={() => {
                 name(deck.title)
                 open('rename')
@@ -256,7 +238,7 @@ export default function StudyRoom() {
                 open('new')
               }}
               demo={addDemo}
-              take={Inbound ? () => take() : undefined}
+              take={() => take()}
               from={() => from()}
             />
           )}
@@ -365,7 +347,7 @@ export default function StudyRoom() {
           张卡片、关联原句以及本组练习记录。本机原始笔记和已导出的文件会保留。
         </Confirm>
       )}
-      {dialog === 'in' && Inbound && (
+      {dialog === 'in' && (
         <Suspense fallback={<Loading />}>
           <Inbound
             file={file}
@@ -378,7 +360,7 @@ export default function StudyRoom() {
           />
         </Suspense>
       )}
-      {dialog === 'out' && deck && Outbound && (
+      {dialog === 'out' && deck && (
         <Suspense fallback={<Loading />}>
           <Outbound title={deck.title} rows={sending} close={close} />
         </Suspense>

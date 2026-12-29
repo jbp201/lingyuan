@@ -23,6 +23,19 @@ const supported = new Set([
   '.txt',
   '.csv',
   '.tsv',
+  '.srt',
+  '.vtt',
+  '.wav',
+  '.mp3',
+  '.m4a',
+  '.aac',
+  '.ogg',
+  '.opus',
+  '.flac',
+  '.weba',
+  '.webm',
+  '.mov',
+  '.mp4',
   '.bib',
   '.bibtex',
   '.ris',
@@ -94,6 +107,15 @@ export class Incoming {
       }
     }
     const skipped = paths.length - files.length
-    return { files, issue: skipped ? skipped + ' 份文件已移动、无法读取或合计超过 100 MB。' : undefined }
+    const longMedia =
+      skipped && paths.some((s) => /\.(?:wav|m4a|aac|mp3|opus|weba|webm|mp4|mov|flac|ogg)$/i.test(s))
+    return {
+      files,
+      issue: skipped
+        ? skipped +
+          ' 份文件已移动、无法读取或合计超过 100 MB。' +
+          (longMedia ? '大录音可从「录音整理 → 选择音频」直接打开。' : '')
+        : undefined,
+    }
   }
 }

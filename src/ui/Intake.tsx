@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import {
   BookOpen,
   AudioLines,
+  GraduationCap,
   Braces,
   CalendarDays,
   Check,
@@ -326,6 +327,7 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
   const match = (ext: RegExp) => active.length > 0 && active.every((f) => ext.test(f.name))
   const zip = single && match(/\.zip$/i)
   const formFile = single && match(/\.lytask\.json$/i)
+  const cards = single && match(/\.(lycards\.json|tsv|csv|xlsx)$/i)
   const proofFile = single && match(/\.lyproof\.json$/i)
   const forListening =
     single && match(/\.(wav|m4a|aac|mp3|opus|weba|webm|mp4|mov|flac|ogg|srt|vtt|lytranscript\.json)$/i)
@@ -339,7 +341,7 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
     )
   const office =
     match(/\.(lywork|docx|xlsx|pptx|pdf|md|markdown|txt|csv|tsv|ris|bib|bibtex|json)$/i) &&
-    !active.some((f) => /\.ly(3d|py|task|proof)\.json$/i.test(f.name))
+    !active.some((f) => /\.ly(3d|py|task|proof|cards|transcript)\.json$/i.test(f.name))
   const code = match(
     /\.(c|h|cpp|cs|java|py|js|mjs|cjs|jsx|ts|tsx|rs|html?|svg|css|json|yaml|yml|xml|kt|swift|md|go|rb|php|vue|sql|toml)$/i,
   )
@@ -347,6 +349,7 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
     active.length > 0 &&
     active.length <= 10 &&
     !zip &&
+    !match(/\.(wav|m4a|aac|mp3|opus|weba|webm|mp4|mov|flac|ogg)$/i) &&
     !active.some((f) => /\.(lywork|ly3d(?:\.json)?|lypy(?:\.json)?|obj|glb|lyboard|lyvault)$/i.test(f.name))
   const execute = async (fn: () => void | Promise<void>) => {
     wait(true)
@@ -507,6 +510,10 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
           {forListening &&
             entry(AudioLines, '录音整理', '在本机打开音轨或字幕，检查后再开始转写。', () =>
               go('listen', { listenRequest: { id: id(), file: first } }),
+            )}
+          {cards &&
+            entry(GraduationCap, '导入学习卡片', '核对问题和答案，选好条目后建立新卡组。', () =>
+              go('study', { studyRequest: { id: id(), file: first } }),
             )}
           {formFile &&
             entry(FileStack, '核对任务模板', '检查固定要求和填空，再决定是否另存到技能市场。', () =>

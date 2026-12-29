@@ -43,6 +43,7 @@ export const entries: [string, string, string, PageId, string][] = [
     '整理字幕与纪要',
   ],
   ['study', '学习卡片与自测', '选词填空、原文出题、默写、薄弱题和复习安排', 'study', '打开学习卡片'],
+  ['card-files', '卡片文件与测验卷', '导入题库、Excel 列、课堂试卷和跨设备交接', 'study', '打开学习卡片'],
   ['pdf-assemble', 'PDF 组卷', '选页、排序、拆分与合并', 'assemble', '编排 PDF'],
   ['pdf-export', '导出 PDF', '排版、中文字体和分页', 'studio', '打开作品库'],
   ['organize', '文件整理', '批量改名、去重与清单', 'organize', '整理文件'],
