@@ -5,6 +5,17 @@ import { duration } from './edit'
 import { keepAudio, report, useSession } from './session'
 import type { Cue } from './exports/model'
 
+// pause(), seek() and releasing the current file can interrupt the pending
+// playback promise. A genuine decoder error still reaches the audio error event.
+export function playRecording(node: HTMLAudioElement) {
+  const source = node.src
+  void node.play().catch((error: unknown) => {
+    if (node.src !== source || !node.isConnected) return
+    if (error instanceof DOMException && error.name === 'AbortError') return
+    report('当前设备无法播放这份录音。请检查文件或换用 WAV 音轨。')
+  })
+}
+
 type Props = {
   audio: RefObject<HTMLAudioElement | null>
   position: number
@@ -132,7 +143,7 @@ export default function Transport({
     }
     if (focus && loop && (position < focus.start || position >= focus.end)) jump(focus.start)
     node.playbackRate = speed
-    void node.play().catch(() => report('当前设备无法播放这份录音。请检查文件或换用 WAV 音轨。'))
+    playRecording(node)
   }
   const persist = async () => {
     save(true)
@@ -166,7 +177,7 @@ export default function Transport({
         onEnded={(e) => {
           if (loop && focus && focus.end - focus.start >= 300 && total - focus.start >= 300) {
             e.currentTarget.currentTime = focus.start / 1000
-            void e.currentTarget.play().catch(report)
+            playRecording(e.currentTarget)
           } else clearClip()
         }}
       />

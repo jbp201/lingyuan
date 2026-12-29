@@ -42,7 +42,7 @@ import {
   stop,
   useSession,
 } from './session'
-import Transport from './Transport'
+import Transport, { playRecording } from './Transport'
 import TranscriptDesk from './TranscriptDesk'
 import './listen.css'
 import ArchiveAudio from './ArchiveAudio'
@@ -359,6 +359,7 @@ export default function ListeningRoom() {
   }, [incoming, unlocked])
   useEffect(() => {
     const media = audio.current
+    hear(false)
     if (!media) return
     const update = () => hear(!media.paused)
     media.addEventListener('play', update)
@@ -415,7 +416,7 @@ export default function ListeningRoom() {
     pick(row.id)
     node.currentTime = row.start / 1000
     move(row.start)
-    void node.play().catch(() => report('无法播放。请检查音频文件。'))
+    playRecording(node)
   }
   const abandon = async (keep: boolean) => {
     if (!guard) return
