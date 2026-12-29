@@ -28,6 +28,10 @@ const examples={
   notes:{title:'留住原话，\n也记下下一步。',text:'用 Markdown 写下会议重点和研究记录。回看前一版，或把一条笔记转成日程、文稿和可检索的资料。',type:'笔记　版本　待办',alt:'桌面端编辑和预览虚构课题的组会备忘'},
   python:{title:'带着数据，\n离线跑一次分析。',text:'Python 环境、NumPy 和 pandas 都在安装包里。从附带的样本开始，或选择本机数据。查看趋势与结果，保存为 Excel 文件。',type:'PYTHON　CSV　XLSX',alt:'在灵元 Python 实验室运行两组观测值趋势分析'},
   office:{title:'同一份课题，\n从开题写到答辩。',text:'从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。',type:'DOCX　XLSX　PPTX',alt:'灵元办公模板和作品库'},
+  figures:{title:'点一下曲线，\n查到原始读数。',text:'从工作簿的选区制作折线、柱状和数值散点图。核对原格、空值、百分比和误差范围，设置物理尺寸，导出 SVG 或高分辨率 PNG。',type:'SVG　PNG　300 / 600 dpi',alt:'两组模拟气温记录，林荫点 11 时保留缺测断点和手选的误差线',article:'figures',asset:'figure-check.png'},
+  deliverPack:{title:'几轮对话的定稿，\n一次打包。',text:'勾选文稿、工作簿、演示和网页。核对交付名称、文件路径与备注范围，再生成 ZIP。需要时附上文件清单。',type:'ZIP　文件清单',alt:'校园观察活动的七个文件和一份本机交付清单',article:'chat-files',asset:'deliver-pack.png'},
+  selectedFields:{title:'选中需要的几列，\n核对后再问。',text:'在项目对话用 @ 选取工作簿，再选择工作表、行和列。核对表头和实际文字，姓名、电话等不需要的列可以留在原件里。',type:'工作簿　选择范围',alt:'八列模拟出勤表中只选择班级、到场日期和实到人数',article:'coding',asset:'selected-fields.png'},
+  pageEdit:{title:'指一下按钮，\n说清要改哪一处。',text:'在原对话中点选网页元素，核对 HTML 标签和对应样式。把位置与选定文件加入草稿，说明怎么改。查看差异后保存新副本。',type:'网页预览　HTML　CSS',alt:'在校园阅读网页里选中第一个预约按钮，核对来源位置',article:'chat-files',asset:'page-edit.png'},
   pagePlans:{title:'两份 PDF，\n按你说的顺序排。',text:'在对话里选好原件，写下“各取首页，合并成一份”。本机先排出缩略图，核对页序，再导出新文件。也可以分别拆卷。',type:'PDF　合并　拆分　转向',alt:'核对两份合成活动资料的原页码、组合顺序和缩略图',article:'pdf-plans',asset:'page-plans.png'},
   sourceCheck:{title:'这句话的依据，\n回到网页核对。',text:'联网查证后，区分回答引用的网页和只出现在检索记录里的条目。勾选所需材料，生成一张带网址、日期和核对栏的 Excel。',type:'网页出处　XLSX',alt:'两条模拟来源记录和回答片段，支持按站点筛选',article:'chat-files',asset:'source-check.png'},
   localTool:{title:'常用的小工具，\n不用每次重做。',text:'保存对话生成的离线网页，按名字找到它。做一份修订副本，确认后另存新版本，原来的版本也可以随时切回。',type:'HTML　CSS　JS　ZIP',alt:'灵元工具箱内的活动分账器，232 元由八人分摊',article:'toolbox',asset:'local-tool.png'},
@@ -181,6 +185,8 @@ copyPrompt.addEventListener('click',async()=>{
 })
 
 const phoneCaptions={
+  mobileCrop:'裁切练习图，用不透明遮挡去掉不需要的部分，选择一张准备提问',
+  mobilePack:'核对准备交付的实际文件名、文件大小和网页目录',
   mobilePdf:'手机核对两份活动 PDF 材料的原始页码与新顺序',
   mobileQuote:'在手机上把回复排成分享图，核对被遮盖的内容',
   mobileOcr:'灵元多页识字，重排照片，逐页核对提取的文字',
@@ -197,7 +203,7 @@ for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('cli
   const mode=b.dataset.phone
   if(!Object.hasOwn(phoneCaptions,mode))return
   const image=$('#relay-screen')
-  const photos={mobileOcr:'multi-page-ocr.png',mobilePdf:'phone-pdf.png',mobileQuote:'phone-quote.png',mobileDay:'mobileDay.png',mobileAdd:'mobileAdd.png'}
+  const photos={mobileOcr:'multi-page-ocr.png',mobilePdf:'phone-pdf.png',mobileQuote:'phone-quote.png',mobilePack:'pack-phone.png',mobileCrop:'crop-phone.png',mobileDay:'mobileDay.png',mobileAdd:'mobileAdd.png'}
   image.src='./media/'+(photos[mode]||mode+'.webp')
   image.alt=phoneCaptions[mode]
   document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))

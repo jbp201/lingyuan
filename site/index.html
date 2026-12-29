@@ -66,6 +66,14 @@
         <a href="./samples/split-tool.zip" download><b>活动分账</b><span>同伴平摊，算到分 ↓</span></a>
         <a href="./samples/rehearse-tool.zip" download><b>答辩计时</b><span>排练与超时提醒 ↓</span></a>
       </div>
+      <div class="keep-tools" id="coursework">
+        <div>
+          <h3>从课堂记录到一份汇报</h3>
+          <p>用模拟数据试走一遍。打开 ZIP 里的现场记录网页，再把读数放进配套表格。<a href="./manual.html#chapter-figures">学习制图 ↗</a></p>
+        </div>
+        <a href="./samples/campus-observation.zip" download><b>校园观察</b><span>讲义、表格与演示 ↓</span></a>
+        <a href="./samples/research-figures.zip" download><b>科研图样</b><span>矢量图和印刷样张 ↓</span></a>
+      </div>
     </section>
     <section class="showcase wrap" id="showcase">
       <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>切换下方工具，查看灵元实际界面。截图中的账号、材料和用量均为演示数据。</p></div>
@@ -79,6 +87,10 @@
       </div>
       <div class="switches" role="group" aria-label="切换功能预览">
         <button type="button" aria-pressed="true" data-mode="office" data-series="office">科研办公</button>
+        <button type="button" aria-pressed="false" data-mode="figures" data-series="research">表格制图</button>
+        <button type="button" aria-pressed="false" data-mode="deliverPack" data-series="office">批量打包</button>
+        <button type="button" aria-pressed="false" data-mode="selectedFields" data-series="office">按列引用</button>
+        <button type="button" aria-pressed="false" data-mode="pageEdit" data-series="create">点选修改</button>
         <button type="button" aria-pressed="false" data-mode="pagePlans" data-series="office">本机排页</button>
         <button type="button" aria-pressed="false" data-mode="sourceCheck" data-series="research">来源核对</button>
         <button type="button" aria-pressed="false" data-mode="localTool" data-series="create">我的小工具</button>
@@ -122,7 +134,7 @@
       </div>
       <div class="feature-steer" role="group" aria-label="浏览工作台截图">
         <button type="button" data-shift="-1" aria-label="上一个工具">←</button>
-        <span id="feature-number">01 / 31</span>
+        <span id="feature-number">01 / 35</span>
         <button type="button" data-shift="1" aria-label="下一个工具">→</button>
       </div>
     </section>
@@ -135,9 +147,11 @@
           <div class="device-shot-choice" role="group" aria-label="切换手机画面">
             <button type="button" data-phone="mobileDay" aria-pressed="false">拍照与录音</button>
             <button type="button" data-phone="mobileAdd" aria-pressed="false">添加材料</button>
+            <button type="button" data-phone="mobileCrop" aria-pressed="false">局部提问</button>
             <button type="button" data-phone="mobileOcr" aria-pressed="false">多页识字</button>
             <button type="button" data-phone="mobilePdf" aria-pressed="false">核对页序</button>
             <button type="button" data-phone="mobileQuote" aria-pressed="false">做分享图</button>
+            <button type="button" data-phone="mobilePack" aria-pressed="false">交付核对</button>
             <button type="button" data-phone="mobileList" aria-pressed="true">任务中心</button>
             <button type="button" data-phone="mobileProgress" aria-pressed="false">跟进进度</button>
             <button type="button" data-phone="mobileTask" aria-pressed="false">审核操作</button>

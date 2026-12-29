@@ -25,6 +25,8 @@
 
 **把网页收进工具箱**　从「我的小工具」导入[活动分账](site/samples/split-tool.zip)和[答辩计时](site/samples/rehearse-tool.zip)。也可以保存对话里制作的离线网页、修订副本、切回早先版本。工具按设备与账号空间独立保存，详见[操作指南](docs/toolbox.md)。
 
+**把一组成果打包带走**　在「对话文件」选择多轮生成的文稿、表格、演示和网页，调整名称和顺序，核对 ZIP 内部目录。可选择保留讲者备注和附上摘要清单。下载[校园观察课堂资料](site/samples/campus-observation.zip)试用配套网页与 Excel，或查看[科研制图样例](site/samples/research-figures.zip)和[表格制图操作](docs/figures.md)。示例均使用模拟数据。
+
 **直接打开示例**　[带公式的书市预算](site/samples/book-fair.xlsx)　·　[数字校对讲义](site/samples/lesson-notes.docx)　·　[静读时钟源码](site/samples/reading-clock.zip)。在对话里接着修改已有文件，逐页或逐项查看差异，单独保存修订副本。阅读[文稿版式](docs/word-delivery.md)、[演示设计](docs/presentation-designs.md)和[对话题录](docs/paper-cards.md)的操作说明。
 
 **先用一份练习材料试试。** 在「练习材料」打开有导师批注的论文，核对建议，在「灵元工具」准备一份送审副本，或从表格生成答辩演示。也可以选择「服务站月报交付」，在一个可刷新的工作簿、[Word 简报](site/samples/service-brief.docx)和[五页演示](site/samples/service-review.pptx)之间核对同一组记录。从选材到导出都可以在本机完成。按 F1 或从设置打开离线手册。
