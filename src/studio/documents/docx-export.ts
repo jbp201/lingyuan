@@ -25,6 +25,7 @@ import { coverOf, layoutOf } from './layout'
 import { splitTableRow } from '../sheets/delimited'
 
 import { prepareRuns, textFont, type Renderer } from './word-runs'
+import { WordLists } from './word-lists'
 import { ThesisWord, type WordBlock } from './thesis/word'
 import { closesFence, continuesTable, fenceAt, pictureLine, tableAt, tableCaption } from './thesis/plan'
 
@@ -115,6 +116,9 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
   const prepared = await prepareRuns(compiled.body)
   const { runs, footnotes, warnings, converted } = prepared
   const lines = prepared.text.split('\n')
+  const keepLabels =
+    withComments && !!paper.review?.threads.some((t) => /^\s*\d+[.)、]\s/u.test(t.anchor.quote))
+  const lists = new WordLists(lines, keepLabels)
   const standard: WordBlock[] = []
   let sections = standard
   const layout = layoutOf(paper)
@@ -250,19 +254,21 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
       sections.push(new Paragraph({ children: [new PageBreak()] }))
       continue
     }
-    const bullet = /^[-*+]\s+/.test(trimmed)
+    const item = lists.take(i)
+    const bullet = !!item?.bullet
     const quote = /^>\s*/.test(trimmed)
     const numbered = /^\d+[.)、]\s*/.test(trimmed)
     sections.push(
       new Paragraph({
-        ...(bullet ? { bullet: { level: 0 } } : {}),
+        bullet: item?.bullet,
+        numbering: item?.numbering,
         style: thesis && !bullet && !quote && !numbered ? 'ThesisText' : undefined,
         spacing: thesis?.bodySpacing ?? {
           line: lineHeight,
           lineRule: LineRuleType.AUTO,
           after: academic ? 70 : 150,
         },
-        alignment: academic && !bullet ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
+        alignment: academic && !item ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
         indent: quote
           ? { left: 460 }
           : paper.indent && !bullet && !numbered
@@ -270,7 +276,7 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
             : undefined,
         widowControl: true,
         children: runs(
-          trimmed.replace(/^(?:[-*+]\s+|>\s*)/, ''),
+          item?.text ?? trimmed.replace(/^>\s*/, ''),
           bodySize,
           false,
           quote ? '595E73' : '181820',
@@ -313,7 +319,7 @@ export async function prepareWord(title: string, paper: Paper, withComments = fa
     features: {
       updateFields: layout.contents || !!(thesis?.captions.size && thesis.rules.captions !== 'keep'),
     },
-    numbering: thesis?.numbering,
+    numbering: lists.numbering(thesis?.numbering),
     styles: {
       default: {
         document: { run: { size: bodySize, font: bodyFont, color: '181820' } },

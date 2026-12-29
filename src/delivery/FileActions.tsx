@@ -4,6 +4,7 @@ import { platform, isDesktop } from '../platform'
 import { scope, threadById, toast, warn } from '../core/app'
 import type { Artifact, Thread } from '../core/types'
 import { Spinner } from '../ui/primitives'
+import { WordAction } from './word/WordAction'
 import './actions.css'
 
 type Handoff = { name: string; mime: string; bytes: Uint8Array }
@@ -175,6 +176,7 @@ export function WorkActions({ item, thread }: { item: Artifact; thread: Thread }
         }}
       />
       {format === 'pptx' && <StyleAction id={item.id} />}
+      {format === 'docx' && !thread.origin && <WordAction id={item.id} />}
     </>
   )
 }

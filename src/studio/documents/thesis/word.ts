@@ -129,7 +129,7 @@ export class ThesisWord {
     return [
       {
         id: 'ThesisText',
-        name: '论文正文',
+        name: this.paper.style === 'paper' ? '论文正文' : '文稿正文',
         basedOn: 'Normal',
         next: 'ThesisText',
         quickFormat: true,

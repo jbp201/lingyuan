@@ -31,6 +31,13 @@ export const entries: [string, string, string, PageId, string][] = [
   ['skills', '技能与工作流', '专题包、个人技能、团队', 'skills', '浏览技能市场'],
   ['studio', '科研与办公', '论文、文献、Word、Excel、PPT', 'studio', '打开科研办公'],
   [
+    'word-delivery',
+    '文稿套用版式',
+    '会议纪要、通知、课程讲义、研究计划和学校模板',
+    'studio',
+    '打开科研办公',
+  ],
+  [
     'sheet-delivery',
     '检查生成的工作簿',
     '自动计算、循环引用、跨表统计、编号和金额',

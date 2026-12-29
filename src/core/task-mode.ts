@@ -52,7 +52,7 @@ export type TaskHint = {
 const artifactPattern =
   /\b(?:pptx?|power[\s-]?point|slides?|presentation|deck)\b|(?:pptx?|幻灯片|演示文稿|演示稿|路演稿|汇报演示|答辩演示)/iu
 const reportPattern =
-  /\.docx?\b|\bdocx\b|\bword\b\s*(?:文档|报告|版|文件|格式)?|文稿|文档|公文|报告书|策划书|申请书|计划书|说明书|简历|会议纪要/iu
+  /\.docx?\b|\bdocx\b|\bword\b\s*(?:文档|报告|版|文件|格式)?|文稿|文档|公文|报告书|策划书|申请书|计划书|说明书|简历|会议纪要|会议记录|行政通知|课程讲义|教学讲义|研究计划|开题报告/iu
 const dataPattern =
   /\.xlsx?\b|excel|xlsx|spreadsheet|工作簿|电子表格|统计表|数据表|明细表|排班表|登记表|表格/iu
 const filePattern =
@@ -112,19 +112,24 @@ export function taskHint(input: string): TaskHint {
         )))
   const code = filePattern.test(text)
   const target = destination(text)
+  const requestedPaper =
+    /(?:\bword\b|\bdocx?\b|会议纪要|课程讲义|教学讲义|研究计划书?|开题报告|行政通知)/iu.test(text) &&
+    !/(?:\.md\b|\.txt\b|markdown|excel|xlsx?|工作簿|\.csv|\.tsv|\.json)/iu.test(text)
   const format: WorkFormat | undefined =
     target ??
     (artifactPattern.test(text)
       ? 'slides'
       : /pdf/i.test(text) && !/pdf.{0,25}(?:成|转|为|写|整理|总结|提取)/iu.test(text)
         ? 'pdf'
-        : dataPattern.test(text) && !/(?:\.csv|\.tsv|\.json)\b/iu.test(text)
-          ? 'sheet'
-          : reportPattern.test(text) && !/(?:\.md|\.txt|markdown)/iu.test(text)
-            ? 'document'
-            : code || /(?:文件|代码|编程|程序|\bfile\b)/iu.test(text)
-              ? 'files'
-              : undefined)
+        : requestedPaper
+          ? 'document'
+          : dataPattern.test(text) && !/(?:\.csv|\.tsv|\.json)\b/iu.test(text)
+            ? 'sheet'
+            : reportPattern.test(text) && !/(?:\.md|\.txt|markdown)/iu.test(text)
+              ? 'document'
+              : code || /(?:文件|代码|编程|程序|\bfile\b)/iu.test(text)
+                ? 'files'
+                : undefined)
   const direct =
     !explain &&
     (!!target ||

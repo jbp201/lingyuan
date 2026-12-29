@@ -3,6 +3,7 @@ import type { ChatEntry } from '../core/types'
 import { taskHint, type WorkFormat } from '../core/task-mode'
 import { fileInstruction, replyFiles, titleOf } from './files'
 import { recoverSheetSource } from '../studio/sheets/generated/input'
+import { wordReply } from './word/source'
 
 type OfficeKind = 'document' | 'slides' | 'sheet' | 'pdf'
 const label: Record<OfficeKind, string> = {
@@ -35,6 +36,10 @@ export function deliveryInstruction(request: string, project: boolean) {
         kind +
         '。交付完整成品，不要只给制作教程、程序代码、网络链接或没有保存的示例。',
     )
+  if (kind === 'document')
+    toolGuide.push(
+      'Word 用 # 写一次题名，## 分节，保留原始表格、列表、公式和代码块。姓名、单位、日期、研究数据和文献只使用有依据的信息，缺项可标为待确认。',
+    )
   if (kind === 'slides')
     toolGuide.push(
       '没有主题也没有可用材料时先问主题。每页只讲一个观点，含封面，按要求传 page_count，用 ## 分页。每页标题下先写可见正文，以 - 起行，控制在四个短要点内。需要讲稿时最后另起一行写 > 讲者备注：…，后面不能再放正文。不写画面建议。对照数据用完整表格。没有数据就不编造数据。以生成结果中实际页数为准。',
@@ -52,8 +57,8 @@ export function deliveryInstruction(request: string, project: boolean) {
   return toolGuide.join('\n')
 }
 
-function proposedTitle(source: string, request: string) {
-  const heading = source.match(/^#{1,3}\s+(.+?)\s*$/mu)?.[1]
+function proposedTitle(source: string, request: string, documentTitle?: string) {
+  const heading = documentTitle || source.match(/^#{1,3}\s+(.+?)\s*$/mu)?.[1]
   const known = request.match(/[《「“]([^》」”\n]{1,68})[》」”]/u)?.[1]
   const quoted =
     known || heading?.replace(/^(?:(?:幻灯片|第|Slide)\s*\d+\s*页?|\d+\s*页)\s*[·:：.\s-]*/iu, '')
@@ -114,6 +119,14 @@ export function recoverDraft(request: string, text: string, target?: WorkFormat)
   const hint = taskHint(request)
   if (!target && (!hint.direct || hint.explain)) return
   const kind = target ? (target === 'files' ? undefined : target) : officeType(request)
+  if (kind === 'document') {
+    const paper = wordReply(text, request)
+    if (!paper?.text.trim() || paper.text.length > 128000) return
+    return {
+      name: 'create_work',
+      args: { kind, title: proposedTitle(paper.text, request, paper.title), content: paper.text.trim() },
+    }
+  }
   if (kind) {
     const raw =
       kind === 'slides' ? slideText(text) : kind === 'sheet' ? recoverSheetSource(text) : documentText(text)

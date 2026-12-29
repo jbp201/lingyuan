@@ -332,6 +332,7 @@
 }
 @container message-file (max-width: 355px) {
   .ly-chat-output.ly-work-actions .ly-revise-copy > svg,
+  .ly-chat-output.ly-work-actions .ly-word-link > svg,
   .ly-chat-output.ly-work-actions .ly-theme-link > svg {
     display: none;
   }

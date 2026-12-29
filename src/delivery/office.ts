@@ -3,6 +3,7 @@ import type { Artifact } from '../core/types'
 import { scope } from '../core/app'
 import type { Composition } from '../studio/slides/compose'
 import type { PreparedWorkbook } from '../studio/sheets/generated/compose'
+import type { Composition as WordComposition } from './word/compose'
 
 type Format = 'document' | 'sheet' | 'slides' | 'pdf'
 const names: Record<Format, string> = {
@@ -94,6 +95,12 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
       const kind = args.kind as Format
       const title = titleOf(args)
       const text = String(args.content)
+      if (kind === 'document') {
+        const { composeDocument } = await import('./word/compose')
+        ctx.signal.throwIfAborted()
+        const draft = composeDocument(title, text, request)
+        return { summary: draft.summary, detail: draft.detail, prepared: draft }
+      }
       if (kind === 'sheet') {
         const { prepareWorkbook, describeWorkbook, workbookReview } =
           await import('../studio/sheets/generated/compose')
@@ -138,7 +145,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
       }
     },
     async execute(args, ctx) {
-      const { createStudioItem, createWork, removeWork } = await import('../studio/library')
+      const { createWork, removeWork } = await import('../studio/library')
       ctx.signal.throwIfAborted()
       if (scope() !== owner) throw Error('当前资料空间已改变。')
       const title = titleOf(args),
@@ -173,8 +180,16 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
           warnings: notices.length ? notices : undefined,
         }
       } else {
-        const work = await createStudioItem({ id: crypto.randomUUID(), title, kind, text }, owner)
-        item = { id: work.id, title: work.title, kind }
+        const draft = ctx.prepared as WordComposition | undefined
+        if (draft?.kind !== 'document' || draft.input !== title || draft.source !== text)
+          throw Error('待交付的文稿与预览不一致，请重新核对。')
+        const work = await createWork(draft.title, draft.paper, owner)
+        item = {
+          kind,
+          id: work.id,
+          title: work.title,
+          warnings: draft.notices.length ? draft.notices : undefined,
+        }
       }
       if (ctx.signal.aborted || owner !== scope()) {
         await removeWork(item.id, owner)
@@ -186,6 +201,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         calculation,
         item.pageCount ? '实际生成 ' + item.pageCount + ' 页，请按此数字汇报。' : '',
         ...(item.warnings ?? []),
+        kind === 'document' ? '消息中的“套用版式”可预览其他排版和另存 Word。' : '',
         '用户可在当前消息中直接打开和保存。',
       ]
       return { text: response.filter(Boolean).join('\n'), reference: 'studio:' + item.id }

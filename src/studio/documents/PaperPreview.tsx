@@ -64,7 +64,9 @@ export function PaperPreview({
     <div className="lyx-reading" ref={preview}>
       {planned && (
         <div className="lyth-preview-note" role={planned.error ? 'alert' : undefined}>
-          {planned.error || '论文排版示意 · 仅标出分节位置，实际页码请在 Word 更新域后核对。'}
+          {planned.error ||
+            (value.style === 'paper' ? '论文排版示意' : '版式示意') +
+              ' · 仅标出分节位置，实际页码请在 Word 更新域后核对。'}
         </div>
       )}
       {format.cover && <CoverPage paper={value} title={title} />}
