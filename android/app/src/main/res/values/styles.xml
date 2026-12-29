@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#5349DF</color>
+    <color name="brand">#10231F</color>
+    <color name="control_accent">#166759</color>
     <style name="Lingyuan" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
-        <item name="colorAccent">@color/brand</item>
+        <item name="colorAccent">@color/control_accent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/brand</item>
     </style>

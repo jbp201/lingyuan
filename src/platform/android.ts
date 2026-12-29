@@ -25,7 +25,7 @@ type Transfer = { id: string }
 type NoticePermission = 'granted' | 'prompt' | 'denied'
 type NoticeKind =
   'review' | 'request' | 'finished' | 'ended' | 'pair' | 'inbox' | 'budget' | 'update' | 'planner'
-type Shortcut = 'compose' | 'scan' | 'link' | 'tasks' | 'note'
+type Shortcut = 'compose' | 'photo' | 'scan' | 'link' | 'tasks' | 'note'
 type SharedSource = Transfer & { name: string; size: number; mime?: string }
 type EventData = {
   text?: string

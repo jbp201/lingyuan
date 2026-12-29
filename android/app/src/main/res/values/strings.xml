@@ -11,6 +11,7 @@
     <string name="notifications">灵元任务</string>
     <string name="dictation_title">语音输入</string>
     <string name="shortcut_compose">新对话</string>
+    <string name="shortcut_photo">拍照问灵元</string>
     <string name="shortcut_tasks">任务中心</string>
     <string name="shortcut_scan">随手扫描</string>
     <string name="shortcut_link">设备接力</string>

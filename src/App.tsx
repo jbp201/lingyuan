@@ -842,7 +842,9 @@ export function App() {
       await platform.notify(n.title, n.body, { scope: n.scope, page: 'planner', taskId: n.taskId })
     })
     const shortcuts = platform.onShortcut?.((target) => {
-      if (target === 'compose') newChat()
+      if (target === 'photo')
+        void import('./mobile/photo').then(({ photoShortcut }) => photoShortcut()).catch(warn)
+      else if (target === 'compose') newChat()
       else if (target === 'note') go('library', { newNoteRequest: id(), project: undefined })
       else go(target)
     })

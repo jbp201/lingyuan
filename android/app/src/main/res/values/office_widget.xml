@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="office_surface">#FCFCFF</color>
-    <color name="office_border">#E2E3F0</color>
-    <color name="office_text">#1D2132</color>
-    <color name="office_ink">#3A365D</color>
+    <color name="office_surface">#FAFCFB</color>
+    <color name="office_border">#D7E2DE</color>
+    <color name="office_text">#10231F</color>
+    <color name="office_ink">#263F39</color>
     <color name="office_primary">@color/brand</color>
-    <color name="office_accent">#5149D7</color>
-    <color name="office_ripple">#285149D7</color>
+    <color name="office_accent">@color/control_accent</color>
+    <color name="office_ripple">#28166759</color>
     <dimen name="office_radius">24dp</dimen>
 
     <style name="OfficeFrame">
