@@ -38,7 +38,8 @@ export function DraftBanner({
   state: CodeState
 } & ReturnType<typeof useBatchReview>) {
   const batch = state.draftBatch
-  const label = (batch ?? state.undoneBatch)?.kind === 'restore' ? '恢复' : '重命名'
+  const kind = (batch ?? state.undoneBatch)?.kind
+  const label = kind === 'restore' ? '恢复' : kind === 'replace' ? '替换' : '重命名'
   const waiting = busy || state.writing || state.running
   if (!batch)
     return state.undoneBatch ? (

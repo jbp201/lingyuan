@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
-  ArrowDown,
-  ArrowUp,
   ChevronDown,
   ChevronRight,
   Files,
@@ -12,17 +10,15 @@ import {
   Folder,
   History,
   RefreshCw,
-  Replace,
   Search,
   Undo2,
   X,
 } from 'lucide-react'
 import { Confirm, IconButton } from '../ui/primitives'
-import type { Checkpoint, FileHit, FindResult, ProjectFile } from './contracts'
-import type { Review } from './Review'
+import type { Checkpoint, ProjectFile } from './contracts'
 import type { CodeWorkspace, CodeState } from './workspace'
 import { dirty } from './workspace'
-import { findFiles, utf8 } from './files'
+import { ProjectSearch, type SearchFocus } from './find/ProjectSearch'
 import { languageName } from './syntax'
 import { GitChanges } from './GitChanges'
 import { CompareModal, type Comparison } from './DiffView'
@@ -31,16 +27,16 @@ import type { ChangePart } from './context-parts'
 import type { TimelineRequest } from './FileTimeline'
 
 export type Section = 'files' | 'search' | 'history'
-type Open = (path: string, line?: number, column?: number, length?: number) => void
+type Open = (path: string, line?: number, column?: number, length?: number, expected?: string) => void
 interface Props {
   workspace: CodeWorkspace
   state: CodeState
   section: Section
+  searchFocus?: SearchFocus
   switchTo: (next: Section) => void
   open: Open
   close: () => void
   create: () => void
-  review: (item: Review) => void
   timeline: (request: TimelineRequest) => void
   openTask?: (runId: string) => void
   stageChange?: (part: ChangePart) => void
@@ -185,246 +181,6 @@ function ProjectFiles({ state, workspace, create, open, quick, section }: Props)
           <p className="lyc-inset">{query ? '没有匹配的文件。' : '项目中没有可编辑的文本文件。'}</p>
         )}
         {state.truncated && <p className="lyc-inset">文件较多，已显示部分目录。</p>}
-      </div>
-    </>
-  )
-}
-
-function ProjectSearch({ workspace, open, review, state, section }: Props) {
-  const [query, find] = useState('')
-  const [replacement, edit] = useState('')
-  const [showReplacement, drop] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [result, present] = useState<FindResult>()
-  const [exact, matchCase] = useState(true)
-  const [folder, scope] = useState('')
-  const [picked, cursor] = useState(-1)
-  const field = useRef<HTMLInputElement>(null)
-  const current = useRef<HTMLButtonElement>(null)
-  const groups = new Map<string, FileHit[]>()
-  for (const item of result?.hits ?? []) {
-    const rows = groups.get(item.path) ?? []
-    rows.push(item)
-    groups.set(item.path, rows)
-  }
-  const ticket = useRef(0)
-  const lease = state.project!.lease
-  useEffect(() => {
-    if (section === 'search') field.current?.focus()
-  }, [section])
-  useEffect(() => {
-    const group = current.current?.closest('details')
-    if (group) group.open = true
-    current.current?.scrollIntoView({ block: 'nearest' })
-  }, [picked])
-  function reset() {
-    present(undefined)
-    cursor(-1)
-    ticket.current++
-  }
-  function locate(hit: FileHit) {
-    cursor(result?.hits.indexOf(hit) ?? -1)
-    open(hit.path, hit.line, hit.column, hit.length)
-  }
-  function step(direction: number) {
-    if (!result?.hits.length) return
-    const length = result.hits.length
-    locate(
-      result.hits[picked < 0 ? (direction > 0 ? 0 : length - 1) : (picked + direction + length) % length],
-    )
-  }
-  useEffect(
-    () => () => {
-      ticket.current++
-    },
-    [],
-  )
-  async function search() {
-    if (!query.trim() || busy) return
-    const id = ++ticket.current
-    setBusy(true)
-    try {
-      const options = { query, path: folder.trim() || undefined, matchCase: exact, limit: 160 }
-      const drafts = state.tabs.filter(dirty)
-      const unsaved = new Map(drafts.map((row) => [row.path, row]))
-      const overlay = await findFiles(
-        drafts.map((row) => ({ path: row.path, size: utf8.encode(row.text).length, modified: 0 })),
-        options,
-        async (path) => unsaved.get(path) ?? null,
-      )
-      const rows = await workspace.find(options, lease)
-      const hits = [...overlay.hits, ...rows.hits.filter((hit) => !unsaved.has(hit.path))]
-      if (ticket.current === id) {
-        cursor(-1)
-        present({
-          scanned: rows.scanned + drafts.filter((row) => !row.base).length,
-          hits: hits.slice(0, 160),
-          truncated: rows.truncated || overlay.truncated || hits.length > 160,
-        })
-      }
-    } catch (reason) {
-      workspace.notice(reason)
-    } finally {
-      setBusy(false)
-    }
-  }
-  async function replace() {
-    if (!result?.hits.length || busy) return
-    const id = ticket.current
-    const paths = [...new Set(result.hits.map((hit) => hit.path))]
-    if (paths.length > 30) throw new Error('匹配文件超过 30 个，请缩小搜索范围。')
-    setBusy(true)
-    try {
-      const files = []
-      for (const path of paths) {
-        if (id !== ticket.current) return
-        if (workspace.isDirty(path)) throw new Error('请先保存 ' + path + ' 的修改。')
-        const current = await workspace.read(path, lease)
-        const needle = new RegExp(query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), exact ? 'g' : 'gi')
-        const text = current.text.replace(needle, () => replacement)
-        files.push({ path, text, previous: current.version })
-      }
-      const plan = await workspace.prepare('替换匹配文件中的全部出现项', files, undefined, lease)
-      if (id === ticket.current) review({ plan, editor: false })
-      else await workspace.discard(plan)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <>
-      <form
-        className="lyc-search-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void search()
-        }}
-      >
-        <div className="lyc-rail-row">
-          <input
-            className="lyc-input"
-            ref={field}
-            placeholder="查找文本"
-            aria-label="搜索项目和当前草稿"
-            value={query}
-            onChange={(e) => {
-              find(e.currentTarget.value)
-              reset()
-            }}
-          />
-          <button
-            className="lyc-icon"
-            type="submit"
-            title="查找"
-            aria-label="查找"
-            disabled={!query.trim() || busy}
-          >
-            <Search />
-          </button>
-          <IconButton
-            icon={Replace}
-            size={16}
-            label="展开替换"
-            active={showReplacement}
-            onClick={() => drop(!showReplacement)}
-          />
-        </div>
-        <div className="lyc-rail-row lyc-search-scope">
-          <input
-            className="lyc-input"
-            value={folder}
-            aria-label="搜索目录或文件"
-            placeholder="目录或文件（选填）"
-            onChange={(e) => {
-              scope(e.target.value)
-              reset()
-            }}
-          />
-          <button
-            type="button"
-            className="lyc-button"
-            aria-pressed={exact}
-            aria-label="区分大小写"
-            title="区分大小写"
-            onClick={() => {
-              matchCase(!exact)
-              reset()
-            }}
-          >
-            Aa
-          </button>
-        </div>
-        {showReplacement && (
-          <div className="lyc-rail-row">
-            <input
-              className="lyc-input"
-              aria-label="替换为"
-              placeholder="替换为"
-              value={replacement}
-              onChange={(e) => edit(e.currentTarget.value)}
-            />
-            <button
-              type="button"
-              className="lyc-button"
-              disabled={busy || !result?.hits.length}
-              onClick={() => void replace().catch((error) => workspace.notice(error))}
-            >
-              审阅
-            </button>
-          </div>
-        )}
-        <p>
-          {busy
-            ? '正在读取…'
-            : result
-              ? `${result.hits.length} 处匹配 · 已查找 ${result.scanned} 个文件${result.truncated ? '（部分结果）' : ''}`
-              : '优先查找编辑器草稿。替换前需先保存修改。'}
-        </p>
-        {!!result?.hits.length && (
-          <div className="lyc-hit-nav">
-            <small>
-              {groups.size} 个文件{picked >= 0 ? ' · 第 ' + (picked + 1) + ' 处' : ''}
-            </small>
-            <IconButton icon={ArrowUp} label="上一处匹配" size={14} onClick={() => step(-1)} />
-            <IconButton icon={ArrowDown} label="下一处匹配" size={14} onClick={() => step(1)} />
-          </div>
-        )}
-      </form>
-      <div className="lyc-rail-body">
-        {[...groups].map(([name, items]) => (
-          <details key={name} open className="lyc-hit-group">
-            <summary title={name}>
-              <b>{name}</b>
-              <small>{items.length}</small>
-              {workspace.isDirty(name) && <i className="lyc-dot" />}
-            </summary>
-            {items.map((hit) => {
-              const active = result?.hits[picked] === hit
-              const begin = hit.offset ?? 0,
-                end = begin + (hit.length ?? 0)
-              return (
-                <button
-                  type="button"
-                  className="lyc-match"
-                  data-active={active}
-                  ref={active ? current : undefined}
-                  key={hit.line + ':' + hit.column}
-                  title={hit.snippet}
-                  onClick={() => locate(hit)}
-                >
-                  <small>
-                    {hit.line}:{hit.column}
-                  </small>
-                  <span>
-                    {hit.snippet.slice(0, begin).trimStart().slice(-9)}
-                    <mark>{hit.snippet.slice(begin, end)}</mark>
-                    {hit.snippet.slice(end)}
-                  </span>
-                </button>
-              )
-            })}
-          </details>
-        ))}
       </div>
     </>
   )
@@ -619,7 +375,7 @@ export function FileRail(props: Props) {
             key={id}
             aria-pressed={props.section === id}
             onClick={() => props.switchTo(id)}
-            title={title}
+            title={id === 'search' ? '项目查找 Ctrl+Shift+F · 替换 Ctrl+Shift+H' : title}
           >
             <Icon size={15} />
             {title}
@@ -631,7 +387,7 @@ export function FileRail(props: Props) {
         <ProjectFiles {...props} />
       </div>
       <div className="lyc-rail-pane" hidden={props.section !== 'search'}>
-        <ProjectSearch {...props} />
+        <ProjectSearch key={props.state.project?.lease} {...props} />
       </div>
       <div className="lyc-rail-pane" hidden={props.section !== 'history'}>
         <Changes {...props} />

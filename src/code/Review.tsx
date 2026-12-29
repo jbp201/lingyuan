@@ -89,13 +89,15 @@ export function ReviewChanges({
         (written ? '已写入 ' + written + ' 个文件。' : '') +
         (review.batch === 'restore'
           ? '差异包含恢复的历史片段和文件中其他未保存的修改。'
-          : review.batch === 'rename'
-            ? '已有的草稿修改也会随重命名一起写入。建议同时保存关联文件。'
-            : '') +
+          : review.batch === 'replace'
+            ? '请核对替换结果和所选文件中原有的未保存修改，写入时会一并保存。'
+            : review.batch === 'rename'
+              ? '已有的草稿修改也会随重命名一起写入。建议同时保存关联文件。'
+              : '') +
         '勾选要写入的文件，每次写入单独保存备份。定位将退出审阅，不写入剩余内容。'
       }
       wide
-      extra="lyc-modal"
+      extra={review.batch === 'replace' ? 'lyc-modal lyc-find-saving' : 'lyc-modal'}
       close={close}
       foot={
         <>

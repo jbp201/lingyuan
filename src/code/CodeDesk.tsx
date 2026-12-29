@@ -80,6 +80,7 @@ function ProjectView({
   const [rail, toggle] = useState(true)
   const [mobile, drawer] = useState(false)
   const [section, switchTo] = useState<Section>('files')
+  const [searchFocus, requestSearch] = useState<{ lease: string; replace: boolean; query: string }>()
   const [preview, showPage] = useState<Preview & { request: number }>()
   const [lastPage, rememberPage] = useState<string>()
   const [loadingPage, preparingPage] = useState(false)
@@ -143,7 +144,9 @@ function ProjectView({
   const saveLabel = savingBatch
     ? state.draftBatch?.kind === 'restore'
       ? '审阅并保存恢复内容'
-      : '审阅并保存重命名'
+      : state.draftBatch?.kind === 'replace'
+        ? '审阅并保存替换内容'
+        : '审阅并保存重命名'
     : '保存当前文件'
   const dirtyCount = state.tabs.filter(dirty).length
   const lastRun = state.runs[0]?.id
@@ -254,8 +257,18 @@ function ProjectView({
       else if (event.altKey) return
       else if (key === 'p' && !event.shiftKey) jump('')
       else if (key === 'g' && !event.shiftKey) jump(':')
-      else if (key === 'f' && event.shiftKey) side('search')
-      else if (key === 'i' && renderAssistant) toggleAssistant(!dock.visible)
+      else if ((key === 'f' || key === 'h') && event.shiftKey) {
+        side('search')
+        const text =
+          event.target instanceof Element && event.target.closest('.cm-editor')
+            ? workspace.getContext().selection
+            : ''
+        requestSearch({
+          lease: workspace.project?.lease ?? '',
+          replace: key === 'h',
+          query: text.length <= 512 && !/[\r\n]/.test(text) ? text : '',
+        })
+      } else if (key === 'i' && renderAssistant) toggleAssistant(!dock.visible)
       else return
       event.preventDefault()
     }
@@ -546,6 +559,7 @@ function ProjectView({
           )}
           <FileRail
             workspace={workspace}
+            searchFocus={searchFocus}
             state={state}
             section={section}
             switchTo={switchTo}
@@ -557,7 +571,6 @@ function ProjectView({
               if (narrow()) drawer(false)
               else toggle(false)
             }}
-            review={examine}
             timeline={openTimeline}
             openTask={openTask}
             open={open}

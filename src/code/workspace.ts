@@ -43,7 +43,7 @@ interface Layout {
 }
 export const dirty = (tab: BufferTab) => !tab.base || tab.base.text !== tab.text
 export interface DraftBatch {
-  kind: 'rename' | 'restore'
+  kind: 'rename' | 'restore' | 'replace'
   title: string
   count: number
   previousActive: string | null
@@ -518,6 +518,19 @@ export class CodeWorkspace {
   find(options: FindOptions, lease = this.#lease()) {
     return this.#call({ ...options, type: 'search', lease })
   }
+  async searchSnapshot(lease: string) {
+    // A single sandbox read avoids decrypting its entire project per file.
+    // Native files remain behind the normal per-path, per-lease read action.
+    if (this.assertCurrent(lease).kind === 'sandbox') return this.#sandbox.exportFiles(lease)
+    const tree = await this.#call({ type: 'tree', lease })
+    this.assertCurrent(lease)
+    this.#set({
+      files: tree.files.sort((a, b) => a.path.localeCompare(b.path)),
+      documents: tree.documents,
+      documentsTruncated: tree.documentsTruncated,
+      truncated: tree.truncated,
+    })
+  }
   gitStatus() {
     return this.#call({ type: 'gitStatus', lease: this.#lease() })
   }
@@ -741,6 +754,9 @@ export class CodeWorkspace {
   stageRename(input: BatchSnapshot, files: DraftFile[], title: string, signal: AbortSignal) {
     return this.#stageBatch(input, files, title, 'rename', signal)
   }
+  stageReplace(input: BatchSnapshot, files: DraftFile[], title: string, signal: AbortSignal) {
+    return this.#stageBatch(input, files, title, 'replace', signal)
+  }
   async #stageBatch(
     input: BatchSnapshot,
     files: DraftFile[],
@@ -798,7 +814,7 @@ export class CodeWorkspace {
     const draftBatch = {
       kind,
       title,
-      count: files.reduce((n, f) => n + f.edits.length, 0),
+      count: files.reduce((n, f) => n + (f.occurrences ?? f.edits.length), 0),
       previousActive: this.#state.active,
       entries: drafts,
     }

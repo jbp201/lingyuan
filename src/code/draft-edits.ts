@@ -6,7 +6,14 @@ export interface TextEdit {
   offset: number
   length: number
 }
-export type DraftFile = { path: string; before: string; text: string; edits: TextEdit[] }
+export type DraftFile = {
+  path: string
+  before: string
+  text: string
+  edits: TextEdit[]
+  /** Several adjacent literal matches can share an editor transaction span. */
+  occurrences?: number
+}
 
 export function inverseEdits(file: DraftFile): TextEdit[] {
   let delta = 0

@@ -1,0 +1,319 @@
+.lyc-root .lyc-find-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  max-height: 65%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  gap: 6px;
+  padding: 10px 9px 7px;
+  border-bottom: 1px solid var(--line);
+}
+.lyc-root .lyc-find-form .lyc-rail-row,
+.lyc-root .lyc-find-form .lyc-hit-nav,
+.lyc-root .lyc-find-form p {
+  padding: 0;
+  margin: 0;
+  gap: 5px;
+}
+.lyc-root .lyc-find-form .lyc-rail-row .icon-btn {
+  min-width: 30px;
+  width: 30px;
+  height: 31px;
+}
+.lyc-root .lyc-find-form :is(p, summary, small) {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lyc-root .lyc-find-form .lyc-find-issue,
+.lyc-root .lyc-find-form [role='alert'] {
+  color: var(--danger);
+}
+.lyc-root .lyc-find-form summary {
+  cursor: pointer;
+  color: var(--warning);
+}
+.lyc-find-choices > div,
+.lyc-find-pages,
+.lyc-find-overview,
+.lyc-find-overview > div,
+.lyc-find-path,
+.lyc-find-header,
+.lyc-find-header button,
+.lyc-find-hit {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.lyc-find-choices > div {
+  flex-wrap: wrap;
+  gap: 1px 5px;
+  justify-content: space-between;
+}
+.lyc-find-choices small {
+  display: block;
+}
+.lyc-root :is(.lyc-find-choices, .lyc-find-status) button {
+  min-height: 27px;
+  padding: 3px 4px;
+  border: none;
+  background: none;
+  border-radius: 7px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.lyc-root :is(.lyc-find-choices, .lyc-find-status) button:not(:disabled):hover {
+  background: var(--hover);
+}
+.lyc-root .lyc-find-results {
+  min-height: 0;
+  flex: 1;
+  padding-inline: 6px;
+}
+.lyc-find-file + .lyc-find-file {
+  border-top: 1px solid var(--line);
+  margin-top: 5px;
+}
+.lyc-find-file[data-sticky='true'] .lyc-find-header {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.lyc-find-file[data-sticky='true'] .lyc-match {
+  scroll-margin-top: 60px;
+}
+.lyc-root .lyc-find-header button {
+  flex: 1;
+  gap: 5px;
+  background: none;
+  color: var(--text);
+  border: none;
+  border-radius: 7px;
+  padding: 6px 5px;
+  text-align: left;
+  line-height: 1.45;
+}
+.lyc-root .lyc-find-header button:hover {
+  background: var(--hover);
+}
+.lyc-find-header span {
+  flex: 1;
+  min-width: 0;
+}
+.lyc-find-header bdi {
+  font-size: 12px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.lyc-find-header small {
+  display: block;
+  color: var(--muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.lyc-find-header span small {
+  white-space: normal;
+}
+.lyc-find-file[data-stale='true'] span small {
+  color: var(--danger);
+}
+.lyc-find-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: 29px;
+  width: 27px;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.lyc-find-check:hover {
+  background: var(--hover);
+}
+.lyc-find-check input,
+.lyc-find-agree input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+}
+.lyc-find-hit {
+  border-radius: 7px;
+  padding-block: 1px;
+}
+.lyc-find-hit[data-picked='true'] {
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+}
+.lyc-root .lyc-find-hit .lyc-match {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  padding: 5px;
+  min-height: 29px;
+}
+.lyc-find-hit .lyc-match span {
+  text-align: left;
+  white-space: pre;
+  min-width: 0;
+}
+.lyc-find-hit .lyc-match em {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-style: normal;
+  color: var(--accent);
+}
+.lyc-root .lyc-find-pages {
+  gap: 3px;
+  flex: none;
+  padding: 7px 8px;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+}
+.lyc-root .lyc-find-pages .icon-btn {
+  width: 26px;
+  height: 30px;
+  min-width: 26px;
+}
+.lyc-root .lyc-find-pages select:not(:where(.lyc-assistant *)) {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 3px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.lyc-root .lyc-find-pages input {
+  width: 4em;
+  min-width: 34px;
+  max-width: 23%;
+  padding: 6px 2px;
+  color: var(--text);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: 12px var(--mono);
+  appearance: textfield;
+}
+.lyc-find-pages input::-webkit-inner-spin-button,
+.lyc-find-pages input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.lyc-find-pages small {
+  white-space: nowrap;
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.lyc-find-overview {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.lyc-find-overview > div {
+  gap: 7px;
+  max-width: 100%;
+}
+.lyc-find-overview svg {
+  color: var(--subtle);
+  flex: none;
+}
+.lyc-find-overview code {
+  min-width: 0;
+  max-height: 5.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font: 13px/1.5 var(--mono);
+  background: var(--panel);
+  color: var(--text);
+}
+.lyc-find-overview code:last-child {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lyc-find-overview p,
+.lyc-find-message,
+.lyc-find-path {
+  color: var(--muted);
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.lyc-find-message {
+  margin-bottom: 10px;
+}
+.lyc-find-preview .lyc-review-files button small {
+  flex: none;
+  font: 11px var(--sans);
+}
+.lyc-find-preview .lyc-review-files button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.lyc-find-path {
+  gap: 8px;
+  margin-top: 8px;
+}
+.lyc-find-path span {
+  flex: none;
+}
+.lyc-find-path bdi {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-family: var(--mono);
+}
+.lyc-find-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  padding: 13px 0 3px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.lyc-find-agree input {
+  margin-top: 2px;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .lyc-root .lyc-find-form .lyc-rail-row :is(.lyc-input, .lyc-button, .icon-btn, .lyc-icon),
+  .lyc-root .lyc-find-hit .lyc-match,
+  .lyc-root .lyc-find-form .lyc-hit-nav .icon-btn,
+  .lyc-root .lyc-find-pages .icon-btn,
+  .lyc-root :is(.lyc-find-choices, .lyc-find-status) button,
+  .lyc-find-check {
+    min-height: 35px;
+  }
+  .lyc-root .lyc-find-form .lyc-hit-nav .icon-btn,
+  .lyc-root .lyc-find-pages .icon-btn,
+  .lyc-find-check {
+    min-width: 34px;
+  }
+  .lyc-find-check input,
+  .lyc-find-agree input {
+    width: 17px;
+    height: 17px;
+  }
+  :is(.lyc-find-preview, .lyc-find-saving) .lyc-review {
+    min-height: 245px;
+    max-height: 48dvh;
+  }
+  :is(.lyc-find-preview, .lyc-find-saving) .lyc-review-files {
+    flex: none;
+    max-height: min(19dvh, 132px);
+  }
+  :is(.lyc-find-preview, .lyc-find-saving) .modal-scroll {
+    padding-inline: 13px;
+  }
+  .lyc-root .lyc-find-hit .lyc-match span {
+    font-size: 12px;
+  }
+}
