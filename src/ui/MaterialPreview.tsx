@@ -489,7 +489,7 @@ export default function MaterialPreview({
                   note={
                     excerpt
                       ? '材料内容或名称已改动，仅作阅读参考。'
-                      : '仅执行模式可提出修订。每次写入需另行确认。'
+                      : '可在智能或执行模式提出修订。每次写入需另行确认。'
                   }
                 >
                   <Toggle

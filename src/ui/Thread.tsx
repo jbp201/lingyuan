@@ -64,6 +64,7 @@ import { markSeen } from '../core/activity'
 import { priorRequest } from '../core/recovery'
 import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
+import { isEditable, type Editable } from '../office/follow'
 import WritingFrame from '../writing/Frame'
 import { ReplyCheck, ReviewButton } from '../calculation/Entry'
 import { choosePaper, showResult, useWriter, changeTarget } from '../writing/state'
@@ -75,6 +76,7 @@ import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const OfficeReview = lazy(() => import('../office/OfficeReview'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
@@ -97,6 +99,7 @@ import { platform } from '../platform'
 import ActionTrace from './ActionTrace'
 import './reply.css'
 const SlideCover = lazy(() => import('../delivery/SlideCover'))
+const RevisionSheet = lazy(() => import('../office/RevisionSheet'))
 
 type EditorAction = (entry: ChatEntry) => void
 type MessageProps = { entry: ChatEntry; thread: ChatThread; edit?: EditorAction }
@@ -449,7 +452,11 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       </div>
       <p>{a.summary}</p>
       {a.detail &&
-        (['edit_files', 'revise_document', 'revise_slides'].includes(a.name) ? (
+        (!thread.origin && ['revise_document', 'revise_slides', 'revise_workbook'].includes(a.name) ? (
+          <Suspense fallback={<Spinner />}>
+            <OfficeReview request={a} />
+          </Suspense>
+        ) : ['edit_files', 'revise_document', 'revise_slides'].includes(a.name) ? (
           <Suspense fallback={<pre>{a.detail}</pre>}>
             <ProjectPatch text={a.detail} />
           </Suspense>
@@ -581,6 +588,7 @@ function DeliveryText({ entry, thread }: { entry: ChatEntry; thread: ChatThread 
 }
 
 export function Message({ entry: m, thread: t, edit }: MessageProps) {
+  const [target, reviseTarget] = useState<Editable>()
   if (m.role === 'user' && m.plan) return <PlanCard thread={t} entry={m} />
   if (m.role === 'user')
     return (
@@ -831,12 +839,16 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
               并排编辑
             </button>
           )}
-          {['document', 'sheet', 'slides'].includes(item.kind) && (
+          {isEditable(item) && (
             <button
               className="ly-revise-copy"
               title="选择当前版本并准备修订要求，原件不变"
               aria-label="修订副本"
-              onClick={() => void reviseInChat(item.id, item.title).catch(warn)}
+              onClick={() => {
+                if (t.origin || edit || ui().thread !== t.id)
+                  void reviseInChat(item.id, item.title).catch(warn)
+                else reviseTarget(item)
+              }}
             >
               <Sparkles size={14} />
               <span>
@@ -846,6 +858,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           )}
         </div>
       ))}
+      {target && (
+        <Suspense fallback={<Spinner />}>
+          <RevisionSheet items={[target]} thread={t} close={() => reviseTarget(undefined)} />
+        </Suspense>
+      )}
       {!isWaiting(m) && <MessageActions entry={m} thread={t} edit={edit} />}
     </section>
   )
@@ -1068,7 +1085,9 @@ export default function ThreadView() {
   const target = useRef<HTMLDivElement>(null)
   const [followingCount, extend] = useState(14)
   const scroller = useRef<HTMLDivElement>(null)
+  const messages = useRef<HTMLDivElement>(null)
   const following = useRef(true)
+  const lastTop = useRef(0)
   const [below, setBelow] = useState(false)
   const [limit, setLimit] = useState(32)
   const goBottom = () => {
@@ -1076,6 +1095,7 @@ export default function ThreadView() {
     const p = scroller.current
     if (p) {
       p.scrollTop = p.scrollHeight
+      lastTop.current = p.scrollTop
       following.current = true
       setBelow(false)
     }
@@ -1095,6 +1115,27 @@ export default function ThreadView() {
   useLayoutEffect(() => {
     if (following.current && !focus) goBottom()
   }, [thread?.updated])
+  // Late previews and the soft keyboard can resize the conversation
+  // without a new message. Don't move readers who already scrolled up.
+  useLayoutEffect(() => {
+    const frame = scroller.current,
+      list = messages.current
+    if (!frame || !list || focus) return
+    const observer = new ResizeObserver(() => {
+      const distance = frame.scrollHeight - frame.scrollTop - frame.clientHeight
+      if (distance <= 2) {
+        following.current = true
+        lastTop.current = frame.scrollTop
+        setBelow(false)
+        return
+      }
+      if (following.current && frame.scrollTop >= lastTop.current - 2) goBottom()
+      else setBelow(distance > 40)
+    })
+    observer.observe(frame)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [tid, focus, !!thread])
   useEffect(() => {
     const read = () => {
       if (tid && !document.hidden && !below && !focus && following.current) markSeen(tid)
@@ -1137,11 +1178,17 @@ export default function ThreadView() {
           ref={scroller}
           onScroll={(e) => {
             const p = e.currentTarget
-            following.current = p.scrollHeight - p.scrollTop - p.clientHeight < 110
-            setBelow(!following.current)
+            const gap = p.scrollHeight - p.scrollTop - p.clientHeight
+            if (gap <= 12) following.current = true
+            else if (p.scrollTop < lastTop.current - 1) following.current = false
+            lastTop.current = p.scrollTop
+            setBelow(!following.current && gap > 40)
+          }}
+          onClickCapture={(e) => {
+            if ((e.target as Element).closest('summary')) following.current = false
           }}
         >
-          <div className="message-inner">
+          <div className="message-inner" ref={messages}>
             {start > 0 && (
               <button
                 className="btn"

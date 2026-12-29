@@ -66,6 +66,7 @@ import ComputerBar from '../computer/ComputerBar'
 import { useReplyChoice } from './Questions'
 import { useMention } from '../materials/mentions/useMention'
 import { useProjectCopies } from '../materials/mentions/copies'
+import { revisionCandidates, type Editable } from '../office/follow'
 import { MathDesk } from '../calculation/Entry'
 import { typedExpression } from '../calculation/observe'
 import { waitingFor } from '../sync/dispatch'
@@ -216,6 +217,7 @@ function AttachPicker({ close }: { close: () => void }) {
   )
 }
 const WindowAccess = lazy(() => import('../computer/ComputerPanel'))
+const RevisionSheet = lazy(() => import('../office/RevisionSheet'))
 export function Composer({ thread }: { thread?: Thread }) {
   const narrow = useMedia('(max-width: 760px)')
   const touch = isAndroid || narrow
@@ -235,6 +237,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const activeCode = thread ? thread.workspace : nextWorkspace
   const privacy = useThreadPrivacy(thread)
   const [windowAccess, allowWindow] = useState(false)
+  const [targets, reviewTargets] = useState<{ thread: string; items: Editable[] }>()
   const computer = useComputer()
   const ownsWindow = ownsComputer(scope(), thread?.id)
   const showWindows = computer.available && !thread?.origin
@@ -366,9 +369,31 @@ export function Composer({ thread }: { thread?: Thread }) {
   }
   const send = () => {
     if (attachments.length) return queueOrSend()
-    reply.choose(draft, queueOrSend, () => {
-      if (ui().thread === thread?.id && ui().draft === draft) show({ draft: '' })
-    })
+    reply.choose(
+      draft,
+      () => {
+        if (
+          thread &&
+          binding &&
+          !working &&
+          !ownsWindow &&
+          !linked &&
+          (!web || web === 'off') &&
+          (mode === 'auto' || mode === 'execute')
+        ) {
+          const items = revisionCandidates(thread, draft)
+          if (items.length) {
+            close()
+            reviewTargets({ thread: thread.id, items })
+            return
+          }
+        }
+        queueOrSend()
+      },
+      () => {
+        if (ui().thread === thread?.id && ui().draft === draft) show({ draft: '' })
+      },
+    )
   }
   const select = (skill: Skill) => {
     show({ draft: query !== undefined ? '' : draft, skillId: skill.id })
@@ -772,6 +797,16 @@ export function Composer({ thread }: { thread?: Thread }) {
       )}
       {ownsWindow && showWindows && <ComputerBar open={() => allowWindow(true)} />}
       {reply.dialog}
+      {targets && thread?.id === targets.thread && (
+        <Suspense fallback={<Spinner />}>
+          <RevisionSheet
+            items={targets.items}
+            thread={thread}
+            close={() => reviewTargets(undefined)}
+            send={queueOrSend}
+          />
+        </Suspense>
+      )}
       {menu === 'options' && (
         <ThinkingPicker
           route={promptRoute}

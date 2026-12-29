@@ -394,6 +394,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   if (
     target &&
     !tables.length &&
+    !input.files?.some((file) => file.work?.focused) &&
     !onlyReply &&
     input.mode !== 'chat' &&
     target.id !== useCode.getState().workspace?.project?.id
@@ -505,7 +506,12 @@ export async function sendDraft() {
     toast('电脑操作需在本机确认。请在当前任务结束后再发送，草稿已保留。', 'alert')
     return
   }
-  if (folder && !thread?.origin && mode !== 'chat' && !s.attachments.some((a) => a.analysis)) {
+  if (
+    folder &&
+    !thread?.origin &&
+    mode !== 'chat' &&
+    !s.attachments.some((a) => a.analysis || a.work?.focused)
+  ) {
     const current = selectConversation(thread, thread?.project ?? s.project, s.nextBinding)
     if (!current) return
     try {
@@ -651,9 +657,11 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         thread.usePriorMaterials !== false,
       )
   let materialRefs: ChatEntry['materialRefs']
+  const focusedRevision = !!user.attachments?.some((f) => f.work?.focused)
   const currentWorkspace = useCode.getState().workspace
   const work =
     !user.onlyReply &&
+    !focusedRevision &&
     thread.workspace &&
     thread.workspace.id === currentWorkspace?.project?.id &&
     user.mode !== 'chat'
@@ -716,6 +724,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
   try {
     if (
       !user.onlyReply &&
+      !focusedRevision &&
       thread.workspace &&
       !work &&
       user.mode !== 'chat' &&
@@ -800,6 +809,17 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     }
     if (user.mode === 'execute' && user.attachments?.some((f) => f.work)) {
       const change = (await import('../office/agent')).revisionTools(account, user.attachments, addArtifact)
+      if (focusedRevision) {
+        if (!change.tools.length) throw Error('请重新选择当前账号下的文件。')
+        tools.splice(
+          0,
+          tools.length,
+          ...tools.filter((t) => t.name === 'ask_user' || t.name === 'calculate'),
+        )
+        context.push(
+          '本次只修改已选作品的独立副本，先按本轮作品内容核对原文。请通过对应修订工具一次提交修改。不能覆盖原件，不进行其他本机操作。',
+        )
+      }
       tools.push(...change.tools)
       context.push(change.instruction)
     }

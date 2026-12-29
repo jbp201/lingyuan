@@ -1,0 +1,58 @@
+.ly-revision-file {
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 16px;
+}
+.ly-revision-file strong {
+  font-weight: 640;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ly-revision-file p,
+.ly-revision-plan {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.ly-revision-file details {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.ly-revision-file summary {
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--accent);
+  padding: 6px 0;
+  min-height: 36px;
+}
+.ly-revision-file pre {
+  margin-top: 5px;
+  font: inherit;
+  font-size: 13px;
+  max-height: 25dvh;
+  line-height: 1.7;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ly-revision .modal-foot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ly-revision .modal-foot .text-btn {
+  min-height: 42px;
+}
+@media (max-width: 360px) {
+  .ly-revision .modal-foot {
+    gap: 5px;
+  }
+  .ly-revision .modal-foot .btn {
+    padding-inline: 10px;
+  }
+  .ly-revision .modal-foot .text-btn {
+    padding-inline: 4px;
+  }
+}

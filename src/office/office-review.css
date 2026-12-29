@@ -1,0 +1,178 @@
+.ly-office-review {
+  container: office-review / inline-size;
+  min-width: 0;
+  color: var(--ink);
+  padding: 4px 0;
+}
+.ly-revision-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+.ly-revision-nav select,
+.ly-revision-nav strong {
+  background: var(--surface);
+  flex: 1 1 240px;
+  max-width: 370px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  min-width: 0;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--text);
+  min-height: 38px;
+  line-height: 1.5;
+  padding: 6px 11px;
+}
+.ly-revision-nav strong {
+  border: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ly-revision-nav .icon-btn {
+  flex: none;
+  min-height: 40px;
+  width: 40px;
+}
+.ly-slide-pair,
+.ly-change-copy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ly-slide-pair[data-compare='false'] {
+  grid-template-columns: minmax(0, 465px);
+  justify-content: center;
+}
+.ly-review-slide {
+  display: block;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: zoom-in;
+}
+.ly-review-slide small {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+  min-height: 32px;
+  padding: 2px 5px;
+}
+.ly-review-slide > span {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16/9;
+  line-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+}
+.ly-review-slide svg.lyx-slide,
+.ly-large-revision svg.lyx-slide {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ly-review-slide:hover > span {
+  border-color: var(--accent);
+}
+.ly-large-revision .modal-foot {
+  justify-content: center;
+}
+.ly-note-difference,
+.ly-revision-raw {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-office-review .ly-revision-raw summary,
+.ly-note-difference summary {
+  cursor: pointer;
+  min-height: 35px;
+  padding: 7px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ly-change-copy section {
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--panel);
+  overflow: auto;
+  max-height: 260px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ly-change-copy section + section {
+  background: var(--accent-soft);
+}
+.ly-change-copy section strong {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-change-copy section + section strong {
+  color: var(--accent);
+}
+.ly-change-copy section p {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.75;
+  white-space: pre-wrap;
+  margin: 7px 0 0;
+}
+.ly-change-copy small {
+  display: block;
+  margin-top: 9px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-size: 14px;
+}
+.ly-office-review .ly-review-side {
+  display: none;
+}
+@container office-review (max-width:510px) {
+  .ly-office-review .ly-review-side {
+    display: flex;
+    margin-top: 8px;
+    width: 100%;
+  }
+  .ly-office-review .ly-review-side button {
+    flex: 1;
+    min-height: 38px;
+  }
+  .ly-slide-pair[data-compare='true'][data-side='before'] .ly-review-slide:last-child,
+  .ly-slide-pair[data-compare='true'][data-side='after'] .ly-review-slide:first-child {
+    display: none;
+  }
+  .ly-change-copy,
+  .ly-slide-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .ly-revision-nav {
+    gap: 3px;
+    padding-bottom: 0;
+  }
+  .ly-revision-nav .icon-btn {
+    width: 38px;
+    height: 44px;
+  }
+  .ly-revision-nav select {
+    padding-inline: 5px;
+    min-height: 44px;
+  }
+  .ly-note-difference summary,
+  .ly-office-review .ly-revision-raw summary {
+    min-height: 44px;
+    padding-top: 9px;
+  }
+}

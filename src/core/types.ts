@@ -103,7 +103,14 @@ export type Attachment = {
   /** Text can be provided with later follow-up questions unless explicitly turned off. */
   reuse?: boolean
   excerpt?: boolean
-  work?: { owner: string; kind: 'document' | 'sheet' | 'slides'; revision: number }
+  work?: {
+    owner: string
+    kind: 'document' | 'sheet' | 'slides'
+    revision: number
+    /** A picked version for a same-thread follow-up. Keep unrelated tools out of this turn. */
+    focused?: boolean
+    includeNotes?: boolean
+  }
   id: string
   name: string
   size: number

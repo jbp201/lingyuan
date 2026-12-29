@@ -1,4 +1,6 @@
 import { createTwoFilesPatch } from 'diff'
+import type { Review, TextChange, PageChange } from './inspection'
+import { assertDeck } from '../studio/slides/paginate'
 import type { Deck, Paper, Slide, Work, Workbook } from '../studio/model'
 import { fileStem } from '../studio/model'
 import { saveVersion, shiftReview } from '../studio/documents/review/notes'
@@ -12,10 +14,15 @@ import {
 } from '../studio/sheets/delimited'
 import { calculator, displayCell } from '../studio/sheets/formula'
 
-export type Revision = { title: string; content: Paper | Workbook | Deck; summary: string; detail: string }
+export type Revision = {
+  title: string
+  content: Paper | Workbook | Deck
+  summary: string
+  detail: string
+  review: Review
+}
 type Correction = { before: string; after: string }
 type CellEdit = { sheet: string; cell: string; before: string; after: string }
-type SlideEdit = { page: number; title?: string; body?: string; notes?: string }
 const safe = (name: string) => fileStem(name).replace(/[\r\n\t]/g, ' ')
 function diff(name: string, before: string, after: string) {
   if (before === after) throw new Error('修订前后没有区别，请只提交确实需要修改的内容。')
@@ -33,9 +40,16 @@ const preview = (
   content: Revision['content'],
   summary: string,
   detail: string,
+  review: Review,
 ): Revision => {
   if (detail.length > 100000) throw new Error('修订较多，请分批预览。')
-  return { title, content, summary: '创建修订副本《' + title + '》 · ' + summary + ' · 保留原件', detail }
+  return {
+    title,
+    content,
+    summary: '创建修订副本《' + title + '》 · ' + summary + ' · 保留原件',
+    detail,
+    review,
+  }
 }
 
 export function revisePaper(work: Work<Paper>, title: string, edits: Correction[], append: string) {
@@ -74,6 +88,17 @@ export function revisePaper(work: Work<Paper>, title: string, edits: Correction[
     { ...result, text, review },
     count + ' 处正文修改' + note,
     diff(work.title + '.md', original.text, text),
+    {
+      kind: 'document',
+      rows: [
+        ...[...ranges].reverse().map((r, i) => ({
+          label: '修改正文 ' + (i + 1),
+          before: original.text.slice(r.start, r.end),
+          after: r.after,
+        })),
+        ...(append.trim() ? [{ label: '追加到文末', before: '', after: append }] : []),
+      ],
+    },
   )
 }
 
@@ -106,6 +131,7 @@ export function reviseSheets(work: Work<Workbook>, title: string, changes: CellE
     checkDimensions(sheet.rows.length, width, cells)
   }
   const calculate = calculator(content)
+  const rows: TextChange[] = []
   const details = targets.map(({ n, r, c, key, before, after }) => {
     const result = calculate(r, c, n)
     if (after.startsWith('=') && result.error)
@@ -113,36 +139,174 @@ export function reviseSheets(work: Work<Workbook>, title: string, changes: CellE
     const computed = after.startsWith('=')
       ? '   预览结果 ' + displayCell(content.sheets[n], r, c, result.value)
       : ''
+    rows.push({ label: key, before, after, result: computed.trim() || undefined })
     return [key, '− ' + JSON.stringify(before), '+ ' + JSON.stringify(after) + computed].join('\n')
   })
   if (!targets.length) throw new Error('请先指定要修改的单元格。')
   content.active = targets[0].n
-  return preview(title, content, targets.length + ' 个单元格', details.join('\n\n'))
+  return preview(title, content, targets.length + ' 个单元格', details.join('\n\n'), {
+    kind: 'sheet',
+    rows,
+  })
 }
 
-function slideBody(page: Slide) {
-  return ['# ' + page.title, '', page.body, '', '讲者备注', page.notes].join('\n')
+type SlideEdit = {
+  page: number
+  title?: string
+  body?: string
+  subtitle?: string
+  notes?: string
+  kicker?: string
+  source?: string
 }
-export function reviseDeck(work: Work<Deck>, title: string, edits: SlideEdit[]) {
-  const content = structuredClone(work.content)
-  const seen = new Set<number>()
-  const details = edits.map((edit) => {
-    if (!Number.isInteger(edit.page) || edit.page < 1 || edit.page > content.slides.length)
-      throw new Error('请核对原演示中的页码。')
-    if (seen.has(edit.page)) throw new Error('请合并对同一页的修改。')
-    seen.add(edit.page)
-    const i = edit.page - 1
-    const old = content.slides[i]
-    const next = {
-      ...old,
-      title: edit.title ?? old.title,
-      body: edit.body ?? old.body,
-      notes: edit.notes ?? old.notes,
+type AddedSlide = {
+  after: number
+  title: string
+  body: string
+  subtitle?: string
+  notes?: string
+  layout?: 'bullets' | 'steps' | 'compare' | 'closing' | 'cover' | 'section' | 'quote' | 'metrics'
+}
+export type DeckChanges = {
+  pages?: SlideEdit[]
+  additions?: AddedSlide[]
+  remove?: number[]
+  order?: number[]
+}
+function slideBody(page: Slide, withNotes: boolean) {
+  return [
+    page.kicker && '章节：' + page.kicker,
+    '# ' + page.title,
+    page.subtitle && '副标题：' + page.subtitle,
+    '',
+    page.body,
+    page.source && '来源：' + page.source,
+    ...(withNotes ? ['', '讲者备注', page.notes] : []),
+  ]
+    .filter((s) => s != null)
+    .join('\n')
+}
+
+export function reviseDeck(work: Work<Deck>, title: string, input: DeckChanges, allowNotes = true) {
+  const { pages: edits = [], additions = [], remove = [], order } = input
+  const original = work.content
+  const total = original.slides.length
+  const changes: string[] = []
+  const valid = (page: number) => Number.isInteger(page) && page >= 1 && page <= total
+  const deleted = new Set(remove)
+  if (deleted.size !== remove.length || !remove.every(valid))
+    throw Error('删除列表需要使用互不重复的原始页码。')
+  const remaining = original.slides.map((_, i) => i + 1).filter((i) => !deleted.has(i))
+  const sequence = order ?? remaining
+  if (
+    order &&
+    (sequence.length !== remaining.length ||
+      new Set(sequence).size !== remaining.length ||
+      !sequence.every((v) => valid(v) && !deleted.has(v)))
+  )
+    throw Error('排序列表必须完整列出保留的原始页面，每页只出现一次。')
+  const requested = remaining.length + additions.length
+  if (requested < 1 || requested > 300) throw Error('修改后必须保留 1 至 300 页。')
+  const changed = new Map<number, Slide>()
+  const inserted = new Map<number, Slide[]>()
+  const touched = new Set<Slide>()
+  for (const edit of edits) {
+    if (!valid(edit.page) || deleted.has(edit.page)) throw Error('请使用保留页面的原始页码。')
+    if (changed.has(edit.page)) throw Error('请合并对同一页的修改。')
+    if (!allowNotes && edit.notes) throw Error('本次未选中讲者备注，不要提交 notes 字段。')
+    const old = original.slides[edit.page - 1]
+    const next = { ...old }
+    for (const key of ['title', 'body', 'kicker', 'subtitle', 'source', 'notes'] as const) {
+      if (edit[key] !== undefined && (key !== 'notes' || allowNotes)) next[key] = edit[key]
     }
-    content.slides[i] = next
-    return diff(work.title + '-第' + edit.page + '页.md', slideBody(old), slideBody(next))
+    if (!next.title.trim() && !next.body.trim() && !next.image)
+      throw Error('不能清空整页。若要删页，请通过 remove 指定页码。')
+    const effect = diff(
+      work.title + '-第' + edit.page + '页.md',
+      slideBody(old, allowNotes),
+      slideBody(next, allowNotes),
+    )
+    changed.set(edit.page, next)
+    touched.add(next)
+    changes.push(effect)
+  }
+  for (const page of remove) {
+    const old = original.slides[page - 1]
+    changes.push(
+      '移除原第 ' +
+        page +
+        ' 页' +
+        (old.image ? '（含配图）' : '') +
+        '\n' +
+        diff(work.title + '-第' + page + '页.md', slideBody(old, allowNotes), ''),
+    )
+  }
+  if (order && order.some((v, i) => v !== remaining[i]))
+    changes.push('原稿页重新排序为 ' + order.join(' → '))
+  for (const added of additions) {
+    if (added.after !== 0 && (!valid(added.after) || deleted.has(added.after)))
+      throw Error('请在保留的原始页码之后插入，放在开头请填 0。')
+    if (!added.title.trim() || (!added.body.trim() && !['section', 'cover'].includes(added.layout || '')))
+      throw Error('补充页面需有标题和可见正文。')
+    if (!allowNotes && added.notes) throw Error('本次未选中讲者备注，不要提交 notes 字段。')
+    const next: Slide = {
+      title: added.title,
+      body: added.body,
+      layout: added.layout || 'bullets',
+      notes: added.notes || '',
+      subtitle: added.subtitle,
+    }
+    touched.add(next)
+    const batch = inserted.get(added.after) || []
+    batch.push(next)
+    inserted.set(added.after, batch)
+    changes.push(
+      (added.after ? '在原第 ' + added.after + ' 页后' : '在演示开头') +
+        '新增一页\n' +
+        diff('新增页面.md', '', slideBody(next, allowNotes)),
+    )
+  }
+  if (!changes.length) throw Error('请指定至少一处有实际变化的修订。')
+  const slides: Slide[] = []
+  const pages: PageChange[] = []
+  function appendAfter(n: number) {
+    for (const slide of inserted.get(n) ?? []) {
+      pages.push({ label: '新增页面', to: slides.length })
+      slides.push(slide)
+    }
+  }
+  appendAfter(0)
+  for (const [i, n] of sequence.entries()) {
+    if (changed.has(n) || n !== remaining[i]) {
+      pages.push({ label: changed.has(n) ? '修改页面' : '调整顺序', from: n - 1, to: slides.length })
+    }
+    slides.push(changed.get(n) ?? original.slides[n - 1])
+    appendAfter(n)
+  }
+  for (const n of remove) pages.push({ label: '从副本移除', from: n - 1 })
+  const content: Deck = {
+    ...original,
+    slides,
+    active: Math.max(
+      0,
+      slides.findIndex((s) => touched.has(s)),
+    ),
+  }
+  assertDeck(content)
+  const label = [
+    '共 ' + slides.length + ' 页',
+    changed.size && '修改 ' + changed.size + ' 页',
+    additions.length && '新增 ' + additions.length + ' 页',
+    remove.length && '移除 ' + remove.length + ' 页',
+    order && '重新排序',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return preview(title, content, label, changes.join('\n'), {
+    kind: 'slides',
+    before: original,
+    after: content,
+    pages,
+    notes: allowNotes,
   })
-  if (!details.length) throw new Error('请先指定要修改的页面。')
-  content.active = edits[0].page - 1
-  return preview(title, content, details.length + ' 页演示', details.join('\n'))
 }
