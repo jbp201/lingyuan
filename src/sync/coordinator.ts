@@ -63,9 +63,10 @@ import {
   type RemoteInput,
 } from '../core/runner'
 import type { Thread } from '../core/types'
+import type { DeckSelection } from '../study/handoff'
 import { platform, isAndroid, isDesktop } from '../platform'
 import { call } from '../platform/desktop'
-import { local, localSend, hostCommand, resumeLocal } from './local'
+import { local, localSend, hostCommand, resumeLocal, downloadLocal } from './local'
 import { remind } from '../core/notifications'
 import { sameTask } from './paths'
 import { acceptCheck, cancelChecks, measureLink, permissionsFor } from './pair-check'
@@ -1154,7 +1155,7 @@ export async function finishRecent(item: HandOff, count: number) {
   )
   if (serial === generation) await patch({ requests: hub().requests.filter((r) => r.id !== item.id) })
 }
-export async function respond(item: HandOff, allow: boolean) {
+export async function respond(item: HandOff, allow: boolean, selection?: DeckSelection) {
   const serial = generation
   if (!hub().requests.some((r) => r.id === item.id && peerKey(r.peer) === peerKey(item.peer)))
     throw new Error('这次请求已经处理或撤回。')
@@ -1166,14 +1167,14 @@ export async function respond(item: HandOff, allow: boolean) {
   if (item.work) {
     let file: string | undefined
     if (allow) {
-      const payload = await packResult(item)
+      const payload = await packResult(item, selection)
       if (
         serial !== generation ||
         !addr(item.peer)?.permission.share ||
         !hub().requests.some((r) => r.id === item.id)
       )
         throw new Error('这次请求已失效。')
-      file = await sendFile(item.peer, payload.name, 'application/zip', payload.bytes)
+      file = await sendFile(item.peer, payload.name, payload.mime, payload.bytes)
     }
     if (serial !== generation) return
     await forward(item.peer, {
@@ -1181,7 +1182,14 @@ export async function respond(item: HandOff, allow: boolean) {
       ref: item.id,
       file,
       stage: allow ? 'confirmed' : 'declined',
-      text: allow ? '已发送可编辑作品，请点击对话里的作品打开。' : '对方没有同意发送作品。',
+      text:
+        item.work.kind === 'study'
+          ? allow
+            ? '所选学习卡片已发送，请从任务中核对并导入。'
+            : '对方没有同意发送学习卡片。'
+          : allow
+            ? '已发送可编辑作品，请点击对话里的作品打开。'
+            : '对方没有同意发送作品。',
     })
     if (serial === generation) await patch({ requests: hub().requests.filter((r) => r.id !== item.id) })
     return
@@ -1410,7 +1418,10 @@ async function deliver(peer: Peer, wire: Wire) {
         peer: copyPeer(peer),
         thread: body.thread,
         when: wire.time,
-        text: '申请取回《' + work.title + '》的可编辑副本',
+        text:
+          work.kind === 'study'
+            ? '申请取回学习卡组《' + work.title + '》中的问答'
+            : '申请取回《' + work.title + '》的可编辑副本',
         mode: 'chat',
         work: { ...work, entry: body.entry },
       })
@@ -1589,6 +1600,37 @@ export async function openSharedWork(record: DispatchRecord) {
   report(record.id, { imported: copy })
   await persist()
   if (serial === generation) return copy
+}
+
+export async function receivedDeck(record: DispatchRecord) {
+  const serial = generation
+  const file = record.file
+  if (record.stage !== 'confirmed' || !file || !record.work) throw Error('请等待原设备发送卡片。')
+  let bytes: Uint8Array
+  if (record.peer.channel === 'lan') bytes = await downloadLocal(record.peer.device, file)
+  else {
+    const item = hub().inbox.find(
+      (i) =>
+        i.id === file && peerKey(i.peer) === peerKey(record.peer) && i.filename?.endsWith('.lycards.json'),
+    )
+    if (!item) throw Error('卡片文件已从收件箱移除，可以重新申请。')
+    bytes = await openReceivedFile(item)
+  }
+  if (serial !== generation) throw Error('资料空间已切换。')
+  const { inspectCopy } = await import('../study/handoff')
+  return inspectCopy(bytes)
+}
+export async function rememberDeck(record: DispatchRecord, deck: string) {
+  const evidence = hub().reports.find(
+    (r) =>
+      r.id === record.id &&
+      r.file === record.file &&
+      r.thread === record.thread &&
+      peerKey(r.peer) === peerKey(record.peer),
+  )
+  if (!evidence) return
+  report(record.id, { importedDeck: deck })
+  await persist()
 }
 
 function schedulePoll(ms?: number) {

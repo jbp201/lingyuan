@@ -113,6 +113,7 @@ export type Attachment = {
   source?: string
 }
 export type Artifact = { id: string; kind: StudioKind; title: string }
+export type SharedResult = Artifact | { id: string; kind: 'study'; title: string }
 export type Approval = Omit<ApprovalRequest, 'args'> & { at: number }
 export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | 'queued'
 export type ChatEntry = {
@@ -144,7 +145,7 @@ export type ChatEntry = {
   materialRefs?: { entry: string; file: string; lengths: number[] }[]
   usePriorMaterials?: boolean
   artifacts?: Artifact[]
-  sharedWorks?: Artifact[]
+  sharedWorks?: SharedResult[]
   sharedSources?: WebSource[]
   origin?: string
   /** Local record of the device that queued this entry, never forwarded. */

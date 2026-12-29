@@ -1,0 +1,41 @@
+.lys-picks header,
+.lys-picks label {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.lys-picks header {
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.lys-picks > div {
+  overflow: auto;
+  max-height: min(460px, 48vh);
+  overscroll-behavior: contain;
+}
+.lys-picks label {
+  cursor: pointer;
+  align-items: baseline;
+  line-height: 1.65;
+  border-top: 1px solid var(--line);
+  padding: 13px 5px;
+  word-break: break-word;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+.lys-picks label span span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+}
+.lys-picks input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.lys-peer .modal-foot {
+  flex-wrap: wrap;
+}

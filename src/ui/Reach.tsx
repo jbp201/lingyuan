@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   Cloud,
   CloudOff,
@@ -276,6 +276,7 @@ function SendContent({ request }: { request: ShareRequest }) {
   )
 }
 
+const OfferCards = lazy(() => import('../study/PeerCards').then((m) => ({ default: m.OfferCards })))
 export function RequestInbox() {
   const requests = useHub((s) => s.requests)
   const [current, select] = useState<HandOff>()
@@ -337,7 +338,9 @@ export function RequestInbox() {
             (r.recent
               ? '请求同步已有任务'
               : r.work
-                ? '申请取回作品'
+                ? r.work.kind === 'study'
+                  ? '申请取回学习卡'
+                  : '申请取回作品'
                 : r.part
                   ? '执行计划下一步'
                   : r.space
@@ -358,7 +361,11 @@ export function RequestInbox() {
           <span className="tag">待接收</span>
         </Row>
       ))}
-      {current?.recent && choosing && target ? (
+      {current?.work?.kind === 'study' ? (
+        <Suspense fallback={<Spinner />}>
+          <OfferCards key={current.id} request={current} close={() => select(undefined)} />
+        </Suspense>
+      ) : current?.recent && choosing && target ? (
         <ShareHistory
           request={current}
           fixed={target}

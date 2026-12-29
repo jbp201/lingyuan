@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   ArrowUpRight,
   ArrowLeftRight,
@@ -29,7 +29,7 @@ import {
   when,
 } from '../core/app'
 import { useDraftList } from '../core/drafts'
-import type { Artifact, Thread } from '../core/types'
+import type { Artifact, Thread, SharedResult } from '../core/types'
 import { busy, forkThread } from '../core/runner'
 import { pendingQuestion } from '../core/questions'
 import { builtin } from '../core/skills'
@@ -365,7 +365,17 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
   )
 }
 
-export function WorkTile({ work, thread, entry }: { work: Artifact; thread: Thread; entry: string }) {
+const StudyTile = lazy(() => import('../study/PeerCards').then((m) => ({ default: m.StudyTile })))
+export function WorkTile({ work, thread, entry }: { work: SharedResult; thread: Thread; entry: string }) {
+  return work.kind === 'study' ? (
+    <Suspense fallback={<Spinner />}>
+      <StudyTile work={work} thread={thread} entry={entry} />
+    </Suspense>
+  ) : (
+    <StudioTile work={work} thread={thread} entry={entry} />
+  )
+}
+function StudioTile({ work, thread, entry }: { work: Artifact; thread: Thread; entry: string }) {
   const record = useHub((s) => s.reports.find((r) => r.thread === thread.id && r.work === work.id))
   const [loading, setLoading] = useState(false)
   const hasFile = !!record?.file && record.stage === 'confirmed'

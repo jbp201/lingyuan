@@ -1,4 +1,4 @@
-import type { Artifact, ChatEntry, SourceLink, Thread } from '../core/types'
+import type { Artifact, ChatEntry, SourceLink, Thread, SharedResult } from '../core/types'
 import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
 import type { RemoteInput } from '../core/runner'
@@ -93,7 +93,7 @@ export type HandOff = {
   skill?: string
   recent?: 5 | 10 | 20
   excerpt?: string
-  work?: Artifact & { entry: string }
+  work?: SharedResult & { entry: string }
 }
 export type DispatchStage =
   | 'sending'
@@ -124,6 +124,7 @@ export type DispatchRecord = {
   work?: string
   file?: string
   imported?: Artifact
+  importedDeck?: string
 }
 export type InboxItem = {
   peer: PeerRef
@@ -219,6 +220,26 @@ function references(values: WebSource[], length: number) {
   }
   return result
 }
+// References in tool transcripts are local-only. Publish the deck ID for a
+// successful, approved creation, never the questions or the user's progress.
+export function sharedResults(m: ChatEntry): SharedResult[] {
+  if (m.role !== 'assistant') return []
+  const results: SharedResult[] = [...(m.artifacts || [])]
+  for (const action of m.steps || []) {
+    if (
+      action.name !== 'create_study_cards' ||
+      action.status !== 'success' ||
+      action.decision !== 'allowed' ||
+      !action.reference?.startsWith('study:')
+    )
+      continue
+    const id = action.reference.slice(6)
+    if (!validId(id) || results.some((r) => r.id === id)) continue
+    const title = /《(.+)》/.exec(action.summary)?.[1] || '本轮学习卡组'
+    results.push({ id, kind: 'study', title })
+  }
+  return results
+}
 function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
   const item: ChatEntry = {
     id: m.id,
@@ -242,8 +263,9 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     item.info = [item.info, '含 ' + m.attachments.length + ' 个本机附件，原件未同步。']
       .filter(Boolean)
       .join(' ')
-  if (m.role === 'assistant' && m.artifacts?.length)
-    item.sharedWorks = m.artifacts
+  const results = sharedResults(m)
+  if (results.length)
+    item.sharedWorks = results
       .slice(-12)
       .map((a) => ({ id: a.id, kind: a.kind, title: redactShare(a.title.slice(0, 110)) }))
   if (m.role === 'assistant') {
@@ -435,7 +457,7 @@ export function parseWire(text: string): Wire | undefined {
               (a) =>
                 a &&
                 validId(a.id) &&
-                ['document', 'sheet', 'slides', 'pdf', 'research'].includes(a.kind) &&
+                ['document', 'sheet', 'slides', 'pdf', 'research', 'study'].includes(a.kind) &&
                 typeof a.title === 'string',
             )
             .map((a) => ({ id: a.id, title: a.title.slice(0, 140), kind: a.kind }))
