@@ -1,0 +1,875 @@
+.lypo-room {
+  width: min(1640px, calc(var(--safe-width, 100vw) - 36px));
+  height: calc(100dvh - var(--top, 0px) - var(--bottom, 0px) - 36px);
+  max-width: none;
+  max-height: none;
+  border: 1px solid var(--x-line);
+  border-radius: 18px;
+  margin: auto;
+  padding: 0;
+  color: var(--x-ink);
+  background: var(--x-base);
+  box-shadow: var(--shadow-float);
+  container: lyposter / inline-size;
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.lypo-room::backdrop {
+  background: #11172775;
+  backdrop-filter: blur(4px);
+}
+.lypo-room :is(small, span, p, strong, summary, b, blockquote) {
+  overflow-wrap: anywhere;
+}
+.lypo-room :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.lypo-room input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.lypo-room input[type='range'] {
+  padding: 0;
+  border: none;
+  min-height: 30px;
+  accent-color: var(--x-accent);
+}
+.lypo-room textarea {
+  line-height: 1.6;
+  max-height: 45dvh;
+}
+.lypo-room textarea[readonly] {
+  background: var(--x-base);
+  user-select: text;
+}
+.lypo-room select {
+  text-overflow: ellipsis;
+}
+.lypo-room small {
+  line-height: 1.55;
+}
+.lypo-room .lyx-check,
+.lypo-room .lydf-items label {
+  display: flex;
+  align-items: center;
+  line-height: 1.6;
+  min-height: 36px;
+  cursor: pointer;
+}
+.lypo-room :is(.lydf-items, .lydf-grid-scroll, .lydf-columns) {
+  flex-shrink: 0;
+}
+.lypo-room .lyx-dialog-content summary {
+  cursor: pointer;
+  color: var(--x-accent);
+  font-weight: 600;
+}
+.lypo-room .lyx-dialog-content .lydf-stack {
+  min-width: 0;
+}
+.lypo-room .lyx-dialog {
+  inset: var(--top, 0px) var(--right, 0px) var(--bottom, 0px) var(--left, 0px);
+  max-width: calc(var(--safe-width, 100vw) - 14px);
+}
+.lypo-room .lyx-dialog-frame {
+  max-height: min(88dvh, calc(100dvh - var(--top, 0px) - var(--bottom, 0px) - 8px));
+}
+.lypo-room .lydf-wrap {
+  flex-wrap: wrap;
+}
+.lypo-room .lydf-columns label {
+  min-width: 0;
+}
+.lypo-room .lydf-tip,
+.lypo-room .lydf-warn,
+.lypo-error {
+  font-size: 13px;
+}
+.lypo-error {
+  padding: 10px 12px;
+  color: var(--x-error);
+  background: color-mix(in srgb, var(--x-error) 7%, var(--x-base));
+  border-radius: 9px;
+}
+.lypo-room[open],
+.lypo-shell,
+.lypo-list,
+.lypo-view,
+.lypo-side,
+.lypo-properties,
+.lypo-stage,
+.lypo-blocks,
+.lypo-welcome {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.lypo-shell {
+  flex: 1;
+}
+.lypo-top,
+.lypo-undo,
+.lypo-message,
+.lypo-mobile,
+.lypo-cap,
+.lypo-prop-head,
+.lypo-card,
+.lypo-card > button:first-child,
+.lypo-start,
+.lypo-launch-links,
+.lypo-zoom,
+.lypo-busy {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lypo-top,
+.lypo-mobile,
+.lypo-message {
+  flex: none;
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lypo-top {
+  gap: 10px;
+}
+.lypo-top > svg {
+  color: var(--x-muted);
+}
+.lypo-name,
+.lypo-card span,
+.lypo-blocks span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  flex: 1;
+}
+.lypo-name strong {
+  font-size: 16px;
+  font-weight: 640;
+}
+.lypo-name > *,
+.lypo-card span > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lypo-undo {
+  gap: 1px;
+}
+.lypo-mobile,
+.lypo-cap > .lypo-undo {
+  display: none;
+}
+.lypo-message {
+  background: var(--x-tint);
+  color: var(--x-accent);
+  font-size: 13px;
+  padding-block: 5px;
+}
+.lypo-message[role='alert'] {
+  color: var(--x-error);
+}
+.lypo-message span {
+  flex: 1;
+  min-width: 0;
+}
+.lypo-busy {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  background: color-mix(in srgb, var(--x-base) 90%, transparent);
+}
+.lypo-welcome {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(112deg, var(--x-base) 54%, var(--x-panel) 54%);
+}
+.lypo-intro {
+  margin: auto;
+  flex: none;
+  width: min(1100px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 0.9fr);
+  align-items: center;
+  gap: clamp(38px, 6cqw, 110px);
+  padding: clamp(24px, 4cqw, 66px);
+}
+.lypo-intro > section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.lypo-kicker {
+  color: var(--x-accent);
+  font-weight: 650;
+  font-size: 13px;
+}
+.lypo-intro h2 {
+  font-size: clamp(28px, 2.55cqw, 37px);
+  line-height: 1.3;
+  letter-spacing: -0.04em;
+  font-weight: 690;
+}
+.lypo-intro p {
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--x-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lypo-start,
+.lypo-launch-links {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lypo-launch-links {
+  margin-top: -10px;
+  margin-left: -8px;
+}
+.lypo-start .lyx-btn {
+  font-size: 14px;
+  padding: 12px 19px;
+  min-height: 43px;
+}
+.lypo-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.lypo-sample > div {
+  aspect-ratio: 594 / 841;
+  width: min(100%, 43dvh, 375px);
+  background: white;
+  box-shadow:
+    0 3px 5px #1725441a,
+    0 14px 39px #17254421;
+  transform: rotate(2.6deg);
+  transition: transform 200ms ease;
+  margin-block: 9px 24px;
+  pointer-events: none;
+}
+.lypo-sample:hover > div,
+.lypo-sample:focus-visible > div {
+  transform: rotate(0);
+}
+.lypo-sample strong {
+  color: var(--x-accent);
+  font-weight: 580;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.lypo-recent {
+  display: grid;
+  min-width: 0;
+}
+.lypo-recent > small {
+  margin-block: 4px;
+}
+.lypo-card {
+  border-top: 1px solid var(--x-line);
+  padding: 4px 0;
+  gap: 2px;
+}
+.lypo-card > button:first-child {
+  flex: 1;
+  gap: 13px;
+  border-radius: 9px;
+  text-align: left;
+  padding: 9px 7px;
+}
+.lypo-card > button:first-child svg {
+  color: var(--x-accent);
+}
+.lypo-card strong {
+  font-size: 13px;
+  font-weight: 580;
+}
+.lypo-card > button:first-child:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--x-hover);
+}
+
+.lypo-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr) minmax(295px, 325px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.lypo-list,
+.lypo-side {
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lypo-list {
+  border-right: 1px solid var(--x-line);
+  gap: 12px;
+}
+.lypo-side {
+  border-left: 1px solid var(--x-line);
+  padding: 17px;
+}
+.lypo-cap {
+  justify-content: space-between;
+  flex: none;
+  font-size: 13px;
+}
+.lypo-cap strong,
+.lypo-properties strong {
+  font-weight: 610;
+}
+.lypo-add {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  flex: none;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lypo-add .lyx-btn {
+  padding: 6px;
+  font-size: 13px;
+  min-height: 37px;
+}
+.lypo-add .lyx-btn:nth-child(n + 3) {
+  background: var(--x-panel);
+}
+.lypo-add .lyx-btn:nth-child(n + 3):not(:disabled):hover {
+  background: var(--x-hover);
+}
+.lypo-blocks {
+  gap: 4px;
+  flex: none;
+}
+.lypo-blocks > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  min-height: 40px;
+  text-align: left;
+  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.lypo-blocks b {
+  font: 600 12px var(--x-mono);
+  color: var(--x-accent);
+}
+.lypo-blocks button[aria-current='true'] {
+  background: var(--x-tint);
+  color: var(--x-accent);
+}
+.lypo-blocks button:is(:hover, :focus-visible) {
+  border-color: var(--x-accent);
+}
+.lypo-blocks button[draggable='true'] {
+  cursor: grab;
+}
+.lypo-blocks button[draggable='true']:active {
+  cursor: grabbing;
+}
+.lypo-blocks strong {
+  font-weight: 540;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+}
+.lypo-blocks button > svg:not(.lyx-error) {
+  color: var(--x-muted);
+}
+.lypo-view {
+  background: var(--x-panel);
+}
+.lypo-view > .lypo-cap {
+  padding: 8px 16px;
+  color: var(--x-muted);
+  gap: 6px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lypo-view > .lypo-cap > button {
+  min-height: 24px;
+  white-space: nowrap;
+}
+.lypo-view > .lypo-cap > button:hover {
+  color: var(--x-accent);
+}
+.lypo-view > .lypo-cap [data-stop='true'] {
+  color: var(--x-error);
+}
+.lypo-stage {
+  flex: 1;
+  overflow: hidden;
+}
+.lypo-scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 14px;
+  scrollbar-width: thin;
+}
+.lypo-surface {
+  background: white;
+  margin: auto;
+  flex: none;
+  box-shadow:
+    0 0 0 1px #1c223214,
+    0 5px 16px #1c22321c;
+  position: relative;
+}
+.lypo-sheet,
+.lypo-paper,
+.lypo-paper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lypo-sheet {
+  font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  user-select: none;
+  letter-spacing: normal;
+}
+.lypo-sheet [role='button'] {
+  cursor: pointer;
+}
+.lypo-sheet [role='button']:is(:hover, :focus-visible) > g > rect:last-child {
+  stroke: #726ce1;
+}
+.lypo-zoom {
+  flex: none;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 10px 8px;
+  color: var(--x-muted);
+  font-size: 12px;
+}
+.lypo-zoom span {
+  min-width: 48px;
+  text-align: center;
+}
+.lypo-zoom i {
+  height: 18px;
+  width: 1px;
+  background: var(--x-line);
+  margin-inline: 5px;
+}
+.lypo-properties {
+  gap: 15px;
+  flex: none;
+  padding-bottom: 10px;
+}
+.lypo-properties hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--x-line);
+}
+.lypo-property {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.lypo-properties .lyx-tabs button,
+.lypo-mobile .lyx-tabs button {
+  min-height: 32px;
+  flex: 1;
+  padding-inline: 4px;
+}
+.lypo-pair,
+.lypo-swatches {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.lypo-swatches button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--x-line);
+  font-size: 13px;
+}
+.lypo-swatches i {
+  width: 16px;
+  height: 20px;
+}
+.lypo-swatches i:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.lypo-swatches i:nth-child(3) {
+  border-radius: 0 5px 5px 0;
+}
+.lypo-swatches span {
+  margin-left: 8px;
+}
+.lypo-swatches button:is(:hover, [aria-pressed='true']),
+.lypo-formats button:is(:hover, [aria-pressed='true']) {
+  border-color: var(--x-accent);
+  background: var(--x-tint);
+}
+.lypo-prop-head {
+  gap: 1px;
+}
+.lypo-prop-head strong {
+  flex: 1;
+  font-size: 14px;
+}
+.lypo-thumbnail {
+  max-width: 100%;
+  max-height: 24dvh;
+  object-fit: contain;
+}
+.lypo-grid-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 45dvh;
+  flex-shrink: 0;
+  border: 1px solid var(--x-line);
+  border-radius: 8px;
+}
+.lypo-grid {
+  width: 100%;
+  border-spacing: 0;
+}
+.lypo-grid td {
+  border: solid var(--x-line);
+  border-width: 0 1px 1px 0;
+  padding: 0;
+}
+.lypo-grid input {
+  min-width: 106px;
+  width: 100%;
+  border-radius: 0;
+  border: 0;
+  background: var(--x-base);
+  min-height: 39px;
+}
+.lypo-grid td:first-child {
+  position: sticky;
+  left: 0;
+}
+.lypo-grid tr:first-child td {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.lypo-grid tr:first-child td:first-child {
+  z-index: 2;
+}
+.lypo-grid tr:first-child input {
+  font-weight: 590;
+  background: var(--x-tint);
+}
+.lypo-proof {
+  display: flex;
+  flex-direction: column;
+  height: min(55dvh, 730px);
+  min-height: 220px;
+  flex: none;
+  background: var(--x-panel);
+  border-radius: 10px;
+}
+.lypo-checks {
+  display: grid;
+  gap: 5px;
+}
+.lypo-checks > strong {
+  font-size: 13px;
+}
+.lypo-checks button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  background: var(--x-panel);
+  padding: 10px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.lypo-checks button b {
+  display: block;
+  color: var(--x-muted);
+  font-size: 12px;
+  font-weight: 610;
+  margin-bottom: 4px;
+}
+.lypo-checks button:hover {
+  background: var(--x-hover);
+}
+.lypo-checks button[data-stop='true'] b {
+  color: var(--x-error);
+}
+.lypo-formats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.lypo-formats button {
+  border-radius: 10px;
+  border: 1px solid var(--x-line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 2px;
+  font-size: 14px;
+}
+.lypo-formats button[aria-pressed='true'] {
+  color: var(--x-accent);
+}
+
+@container lyposter (max-width:1100px) {
+  .lypo-layout {
+    grid-template-columns: 211px minmax(0, 1fr) 280px;
+  }
+  .lypo-list,
+  .lypo-side {
+    padding: 11px;
+  }
+  .lypo-add .lyx-btn {
+    font-size: 12px;
+    padding-inline: 2px;
+    gap: 4px;
+  }
+}
+@container lyposter (max-width:905px) {
+  .lypo-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .lypo-list,
+  .lypo-side,
+  .lypo-view {
+    flex: 1;
+    border: 0;
+  }
+  .lypo-layout:not([data-pane='list']) > .lypo-list,
+  .lypo-layout:not([data-pane='preview']) > .lypo-view,
+  .lypo-layout:not([data-pane='edit']) > .lypo-side {
+    display: none;
+  }
+  .lypo-list,
+  .lypo-side {
+    padding-inline: 16px;
+  }
+  .lypo-mobile {
+    display: flex;
+    padding: 8px 11px;
+    border-top: 1px solid var(--x-line);
+    border-bottom: 0;
+  }
+  .lypo-mobile .lyx-tabs {
+    flex: 1;
+  }
+  .lypo-mobile .lyx-tabs button,
+  .lypo-properties .lyx-tabs button {
+    min-height: 36px;
+  }
+  .lypo-add {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lypo-add .lyx-btn {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .lypo-zoom .lyx-icon-only,
+  .lypo-prop-head .lyx-icon-only,
+  .lypo-mobile .lyx-icon-only {
+    min-width: 39px;
+    min-height: 39px;
+  }
+  .lypo-properties {
+    width: min(100%, 590px);
+    margin-inline: auto;
+  }
+  .lypo-intro {
+    gap: 23px;
+  }
+  .lypo-intro h2 {
+    font-size: 25px;
+  }
+}
+@container lyposter (max-width:690px) {
+  .lypo-top {
+    gap: 4px;
+    padding: 8px;
+  }
+  .lypo-top .lyx-btn {
+    min-height: 39px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .lypo-top .lyx-icon-only {
+    min-width: 36px;
+  }
+  .lypo-top .lyx-btn > span,
+  .lypo-top .lypo-undo {
+    display: none;
+  }
+  .lypo-top .lyx-btn:has(> span) {
+    width: 38px;
+  }
+  .lypo-cap > .lypo-undo {
+    display: flex;
+  }
+  .lypo-name strong {
+    font-size: 14px;
+  }
+  .lypo-message {
+    padding-inline: 9px;
+  }
+  .lypo-intro {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 480px;
+    gap: 22px;
+    padding: 27px 22px;
+  }
+  .lypo-intro > section {
+    gap: 13px;
+  }
+  .lypo-welcome {
+    background: var(--x-base);
+  }
+  .lypo-intro p {
+    font-size: 14px;
+    line-height: 1.68;
+  }
+  .lypo-start .lyx-btn {
+    padding: 9px;
+    flex: 1;
+    font-size: 13px;
+  }
+  .lypo-launch-links {
+    margin-top: 0;
+    gap: 4px;
+  }
+  .lypo-sample {
+    border-radius: 13px;
+    background: var(--x-panel);
+    padding: 17px;
+  }
+  .lypo-sample > div {
+    width: min(74%, 31dvh);
+    margin-block: 5px 14px;
+  }
+  .lypo-blocks > button {
+    min-height: 44px;
+  }
+  .lypo-add {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lypo-view > .lypo-cap {
+    padding: 8px 11px;
+  }
+  .lypo-view > .lypo-cap > button {
+    min-height: 32px;
+  }
+  .lypo-scroll {
+    padding: 8px;
+  }
+  .lypo-room .lyx-dialog-frame > footer {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .lypo-room .lyx-dialog-frame > footer .lyx-btn {
+    min-height: 38px;
+  }
+  .lypo-room .lydf-fields {
+    gap: 6px;
+  }
+  .lypo-room .lydf-selection {
+    padding: 10px;
+  }
+  .lypo-room .lydf-stack .lyx-tabs button {
+    padding-inline: 3px;
+  }
+  .lypo-room .lyx-dialog select {
+    width: 100%;
+  }
+  .lypo-grid input {
+    min-width: 96px;
+    min-height: 42px;
+  }
+}
+@container lyposter (max-width:370px) {
+  .lypo-name small {
+    font-size: 11px;
+  }
+  .lypo-top .lyx-primary svg {
+    display: none;
+  }
+  .lypo-room .lydf-stack .lyx-tabs button {
+    font-size: 12px;
+  }
+  .lypo-room .lyx-dialog-frame > footer {
+    padding-inline: 10px;
+  }
+  .lypo-room .lyx-dialog-frame > footer small {
+    font-size: 11px;
+  }
+  .lypo-formats {
+    gap: 6px;
+  }
+  .lypo-view > .lypo-cap {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 950px) {
+  .lypo-room {
+    width: var(--safe-width, 100vw);
+    height: calc(100dvh - var(--top, 0px) - var(--bottom, 0px));
+    margin-block: var(--top, 0px) var(--bottom, 0px);
+    margin-inline: var(--left, 0px) var(--right, 0px);
+    border: 0;
+    border-radius: 0;
+  }
+}
+@media (max-height: 490px) {
+  .lypo-top,
+  .lypo-mobile,
+  .lypo-view > .lypo-cap {
+    padding-block: 3px;
+  }
+  .lypo-scroll {
+    padding: 4px;
+  }
+  .lypo-zoom {
+    padding-bottom: 1px;
+  }
+  .lypo-intro {
+    padding-block: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lypo-sample > div {
+    transition: none;
+  }
+}

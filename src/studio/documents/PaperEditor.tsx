@@ -7,6 +7,7 @@ import {
   Superscript,
   MessagesSquare,
   Presentation,
+  GalleryVerticalEnd,
   Heading2,
   ImagePlus,
   Italic,
@@ -33,6 +34,7 @@ import './paper.css'
 import { outlineOf } from './thesis/plan'
 
 const CreateDeck = lazy(() => import('../slides/CreateDeck'))
+const PosterEditor = lazy(() => import('../poster'))
 const ReviewDesk = lazy(() => import('./review/ReviewDesk'))
 const ThesisDialog = lazy(() => import('./thesis'))
 const CaptionDialog = lazy(() => import('./thesis/CaptionDialog'))
@@ -51,6 +53,7 @@ type Tool =
   | 'footnote'
   | 'review'
   | 'presentation'
+  | 'poster'
 
 const pageStyles: Record<PaperStyle, string> = { paper: '论文', report: '报告', memo: '简报' }
 export default function PaperEditor({ value, title, id, change, locator }: EditorProps<Paper>) {
@@ -251,6 +254,9 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
         <Button icon={Presentation} onClick={() => show('presentation')}>
           转为演示
         </Button>
+        <Button icon={GalleryVerticalEnd} onClick={() => show('poster')}>
+          学术海报
+        </Button>
         <Button icon={ClipboardCheck} onClick={() => show('check')}>
           自查
         </Button>
@@ -360,6 +366,17 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
       {tool === 'presentation' && (
         <Suspense fallback={null}>
           <CreateDeck title={title} paper={value} paperId={id} close={close} />
+        </Suspense>
+      )}
+      {tool === 'poster' && (
+        <Suspense
+          fallback={
+            <div className="lyx-busy" role="status">
+              正在打开学术海报…
+            </div>
+          }
+        >
+          <PosterEditor title={title} paper={value} paperId={id} close={close} />
         </Suspense>
       )}
       {tool === 'review' && (

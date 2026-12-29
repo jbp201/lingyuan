@@ -56,34 +56,60 @@ function chartSheet(bytes: Uint8Array, chart: ChartData) {
     })
   const style = 'xl/styles.xml',
     sheet = 'xl/worksheets/sheet1.xml'
-  if (chart.percent && files[style] && files[sheet]) {
+  if (files[style] && files[sheet]) {
     let percent = 0
     files[style] = edit(files[style], (doc) => {
-      const make = (code: string) => {
+      // Embedded workbooks produced by PptxGenJS may omit both the named Normal
+      // style and its base records. Keep existing style IDs stable when present.
+      const order = ['cellStyleXfs', 'cellXfs', 'cellStyles', 'dxfs', 'tableStyles', 'colors', 'extLst']
+      const ensure = (name: string) => {
+        const existing = doc.getElementsByTagNameNS(ns, name)[0]
+        if (existing) return existing
+        const result = doc.createElementNS(ns, name)
+        const after = Array.from(doc.documentElement.children).find(
+          (node) => order.indexOf(node.localName) > order.indexOf(name),
+        )
+        doc.documentElement.insertBefore(result, after || null)
+        return result
+      }
+      const make = (code: string, cell = true) => {
         const xf = doc.createElementNS(ns, 'xf')
         xf.setAttribute('numFmtId', code)
+        for (const name of ['fontId', 'fillId', 'borderId']) xf.setAttribute(name, '0')
+        if (cell) xf.setAttribute('xfId', '0')
         if (code !== '0') xf.setAttribute('applyNumberFormat', '1')
         return xf
       }
-      let formats = doc.getElementsByTagNameNS(ns, 'cellXfs')[0]
-      if (!formats) {
-        formats = doc.createElementNS(ns, 'cellXfs')
-        const next = Array.from(doc.documentElement.children).find((n) =>
-          ['cellStyles', 'dxfs', 'tableStyles', 'colors', 'extLst'].includes(n.localName),
+      const bases = ensure('cellStyleXfs')
+      const formats = ensure('cellXfs')
+      const styles = ensure('cellStyles')
+      if (!bases.childElementCount) bases.append(make('0', false))
+      if (!formats.childElementCount) formats.append(make('0'))
+      if (
+        !direct(styles, 'cellStyle').some(
+          (item) => item.getAttribute('builtinId') === '0' || item.getAttribute('name') === 'Normal',
         )
-        doc.documentElement.insertBefore(formats, next || null)
-        formats.append(make('0'))
+      ) {
+        const normal = doc.createElementNS(ns, 'cellStyle')
+        normal.setAttribute('name', 'Normal')
+        normal.setAttribute('builtinId', '0')
+        normal.setAttribute('xfId', '0')
+        styles.append(normal)
       }
-      percent = formats.childElementCount
-      formats.append(make('10'))
-      formats.setAttribute('count', String(formats.childElementCount))
-    })
-    files[sheet] = edit(files[sheet], (doc) => {
-      for (const c of Array.from(doc.getElementsByTagNameNS(ns, 'c'))) {
-        if (!c.hasAttribute('t') && /^[B-E]\d+$/.test(c.getAttribute('r') || ''))
-          c.setAttribute('s', String(percent))
+      if (chart.percent) {
+        percent = formats.childElementCount
+        formats.append(make('10'))
       }
+      for (const node of [bases, formats, styles])
+        node.setAttribute('count', String(node.childElementCount))
     })
+    if (chart.percent)
+      files[sheet] = edit(files[sheet], (doc) => {
+        for (const c of Array.from(doc.getElementsByTagNameNS(ns, 'c'))) {
+          if (!c.hasAttribute('t') && /^[B-E]\d+$/.test(c.getAttribute('r') || ''))
+            c.setAttribute('s', String(percent))
+        }
+      })
   }
   return zipSync(files, { level: 3 })
 }
