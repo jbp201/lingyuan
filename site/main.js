@@ -7,16 +7,20 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  writing:{title:'拿着原文，\n逐处核对建议。',text:'在对话旁打开文稿，只提交选段。检查原句、数字和引用，逐处采用建议，也可以在原稿之外另存一份。',type:'改写　比较　Word',alt:'灵元对话和文稿并排显示，两处精简建议可独立勾选',article:'writing'},
+  returnReview:{title:'手机改一章，\n电脑接着写。',text:'返修时只发送要讨论的选段。回稿同时列出发出时、本机和对方的文字。先合入没分歧的修改，重叠处自己决定。',type:'选段　回稿　合并',alt:'回稿里两端修改了不同的时间，另一个人数修正已选中',article:'return-review'},
+  pivot:{title:'从完成率，\n一路查到明细。',text:'按单位和月份交叉汇总。追加数据后预览刷新结果。分享给同事时，可以单独导出不带原始明细的工作表。',type:'多指标　可刷新　Excel',alt:'服务站月报的行列设置与跨月目标量、实绩量和完成率',article:'pivot'},
+  poster:{title:'把研究结果，\n带到展板上。',text:'从论文选章节，配上工作簿图表。在 A0 或 A1 版面检查文字溢出、图像和留白，导出单页 PDF 或可编辑 PPTX。',type:'论文　图表　印刷校样',alt:'学术海报编辑器中的 A1 阅读空间模拟研究展板',article:'poster'},
   projects:{title:'开题到交稿，\n用同一份计划。',text:'按答辩日倒排里程碑，勾选本次需要的材料。回到项目里，就能看进度、找成果并生成工作简报。',type:'任务　日程　成果',alt:'灵元项目空间的课题目标、日程、近期对话与成果',article:'projects'},
   reading:{title:'两篇放在一起，\n看清证据差别。',text:'并排打开 PDF，摘录原句，另写个人观点。点击回查原页，再导出带来源的 Word 或 Excel。交付时可不附个人观点。',type:'原句　页码　证据表',alt:'在灵元中对照两份模拟研究原文，分别定位观察时间的描述',article:'reading'},
-  skillsBrief:{title:'给出目标，\n选好交付格式。',text:'用任务单说明用途和要求。按步指定技能、模型和分组，先核对材料，再决定是否继续制作工作簿或汇报稿。',type:'技能　模型　任务计划',alt:'灵元技能市场的任务单、内置技能和快捷入口',article:'skills'},
+  skillsBrief:{title:'把常做的事，\n留成一张任务单。',text:'填一次课题组、日期和会议重点，就能准备文稿和行动表。也可选中自己的常用要求设置填空，固定在工作台上。',type:'填空　技能　交付物',alt:'组会纪要与行动表的模板，左边填写本次信息，右边即时核对任务要求',article:'skills'},
   accountAnalysis:{title:'哪项工作，\n用了多少额度？',text:'按分组、模型、令牌或项目查看站点消费。只有能用请求编号唯一核对的费用才关联到本机任务。可导出带筛选条件的 Excel 汇总。',type:'分组　回执　项目',alt:'灵元使用分析的模拟账单、项目匹配和每日消费图',article:'accounts'},
   bilingual:{title:'左边核对原文，\n右边修订译稿。',text:'从 PDF 选页，按段对照中英文，集中整理课题组常用术语。需要模型翻译时，先确认本次发送的段落与批次。',type:'对照阅读　术语表　校改',alt:'在双语精读中对照采样间隔练习的中英文段落'},
   notes:{title:'留住原话，\n也记下下一步。',text:'用 Markdown 写下会议重点和研究记录。回看前一版，或把一条笔记转成日程、文稿和可检索的资料。',type:'笔记　版本　待办',alt:'桌面端编辑和预览虚构课题的组会备忘'},
   python:{title:'带着数据，\n离线跑一次分析。',text:'Python 环境、NumPy 和 pandas 都在安装包里。从附带的样本开始，或选择本机数据。查看趋势与结果，保存为 Excel 文件。',type:'PYTHON　CSV　XLSX',alt:'在灵元 Python 实验室运行两组观测值趋势分析'},
   office:{title:'同一份课题，\n从开题写到答辩。',text:'从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。',type:'DOCX　XLSX　PPTX',alt:'灵元办公模板和作品库'},
   evidence:{title:'每段摘录，\n都能回到原文。',text:'在本机查找笔记、论文和表格。按课题筛选来源，选中相关片段后再提问。点击引文核对原始页码和上下文。',type:'PDF　DOI　BibTeX',alt:'使用模拟参考资料在知识库检索证据'},
-  code:{title:'左边改代码，\n右边看效果。',text:'查定义、看引用，批量预览改名。可以从文件历史只找回几行。Windows 上还可核对暂存区并确认本地提交。',type:'JS　TS　Git',alt:'灵元代码编辑和专注时钟预览',article:'coding'},
+  code:{title:'在预览里点一下，\n找到对应源码。',text:'横竖屏切换、选择元素、查看尺寸和匹配样式。核对来源行，再把需要调整的内容放入项目助手。Windows 还可审阅本地 Git 提交。',type:'HTML　CSS　JS　TS',alt:'专注时钟在手机宽度下的预览，选中按钮后显示 HTML 与 CSS 来源',article:'preview'},
   creative:{title:'从搭建场景，\n到编排动作。',text:'编辑原创道具的部件、材质和灯光。在时间轴修改箱盖和拉扣的关键帧，导出动画 GLB 或保留可编辑项目。',type:'GLB　OBJ　PNG',alt:'灵元创作工坊中的雾航补给台与动画时间轴'}
 }
 function select(key){
