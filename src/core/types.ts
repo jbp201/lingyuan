@@ -127,6 +127,8 @@ export type ChatEntry = {
   id: string
   /** The local model turn was given a window grant. Never relay the observation or its approval. */
   windowTask?: boolean
+  onlyReply?: import('../delivery/compatibility').ReplyKind
+  deliveryOffer?: import('../delivery/compatibility').DeliveryOffer
   composerMode?: ComposerMode
   requestProtocol?: import('../engine').Protocol
   writing?: WritingTarget

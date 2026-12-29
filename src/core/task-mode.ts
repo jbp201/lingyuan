@@ -64,6 +64,34 @@ const advicePattern =
 const noChanges =
   /(?:不要|不用|无需|别|不能|禁止|不必|暂不|先不|请勿)(?:再|替我|给我|直接|实际|自动|进行|任何|操作|创建|生成|新建|输出|创建或|执行|编辑|改动|\s){0,4}(?:文件|项目|代码|写入|运行|操作|执行|调用|修改|变更|工具|生成|创建|落盘|保存|改动)|(?:只|仅)(?:要|需|想|给|输出|返回|提供|看|想要|需要|是|做|\s){0,3}(?:文字|思路|建议|步骤|解释|分析|大纲|方案|计划|示例|伪代码|代码块|说明|回答|讨论|聊天|读|参考)|\b(?:read[ -]only|do not (?:write|modify|create|edit|execute)|just explain|only (?:explain|show|answer))\b/iu
 
+/** In “把 PPT 转成 Word” the first format is the source. Limit each match
+ * to its target phrase so later constraints do not change that choice. */
+function destination(text: string): WorkFormat | undefined {
+  const action =
+    /(?:转换?成|转换?为|转存为?|整理成|整理为|另存为?|改写成|改成|导出(?:为|成)?|保存(?:为|成)|做成|生成|输出(?:为|成)?|排版成|制成|\b(?:convert(?:ed)?\s+to|export\s+(?:as|to)|save\s+as)\s+|转(?=\s*(?:pdf|ppt|word|docx?|excel|xlsx?|md\b|html|csv)))[\s“「《]*([^，。！？、\n,;；]{1,36})/giu
+  for (const match of text.matchAll(action)) {
+    const before = text.slice(0, match.index)
+    if (
+      !/(?:pdf|材料|附件|内容|文件|代码)/i.test(before) &&
+      !artifactPattern.test(before) &&
+      !dataPattern.test(before) &&
+      !reportPattern.test(before) &&
+      !filePattern.test(before)
+    )
+      continue
+    const phrase = match[1].replace(/^.*?关于.{1,20}的/, '')
+    const tests: [RegExp, WorkFormat][] = [
+      [artifactPattern, 'slides'],
+      [/\bpdf\b/i, 'pdf'],
+      [dataPattern, 'sheet'],
+      [reportPattern, 'document'],
+      [filePattern, 'files'],
+    ]
+    const found = tests.map(([rx, kind]) => ({ pos: phrase.search(rx), kind })).filter((v) => v.pos >= 0)
+    if (found.length) return found.sort((a, b) => a.pos - b.pos)[0].kind
+  }
+}
+
 /** This is a hint for the tool palette and local file recovery, never authorization. */
 export function taskHint(input: string): TaskHint {
   const text = input
@@ -83,21 +111,28 @@ export function taskHint(input: string): TaskHint {
           text,
         )))
   const code = filePattern.test(text)
-  const format: WorkFormat | undefined = artifactPattern.test(text)
-    ? 'slides'
-    : /pdf/i.test(text) && !/pdf.{0,25}(?:成|转|为|写|整理|总结|提取)/iu.test(text)
-      ? 'pdf'
-      : dataPattern.test(text) && !/(?:\.csv|\.tsv|\.json)\b/iu.test(text)
-        ? 'sheet'
-        : reportPattern.test(text) && !/(?:\.md|\.txt|markdown)/iu.test(text)
-          ? 'document'
-          : code || /(?:文件|代码|编程|程序|\bfile\b)/iu.test(text)
-            ? 'files'
-            : undefined
+  const target = destination(text)
+  const format: WorkFormat | undefined =
+    target ??
+    (artifactPattern.test(text)
+      ? 'slides'
+      : /pdf/i.test(text) && !/pdf.{0,25}(?:成|转|为|写|整理|总结|提取)/iu.test(text)
+        ? 'pdf'
+        : dataPattern.test(text) && !/(?:\.csv|\.tsv|\.json)\b/iu.test(text)
+          ? 'sheet'
+          : reportPattern.test(text) && !/(?:\.md|\.txt|markdown)/iu.test(text)
+            ? 'document'
+            : code || /(?:文件|代码|编程|程序|\bfile\b)/iu.test(text)
+              ? 'files'
+              : undefined)
   const direct =
     !explain &&
-    (createPattern.test(text) ||
-      (!!format && /(?:来一|搞个|给我|需要|我要|我要个|想要|帮我|\.pptx|\.docx|\.xlsx)/iu.test(text)))
+    (!!target ||
+      createPattern.test(text) ||
+      (!!format &&
+        /(?:准备|来一|来份|来个|搞个|搞一|搞份|给我|需要|我要|想要|帮我|\.pptx|\.docx|\.xlsx)/iu.test(
+          text,
+        )))
   return {
     format,
     direct,

@@ -81,7 +81,22 @@ export function remoteError(data: unknown, reply: HttpReply, privateValues: stri
       } as Record<number, string>
     )[status] ||
     `服务返回异常（HTTP ${status}）。`
-  return new EngineError(redact(message, privateValues).slice(0, 640), 'provider', status, requestId(reply))
+  const toolParam = /^(?:tools?|tool_choice|functions?|function_call)$/i.test(str(nested.param))
+  const rejectsTools =
+    [400, 404, 422, 501].includes(status) &&
+    ((toolParam && /unsupported|unknown_parameter|unrecognized/i.test(str(nested.code))) ||
+      (/(?:\btools?\b|tool[_. -]?(?:use|calls?|choice|calling)|function[_. -]?call(?:ing)?|\bfunctions\b|工具|函数调用)/i.test(
+        message,
+      ) &&
+        /(?:not (?:supported|allowed|enabled|available|implemented)|unsupported|does(?:n['’]?t| not) support|unknown (?:parameter|field)|unrecognized|不支持|无法使用|未开放|不可用|尚未启用)/i.test(
+          message,
+        )))
+  return new EngineError(
+    redact(message, privateValues).slice(0, 640),
+    rejectsTools ? 'tool_support' : 'provider',
+    status,
+    requestId(reply),
+  )
 }
 
 export function identifier(): string {

@@ -1,7 +1,8 @@
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
 import { inputForTurn } from './history'
 import { activityFor } from './activity'
-import { settleSteps } from './recovery'
+import { priorRequest, settleSteps } from './recovery'
+import { offerDelivery, replyDirection, replyStyles, type ReplyKind } from '../delivery/compatibility'
 import { analysisContext, analysisFiles } from '../python/agent/context'
 import { webCapability } from '../engine/web-sources'
 import {
@@ -259,7 +260,9 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 }
 
 const userKeyboard = Symbol('local-composer')
+const replyOnly = Symbol('reply-file')
 export type Submission = {
+  [replyOnly]?: ReplyKind
   [userKeyboard]?: boolean
   composerMode?: ChatEntry['composerMode']
   effort?: ChatEntry['effort']
@@ -283,8 +286,58 @@ export type Submission = {
   quiet?: boolean
   private?: boolean
 }
+/** Only the local confirmation card calls this path. It cannot replay approvals
+ * or access prior messages, project files or a previously authorized window. */
+export async function requestReplyFile(
+  tid: string,
+  answerId: string,
+  routeId: string,
+  text: string,
+  kind: ReplyKind,
+  attachmentIds: string[],
+) {
+  const thread = threadById(tid)
+  const answer = thread?.entries.at(-1)
+  if (
+    !thread ||
+    thread.origin ||
+    ui().thread !== tid ||
+    busy(thread) ||
+    answer?.id !== answerId ||
+    !answer.deliveryOffer
+  )
+    throw Error('对话已经更新，请返回最新消息。')
+  const source = priorRequest(thread, answer)
+  if (
+    !source ||
+    !deliverableTurn(source) ||
+    source.onlyReply ||
+    source.windowTask ||
+    !Object.hasOwn(replyStyles, kind)
+  )
+    throw Error('请回到原对话重新选择本次材料。')
+  const binding = selectConversation(thread, thread.project, undefined, true)
+  if (!binding || binding.id !== routeId) throw Error('模型方案已改变，请重新核对。')
+  const files = (source.attachments || []).filter((a) => a.reuse !== false && attachmentIds.includes(a.id))
+  if (files.length !== attachmentIds.length) throw Error('附件已改变，请重新选择。')
+  if (!text.trim()) throw Error('请输入本次任务要求。')
+  return submit({
+    thread: tid,
+    binding,
+    files,
+    text,
+    mode: kind === 'answer' ? 'chat' : 'execute',
+    composerMode: source.composerMode,
+    quiet: true,
+    carryFiles: false,
+    effort: source.effort,
+    [replyOnly]: kind,
+  })
+}
+
 export async function submit(input: Submission): Promise<string | undefined> {
   const existing = threadById(input.thread)
+  const onlyReply = input[replyOnly]
   if (input.writing) {
     if (
       !existing ||
@@ -341,6 +394,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   if (
     target &&
     !tables.length &&
+    !onlyReply &&
     input.mode !== 'chat' &&
     target.id !== useCode.getState().workspace?.project?.id
   )
@@ -352,9 +406,12 @@ export async function submit(input: Submission): Promise<string | undefined> {
     if (input.quiet) throw new Error('接收设备还没有选择模型')
     return
   }
-  const endpoint = requestRoute(route.route, input.mode, currentAccount().snapshot)
+  const endpoint = onlyReply
+    ? route.route
+    : requestRoute(route.route, input.mode, currentAccount().snapshot)
   const user: ChatEntry = {
     id: input.refId || id(),
+    onlyReply,
     writing: input.writing,
     planStep: input.planStep,
     role: 'user',
@@ -395,7 +452,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         entries: [user],
         private: input.origin ? false : (input.private ?? data().privateByDefault),
       }
-  if (!input.planStep && !input.writing) {
+  if (!input.planStep && !input.writing && !onlyReply) {
     thread.skill = input.skill
     thread.mode = input.mode
     if (!input.sentBy) thread.composerMode = user.composerMode
@@ -567,6 +624,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     web: user.web,
     skill: user.skill,
     mode: user.mode,
+    onlyReply: user.onlyReply,
     composerMode: user.composerMode,
     requestProtocol: user.requestProtocol,
     effort: user.effort,
@@ -586,11 +644,19 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
   notifyThread(tid)
   const { messages, materials, references, evidence } = user.writing
     ? { messages: writingInput(user), materials: [], references: [], evidence: [] }
-    : inputForTurn(thread.entries, user, binding.route.model, thread.usePriorMaterials !== false)
+    : inputForTurn(
+        user.onlyReply ? [] : thread.entries,
+        user,
+        binding.route.model,
+        thread.usePriorMaterials !== false,
+      )
   let materialRefs: ChatEntry['materialRefs']
   const currentWorkspace = useCode.getState().workspace
   const work =
-    thread.workspace && thread.workspace.id === currentWorkspace?.project?.id && user.mode !== 'chat'
+    !user.onlyReply &&
+    thread.workspace &&
+    thread.workspace.id === currentWorkspace?.project?.id &&
+    user.mode !== 'chat'
       ? currentWorkspace
       : undefined
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
@@ -648,7 +714,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     else if (!frame) frame = setTimeout(flush, 55)
   }
   try {
-    if (thread.workspace && !work && user.mode !== 'chat' && !user.attachments?.some((a) => a.analysis))
+    if (
+      !user.onlyReply &&
+      thread.workspace &&
+      !work &&
+      user.mode !== 'chat' &&
+      !user.attachments?.some((a) => a.analysis)
+    )
       throw new Error('原项目已切换，已停止这条排队请求。')
     const addArtifact = (a: NonNullable<ChatEntry['artifacts']>[number]) => {
       if (!current()) return
@@ -749,7 +821,9 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         thinking: user.effort ?? effectiveThinking(binding.route, thread.effort ?? data().thinking),
         messages,
         materials,
-        instructions: context.filter(Boolean).join('\n\n'),
+        instructions: user.onlyReply
+          ? replyDirection(user.onlyReply)
+          : context.filter(Boolean).join('\n\n'),
         maxRounds: 18,
         maxToolCalls: 42,
         stream: true,
@@ -762,7 +836,11 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
             ? toolsForStep(tools, user.planStep, materials.length > 0)
             : focusOutput(autoPalette(tools, user, !!work), user),
         onEvent,
-        draftFromText: canDeliver ? (answer) => recoverDraft(user.text, answer) : undefined,
+        onlyReply: !!user.onlyReply,
+        draftFromText: canDeliver
+          ? (answer) =>
+              recoverDraft(user.text, answer, user.onlyReply !== 'answer' ? user.onlyReply : undefined)
+          : undefined,
         approve: (request, signal) => {
           if (!signal.aborted && current() && !thread.origin && directDraft(user, request.name)) {
             return Promise.resolve({
@@ -784,7 +862,11 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       rounds: r.rounds,
       steps: settleSteps(r.steps),
       error: r.error,
-      info,
+      deliveryOffer: offerDelivery(user, r, !!(artifacts.length || outputs.length)),
+      info:
+        [user.onlyReply && '独立请求 · ' + replyStyles[user.onlyReply] + ' · 未调用模型工具', info]
+          .filter(Boolean)
+          .join(' · ') || undefined,
       duration: Date.now() - at,
       approval: undefined,
       artifacts,

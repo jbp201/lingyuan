@@ -168,17 +168,28 @@ export async function runAgent(
   try {
     validInput(request)
     check(signal)
-    const tools = permittedTools(request.mode, options.tools ?? host.tools ?? [])
-    const declarations = declareTools([...tools.values()], request.route.protocol)
+    const source = options.tools ?? host.tools ?? []
+    const tools = permittedTools(
+      request.mode,
+      options.onlyReply
+        ? source.filter((tool) => tool.name === 'create_work' || tool.name === 'create_files')
+        : source,
+    )
+    const declarations = options.onlyReply ? [] : declareTools([...tools.values()], request.route.protocol)
+    const transportRequest: RunRequest = options.onlyReply
+      ? { ...request, mode: 'chat', web: 'off' }
+      : request
     const toolChars = JSON.stringify(declarations).length
     const maxRounds =
-      request.mode === 'chat' ? 1 : bounded(request.maxRounds, request.mode === 'plan' ? 6 : 10, 1, 50)
+      transportRequest.mode === 'chat'
+        ? 1
+        : bounded(request.maxRounds, request.mode === 'plan' ? 6 : 10, 1, 50)
     const maxCalls = bounded(request.maxToolCalls, 48, 1, 200)
     let connection: Connection | undefined
     for (let round = 1; round <= maxRounds; round++) {
       check(signal)
-      const prompt = buildPrompt(request, history, toolChars, round === maxRounds)
-      const body = JSON.stringify(payload(request, prompt, declarations))
+      const prompt = buildPrompt(transportRequest, history, toolChars, round === maxRounds)
+      const body = JSON.stringify(payload(transportRequest, prompt, declarations))
       if (prompt.omittedMessages || prompt.omittedChars)
         notify({
           type: 'context',
@@ -287,8 +298,20 @@ export async function runAgent(
               }
           }
         }
+        if (
+          options.onlyReply &&
+          request.mode === 'execute' &&
+          !result.steps.some((s) => s.fromText && s.status === 'success')
+        )
+          return {
+            ...result,
+            status: 'error',
+            error: '没有得到可以保存的完整文件。已保留回答，未写入项目。',
+          }
         return { ...result, status: 'completed' }
       }
+      if (options.onlyReply)
+        throw new EngineError('模型返回了工具请求，本次只接收内容，未执行任何操作。', 'unexpected_call')
       if (round === maxRounds || seen.size + turn.calls.length > maxCalls) {
         return {
           ...result,
@@ -334,6 +357,15 @@ export async function runAgent(
       const revoked = signal.reason instanceof EngineError && signal.reason.code === 'revoked'
       return { ...result, status: 'cancelled', error: revoked ? signal.reason.message : '任务已停止。' }
     }
+    if (
+      error instanceof EngineError &&
+      error.code === 'tool_support' &&
+      !options.onlyReply &&
+      !result.steps.length &&
+      !result.text &&
+      !result.reasoning
+    )
+      result.unsupportedTools = true
     return { ...result, status: 'error', error: errorText(error, [secret]) }
   } finally {
     detach?.()

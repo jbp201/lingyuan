@@ -1,6 +1,6 @@
 import type { Tool, ReplyDraft } from '../engine'
 import type { ChatEntry } from '../core/types'
-import { taskHint } from '../core/task-mode'
+import { taskHint, type WorkFormat } from '../core/task-mode'
 import { fileInstruction, replyFiles, titleOf } from './files'
 
 type OfficeKind = 'document' | 'slides' | 'sheet' | 'pdf'
@@ -117,11 +117,11 @@ function documentText(text: string) {
 
 /** Recover an explicit file request on text-only routes. Only new in-app drafts
  * are candidates. Never interpret model prose as project, system or network commands. */
-export function recoverDraft(request: string, text: string): ReplyDraft | undefined {
+export function recoverDraft(request: string, text: string, target?: WorkFormat): ReplyDraft | undefined {
   if (!text.trim() || text.length > 180000) return
   const hint = taskHint(request)
-  if (!hint.direct || hint.explain) return
-  const kind = officeType(request)
+  if (!target && (!hint.direct || hint.explain)) return
+  const kind = target ? (target === 'files' ? undefined : target) : officeType(request)
   if (kind) {
     const raw =
       kind === 'slides' ? slideText(text) : kind === 'sheet' ? sheetText(text) : documentText(text)
@@ -132,7 +132,7 @@ export function recoverDraft(request: string, text: string): ReplyDraft | undefi
       }
     return
   }
-  if (hint.format && hint.format !== 'files') return
+  if (!target && hint.format && hint.format !== 'files') return
   const files = replyFiles(text, request)
   if (!files.length) return
   return {
@@ -153,6 +153,11 @@ export function deliverableTurn(user: ChatEntry) {
 }
 
 export function directDraft(turn: ChatEntry, tool: string) {
+  if (turn.onlyReply && turn.onlyReply !== 'answer')
+    return (
+      deliverableTurn(turn) &&
+      (turn.onlyReply === 'files' ? tool === 'create_files' : tool === 'create_work')
+    )
   return (
     turn.composerMode === 'auto' &&
     deliverableTurn(turn) &&

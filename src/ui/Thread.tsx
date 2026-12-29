@@ -80,6 +80,7 @@ const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const ContinueTask = lazy(() => import('./ContinueTask'))
+const RetryContent = lazy(() => import('../delivery/RetryContent'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
 import { kindLabels } from '../core/tools'
@@ -664,6 +665,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </div>
       )}
       {m.info && <p className="footnote">{m.info}</p>}
+      {!t.origin && !edit && m.deliveryOffer && t.entries.at(-1)?.id === m.id && !busy(t) && (
+        <Suspense fallback={null}>
+          <RetryContent key={m.id} answer={m} thread={t} />
+        </Suspense>
+      )}
       {!t.origin && !busy(t) && (m.state === 'failed' || m.state === 'stopped') && (
         <Suspense fallback={null}>
           <ContinueTask thread={t} answer={m} edit={edit} />

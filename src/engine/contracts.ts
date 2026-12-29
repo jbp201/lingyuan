@@ -345,6 +345,8 @@ export type RunEvent = { runId: string; round: number } & (
 )
 export type ReplyDraft = { name: 'create_work' | 'create_files'; args: ToolArgs }
 export interface RunOptions {
+  /** Build a new local file from one text response. Never advertise or accept tool calls. */
+  onlyReply?: boolean
   draftFromText?: (text: string) => ReplyDraft | undefined
   signal?: AbortSignal
   onEvent?: (event: RunEvent) => void
@@ -357,6 +359,7 @@ export interface RunResult {
   text: string
   reasoning: string
   error?: string
+  unsupportedTools?: true
   usage: Usage
   rounds: Round[]
   steps: AuditEntry[]
