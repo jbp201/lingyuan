@@ -544,6 +544,14 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
   const control = new AbortController()
   const at = Date.now()
   const runId = id()
+  // Capture one local authorization for the lifetime of this run. A pause,
+  // revocation or navigation must stop further model turns too.
+  const grant = windowTask ? currentGrant(account, tid) : undefined
+  const stopWatching = grant
+    ? useComputer.subscribe(() => {
+        if (currentGrant(account, tid) !== grant) control.abort()
+      })
+    : undefined
   const assistant: ChatEntry = {
     id: runId,
     writingResult: user.writing ? { request: user.id } : undefined,
@@ -801,6 +809,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         approval: undefined,
       })
   } finally {
+    stopWatching?.()
     if (frame) clearTimeout(frame)
     const live = current()
     active.delete(runId)
