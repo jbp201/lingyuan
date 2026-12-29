@@ -19,8 +19,10 @@ const run = promisify(execFile)
 // Git for Windows recognizes the portable spelling, not Node's device namespace.
 const devNull = '/dev/null'
 
-// This path never invokes a shell, touches the index, or uses the caller's authenticated Git session.
-async function reader(root: Root) {
+// Read-only queries never invoke a shell, refresh the index or use the
+// caller's authenticated session. Approved index writes are isolated in
+// git-review.ts, which also checks the user's effective Git policies.
+export async function gitReader(root: Root) {
   const meta = await lstat(join(root.base, '.git')).catch(() => null)
   if (!meta || meta.isSymbolicLink() || !(meta.isDirectory() || meta.isFile())) {
     throw new Error('请打开含 .git 的项目根目录。普通文件仍可编辑和撤销。')
@@ -34,6 +36,10 @@ async function reader(root: Root) {
     'core.fsmonitor=false',
     '-c',
     'core.untrackedCache=false',
+    // Porcelain diff can refresh stat-only changes even with optional locks
+    // disabled. A preview must leave every byte of the user's index intact.
+    '-c',
+    'diff.autoRefreshIndex=false',
     '-c',
     'core.hooksPath=' + devNull,
     '-c',
@@ -104,11 +110,11 @@ async function reader(root: Root) {
     for (const entry of ['clean=', 'smudge=', 'process=', 'required=false'])
       base.push('-c', filter + '.' + entry)
   }
-  return Object.assign(execute, { bytes })
+  return Object.assign(execute, { bytes, binary: git, flags: base, env })
 }
 
 export async function gitSummary(root: Root): Promise<GitSummary> {
-  const read = await reader(root)
+  const read = await gitReader(root)
   const raw = await read([
     'status',
     '--porcelain=v2',
@@ -169,7 +175,7 @@ export async function gitPatch(root: Root, input: string, layer: GitLayer): Prom
       patch: fileDiff({ path, before: null, previous: null, text: disk.document.text }),
     }
   }
-  const read = await reader(root)
+  const read = await gitReader(root)
   const patch = await read([
     'diff',
     ...(layer === 'staged' ? ['--cached'] : []),
@@ -185,19 +191,19 @@ export async function gitPatch(root: Root, input: string, layer: GitLayer): Prom
   return { path, layer, patch, deleted: !disk }
 }
 
-const objectId = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
+export const validOid = (value: string) => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value)
 const historyLimit = 100
-type ReadGit = Awaited<ReturnType<typeof reader>>
+type ReadGit = Awaited<ReturnType<typeof gitReader>>
 
 // Query the exact path in a tree, then read the regular blob by object ID.
 // Never pass a user-supplied revision expression to Git, and never materialize
 // historical files, follow a historical symlink or invoke a checkout filter.
 async function regularBlob(read: ReadGit, commit: string, path: string) {
-  if (!objectId.test(commit)) throw new Error('Git 版本标识无效。')
+  if (!validOid(commit)) throw new Error('Git 版本标识无效。')
   const entry = await read(['ls-tree', '--full-tree', '-z', commit, '--', path])
   if (!entry) return null
   const hit = /^100(?:644|755) blob ([0-9a-f]+)\t([^\0]+)\0$/.exec(entry)
-  if (!hit || hit[2] !== path || !objectId.test(hit[1]))
+  if (!hit || hit[2] !== path || !validOid(hit[1]))
     throw new Error('此版本不是同一路径的普通文件，无法读取链接、目录或子模块。')
   return hit[1]
 }
@@ -205,12 +211,12 @@ async function regularBlob(read: ReadGit, commit: string, path: string) {
 export async function gitFileHistory(root: Root, input: string) {
   const path = relativeName(input)
   const current = await readDisk(root, path)
-  const read = await reader(root)
+  const read = await gitReader(root)
   const head = (await read(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], true)).trim()
   const versions: GitFileHistory['versions'] = []
   const commits: string[] = []
   if (!head) return { path, versions, commits, truncated: false }
-  if (!objectId.test(head)) throw new Error('无法确定本地 Git 版本。')
+  if (!validOid(head)) throw new Error('无法确定本地 Git 版本。')
   if (!current && !(await regularBlob(read, head, path)))
     throw new Error('当前目录和本地 HEAD 中都没有此文件。')
   const raw = await read([
@@ -237,7 +243,7 @@ export async function gitFileHistory(root: Root, input: string) {
   for (let i = 0; i < fields.length && versions.length < historyLimit; i += 3) {
     const commit = fields[i]
     const at = Number(fields[i + 1]) * 1000
-    if (!objectId.test(commit) || !Number.isSafeInteger(at) || !Number.isFinite(new Date(at).valueOf()))
+    if (!validOid(commit) || !Number.isSafeInteger(at) || !Number.isFinite(new Date(at).valueOf()))
       throw new Error('本地 Git 记录格式不可用。')
     const title = fields[i + 2]
       .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ')
@@ -252,7 +258,7 @@ export async function gitFileHistory(root: Root, input: string) {
 export async function gitFileSnapshot(root: Root, input: string, commit: string): Promise<SourceFile> {
   const path = relativeName(input)
   await readDisk(root, path)
-  const read = await reader(root)
+  const read = await gitReader(root)
   const blob = await regularBlob(read, commit, path)
   if (!blob) throw new Error('该版本中没有这个文件。')
   const size = Number((await read(['cat-file', '-s', blob])).trim())

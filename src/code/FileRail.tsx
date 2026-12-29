@@ -510,8 +510,10 @@ function Changes({ state, open, workspace, openTask, stageChange, timeline }: Pr
         <GitChanges
           workspace={workspace}
           inventory={state.files}
+          drafts={drafts.map((tab) => tab.path).join('\0')}
           blocked={state.writing || state.running}
           compare={compare}
+          history={(path) => timeline({ path, git: true })}
         />
       )}
       <div className="lyc-changes-title">
@@ -520,7 +522,10 @@ function Changes({ state, open, workspace, openTask, stageChange, timeline }: Pr
         <small>{state.history.length}</small>
       </div>
       {!state.history.length && (
-        <p className="lyc-inset">每次保存或提交后，会在这里保留可撤销的变更记录。</p>
+        <p className="lyc-inset">
+          在工作台保存文件后，这里会保留可撤销的本机备份。
+          {state.project?.kind === 'desktop' ? '请在文件时间线查看本地 Git 版本。' : ''}
+        </p>
       )}
       {state.history.map((row) => (
         <article className="lyc-checkpoint" key={row.id} data-code-change={row.id}>

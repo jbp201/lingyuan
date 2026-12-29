@@ -47,12 +47,14 @@ function find(text: string, term: string) {
 export function TimelineOriginal({
   diff,
   title,
+  heading = '历史原文',
   inspect,
   close,
 }: {
   diff: Comparison
   title: string
-  inspect: (id: number) => void
+  heading?: string
+  inspect?: (id: number) => void
   close: () => void
 }) {
   const text = diff.source
@@ -89,7 +91,7 @@ export function TimelineOriginal({
   }
   return (
     <Modal
-      title="历史原文"
+      title={heading}
       hint={title}
       wide
       close={close}
@@ -118,7 +120,7 @@ export function TimelineOriginal({
             </div>
           )}
           <button type="button" className="btn" onClick={close}>
-            返回片段
+            {inspect ? '返回片段' : '返回审阅'}
           </button>
         </>
       }
@@ -127,7 +129,7 @@ export function TimelineOriginal({
         <div className="search-box">
           <Search size={14} />
           <input
-            aria-label="搜索历史原文"
+            aria-label={'搜索' + heading}
             placeholder="查找代码或输入 :行号"
             value={term}
             maxLength={200}
@@ -195,7 +197,7 @@ export function TimelineOriginal({
                 )}
                 {row.continues && '…'}
               </code>
-              {block && (!i || block.after.from === row.from) && (
+              {inspect && block && (!i || block.after.from === row.from) && (
                 <button
                   type="button"
                   className="text-btn"

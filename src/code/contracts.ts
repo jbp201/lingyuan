@@ -97,6 +97,37 @@ export type GitFileHistory = {
   versions: { short: string; at: number; title: string }[]
   truncated: boolean
 }
+export type GitIntent =
+  { kind: 'stage' | 'unstage'; paths: string[] } | { kind: 'commit' } | { kind: 'undoIndex'; token: string }
+export type GitIdentity = { name: string; email: string }
+export type GitMessage = GitIdentity & { subject: string; body: string }
+export type GitReviewFile = {
+  path: string
+  before: string | null
+  after: string | null
+  from: string
+  to: string
+  mixed: boolean
+}
+export type GitPlan = {
+  id: string
+  lease: string
+  kind: GitIntent['kind']
+  branch: string
+  head: string | null
+  expires: number
+  files: GitReviewFile[]
+  identity?: GitIdentity
+}
+export type GitReceipt = {
+  kind: GitIntent['kind']
+  branch: string
+  head: string | null
+  count: number
+  undoIndex?: string
+  undoExpires?: number
+  notice?: string
+}
 export type BackupView = {
   path: string
   before: string | null
@@ -157,6 +188,8 @@ interface Calls {
   gitPatch: [Bound & { path: string; layer: GitLayer }, GitPatch]
   gitFileHistory: [Bound & { path: string }, GitFileHistory]
   gitFileSnapshot: [Bound & { path: string; id: string; index: number }, SourceFile]
+  gitPrepare: [Bound & { intent: GitIntent }, GitPlan]
+  gitApply: [Bound & { id: string; message?: GitMessage }, GitReceipt]
   undo: [Bound & { id: string }, WriteResult]
   prepareCommand: [Bound & { command: WorkspaceCommand; runId?: string }, CommandPlan]
   run: [Bound & { planId: string; requestId: string }, CommandResult]

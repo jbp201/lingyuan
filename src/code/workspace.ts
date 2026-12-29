@@ -10,7 +10,10 @@ import type {
   FileChange,
   FileSnapshot,
   FindOptions,
+  GitIntent,
   GitLayer,
+  GitMessage,
+  GitPlan,
   ProjectFile,
   SourceFile,
   WorkspaceAction,
@@ -417,6 +420,25 @@ export class CodeWorkspace {
   }
   gitFileSnapshot(path: string, id: string, index: number, lease: string) {
     return this.#call({ type: 'gitFileSnapshot', lease, path: relativeName(path), id, index })
+  }
+  prepareGit(intent: GitIntent, lease = this.#lease()) {
+    if (this.assertCurrent(lease).kind !== 'desktop') throw new Error('仅本机 Git 项目可用。')
+    if (this.#opening || this.#state.running || this.#state.writing)
+      throw new Error('请先等待当前操作结束。')
+    return this.#call({ type: 'gitPrepare', lease, intent })
+  }
+  async applyGit(plan: GitPlan, message?: GitMessage) {
+    if (this.assertCurrent(plan.lease).kind !== 'desktop') throw new Error('项目已更改，请重新审阅。')
+    if (this.#opening || this.#state.running || this.#state.writing)
+      throw new Error('请先等待当前操作结束。')
+    this.#set({ writing: true, error: '' })
+    try {
+      // Git changes only its local index/branch. Never reload editor tabs
+      // or record this as a work-tree file checkpoint.
+      return await this.#call({ type: 'gitApply', lease: plan.lease, id: plan.id, message })
+    } finally {
+      if (this.project?.lease === plan.lease) this.#set({ writing: false })
+    }
   }
   backup(id: string, path: string, lease = this.#lease()) {
     return this.#call({ type: 'backup', lease, id, path: relativeName(path) })

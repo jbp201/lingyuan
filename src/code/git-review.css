@@ -1,0 +1,402 @@
+.lyc-git-file,
+.lyc-git-file label,
+.lyc-git-controls,
+.lyc-git-receipt header,
+.lyc-git-review-head,
+.lyc-git-review-grid aside button,
+.lyc-git-inspector-name,
+.lyc-git-scope label,
+.lyc-git-message header,
+.lyc-git-unseen {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.lyc-git-receipt header b,
+.lyc-git-controls > .lyc-button,
+.lyc-git-review-head span,
+.lyc-git-inspector-name strong,
+.lyc-git-review-grid aside button > span,
+.lyc-git-message header strong {
+  min-width: 0;
+  flex: 1;
+}
+.lyc-git-file {
+  gap: 0;
+}
+.lyc-git-file label {
+  cursor: pointer;
+  padding: 6px 4px;
+}
+.lyc-git input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  flex: none;
+  cursor: pointer;
+}
+.lyc-git input[type='checkbox']:disabled {
+  cursor: default;
+}
+.lyc-git-file .lyc-path-diff small {
+  color: var(--warning);
+  font: 10px var(--sans);
+  flex: none;
+}
+.lyc-git-file .lyc-path-diff svg {
+  flex: none;
+}
+.lyc-root .lyc-git .lyc-git-all {
+  float: right;
+  font-size: 11px;
+  color: var(--accent);
+  padding: 4px 5px;
+  margin: -4px;
+  border-radius: 5px;
+}
+.lyc-root .lyc-git .lyc-git-all:hover {
+  background: var(--hover);
+}
+.lyc-root .lyc-git .lyc-git-commit {
+  margin: 6px 0 2px;
+  color: var(--accent);
+}
+.lyc-git-controls {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+  padding-block: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.lyc-git-hint,
+.lyc-git-controls small {
+  color: var(--muted);
+  display: block;
+  width: 100%;
+  font-size: 11px;
+  line-height: 1.65;
+  padding: 4px;
+}
+.lyc-git-receipt {
+  margin: 3px 0 8px;
+  color: var(--success);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--success) 8%, var(--surface));
+  font-size: 11.5px;
+}
+.lyc-git-receipt code {
+  user-select: text;
+  font: 11.5px/1.7 var(--mono);
+  overflow-wrap: anywhere;
+}
+.lyc-git-receipt p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.lyc-root .lyc-git-receipt .text-btn,
+.lyc-root .lyc-git-review .text-btn {
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 28px;
+}
+.lyc-git-review[open] {
+  width: min(1040px, calc(100vw - 36px));
+  height: min(84dvh, 770px);
+}
+.lyc-git-review > .modal-title p {
+  font: 12px/1.65 var(--mono);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyc-git-review > .modal-scroll,
+.lyc-git-review-grid aside,
+.lyc-git-inspector {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+}
+.lyc-git-review > .modal-scroll {
+  padding-block: 5px 14px;
+}
+.lyc-git-review-head {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyc-git-review-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 27%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 260px;
+  flex: 1;
+}
+.lyc-git-review-grid aside {
+  border-right: 1px solid var(--line);
+  padding-right: 10px;
+}
+.lyc-git-review-grid aside .search-box {
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.lyc-root .lyc-git-review-grid .search-box input:focus-visible {
+  outline: none;
+}
+.lyc-git-review-grid aside > div:not(.search-box) {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.lyc-root .lyc-git-review-grid aside button {
+  width: 100%;
+  text-align: left;
+  min-height: 39px;
+  padding: 8px 9px;
+  color: var(--text);
+  font: 12px/1.55 var(--mono);
+  border-radius: 7px;
+}
+.lyc-root .lyc-git-review-grid aside button:hover {
+  background: var(--hover);
+}
+.lyc-root .lyc-git-review-grid aside button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyc-git-review-grid aside button span {
+  overflow-wrap: anywhere;
+}
+.lyc-git-review-grid aside button > b {
+  font-weight: 600;
+  color: var(--accent);
+}
+.lyc-git-review-grid aside button > b[data-flag='A'] {
+  color: var(--success);
+}
+.lyc-git-review-grid aside button > b[data-flag='D'] {
+  color: var(--danger);
+}
+.lyc-git-review-grid aside button svg {
+  color: var(--success);
+  flex: none;
+}
+.lyc-git-review-grid aside small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.lyc-git-review-grid > select {
+  display: none;
+}
+.lyc-git-inspector-name {
+  padding: 3px;
+  font-size: 12px;
+}
+.lyc-git-inspector-name strong {
+  font: 550 12.5px/1.6 var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  user-select: text;
+}
+.lyc-git-inspector-name small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.lyc-git-sides,
+.lyc-git-identity {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lyc-root .lyc-git-sides > button {
+  display: block;
+  border-radius: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  text-align: left;
+  min-width: 0;
+}
+.lyc-root .lyc-git-sides > button:not(:disabled):hover {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+.lyc-git-sides button > b {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+}
+.lyc-git-sides button:not(:disabled) > b {
+  color: var(--accent);
+}
+.lyc-git-sides button > small {
+  display: block;
+  font: 11px/1.6 var(--mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.lyc-git-preview {
+  flex: 1;
+  min-height: 110px;
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.lyc-git-preview > .lyc-inset {
+  margin: auto;
+}
+.lyc-git-scope,
+.lyc-git-caution,
+.lyc-git-unseen,
+.lyc-git-message > p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.lyc-git-scope {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.lyc-git-scope label {
+  color: var(--text);
+  min-height: 30px;
+  padding-top: 4px;
+  cursor: pointer;
+}
+.lyc-git-caution,
+.lyc-git-unseen,
+.lyc-git-message > p.lyc-git-caution {
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+  color: var(--warning);
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.lyc-git-unseen {
+  justify-content: space-between;
+}
+.lyc-git-review .lyc-error {
+  user-select: text;
+  flex: none;
+}
+.lyc-git-compose {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+  margin: 0;
+  border: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyc-git-message {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 720px;
+  margin: auto;
+  padding: 6px 4px 16px;
+}
+.lyc-git-message header {
+  min-height: 35px;
+  color: var(--text);
+  font-size: 13px;
+}
+.lyc-git-message header strong {
+  color: var(--accent);
+  font: 600 13px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyc-git-message textarea {
+  resize: vertical;
+  min-height: 80px;
+  max-height: 210px;
+}
+.lyc-root .lyc-git-review .btn.primary {
+  color: var(--on-accent);
+}
+@media (max-width: 780px) {
+  .lyc-git-review[open] {
+    width: 100%;
+    height: calc(94dvh - var(--top));
+  }
+  .lyc-git-review > .modal-title {
+    padding: 15px 16px 6px;
+  }
+  .lyc-git-review > .modal-scroll {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .lyc-git-review-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 310px;
+  }
+  .lyc-git-review-grid > aside {
+    display: none;
+  }
+  .lyc-root .lyc-git-review-grid > select {
+    display: block;
+    width: 100%;
+    flex: none;
+    height: 36px;
+    font: 12px var(--mono);
+  }
+  .lyc-git-inspector-name {
+    display: none;
+  }
+  .lyc-git-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyc-git-message {
+    gap: 10px;
+  }
+  .lyc-git-sides {
+    gap: 6px;
+  }
+  .lyc-root .lyc-git-sides > button {
+    padding: 6px;
+  }
+  .lyc-git-review-head {
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .lyc-git-scope,
+  .lyc-git-caution,
+  .lyc-git-message > p {
+    font-size: 11.5px;
+  }
+  .lyc-git-scope input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-height: 560px) {
+  .lyc-git-review[open] {
+    height: 96dvh;
+    max-height: 96dvh;
+  }
+  .lyc-git-compose {
+    min-height: 190px;
+  }
+  .lyc-git-review > .modal-title {
+    padding-block: 9px 4px;
+  }
+}

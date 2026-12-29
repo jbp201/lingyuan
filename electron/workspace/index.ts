@@ -11,6 +11,7 @@ import { enumerate, readDisk, selectRoot, verifyRoot, type Root } from './disk'
 import { Journal, type WorkspaceVault } from './journal'
 import { executeCommand, planCommand } from './commands'
 import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
+import { LocalGitReview } from './git-review'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
@@ -22,7 +23,7 @@ export interface WorkspaceOptions {
 }
 
 export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort {
-  let current: { root: Root; journal: Journal } | undefined
+  let current: { root: Root; journal: Journal; git: LocalGitReview } | undefined
   let closed = false
   let tail = Promise.resolve()
   const executions = new Map<string, AbortController>()
@@ -31,6 +32,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
   const commands = new Map<string, Awaited<ReturnType<typeof planCommand>>>()
   function clear() {
     for (const control of executions.values()) control.abort()
+    current?.git.dispose()
     current = undefined
     edits.clear()
     gitLists.clear()
@@ -54,10 +56,10 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       const root = await selectRoot(selected, action.scope)
       if (closed) throw new Error('工作区已关闭。')
       clear()
-      current = { root, journal: new Journal(options.vault, root) }
+      current = { root, journal: new Journal(options.vault, root), git: new LocalGitReview(root) }
       return { ...root.project }
     }
-    const { root, journal } = validate(action.lease)
+    const { root, journal, git } = validate(action.lease)
     if (action.type === 'close') return clear()
     await verifyRoot(root)
     validate(action.lease)
@@ -105,6 +107,10 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         validate(action.lease)
         return file
       }
+      case 'gitPrepare':
+        return git.prepare(action.intent)
+      case 'gitApply':
+        return git.apply(action.id, action.message)
       case 'prepare': {
         const plan = await preparePlan(
           { id: randomUUID(), lease: action.lease, title: action.title, runId: action.runId },
@@ -123,6 +129,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       case 'discard':
         edits.delete(action.planId)
         commands.delete(action.planId)
+        git.discard(action.planId)
         return
       case 'undo':
         return journal.undo(action.id)

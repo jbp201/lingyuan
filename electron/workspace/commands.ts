@@ -88,7 +88,15 @@ export async function planCommand(root: Root, input: WorkspaceCommand, runId?: s
     prepared = {
       plan,
       binary,
-      args: ['--no-pager', '--literal-pathspecs', '-c', 'core.fsmonitor=false', ...command],
+      args: [
+        '--no-pager',
+        '--literal-pathspecs',
+        '-c',
+        'core.fsmonitor=false',
+        '-c',
+        'diff.autoRefreshIndex=false',
+        ...command,
+      ],
     }
   } else if (program === 'node') {
     const check = args.length === 2 && args[0] === '--check'
