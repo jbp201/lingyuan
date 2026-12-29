@@ -1,0 +1,177 @@
+import { availableModels } from '../engine/catalog'
+import type { Mode, Model, Protocol, Route, StationSnapshot, Tool, WebMode } from '../engine'
+import type { Attachment, ChatEntry, ComposerMode } from './types'
+
+export const composeModes = ['auto', 'chat', 'plan', 'execute'] as const
+export const composerNames: Record<ComposerMode, string> = {
+  auto: '智能',
+  chat: '对话',
+  plan: '规划',
+  execute: '执行',
+}
+
+const responsesFirst = /(?:^|\/)(?:gpt-(?:[56](?:[.-]\d+)?|codex)(?:[.-]|$)|o[134](?:-|$))/i
+
+export function preferredProtocol(model: Pick<Model, 'name' | 'protocols'>): Protocol {
+  if (responsesFirst.test(model.name) && model.protocols.includes('responses')) return 'responses'
+  return model.protocols.includes('chat') ? 'chat' : (model.protocols[0] ?? 'chat')
+}
+
+/** Keep the exact model, group, account and token. Legacy chat-only pins can use
+ * the station's advertised tool endpoint. Never redirect a user-specified base URL. */
+export function requestRoute(route: Route, mode: Mode, snapshot?: StationSnapshot): Route {
+  if (
+    mode === 'chat' ||
+    route.kind !== 'station' ||
+    route.protocol !== 'chat' ||
+    !snapshot?.profile ||
+    snapshot.profile.id !== route.accountId ||
+    !responsesFirst.test(route.model)
+  )
+    return route
+  const token = snapshot.tokens.find((item) => item.id === route.tokenId && item.group === route.group)
+  return token && availableModels(snapshot, token, 'responses').some((m) => m.name === route.model)
+    ? { ...route, protocol: 'responses' }
+    : route
+}
+
+export type WorkFormat = 'slides' | 'document' | 'sheet' | 'pdf' | 'files'
+export type TaskHint = {
+  format?: WorkFormat
+  direct: boolean
+  research: boolean
+  schedule: boolean
+  study: boolean
+  scene: boolean
+  board: boolean
+  notes: boolean
+  code: boolean
+  explain: boolean
+}
+
+const artifactPattern =
+  /\b(?:pptx?|power[\s-]?point|slides?|presentation|deck)\b|(?:pptx?|幻灯片|演示文稿|演示稿|路演稿|汇报演示|答辩演示)/iu
+const reportPattern =
+  /\.docx?\b|\bdocx\b|\bword\b\s*(?:文档|报告|版|文件|格式)?|文稿|文档|公文|报告书|策划书|申请书|计划书|说明书|简历|会议纪要/iu
+const dataPattern =
+  /\.xlsx?\b|excel|xlsx|spreadsheet|工作簿|电子表格|统计表|数据表|明细表|排班表|登记表|表格/iu
+const filePattern =
+  /\.(?:html?|svg|jsx?|mjs|cjs|tsx?|vue|py|rb|go|rs|css|less|toml|json|xlsx?|ya?ml|xml|csv|tsv|md|markdown|txt|java|cpp|hpp|sql|jsx|kt|swift|svelte|cs|tex|srt|vtt|zip)\b|\b(?:SVG|HTML5?|JavaScript|TypeScript|Python|JSON|Markdown|CSV|TSV|YAML|CSS|React|Vue|zip)\b|网页|网站|前端|小游戏|应用程序|脚本|动画|源文件|工程文件|压缩包|源代码|写代码|小程序|小工具/iu
+const createPattern =
+  /(?:新建|创建|制作|生成|写(?:一|个|出|份|入|好|成|下|到|点|代码)|撰写|编写|编制|起草|画一|绘制|开发|实现|搭(?:建|个)|做|设计|整理成|制(?:成|作|备)|建个|建一|交付|导出|另存|下载|保存为?|打包|排版成|给(?:我|我们)(?:个|一|做|生成)|转成|转换为|改成|变成|产出|出一|直接给|输出|提供一|补齐)|\b(?:make|create|build|code|implement|draft|write|save|convert|deliver|generate|export|prepare|produce|design)\b/iu
+const advicePattern =
+  /^(?:请(?:问|教)?[，,\s]*|你|我想知道|帮我|给我|麻烦|想请教|能否|可以|能不能|先|只|仅|给|一下)*(?:介绍|说明|讲解|讲讲|解释|说说|怎么看|说一下|为什么|如何|怎么|怎样|有哪些|能做什么|是否|教我|告诉我|看下|评价|分析一下|什么是)|\b(?:what(?:'s| is)|why|explain|describe|how (?:to|do|can|does)|teach me)\b/iu
+const noChanges =
+  /(?:不要|不用|无需|别|不能|禁止|不必|暂不|先不|请勿)(?:再|替我|给我|直接|实际|自动|进行|任何|操作|创建|生成|新建|输出|创建或|执行|编辑|改动|\s){0,4}(?:文件|项目|代码|写入|运行|操作|执行|调用|修改|变更|工具|生成|创建|落盘|保存|改动)|(?:只|仅)(?:要|需|想|给|输出|返回|提供|看|想要|需要|是|做|\s){0,3}(?:文字|思路|建议|步骤|解释|分析|大纲|方案|计划|示例|伪代码|代码块|说明|回答|讨论|聊天|读|参考)|\b(?:read[ -]only|do not (?:write|modify|create|edit|execute)|just explain|only (?:explain|show|answer))\b/iu
+
+/** This is a hint for the tool palette and local file recovery, never authorization. */
+export function taskHint(input: string): TaskHint {
+  const text = input
+    .slice(0, 4800)
+    .normalize('NFKC')
+    .replace(/```[\s\S]*?(?:```|$)/gu, ' ')
+    .trim()
+  const wantingFile =
+    /(?:直接|请|帮我|给我)(?:做成|生成|输出|保存|交付|给我|创建).{0,12}(?:文档|演示稿|文件|pptx?|excel|word|pdf|html|svg)/iu.test(
+      text,
+    )
+  const explain =
+    !wantingFile &&
+    (noChanges.test(text) ||
+      (advicePattern.test(text) &&
+        !/直接(?:生成|保存|帮我做|创建|输出)|并(?:生成|保存|创建|导出)|and (?:create|save|make)/iu.test(
+          text,
+        )))
+  const code = filePattern.test(text)
+  const format: WorkFormat | undefined = artifactPattern.test(text)
+    ? 'slides'
+    : /pdf/i.test(text) && !/pdf.{0,25}(?:成|转|为|写|整理|总结|提取)/iu.test(text)
+      ? 'pdf'
+      : dataPattern.test(text) && !/(?:\.csv|\.tsv|\.json)\b/iu.test(text)
+        ? 'sheet'
+        : reportPattern.test(text) && !/(?:\.md|\.txt|markdown)/iu.test(text)
+          ? 'document'
+          : code || /(?:文件|代码|编程|程序|\bfile\b)/iu.test(text)
+            ? 'files'
+            : undefined
+  const direct =
+    !explain &&
+    (createPattern.test(text) ||
+      (!!format && /(?:来一|搞个|给我|需要|我要|我要个|想要|帮我|\.pptx|\.docx|\.xlsx)/iu.test(text)))
+  return {
+    format,
+    direct,
+    explain,
+    code,
+    schedule: /日程|行程|日历|排期|提醒|待办|时间表|预约|会议时间|schedule|calendar|remind|todo/iu.test(
+      text,
+    ),
+    research: /文献|论文|研究|学术|引用来源|期刊|题录|科研|arxiv|pubmed|literature|paper|doi\b/iu.test(
+      text,
+    ),
+    study: /制卡|学习卡|复习卡|词汇卡|问答卡|单词卡|抽认卡|闪卡|记忆卡|卡组|flash\s*cards?/iu.test(text),
+    scene: /3d|三维|建模|模型动画|立体|glb|网格|材质|blender|scene/iu.test(text),
+    board: /白板|思维导图|流程图|脑图|架构图|拓扑图|导图|mind.?map|diagram|flowchart/iu.test(text),
+    notes: /笔记|备忘录|知识库|资料库|记在|记下|记住|记一下|notes?\b/iu.test(text),
+  }
+}
+
+export function modeForDraft(
+  input: { mode: ComposerMode; draft: string; attachments: Attachment[]; web?: WebMode; skillId?: string },
+  workspace: boolean,
+  computer = false,
+): Mode {
+  if (input.mode !== 'auto') return input.mode
+  if (input.web && input.web !== 'off') return 'chat'
+  if (input.attachments.some((a) => a.analysis || a.work) || computer || workspace) return 'execute'
+  const prompt = input.draft.trim()
+  if (
+    !input.attachments.length &&
+    !input.skillId &&
+    /^(?:你好|嗨|您好|早上好|晚上好|谢谢|谢谢你|在吗|哈哈|hi|hey|hello|thanks?|你是谁|你叫什么|你能做什么)[?？!！。.\s]*$/iu.test(
+      prompt,
+    )
+  )
+    return 'chat'
+  // Let the model decide on ambiguous follow-ups. Only a user action can grant
+  // the active project, desktop window, or local resources to a tool.
+  const hint = taskHint(prompt)
+  return hint.explain && !hint.schedule && !hint.research && !hint.notes ? 'chat' : 'execute'
+}
+
+export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolean): Tool[] {
+  if (
+    turn.composerMode !== 'auto' ||
+    turn.mode !== 'execute' ||
+    turn.planStep ||
+    turn.writing ||
+    turn.attachments?.some((a) => a.analysis || a.work)
+  )
+    return tools
+  const h = taskHint(turn.text)
+  const role = turn.skill ?? ''
+  const names = new Set(['ask_user', 'calculate', 'create_work', 'create_files', 'local_time'])
+  if (h.research || /research|thesis|evidence|review|librarian/.test(role)) names.add('find_papers')
+  if (h.notes) {
+    names.add('save_note')
+    names.add('project_notes')
+  }
+  if (h.study || role === '_ly_card-coach') names.add('create_study_cards')
+  if (h.scene || /game-modeler|scene-builder|assembly-guide/.test(role)) names.add('create_scene')
+  if (h.board) names.add('create_board')
+  if (h.schedule || /planner|calendar-study/.test(role)) {
+    names.add('plan_tasks')
+    names.add('query_tasks')
+  }
+  if (hasWorkspace)
+    for (const name of [
+      'list_files',
+      'read_file',
+      'search_files',
+      'edit_files',
+      'check_syntax',
+      'run_project',
+    ])
+      names.add(name)
+  return tools.filter((tool) => names.has(tool.name) || tool.name.startsWith('computer_'))
+}

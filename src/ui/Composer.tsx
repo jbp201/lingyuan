@@ -64,12 +64,13 @@ import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../c
 import { moveChat } from '../core/move-space'
 import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
-import { busy, modeHelp, modeLabels, sendDraft, stopEntry } from '../core/runner'
+import { busy, modeHelp, sendDraft, stopEntry } from '../core/runner'
+import { composerNames as modeLabels, composeModes, requestRoute } from '../core/task-mode'
+import { useAccount } from '../core/models'
 import { allSkills, commandSkill, skillCommand, skillById, skillSearch } from '../core/skills'
 import { profiles } from '../guides/specialists'
 import { stepMode } from '../plans/state'
-import type { Skill, Thread } from '../core/types'
-import type { Mode } from '../engine'
+import type { Skill, Thread, ComposerMode } from '../core/types'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import type { StudioSummary } from '../studio/contract'
 import { isAndroid, platform } from '../platform'
@@ -90,13 +91,16 @@ export function invokeSkill(skill: Skill, prompt?: string) {
   const profile = profiles.get(skill.id)
   newChat(prompt || '', {
     skillId: skill.id,
-    mode: profile
-      ? stepMode(profile[4])
-      : ['full-stack', 'debug', 'architecture'].includes(skill.id)
-        ? 'plan'
-        : ['game-modeler', 'slides', 'office-clerk', 'spreadsheet'].includes(skill.id)
-          ? 'execute'
-          : data().defaultMode,
+    mode:
+      data().defaultMode === 'auto'
+        ? 'auto'
+        : profile
+          ? stepMode(profile[4])
+          : ['full-stack', 'debug', 'architecture'].includes(skill.id)
+            ? 'plan'
+            : ['game-modeler', 'slides', 'office-clerk', 'spreadsheet'].includes(skill.id)
+              ? 'execute'
+              : data().defaultMode,
   })
 }
 
@@ -227,6 +231,8 @@ export function Composer({ thread }: { thread?: Thread }) {
   const effort = preference ?? thread?.effort ?? defaultEffort
   const plan = useConversationModel(thread, project, nextBinding)
   const { binding } = plan
+  const station = useAccount((s) => s.snapshot)
+  const promptRoute = binding && requestRoute(binding.route, mode === 'auto' ? 'execute' : mode, station)
   const kind = webCapability(binding?.route)
   const [menu, setMenu] = useState<
     | 'add'
@@ -241,7 +247,11 @@ export function Composer({ thread }: { thread?: Thread }) {
     | 'reviewEvidence'
   >()
   useEffect(() => {
-    if (web && web !== 'off' && (mode !== 'chat' || !kind || (web === 'links' && kind !== 'deepseek')))
+    if (
+      web &&
+      web !== 'off' &&
+      ((mode !== 'chat' && mode !== 'auto') || !kind || (web === 'links' && kind !== 'deepseek'))
+    )
       show({ web: 'off' })
   }, [kind, mode, web])
   const [loading, setLoading] = useState(false)
@@ -382,7 +392,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     }
     close()
   }
-  const quick = (type: Mode) => {
+  const quick = (type: ComposerMode) => {
     show({ mode: type })
     close()
     area.current?.focus()
@@ -440,11 +450,11 @@ export function Composer({ thread }: { thread?: Thread }) {
       )}
       {menu === 'mode' && (
         <div className="composer-menu mode-menu">
-          {(['chat', 'plan', 'execute'] as Mode[]).map((m) => (
+          {composeModes.map((m) => (
             <button key={m} data-active={m === mode} onClick={() => quick(m)}>
               <span className="row-data">
                 <strong>{modeLabels[m]}</strong>
-                <small>{modeHelp[m]}</small>
+                <small>{m === 'auto' ? '按需回答或生成文件，写项目和操作电脑前先确认' : modeHelp[m]}</small>
               </span>
             </button>
           ))}
@@ -631,7 +641,7 @@ export function Composer({ thread }: { thread?: Thread }) {
       {reply.dialog}
       {menu === 'options' && (
         <ThinkingPicker
-          route={binding?.route}
+          route={promptRoute}
           wanted={effort}
           close={close}
           choose={(choice) => {
@@ -711,7 +721,7 @@ export function Composer({ thread }: { thread?: Thread }) {
           )}
           {thread && earlier.length > 0 && <FollowUp key={thread.id} thread={thread} earlier={earlier} />}
           {attachments.map((file) => (
-            <MaterialChip key={file.id} file={file} execute={mode === 'execute'} />
+            <MaterialChip key={file.id} file={file} execute={mode === 'execute' || mode === 'auto'} />
           ))}
           {loading && (
             <span className="chip">
@@ -729,7 +739,7 @@ export function Composer({ thread }: { thread?: Thread }) {
       {analysis && (
         <div className="ly-analysis-info">
           <ChartScatter size={14} />
-          {mode !== 'execute'
+          {mode !== 'execute' && mode !== 'auto'
             ? '切回执行模式后才能提交本机分析。'
             : '表格只提供列名、行数和权限标记。分析前需确认，按所选权限返回汇总。'}
         </div>
@@ -827,7 +837,7 @@ export function Composer({ thread }: { thread?: Thread }) {
               技能
             </button>
             <div className="flex-1" />
-            {kind && mode === 'chat' && (
+            {kind && (mode === 'chat' || mode === 'auto') && (
               <IconButton
                 icon={Globe2}
                 active={!!web && web !== 'off'}
@@ -872,7 +882,7 @@ export function Composer({ thread }: { thread?: Thread }) {
               <ChevronDown size={14} />
             </button>
             <ThinkingButton
-              route={binding?.route}
+              route={promptRoute}
               wanted={effort}
               active={menu === 'options'}
               open={() => setMenu('options')}
@@ -909,7 +919,11 @@ export function Composer({ thread }: { thread?: Thread }) {
             className="send"
             title="发送"
             aria-label="发送任务"
-            disabled={loading || (analysis && mode !== 'execute') || (!draft.trim() && !attachments.length)}
+            disabled={
+              loading ||
+              (analysis && mode !== 'execute' && mode !== 'auto') ||
+              (!draft.trim() && !attachments.length)
+            }
             onClick={send}
           >
             <ArrowUp size={21} strokeWidth={2.4} />

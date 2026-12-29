@@ -69,6 +69,7 @@ import {
   Toggle,
   errorCaption,
 } from './primitives'
+import { preferredProtocol } from '../core/task-mode'
 export const closeDialog = () => show({ activeDialog: undefined })
 const CompareRates = lazy(() => import('./CompareRates'))
 const protocols: Record<Protocol, string> = {
@@ -715,7 +716,7 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
       return
     }
     if (!m.protocols.length) return toast('此模型没有可用的对话协议。', 'alert')
-    setProtocol(m.protocols.includes('chat') ? 'chat' : m.protocols[0])
+    setProtocol(preferredProtocol(m))
     setName('')
     setSelected(m)
   }
@@ -732,7 +733,7 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
       setCreate({ group: next, model: m.name, protocol: preferred || undefined })
       return
     }
-    setProtocol(preferred || (m.protocols.includes('chat') ? 'chat' : m.protocols[0]))
+    setProtocol(preferred || preferredProtocol(m))
     setName('')
     setSelected(m)
   }
@@ -940,7 +941,7 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
               !tokenIssue(created) &&
               (!created.models || created.models.includes(chosen))
             ) {
-              setProtocol(create.protocol || model.protocols[0] || 'chat')
+              setProtocol(create.protocol || preferredProtocol(model))
               setName('')
               setSelected(model)
               setFilter(chosen)
@@ -978,6 +979,7 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
                 {selected.protocols.map((p) => (
                   <option key={p} value={p}>
                     {protocols[p]}
+                    {p === 'responses' && preferredProtocol(selected) === p ? ' · 推荐用于工具任务' : ''}
                   </option>
                 ))}
               </select>

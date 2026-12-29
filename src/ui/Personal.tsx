@@ -19,7 +19,7 @@ import {
 import { data, go, short, show, update, useData } from '../core/app'
 import { useAccount, useBinding } from '../core/models'
 import type { Theme } from '../core/types'
-import { modeLabels } from '../core/runner'
+import { composerNames as modeLabels, composeModes } from '../core/task-mode'
 import { IdentityRow, LogoutRow } from './Accounts'
 import { Field, Modal, Page, Row } from './primitives'
 import { PresenceSettings } from './Presence'
@@ -82,7 +82,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
         />
         <Row title="默认模式" icon={Sparkles}>
           <div className="switch-tabs">
-            {(['chat', 'plan', 'execute'] as const).map((v) => (
+            {composeModes.map((v) => (
               <button
                 key={v}
                 data-active={defaultMode === v}

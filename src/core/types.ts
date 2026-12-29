@@ -116,8 +116,11 @@ export type Artifact = { id: string; kind: StudioKind; title: string }
 export type SharedResult = Artifact | { id: string; kind: 'study'; title: string }
 export type Approval = Omit<ApprovalRequest, 'args'> & { at: number }
 export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | 'queued'
+export type ComposerMode = Mode | 'auto'
 export type ChatEntry = {
   id: string
+  composerMode?: ComposerMode
+  requestProtocol?: import('../engine').Protocol
   writing?: WritingTarget
   writingResult?: WritingResult
   questions?: TaskQuestion[]
@@ -165,6 +168,7 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  composerMode?: ComposerMode
   effort?: Thinking
   /** Existing local works opened alongside this thread; never sent to paired devices. */
   openPapers?: string[]
@@ -238,7 +242,8 @@ export type Data = {
   homePins?: string[]
   planTemplates?: (WorkPlan & { id: string })[]
   workflowRuns: FlowProgress[]
-  defaultMode: Mode
+  defaultMode: ComposerMode
+  modePreferenceVersion?: 1
   thinking: Thinking
   instructions: string
   budget: number
@@ -274,7 +279,7 @@ export type UiState = {
   localOnly?: boolean
   web?: WebMode
   skillId?: string
-  mode: Mode
+  mode: ComposerMode
   attachments: Attachment[]
   studioRequest?: StudioRequest
   creativeRequest?: CreativeRequest

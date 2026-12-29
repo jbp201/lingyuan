@@ -48,7 +48,9 @@ function composeAt(peer: Peer, fromHome: boolean) {
   const role = builtin.find((s) => s.id === skillId)
   beginSend({
     peer: peerKey(peer),
-    task: sendDraft ? { text: draft, mode, skill: role?.id, fromHome: true } : {},
+    task: sendDraft
+      ? { text: draft, mode: mode === 'auto' ? 'chat' : mode, skill: role?.id, fromHome: true }
+      : {},
   })
 }
 function PullRecent({ peer, close }: { peer: Peer; close: () => void }) {

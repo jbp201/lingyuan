@@ -24,7 +24,8 @@ import {
   discardDraft,
 } from './app'
 import { remind } from './notifications'
-import { engine, getBinding, refreshAccount } from './models'
+import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
+import { autoPalette, modeForDraft, requestRoute } from './task-mode'
 import { selectConversation } from './conversation-model'
 import { effectiveThinking } from '../engine/effort'
 import { skillById } from './skills'
@@ -224,6 +225,7 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 }
 
 export type Submission = {
+  composerMode?: ChatEntry['composerMode']
   effort?: ChatEntry['effort']
   writing?: ChatEntry['writing']
   planStep?: ChatEntry['planStep']
@@ -309,6 +311,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     if (input.quiet) throw new Error('接收设备还没有选择模型')
     return
   }
+  const endpoint = requestRoute(route.route, input.mode, currentAccount().snapshot)
   const user: ChatEntry = {
     id: input.refId || id(),
     writing: input.writing,
@@ -317,7 +320,9 @@ export async function submit(input: Submission): Promise<string | undefined> {
     text: prompt || (tables.length ? '请对选中的表做本机描述统计。' : '请阅读附件并整理要点。'),
     at: Date.now(),
     mode: input.mode,
-    effort: effectiveThinking(route.route, input.effort ?? existing?.effort ?? data().thinking),
+    composerMode: input.composerMode ?? input.mode,
+    requestProtocol: endpoint.protocol,
+    effort: effectiveThinking(endpoint, input.effort ?? existing?.effort ?? data().thinking),
     skill: input.skill,
     origin: input.origin,
     sentBy: input.sentBy,
@@ -352,6 +357,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   if (!input.planStep && !input.writing) {
     thread.skill = input.skill
     thread.mode = input.mode
+    if (!input.sentBy) thread.composerMode = user.composerMode
     if (!input.sentBy && input.effort !== undefined) thread.effort = input.effort
   }
   replaceThread(thread)
@@ -359,7 +365,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     show({ draft: '', attachments: [], web: 'off', focusEntry: undefined })
     discardDraft(existing?.id)
     if (ui().thread !== thread.id) openThread(thread.id)
-    show({ skillId: input.skill, mode: input.mode, draft: '', attachments: [] })
+    show({ skillId: input.skill, mode: user.composerMode ?? input.mode, draft: '', attachments: [] })
   }
   if (running) {
     notifyThread(thread.id)
@@ -379,7 +385,8 @@ export function sendDraft() {
     text: s.draft,
     thread: s.thread,
     workspace: s.thread ? undefined : s.nextWorkspace,
-    mode: s.mode,
+    mode: modeForDraft(s, !!(s.thread ? threadById(s.thread)?.workspace : s.nextWorkspace)),
+    composerMode: s.mode,
     effort: s.effort,
     skill: s.skillId,
     files: s.attachments,
@@ -449,6 +456,8 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     web: user.web,
     skill: user.skill,
     mode: user.mode,
+    composerMode: user.composerMode,
+    requestProtocol: user.requestProtocol,
     effort: user.effort,
     rounds: [],
     steps: [],
@@ -602,7 +611,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     const r = await engine.run(
       {
         id: runId,
-        route: binding.route,
+        route: user.requestProtocol ? { ...binding.route, protocol: user.requestProtocol } : binding.route,
         web: user.web,
         mode: user.mode || 'chat',
         thinking: user.effort ?? effectiveThinking(binding.route, thread.effort ?? data().thinking),
@@ -619,7 +628,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
           ? []
           : user.planStep
             ? toolsForStep(tools, user.planStep, materials.length > 0)
-            : tools,
+            : autoPalette(tools, user, !!work),
         onEvent,
         approve: (request, signal) => localDecision(tid, request, signal),
       },
@@ -716,6 +725,7 @@ export function forkThread(thread: Thread, entry?: string) {
     })),
     skill: thread.skill,
     mode: thread.mode,
+    composerMode: thread.origin ? undefined : thread.composerMode,
     effort: thread.origin ? undefined : thread.effort,
     private: thread.private || !!thread.origin,
   }

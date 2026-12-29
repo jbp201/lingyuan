@@ -3,7 +3,7 @@ import { FilePenLine, Trash2 } from 'lucide-react'
 import { removeDraft, resumeDraft, short, useData, useUI, when } from '../core/app'
 import { useDraftList, type DraftItem } from '../core/drafts'
 import { Confirm, IconButton, Modal } from './primitives'
-import { modeLabels } from '../core/runner'
+import { composerNames as modeLabels } from '../core/task-mode'
 
 function ViewDrafts({ close }: { close: () => void }) {
   const items = useDraftList((s) => s.items)

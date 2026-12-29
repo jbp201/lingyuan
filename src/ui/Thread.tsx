@@ -130,7 +130,7 @@ function stageAgain(thread: ChatThread, m: ChatEntry) {
   show({
     draft: m.text,
     attachments: m.attachments || [],
-    mode: m.mode || 'chat',
+    mode: m.composerMode || m.mode || 'chat',
     effort: m.effort ?? thread.effort,
     skillId: m.skill,
     web: m.web || 'off',
@@ -213,6 +213,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
         text: source.text,
         files: source.attachments,
         mode: source.mode || 'chat',
+        composerMode: source.composerMode,
         effort: source.effort ?? thread.effort,
         web: source.web,
         skill: source.skill,

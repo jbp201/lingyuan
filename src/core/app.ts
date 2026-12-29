@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import type { Mode } from '../engine'
 import type { Data, PageId, Thread, UiState } from './types'
 import type { StudioRequest } from '../studio/contract'
 import type { PlannerRequest } from '../planner/contracts'
@@ -44,7 +43,8 @@ export const emptyData = (): Data => ({
   flows: [],
   taskForms: [],
   workflowRuns: [],
-  defaultMode: 'chat',
+  defaultMode: 'auto',
+  modePreferenceVersion: 1,
   thinking: 'auto',
   instructions: '',
   budget: 0,
@@ -67,7 +67,7 @@ const uiDefault = (): UiState => ({
   compact: localStorage.getItem('ly.slim') === '1',
   search: false,
   draft: '',
-  mode: 'chat',
+  mode: 'auto',
   attachments: [],
 })
 export const useUI = create<UiState>(uiDefault)
@@ -153,6 +153,7 @@ export async function openScope(account: string) {
     activeWrite = undefined
     needFlush = false
     const next = { ...emptyData(), ...saved }
+    if (!saved.modePreferenceVersion && saved.defaultMode === 'chat') next.defaultMode = 'auto'
     repairedIds = []
     const now = Date.now()
     next.threads = next.threads.map((thread) => {
@@ -315,7 +316,11 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
       {
         draft: '',
         attachments: [],
-        mode: item?.mode || data().defaultMode,
+        mode:
+          item?.composerMode ??
+          (item?.mode === 'chat' && data().defaultMode === 'auto' && !item.origin
+            ? 'auto'
+            : item?.mode || data().defaultMode),
         effort: item?.effort,
         localOnly: item?.private || data().privateByDefault,
         web: 'off',
@@ -334,7 +339,12 @@ export function openThread(thread: string, focusEntry?: string) {
 }
 export function newChat(
   prompt = '',
-  extra: { skillId?: string; mode?: Mode; project?: string; attachments?: UiState['attachments'] } = {},
+  extra: {
+    skillId?: string
+    mode?: UiState['mode']
+    project?: string
+    attachments?: UiState['attachments']
+  } = {},
 ) {
   go('home', {
     draft: prompt,
