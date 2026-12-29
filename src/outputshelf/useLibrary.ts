@@ -24,8 +24,8 @@ export function useLibrary(owner: string, required: boolean) {
         const summaries = await listStudioItems(owner)
         if (!current() || request !== latest) return
         const items = new Map<string, Summary>()
-        for (const { id, kind, title, createdAt } of summaries)
-          items.set(id, { id, kind, title, createdAt })
+        for (const { id, kind, title, createdAt, updatedAt } of summaries)
+          items.set(id, { id, kind, title, createdAt, updatedAt })
         setIndex({ items, busy: false })
       } catch {
         if (current() && request === latest)

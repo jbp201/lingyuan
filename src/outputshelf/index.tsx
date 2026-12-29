@@ -39,9 +39,12 @@ import {
   type Output,
 } from './model'
 import { useLibrary } from './useLibrary'
+import { available, maxOutputs, selectable } from './batch/naming'
+import './batch/batch.css'
 import './shelf.css'
 
 const Files = lazy(() => import('./Files'))
+const PackageReview = lazy(() => import('./batch/Review'))
 const BATCH = 40
 
 export type OutputShelfProps = { close: () => void; threadId?: string }
@@ -99,6 +102,8 @@ function FileRow({
   opening,
   error,
   member,
+  selected,
+  onPick,
 }: {
   row: Output
   expanded: boolean
@@ -108,6 +113,8 @@ function FileRow({
   opening: boolean
   error?: string
   member?: string
+  selected?: boolean
+  onPick?: () => void
 }) {
   const id = useId()
   const block = useRef<HTMLLIElement>(null)
@@ -137,17 +144,33 @@ function FileRow({
   const label = work ? '打开 ' : '查看和另存 '
   const tooltip = title && title !== row.name ? title + '\n' + row.name : row.name
   return (
-    <li className="lyos-row" ref={block} data-open={expanded}>
+    <li
+      className="lyos-row"
+      ref={block}
+      data-open={expanded}
+      data-picking={!!onPick}
+      data-picked={!!selected}
+    >
       <div className="lyos-summary">
+        {onPick && (
+          <input
+            type="checkbox"
+            className="ly-pack-check"
+            checked={!!selected}
+            disabled={unavailable}
+            onChange={onPick}
+            aria-label={'选择 ' + row.name}
+          />
+        )}
         <button
           className="lyos-file"
           type="button"
           title={tooltip}
           disabled={unavailable || opening}
-          aria-label={label + row.name}
+          aria-label={(onPick ? '切换选择 ' : label) + row.name}
           aria-expanded={!work ? expanded : undefined}
           aria-controls={!work ? id : undefined}
-          onClick={work ? open : toggle}
+          onClick={onPick ?? (work ? open : toggle)}
         >
           <Icon size={20} strokeWidth={1.7} aria-hidden />
           <span>
@@ -165,9 +188,11 @@ function FileRow({
               {work && row.state === 'missing' && <span className="lyos-missing">本机未找到</span>}
             </span>
           </span>
-          {work && !unavailable && <span className="lyos-open">{opening ? <Spinner /> : '打开'}</span>}
+          {work && !unavailable && !onPick && (
+            <span className="lyos-open">{opening ? <Spinner /> : '打开'}</span>
+          )}
         </button>
-        {!unavailable && (
+        {!unavailable && !onPick && (
           <button
             className="lyos-action"
             type="button"
@@ -194,6 +219,7 @@ function FileRow({
           className="lyos-origin"
           title={'回到原消息 · ' + thread}
           aria-label={'回到原消息 · ' + thread}
+          disabled={!!onPick}
           onClick={source}
         >
           <MessageSquare size={14} aria-hidden />
@@ -255,6 +281,9 @@ export default function OutputShelf({ close, threadId }: OutputShelfProps) {
   const [query, search] = useState('')
   const [format, filter] = useState('')
   const [limit, more] = useState(BATCH)
+  const [picks, choose] = useState<Map<string, Output>>()
+  const [checking, review] = useState(false)
+  const [limitHint, hint] = useState('')
   const [expanded, show] = useState<string>()
   const [reading, read] = useState<string>()
   const [error, fail] = useState<{ key: string; text: string }>()
@@ -311,6 +340,33 @@ export default function OutputShelf({ close, threadId }: OutputShelfProps) {
     read(undefined)
   }, [query, kind, useCurrent])
   if (!valid) return null
+  const someMissing =
+    !!picks &&
+    [...picks.values()].some(
+      (o) =>
+        !all.some(
+          (v) =>
+            v.key === o.key &&
+            available(v) &&
+            (o.type === 'files' || (v.type === 'work' && v.modified === o.modified)),
+        ),
+    )
+  const eligible = visible.filter(available)
+  const allShown = !!eligible.length && eligible.every((r) => picks?.has(selectable(r)))
+  const selectFiles = (files: Output[], include: boolean) => {
+    const next = new Map(picks)
+    for (const row of files) {
+      const k = selectable(row)
+      if (include) next.set(k, row)
+      else next.delete(k)
+    }
+    if (next.size > maxOutputs) {
+      hint('一次最多选 ' + maxOutputs + ' 项，请缩小筛选或逐项选择。')
+      return
+    }
+    hint('')
+    choose(next)
+  }
 
   function source(row: Output) {
     if (!alive.current || scope() !== owner) return
@@ -370,6 +426,8 @@ export default function OutputShelf({ close, threadId }: OutputShelfProps) {
             <FileRow
               key={row.key}
               row={row}
+              selected={picks?.has(selectable(row))}
+              onPick={picks ? () => selectFiles([row], !picks.has(selectable(row))) : undefined}
               opening={reading === row.key}
               expanded={expanded === row.key}
               toggle={() => show(expanded === row.key ? undefined : row.key)}
@@ -420,15 +478,34 @@ export default function OutputShelf({ close, threadId }: OutputShelfProps) {
               全部会话 <span>{all.length}</span>
             </button>
           </div>
-          <IconButton
-            label="刷新文件列表"
-            icon={RefreshCw}
-            disabled={library.busy}
-            onClick={() => {
-              fail(undefined)
-              library.refresh()
-            }}
-          />
+          <div className="ly-pack-toggles">
+            {!!all.length && (
+              <button
+                className="text-btn ly-pack-toggle"
+                aria-pressed={!!picks}
+                disabled={!!reading}
+                onClick={() => {
+                  show(undefined)
+                  choose(picks ? undefined : new Map())
+                  hint('')
+                }}
+              >
+                <FileArchive size={16} />
+                {picks ? '取消' : '打包'}
+              </button>
+            )}
+            {!picks && (
+              <IconButton
+                label="刷新文件列表"
+                icon={RefreshCw}
+                disabled={library.busy}
+                onClick={() => {
+                  fail(undefined)
+                  library.refresh()
+                }}
+              />
+            )}
+          </div>
         </div>
         <div className="lyos-query">
           <label>
@@ -471,9 +548,59 @@ export default function OutputShelf({ close, threadId }: OutputShelfProps) {
             </button>
           </p>
         )}
-        <ResultStatus busy={library.busy} count={rows.length} />
+        {!picks ? (
+          <ResultStatus busy={library.busy} count={rows.length} />
+        ) : (
+          <>
+            <div className="ly-pack-options-line">
+              <button
+                className="text-btn"
+                disabled={!eligible.length}
+                onClick={() => selectFiles(eligible, !allShown)}
+              >
+                {allShown ? '取消已显示' : '全选已显示'} · {eligible.length}
+              </button>
+              <button
+                className="text-btn"
+                disabled={!picks.size}
+                onClick={() => {
+                  choose(new Map())
+                  hint('')
+                }}
+              >
+                清空
+              </button>
+              <button
+                className="btn primary sm"
+                disabled={!picks.size || someMissing}
+                onClick={() => review(true)}
+              >
+                核对交付 · {picks.size}
+              </button>
+            </div>
+            {(someMissing || limitHint) && (
+              <p role="alert" className="lyos-problem">
+                {someMissing ? '所选作品已变化或移除，请清空后重选。' : limitHint}
+              </p>
+            )}
+          </>
+        )}
       </div>
       <div className="lyos-results" ref={list} tabIndex={0} aria-label="文件列表">
+        {checking && picks && (
+          <Suspense fallback={<Spinner />}>
+            <PackageReview
+              owner={owner}
+              outputs={[...picks.values()]}
+              close={() => review(false)}
+              finish={() => {
+                review(false)
+                choose(undefined)
+                hint('')
+              }}
+            />
+          </Suspense>
+        )}
         {content}
         {limit < rows.length && (
           <button type="button" className="lyos-more" onClick={() => more(limit + BATCH)}>

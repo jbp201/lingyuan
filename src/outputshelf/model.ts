@@ -33,7 +33,7 @@ const aliases = new Map([
   ['svg', '矢量图'],
 ])
 
-export type Summary = Pick<StudioSummary, 'id' | 'kind' | 'title' | 'createdAt'>
+export type Summary = Pick<StudioSummary, 'id' | 'kind' | 'title' | 'createdAt' | 'updatedAt'>
 type Item = {
   key: string
   thread: Thread
@@ -48,7 +48,7 @@ type Item = {
 }
 export type Output =
   | (Item & { type: 'files'; set: FileSet; paths: string[] })
-  | (Item & { type: 'work'; work: Artifact; state: 'checking' | 'missing' | 'ready' })
+  | (Item & { type: 'work'; work: Artifact; modified?: number; state: 'checking' | 'missing' | 'ready' })
 
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ')
 const text = (s: unknown) => (typeof s === 'string' ? s.trim() : '')
@@ -89,6 +89,7 @@ function forThread(thread: Thread, names: Map<string, string>, summaries?: Reado
           type: 'work',
           name,
           work: { ...work, title },
+          modified: current?.updatedAt,
           format,
           formats: [format],
           state: current ? 'ready' : summaries ? 'missing' : 'checking',
