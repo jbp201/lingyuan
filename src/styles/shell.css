@@ -357,7 +357,7 @@
   height: 73px;
   width: auto;
   margin: 0 12px 13px 0;
-  color: #9990f9;
+  color: var(--accent);
 }
 .glider {
   animation: glide 6s ease-in-out infinite;
@@ -638,10 +638,10 @@
   height: 37px;
   border-radius: 50%;
   color: white;
-  background: #544ee2;
+  background: var(--brand);
 }
 .send:hover {
-  background: #3934c9;
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 .send:disabled {
   opacity: 1;

@@ -87,13 +87,13 @@
   width: 76px;
   rotate: -14deg;
   border-radius: 8px 13px 13px 8px;
-  background: linear-gradient(145deg, #877bfa, #514ac5);
+  background: linear-gradient(145deg, #337d6e, #194c43);
   display: grid;
   place-items: center;
   box-shadow:
     inset 1px 1px 1px #ffffff5c,
     0 7px 13px #44379725;
-  color: #ebe9ff;
+  color: #e0f8ef;
 }
 .lyk-art-book::before {
   content: '';
@@ -101,8 +101,8 @@
   left: 8px;
   inset-block: 0;
   width: 2px;
-  background: #4238a045;
-  border-right: 1px solid #c9bcff6e;
+  background: #112e2845;
+  border-right: 1px solid #bce5d96e;
 }
 .lyk-art-sheet {
   position: absolute;
@@ -131,7 +131,7 @@
 }
 .lyk-art-sheet i:nth-of-type(2) {
   width: 80%;
-  background: #8e87f5;
+  background: var(--accent);
 }
 .lyk-art-sheet i:last-child {
   width: 53%;

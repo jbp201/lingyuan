@@ -185,7 +185,7 @@ kbd {
   font-family: var(--mono);
 }
 ::selection {
-  background: #776cff40;
+  background: color-mix(in srgb, var(--accent) 23%, transparent);
 }
 :where(.btn, .text-btn, .icon-btn, .row, .tool-btn, .chip, .tag, .inline-options, .quick-choices) {
   display: inline-flex;
@@ -234,7 +234,7 @@ kbd {
   background: var(--accent);
   color: var(--on-accent);
   border-color: var(--accent);
-  box-shadow: 0 3px 6px #5447cd14;
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .btn.primary:not(:disabled):hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
@@ -511,10 +511,11 @@ kbd {
   transition: translate 0.2s ease;
 }
 .toggle[aria-checked='true'] {
-  background: #5a53df;
+  background: var(--accent);
 }
 .toggle[aria-checked='true'] span {
   translate: 16px 0;
+  background: var(--on-accent);
 }
 .group-list {
   display: flex;
@@ -586,8 +587,8 @@ button.link-row:active,
   color: var(--accent);
 }
 .tone {
-  --tone-ink: #5349da;
-  --tone-bg: #ebeaff;
+  --tone-ink: var(--accent);
+  --tone-bg: var(--accent-soft);
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -866,7 +867,7 @@ button.link-row:active,
   padding: 5px 10px 16px;
 }
 .sign-in img {
-  box-shadow: 0 6px 22px #524be440;
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--brand) 12%, transparent);
   border-radius: 24%;
 }
 .sign-in h2 {

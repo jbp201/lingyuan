@@ -43,7 +43,7 @@
 .lyx-paper {
   --x-ink: #1e2132;
   --x-muted: #67687a;
-  --x-accent: #5141ac;
+  --x-accent: #185745;
   --x-line: #dee0ea;
   color-scheme: light;
   padding: clamp(24px, 7.5%, 71px);
@@ -74,12 +74,12 @@
 .lyx-paper h1 {
   font-size: 1.72em;
   text-align: center;
-  color: #282052;
+  color: #192624;
   margin: 0.35em 0 1.25em;
 }
 .lyx-paper h2 {
   font-size: 1.38em;
-  color: #332967;
+  color: #21433b;
 }
 .lyx-paper h3 {
   font-size: 1.15em;
@@ -114,7 +114,7 @@
   margin: 1em 0;
   padding-left: 16px;
   color: var(--x-muted);
-  border-left: 3px solid #b7b3ed;
+  border-left: 3px solid #91b4a9;
 }
 .lyx-paper :is(code, pre) {
   padding: 2px 5px;

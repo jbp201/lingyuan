@@ -1,0 +1,37 @@
+:root[data-ink='ink'] .skill-icon.violet,
+:root[data-ink='ink'] .ly-bundles .tone.violet {
+  --tone-ink: #3c6781;
+  --tone-bg: #eaf1f5;
+}
+@media (max-width: 760px) {
+  .workspace .page-wrap.skill-hall .hero-banner > div {
+    gap: 6px;
+  }
+  .workspace .page-wrap.skill-hall .ly-market-tools {
+    gap: 4px;
+  }
+  .workspace .page-wrap.skill-hall .ly-market-tools .btn {
+    color: var(--ink);
+    background: var(--hover);
+    padding-inline: 10px;
+    font-size: 14px;
+    font-weight: 550;
+    gap: 6px;
+    box-shadow: none;
+    min-height: 44px;
+  }
+  .workspace .skill-hall .switch-tabs {
+    max-width: 100%;
+  }
+  .workspace .skill-hall .skill-filters {
+    row-gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .workspace .page-wrap.skill-hall .ly-market-tools .btn,
+  .workspace .page-wrap.skill-hall .hero-banner button {
+    font-size: 13px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+}

@@ -63,12 +63,12 @@
   width: 82%;
   max-width: 48px;
   display: block;
-  background: linear-gradient(#7872ee, #9b95fd);
+  background: color-mix(in srgb, var(--accent) 53%, var(--surface));
   border-radius: 5px 5px 0 0;
   transition: height 0.25s;
 }
 .plot-column[data-active='true'] span {
-  background: linear-gradient(#395ed6, #5245ce);
+  background: var(--accent);
 }
 .plot-column:disabled span {
   visibility: hidden;

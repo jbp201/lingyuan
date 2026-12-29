@@ -141,12 +141,12 @@
   min-height: 242px;
 }
 .link-page .link-art button {
-  color: #fff;
-  background: #403dbd;
+  color: var(--on-accent);
+  background: var(--accent);
   border-color: transparent;
 }
 .link-page .link-art button:hover {
-  background: #302b99;
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
 .download-card {
   display: flex;

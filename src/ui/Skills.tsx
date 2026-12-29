@@ -19,6 +19,8 @@ import { outputFor } from '../guides/specialists'
 import type { Skill } from '../core/types'
 import { emptyPart, type WorkPlan } from '../plans/state'
 import { platform } from '../platform'
+import { useMedia } from './media'
+import './skills-mobile.css'
 import { SkillIcon, invokeSkill } from './Composer'
 import { Confirm, Empty, Field, IconButton, Modal, Spinner, Row, errorCaption } from './primitives'
 import { icons } from './navigation'
@@ -266,6 +268,7 @@ const newSkill = (): Skill => ({
 })
 const PlanEditor = lazy(() => import('../plans/Editor'))
 export default function Skills() {
+  const compact = useMedia('(max-width: 760px)')
   const [brief, prepare] = useState<Skill>()
   const [exerciseForm, setExerciseForm] = useState<PracticeForm>()
   const [plan, createPlan] = useState<WorkPlan>()
@@ -313,7 +316,18 @@ export default function Skills() {
   }
   const activeLesson = pick && lesson(pick)
   const online = tab === '灵元精选'
-  const total = online ? catalog?.skills || [] : [...builtin, ...personal]
+  const discover = tab === '发现'
+  useEffect(() => {
+    if (discover && !catalog) void loadCatalog()
+  }, [discover, catalog])
+  const installedHere = [...builtin, ...personal]
+  const localIds = new Set(installedHere.map((s) => s.id))
+  const searchable = discover
+    ? [...installedHere, ...(catalog?.skills || []).filter((s) => !localIds.has(s.id))]
+    : online
+      ? catalog?.skills || []
+      : installedHere
+  const total = discover && !query.trim() && group === '全部' ? installedHere : searchable
   const conflict = (s: Skill) => s.source === 'catalog' && skillById(s.id)?.source === 'local'
   const installable = (s: Skill) =>
     s.source === 'catalog' &&
@@ -355,7 +369,7 @@ export default function Skills() {
     }
   }
   const exerciseCount = online ? catalog?.practice.size : 0
-  const tags = ['全部', ...(exerciseCount ? ['带练习'] : []), ...new Set(total.map((s) => s.group))]
+  const tags = ['全部', ...(exerciseCount ? ['带练习'] : []), ...new Set(searchable.map((s) => s.group))]
   const list = skillSearch(total, query, (s) => lesson(s)?.title).filter(
     (v) =>
       (group === '全部' || (online && group === '带练习' ? !!lesson(v) : v.group === group)) &&
@@ -381,6 +395,28 @@ export default function Skills() {
     if (skillById(incoming.id)) incoming.id = incoming.id.slice(0, 50) + '-' + id().slice(0, 5)
     setEditing({ skill: incoming })
   }
+  const controls = !forms && (
+    <div className="row ly-market-tools">
+      <input
+        type="file"
+        hidden
+        accept=".md,.markdown"
+        ref={file}
+        onChange={(e) => {
+          void upload(e.target.files?.[0]).catch(warn)
+          e.target.value = ''
+        }}
+      />
+      <button className="btn sm" onClick={() => file.current?.click()}>
+        <Upload size={15} />
+        导入技能
+      </button>
+      <button className="btn primary sm" onClick={() => setEditing({ skill: newSkill() })}>
+        <Plus size={15} />
+        新建
+      </button>
+    </div>
+  )
   return (
     <div className="page-scroll">
       <div className="page-wrap skill-hall">
@@ -388,11 +424,11 @@ export default function Skills() {
           <div>
             <small>LINGYUAN SKILLS</small>
             <h1>技能市场</h1>
-            <p>按任务挑选专业搭档</p>
-            <button onClick={() => go('workflow')}>
+            {compact && !forms ? controls : <p>按任务挑选专业搭档</p>}
+            <button aria-label="组合为工作流" onClick={() => go('workflow')}>
               <Workflow size={16} />
-              组合为工作流
-              <ChevronRight size={15} />
+              {compact ? '工作流' : '组合为工作流'}
+              {!compact && <ChevronRight size={15} />}
             </button>
           </div>
         </div>
@@ -414,28 +450,7 @@ export default function Skills() {
               </button>
             ))}
           </div>
-          {!forms && (
-            <div className="row">
-              <input
-                type="file"
-                hidden
-                accept=".md,.markdown"
-                ref={file}
-                onChange={(e) => {
-                  void upload(e.target.files?.[0]).catch(warn)
-                  e.target.value = ''
-                }}
-              />
-              <button className="btn sm" onClick={() => file.current?.click()}>
-                <Upload size={15} />
-                导入技能
-              </button>
-              <button className="btn primary sm" onClick={() => setEditing({ skill: newSkill() })}>
-                <Plus size={15} />
-                新建
-              </button>
-            </div>
-          )}
+          {!compact && controls}
         </div>
         {forms ? (
           <Suspense fallback={<Spinner />}>
@@ -457,7 +472,8 @@ export default function Skills() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={'搜索 ' + total.length + ' 个技能'}
+                  aria-label="搜索技能市场"
+                  placeholder={'搜索 ' + searchable.length + ' 个技能'}
                 />
               </div>
             </div>

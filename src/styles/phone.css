@@ -1,3 +1,52 @@
+@media (max-width: 760px) {
+  .workspace .page-wrap .hero-banner {
+    display: block;
+    color: var(--ink);
+    border-radius: 0;
+    background: none;
+    min-height: 0;
+    margin: 0 0 14px;
+    padding: 0;
+    overflow: visible;
+  }
+  .workspace .page-wrap .hero-banner::before {
+    display: none;
+  }
+  .workspace .page-wrap .hero-banner > div {
+    width: 100%;
+    max-width: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .workspace .page-wrap .hero-banner :is(h1, small) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .workspace .page-wrap .hero-banner p {
+    color: var(--muted);
+    opacity: 1;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .workspace .page-wrap .hero-banner button {
+    padding: 6px 10px;
+    margin: 0;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 0;
+    border-radius: 13px;
+  }
+}
 .ly-phone-quick {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
