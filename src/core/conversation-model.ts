@@ -41,7 +41,12 @@ export function selectConversation(thread?: Thread, project?: string, draft?: st
   const choice = resolveConversation(data(), account().snapshot, thread, project, draft)
   if (!choice.binding && !quiet)
     show({
-      activeDialog: choice.id || account().snapshot?.profile || data().bindings.length ? 'route' : 'login',
+      activeDialog:
+        account().reauth && choice.saved?.route.kind === 'station'
+          ? 'login'
+          : choice.id || account().snapshot?.profile || data().bindings.length
+            ? 'route'
+            : 'login',
     })
   return choice.binding
 }

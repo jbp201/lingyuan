@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   createEngine,
+  EngineError,
   DEEPSEEK_MODEL,
   availableModels,
   tokenIssue,
@@ -58,6 +59,7 @@ export async function inspectModels(route: DirectRoute, value: string, signal?: 
 }
 type AccountState = {
   snapshot?: StationSnapshot
+  reauth?: boolean
   busy: boolean
   authBusy?: boolean
   error: string
@@ -69,6 +71,7 @@ const change = useAccount.setState
 export function bindingProblem(binding: Binding, s = account().snapshot) {
   const route = binding.route
   if (route.kind !== 'station') return ''
+  if (account().reauth && s === account().snapshot) return '登录已过期，请重新登录'
   if (!s?.profile || route.accountId !== s.profile.id) return '请重新登录原账号'
   const token = s.tokens.find((t) => t.id === route.tokenId && t.group === route.group)
   if (!token) return '令牌或分组已变更'
@@ -154,7 +157,7 @@ async function apply(snapshot: StationSnapshot) {
       )
     update({ bindings: restored, activeBinding: valid ? data().activeBinding : '' })
   }
-  change({ snapshot, error: '', online: true })
+  change({ snapshot, error: '', online: true, reauth: false })
   updateBudget(base.station, snapshot, 600)
   void writeData('directory/' + scope(), snapshot).catch(() => {})
 }
@@ -173,6 +176,21 @@ export async function refreshAccount(quiet = false) {
     return next
   } catch (e) {
     if (now !== revision) return
+    if (
+      !ctl.signal.aborted &&
+      e instanceof EngineError &&
+      (e.status === 401 || e.code === 'identity' || e.code === 'session')
+    ) {
+      const previous = account().snapshot
+      change({
+        reauth: true,
+        online: false,
+        error: '登录状态已过期，请重新登录灵元。',
+        snapshot: previous ? { ...previous } : undefined,
+      })
+      if (!quiet) toast('登录状态已过期，重新登录后可继续当前任务。', 'alert')
+      return
+    }
     const message = ctl.signal.aborted ? '连接超时，暂时使用本机资料。' : safeError(e)
     change({ error: message, online: false })
     if (!quiet) toast(message, 'alert')
@@ -222,7 +240,7 @@ export async function login(value: StationLogin | 'web', signal?: AbortSignal) {
 export async function logout() {
   refreshing?.abort()
   ++revision
-  change({ busy: true, authBusy: true, snapshot: undefined, online: false, error: '' })
+  change({ busy: true, authBusy: true, snapshot: undefined, online: false, reauth: false, error: '' })
   try {
     window.dispatchEvent(new Event('lingyuan:sign-out'))
     await Promise.all([engine.station.logout(), openScope('guest')])

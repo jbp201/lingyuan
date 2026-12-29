@@ -233,6 +233,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const plan = useConversationModel(thread, project, nextBinding)
   const { binding } = plan
   const station = useAccount((s) => s.snapshot)
+  const reauth = useAccount((s) => s.reauth) && plan.saved?.route.kind === 'station'
   const promptRoute = binding && requestRoute(binding.route, mode === 'auto' ? 'execute' : mode, station)
   const kind = webCapability(binding?.route)
   const [menu, setMenu] = useState<
@@ -733,8 +734,12 @@ export function Composer({ thread }: { thread?: Thread }) {
         </div>
       )}
       {!isRemote && plan.problem && (
-        <button className="ly-plan-warning" onClick={() => show({ activeDialog: 'route' })}>
-          {applyLabels[plan.source]} · {plan.problem}，点击重新选择方案
+        <button
+          className="ly-plan-warning"
+          onClick={() => show({ activeDialog: reauth ? 'login' : 'route' })}
+        >
+          {applyLabels[plan.source]} ·{' '}
+          {reauth ? '登录已过期，点这里继续登录' : plan.problem + '，点击重新选择方案'}
         </button>
       )}
       {analysis && (
@@ -870,18 +875,24 @@ export function Composer({ thread }: { thread?: Thread }) {
             )}
             <button
               className="tool-btn model-switch"
-              onClick={() => show({ activeDialog: 'route' })}
+              onClick={() => show({ activeDialog: reauth ? 'login' : 'route' })}
               title="切换模型"
               aria-description={binding ? applyLabels[plan.source] + ' · ' + binding.name : plan.problem}
             >
               <span>
-                {plan.problem
-                  ? '更换方案'
-                  : binding
-                    ? (plan.source === 'default' ? '' : plan.source === 'thread' ? '对话 · ' : '项目 · ') +
-                      (binding.route.kind === 'station' ? binding.route.group + ' · ' : '') +
-                      binding.route.model
-                    : '连接模型'}
+                {reauth
+                  ? '重新登录'
+                  : plan.problem
+                    ? '更换方案'
+                    : binding
+                      ? (plan.source === 'default'
+                          ? ''
+                          : plan.source === 'thread'
+                            ? '对话 · '
+                            : '项目 · ') +
+                        (binding.route.kind === 'station' ? binding.route.group + ' · ' : '') +
+                        binding.route.model
+                      : '连接模型'}
               </span>
               <ChevronDown size={14} />
             </button>

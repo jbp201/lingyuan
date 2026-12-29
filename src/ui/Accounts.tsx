@@ -502,13 +502,15 @@ export function AccountDialogs() {
   return null
 }
 export function IdentityRow() {
-  const { snapshot, busy, online } = useAccount()
+  const { snapshot, busy, online, reauth } = useAccount()
   const profile = snapshot?.profile
   return (
     <button
       className="user-pill"
-      title={profile ? '账号与设置' : '登录灵元'}
-      onClick={() => (profile ? go('settings') : show({ activeDialog: 'login', sidebar: false }))}
+      title={reauth ? '重新登录灵元' : profile ? '账号与设置' : '登录灵元'}
+      onClick={() =>
+        profile && !reauth ? go('settings') : show({ activeDialog: 'login', sidebar: false })
+      }
     >
       <span className="user-head">
         {profile ? (profile.displayName || profile.username).slice(0, 1) : <UserRound size={18} />}
@@ -516,11 +518,13 @@ export function IdentityRow() {
       <span className="row-data">
         <strong>{profile ? profile.displayName || profile.username : '登录灵元'}</strong>
         <small>
-          {profile
-            ? online
-              ? '余额 ' + formatQuota(snapshot, profile.quota)
-              : '离线资料'
-            : '连接模型和设备'}
+          {reauth
+            ? '重新登录'
+            : profile
+              ? online
+                ? '余额 ' + formatQuota(snapshot, profile.quota)
+                : '离线资料'
+              : '连接模型和设备'}
         </small>
       </span>
       {busy ? <Spinner /> : <ChevronDown size={15} className="muted" />}
