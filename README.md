@@ -25,6 +25,10 @@
 
 **把网页收进工具箱**　从「我的小工具」导入[活动分账](site/samples/split-tool.zip)和[答辩计时](site/samples/rehearse-tool.zip)。也可以保存对话里制作的离线网页、修订副本、切回早先版本。工具按设备与账号空间独立保存，详见[操作指南](docs/toolbox.md)。
 
+**边看边改**　从演示、表格或 PDF 卡片进入「并排查看」。核对一页、引用几格，或从「只改本页」「只改选区」修改独立副本。新公式会检查直接和间接引用。参见[对话与作品](docs/chat-files.md)。
+
+**两份本机练习**　在编程工作台导入[每周阅读统计](site/samples/python-study.zip)，用内置 Python 执行相对导入，查看图表和 CSV 结果。也可以打开[活动制卡样张](site/samples/print-cards.zip)，用[名单制卡](docs/print-cards.md)制作自己的桌牌、胸牌和标签。
+
 **把一组成果打包带走**　在「对话文件」选择多轮生成的文稿、表格、演示和网页，调整名称和顺序，核对 ZIP 内部目录。可选择保留讲者备注和附上摘要清单。下载[校园观察课堂资料](site/samples/campus-observation.zip)试用配套网页与 Excel，或查看[科研制图样例](site/samples/research-figures.zip)和[表格制图操作](docs/figures.md)。示例均使用模拟数据。
 
 **直接打开示例**　[带公式的书市预算](site/samples/book-fair.xlsx)　·　[数字校对讲义](site/samples/lesson-notes.docx)　·　[静读时钟源码](site/samples/reading-clock.zip)。在对话里接着修改已有文件，逐页或逐项查看差异，单独保存修订副本。阅读[文稿版式](docs/word-delivery.md)、[演示设计](docs/presentation-designs.md)和[对话题录](docs/paper-cards.md)的操作说明。

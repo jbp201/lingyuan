@@ -28,6 +28,8 @@ const examples={
   notes:{title:'留住原话，\n也记下下一步。',text:'用 Markdown 写下会议重点和研究记录。回看前一版，或把一条笔记转成日程、文稿和可检索的资料。',type:'笔记　版本　待办',alt:'桌面端编辑和预览虚构课题的组会备忘'},
   python:{title:'带着数据，\n离线跑一次分析。',text:'Python 环境、NumPy 和 pandas 都在安装包里。从附带的样本开始，或选择本机数据。查看趋势与结果，保存为 Excel 文件。',type:'PYTHON　CSV　XLSX',alt:'在灵元 Python 实验室运行两组观测值趋势分析'},
   office:{title:'同一份课题，\n从开题写到答辩。',text:'从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。',type:'DOCX　XLSX　PPTX',alt:'灵元办公模板和作品库'},
+  sideReview:{title:'改两格公式，\n旁边就是原表。',text:'从对话打开工作簿，选中需要的几格。核对原文后告诉灵元怎么改。看过差异和计算结果，再保存单独的修订稿。',type:'对话　工作簿　局部修订',alt:'左侧核对两格合计公式的写法，右侧原表保留表头和六格选区',article:'chat-files',asset:'side-review.png'},
+  pyFiles:{title:'一份数据，\n三个 Python 文件。',text:'打开入口脚本，选择要用的 CSV 和代码模块。核对运行快照，再交给内置 Python 执行。图表和导出文件都留在本机。',type:'本机运行　Python 项目',alt:'内置编程工作台里核对课堂阅读记录的 Python 入口、模块和所选数据',article:'python',asset:'python-snapshot.png'},
   figures:{title:'点一下曲线，\n查到原始读数。',text:'从工作簿的选区制作折线、柱状和数值散点图。核对原格、空值、百分比和误差范围，设置物理尺寸，导出 SVG 或高分辨率 PNG。',type:'SVG　PNG　300 / 600 dpi',alt:'两组模拟气温记录，林荫点 11 时保留缺测断点和手选的误差线',article:'figures',asset:'figure-check.png'},
   deliverPack:{title:'几轮对话的定稿，\n一次打包。',text:'勾选文稿、工作簿、演示和网页。核对交付名称、文件路径与备注范围，再生成 ZIP。需要时附上文件清单。',type:'ZIP　文件清单',alt:'校园观察活动的七个文件和一份本机交付清单',article:'chat-files',asset:'deliver-pack.png'},
   selectedFields:{title:'选中需要的几列，\n核对后再问。',text:'在项目对话用 @ 选取工作簿，再选择工作表、行和列。核对表头和实际文字，姓名、电话等不需要的列可以留在原件里。',type:'工作簿　选择范围',alt:'八列模拟出勤表中只选择班级、到场日期和实到人数',article:'coding',asset:'selected-fields.png'},
