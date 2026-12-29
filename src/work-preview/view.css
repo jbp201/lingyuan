@@ -1,0 +1,439 @@
+.ly-side-work {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  color: var(--text);
+  font: 14px/1.56 var(--sans);
+}
+.ly-side-top,
+.ly-work-turn,
+.ly-side-actions,
+.ly-side-revise,
+.ly-side-zoom,
+.ly-side-pdf-controls,
+.ly-work-num,
+.ly-grid-bar,
+.ly-grid-bar form,
+.ly-grid-current,
+.ly-grid-method,
+.ly-grid-method label,
+.ly-grid-paging,
+.ly-grid-paging span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.ly-side-top,
+.ly-side-actions,
+.ly-side-pdf-controls,
+.ly-grid-bar,
+.ly-grid-method,
+.ly-grid-paging,
+.ly-side-revise {
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+.ly-side-top {
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.ly-side-top > svg,
+.ly-side-work .icon-btn {
+  flex: none;
+}
+.ly-side-work :is(input:not([type='checkbox']), select) {
+  color: var(--text);
+  font: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  min-height: 34px;
+  padding: 6px 10px;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.ly-side-work .ly-side-top select {
+  border-color: transparent;
+  font-weight: 620;
+  flex: 1;
+  cursor: pointer;
+  padding-left: 4px;
+}
+.ly-side-work button {
+  font-family: inherit;
+}
+.ly-side-work .text-btn {
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 34px;
+}
+.ly-side-work .icon-btn {
+  width: 33px;
+  height: 33px;
+}
+.ly-side-work .ly-work-turn select {
+  flex: 1;
+  font-size: 13px;
+}
+.ly-side-work > .ly-work-turn {
+  padding: 10px 14px;
+}
+.ly-side-pdf-controls,
+.ly-grid-method,
+.ly-grid-paging,
+.ly-side-actions {
+  flex-wrap: wrap;
+}
+.ly-side-zoom,
+.ly-work-turn,
+.ly-work-num {
+  gap: 4px;
+  font-size: 13px;
+}
+.ly-side-work .ly-work-num input {
+  width: 50px;
+  padding-inline: 4px;
+  text-align: center;
+}
+.ly-side-zoom .text-btn {
+  min-width: 47px;
+  justify-content: center;
+}
+.ly-side-scroll {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  padding: 14px;
+  scrollbar-gutter: stable both-edges;
+}
+.ly-work-wait {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  padding: 30px 12px;
+  color: var(--muted);
+}
+.ly-work-slide,
+.ly-side-pdf canvas {
+  border: 1px solid var(--line);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  background: white;
+}
+.ly-work-slide .lyx-slide,
+.ly-work-strip .lyx-slide {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  pointer-events: none;
+}
+.ly-side-pdf canvas:not([hidden]) {
+  display: block;
+  max-width: none;
+  width: 100%;
+  height: auto;
+}
+.ly-side-notes {
+  padding: 16px 2px;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ly-side-notes h3 {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.ly-side-notes p {
+  font-size: 14px;
+  line-height: 1.8;
+  padding-top: 9px;
+}
+.ly-side-notes details {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.ly-side-notes summary {
+  font-size: 13px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.ly-work-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 9px;
+  padding: 10px 13px;
+  overflow: auto;
+  position: relative;
+  background: var(--surface);
+  flex: none;
+}
+.ly-writing-side .ly-work-strip button {
+  position: relative;
+  width: 100px;
+  flex: none;
+  overflow: hidden;
+  aspect-ratio: 16/9;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0;
+}
+.ly-work-strip button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ly-work-strip small {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  border-radius: 4px;
+  background: #132b26e6;
+  color: white;
+  font-size: 11px;
+  line-height: 1.5;
+  min-width: 16px;
+  padding-inline: 2px;
+}
+.ly-work-strip strong {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.ly-side-actions,
+.ly-side-revise,
+.ly-grid-paging {
+  border-top: 1px solid var(--line);
+}
+.ly-side-actions .btn {
+  max-width: 100%;
+  min-height: 36px;
+  font-size: 13px;
+}
+.ly-side-revise {
+  padding-block: 6px;
+  color: var(--muted);
+}
+.ly-side-issue {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+.ly-side-work .ly-side-problem {
+  padding: 4px 16px;
+  font-size: 13px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.ly-grid-bar {
+  gap: 12px;
+}
+.ly-grid-bar select {
+  flex: 1;
+}
+.ly-grid-bar form {
+  flex: 0 1 173px;
+}
+.ly-grid-bar form input {
+  width: 110px;
+  text-align: center;
+  font: 13px var(--mono);
+}
+.ly-grid-bar form button {
+  flex: none;
+}
+.ly-grid-current {
+  padding: 0 14px 8px;
+  font-size: 13px;
+}
+.ly-grid-current button,
+.ly-grid-current b {
+  flex: none;
+}
+.ly-grid-current span {
+  flex: 1;
+  overflow: auto;
+  white-space: nowrap;
+  user-select: text;
+  font: 13px var(--mono);
+}
+.ly-grid-current small {
+  color: var(--danger);
+}
+.ly-grid-current button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-side-grid {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.ly-side-grid table {
+  table-layout: auto;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  background: var(--surface);
+}
+.ly-side-grid :is(td, th) {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: start;
+  padding: 0;
+}
+.ly-side-grid th {
+  position: sticky;
+  left: 0;
+  min-width: 43px;
+  z-index: 1;
+  text-align: center;
+  color: var(--muted);
+  background: var(--panel);
+  font: 12px var(--mono);
+  height: 32px;
+}
+.ly-side-grid thead th {
+  top: 0;
+  left: auto;
+  z-index: 2;
+}
+.ly-side-grid thead th:first-child {
+  z-index: 3;
+  left: 0;
+}
+.ly-writing-side .ly-side-grid td button {
+  display: block;
+  text-align: inherit;
+  padding: 7px 10px;
+  min-width: 82px;
+  width: 100%;
+  max-width: 215px;
+  height: 37px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0;
+  font: 13px var(--sans);
+  color: inherit;
+}
+.ly-side-grid td button {
+  scroll-margin: 35px 5px 4px 50px;
+}
+.ly-side-grid td[data-picked='true'] {
+  background: var(--accent-soft);
+}
+.ly-side-grid td[data-focus='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ly-side-grid td[data-failure='true'] {
+  color: var(--danger);
+}
+.ly-grid-paging {
+  padding-block: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-grid-paging span {
+  gap: 2px;
+}
+.ly-grid-method {
+  padding-block: 5px 10px;
+  gap: 6px;
+}
+.ly-grid-method label {
+  font-size: 13px;
+  min-height: 28px;
+}
+.ly-grid-method input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.ly-grid-method small {
+  font-size: 12px;
+  color: var(--muted);
+}
+@container writing (max-width:450px) {
+  .ly-side-top,
+  .ly-side-actions,
+  .ly-grid-bar,
+  .ly-side-revise,
+  .ly-side-pdf-controls,
+  .ly-grid-paging,
+  .ly-grid-method {
+    padding-inline: 10px;
+    gap: 4px;
+  }
+  .ly-side-scroll {
+    padding: 10px;
+    scrollbar-gutter: auto;
+  }
+  .ly-side-work .ly-grid-bar form input {
+    width: 88px;
+  }
+  .ly-grid-bar form {
+    flex-basis: auto;
+    gap: 3px;
+  }
+  .ly-side-work .icon-btn {
+    width: 31px;
+    height: 35px;
+  }
+  .ly-side-actions .btn,
+  .ly-side-actions .text-btn {
+    padding-inline: 7px;
+  }
+  .ly-side-revise small {
+    font-size: 12px;
+  }
+  .ly-grid-paging span {
+    gap: 0;
+  }
+}
+@media (pointer: coarse) {
+  .ly-side-work .icon-btn,
+  .ly-side-work .text-btn,
+  .ly-side-work .btn,
+  .ly-side-work select {
+    min-height: 42px;
+  }
+  .ly-side-grid td button {
+    min-height: 42px;
+  }
+}
+@media (max-height: 510px) {
+  .ly-side-top,
+  .ly-side-actions,
+  .ly-side-revise,
+  .ly-grid-bar,
+  .ly-grid-method,
+  .ly-grid-paging,
+  .ly-side-pdf-controls,
+  .ly-side-work > .ly-work-turn {
+    padding-block: 3px;
+  }
+  .ly-work-strip,
+  .ly-grid-method small,
+  .ly-side-revise small {
+    display: none;
+  }
+  .ly-side-revise {
+    justify-content: flex-end;
+  }
+}

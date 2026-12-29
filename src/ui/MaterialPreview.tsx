@@ -29,6 +29,9 @@ type Props = {
   lengths?: number[]
 }
 const range = { left: 0, right: 0 }
+// Textarea selection offsets and the DOM value use LF even when the
+// original file or delimited worksheet uses CRLF. Preserve untouched files.
+const displayed = (text: string) => text.replace(/\r\n?/g, '\n')
 
 function mask(text: string) {
   return text
@@ -92,7 +95,7 @@ export default function MaterialPreview({
   const [full, expand] = useState(false)
   const read = lengths?.[step] ?? value.length
   const cut = read < value.length
-  const text = cut && !full ? value.slice(0, read) : value
+  const text = displayed(cut && !full ? value.slice(0, read) : value)
   const changed = !!file.text && value !== file.text
   const excerpt = changed || name.trim() !== file.name
   const selected = selection.right - selection.left
@@ -161,7 +164,7 @@ export default function MaterialPreview({
   }
   const include = async (inline: boolean) => {
     if (!valid || !quote || pending || including.current) return
-    const content = selected ? value.slice(selection.left, selection.right) : value
+    const content = selected ? text.slice(selection.left, selection.right) : value
     if (!content.trim()) return fail('请先选择包含文字的内容。')
     const request: Attachment = {
       id: file.id,
@@ -176,7 +179,7 @@ export default function MaterialPreview({
       including.current = true
       if (quote.check) wait(true)
       const approved = quote.check ? await quote.check(file, request, inline) : request
-      if (quote.check && (!input.current || input.current.value !== value)) return
+      if (quote.check && (!input.current || input.current.value !== displayed(value))) return
       if (inline) quote.inline(approved)
       else change?.(approved)
       close()
@@ -447,7 +450,7 @@ export default function MaterialPreview({
                   className="text-btn"
                   disabled={!selected}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => replace(value.slice(selection.left, selection.right))}
+                  onClick={() => replace(text.slice(selection.left, selection.right))}
                 >
                   <Scissors size={14} />
                   仅保留选段

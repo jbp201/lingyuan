@@ -15,6 +15,7 @@ import type { WritingResult } from './contracts'
 
 export type Target = {
   thread: string
+  preview?: string
   document?: string
   result?: string
   insert?: string
@@ -47,6 +48,20 @@ export function startFromPaper(document: string, title: string) {
 }
 addEventListener('lingyuan:scope-leave', closeWriter)
 addEventListener('lingyuan:sign-out', closeWriter)
+export function choosePreview(thread: string, preview: string) {
+  const item = threadById(thread)
+  if (
+    !item ||
+    item.origin ||
+    !item.entries.some(
+      (m) =>
+        m.role === 'assistant' &&
+        m.artifacts?.some((a) => a.id === preview && ['sheet', 'slides', 'pdf'].includes(a.kind)),
+    )
+  )
+    return
+  useWriter.setState({ target: { thread, preview, mobile: 'paper' } })
+}
 export function choosePaper(thread: string, document?: string, result?: string) {
   const item = threadById(thread)
   if (!item || item.origin) return

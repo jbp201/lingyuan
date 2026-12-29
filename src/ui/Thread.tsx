@@ -69,7 +69,8 @@ import { reviseInChat } from '../core/material'
 import { isEditable, type Editable } from '../office/follow'
 import WritingFrame from '../writing/Frame'
 import { ReplyCheck, ReviewButton } from '../calculation/Entry'
-import { choosePaper, showResult, useWriter, changeTarget } from '../writing/state'
+import { choosePaper, choosePreview, showResult, useWriter, changeTarget } from '../writing/state'
+import { PanelRightOpen } from 'lucide-react'
 import { usageCoverage } from '../core/receipts'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
@@ -873,6 +874,18 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             </details>
           )}
           {!t.origin && <WorkActions item={item} thread={t} />}
+          {!edit && !t.origin && ['pdf', 'slides', 'sheet'].includes(item.kind) && (
+            <button
+              type="button"
+              className="ly-revise-copy"
+              aria-label={'并排查看 ' + item.title}
+              title="保留对话，在旁边打开文件"
+              onClick={() => choosePreview(t.id, item.id)}
+            >
+              <PanelRightOpen size={15} />
+              并排查看
+            </button>
+          )}
           {item.kind === 'document' && !edit && !t.origin && (
             <button className="ly-revise-copy" onClick={() => choosePaper(t.id, item.id)}>
               <PenLine size={14} />
