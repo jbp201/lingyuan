@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   Fingerprint,
+  ChartNoAxesCombined,
   KeyRound,
   Layers3,
   LogOut,
@@ -54,6 +55,7 @@ import { useProjectChat } from '../core/project-chat'
 import { applyLabels, useConversationModel, type ApplyTo } from '../core/conversation-model'
 import './model-scope.css'
 import type { Quote } from '../engine/quotes'
+import { reviewLink, useReviewLink } from '../usage/review-link'
 import {
   Confirm,
   Empty,
@@ -654,15 +656,20 @@ function NewTokenDialog({
 function ModelGrid({ s }: { s: StationSnapshot }) {
   const binding = useBinding()
   const bound = binding?.route.kind === 'station' ? binding.route : undefined
+  const arrival = useReviewLink('models')
   const [group, setGroup] = useState(
-    bound?.group ||
+    (arrival &&
+    (s.groups.some((g) => g.name === arrival.group) || s.tokens.some((t) => t.group === arrival.group))
+      ? arrival.group
+      : '') ||
+      bound?.group ||
       s.tokens.find((t) => !tokenIssue(t))?.group ||
       s.profile?.group ||
       s.groups[0]?.name ||
       '',
   )
   const [tokenId, setToken] = useState<number | undefined>(bound?.tokenId)
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(arrival?.model ?? '')
   const [selected, setSelected] = useState<Model>()
   const [serverNames, setServerNames] = useState<string[]>()
   const [create, setCreate] = useState<NewTokenPreset>()
@@ -802,6 +809,23 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
             <Calculator size={15} />
             分组比价
           </button>
+          {s.profile && (
+            <button
+              className="text-btn"
+              onClick={() => {
+                const exact =
+                  models.find((m) => m.name === filter.trim()) ??
+                  (models.length === 1 ? models[0] : undefined)
+                reviewLink('usage', {
+                  model: exact?.name ?? (!filter && bound?.group === group ? bound.model : ''),
+                  group,
+                })
+              }}
+            >
+              <ChartNoAxesCombined size={15} />
+              方案复盘
+            </button>
+          )}
           {s.profile && (
             <button className="text-btn" onClick={() => setCreate({ group })}>
               <Plus size={15} />

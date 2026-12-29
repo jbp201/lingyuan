@@ -1,0 +1,652 @@
+.ly-rv {
+  container: ly-review / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ly-rv :is(h2, p, dl, dd),
+.ly-rv-dialog :is(dl, dd) {
+  margin: 0;
+}
+.ly-rv-section {
+  min-width: 0;
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.ly-rv-section h2,
+.ly-rv-head,
+.ly-rv-loading,
+.ly-rv-foot,
+.ly-rv-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ly-rv-head,
+.ly-rv-foot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ly-rv-section h2 {
+  font-size: 16px;
+  font-weight: 660;
+}
+.ly-rv :is(small, .ly-rv-caption) {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.ly-rv-section .ly-rv-head + .ly-rv-caption,
+.ly-rv-caption + .ly-rv-caption {
+  margin-top: 7px;
+}
+.ly-rv-caption .text-btn {
+  margin-left: 6px;
+}
+.ly-rv-intro {
+  background: linear-gradient(
+    115deg,
+    var(--surface),
+    color-mix(in srgb, var(--accent-soft) 45%, var(--surface))
+  );
+}
+.ly-rv-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.ly-rv-dashboard[data-result='true'] {
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  grid-template-areas: 'filters snapshot' 'dates snapshot';
+  gap: 0 24px;
+  align-items: start;
+}
+.ly-rv-dashboard[data-result='true'] .ly-rv-filters {
+  grid-area: filters;
+}
+.ly-rv-dashboard[data-result='true'] .ly-rv-calendar {
+  grid-area: dates;
+}
+.ly-rv-dashboard[data-result='true'] .ly-rv-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.ly-rv-dashboard[data-result='true'] .ly-rv-fields label:first-child {
+  grid-column: 1/-1;
+}
+.ly-rv-readout {
+  grid-area: snapshot;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 12px 16px;
+  margin-top: 13px;
+}
+.ly-rv-readout > small {
+  display: block;
+  line-height: 1.6;
+}
+.ly-rv-readout .ly-rv-caution {
+  color: var(--warning);
+}
+.ly-rv-trace {
+  margin: 13px 0;
+}
+.ly-rv-trace > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 3px 7px;
+  flex-wrap: wrap;
+}
+.ly-rv-trace b {
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ly-rv-trace strong {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 18px;
+  line-height: 1.3;
+}
+.ly-rv-trace > div:last-child {
+  height: 7px;
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  margin-top: 6px;
+  background: var(--panel);
+}
+.ly-rv-trace i {
+  position: absolute;
+  height: 100%;
+  inset-block: 0;
+  left: 0;
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  border-radius: 5px;
+}
+.ly-rv-trace i:last-child {
+  background: var(--accent);
+}
+@container ly-review (max-width:790px) {
+  .ly-rv-dashboard[data-result='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'filters' 'snapshot' 'dates';
+  }
+  .ly-rv-readout {
+    margin-top: 9px;
+    padding: 9px 11px;
+  }
+  .ly-rv-trace {
+    margin: 9px 0;
+  }
+  .ly-rv-trace strong {
+    font-size: 16px;
+  }
+}
+.ly-rv-periods {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0 8px;
+}
+.ly-rv-periods button {
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--muted);
+  background: var(--panel);
+}
+.ly-rv-periods button:not(:disabled):hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.ly-rv-periods button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 23%, transparent);
+}
+.ly-rv-fields,
+.ly-rv-choose,
+.ly-rv-dates {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 13px;
+  scroll-margin-top: 14px;
+}
+.ly-rv-fields {
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+}
+.ly-rv-fields label,
+.ly-rv-dates label,
+.ly-rv-dialog .search-box {
+  min-width: 0;
+}
+.ly-rv .field :is(input[type='date'], select),
+.ly-rv-choose select,
+.ly-rv-tier select,
+.ly-rv-find select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 39px;
+  padding: 8px 10px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--surface);
+}
+.ly-rv-choose select:focus-visible,
+.ly-rv-tier select:focus-visible,
+.ly-rv-find select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.ly-rv-choose label,
+.ly-rv-tier {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  display: grid;
+  gap: 6px;
+}
+.ly-rv-choose label {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.ly-rv-tier {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.ly-rv-fields + .ly-rv-head strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ly-rv-explain {
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.ly-rv-explain summary {
+  cursor: pointer;
+  padding: 4px 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 550;
+}
+.ly-rv-explain p {
+  margin: 6px 0;
+}
+.ly-rv-tally {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: 5px 20px;
+  padding-block: 6px;
+}
+.ly-rv-tally > div,
+.ly-rv-through dl > div,
+.ly-rv-cards dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+.ly-rv-tally dd,
+.ly-rv-through dd,
+.ly-rv-cards dd {
+  text-align: right;
+  color: var(--text);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ly-rv-tally dd {
+  flex: none;
+}
+.ly-rv-bill {
+  padding-block: 14px;
+}
+.ly-rv-bill .alert-panel {
+  margin-top: 10px;
+}
+.ly-rv .ly-rv-warn {
+  margin-block: 10px;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.ly-rv-anchor {
+  scroll-margin-top: 10px;
+}
+.ly-rv-conditions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 10px 0 13px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-rv-conditions b {
+  color: var(--text);
+}
+.ly-rv-refine,
+.ly-rv-refine label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ly-rv-refine {
+  margin-block: 9px;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.ly-rv-refine label {
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.ly-rv-refine input {
+  width: 16px;
+  height: 16px;
+}
+.ly-rv-pair-table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  margin: 0 0 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ly-rv-pair-table :is(th, td) {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ly-rv-pair-table th:first-child {
+  text-align: left;
+  width: 24%;
+  font-weight: 560;
+  color: var(--muted);
+}
+.ly-rv-pair-table thead th {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 650;
+}
+.ly-rv-pair-table thead th:first-child {
+  border-radius: 10px 0 0 10px;
+}
+.ly-rv-pair-table thead th:last-child {
+  border-radius: 0 10px 10px 0;
+}
+.ly-rv-pair-table tr[data-emphasis='true'] td {
+  color: var(--accent);
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.ly-rv-pair-table :is(strong, small) {
+  display: block;
+}
+.ly-rv-pair-table small {
+  font-size: 11.5px;
+}
+.ly-rv-pair-table strong {
+  font-weight: 590;
+}
+.ly-rv-pair-table tr[data-emphasis='true'] strong {
+  font-weight: 650;
+}
+.ly-rv-days td button {
+  width: 100%;
+  color: var(--accent);
+  border-radius: 8px;
+  min-height: 40px;
+}
+.ly-rv-days td button:hover {
+  background: var(--hover);
+}
+.ly-rv-days th:first-child {
+  width: 31%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-rv-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 12px;
+}
+.ly-rv-cards article {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+}
+.ly-rv-cards article[data-active='true'] {
+  border-top-color: var(--accent);
+}
+.ly-rv-cards header,
+.ly-rv-cards footer {
+  display: flex;
+  gap: 6px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ly-rv-cards header b {
+  font-size: 15px;
+}
+.ly-rv-cards header small {
+  margin-left: auto;
+}
+.ly-rv-cards header span {
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 11px;
+}
+.ly-rv-cards dl {
+  padding-block: 9px;
+  display: grid;
+  gap: 6px;
+}
+.ly-rv-cards dl > div {
+  font-size: 13px;
+  padding-block: 3px;
+}
+.ly-rv-cards dt,
+.ly-rv-through dt {
+  color: var(--muted);
+  flex: none;
+}
+.ly-rv-cards dd {
+  font-weight: 600;
+}
+.ly-rv-cards dd small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+}
+.ly-rv-gap {
+  display: block;
+  margin-bottom: 4px;
+}
+.ly-rv-cards footer {
+  margin-top: 7px;
+}
+.ly-rv-projects {
+  margin-block: 7px;
+}
+.ly-rv-projects button,
+.ly-rv-record {
+  display: grid;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 18px;
+  border-bottom: 1px solid var(--line);
+  padding: 11px 5px;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ly-rv-projects button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-rv-projects button:hover,
+.ly-rv-record:hover {
+  background: var(--hover);
+}
+.ly-rv-projects span:nth-child(2),
+.ly-rv-record span:nth-child(2) {
+  text-align: right;
+}
+.ly-rv-projects small,
+.ly-rv-record small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.ly-rv-foot {
+  padding: 0 3px;
+}
+.ly-rv-foot .ly-rv-caption {
+  flex: 1;
+  min-width: min(280px, 100%);
+}
+.ly-rv-empty p {
+  margin: 12px 0;
+  color: var(--muted);
+}
+.ly-rv-loading {
+  color: var(--muted);
+  padding: 10px;
+}
+.ly-rv-dialog .modal-title h2 {
+  overflow-wrap: anywhere;
+}
+.ly-rv-find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 26%);
+  gap: 9px;
+  margin-bottom: 8px;
+}
+.ly-rv-record {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.ly-rv-find-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ly-rv-find-filters select,
+.ly-rv-find-filters label {
+  min-width: 0;
+}
+.ly-rv-history .ly-rv-record {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 17px;
+}
+.ly-rv-through {
+  margin-bottom: 7px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ly-rv-through dl {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.ly-rv-export-title {
+  font-weight: 650;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.ly-rv-opt {
+  margin-top: 17px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+.ly-rv-opt input {
+  width: 16px;
+  height: 16px;
+}
+@container ly-review (max-width:690px) {
+  .ly-rv-section {
+    padding: 15px;
+  }
+  .ly-rv-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .ly-rv-fields label:first-child {
+    grid-column: 1/-1;
+  }
+  .ly-rv-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ly-rv-choose label,
+  .ly-rv-tier {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ly-rv-choose {
+    gap: 8px;
+  }
+  .ly-rv-section h2 {
+    font-size: 15px;
+  }
+  .ly-rv-periods button {
+    padding: 6px 9px;
+    min-height: 36px;
+  }
+  .ly-rv .text-btn {
+    min-height: 34px;
+  }
+}
+@container ly-review (max-width:410px) {
+  .ly-rv-section {
+    padding: 13px 12px;
+    border-radius: 14px;
+  }
+  .ly-rv-head {
+    gap: 6px;
+  }
+  .ly-rv-head .btn.sm {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .ly-rv-fields,
+  .ly-rv-dates {
+    gap: 8px;
+  }
+  .ly-rv .field :is(input[type='date'], select),
+  .ly-rv-choose select,
+  .ly-rv-tier select {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .ly-rv-pair-table {
+    font-size: 12px;
+  }
+  .ly-rv-pair-table tr[data-emphasis='true'] td {
+    font-size: 16px;
+  }
+  .ly-rv-pair-table th:first-child {
+    width: 26%;
+  }
+  .ly-rv-pair-table :is(th, td) {
+    padding: 7px 3px;
+  }
+  .ly-rv-pair-table small {
+    font-size: 11px;
+  }
+  .ly-rv-pair-table .text-btn {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .ly-rv-periods {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ly-rv-periods button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 470px) {
+  .ly-rv-find {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
+  .ly-rv-find .search-box input {
+    min-width: 0;
+  }
+  .ly-rv-record {
+    font-size: 12px;
+  }
+  .ly-rv-dialog .modal-scroll {
+    padding-inline: 15px;
+  }
+}

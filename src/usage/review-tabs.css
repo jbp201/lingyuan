@@ -1,0 +1,24 @@
+.switch-tabs.ly-review-tabs {
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .page-title > .row:has(.ly-review-tabs) {
+    width: 100%;
+  }
+  .switch-tabs.ly-review-tabs {
+    width: 100%;
+    gap: 2px;
+  }
+  .switch-tabs.ly-review-tabs button {
+    min-height: 37px;
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .switch-tabs.ly-review-tabs button {
+    font-size: 12px;
+  }
+}

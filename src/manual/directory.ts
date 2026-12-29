@@ -6,6 +6,13 @@ export const entries: [string, string, string, PageId, string][] = [
   ['projects', '项目空间', '目标、里程碑、固定资料与进度简报', 'spaces', '打开项目空间'],
   ['devices', '手机与电脑接力', '配对、同步、后台提醒', 'link', '打开设备接力'],
   ['accounts', '账号与费用', '登录、分组、令牌和用量', 'models', '选择模型与分组'],
+  [
+    'route-review',
+    '按分组复盘使用记录',
+    '回执、同模型耗时、共同日期、实扣与样本回查',
+    'usage',
+    '查看使用记录',
+  ],
   ['materials', '发送与引用', '附件、选段与追问范围', 'home', '回到对话'],
   ['skills', '技能与工作流', '专题包、个人技能、团队', 'skills', '浏览技能市场'],
   ['studio', '科研与办公', '论文、文献、Word、Excel、PPT', 'studio', '打开科研办公'],

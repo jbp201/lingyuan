@@ -7,8 +7,11 @@ import { localStart, receiptWindow } from '../core/receipts'
 import { Empty, Field, IconButton, Modal, Page, Row, Spinner, errorCaption } from './primitives'
 import { copyText } from '../core/clipboard'
 import { BudgetBox, LocalLedger, UsageTrend, saveRows, usageRows } from './Spend'
+import { useReviewLink } from '../usage/review-link'
+import '../usage/review-tabs.css'
 import './spend.css'
 const AccountAnalysis = lazy(() => import('../usage'))
+const RouteReview = lazy(() => import('../usage/RouteReview'))
 
 type Filter = { model: string; token: string; group: string; requestId: string }
 const none: Filter = { model: '', token: '', group: '', requestId: '' }
@@ -31,7 +34,10 @@ const typeNames: Record<number, string> = {
 const dateText = (at: number) => new Date(at * 1000).toLocaleString('zh-CN', { hour12: false })
 export default function Usage() {
   const { snapshot: s } = useAccount()
-  const [tab, pick] = useState<'site' | 'local' | 'analysis'>(s?.profile ? 'site' : 'local')
+  const arrival = useReviewLink('usage')
+  const [tab, pick] = useState<'site' | 'local' | 'analysis' | 'review'>(
+    arrival ? 'review' : s?.profile ? 'site' : 'local',
+  )
   const [log, setLog] = useState<UsagePage>()
   const [days, setDays] = useState(7)
   const [page, setPage] = useState(1)
@@ -127,14 +133,29 @@ export default function Usage() {
       title="使用记录"
       caption="核对站点账单、模型消耗和本机请求回执。"
       action={
-        <div className="switch-tabs">
-          <button data-active={tab === 'site'} onClick={() => pick('site')}>
+        <div className="switch-tabs ly-review-tabs" role="group" aria-label="使用记录视图">
+          <button data-active={tab === 'site'} aria-pressed={tab === 'site'} onClick={() => pick('site')}>
             站点账单
           </button>
-          <button data-active={tab === 'analysis'} onClick={() => pick('analysis')}>
+          <button
+            data-active={tab === 'analysis'}
+            aria-pressed={tab === 'analysis'}
+            onClick={() => pick('analysis')}
+          >
             用量分析
           </button>
-          <button data-active={tab === 'local'} onClick={() => pick('local')}>
+          <button
+            data-active={tab === 'review'}
+            aria-pressed={tab === 'review'}
+            onClick={() => pick('review')}
+          >
+            方案复盘
+          </button>
+          <button
+            data-active={tab === 'local'}
+            aria-pressed={tab === 'local'}
+            onClick={() => pick('local')}
+          >
             本机回执
           </button>
         </div>
@@ -154,6 +175,10 @@ export default function Usage() {
           )}
           <LocalLedger s={s} lookup={lookup} />
         </>
+      ) : tab === 'review' ? (
+        <Suspense fallback={<Spinner />}>
+          <RouteReview key={s?.profile?.id ?? 'offline'} site={s} lookup={lookup} initial={arrival} />
+        </Suspense>
       ) : !s?.profile ? (
         <Empty
           icon={WalletCards}

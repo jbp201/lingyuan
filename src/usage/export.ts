@@ -27,7 +27,7 @@ type Sheet = {
   width?: number[]
 }
 export type ReportChoices = { names: boolean; details: boolean; ids: boolean }
-function writeBookSheet(book: Workbook, spec: Sheet) {
+export function writeBookSheet(book: Workbook, spec: Sheet) {
   const s = book.addWorksheet(spec.title, {
     properties: { tabColor: { argb: spec.title === '范围与口径' ? 'FF4D45CB' : 'FF118074' } },
   })
