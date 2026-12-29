@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState, useEffect } from 'react'
 import {
   ArrowRight,
+  BookOpenCheck,
   ChevronRight,
   CloudDownload,
   Download,
@@ -12,7 +13,7 @@ import {
   Upload,
   Workflow,
 } from 'lucide-react'
-import { id, go, toast, update, useData, useUI, warn } from '../core/app'
+import { id, go, newChat, scope, toast, update, useData, useUI, warn } from '../core/app'
 import { builtin, portableName, skillCommand, skillById, skillSearch } from '../core/skills'
 import { outputFor } from '../guides/specialists'
 import type { Skill } from '../core/types'
@@ -23,8 +24,30 @@ import { Confirm, Empty, Field, IconButton, Modal, Spinner, Row, errorCaption } 
 import { icons } from './navigation'
 import { useMarket, install, loadCatalog } from '../catalog/market'
 import { Bundles } from './SkillBundles'
+import { PracticePanel, PracticeEditor, type PracticeAction, type PracticeForm } from './SkillPractice'
 import TaskForm, { Shortcuts } from '../guides/TaskForm'
 const FormLibrary = lazy(() => import('../guides/forms/Library'))
+
+// A listing may have the same command as an independent personal skill.
+// Resolve it to one installed record before offering destructive actions.
+function installed(view: Skill, skills: Skill[]) {
+  if (!view.source || builtin.some((item) => item.id === view.id)) return
+  const matches = skills.filter((item) => item.id === view.id)
+  if (matches.length !== 1) return
+  const item = matches[0]
+  if (item === view) return item
+  if (view.source === 'catalog' && item.source === 'catalog' && view.version === item.version) return item
+}
+
+function personalCopy(skill: Skill): Skill {
+  return {
+    ...skill,
+    id: portableName(skill).slice(0, 52) + '-' + id().slice(0, 6),
+    name: skill.name + ' 副本',
+    source: 'local',
+    version: undefined,
+  }
+}
 
 export function serializeSkill(s: Skill) {
   return [
@@ -83,11 +106,20 @@ export function SkillEditor({
   close: () => void
   done: (item: Skill) => void
 }) {
+  const [owner] = useState(scope)
   const [draft, setDraft] = useState(initial)
   const [examples, setExamples] = useState(initial.examples.join('\n'))
   const [problem, setProblem] = useState('')
   const patch = (v: Partial<Skill>) => setDraft({ ...draft, ...v })
   const save = () => {
+    if (owner !== scope()) return setProblem('资料空间已切换，请重新打开技能。')
+    if (
+      previous &&
+      (initial.id !== previous ||
+        initial.source !== 'local' ||
+        installed(initial, useData.getState().skills) !== initial)
+    )
+      return setProblem('原个人技能已变更或移除。请先保留所填内容，再重新打开技能。')
     const item = {
       ...draft,
       name: draft.name.trim(),
@@ -99,6 +131,7 @@ export function SkillEditor({
         .filter(Boolean)
         .slice(0, 8),
       source: 'local' as const,
+      version: undefined,
       system: draft.system.trim(),
     }
     if (!item.name || !item.system) return setProblem('请填写技能名称和工作说明。')
@@ -121,7 +154,7 @@ export function SkillEditor({
         i >= from && step.role === previous ? { ...step, role: item.id, title: item.name } : step,
       )
     update((s) => ({
-      skills: [item, ...s.skills.filter((v) => v.id !== previous)],
+      skills: [item, ...s.skills.filter((v) => !previous || v !== initial)],
       taskForms: previous
         ? s.taskForms.map((t) => (t.role === previous ? { ...t, role: item.id, roleName: item.name } : t))
         : s.taskForms,
@@ -234,6 +267,7 @@ const newSkill = (): Skill => ({
 const PlanEditor = lazy(() => import('../plans/Editor'))
 export default function Skills() {
   const [brief, prepare] = useState<Skill>()
+  const [exerciseForm, setExerciseForm] = useState<PracticeForm>()
   const [plan, createPlan] = useState<WorkPlan>()
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('全部')
@@ -245,10 +279,39 @@ export default function Skills() {
   }, [focusForm])
   const [pick, setPick] = useState<Skill | undefined>(() => skillById(useUI.getState().focusSkill))
   const [editing, setEditing] = useState<{ skill: Skill; previous?: string }>()
-  const [confirm, setConfirm] = useState(false)
+  const [removing, confirm] = useState<{ view: Skill; target: Skill; owner: string }>()
   const favorite = useData((s) => s.favorites)
   const personal = useData((s) => s.skills)
+  const target = pick && installed(pick, personal)
+  const select = (skill?: Skill) => {
+    confirm(undefined)
+    setPick(skill)
+  }
+  const remove = () => {
+    if (!removing || removing.view !== pick) return
+    const { target, owner, view } = removing
+    let removed = false
+    update((s) => {
+      if (scope() !== owner || installed(view, s.skills) !== target) return s
+      removed = true
+      return {
+        skills: s.skills.filter((item) => item !== target),
+        taskForms: s.taskForms.map((t) => (t.role === target.id ? { ...t, role: '' } : t)),
+        favorites: s.favorites.filter((command) => command !== target.id),
+      }
+    })
+    select()
+    if (!removed) toast('技能已变更，请重新打开后核对。此次未移除任何技能。', 'alert')
+  }
   const { catalog, busy, error } = useMarket()
+  useEffect(() => {
+    if (pick?.source === 'catalog' && !catalog) void loadCatalog()
+  }, [pick, catalog])
+  const lesson = (s: Skill) => {
+    const exercise = s.source === 'catalog' && catalog?.practice.get(s.id)
+    return exercise && exercise.version === s.version ? exercise : undefined
+  }
+  const activeLesson = pick && lesson(pick)
   const online = tab === '灵元精选'
   const total = online ? catalog?.skills || [] : [...builtin, ...personal]
   const conflict = (s: Skill) => s.source === 'catalog' && skillById(s.id)?.source === 'local'
@@ -261,44 +324,60 @@ export default function Skills() {
   const handleSkill = (s: Skill, q?: string, onlyInstall = false) => {
     try {
       if (conflict(s)) {
-        setEditing({
-          skill: {
-            ...s,
-            source: 'local',
-            version: undefined,
-            id: s.id.slice(0, 50) + '-' + id().slice(0, 5),
-            name: s.name + ' 副本',
-          },
-        })
+        setEditing({ skill: personalCopy(s) })
         return
       }
       if (installable(s)) {
         const added = install(s)
-        setPick(undefined)
+        select()
         if (!onlyInstall) invokeSkill(added, q)
+      } else if (s.source && !installed(s, useData.getState().skills)) {
+        select()
+        toast('技能已变更，请重新选择。', 'alert')
       } else invokeSkill(s, q)
     } catch (e) {
       warn(e)
     }
   }
-  const tags = ['全部', ...new Set(total.map((s) => s.group))]
-  const list = skillSearch(total, query).filter(
+  const startPractice = (action: PracticeAction) => {
+    if (!pick || !activeLesson || conflict(pick)) return
+    try {
+      const role = installable(pick) ? install(pick) : installed(pick, useData.getState().skills)
+      if (!role || role.source !== 'catalog' || role.version !== activeLesson.version)
+        throw Error('技能已变更，请重新选择。')
+      if (action === 'sample') {
+        newChat(activeLesson.sample, { skillId: role.id, mode: 'chat' })
+      } else {
+        setExerciseForm({ role, action, exercise: activeLesson })
+      }
+    } catch (e) {
+      warn(e)
+    }
+  }
+  const exerciseCount = online ? catalog?.practice.size : 0
+  const tags = ['全部', ...(exerciseCount ? ['带练习'] : []), ...new Set(total.map((s) => s.group))]
+  const list = skillSearch(total, query, (s) => lesson(s)?.title).filter(
     (v) =>
-      (group === '全部' || v.group === group) &&
+      (group === '全部' || (online && group === '带练习' ? !!lesson(v) : v.group === group)) &&
       (tab === '发现' ||
         online ||
         (tab === '我的技能' ? v.source === 'local' || v.source === 'catalog' : favorite.includes(v.id))),
   )
   const file = useRef<HTMLInputElement>(null)
   const toggle = (skill: Skill) =>
-    update((s) => ({
-      favorites: s.favorites.includes(skill.id)
-        ? s.favorites.filter((i) => i !== skill.id)
-        : [skill.id, ...s.favorites],
-    }))
+    update((s) => {
+      if (skill.source && !installed(skill, s.skills)) return s
+      return {
+        favorites: s.favorites.includes(skill.id)
+          ? s.favorites.filter((i) => i !== skill.id)
+          : [skill.id, ...s.favorites],
+      }
+    })
   const upload = async (f?: File) => {
     if (!f) return
+    const owner = scope()
     const incoming = await parseSkill(f)
+    if (owner !== scope()) return
     if (skillById(incoming.id)) incoming.id = incoming.id.slice(0, 50) + '-' + id().slice(0, 5)
     setEditing({ skill: incoming })
   }
@@ -368,7 +447,7 @@ export default function Skills() {
               <div className="categories">
                 {tags.map((t) => (
                   <button data-active={group === t} key={t} onClick={() => setGroup(t)}>
-                    {t}
+                    {online && t === '带练习' ? t + ' ' + exerciseCount : t}
                   </button>
                 ))}
               </div>
@@ -402,10 +481,15 @@ export default function Skills() {
             <div className="skill-grid">
               {list.map((s) => (
                 <article key={s.id} className="skill-card">
-                  <button className="skill-main" onClick={() => setPick(s)}>
+                  <button className="skill-main" onClick={() => select(s)}>
                     <SkillIcon skill={s} size={23} />
                     <strong>{s.name}</strong>
                     <small>{s.description}</small>
+                    {online && lesson(s) && (
+                      <span className="ly-practice-checkpoint">
+                        <BookOpenCheck size={14} /> {lesson(s)?.title}
+                      </span>
+                    )}
                   </button>
                   {!installable(s) && !conflict(s) && (
                     <IconButton
@@ -469,11 +553,18 @@ export default function Skills() {
             <PlanEditor initial={plan} fromFlow="skill" close={() => createPlan(undefined)} />
           </Suspense>
         )}
-        {pick && !editing && !plan && !brief && (
+        {exerciseForm && (
+          <PracticeEditor
+            task={exerciseForm}
+            close={() => setExerciseForm(undefined)}
+            edit={() => setExerciseForm({ ...exerciseForm, action: 'save' })}
+          />
+        )}
+        {pick && !editing && !plan && !brief && !exerciseForm && (
           <Modal
             title={pick.name}
             hint={'/' + skillCommand(pick) + ' · ' + pick.group}
-            close={() => setPick(undefined)}
+            close={() => select()}
             foot={
               <>
                 {!installable(pick) && !conflict(pick) && (
@@ -497,8 +588,12 @@ export default function Skills() {
                       .catch(warn)
                   }
                 />
-                {pick.source && !installable(pick) && (
-                  <IconButton label="移除" icon={Trash2} onClick={() => setConfirm(true)} />
+                {target && !installable(pick) && (
+                  <IconButton
+                    label="移除"
+                    icon={Trash2}
+                    onClick={() => confirm({ view: pick, target, owner: scope() })}
+                  />
                 )}
                 <button
                   className="btn"
@@ -506,13 +601,7 @@ export default function Skills() {
                     setEditing(
                       pick.source === 'local'
                         ? { skill: pick, previous: pick.id }
-                        : {
-                            skill: {
-                              ...pick,
-                              id: portableName(pick).slice(0, 54) + '-' + id().slice(0, 4),
-                              name: pick.name + ' 副本',
-                            },
-                          },
+                        : { skill: personalCopy(pick) },
                     )
                   }
                 >
@@ -536,6 +625,14 @@ export default function Skills() {
             )}
             {conflict(pick) && (
               <p className="footnote">当前账号已有同名个人指令。可先保存独立副本，不会改动个人技能。</p>
+            )}
+            {activeLesson && !conflict(pick) && (
+              <PracticePanel
+                key={pick.id}
+                exercise={activeLesson}
+                before={installable(pick) ? (skillById(pick.id) ? '更新并' : '安装并') : ''}
+                act={startPractice}
+              />
             )}
             {[
               'translate',
@@ -662,21 +759,18 @@ export default function Skills() {
               <summary>查看完整指令</summary>
               <div>{pick.system}</div>
             </details>
-            {confirm && (
+            {removing?.view === pick && (
               <Confirm
                 title="移除此技能？"
                 action="移除"
                 danger
-                close={() => setConfirm(false)}
-                confirm={() => {
-                  update((s) => ({
-                    skills: s.skills.filter((v) => v.id !== pick.id),
-                    taskForms: s.taskForms.map((t) => (t.role === pick.id ? { ...t, role: '' } : t)),
-                    favorites: s.favorites.filter((v) => v !== pick.id),
-                  }))
-                  setPick(undefined)
-                }}
+                close={() => confirm(undefined)}
+                confirm={remove}
               >
+                <p>
+                  {removing.target.source === 'local' ? '个人技能' : '灵元精选'} · {removing.target.name}
+                  （/{removing.target.id}）
+                </p>
                 原有对话保留在本机。引用它的任务模板会保留，使用前需要重新选择技能。
               </Confirm>
             )}
@@ -689,7 +783,7 @@ export default function Skills() {
             close={() => setEditing(undefined)}
             done={(item) => {
               setEditing(undefined)
-              setPick(item)
+              select(item)
             }}
           />
         )}

@@ -5,11 +5,12 @@ import { readPublic } from '../platform'
 import { readData, writeData } from '../core/storage'
 import { safeError, update, toast } from '../core/app'
 import type { Skill } from '../core/types'
+import { practiceOf, type Practice } from './practice'
 
 const location = 'https://tonkenbyg.com/lingyuan/skills/catalog.json'
 const cache = 'market/verified.v1'
 export type Listing = Required<Skill>
-type Catalog = { version: 1; revision: number; skills: Listing[] }
+type Catalog = { version: 1; revision: number; skills: Listing[]; practice: Map<string, Practice> }
 type Panel = { catalog?: Catalog; busy: boolean; error?: string; lastFetched?: number }
 export const useMarket = create<Panel>(() => ({ busy: false }))
 const set = useMarket.setState
@@ -18,7 +19,8 @@ async function verify(raw: string): Promise<Catalog> {
   if (version !== 1 || !Number.isSafeInteger(revision) || !Array.isArray(skills) || skills.length > 500)
     throw new Error('请更新灵元后再获取此版本目录。')
   const ids = new Set(builtin.map((b) => b.id))
-  const list = skills.map((s: Listing) => {
+  const practice = new Map<string, Practice>()
+  const list = skills.map((s: Listing & { practice?: unknown }) => {
     if (
       !s ||
       typeof s.id !== 'string' ||
@@ -34,6 +36,7 @@ async function verify(raw: string): Promise<Catalog> {
     )
       throw new Error('目录中有不兼容的技能。')
     ids.add(s.id)
+    if (s.practice != null) practice.set(s.id, practiceOf(s, s.practice))
     return {
       id: s.id,
       version: s.version,
@@ -47,11 +50,14 @@ async function verify(raw: string): Promise<Catalog> {
       system: s.system,
     }
   })
-  return { version, revision, skills: list }
+  return { version, revision, skills: list, practice }
 }
 export async function loadCatalog(force = false) {
   const current = useMarket.getState()
-  if (current.busy || (!force && current.catalog && Date.now() - (current.lastFetched || 0) < 900000))
+  if (
+    current.busy ||
+    (!force && current.catalog && (!navigator.onLine || Date.now() - (current.lastFetched || 0) < 900000))
+  )
     return
   set({ busy: true, error: undefined })
   const ctrl = new AbortController()

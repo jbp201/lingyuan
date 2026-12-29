@@ -1,0 +1,157 @@
+.ly-practice {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: clamp(14px, 3vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(
+    146deg,
+    color-mix(in srgb, var(--accent) 6%, var(--surface)),
+    var(--surface) 58%
+  );
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ly-practice-kicker,
+.ly-practice-run,
+.ly-practice-actions,
+.ly-practice-checkpoint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ly-practice-kicker,
+.ly-practice-checkpoint {
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 12px;
+}
+.ly-practice-checkpoint {
+  gap: 5px;
+}
+.ly-practice h3 {
+  line-height: 1.45;
+  font-size: 17px;
+  margin: 0;
+}
+.ly-practice p {
+  margin: 0;
+  line-height: 1.75;
+}
+.ly-practice-material {
+  user-select: text;
+  white-space: pre-wrap;
+}
+.ly-practice details {
+  border-radius: 10px;
+  background: var(--panel);
+  padding-inline: 12px;
+  font-size: 13px;
+}
+.ly-practice summary {
+  padding-block: 11px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.ly-practice ul {
+  margin: 0;
+  padding: 0 0 12px;
+  display: grid;
+  gap: 6px;
+}
+.ly-practice li {
+  display: flex;
+  gap: 6px;
+  line-height: 1.65;
+}
+.ly-practice li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--success);
+}
+.ly-practice small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.ly-practice-template {
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.ly-practice-template mark {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin-inline: 3px;
+  box-decoration-break: clone;
+}
+.ly-practice-quiz fieldset {
+  border: 0;
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.ly-practice-quiz legend {
+  padding: 0 0 9px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.ly-practice-quiz button {
+  padding: 8px 12px;
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  line-height: 1.55;
+}
+.ly-practice-quiz button b {
+  color: var(--accent);
+  font-family: var(--mono);
+}
+.ly-practice-quiz button[data-outcome='correct'] {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 9%, var(--surface));
+}
+.ly-practice-quiz button[data-outcome='retry'] {
+  border-color: var(--warning);
+}
+.ly-practice-result {
+  padding-block: 9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ly-practice-actions {
+  margin-top: 4px;
+}
+.ly-practice .btn,
+.ly-practice .text-btn {
+  min-height: 38px;
+}
+@media (max-width: 540px) {
+  .ly-practice .btn,
+  .ly-practice .text-btn,
+  .ly-practice summary {
+    min-height: 44px;
+  }
+  .ly-practice-run,
+  .ly-practice-actions {
+    gap: 5px 12px;
+  }
+  .ly-practice summary {
+    padding-block: 13px;
+  }
+}

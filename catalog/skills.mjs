@@ -1,3 +1,5 @@
+import { practiceFor } from './practice.mjs'
+import { classroom } from './classroom.mjs'
 import { fieldGuides } from './field-guides.mjs'
 import { professional } from './professional.mjs'
 const lessons = [
@@ -275,7 +277,7 @@ const palette = {
   创意: 'rose',
   生活: 'amber',
 }
-export const catalog = [...lessons, ...fieldGuides, ...professional].map(
+export const catalog = [...lessons, ...fieldGuides, ...professional, ...classroom].map(
   ([id, name, group, icon, description, system, ...examples]) => ({
     id,
     name,
@@ -286,5 +288,6 @@ export const catalog = [...lessons, ...fieldGuides, ...professional].map(
     examples,
     version: 1,
     accent: palette[group],
+    ...practiceFor(id, name),
   }),
 )

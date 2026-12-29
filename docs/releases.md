@@ -45,7 +45,7 @@ Android 签名、SDK 和构建见 [Android 文档](android.md)。发布新版时
 ```powershell
 $env:LINGYUAN_MARKET_SIGNING_KEY = 'D:\Signing\catalog.pem'
 $env:LINGYUAN_MIRRORED = 'apk,exe,zip,guide'
-node scripts/release-index.mjs 3.3.0 33001 2026-12-29 '灵元工作台正式版'
+node scripts/release-index.mjs 3.3.0 33002 2026-12-29 '灵元工作台正式版'
 npm run release:check -- release/3.3.0 3.3.0
 ```
 

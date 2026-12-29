@@ -410,7 +410,7 @@ export function commandSkill(text: string) {
     list.find((s) => normalize(s.name) === q)
   )
 }
-export function skillSearch(skills: Skill[], text: string) {
+export function skillSearch(skills: Skill[], text: string, more?: (skill: Skill) => string | undefined) {
   const q = normalize(text).replace(/^\//, '').trim()
   if (!q) return skills
   const words = q.split(/\s+/)
@@ -418,7 +418,7 @@ export function skillSearch(skills: Skill[], text: string) {
     const name = normalize(skill.name)
     const alias = skillCommand(skill)
     const terms = normalize(
-      [skill.id, alias, name, skill.group, skill.description, ...skill.examples].join(' '),
+      [skill.id, alias, name, skill.group, skill.description, ...skill.examples, more?.(skill)].join(' '),
     )
     const score =
       skill.id === q
