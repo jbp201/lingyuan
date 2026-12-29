@@ -9,14 +9,15 @@ import {
   scope,
   threadById,
   toast,
+  update,
   safeError,
   warn,
 } from '../core/app'
 import { busy, notifyThread, submit } from '../core/runner'
-import { selectConversation } from '../core/conversation-model'
+import { currentActor } from './actors'
 import { useCode } from '../core/workspace'
 import { settledPart } from './state'
-import type { Thread, Binding } from '../core/types'
+import type { Thread } from '../core/types'
 import {
   isProduct,
   codeProduct,
@@ -87,6 +88,38 @@ export function addPlan(value: WorkPlan, project?: string, local = data().privat
   void saveLocal().catch(warn)
 }
 
+export function freshPlan(plan: WorkPlan): WorkPlan {
+  return {
+    title: plan.title,
+    goal: plan.goal,
+    updated: Date.now(),
+    createdBy: 'user',
+    steps: plan.steps.map(({ title, task, product, check, role, binding }) => ({
+      title,
+      task,
+      product,
+      check,
+      role,
+      binding,
+      id: id(),
+    })),
+  }
+}
+
+export function storeTemplate(value: WorkPlan, name: string) {
+  const plan = clean(freshPlan({ ...value, title: name }))
+  const existing = data().planTemplates ?? []
+  if (existing.some((item) => item.title === plan.title)) throw Error('同名模板已存在，请换个名字。')
+  update({ planTemplates: [{ ...plan, id: id() }, ...existing] })
+  void saveLocal().catch(warn)
+  toast('已保存模板「' + plan.title + '」')
+}
+
+export function removeTemplate(key: string) {
+  update((s) => ({ planTemplates: s.planTemplates?.filter((item) => item.id !== key) }))
+  void saveLocal().catch(warn)
+}
+
 export function putPlan(tid: string, origin: string, next: WorkPlan, previous?: number) {
   const t = threadById(tid)
   if (!t) throw Error('请重新打开原对话。')
@@ -140,7 +173,11 @@ export type RunSelection = {
   all: boolean
   carryFiles: boolean
 }
-export async function executePlan(tid: string, choice: RunSelection, selected: Binding) {
+export async function executePlan(
+  tid: string,
+  choice: RunSelection,
+  confirmed: Map<string, string | undefined>,
+) {
   const { thread, plan } = current(tid, choice.origin)
   editable(thread)
   const { next } = summarize(thread, choice.origin, plan)
@@ -155,7 +192,6 @@ export async function executePlan(tid: string, choice: RunSelection, selected: B
     all: choice.all,
   }
   const live = () => scope() === owner && jobs().active[tid]?.token === job.token
-  const fixed = JSON.stringify(selected.route)
   set((s) => ({ active: { ...s.active, [tid]: job }, messages: { ...s.messages, [choice.origin]: '' } }))
   let completed = 0
   let message = ''
@@ -184,17 +220,18 @@ export async function executePlan(tid: string, choice: RunSelection, selected: B
       const step = row.step
       const problem = planBlock(source, step)
       if (problem) throw Error(problem)
-      const binding = selectConversation(source, source.project, undefined, true)
-      if (!binding || binding.id !== selected.id || JSON.stringify(binding.route) !== fixed)
-        throw Error('对话的模型方案已变更或不可用，请重新核对。')
+      const actor = currentActor(source, step)
+      if (actor.problem) throw Error(actor.problem)
+      if (!actor.binding || !actor.signature || actor.signature !== confirmed.get(step.id))
+        throw Error('此步的技能或模型方案已变更，请重新核对。')
       set((s) => ({ active: { ...s.active, [tid]: { ...s.active[tid], step: step.id } } }))
       const refId = id()
       await submit({
         thread: tid,
         refId,
-        binding,
+        binding: actor.binding,
         quiet: true,
-        skill: source.skill,
+        skill: actor.skill?.id,
         mode: stepMode(step.product),
         carryFiles: choice.carryFiles,
         text: stepText(now, step, index),

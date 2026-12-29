@@ -435,7 +435,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
     <section className="agent-msg">
       <div className="msg-name">
         <Mark size={25} />
-        <b>{skillById(m.skill)?.name || '灵元'}</b>
+        <b>{m.skillName || skillById(m.skill)?.name || '灵元'}</b>
         <span>{m.model}</span>
         {m.duration != null && <small>{(m.duration / 1000).toFixed(1)} 秒</small>}
       </div>

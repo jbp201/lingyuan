@@ -26,7 +26,8 @@ import { go, id, openPlan, openThread, show, toast, ui, warn } from '../core/app
 import { copyText } from '../core/clipboard'
 import { earlierMaterials } from '../core/history'
 import RemoteStep from './RemoteStep'
-import { useConversationModel } from '../core/conversation-model'
+import { useActors } from './actors'
+import { skillById } from '../core/skills'
 import { busy } from '../core/runner'
 import type { Thread, ChatEntry } from '../core/types'
 import { platform } from '../platform'
@@ -84,20 +85,31 @@ export function AnswerToPlan({ thread, entry }: Ref) {
 }
 type RunProps = { thread: Thread; plan: WorkPlan; summary: PlanSummary; origin: string; close: () => void }
 function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
-  const { saved, problem, binding } = useConversationModel(thread)
+  const { choose, bindings, snapshot } = useActors(thread)
   const [all, together] = useState(false)
   const candidates = summary.rows.filter((r) => !settledPart(r.result.state))
   const next = candidates[0]
   const repeat = !!next?.attempts.length
-  const available = all && !repeat ? candidates : candidates.slice(0, 1)
+  const retryIndex = candidates.findIndex((r) => r.attempts.length)
+  const available =
+    all && !repeat
+      ? retryIndex > 0
+        ? candidates.slice(0, retryIndex)
+        : candidates
+      : candidates.slice(0, 1)
+  const actors = available.map((r) => choose(r.step))
+  const needsChoice = actors.some((a, i) => !a.binding && !available[i].step.binding)
+  const problem = actors.find((a) => a.problem)?.problem
+  const pinnedIssue = actors.some((a, i) => a.missingRole || (!a.binding && !!available[i].step.binding))
+  const combinations = new Set(actors.map((a) => a.id).filter(Boolean))
   const files = thread.usePriorMaterials === false ? [] : earlierMaterials(thread.entries, [])
   const [reuse, allow] = useState(files.length > 0)
   const blocked = available.map((r) => planBlock(thread, r.step)).find(Boolean)
   const start = () => {
     if (!next) return
-    if (!binding) {
+    if (needsChoice) {
       close()
-      show({ activeDialog: saved ? 'route' : 'login' })
+      show({ activeDialog: bindings.length || snapshot?.profile ? 'route' : 'login' })
       return
     }
     close()
@@ -106,7 +118,7 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
     void executePlan(
       thread.id,
       { origin, step: next.step.id, updated: plan.updated, all: all && !repeat, carryFiles: reuse },
-      binding,
+      new Map(available.map((r, i) => [r.step.id, actors[i].signature])),
     ).catch(warn)
   }
   return (
@@ -120,9 +132,17 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
           <button className="btn" onClick={close}>
             取消
           </button>
-          <button className="btn primary" disabled={!next || !!blocked || !!busy(thread)} onClick={start}>
+          <button
+            className="btn primary"
+            disabled={!next || !!blocked || pinnedIssue || !!busy(thread)}
+            onClick={start}
+          >
             <Play size={15} />
-            {!binding ? '选择模型' : repeat ? '核对后重试' : '执行 ' + available.length + ' 步'}
+            {needsChoice && !pinnedIssue
+              ? '选择模型'
+              : repeat
+                ? '核对后重试'
+                : '执行 ' + available.length + ' 步'}
           </button>
         </>
       }
@@ -140,21 +160,27 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
           </button>
         </div>
       )}
+      {combinations.size > 1 && (
+        <p className="alert-panel">
+          本次将使用 {combinations.size} 个模型方案。后续方案可能收到近期对话、前面步骤的回答和工具结果。
+        </p>
+      )}
       <div className="ly-run-parts">
-        {available.map(({ step }) => (
+        {available.map(({ step }, i) => (
           <div key={step.id}>
             <small>{products[step.product]}</small>
             <strong>{step.title}</strong>
+            <div className="ly-run-actor" data-issue={!!actors[i].problem}>
+              <b>{actors[i].roleName}</b>
+              {actors[i].alias && <span>{actors[i].alias}</span>}
+              <span>{actors[i].problem || actors[i].label}</span>
+            </div>
             <p>{step.task}</p>
             {step.check && <p>验收要点　{step.check}</p>}
           </div>
         ))}
       </div>
       <div className="ly-run-account">
-        <div>
-          <small>本次方案</small>
-          <b>{binding ? binding.name + ' · ' + binding.route.model : '尚未选择'}</b>
-        </div>
         {!!files.length && (
           <div>
             <span>沿用近期文字材料</span>
@@ -178,7 +204,12 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
           如遇未获批准的操作、交付缺失、模型变更或新要求，后续步骤将暂停。可在本步完成后暂停。
         </p>
       )}
-      {(blocked || problem) && <p className="alert-panel">{blocked || problem}</p>}
+      {all && retryIndex > 0 && <p className="footnote">到上次需要重试的步骤前暂停，避免重复操作。</p>}
+      {(blocked || problem) && (
+        <p className="alert-panel">
+          {blocked || (pinnedIssue ? '请返回「调整计划」，重新选择已失效的技能或模型方案。' : problem)}
+        </p>
+      )}
     </Modal>
   )
 }
@@ -203,9 +234,22 @@ function Receipt({
     }
   }
   const jump = result.message
+  const receipt = row.attempts.at(-1)
   const related = jump && thread.entries.some((m) => m.id === jump)
   return (
     <div className="ly-step-detail">
+      {!thread.origin && receipt && (
+        <p>
+          <b>上次执行</b>　
+          {[
+            receipt.skill ? receipt.skillName || skillById(receipt.skill)?.name || '已移除技能' : '灵元通用',
+            receipt.routeName,
+            receipt.model,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
       <p>{step.task}</p>
       {step.check && (
         <p>
@@ -312,7 +356,7 @@ export function PlanCard({ thread, entry }: Ref) {
   const plan = entry.plan!
   const origin = entry.id
   const job = usePlanJobs((s) => s.active[thread.id])
-  const paused = usePlanJobs(s=>s.messages[origin])
+  const paused = usePlanJobs((s) => s.messages[origin])
   const [opened, display] = useState<string>()
   const [panel, pick] = useState<'edit' | 'start' | 'more' | 'edit-copy' | 'usage'>()
   const locked = !!job || !!busy(thread)
@@ -392,6 +436,7 @@ export function PlanCard({ thread, entry }: Ref) {
                   <b>{step.title}</b>
                   <small>
                     {products[step.product]}
+                    {!thread.origin && step.role && ' · ' + (skillById(step.role)?.name || '技能已移除')}
                     {r.attempts.length > 1 ? ' · 第 ' + r.attempts.length + ' 次' : ''}
                   </small>
                 </span>
@@ -403,7 +448,7 @@ export function PlanCard({ thread, entry }: Ref) {
           )
         })}
       </div>
-      {next && paused && !job && paused!==next.result.note && <p className="ly-pause-cause">{paused}</p>}
+      {next && paused && !job && paused !== next.result.note && <p className="ly-pause-cause">{paused}</p>}
       <div className="ly-plan-foot">
         {!thread.origin && (
           <button className="text-btn" disabled={locked} onClick={() => pick('edit')}>

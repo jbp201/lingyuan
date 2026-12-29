@@ -45,6 +45,8 @@ import { readData, writeData } from '../core/storage'
 import { activityFor } from '../core/activity'
 import { pendingQuestion } from '../core/questions'
 import { resolveStep, type StepRequest } from '../plans/transfer'
+import { currentActor } from '../plans/actors'
+import { planBlock, usePlanJobs } from '../plans/actions'
 import {
   busy,
   answerQuestion,
@@ -329,16 +331,21 @@ export function cloudDevices() {
 }
 const time = () => Date.now()
 useData.subscribe((state, previous) => {
-  if(hub().loaded&&hub().requests.some(r=>r.part)&&(state.threads!==previous.threads||state.syncConversations!==previous.syncConversations)){
-    const stale=hub().requests.filter(r=>{
-      if(!r.part)return false
-      const original=threadById(r.thread)
-      if(original?.entries.some(e=>e.role==='user'&&e.id===r.id))return false
-      return !state.syncConversations || !resolveStep(original,r.part)
+  if (
+    hub().loaded &&
+    hub().requests.some((r) => r.part) &&
+    (state.threads !== previous.threads || state.syncConversations !== previous.syncConversations)
+  ) {
+    const stale = hub().requests.filter((r) => {
+      if (!r.part) return false
+      const original = threadById(r.thread)
+      if (original?.entries.some((e) => e.role === 'user' && e.id === r.id)) return false
+      return !state.syncConversations || !resolveStep(original, r.part)
     })
-    if(stale.length){
-      void patch({requests:hub().requests.filter(r=>!stale.includes(r))}).catch(warn)
-      for(const row of stale)void receipt(row.peer,row.id,'原计划或任务进度已更新，旧请求已失效，请刷新。').catch(warn)
+    if (stale.length) {
+      void patch({ requests: hub().requests.filter((r) => !stale.includes(r)) }).catch(warn)
+      for (const row of stale)
+        void receipt(row.peer, row.id, '原计划或任务进度已更新，旧请求已失效，请刷新。').catch(warn)
     }
   }
   if (hub().loaded && state.syncConversations !== previous.syncConversations) {
@@ -722,10 +729,17 @@ async function executeRequest(item: HandOff) {
   const original = item.thread ? threadById(item.thread) : undefined
   if (item.thread && (!original || original.origin || original.private))
     throw new Error('原始对话已删除或停止共享。')
-  const bound = selectConversation(original, original?.project, undefined, true)
-  if (!bound) throw new Error('原设备的对话方案不可用，请在本机检查模型、分组和令牌。')
   const action = item.part && resolveStep(original, item.part)
   if (item.part && !action) throw new Error('原计划已变化，请拒绝这次旧请求，再让对方刷新。')
+  const actor = action && original && currentActor(original, action.step)
+  if (action && original) {
+    if (usePlanJobs.getState().active[original.id])
+      throw Error('本机正在执行这个计划，请稍后核对最新进度。')
+    const message = planBlock(original, action.step) || actor?.problem
+    if (message) throw Error(message)
+  }
+  const bound = actor ? actor.binding : selectConversation(original, original?.project, undefined, true)
+  if (!bound) throw new Error('原设备的对话方案不可用，请在本机检查模型、分组和令牌。')
   const tid = await submit({
     thread: original?.id,
     text: action?.text ?? item.text,
@@ -749,7 +763,7 @@ async function executeRequest(item: HandOff) {
     project: original?.project,
     origin: peer.name,
     sentBy: peerKey(peer),
-    skill: original?.skill || item.skill,
+    skill: actor ? actor.skill?.id : original?.skill || item.skill,
     refId: item.id,
   })
   await saveLocal()
@@ -984,7 +998,7 @@ async function takeTask(item: HandOff) {
     !item.work &&
     !inBackground() &&
     peer.permission.autoStart &&
-    selectConversation(threadById(item.thread), undefined, undefined, true) &&
+    (item.part || selectConversation(threadById(item.thread), undefined, undefined, true)) &&
     Math.abs(Date.now() - item.when) < 300000
   ) {
     try {

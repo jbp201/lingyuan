@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { ChevronRight, Plus, Workflow } from 'lucide-react'
 import { id, newest, openStudio, update, useData, warn, ui } from '../core/app'
 import { getBinding } from '../core/models'
@@ -7,6 +7,36 @@ import { runWorkflow, saveProgress, stopWorkflow, useJobs } from '../core/workfl
 import type { Flow, WorkflowStep } from '../core/types'
 import { Field, Modal, Page, Row, Spinner } from './primitives'
 import { Markdown } from './Markdown'
+import { maxParts, type Product, type WorkPlan } from '../plans/state'
+
+const PlanEditor = lazy(() => import('../plans/Editor'))
+const suggested: Partial<Record<string, Product>> = {
+  'office-clerk': 'document',
+  'minutes-mail': 'document',
+  academic: 'document',
+  evidence: 'bibliography',
+  slides: 'slides',
+  spreadsheet: 'sheet',
+  'calendar-study': 'schedule',
+  scene: 'scene',
+}
+function flowPlan(flow: Flow): WorkPlan {
+  return {
+    title: flow.title,
+    goal: flow.description,
+    updated: Date.now(),
+    createdBy: 'user',
+    steps: flow.steps.map((s) => ({
+      id: id(),
+      role: s.role,
+      binding: s.binding,
+      title: s.title,
+      task: s.task || skillById(s.role)?.description || '',
+      check: '',
+      product: Object.hasOwn(suggested, s.role) ? suggested[s.role]! : 'answer',
+    })),
+  }
+}
 const presets: Flow[] = (
   [
     [
@@ -46,6 +76,7 @@ export default function Workflows() {
   const { workflowRuns, flows, bindings } = useData()
   const [current, set] = useState<string>()
   const [draft, edit] = useState<Flow | undefined>(() => ui().flowDraft)
+  const [plan, createPlan] = useState<WorkPlan>()
   const { active, errors } = useJobs()
   const busy = current ? active[current] : undefined
   const issue = current ? errors[current] : undefined
@@ -214,7 +245,7 @@ export default function Workflows() {
               <strong>{flow.title}</strong>
               <small>{flow.description || flow.steps.map((s) => s.title).join(' / ')}</small>
             </button>
-            <div className="row spread">
+            <div className="row wrap spread">
               <button
                 className="text-btn"
                 onClick={() =>
@@ -223,6 +254,11 @@ export default function Workflows() {
               >
                 编辑方案
               </button>
+              {flow.steps.length > 0 && flow.steps.length <= maxParts && (
+                <button className="text-btn" onClick={() => createPlan(flowPlan(flow))}>
+                  转为计划
+                </button>
+              )}
               <button className="text-btn" onClick={() => start(flow)}>
                 {flow.steps.length} 步 · 开始
                 <ChevronRight size={14} />
@@ -231,6 +267,11 @@ export default function Workflows() {
           </article>
         ))}
       </div>
+      {plan && (
+        <Suspense fallback={<Spinner />}>
+          <PlanEditor initial={plan} fromFlow close={() => createPlan(undefined)} />
+        </Suspense>
+      )}
       {workflowRuns.length > 0 && (
         <>
           <h2 className="section-title">运行记录</h2>

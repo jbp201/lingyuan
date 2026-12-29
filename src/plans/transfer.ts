@@ -47,7 +47,7 @@ export function resolveStep(t: Thread | undefined, ref: StepRequest) {
     title: step.title,
     product: step.product,
   }
-  return { planStep, mode: stepMode(step.product), text: stepText(plan, step, index) }
+  return { step, planStep, mode: stepMode(step.product), text: stepText(plan, step, index) }
 }
 
 export function readStepLink(item: PlanLink | undefined, clean: Clean): PlanLink | undefined {

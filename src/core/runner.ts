@@ -409,6 +409,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     state: 'running',
     model: binding.route.model,
     routeName: binding.name,
+    skillName: skillById(user.skill)?.name,
     web: user.web,
     skill: user.skill,
     mode: user.mode,

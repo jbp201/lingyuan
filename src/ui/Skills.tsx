@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import {
   ArrowRight,
   ChevronRight,
@@ -14,7 +14,9 @@ import {
 } from 'lucide-react'
 import { id, go, toast, update, useData, useUI, warn } from '../core/app'
 import { builtin, skillById, skillSearch } from '../core/skills'
+import { notifyThread } from '../core/runner'
 import type { Skill } from '../core/types'
+import { emptyPart, type WorkPlan } from '../plans/state'
 import { platform } from '../platform'
 import { SkillIcon, invokeSkill } from './Composer'
 import { Confirm, Empty, Field, IconButton, Modal, Spinner, Row, errorCaption } from './primitives'
@@ -104,6 +106,15 @@ export function SkillEditor({
       return setProblem('这个指令已有技能在使用，请换一个指令。')
     if (item.system.length > 32000) return setProblem('请将工作说明精简到 32000 字以内。')
     const changed = previous && previous !== item.id
+    const affected: string[] = []
+    const renamePlan = <T extends WorkPlan>(plan: T): T => {
+      if (!changed || !plan.steps.some((s) => s.role === previous)) return plan
+      return {
+        ...plan,
+        updated: Math.max(plan.updated + 1, Date.now()),
+        steps: plan.steps.map((s) => (s.role === previous ? { ...s, role: item.id } : s)),
+      }
+    }
     const rename = (steps: import('../core/types').WorkflowStep[], from = 0) =>
       steps.map((step, i) =>
         i >= from && step.role === previous ? { ...step, role: item.id, title: item.name } : step,
@@ -112,6 +123,7 @@ export function SkillEditor({
       skills: [item, ...s.skills.filter((v) => v.id !== previous)],
       favorites: s.favorites.map((v) => (v === previous ? item.id : v)),
       flows: changed ? s.flows.map((f) => ({ ...f, steps: rename(f.steps) })) : s.flows,
+      planTemplates: changed ? s.planTemplates?.map(renamePlan) : s.planTemplates,
       workflowRuns: changed
         ? s.workflowRuns.map((r) =>
             r.flow.steps.some((step, i) => i >= r.outputs.length && step.role === previous)
@@ -120,9 +132,27 @@ export function SkillEditor({
           )
         : s.workflowRuns,
       threads: changed
-        ? s.threads.map((t) => (!t.origin && t.skill === previous ? { ...t, skill: item.id } : t))
+        ? s.threads.map((t) => {
+            if (t.origin) return t
+            const inherited = t.skill === previous
+            if (!inherited && !t.entries.some((e) => e.plan?.steps.some((step) => step.role === previous)))
+              return t
+            const entries = t.entries.map((e) => {
+              if (!e.plan) return e
+              const plan = renamePlan(e.plan)
+              return plan === e.plan ? e : { ...e, plan }
+            })
+            affected.push(t.id)
+            return {
+              ...t,
+              entries,
+              skill: inherited ? item.id : t.skill,
+              updated: Math.max(t.updated + 1, Date.now()),
+            }
+          })
         : s.threads,
     }))
+    for (const key of affected) notifyThread(key, true)
     done(item)
     toast('技能已保存，输入 /' + item.id + ' 即可使用')
   }
@@ -199,7 +229,9 @@ const newSkill = (): Skill => ({
   accent: 'indigo',
   source: 'local',
 })
+const PlanEditor = lazy(() => import('../plans/Editor'))
 export default function Skills() {
+  const [plan, createPlan] = useState<WorkPlan>()
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('全部')
   const [tab, setTab] = useState('发现')
@@ -406,7 +438,12 @@ export default function Skills() {
             }
           />
         )}
-        {pick && !editing && (
+        {plan && (
+          <Suspense fallback={<Spinner />}>
+            <PlanEditor initial={plan} fromFlow="skill" close={() => createPlan(undefined)} />
+          </Suspense>
+        )}
+        {pick && !editing && !plan && (
           <Modal
             title={pick.name}
             hint={'/' + pick.id + ' · ' + pick.group}
@@ -518,6 +555,31 @@ export default function Skills() {
                   icon={icons.box}
                   note="调整部件、颜色与灯光，导出模型"
                   onClick={() => go('creative')}
+                />
+              </div>
+            )}
+            {!installable(pick) && !conflict(pick) && (
+              <div className="group-list">
+                <Row
+                  title="用技能创建计划"
+                  icon={Workflow}
+                  note="为不同步骤分配技能，核对后再执行"
+                  onClick={() =>
+                    createPlan({
+                      title: pick.name + ' · 工作计划',
+                      goal: '',
+                      createdBy: 'user',
+                      updated: Date.now(),
+                      steps: [
+                        {
+                          ...emptyPart(),
+                          title: pick.name,
+                          role: pick.id,
+                          task: pick.description || pick.examples[0] || '',
+                        },
+                      ],
+                    })
+                  }
                 />
               </div>
             )}

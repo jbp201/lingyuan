@@ -1,4 +1,10 @@
-.ly-pause-cause{padding:11px 12px;font-size:13px;border-radius:12px;color:var(--warning);background:var(--panel)}
+.ly-pause-cause {
+  padding: 11px 12px;
+  font-size: 13px;
+  border-radius: 12px;
+  color: var(--warning);
+  background: var(--panel);
+}
 .ly-step-result {
   display: flex;
   align-items: center;
@@ -280,6 +286,98 @@
   white-space: nowrap;
   overflow: hidden;
   font-weight: 600;
+}
+.ly-plan-preview em {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-style: normal;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.ly-step-assignment {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.ly-step-assignment :is(.field, select) {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.ly-step-assignment .footnote {
+  margin: 0;
+  overflow-wrap: anywhere;
+  grid-column: 1/-1;
+}
+.ly-step-assignment p span {
+  display: block;
+}
+.ly-step-assignment [data-issue='true'],
+.ly-run-actor[data-issue='true'] span:last-child {
+  color: var(--warning);
+}
+.ly-plan-save {
+  margin: 12px 8px 6px;
+  vertical-align: middle;
+}
+.ly-plan-saved {
+  margin: 0 0 18px;
+}
+.ly-plan-saved > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  min-height: 38px;
+}
+.ly-plan-saved > div + div {
+  border-bottom: 1px solid var(--line);
+}
+.ly-pick-template {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  padding: 10px 0;
+  font-size: 14px;
+  text-align: left;
+  color: var(--accent);
+}
+.ly-pick-template span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+.ly-pick-template small {
+  color: var(--muted);
+}
+.ly-run-actor {
+  display: flex;
+  gap: 4px 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block: 10px;
+  background: var(--plan-muted);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--text);
+  line-height: 1.55;
+  font-size: 13px;
+}
+.ly-run-actor b {
+  color: var(--accent);
+  font-weight: 650;
+}
+.ly-run-actor span:last-child {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
 }
 .ly-plan-preview small,
 .ly-plan-preview svg {

@@ -29,8 +29,10 @@ import {
   warn,
   when,
 } from '../core/app'
-import { useAccount, providerName } from '../core/models'
-import { applyLabels, useConversationModel } from '../core/conversation-model'
+import { useAccount } from '../core/models'
+import { applyLabels } from '../core/conversation-model'
+import { useActors } from '../plans/actors'
+import { resolveStep } from '../plans/transfer'
 import { modeLabels } from '../core/runner'
 import { builtin, skillById } from '../core/skills'
 import type { Mode } from '../engine'
@@ -277,7 +279,10 @@ export function RequestInbox() {
   const original = useData((s) =>
     current?.thread ? s.threads.find((t) => t.id === current.thread) : undefined,
   )
-  const plan = useConversationModel(original)
+  const part = current?.part && resolveStep(original, current.part)
+  const plan = useActors(original).choose(part?.step)
+  const stale = !!current?.part && !part
+  const editPlan = stale || (!!part && (plan.missingRole || (!!part.step.binding && !plan.binding)))
   const needsModel = !!current && !current.recent && !current.work
   const [choosing, choose] = useState(false)
   const target = useHub((s) =>
@@ -285,12 +290,12 @@ export function RequestInbox() {
   )
   const [busy, wait] = useState(false)
   const [issue, problem] = useState('')
-  useEffect(()=>{
-    if(current?.part&&!busy&&!requests.some(r=>r.id===current.id)) {
+  useEffect(() => {
+    if (current?.part && !busy && !requests.some((r) => r.id === current.id)) {
       select(undefined)
       toast('这项计划请求已结束，请查看最新进度。')
     }
-  },[current,busy,requests])
+  }, [current, busy, requests])
   if (!requests.length && !current) return null
   const send = async (allow: boolean) => {
     if (!current) return
@@ -368,7 +373,9 @@ export function RequestInbox() {
                 <button
                   className="btn primary"
                   disabled={
-                    busy || !!(current.recent && !target?.permission.share) || (needsModel && !plan.binding)
+                    busy ||
+                    !!(current.recent && !target?.permission.share) ||
+                    (needsModel && (editPlan || !plan.binding))
                   }
                   onClick={() => (current.recent ? choose(true) : void send(true))}
                 >
@@ -394,29 +401,32 @@ export function RequestInbox() {
               </details>
             )}
             {needsModel &&
-              (plan.binding ? (
+              (plan.binding && !editPlan ? (
                 <div className="ly-task-price">
-                  <small>执行方案 · {applyLabels[plan.source]}</small>
-                  <strong>{plan.binding.name}</strong>
+                  <small>执行方案 · {part?.step.binding ? '步骤指定' : applyLabels[plan.source]}</small>
+                  <strong>{plan.alias || plan.label}</strong>
                   <span>
-                    {providerName(plan.binding.route)} · {plan.binding.route.model} ·{' '}
+                    {plan.alias && plan.label + ' · '}
                     {plan.binding.route.protocol}
                   </span>
+                  {part && <span>执行技能 · {plan.roleName}</span>}
                 </div>
               ) : (
                 <div className="ly-task-price">
-                  <strong>{plan.problem || '本机尚未选择模型方案'}</strong>
+                  <strong>
+                    {stale ? '原计划已变化，请刷新后核对。' : plan.problem || '本机尚未选择模型方案'}
+                  </strong>
                   <button
                     className="text-btn"
                     onClick={() => {
                       select(undefined)
                       if (original && !original.origin) {
                         openThread(original.id)
-                        show({ activeDialog: 'route' })
+                        if (!editPlan) show({ activeDialog: 'route' })
                       } else go('models')
                     }}
                   >
-                    选择可用方案
+                    {editPlan ? '核对原计划' : '选择可用方案'}
                   </button>
                 </div>
               ))}

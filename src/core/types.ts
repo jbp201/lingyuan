@@ -115,6 +115,7 @@ export type ChatEntry = {
   state?: WorkState
   model?: string
   routeName?: string
+  skillName?: string
   bindingId?: string
   web?: WebMode
   info?: string
@@ -209,6 +210,7 @@ export type Data = {
   activeBinding: string
   bindings: Binding[]
   flows: Flow[]
+  planTemplates?: (WorkPlan & { id: string })[]
   workflowRuns: FlowProgress[]
   defaultMode: Mode
   thinking: Thinking

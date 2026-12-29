@@ -4,6 +4,8 @@ import { data, safeError, useData } from '../core/app'
 import type { Thread } from '../core/types'
 import { Field, IconButton, Modal, Toggle, errorCaption } from '../ui/primitives'
 import { addPlan, putPlan } from './actions'
+import { useActors } from './actors'
+import { Assign, MyTemplates, SaveTemplate } from './Assignments'
 import {
   emptyPart,
   maxParts,
@@ -16,10 +18,11 @@ import {
 } from './state'
 import './plan.css'
 
-type Template = { title: string; goal: string; steps: [string, Product, string, string][] }
+type Template = { title: string; goal: string; roles: string[]; steps: [string, Product, string, string][] }
 const examples: Template[] = [
   {
     title: '课题开题',
+    roles: ['research-team', 'evidence', 'academic', 'defense'],
     goal: '准备一份能够和导师讨论的开题材料，不填补缺失的数据或文献。',
     steps: [
       [
@@ -50,6 +53,7 @@ const examples: Template[] = [
   },
   {
     title: '会议交付',
+    roles: ['meeting', 'office-clerk', 'spreadsheet'],
     goal: '把会议记录整理成可交给同事的文稿和行动清单。',
     steps: [
       ['提炼结论', 'answer', '根据实际会议记录提取结论、分歧、待办与未定信息。', '不替缺席人员作承诺。'],
@@ -69,6 +73,7 @@ const examples: Template[] = [
   },
   {
     title: '代码改进',
+    roles: ['architecture', 'full-stack', 'debug'],
     goal: '在已关联的代码项目内完成一项可验证的小改动。',
     steps: [
       [
@@ -91,6 +96,62 @@ const examples: Template[] = [
       ],
     ],
   },
+  {
+    title: '数据简报',
+    roles: ['statistics', 'spreadsheet', 'visualize', 'slides'],
+    goal: '根据同一份数据和统计口径，核对指标，制作一份可供复查的简报。',
+    steps: [
+      [
+        '确认指标',
+        'answer',
+        '先核对输入数据、单位、分母和缺失项，列明可以计算的指标和无法推断的内容。',
+        '列出计算方法和限制，不凭空补值。',
+      ],
+      [
+        '整理台账',
+        'sheet',
+        '按确认后的口径整理可编辑的原始数据表和汇总项。',
+        '保留原单位和精度，区分零值与空值。',
+      ],
+      [
+        '选择图表',
+        'answer',
+        '为简报选出最多三个有代表性的比较，说明数值、适合的图表与易读错的地方。',
+        '避免超出原始数据的因果推断。',
+      ],
+      [
+        '做汇报',
+        'slides',
+        '把数据范围、关键数字、局限性和建议整理成一份可编辑的会议简报。',
+        '数字能追溯，备注中写明来源和口径。',
+      ],
+    ],
+  },
+  {
+    title: '三维提案',
+    roles: ['game-modeler', 'scene', 'review'],
+    goal: '把美术需求转成可在灵元三维工作区查看和调整的场景。',
+    steps: [
+      [
+        '拆解造型',
+        'answer',
+        '确认主题、比例、材质和相机方向，给出可以用基础几何体表达的结构。',
+        '标明关键体块的位置关系。',
+      ],
+      [
+        '搭建模型',
+        'scene',
+        '依据造型方案创建可编辑的三维场景，合理安排各个物体、颜色与视角。',
+        '包含主体与必要的辅助结构。',
+      ],
+      [
+        '检查交付',
+        'answer',
+        '依据已返回的场景信息与原始要求列出已知差异、需要人工预览的地方和下一次修改建议。',
+        '只描述工具确实返回的内容。',
+      ],
+    ],
+  },
 ]
 
 export default function PlanEditor({
@@ -98,13 +159,15 @@ export default function PlanEditor({
   copy,
   origin,
   initial,
+  fromFlow,
   project,
   close,
 }: {
   thread?: Thread
-  copy?:boolean
+  copy?: boolean
   origin?: string
   initial?: WorkPlan
+  fromFlow?: boolean | 'skill'
   project?: string
   close: () => void
 }) {
@@ -113,13 +176,16 @@ export default function PlanEditor({
   const [expanded, expand] = useState(form.steps[0]?.id)
   const [issue, fail] = useState('')
   const [space, select] = useState(project || '')
+  const catalog = useActors(thread, space)
+  const [saving, saveAs] = useState(false)
   const [local, only] = useState(copy || !!data().privateByDefault)
   const spaces = useData((s) => s.projects)
   const history = thread && origin && existing ? summarize(thread, origin, existing) : undefined
   const [templating, showExamples] = useState(!initial && !existing)
   const apply = (example: Template) => {
-    const steps = example.steps.map(([title, product, task, check]) => ({
+    const steps = example.steps.map(([title, product, task, check], i) => ({
       ...emptyPart(),
+      role: example.roles[i],
       title,
       product,
       task,
@@ -150,7 +216,9 @@ export default function PlanEditor({
       fail(safeError(e))
     }
   }
-  const locked = (id: string) => history?.rows.some(r=>r.step.id===id&&(!!r.attempts.length||r.result.state==='recorded'))||false
+  const locked = (id: string) =>
+    history?.rows.some((r) => r.step.id === id && (!!r.attempts.length || r.result.state === 'recorded')) ||
+    false
   const add = () => {
     const step = emptyPart()
     update({ steps: [...form.steps, step] })
@@ -160,7 +228,19 @@ export default function PlanEditor({
   }
   return (
     <Modal
-      title={existing ? '调整任务计划' : copy?'另存为新计划': initial ? '把回答整理成计划' : '新建任务计划'}
+      title={
+        existing
+          ? '调整任务计划'
+          : copy
+            ? '另存为新计划'
+            : fromFlow === 'skill'
+              ? '用技能创建计划'
+              : fromFlow
+                ? '从技能流程创建计划'
+                : initial
+                  ? '把回答整理成计划'
+                  : '新建任务计划'
+      }
       hint="先保存，再决定怎么执行。编辑和保存计划不调用模型。"
       close={close}
       extra="ly-plan-editor"
@@ -177,6 +257,16 @@ export default function PlanEditor({
       }
     >
       {templating && (
+        <MyTemplates
+          pick={(plan) => {
+            edit(plan)
+            expand(plan.steps[0].id)
+            showExamples(false)
+            fail('')
+          }}
+        />
+      )}
+      {templating && (
         <section className="ly-plan-example">
           <small>从空白开始，或选择模板</small>
           <div>
@@ -187,6 +277,14 @@ export default function PlanEditor({
             ))}
           </div>
         </section>
+      )}
+      {fromFlow && (
+        <p className="footnote">
+          {fromFlow === 'skill'
+            ? '这项技能已加入第一步。可以继续添加其他角色。'
+            : '已沿用流程中的技能和方案。'}
+          请补充具体目标，核对各步的交付类型和验收要点。
+        </p>
       )}
       <div className="form-stack" onChange={() => showExamples(false)}>
         <Field label="计划名称">
@@ -237,6 +335,7 @@ export default function PlanEditor({
         {form.steps.map((step, i) => {
           const current = step.id === expanded,
             fixed = locked(step.id)
+          const assigned = catalog.choose(step)
           return (
             <section key={step.id} data-open={current}>
               <button
@@ -245,14 +344,24 @@ export default function PlanEditor({
                 onClick={() => expand(current ? '' : step.id)}
               >
                 <span>{String(i + 1).padStart(2, '0')}</span>
-                <strong>{step.title || '待填写步骤'}</strong>
+                <strong>
+                  {step.title || '待填写步骤'}
+                  {!current && (
+                    <em>
+                      {assigned.roleName} ·{' '}
+                      {assigned.saved?.name || (step.binding ? '方案已移除' : '跟随对话')}
+                    </em>
+                  )}
+                </strong>
                 <small>{products[step.product]}</small>
                 <ChevronDown size={15} />
               </button>
               {current && (
                 <div className="form-stack">
                   {fixed && (
-                    <p className="footnote">已执行过的步骤保留原要求和回执。如需调整可添加新步骤。</p>
+                    <p className="footnote">
+                      已执行过的步骤保留原要求和回执。更换技能和模型只对再次执行生效。
+                    </p>
                   )}
                   <Field label="步骤标题">
                     <input
@@ -277,6 +386,7 @@ export default function PlanEditor({
                       ))}
                     </select>
                   </Field>
+                  <Assign catalog={catalog} step={step} change={(patch) => change(step.id, patch)} />
                   <Field label="执行要求">
                     <textarea
                       disabled={fixed}
@@ -337,7 +447,11 @@ export default function PlanEditor({
           添加一步
         </button>
       )}
-      {initial && !existing && !copy && (
+      <button className="text-btn ly-plan-save" onClick={() => saveAs(true)}>
+        存为计划模板
+      </button>
+      {saving && <SaveTemplate plan={form} close={() => saveAs(false)} />}
+      {initial && !existing && !copy && !fromFlow && (
         <p className="footnote">
           由回答中的标题或列表提取，最多保留前 {maxParts} 步。请核对内容并选择实际交付类型。
         </p>

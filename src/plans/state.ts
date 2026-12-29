@@ -69,6 +69,9 @@ export interface PlanPart {
   task: string
   product: Product
   check: string
+  /** Undefined follows the conversation. An empty role explicitly uses no skill. */
+  role?: string
+  binding?: string
   mark?: 'manual' | 'skipped'
   result?: StepResult
 }
