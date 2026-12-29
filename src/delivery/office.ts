@@ -2,6 +2,7 @@ import type { Tool, ToolArgs } from '../engine'
 import type { Artifact } from '../core/types'
 import { scope } from '../core/app'
 import type { Composition } from '../studio/slides/compose'
+import type { PreparedWorkbook } from '../studio/sheets/generated/compose'
 
 type Format = 'document' | 'sheet' | 'slides' | 'pdf'
 const names: Record<Format, string> = {
@@ -71,7 +72,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
   return {
     name: 'create_work',
     description:
-      '创建完整文件。document 为 Word，sheet 为 Excel，slides 为 PPTX，pdf 为带文字的中文 PDF。文稿和 PDF 用 Markdown 正文，表格用带表头的制表符数据或 Markdown 表格。幻灯片每页先写 ## 标题，紧跟可见正文或要点列表，数据表格单独一段。讲稿可省略，放该页最后一行，以「> 讲者备注：」开头。生成后返回真实文件信息。',
+      '创建完整文件。document 为 Word，sheet 为 Excel，slides 为 PPTX，pdf 为带文字的中文 PDF。文稿和 PDF 用 Markdown。Excel 用带表头的 TSV、CSV 或 Markdown 表格，多表用 ## 工作表名 分开。首行列名，数据从第 2 行开始，按实际列字母写公式，避免自引用。幻灯片每页先写 ## 标题，紧跟可见正文或要点列表，数据表格单独一段。讲稿可省略，放该页最后一行，以「> 讲者备注：」开头。生成后返回真实文件信息。',
     risk: 'write',
     parameters: {
       type: 'object',
@@ -93,6 +94,16 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
       const kind = args.kind as Format
       const title = titleOf(args)
       const text = String(args.content)
+      if (kind === 'sheet') {
+        const { prepareWorkbook, describeWorkbook, workbookReview } =
+          await import('../studio/sheets/generated/compose')
+        const prepared = prepareWorkbook(text, request, ctx.signal, title)
+        return {
+          summary: '创建 Excel 工作簿《' + title + '》，' + describeWorkbook(prepared),
+          detail: workbookReview(prepared, text),
+          prepared,
+        }
+      }
       let prepared: Composition | undefined
       if (kind === 'slides') {
         const { composePresentation } = await import('../studio/slides/compose')
@@ -134,9 +145,23 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         kind = args.kind as Format,
         text = String(args.content)
       let item: Artifact
+      let calculation = ''
       if (kind === 'pdf') {
         const { makePdfWork } = await import('./pdf')
         item = await makePdfWork(title, text, owner, ctx.signal)
+      } else if (kind === 'sheet') {
+        const { confirmWorkbook, describeWorkbook } = await import('../studio/sheets/generated/compose')
+        const result = confirmWorkbook(ctx.prepared as PreparedWorkbook, ctx.signal)
+        ctx.signal.throwIfAborted()
+        if (scope() !== owner) throw Error('当前资料空间已改变。')
+        const work = await createWork(title, result.book, owner)
+        item = {
+          kind,
+          id: work.id,
+          title: work.title,
+          warnings: result.notices.length ? result.notices : undefined,
+        }
+        calculation = '已在本机核对 ' + describeWorkbook(result) + '。'
       } else if (kind === 'slides') {
         const { deck, notices } = ctx.prepared as Composition
         const work = await createWork(title, deck, owner)
@@ -158,6 +183,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
       created?.(item)
       const response = [
         '已在本机生成' + names[kind] + '《' + item.title + '》。',
+        calculation,
         item.pageCount ? '实际生成 ' + item.pageCount + ' 页，请按此数字汇报。' : '',
         ...(item.warnings ?? []),
         '用户可在当前消息中直接打开和保存。',

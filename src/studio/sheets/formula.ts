@@ -3,6 +3,8 @@ import { address, maxCols, maxRows } from './delimited'
 import { formattedPercent, percentLiteral, percentNumber } from './percent'
 import { fail, FormulaError, parseFormula, type Atom, type Formula } from './syntax'
 import { association, describe } from './stats'
+import { calendar, datePart, dateSerial, generatedAtom, generatedDisplay } from './generated/types'
+import { patternTest } from './generated/criteria'
 
 type Table = { cells: Atom[]; width: number }
 type Value = Atom | Table
@@ -40,6 +42,10 @@ export function display(v: Atom): string {
 /** Formatting belongs to a cell. Arithmetic, comparisons and formula references use raw values. */
 export function displayCell(sheet: Worksheet, row: number, col: number, value: Atom): string {
   if (typeof value !== 'number') return display(value)
+  if (sheet.generated) {
+    const view = generatedDisplay(sheet, row, col, value)
+    if (view !== undefined) return view
+  }
   const format = sheet.percentFormats?.[address(row, col)]
   if (format) return formattedPercent(value, format) ?? display(value)
   const text = sheet.rows[row]?.[col]?.trim()
@@ -50,6 +56,9 @@ export function displayCell(sheet: Worksheet, row: number, col: number, value: A
 /** Values used to build new tables and charts must not inherit display rounding. */
 export function snapshotCell(sheet: Worksheet, row: number, col: number, value: Atom): string {
   if (typeof value === 'number') {
+    const kind = sheet.generated?.columns[col]?.kind
+    if (kind === 'date' || kind === 'datetime')
+      return calendar(value, kind === 'datetime') ?? display(value)
     const raw = sheet.rows[row]?.[col]?.trim()
     if (sheet.percentFormats?.[address(row, col)] || (raw?.endsWith('%') && !raw.startsWith('=')))
       return percentLiteral(value)
@@ -61,7 +70,18 @@ const test = (v: Value) => {
   return Boolean(scalar(v))
 }
 
-function compare(a: Atom, b: Atom): number {
+function compare(a: Atom, b: Atom, generated = false): number {
+  if (generated) {
+    // Excel treats an empty reference as zero in a numeric comparison and
+    // as "" in a text comparison. An entered zero is not an empty string.
+    const emptyLike = (v: Atom) => (typeof v === 'number' ? 0 : typeof v === 'boolean' ? false : '')
+    if (a === null) a = emptyLike(b)
+    if (b === null) b = emptyLike(a)
+    if (typeof a !== typeof b) {
+      const rank = (v: Atom) => (typeof v === 'number' ? 0 : typeof v === 'string' ? 1 : 2)
+      return rank(a) - rank(b)
+    }
+  }
   if (typeof a === 'number' || typeof b === 'number') {
     const pair = Number(a) - Number(b)
     if (Number.isFinite(pair)) return pair
@@ -69,20 +89,20 @@ function compare(a: Atom, b: Atom): number {
   return display(a).toLowerCase().localeCompare(display(b).toLowerCase())
 }
 
-function operate(op: string, a: Atom, b: Atom): Atom {
+function operate(op: string, a: Atom, b: Atom, generated = false): Atom {
   switch (op) {
     case '=':
-      return compare(a, b) === 0
+      return compare(a, b, generated) === 0
     case '<>':
-      return compare(a, b) !== 0
+      return compare(a, b, generated) !== 0
     case '>':
-      return compare(a, b) > 0
+      return compare(a, b, generated) > 0
     case '<':
-      return compare(a, b) < 0
+      return compare(a, b, generated) < 0
     case '>=':
-      return compare(a, b) >= 0
+      return compare(a, b, generated) >= 0
     case '<=':
-      return compare(a, b) <= 0
+      return compare(a, b, generated) <= 0
     case '+':
       return finite(number(a) + number(b))
     case '-':
@@ -100,18 +120,52 @@ function operate(op: string, a: Atom, b: Atom): Atom {
   }
 }
 
-function condition(value: Atom, rule: Atom) {
+function condition(value: Atom, rule: Atom, generated = false) {
   const parts = typeof rule === 'string' ? rule.match(/^(<>|>=|<=|=|<|>)(.*)$/) : null
+  if (generated) {
+    const op = parts?.[1] || '='
+    const criterion = parts?.[2] ?? rule
+    if (criterion === '' && (op === '=' || op === '<>'))
+      return (value === null || value === '') === (op === '=')
+    const target =
+      typeof criterion === 'string' && typeof value !== 'string' ? rawAtom(criterion) : criterion
+    return Boolean(operate(op, value, target, true))
+  }
   return parts ? Boolean(operate(parts[1], value, rawAtom(parts[2]))) : compare(value, rule) === 0
 }
 
-function call(fn: string, inputs: Value[]): Atom {
+function call(fn: string, inputs: Value[], generated = false): Atom {
   if (!inputs.length) fail('#VALUE!', '缺少函数参数')
   const list = inputs.flatMap(values)
   const arg = (idx: number) => (idx < inputs.length ? inputs[idx] : fail('#VALUE!', '缺少函数参数'))
   const num = (idx: number) => number(arg(idx))
   const numbers = list.filter((v): v is number => typeof v === 'number')
   const sum = (cells: Atom[]) => cells.reduce<number>((n, v) => n + (typeof v === 'number' ? v : 0), 0)
+  if (generated) {
+    if (fn === 'DATE') return dateSerial(num(0), num(1), num(2)) ?? fail('#NUM!', '日期超出可验证范围')
+    if (fn === 'YEAR' || fn === 'MONTH' || fn === 'DAY')
+      return datePart(fn, num(0)) ?? fail('#VALUE!', '需要有效的日期数值')
+    if (fn === 'SUMPRODUCT') {
+      const ranges = inputs.filter(isTable)
+      const first = ranges[0]
+      if (
+        !first ||
+        ranges.length !== inputs.length ||
+        ranges.some((t) => t.cells.length !== first.cells.length || t.width !== first.width)
+      )
+        return fail('#VALUE!', 'SUMPRODUCT 需要行列数相同的数值区域')
+      let total = 0
+      for (let i = 0; i < first.cells.length; i++) {
+        let result = 1
+        for (const range of ranges) {
+          const v = range.cells[i]
+          result *= typeof v === 'number' ? v : 0
+        }
+        total += result
+      }
+      return finite(total)
+    }
+  }
   switch (fn) {
     case 'SUM':
       return finite(sum(numbers))
@@ -189,9 +243,33 @@ function call(fn: string, inputs: Value[]): Atom {
         criteria = scalar(arg(1))
       const target = inputs.length > 2 ? values(arg(2)) : source
       if (target.length !== source.length) fail('#VALUE!', '条件区域与计算区域的大小应一致')
-      const matched = target.filter((_, i) => condition(source[i], criteria))
+      const wildcard = generated ? patternTest(criteria) : undefined
+      const matched = target.filter((_, i) =>
+        wildcard ? wildcard(source[i]) : condition(source[i], criteria, generated),
+      )
       if (fn === 'COUNTIF') return matched.length
       return call(fn === 'SUMIF' ? 'SUM' : 'AVERAGE', [{ cells: matched, width: 1 }])
+    }
+    case 'COUNTIFS':
+    case 'SUMIFS':
+    case 'AVERAGEIFS': {
+      if (!generated) return fail('#NAME?', '暂不支持函数 ' + fn)
+      const offset = fn === 'COUNTIFS' ? 0 : 1
+      if (inputs.length < offset + 2 || (inputs.length - offset) % 2 !== 0)
+        fail('#VALUE!', '请成对填写条件区域和条件')
+      const target = arg(0)
+      if (!isTable(target)) return fail('#VALUE!', '需要单元格区域')
+      const tests: { range: Table; accept: (v: Atom) => boolean }[] = []
+      for (let j = offset; j < inputs.length; j += 2) {
+        const range = arg(j)
+        if (!isTable(range) || range.width !== target.width || range.cells.length !== target.cells.length)
+          return fail('#VALUE!', '各条件区域的行列数必须一致')
+        const rule = scalar(arg(j + 1))
+        tests.push({ range, accept: patternTest(rule) ?? ((v) => condition(v, rule, true)) })
+      }
+      const matches = target.cells.filter((_, i) => tests.every((t) => t.accept(t.range.cells[i])))
+      if (fn === 'COUNTIFS') return matches.length
+      return call(fn === 'SUMIFS' ? 'SUM' : 'AVERAGE', [{ cells: matches, width: 1 }], true)
     }
     case 'VLOOKUP': {
       const key = scalar(arg(0)),
@@ -202,7 +280,7 @@ function call(fn: string, inputs: Value[]): Atom {
       const approx = inputs.length < 4 || test(arg(3))
       let selected = -1
       for (let i = 0; i < table.cells.length; i += table.width) {
-        const order = compare(table.cells[i], key)
+        const order = compare(table.cells[i], key, generated)
         if (!order) {
           selected = i
           break
@@ -233,8 +311,16 @@ const portableFunctions = new Set(
   ),
 )
 
+export function supportedFunction(fn: string, generated = false) {
+  return (
+    portableFunctions.has(fn) ||
+    (generated &&
+      ['COUNTIFS', 'SUMIFS', 'AVERAGEIFS', 'SUMPRODUCT', 'DATE', 'YEAR', 'MONTH', 'DAY'].includes(fn))
+  )
+}
+
 /** Check even lazy branches before copying a formula into another application's evaluator. */
-export function portableFormula(raw: string, book: Workbook): string | null {
+export function portableFormula(raw: string, book: Workbook, generated = false): string | null {
   const local = (name?: string) =>
     !name || book.sheets.some((s) => s.name.toLowerCase() === name.toLowerCase())
   const safe = (node: Formula): boolean => {
@@ -246,7 +332,7 @@ export function portableFormula(raw: string, book: Workbook): string | null {
       case 'range':
         return local(node.from.sheet) && local(node.to.sheet)
       case 'call':
-        return portableFunctions.has(node.fn) && node.args.every(safe)
+        return supportedFunction(node.fn, generated) && node.args.every(safe)
       case 'unary':
         return safe(node.arg)
       case 'binary':
@@ -293,7 +379,12 @@ export function calculator(book: Workbook, onRead?: (sheet: number) => void) {
       return node.op === '-' ? -n : node.op === '%' ? n / 100 : n
     }
     if (node.kind === 'binary')
-      return operate(node.op, scalar(run(node.left, index)), scalar(run(node.right, index)))
+      return operate(
+        node.op,
+        scalar(run(node.left, index)),
+        scalar(run(node.right, index)),
+        !!book.sheets[index].generated,
+      )
     const { fn, args } = node
     const compute = (at: number) => (args[at] ? run(args[at], index) : fail('#VALUE!', '缺少参数'))
     if (fn === 'IF') return test(compute(0)) ? compute(1) : args[2] ? compute(2) : false
@@ -309,6 +400,7 @@ export function calculator(book: Workbook, onRead?: (sheet: number) => void) {
     return call(
       fn,
       args.map((arg) => run(arg, index)),
+      !!book.sheets[index].generated,
     )
   }
 
@@ -317,7 +409,10 @@ export function calculator(book: Workbook, onRead?: (sheet: number) => void) {
       fail('#REF!', '已超出工作表范围')
     onRead?.(index)
     const raw = book.sheets[index].rows[row]?.[col] ?? ''
-    if (!raw.startsWith('=')) return rawAtom(raw)
+    if (!raw.startsWith('='))
+      return book.sheets[index].generated
+        ? generatedAtom(book.sheets[index], row, col, raw, rawAtom)
+        : rawAtom(raw)
     const key = index + ':' + address(row, col)
     if (cache.has(key)) {
       const cached = cache.get(key)

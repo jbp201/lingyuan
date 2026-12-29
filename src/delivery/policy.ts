@@ -2,6 +2,7 @@ import type { Tool, ReplyDraft } from '../engine'
 import type { ChatEntry } from '../core/types'
 import { taskHint, type WorkFormat } from '../core/task-mode'
 import { fileInstruction, replyFiles, titleOf } from './files'
+import { recoverSheetSource } from '../studio/sheets/generated/input'
 
 type OfficeKind = 'document' | 'slides' | 'sheet' | 'pdf'
 const label: Record<OfficeKind, string> = {
@@ -37,6 +38,10 @@ export function deliveryInstruction(request: string, project: boolean) {
   if (kind === 'slides')
     toolGuide.push(
       '没有主题也没有可用材料时先问主题。每页只讲一个观点，含封面，按要求传 page_count，用 ## 分页。每页标题下先写可见正文，以 - 起行，控制在四个短要点内。需要讲稿时最后另起一行写 > 讲者备注：…，后面不能再放正文。不写画面建议。对照数据用完整表格。没有数据就不编造数据。以生成结果中实际页数为准。',
+    )
+  if (kind === 'sheet')
+    toolGuide.push(
+      '工作簿用 sheet。每张表可先写 ## 工作表名，下一行直接写表头和 TSV 数据，也支持 Markdown 表格或 CSV。标题不占行，首行列名在第 1 行，明细从第 2 行开始。先从 A 向右逐列核对列名和字母，再写公式。例如 A=编号、B=物品、C=数量、D=单价、E=小计时，E2 用 =C2*D2，合计在 E5 时用 =SUM(E2:E4)，不要引用自身。按实际列位置计算，不能照搬例子。要求公式时写可复算公式，不填静态结果。跨表可用 =SUM(明细!E2:E4)。百分比写 25%，日期写 2026-01-02，编号保留前导零，空值留空。表里不要放宏、外链和代码。若工具指出格址错误，核对原需求后修正再提交。',
     )
   if (hint.direct && hint.format === 'files')
     toolGuide.push(
@@ -95,19 +100,6 @@ function slideText(text: string) {
   return body
 }
 
-function sheetText(text: string) {
-  const block = text.match(/```(?:csv|tsv|text)?\s*\r?\n([\s\S]+?)\r?\n```/iu)
-  const candidate = block?.[1] || text
-  const rows = candidate.split(/\r?\n/),
-    start = rows.findIndex((row) => /^\s*\|.+\|/.test(row) || row.includes('\t'))
-  if (start >= 0) {
-    let end = start
-    while (end < rows.length && (/^\s*\|.+\|/.test(rows[end]) || rows[end].includes('\t'))) end++
-    if (end - start >= 2) return rows.slice(start, end).join('\n')
-  }
-  if (block && rows.length > 1 && rows.every((r) => r.includes(','))) return candidate
-}
-
 function documentText(text: string) {
   const fenced = text.match(/```(?:markdown|md|text)\s*\r?\n([\s\S]+?)\r?\n```/iu)?.[1]
   if (fenced) return fenced
@@ -124,11 +116,11 @@ export function recoverDraft(request: string, text: string, target?: WorkFormat)
   const kind = target ? (target === 'files' ? undefined : target) : officeType(request)
   if (kind) {
     const raw =
-      kind === 'slides' ? slideText(text) : kind === 'sheet' ? sheetText(text) : documentText(text)
+      kind === 'slides' ? slideText(text) : kind === 'sheet' ? recoverSheetSource(text) : documentText(text)
     if (raw?.trim() && raw.length <= 128000)
       return {
         name: 'create_work',
-        args: { kind, title: proposedTitle(raw, request), content: raw.trim() },
+        args: { kind, title: proposedTitle(raw, request), content: kind === 'sheet' ? raw : raw.trim() },
       }
     return
   }

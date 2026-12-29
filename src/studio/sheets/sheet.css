@@ -1,6 +1,25 @@
 .lyx-spreadsheet {
   background: var(--x-base);
 }
+.lyx-grid-scroll[data-generated] {
+  scroll-padding-inline-start: 48px;
+  scroll-padding-block-start: 78px;
+}
+.lyx-cells[data-generated]
+  tr[data-report-header]
+  td[data-generated-entry]:not([data-selected='true']):not([data-range='true']) {
+  background: color-mix(in srgb, #148779 12%, var(--x-base));
+  color: var(--x-ink);
+  font-weight: 650;
+  border-bottom-color: color-mix(in srgb, #148779 42%, var(--x-line));
+}
+.lyx-cells[data-generated]
+  tr[data-generated-total]
+  td[data-generated-entry]:not([data-selected='true']):not([data-range='true']) {
+  background: color-mix(in srgb, #2279a1 10%, var(--x-base));
+  font-weight: 650;
+  border-top: 1px solid color-mix(in srgb, #2279a1 45%, var(--x-line));
+}
 .lyx-pivot-bar,
 .lyx-pivot-links {
   display: flex;

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ChartNoAxesCombined,
+  ClipboardCheck,
   TableProperties,
   ListFilter,
   GitCompareArrows,
@@ -37,6 +38,9 @@ import {
   writeCells,
 } from './delimited'
 import { calculator, displayCell } from './formula'
+import { totalLine } from './generated/types'
+import { screenColumns } from './generated/screen'
+import { refreshHeader } from './generated/compose'
 import { DataAnalysis } from './DataAnalysis'
 import type { PivotDraft } from './PivotReport'
 import type { MatchDraft } from './MatchTables'
@@ -58,8 +62,10 @@ import './sheet.css'
 const CreateDeck = lazy(() => import('../slides/CreateDeck'))
 const PivotReport = lazy(() => import('./PivotReport'))
 const MatchTables = lazy(() => import('./MatchTables'))
+const Review = lazy(() => import('./generated/Review'))
 
 type Tool =
+  | 'review'
   | 'presentation'
   | 'analysis'
   | 'match'
@@ -123,7 +129,9 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
   const pivot = sheet.pivot
   const dimensions = pivot?.recipe.rows.length ?? 0
   usePivotColumns(area, dimensions, columns - dimensions)
-  const repeatHeader = dimensions > 0 && firstRow > 0
+  const generated = !!sheet.generated && !pivot
+  const sized = useMemo(() => (generated ? screenColumns(sheet) : []), [sheet, generated])
+  const repeatHeader = (dimensions > 0 || generated) && firstRow > 0
   function reportHeading(label: string, x: number) {
     if (!pivot?.modified && pivot?.recipe.columns && x >= dimensions) {
       const list = pivot.recipe.metrics
@@ -217,6 +225,10 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
       )
       if (focus) target?.focus({ preventScroll: true })
       target?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      if (area.current?.dataset.generated === 'true') {
+        if (nextCol === 0) area.current.scrollLeft = 0
+        if (nextRow === 0) area.current.scrollTop = 0
+      }
     })
   }
 
@@ -240,7 +252,7 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
       0,
     )
     if (size > 250000) throw new Error('工作簿超过 25 万格，请拆分后导入。')
-    change(editWorksheet(book, next), group)
+    change(editWorksheet(book, refreshHeader(sheet, next)), group)
   }
   function update(values: string[][], group?: string, y = row, x = col) {
     replaceSheet(writeCells(sheet, y, x, values), group)
@@ -408,6 +420,11 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
   return (
     <div className="lyx-surface lyx-spreadsheet">
       <Toolstrip>
+        {sheets.some((s) => s.generated) && (
+          <Button icon={ClipboardCheck} onClick={() => open('review')}>
+            交付检查
+          </Button>
+        )}
         <Button icon={ChartNoAxesCombined} onClick={() => open('analysis')} tone="soft">
           分析
         </Button>
@@ -529,6 +546,7 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
       )}
       <div
         className="lyx-grid-scroll"
+        data-generated={generated || undefined}
         ref={area}
         onKeyDown={onKey}
         onCopy={(e) => {
@@ -545,13 +563,19 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
           }
         }}
       >
-        <table className="lyx-cells" aria-label={sheet.name} data-report-axes={dimensions || undefined}>
+        <table
+          className="lyx-cells"
+          aria-label={sheet.name}
+          data-report-axes={dimensions || (generated ? '0' : undefined)}
+          data-generated={generated || undefined}
+        >
           <thead>
             <tr>
               <th data-pinned={dimensions ? true : undefined}>行</th>
               {Array.from({ length: columns }, (_, x) => (
                 <th
                   key={x}
+                  style={sized[x]}
                   data-active={x === col}
                   data-report-axis={x < dimensions ? x : undefined}
                   data-pinned={x < dimensions ? true : undefined}
@@ -575,7 +599,8 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
               return (
                 <tr
                   key={y}
-                  data-report-header={dimensions && y === 0 ? 'true' : undefined}
+                  data-report-header={(dimensions || generated) && y === 0 ? 'true' : undefined}
+                  data-generated-total={(generated && y > 0 && rows[y] && totalLine(rows[y])) || undefined}
                   data-report-row={
                     pivot && !pivot.modified
                       ? y === pivot.layout.totalRow
@@ -598,6 +623,8 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
                       <td
                         key={x}
                         data-cell={name}
+                        style={sized[x]}
+                        data-generated-entry={sized[x] ? 'true' : undefined}
                         data-report-axis={x < dimensions ? x : undefined}
                         data-report-side={
                           pivot &&
@@ -701,6 +728,20 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
           />
         </div>
       </div>
+      {tool === 'review' && (
+        <Suspense fallback={null}>
+          <Review
+            book={book}
+            close={close}
+            go={(at) => {
+              close()
+              if (at.sheet !== active) change({ ...book, active: at.sheet }, 'active-sheet')
+              setExpanded(0)
+              move(at.row, at.column)
+            }}
+          />
+        </Suspense>
+      )}
       {tool === 'presentation' && (
         <Suspense fallback={null}>
           <CreateDeck title={title} book={book} area={end ? rangeLabel : undefined} close={close} />

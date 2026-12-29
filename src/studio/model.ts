@@ -139,6 +139,8 @@ export type Paper = {
 export type Worksheet = {
   name: string
   rows: string[][]
+  /** Only sheets created by the conversation delivery pipeline opt in. */
+  generated?: import('./sheets/generated/types').GeneratedSheet
   /** Assigned only when linked to a refreshable report. Legacy sheets have no ID. */
   sheetId?: string
   pivot?: PivotDefinition

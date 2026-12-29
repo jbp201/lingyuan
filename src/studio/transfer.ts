@@ -10,6 +10,7 @@ import { checkDimensions, parseAddress, sheetName } from './sheets/delimited'
 import { isPercentFormat } from './sheets/percent'
 import { matchesPivotLayout, validPivot, validSheetId } from './sheets/pivot-model'
 import { layouts, themes } from './slides/outline'
+import { validGenerated } from './sheets/generated/types'
 import { citeLabels, sourceLabels } from './research/citations'
 
 const format = 'lingyuan.studio'
@@ -220,6 +221,7 @@ function contentFrom(raw: unknown): StudioContent {
           ids.add(sheet.sheetId)
         }
         requireShape(sheet.message === undefined || text(sheet.message))
+        if (sheet.generated !== undefined) requireShape(!sheet.pivot && validGenerated(sheet.generated))
         const rows = list(sheet.rows, 10000)
         for (const rawRow of rows) {
           const row = list(rawRow, 200)

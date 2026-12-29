@@ -1,0 +1,77 @@
+.ly-sheet-review {
+  font-size: 14px;
+  line-height: 1.65;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.ly-sheet-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.ly-sheet-counts span {
+  white-space: nowrap;
+}
+.ly-sheet-review summary {
+  cursor: pointer;
+  color: var(--x-accent);
+  padding: 7px 0;
+}
+.ly-sheet-summary,
+.ly-sheet-findings {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.ly-sheet-summary button,
+.ly-sheet-findings button {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px 12px;
+  text-align: left;
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 8px 12px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.ly-sheet-summary button {
+  background: var(--x-panel);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ly-sheet-summary span {
+  color: var(--x-muted);
+  font-size: 13px;
+}
+.ly-sheet-findings button {
+  border: 1px solid var(--x-line);
+  flex-direction: column;
+}
+.ly-sheet-findings button:hover,
+.ly-sheet-summary button:hover {
+  background: var(--x-hover);
+}
+.ly-sheet-findings code {
+  font-family: var(--x-mono);
+  font-size: 13px;
+  color: var(--x-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.ly-sheet-formula-result {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 10px;
+}
+.ly-sheet-formula-result b {
+  color: var(--x-ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

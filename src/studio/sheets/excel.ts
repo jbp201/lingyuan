@@ -6,23 +6,32 @@ import { calculator, portableFormula, rawAtom } from './formula'
 import { address, checkDimensions, sheetName, widthOf } from './delimited'
 import { isPercentFormat, percentLiteral } from './percent'
 import { assembleWorkbook, preservePercentEscapes, spreadsheetNamespaceCopy } from './xlsx-xml'
+import { appendGenerated, excelNames, sheetSubject, validateOutput } from './generated/native'
+import { formatGenerated } from './generated/compose'
 
 function literalCell(value: string) {
   return value.startsWith('=') || value.startsWith("'") ? "'" + value : value
 }
 
-function importedValue(cell: ExcelJS.Cell, percent: boolean): string {
+function importedValue(cell: ExcelJS.Cell, percent: boolean, generated = false): string {
   const value = cell.value
   if (cell.isMerged && cell.master.address !== cell.address) return ''
   if (cell.formula) return '=' + cell.formula
   if (value === null || value === undefined) return ''
   if (typeof value === 'string') return literalCell(value)
-  if (value instanceof Date)
-    return value
+  if (value instanceof Date) {
+    // ExcelJS decodes all dates against 1899-12-30. Before Excel's fictitious
+    // leap day, serials 1 through 59 in our own exports need a one-day offset.
+    const day =
+      generated && value.getTime() >= Date.UTC(1899, 11, 31) && value.getTime() < Date.UTC(1900, 1, 28)
+        ? new Date(value.getTime() + 86400000)
+        : value
+    return day
       .toISOString()
       .replace(/T00:00:00\.000Z$/, '')
       .replace('T', ' ')
       .replace(/\.000Z$/, '')
+  }
   if (typeof value === 'number' && percent) return percentLiteral(value)
   if (typeof value === 'object') {
     if ('richText' in value) return literalCell(value.richText.map((r) => r.text).join(''))
@@ -52,6 +61,7 @@ export async function readWorkbook(
   })
   if (excel.worksheets.length > 48) throw new Error('工作表超过 48 张，请拆分后导入。')
   const sheets: Worksheet[] = []
+  const own = excel.creator === '灵元' && excel.subject === sheetSubject
   let total = 0
   for (const source of excel.worksheets) {
     if (source.state === 'veryHidden' || source.state === 'hidden') continue
@@ -67,7 +77,8 @@ export async function readWorkbook(
         while (line.length < column - 1) line.push('')
         const format = cell.numFmt
         const percent = isPercentFormat(format)
-        line[column - 1] = importedValue(cell, percent)
+        const original = importedValue(cell, percent, own)
+        line[column - 1] = own && cell.formula ? excelNames(original, false) : original
         if (
           widths &&
           typeof format === 'string' &&
@@ -83,6 +94,7 @@ export async function readWorkbook(
       total += line.length
     })
     if (widths && Object.keys(widths).length) integerWidths?.set(sheets.length, widths)
+    if (own && rows[0]?.length) formatGenerated(sheet)
     sheets.push(sheet)
   }
   if (!sheets.length) throw new Error('没有找到可读取的可见工作表。')
@@ -111,7 +123,15 @@ async function workbookBytes(book: Workbook, single?: ReportStyle) {
   excel.lastModifiedBy = '灵元'
   excel.calcProperties.fullCalcOnLoad = true
   const calculate = calculator(book)
+  if (!single && book.sheets.some((s) => s.generated)) {
+    validateOutput(book, calculate)
+    if (book.sheets.every((s) => s.generated && !s.pivot)) excel.subject = sheetSubject
+  }
   book.sheets.forEach((input, index) => {
+    if (input.generated && !input.pivot && !single) {
+      appendGenerated(excel, book, index, calculate)
+      return
+    }
     const report =
       single ??
       (input.pivot && !input.pivot.modified
