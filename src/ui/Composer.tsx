@@ -52,6 +52,7 @@ import { peerKey } from '../sync/wire'
 import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
+import { FolderButton } from '../folders'
 import { useReplyChoice } from './Questions'
 import { useMention } from '../materials/mentions/useMention'
 import { MathDesk } from '../calculation/Entry'
@@ -836,6 +837,9 @@ export function Composer({ thread }: { thread?: Thread }) {
               <Sparkles size={15} />
               技能
             </button>
+            {!analysis && !activeCode && (
+              <FolderButton className="wide-tool" thread={thread} projectId={thread?.project ?? project} />
+            )}
             <div className="flex-1" />
             {kind && (mode === 'chat' || mode === 'auto') && (
               <IconButton

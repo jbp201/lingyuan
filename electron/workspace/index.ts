@@ -12,18 +12,21 @@ import { Journal, type WorkspaceVault } from './journal'
 import { executeCommand, planCommand } from './commands'
 import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
 import { LocalGitReview } from './git-review'
+import { DesktopFolders } from './folders'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
 export interface WorkspaceOptions {
   chooseDirectory: () => Promise<string | null>
+  activeScope?: () => string
+  chooseDelivery?: (defaultPath: string) => Promise<string | null>
   emit: (event: WorkspaceOutput) => void
   vault: WorkspaceVault
   storageRoot?: string
 }
 
 export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort {
-  let current: { root: Root; journal: Journal; git: LocalGitReview } | undefined
+  let current: { root: Root; journal: Journal; git: LocalGitReview; owner: string } | undefined
   let closed = false
   let tail = Promise.resolve()
   const executions = new Map<string, AbortController>()
@@ -42,29 +45,61 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
     store.set(key, value)
     if (store.size > 12) store.delete(store.keys().next().value!)
   }
+  function requireScope(owner: string) {
+    if (closed || typeof owner !== 'string' || !/^[\w-]{1,96}$/.test(owner) ||
+        (options.activeScope && options.activeScope() !== owner))
+      throw new Error('资料空间已切换。请在当前资料空间重新选择文件夹。')
+  }
   function validate(lease: string) {
     if (closed || !current || current.root.project.lease !== lease)
       throw new Error('当前项目已改变，请重新选择文件。')
+    requireScope(current.owner)
     return current
   }
 
   async function perform(action: WorkspaceAction): Promise<WorkspaceReply<WorkspaceAction>> {
     if (closed) throw new Error('工作区已关闭。')
-    if (action.type === 'choose') {
-      const selected = await options.chooseDirectory()
-      if (!selected) return null
-      const root = await selectRoot(selected, action.scope)
-      if (closed) throw new Error('工作区已关闭。')
+    if (!('lease' in action)) {
+      const owner = action.scope ?? 'guest'
+      requireScope(owner)
+      const folders = new DesktopFolders(options.vault, owner, () => requireScope(owner))
+      if (action.type === 'recentFolders') return folders.list()
+      if (action.type === 'forgetFolder') {
+        if (current?.root.project.id === action.id) throw new Error('请先关闭正在使用的文件夹。')
+        return folders.forget(action.id)
+      }
+      let root: Root
+      if (action.type === 'choose') {
+        const selected = await options.chooseDirectory()
+        requireScope(owner)
+        if (!selected) return null
+        root = await selectRoot(selected, owner)
+        if (action.expectedId && action.expectedId !== root.project.id)
+          throw new Error('所选文件夹与原记录不符。可返回选择原目录，或为对话更换文件夹。')
+      } else if (action.type === 'reopenFolder') {
+        root = await folders.reopen(action.id)
+      } else throw new Error('未知项目操作。')
+      requireScope(owner)
+      try {
+        await folders.store(root)
+      } catch {
+        requireScope(owner)
+        root.project.sessionOnly = true
+      }
+      await verifyRoot(root)
+      requireScope(owner)
       clear()
-      current = { root, journal: new Journal(options.vault, root), git: new LocalGitReview(root) }
+      current = { root, owner, journal: new Journal(options.vault, root), git: new LocalGitReview(root) }
       return { ...root.project }
     }
+    if (action.type === 'close' && current?.root.project.lease === action.lease) return clear()
     const { root, journal, git } = validate(action.lease)
-    if (action.type === 'close') return clear()
     await verifyRoot(root)
     validate(action.lease)
     const read = async (path: string) => (await readDisk(root, relativeName(path)))?.document ?? null
     switch (action.type) {
+      case 'checkFolder':
+        return
       case 'tree':
         return enumerate(root)
       case 'read': {

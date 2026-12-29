@@ -32,7 +32,7 @@ import { skillById } from './skills'
 import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
 import { workTools } from './tools'
 import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types'
-import { useCode } from './workspace'
+import { useCode, ensureFolderReady } from './workspace'
 import { createSceneTool } from '../creative/agent'
 import { arithmeticTool } from '../calculation/tool'
 import { question as arithmeticQuestion } from '../calculation/observe'
@@ -302,7 +302,12 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const target = existing?.workspace || input.workspace
   if (input.planStep && codeProduct(input.planStep.product) && !target)
     throw new Error('请先在原对话关联一个代码项目，再执行这一步。')
-  if (target && input.mode !== 'chat' && target.id !== useCode.getState().workspace?.project?.id)
+  if (
+    target &&
+    !tables.length &&
+    input.mode !== 'chat' &&
+    target.id !== useCode.getState().workspace?.project?.id
+  )
     throw new Error('请先在编程台打开原项目「' + target.name + '」，再继续规划或执行。')
   const route =
     input.binding ??
@@ -377,15 +382,51 @@ export async function submit(input: Submission): Promise<string | undefined> {
   else void run(thread.id, user, route).catch(warn)
   return thread.id
 }
-export function sendDraft() {
+export async function sendDraft() {
   const s = ui()
+  const owner = scope()
+  const thread = threadById(s.thread)
+  const folder = s.thread ? thread?.workspace : s.nextWorkspace
+  const mode = modeForDraft(s, !!folder)
+  if (folder && !thread?.origin && mode !== 'chat' && !s.attachments.some((a) => a.analysis)) {
+    const current = selectConversation(thread, thread?.project ?? s.project, s.nextBinding)
+    if (!current) return
+    try {
+      await ensureFolderReady(folder)
+    } catch (e) {
+      if (scope() === owner) warn(e)
+      return
+    }
+    const active = ui()
+    const target = threadById(active.thread)
+    const binding = selectConversation(target, target?.project ?? active.project, active.nextBinding, true)
+    if (
+      scope() !== owner ||
+      active.page !== s.page ||
+      active.thread !== s.thread ||
+      (active.thread ? target?.workspace : active.nextWorkspace)?.id !== folder.id ||
+      active.mode !== s.mode ||
+      active.draft !== s.draft ||
+      active.attachments !== s.attachments ||
+      active.skillId !== s.skillId ||
+      active.project !== s.project ||
+      active.effort !== s.effort ||
+      active.web !== s.web ||
+      active.localOnly !== s.localOnly ||
+      active.knowledgeIds !== s.knowledgeIds ||
+      binding?.id !== current.id
+    ) {
+      if (scope() === owner) toast('打开项目期间任务已更改，请核对后再发送。', 'alert')
+      return
+    }
+  }
   return submit({
     private: s.localOnly,
     web: s.web,
     text: s.draft,
     thread: s.thread,
     workspace: s.thread ? undefined : s.nextWorkspace,
-    mode: modeForDraft(s, !!(s.thread ? threadById(s.thread)?.workspace : s.nextWorkspace)),
+    mode,
     composerMode: s.mode,
     effort: s.effort,
     skill: s.skillId,
@@ -534,7 +575,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
     else if (!frame) frame = setTimeout(flush, 55)
   }
   try {
-    if (thread.workspace && !work && user.mode !== 'chat')
+    if (thread.workspace && !work && user.mode !== 'chat' && !user.attachments?.some((a) => a.analysis))
       throw new Error('原项目已切换，已停止这条排队请求。')
     const addArtifact = (a: NonNullable<ChatEntry['artifacts']>[number]) => {
       if (!current()) return

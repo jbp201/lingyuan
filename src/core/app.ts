@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { call as desktopCall } from '../platform/desktop'
 import type { Data, PageId, Thread, UiState } from './types'
 import type { StudioRequest } from '../studio/contract'
 import type { PlannerRequest } from '../planner/contracts'
@@ -147,6 +148,10 @@ export async function openScope(account: string) {
     const profile = new Profile(account)
     const book = new Drafts(account, warn)
     const [saved] = await Promise.all([profile.load(), book.load()])
+    if (change !== serial) return
+    // Folder bookmarks and window grants belong to the same profile as chats.
+    // Move the native host first, before subscribers can load its workspaces.
+    if (window.lingyuan) await desktopCall('host.profile', account)
     if (change !== serial) return
     currentProfile = profile
     drafts = book

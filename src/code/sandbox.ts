@@ -226,9 +226,14 @@ export class Sandbox {
   }
 
   private async handle(action: WorkspaceAction): Promise<WorkspaceReply<WorkspaceAction>> {
-    if (action.type === 'choose') throw new Error('请创建沙盒项目，或导入 ZIP。')
+    if (!('lease' in action)) throw new Error('请创建沙盒项目，或导入 ZIP。')
     const current = this.require(action.lease)
     if (action.type === 'close') return this.dispose()
+    if (action.type === 'checkFolder') {
+      await this.load(current.id)
+      this.require(action.lease)
+      return
+    }
     if (action.type === 'discard') {
       this.plans.delete(action.planId)
       return

@@ -7,6 +7,7 @@ import type {
   CodeSelection,
   CommandPlan,
   CommandResult,
+  DesktopFolder,
   FileChange,
   FileSnapshot,
   FindOptions,
@@ -91,6 +92,9 @@ export interface CodeState {
   history: Checkpoint[]
   runs: TerminalEntry[]
   recent: LocalCard[]
+  desktopFolders: DesktopFolder[]
+  recentIssue: string
+  opening: boolean
   running: boolean
   writing: boolean
   error: string
@@ -106,6 +110,9 @@ const empty = (): CodeState => ({
   history: [],
   runs: [],
   recent: [],
+  desktopFolders: [],
+  recentIssue: '',
+  opening: false,
   running: false,
   writing: false,
   error: '',
@@ -137,11 +144,16 @@ export class CodeWorkspace {
   #running?: AbortController
   #redoing?: AbortController
   #opening = false
+  #recentRequest = 0
   #focus = 0
   #timer?: ReturnType<typeof setTimeout>
   #disposed = false
 
-  constructor(host: PlatformBridge, scope = 'guest') {
+  constructor(
+    host: PlatformBridge,
+    scope = 'guest',
+    private readonly beforeSwitch?: (active: WorkspaceProject | null) => void,
+  ) {
     this.#host = host
     this.#scope = scope
     this.#sandbox = new Sandbox(scope)
@@ -275,7 +287,7 @@ export class CodeWorkspace {
     if (!this.project) throw new Error('请先选择项目。')
     return this.project.lease
   }
-  async #call<A extends Exclude<WorkspaceAction, { type: 'choose' }>>(
+  async #call<A extends Extract<WorkspaceAction, { lease: string }>>(
     action: A,
   ): Promise<WorkspaceReply<A>> {
     const project = this.assertCurrent(action.lease)
@@ -288,22 +300,42 @@ export class CodeWorkspace {
   }
 
   async refreshRecent(): Promise<void> {
-    this.#set({ recent: await this.#sandbox.recent() })
+    const request = ++this.#recentRequest
+    const [local, folders] = await Promise.allSettled([
+      this.#sandbox.recent(),
+      this.desktop
+        ? this.#host.workspace!({ type: 'recentFolders', scope: this.#scope })
+        : Promise.resolve([]),
+    ])
+    if (request !== this.#recentRequest || this.#disposed) return
+    this.#set({
+      recent: local.status === 'fulfilled' ? local.value : this.#state.recent,
+      desktopFolders: folders.status === 'fulfilled' ? folders.value : this.#state.desktopFolders,
+      recentIssue: local.status === 'rejected' || folders.status === 'rejected'
+        ? '部分最近项目暂时无法读取，请刷新后重试。'
+        : '',
+    })
+  }
+  #available() {
+    if (this.#disposed) throw new Error('资料空间已切换，请重试。')
+    if (this.#opening || this.#state.running || this.#state.writing)
+      throw new Error('文件夹正在切换或执行操作，请稍后重试。')
+    this.beforeSwitch?.(this.project)
   }
   async #switch(choose: () => Promise<WorkspaceProject | null>, main?: string) {
-    if (this.#opening || this.#state.running || this.#state.writing)
-      throw new Error('请先等待当前操作完成。')
+    this.#available()
     await this.flushDrafts()
-    if (this.#disposed || this.#opening) throw new Error('工作区已切换。')
+    this.#available()
     this.#opening = true
+    this.#set({ opening: true })
     const prior = this.project
     try {
       const project = await choose()
-      if (!project) return
+      if (!project) return null
       if (this.#disposed) {
         if (project.kind === 'desktop')
           await this.#host.workspace?.({ type: 'close', lease: project.lease })
-        return
+        throw new Error('资料空间已切换，请重试。')
       }
       if (prior && prior.kind !== project.kind) {
         if (prior.kind === 'desktop') await this.#host.workspace?.({ type: 'close', lease: prior.lease })
@@ -311,20 +343,43 @@ export class CodeWorkspace {
       }
       this.#focus++
       this.#selection = ''
-      this.#set({ ...empty(), project, recent: this.#state.recent })
+      this.#range = undefined
+      const { recent, desktopFolders, recentIssue } = this.#state
+      this.#set({ ...empty(), project, recent, desktopFolders, recentIssue, opening: true })
       await this.refresh()
-      if (await this.#restoreTabs(project)) return
-      const file = this.#state.files.find((row) => row.path === main) ?? fallback(this.#state.files)
-      if (file) await this.openFile(file.path)
+      if (!(await this.#restoreTabs(project))) {
+        const file = this.#state.files.find((row) => row.path === main) ?? fallback(this.#state.files)
+        if (file) await this.openFile(file.path).catch((error) => this.notice(error))
+      }
+      return this.assertCurrent(project.lease)
     } finally {
+      if (!this.#disposed && this.project !== prior) await this.refreshRecent()
       this.#opening = false
+      this.#set({ opening: false })
     }
   }
-  choose() {
+  choose(expectedId?: string) {
     return this.#switch(async () => {
-      if (!this.#host.workspace) throw new Error('请在电脑端选择本机目录。')
-      return this.#host.workspace({ type: 'choose', scope: this.#scope })
+      if (!this.desktop) throw new Error('请在电脑端选择本机目录。')
+      return this.#host.workspace!({ type: 'choose', scope: this.#scope, expectedId })
     })
+  }
+  async checkFolder() {
+    if (this.#opening) throw new Error('文件夹正在切换，请稍后重试。')
+    await this.#call({ type: 'checkFolder', lease: this.#lease() })
+  }
+  reopenFolder(id: string) {
+    return this.#switch(async () => {
+      if (!this.desktop) throw new Error('请在原电脑打开文件夹，或在本机导入 ZIP 副本。')
+      return this.#host.workspace!({ type: 'reopenFolder', scope: this.#scope, id })
+    })
+  }
+  async forgetFolder(id: string) {
+    if (!this.desktop) throw new Error('只能移除本机目录的最近记录。')
+    if (this.project?.id === id) await this.close()
+    if (this.#disposed) throw new Error('资料空间已切换，请重试。')
+    await this.#host.workspace!({ type: 'forgetFolder', scope: this.#scope, id })
+    await this.refreshRecent()
   }
   openLocal(id: string) {
     return this.#switch(() => this.#sandbox.open(id))
@@ -361,13 +416,22 @@ export class CodeWorkspace {
     await this.refreshRecent()
   }
   async close() {
-    if (this.#state.running || this.#state.writing || this.#opening) throw new Error('请先结束当前操作。')
+    this.#available()
     await this.flushDrafts()
-    const project = this.project
-    if (project) await this.#call({ type: 'close', lease: project.lease })
-    this.#focus++
-    this.#set(empty())
-    await this.refreshRecent()
+    this.#available()
+    this.#opening = true
+    this.#set({ opening: true })
+    try {
+      const project = this.project
+      if (project) await this.#call({ type: 'close', lease: project.lease })
+      this.#focus++
+      const { recent, desktopFolders } = this.#state
+      this.#set({ ...empty(), recent, desktopFolders, opening: true })
+      await this.refreshRecent()
+    } finally {
+      this.#opening = false
+      this.#set({ opening: false })
+    }
   }
 
   async refresh() {
@@ -911,6 +975,10 @@ export class CodeWorkspace {
   }
 }
 
-export function createCodeWorkspace(platform: PlatformBridge, scope = 'guest') {
-  return new CodeWorkspace(platform, scope)
+export function createCodeWorkspace(
+  platform: PlatformBridge,
+  scope = 'guest',
+  beforeSwitch?: (active: WorkspaceProject | null) => void,
+) {
+  return new CodeWorkspace(platform, scope, beforeSwitch)
 }

@@ -124,8 +124,6 @@ export async function initLocal() {
   if (unsubscribe) unsubscribe()
   clearTimeout(timer)
   if (isDesktop) {
-    await call('host.profile', scope())
-    if (v !== lastGeneration) return
     unsubscribe = window.lingyuan?.listen(
       'host.changed',
       () => void hostCommand({ op: 'status' }).catch(warn),

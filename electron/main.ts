@@ -162,6 +162,7 @@ function mount(win: BrowserWindow) {
   })
   const workspace = createWorkspaceService({
     vault,
+    activeScope: () => profileName,
     emit: (data) => emit('workspace.event', data),
     chooseDirectory: async () => {
       const result = await dialog.showOpenDialog(win, {

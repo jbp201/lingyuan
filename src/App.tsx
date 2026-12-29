@@ -55,6 +55,7 @@ import { restoreReceipts } from './core/receipts'
 import { enableNotifications, followNotice } from './core/notifications'
 import { usePlannerStatus } from './planner/status'
 import { useTasks } from './ui/useTasks'
+import { FolderDialog, FolderList } from './folders'
 import { usePlanLinks } from './sync/plan-bridge'
 import { PlanSharing } from './ui/PlanLinks'
 import { startPlannerReminders } from './planner/reminders'
@@ -143,7 +144,7 @@ function Nav() {
   const threads = useTasks()
   const [menu, setMenu] = useState<string>()
   const [more, setMore] = useState(false)
-  const history = newest(threads.filter((t) => !t.archived))
+  const history = newest(threads.filter((t) => !t.archived && (!t.workspace || t.pinned || t.origin)))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
     .slice(0, 16)
   const count = threads.filter((t) => !t.archived && (busy(t) || unread(t))).length
@@ -238,6 +239,13 @@ function Nav() {
             </button>
             {(more || extras.includes(page)) && extras.map(showLink)}
           </nav>
+          {(!compact || sidebar) && (
+            <div className="folder-nav">
+              <div className="nav-rule" />
+              <div className="history-title">项目文件夹</div>
+              <FolderList onNavigate={() => show({ sidebar: false })} />
+            </div>
+          )}
           {history.length > 0 && (
             <>
               <div className="nav-rule" />
@@ -903,6 +911,7 @@ export function App() {
         </Suspense>
       )}
       <AccountDialogs />
+      <FolderDialog />
       <SendDialog />
       <IncomingFiles />
       <ExchangeHost />

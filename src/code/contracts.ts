@@ -7,6 +7,15 @@ export interface WorkspaceProject {
   name: string
   kind: ProjectKind
   location?: string
+  /** A vault failure still permits the directory the user just chose, for this session only. */
+  sessionOnly?: boolean
+}
+/** A local bookmark carries no live lease. Only the native process resolves its id. */
+export interface DesktopFolder {
+  id: string
+  name: string
+  location: string
+  updated: number
 }
 export interface WorkspaceContext {
   open: boolean
@@ -174,7 +183,11 @@ export interface CommandResult {
 }
 type Bound = { lease: string }
 interface Calls {
-  choose: [{ scope?: string }, WorkspaceProject | null]
+  choose: [{ scope?: string; expectedId?: string }, WorkspaceProject | null]
+  recentFolders: [{ scope: string }, DesktopFolder[]]
+  reopenFolder: [{ scope: string; id: string }, WorkspaceProject]
+  forgetFolder: [{ scope: string; id: string }, void]
+  checkFolder: [Bound, void]
   close: [Bound, void]
   tree: [Bound, ProjectTree]
   read: [Bound & { path: string }, FileSnapshot]
