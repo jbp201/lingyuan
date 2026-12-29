@@ -1,6 +1,7 @@
 import type { Attachment, ChatEntry, Thread } from '../core/types'
 import { priorRequest } from '../core/recovery'
 import { checkedFiles, replyFiles, type FileSet } from './files'
+import { focusNote, type PageFocus } from './page/focus'
 
 export type SourceVersion = { entry: string; set: FileSet }
 export type SourceSelection = {
@@ -9,6 +10,7 @@ export type SourceSelection = {
   entry: string
   bundle: string
   paths: string[]
+  page?: PageFocus
 }
 export const SOURCE_LIMIT = 96000
 
@@ -74,11 +76,12 @@ export function recentSources(thread: Thread, draft: string): SourceVersion[] {
   return result.slice(0, 8)
 }
 
-export function fileProjection(set: FileSet, paths: string[]) {
+export function fileProjection(set: FileSet, paths: string[], page?: PageFocus) {
   const targets = new Set(paths)
   const selected = checkedFiles(set.files).filter((f) => targets.has(f.path))
   if (!selected.length || selected.length !== paths.length) throw Error('请重新选择当前副本中的文件。')
-  return selected.map((f) => '【' + f.path + '】\n' + f.text).join('\n\n')
+  const content = selected.map((f) => '【' + f.path + '】\n' + f.text).join('\n\n')
+  return page ? focusNote(page, selected) + '\n\n' + content : content
 }
 
 export function sourceAttachment(
@@ -86,8 +89,9 @@ export function sourceAttachment(
   thread: Thread,
   version: SourceVersion,
   paths: string[],
+  page?: PageFocus,
 ): Attachment {
-  const text = fileProjection(version.set, paths)
+  const text = fileProjection(version.set, paths, page)
   if (text.length > SOURCE_LIMIT) throw Error('本轮最多带入 96,000 个字符。请减少所选文件。')
   const versionRef = {
     owner,
@@ -95,12 +99,14 @@ export function sourceAttachment(
     entry: version.entry,
     bundle: version.set.id,
     paths: [...paths],
+    ...(page && { page: structuredClone(page) }),
   }
   return {
     kind: 'file',
     id: 'ly-files-' + version.set.id,
-    name:
-      version.set.files.length === 1
+    name: page
+      ? '网页定位 · ' + (paths.length === 1 ? paths[0] : paths.length + ' 个源文件')
+      : version.set.files.length === 1
         ? version.set.files[0].path
         : version.set.title + ' · ' + paths.length + ' 个源文件',
     text,
@@ -116,7 +122,7 @@ export function originalFiles(owner: string, thread: Thread | undefined, file: A
     throw Error('请回到原对话重新选择源文件。')
   const entry = thread.entries.find((e) => e.id === ref.entry)
   const current = entry && sourceSets(thread, entry).find((s) => s.id === ref.bundle)
-  if (!current || file.text !== fileProjection(current, ref.paths))
+  if (!current || file.text !== fileProjection(current, ref.paths, ref.page))
     throw Error('原始文件或授权范围已变化，请重新选择。')
   return current
 }

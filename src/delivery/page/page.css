@@ -1,0 +1,299 @@
+.ly-site-view,
+.ly-site-render:not([hidden]),
+.ly-site-selection,
+.ly-site-scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ly-site-render[hidden] {
+  display: none;
+}
+.ly-site-toolbar,
+.ly-site-display,
+.ly-site-target,
+.ly-site-notice,
+.ly-site-display .switch-tabs button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 7px;
+}
+.ly-site-toolbar > .text-btn:last-child,
+.ly-site-display > small {
+  margin-left: auto;
+}
+.ly-site-view :is(.text-btn, .switch-tabs button, .icon-btn),
+.ly-site-review .btn {
+  min-height: 34px;
+}
+.ly-site-display .switch-tabs button {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.ly-site-view small,
+.ly-site-scope small,
+.ly-site-notice {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-site-view .ly-site-pick {
+  min-height: 36px;
+  border-radius: 9px;
+  padding-inline: 12px;
+}
+.ly-site-view .ly-site-pick[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.ly-site-grid {
+  --screen-height: min(50dvh, 530px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.ly-site-grid[data-open='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 36%);
+}
+.ly-site-canvas {
+  min-width: 0;
+  height: var(--screen-height);
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.ly-site-canvas[data-picking='true'] {
+  border-color: var(--accent);
+}
+.ly-site-canvas > div {
+  flex: none;
+  position: relative;
+}
+.ly-site-screen {
+  background: white;
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+.ly-site-screen iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+.ly-site-outline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  outline: 3px solid #006e61;
+  box-shadow: 0 0 0 5px #fff9;
+  background: #079b7d21;
+  pointer-events: none;
+}
+.ly-site-pane {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: var(--screen-height);
+  min-width: 0;
+  padding-inline: 2px 5px;
+}
+.ly-site-selection {
+  gap: 8px;
+}
+.ly-site-target {
+  flex-wrap: nowrap;
+}
+.ly-site-target strong {
+  flex: 1;
+  min-width: 0;
+  font: 600 13px/1.55 var(--mono, monospace);
+}
+.ly-site-target button {
+  flex: none;
+}
+.ly-site-target + small {
+  margin-top: -6px;
+}
+.ly-site-selection p {
+  color: var(--text);
+  margin: 0;
+}
+.ly-site-warning,
+.ly-site-notice {
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--panel);
+}
+.ly-site-view summary,
+.ly-site-scope summary {
+  cursor: pointer;
+  padding-block: 7px;
+  font-size: 12px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.ly-site-locations {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ly-site-locations > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.ly-site-locations > div button {
+  font-size: 12px;
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+  min-height: 33px;
+  padding: 4px;
+  color: var(--muted);
+}
+.ly-site-locations button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.ly-site-locations select {
+  font-size: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 6px;
+}
+.ly-site-locations pre,
+.ly-site-render > details pre,
+.ly-site-scope pre {
+  margin: 0 0 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: 12px/1.55 var(--mono, monospace);
+  overflow: auto;
+  max-height: 126px;
+  padding: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.ly-site-locations mark,
+.ly-site-review .ly-select-line mark {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.ly-site-locations pre {
+  max-height: 94px;
+  margin: 0;
+}
+.ly-site-selection > label,
+.ly-site-scope > label {
+  font-size: 13px;
+  font-weight: 550;
+}
+.ly-site-selection textarea,
+.ly-site-scope textarea {
+  display: block;
+  width: 100%;
+  margin: 5px 0 0;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  resize: vertical;
+  font: 14px/1.5 var(--sans);
+  min-height: 68px;
+  max-height: 160px;
+}
+.ly-site-scope {
+  margin-top: 9px;
+}
+.ly-site-scope ul {
+  padding-left: 20px;
+  margin: 2px 0;
+}
+.ly-site-scope li {
+  margin-bottom: 5px;
+}
+.ly-site-scope .ly-site-include {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  cursor: pointer;
+}
+.ly-site-include input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ly-site-review .ly-source-selection {
+  max-height: 34dvh;
+}
+.ly-site-review .modal-foot {
+  gap: 8px;
+}
+@media (max-width: 740px) {
+  .ly-site-grid,
+  .ly-site-grid[data-open='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    --screen-height: 43dvh;
+  }
+  .ly-site-grid[data-open='true'] {
+    --screen-height: clamp(140px, 25dvh, 236px);
+  }
+  .ly-site-pane {
+    overflow: visible;
+    max-height: none;
+    padding-inline: 1px;
+    scroll-margin-block: 10px;
+  }
+  .ly-site-selection textarea {
+    max-height: 85px;
+  }
+  .ly-site-locations button {
+    min-height: 38px;
+  }
+  .ly-site-toolbar,
+  .ly-site-display {
+    gap: 5px;
+  }
+  .ly-site-view :is(.text-btn, .switch-tabs button),
+  .ly-site-review .btn {
+    min-height: 39px;
+    font-size: 13px;
+  }
+  .ly-site-display .switch-tabs button > svg {
+    display: none;
+  }
+  .ly-site-review .modal-foot,
+  .ly-site-review .modal-scroll,
+  .ly-site-review .modal-title {
+    padding-inline: 15px;
+  }
+  .ly-site-review .modal-foot .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}

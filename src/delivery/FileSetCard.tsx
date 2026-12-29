@@ -14,6 +14,7 @@ import './files.css'
 
 const InspectChanges = lazy(() => import('./WriteToProject'))
 const OutputPreview = lazy(() => import('./OutputPreview'))
+const PagePreview = lazy(() => import('./page/Preview'))
 const ChooseSources = lazy(() => import('./ChooseSources'))
 const Install = lazy(() => import('../personal-tools/Install'))
 
@@ -75,6 +76,8 @@ export function FileSetCard({
   const [active, wait] = useState(false)
   const [changes, review] = useState<Review>()
   const [revising, revise] = useState(false)
+  const [pageRequests, storeRequest] = useState<ReadonlyMap<string, string>>(new Map())
+  const [generation, reopen] = useState(0)
   const [installing, install] = useState(false)
   const alive = useRef(true)
   useEffect(() => {
@@ -90,6 +93,14 @@ export function FileSetCard({
   const format = multi ? 'zip' : typeOf(main.path)
   const Icon = multi ? FileArchive : FileCode2
   const folder = thread.workspace
+  function describePage(path: string, text: string) {
+    storeRequest((previous) => {
+      const next = new Map(previous)
+      if (text) next.set(path, text)
+      else next.delete(path)
+      return next
+    })
+  }
   const run = async (toFolder: boolean) => {
     if (active) return
     const owner = scope()
@@ -246,7 +257,30 @@ export function FileSetCard({
             </select>
           )}
           <Suspense fallback={<Spinner />}>
-            <OutputPreview key={preview.path} file={preview} all={files} />
+            {runId &&
+            /\.html?$/i.test(preview.path) &&
+            !thread.origin &&
+            ui().thread === thread.id &&
+            thread.entries.some((m) => m.id === runId && m.role === 'assistant' && m.state === 'done') ? (
+              <PagePreview
+                key={generation + '/' + preview.path}
+                source={preview}
+                thread={thread}
+                choice={{ entry: runId, set }}
+                requirement={pageRequests.get(preview.path) ?? ''}
+                edit={(value) => describePage(preview.path, value)}
+                reopen={() => {
+                  show(files.find((f) => f.path === preview.path) ?? main)
+                  reopen((n) => n + 1)
+                }}
+                complete={() => {
+                  describePage(preview.path, '')
+                  show(undefined)
+                }}
+              />
+            ) : (
+              <OutputPreview key={preview.path} file={preview} all={files} />
+            )}
           </Suspense>
         </Modal>
       )}
