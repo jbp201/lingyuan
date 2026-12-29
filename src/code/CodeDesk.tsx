@@ -14,6 +14,7 @@ import {
   History,
   LoaderCircle,
   PanelLeft,
+  PackageOpen,
   Play,
   RotateCcw,
   Save,
@@ -49,6 +50,7 @@ import './code.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
 const loadPreview = () => import('./ProjectPreview')
+const PythonProject = lazy(() => import('./python-project/ProjectDialog'))
 const ProjectPreview = lazy(() => loadPreview().then((module) => ({ default: module.ProjectPreview })))
 
 export interface CodeDeskProps {
@@ -119,6 +121,7 @@ function ProjectView({
   const [closing, discard] = useState('')
   const [loading, reload] = useState('')
   const [command, approve] = useState<LocalCommand>()
+  const [pythonEntry, preparePython] = useState<{ lease: string; tab: import('./workspace').BufferTab }>()
   const [preparing, setPreparing] = useState(false)
   const bundling = useRef<AbortController | null>(null)
   const cache = useRef(new Map<string, EditorSnapshot>())
@@ -767,6 +770,20 @@ function ProjectView({
                   {showing ? '编辑' : '预览'}
                 </button>
               )}
+              {active && runnable === 'python' && (
+                <button
+                  className="lyc-button"
+                  title="核对本地 Python 模块和本次数据，再在隔离环境运行"
+                  onClick={() => {
+                    stopInspection()
+                    preparePython({ lease: project.lease, tab: active })
+                  }}
+                  disabled={busy || preparing}
+                >
+                  <PackageOpen />
+                  运行项目
+                </button>
+              )}
               {active && openPython && forPython(active.path) && (
                 <button
                   className="lyc-button"
@@ -931,6 +948,23 @@ function ProjectView({
             if (narrow()) hidePreview()
           }}
         />
+      )}
+      {pythonEntry?.lease === project.lease && (
+        <Suspense fallback={null}>
+          <PythonProject
+            workspace={workspace}
+            entry={pythonEntry.tab}
+            close={() => preparePython(undefined)}
+            run={(snapshot) => {
+              preparePython(undefined)
+              stopInspection()
+              checker.current?.dispose()
+              inspect(undefined)
+              display(true)
+              perform(() => workspace.runPythonProject(snapshot))
+            }}
+          />
+        </Suspense>
       )}
       {command && <CommandApproval action={command} run={() => run(command)} close={cancelCommand} />}
       {closing && (

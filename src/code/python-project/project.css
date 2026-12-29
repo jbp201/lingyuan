@@ -1,0 +1,247 @@
+.lyc-py-stack,
+.lyc-py-stack fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.lyc-py-modal .modal-title p {
+  max-height: 4.75em;
+  overflow: auto;
+}
+.lyc-py-stack fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.lyc-py-stack p,
+.lyc-py-stack h3 {
+  margin: 0;
+}
+.lyc-py-stack .switch-tabs {
+  width: fit-content;
+  max-width: 100%;
+}
+.lyc-py-stack .switch-tabs button {
+  padding-inline: 16px;
+  min-height: 35px;
+}
+.lyc-py-picker,
+.lyc-py-files {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 39dvh;
+}
+.lyc-py-picker > p,
+.lyc-py-picker > button {
+  padding: 14px;
+}
+.lyc-py-picker label,
+.lyc-py-review button,
+.lyc-py-files > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 13px;
+  cursor: pointer;
+}
+.lyc-py-picker label:hover,
+.lyc-py-review button:hover {
+  background: var(--hover);
+}
+.lyc-py-picker label + label,
+.lyc-py-files > div + div {
+  border-top: 1px solid var(--line);
+}
+.lyc-py-picker label[data-picked='true'] > svg {
+  color: var(--accent);
+}
+.lyc-py-picker input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lyc-py-picker label :is(svg, input, small),
+.lyc-py-review button svg,
+.lyc-py-files > div :is(small, button) {
+  flex: none;
+}
+.lyc-py-picker label > span,
+.lyc-py-review button > span,
+.lyc-py-files bdi {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.lyc-py-stack bdi {
+  display: block;
+  font: 550 13px/1.45 var(--mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lyc-py-stack small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.lyc-py-stack textarea,
+.lyc-py-stack .lyc-py-filter {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  font: 13px/1.55 var(--mono, monospace);
+  color: var(--text);
+  background: var(--surface);
+}
+.lyc-py-stack textarea {
+  margin-top: 5px;
+  resize: vertical;
+  min-height: 74px;
+  max-height: 35dvh;
+}
+.lyc-py-notes summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  padding-block: 5px;
+}
+.lyc-py-notes p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0;
+}
+.lyc-py-reset {
+  margin-right: auto;
+}
+.lyc-py-review {
+  display: grid;
+  grid-template-columns: minmax(170px, 30%) minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  min-height: 220px;
+  max-height: 47dvh;
+}
+.lyc-py-review > div {
+  min-height: 0;
+  overflow: auto;
+  background: var(--panel);
+  padding: 5px;
+}
+.lyc-py-review button {
+  border-radius: 8px;
+  padding: 10px;
+  line-height: 1.45;
+}
+.lyc-py-review button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyc-py-review section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  min-width: 0;
+  padding: 12px;
+}
+.lyc-py-review pre,
+.lyc-py-notes pre {
+  padding: 10px 12px;
+  margin: 3px 0 0;
+  color: var(--text);
+  font: 13px/1.55 var(--mono, monospace);
+  background: var(--panel);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  border-radius: 9px;
+  tab-size: 4;
+  user-select: text;
+}
+.lyc-py-review pre {
+  flex: 1;
+  min-height: 70px;
+}
+.lyc-py-notes pre {
+  max-height: 130px;
+}
+.lyc-py-summary {
+  font-weight: 600;
+  color: var(--accent);
+}
+.lyc-py-files > div {
+  cursor: auto;
+}
+.lyc-py-files .btn {
+  min-height: 35px;
+}
+.lyc-py-stack .lyp-result-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.lyc-py-stack .lyp-result-heading strong {
+  margin-right: auto;
+}
+.lyc-py-stack .lyp-result-heading .icon-btn {
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lyc-py-stack .lyp-point {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .lyc-py-modal .modal-scroll,
+  .lyc-py-modal .modal-title,
+  .lyc-py-modal .modal-foot {
+    padding-inline: 14px;
+  }
+  .lyc-py-modal .modal-foot {
+    gap: 7px;
+  }
+  .lyc-py-modal .modal-foot button {
+    min-height: 40px;
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .lyc-py-modal .modal-foot .lyc-py-reset {
+    padding-inline: 1px;
+  }
+  .lyc-py-stack .switch-tabs button {
+    min-height: 39px;
+    padding-inline: 11px;
+  }
+  .lyc-py-review {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(120px, 1fr);
+    min-height: 255px;
+    max-height: 46dvh;
+  }
+  .lyc-py-review > div {
+    max-height: 19dvh;
+  }
+  .lyc-py-review section {
+    padding: 9px;
+  }
+  .lyc-py-picker label,
+  .lyc-py-files > div {
+    padding: 10px;
+    gap: 7px;
+  }
+}

@@ -1,5 +1,5 @@
 import type { CommandResult, SourceFile } from './contracts'
-import type { PythonRequest, RunSummary } from '../python/contracts'
+import type { PythonRequest, RunInput, RunSummary } from '../python/contracts'
 
 export type ScriptKind = 'javascript' | 'typescript' | 'python'
 export const scriptNames: Record<ScriptKind, string> = {
@@ -21,7 +21,7 @@ export function pythonDraft(file: SourceFile): PythonRequest {
   return { id, files: [{ name, bytes: new TextEncoder().encode(file.text) }] }
 }
 
-function describe(result: RunSummary) {
+function describe(result: RunSummary, project = false) {
   const lines = []
   for (const view of result.output) {
     if (view.type === 'figure') {
@@ -35,8 +35,17 @@ function describe(result: RunSummary) {
     }
   }
   if (result.files.length) lines.push('临时输出 · ' + result.files.map((file) => file.name).join('、'))
-  if (lines.length) lines.push('可在 Python 工作室打开此脚本，重新运行后查看图表或保存文件。')
-  if (result.error) lines.push(result.error.message)
+  if (lines.length)
+    lines.push(
+      project
+        ? '在「本机结果」中查看图表或另存文件。切换项目或生成新结果前请先另存。'
+        : '可在 Python 工作室打开此脚本，重新运行后查看图表或保存文件。',
+    )
+  if (result.error) {
+    const message = result.error.message
+    const marker = project ? message.indexOf('【项目错误】') : -1
+    lines.push(marker < 0 ? message : message.slice(marker))
+  }
   return lines.length ? lines.join('\n') + '\n' : ''
 }
 
@@ -45,6 +54,7 @@ export async function runIsolated(
   requestId: string,
   signal: AbortSignal,
   write: (text: string) => void,
+  project?: { input: RunInput; receive: (data: RunSummary) => void },
 ): Promise<CommandResult> {
   const started = Date.now()
   let output = '',
@@ -73,7 +83,7 @@ export async function runIsolated(
     if (kind === 'python') {
       const { runPython } = await import('../python/runner')
       const summary = await runPython(
-        {
+        project?.input ?? {
           source: source.text,
           filename: source.path.split('/').at(-1)!,
           params: {},
@@ -87,7 +97,8 @@ export async function runIsolated(
           if (event.stderr) append(event.stderr)
         },
       )
-      append(describe(summary))
+      project?.receive(summary)
+      append(describe(summary, !!project))
       return done(summary.error ? 'failed' : 'finished')
     }
     const script =

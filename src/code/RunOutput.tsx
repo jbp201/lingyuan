@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   CheckCheck,
@@ -16,6 +16,7 @@ import type { Issue } from './syntax'
 import type { WorkspaceCommand } from './contracts'
 import type { IssuePart } from './context-parts'
 import { supported, type Scope } from './compiler/protocol'
+const PythonResults = lazy(() => import('./python-project/Results'))
 
 export interface SyntaxResult {
   path: string
@@ -115,6 +116,7 @@ export function CommandApproval({
 export function RunOutput(props: Props) {
   const { workspace, state, close, openTask, analysis, locate, checking } = props
   const [selected, show] = useState('')
+  const [results, inspect] = useState(false)
   const output = useRef<HTMLPreElement>(null)
   const run = (!state.running && state.runs.find((r) => r.id === selected)) || state.runs[0]
   useEffect(() => {
@@ -165,6 +167,11 @@ export function RunOutput(props: Props) {
                 </option>
               ))}
             </select>
+            {run.pythonResult && (
+              <button type="button" className="lyc-button" onClick={() => inspect(true)}>
+                本机结果
+              </button>
+            )}
             <small>
               {run.result
                 ? states[run.result.status] + ' · ' + run.result.durationMs + ' ms'
@@ -188,6 +195,11 @@ export function RunOutput(props: Props) {
         )}
         <IconButton icon={X} label="收起输出" onClick={close} size={15} />
       </div>
+      {results && run?.pythonResult && (
+        <Suspense fallback={null}>
+          <PythonResults run={run} close={() => inspect(false)} />
+        </Suspense>
+      )}
       {!analysis && state.project?.kind === 'desktop' && <NativeTools {...props} />}
       {analysis ? (
         <div className="lyc-problems">

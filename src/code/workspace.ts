@@ -68,6 +68,8 @@ export interface TerminalEntry {
   at: number
   output: string
   result?: CommandResult
+  /** Never part of a tool response or the saved editor layout. */
+  pythonResult?: Pick<import('../python/contracts').RunSummary, 'output' | 'files'>
 }
 export type LocalCommand =
   | { type: 'native'; plan: CommandPlan }
@@ -1026,7 +1028,28 @@ export class CodeWorkspace {
   stop() {
     this.#running?.abort()
   }
-  async run(action: LocalCommand, external?: AbortSignal) {
+  run(action: LocalCommand, external?: AbortSignal) {
+    return this.#execute(action, external)
+  }
+  // Only the local selection dialog has this path. Keep LocalCommand and
+  // run_project's single-file approval contract independent of project data.
+  async runPythonProject(project: import('./python-project/project').ReviewedPython) {
+    await this.#execute(
+      {
+        type: 'isolated',
+        lease: project.lease,
+        source: { path: project.entry, text: '' },
+        preview: '',
+      },
+      undefined,
+      project,
+    )
+  }
+  async #execute(
+    action: LocalCommand,
+    external?: AbortSignal,
+    project?: import('./python-project/project').ReviewedPython,
+  ) {
     const lease = action.type === 'native' ? action.plan.lease : action.lease
     this.assertCurrent(lease)
     if (this.#state.running || this.#state.writing || this.#opening)
@@ -1048,9 +1071,20 @@ export class CodeWorkspace {
         : scriptNames[scriptKind(action.source.path)!] +
           ' · ' +
           action.source.path +
-          (action.bundle ? ' · ' + action.bundle.units.length + ' 个文件' : '')
+          (project
+            ? ' · 项目 ' + project.count + ' 个文件'
+            : action.bundle
+              ? ' · ' + action.bundle.units.length + ' 个文件'
+              : '')
     const runId = action.type === 'native' ? action.plan.runId : action.runId
     const row: TerminalEntry = { id, title, runId, at: Date.now(), output: '' }
+    let pythonResult: TerminalEntry['pythonResult']
+    const local = project && {
+      input: project.input,
+      receive: ({ output, files }: import('../python/contracts').RunSummary) => {
+        if (output.length || files.length) pythonResult = { output, files }
+      },
+    }
     this.#set({ running: true, runs: [row, ...this.#state.runs].slice(0, 12) })
     try {
       const result =
@@ -1060,10 +1094,14 @@ export class CodeWorkspace {
             ? await (
                 await import('./preview')
               ).runJavaScript(action.bundle.code, id, ctrl.signal, (text) => this.#output(id, text))
-            : await runIsolated(action.source, id, ctrl.signal, (text) => this.#output(id, text))
+            : await runIsolated(action.source, id, ctrl.signal, (text) => this.#output(id, text), local)
       this.#set({
         runs: this.#state.runs.map((item) =>
-          item.id === id ? { ...item, result, output: result.output } : item,
+          item.id === id
+            ? { ...item, result, output: result.output, pythonResult }
+            : pythonResult && item.pythonResult
+              ? { ...item, pythonResult: undefined }
+              : item,
         ),
       })
       return result
