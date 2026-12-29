@@ -184,14 +184,29 @@ export class Session {
   }
 
   async exportUsage(params: URLSearchParams, signal: AbortSignal, progress?: (count: number) => void) {
-    const key = await this.bearer()
+    const send = async (key: string) => {
+      check(signal)
+      const raw = makeRequest('/api/log/self/export?' + params, 'GET', {
+        Authorization: 'Bearer ' + key,
+        Accept: 'application/x-ndjson',
+      })
+      const reply = await this.transport({ ...raw, stream: true }, signal)
+      return readLogExport(reply, signal, progress)
+    }
+    return this.authenticatedRead(send, signal)
+  }
+
+  private async authenticatedRead<T>(send: (token: string) => Promise<T>, signal?: AbortSignal) {
     check(signal)
-    const raw = makeRequest('/api/log/self/export?' + params, 'GET', {
-      Authorization: 'Bearer ' + key,
-      Accept: 'application/x-ndjson',
-    })
-    const reply = await this.transport({ ...raw, stream: true }, signal)
-    return readLogExport(reply, signal, progress)
+    const initial = await this.bearer()
+    try {
+      return await send(initial)
+    } catch (error) {
+      if (!(error instanceof EngineError) || error.status !== 401 || this.login.kind !== 'web') throw error
+      check(signal)
+      if (initial === this.access) this.expiresAt = 0
+      return send(await this.bearer())
+    }
   }
 
   async request(path: string, signal?: AbortSignal, method: HttpRequest['method'] = 'GET', body?: unknown) {
@@ -202,20 +217,6 @@ export class Session {
       const { data } = await jsonRequest(this.transport, request, signal, [token])
       return data
     }
-    const initial = await this.bearer()
-    try {
-      return await send(initial)
-    } catch (error) {
-      if (
-        !(error instanceof EngineError) ||
-        error.status !== 401 ||
-        this.login.kind !== 'web' ||
-        method !== 'GET'
-      )
-        throw error
-      check(signal)
-      if (initial === this.access) this.expiresAt = 0
-      return send(await this.bearer())
-    }
+    return method === 'GET' ? this.authenticatedRead(send, signal) : send(await this.bearer())
   }
 }

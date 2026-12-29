@@ -117,6 +117,7 @@ export interface StationSnapshot {
   currency: string
   exchangeRate: number
   maxLogDays: number
+  logExportEnabled?: boolean
 }
 
 export interface Page<T> {

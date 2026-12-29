@@ -3,7 +3,7 @@ import { finite, num, object, rows, str, strings, type JsonObject } from './comm
 
 type Catalog = Pick<
   StationSnapshot,
-  'groups' | 'models' | 'quotaPerUnit' | 'currency' | 'exchangeRate' | 'maxLogDays'
+  'groups' | 'models' | 'quotaPerUnit' | 'currency' | 'exchangeRate' | 'maxLogDays' | 'logExportEnabled'
 >
 
 function unknownRate(): Rate {
@@ -133,6 +133,8 @@ export function catalog(status: JsonObject, price: JsonObject, accountGroups?: J
     currency,
     exchangeRate,
     maxLogDays: num(status.log_max_range_days) || 30,
+    logExportEnabled:
+      typeof status.log_export_enabled === 'boolean' ? status.log_export_enabled : undefined,
   }
 }
 

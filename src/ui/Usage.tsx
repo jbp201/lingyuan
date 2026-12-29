@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Download, RefreshCw, Search, WalletCards } from 'lucide-react'
 import { formatQuota, type LogRow, type UsagePage, type UsageQuery } from '../engine'
 import { engine, refreshAccount, useAccount } from '../core/models'
@@ -8,6 +8,7 @@ import { Empty, Field, IconButton, Modal, Page, Row, Spinner, errorCaption } fro
 import { copyText } from '../core/clipboard'
 import { BudgetBox, LocalLedger, UsageTrend, saveRows, usageRows } from './Spend'
 import './spend.css'
+const AccountAnalysis = lazy(() => import('../usage'))
 
 type Filter = { model: string; token: string; group: string; requestId: string }
 const none: Filter = { model: '', token: '', group: '', requestId: '' }
@@ -25,11 +26,12 @@ const typeNames: Record<number, string> = {
   4: '系统',
   5: '错误',
   6: '退款',
+  7: '登录',
 }
 const dateText = (at: number) => new Date(at * 1000).toLocaleString('zh-CN', { hour12: false })
 export default function Usage() {
   const { snapshot: s } = useAccount()
-  const [tab, pick] = useState<'site' | 'local'>(s?.profile ? 'site' : 'local')
+  const [tab, pick] = useState<'site' | 'local' | 'analysis'>(s?.profile ? 'site' : 'local')
   const [log, setLog] = useState<UsagePage>()
   const [days, setDays] = useState(7)
   const [page, setPage] = useState(1)
@@ -61,7 +63,7 @@ export default function Usage() {
   )
 
   useEffect(() => {
-    if (!s?.profile || tab === 'local') return
+    if (!s?.profile || tab !== 'site') return
     const ctrl = new AbortController()
     setBusy(true)
     setError('')
@@ -129,6 +131,9 @@ export default function Usage() {
           <button data-active={tab === 'site'} onClick={() => pick('site')}>
             站点账单
           </button>
+          <button data-active={tab === 'analysis'} onClick={() => pick('analysis')}>
+            用量分析
+          </button>
           <button data-active={tab === 'local'} onClick={() => pick('local')}>
             本机回执
           </button>
@@ -160,6 +165,10 @@ export default function Usage() {
             </button>
           }
         />
+      ) : tab === 'analysis' ? (
+        <Suspense fallback={<Spinner />}>
+          <AccountAnalysis key={s.profile.id} site={s} lookup={lookup} />
+        </Suspense>
       ) : (
         <>
           <div className="metrics">
@@ -292,7 +301,7 @@ export default function Usage() {
                   onClick={() => setDetail(r)}
                 >
                   <div className="log-amount">
-                    <strong>{amount(r.quota)}</strong>
+                    <strong>{r.quotaReported === false ? '未提供' : amount(r.quota)}</strong>
                     <small>
                       {typeNames[r.type] || '其他'} · {(r.input + r.output).toLocaleString()} tokens
                     </small>
@@ -382,7 +391,7 @@ export default function Usage() {
               <div className="group-list">
                 {(
                   [
-                    ['用量', amount(detail.quota)],
+                    ['用量', detail.quotaReported === false ? '未提供' : amount(detail.quota)],
                     ['类型', typeNames[detail.type] || detail.type],
                     ['令牌', detail.token],
                     ['分组', detail.group],
