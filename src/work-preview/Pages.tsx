@@ -67,7 +67,7 @@ function Flip({
   )
 }
 
-function Slides({ deck, initial, remember, quote, open }: ViewActions & { deck: Deck }) {
+function Slides({ deck, initial, remember, quote, open, revise }: ViewActions & { deck: Deck }) {
   const [at, index] = useState(initial?.page ?? deck.active ?? 0)
   const page = Math.min(Math.max(0, at), deck.slides.length - 1)
   const slide = deck.slides[page]
@@ -124,6 +124,9 @@ function Slides({ deck, initial, remember, quote, open }: ViewActions & { deck: 
         <button className="text-btn" onClick={() => open({ slide: page + 1 })}>
           完整编辑
           <ArrowUpRight size={15} />
+        </button>
+        <button className="text-btn" onClick={() => revise({ kind: 'slides', page: page + 1 })}>
+          只改本页
         </button>
         <button
           className="btn sm"

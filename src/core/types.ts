@@ -111,6 +111,7 @@ export type Attachment = {
     /** A picked version for a same-thread follow-up. Keep unrelated tools out of this turn. */
     focused?: boolean
     includeNotes?: boolean
+    selection?: import('../office/selection').WorkSelection
   }
   id: string
   name: string

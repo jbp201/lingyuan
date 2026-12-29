@@ -48,6 +48,7 @@ export default function WorkbookPane({
   book,
   open,
   quote,
+  revise,
   initial,
   remember,
 }: ViewActions & { book: Workbook }) {
@@ -332,6 +333,13 @@ export default function WorkbookPane({
         <button className="text-btn" onClick={() => open({ sheet: position + 1, row: current[0] + 1 })}>
           完整编辑
           <ArrowUpRight size={15} />
+        </button>
+        <button
+          className="text-btn"
+          disabled={dirty || !inside}
+          onClick={() => revise({ kind: 'sheet', sheet: position, range: saved })}
+        >
+          只改选区
         </button>
         <button className="btn sm" disabled={dirty || !inside} onClick={include}>
           <FilePlus2 size={15} />

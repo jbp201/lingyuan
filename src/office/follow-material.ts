@@ -1,4 +1,5 @@
 import type { Attachment } from '../core/types'
+import { selectionLabel, selectionText, type WorkSelection } from './selection'
 import type { Editable } from './follow'
 import { scope } from '../core/app'
 import { contentText, flushStudioItem, loadWork } from '../studio/library'
@@ -13,11 +14,17 @@ export async function currentSource(item: Editable, owner: string): Promise<Work
   return work as WorkSource
 }
 
-export function forRevision(work: WorkSource, owner: string, includeNotes: boolean): Attachment {
+export function forRevision(
+  work: WorkSource,
+  owner: string,
+  includeNotes: boolean,
+  selection?: WorkSelection,
+): Attachment {
   const content = work.content
   const notes = content.kind === 'slides' && includeNotes
-  const full =
-    content.kind === 'slides'
+  const full = selection
+    ? selectionText(content, selection, notes)
+    : content.kind === 'slides'
       ? content.slides
           .map((s, i) =>
             [
@@ -41,11 +48,18 @@ export function forRevision(work: WorkSource, owner: string, includeNotes: boole
   if (full.length > 100000) throw Error('作品较长，建议从编辑器选择要修改的段落或表格范围。')
   return {
     id: work.id,
-    name: work.title || '未命名作品',
+    name: (work.title || '未命名作品') + (selection ? ' · ' + selectionLabel(selection) : ''),
     kind: 'studio',
     text: full,
     size: new TextEncoder().encode(full).byteLength,
     reuse: false,
-    work: { owner, kind: content.kind, revision: work.revision, focused: true, includeNotes: notes },
+    work: {
+      owner,
+      kind: content.kind,
+      revision: work.revision,
+      focused: true,
+      includeNotes: notes,
+      selection,
+    },
   }
 }

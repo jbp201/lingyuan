@@ -1,5 +1,6 @@
 import type { Artifact, Attachment } from '../core/types'
 import { scope } from '../core/app'
+import { limitCells, limitPage, selectionLabel, selectionText } from './selection'
 import { holdReview } from './inspection'
 import type { Tool, ToolArgs, ToolContext } from '../engine'
 import { loadWork, flushStudioItem, createWork, removeWork } from '../studio/library'
@@ -20,14 +21,20 @@ const list = (items: ToolArgs, maxItems: number, minItems = 1) => ({
   maxItems,
 })
 type Kind = 'document' | 'sheet' | 'slides'
-type Link = NonNullable<Attachment['work']> & { id: string; name: string; key: string }
+type Link = NonNullable<Attachment['work']> & { id: string; name: string; key: string; excerpt?: string }
 type Plan = { target: Link; change: Revision; call: string; run: string }
 
 export function revisionTools(owner: string, attached: Attachment[], created: (a: Artifact) => void) {
   const links: Link[] = []
   for (const [i, f] of attached.entries())
     if (f.kind === 'studio' && f.work?.owner === owner)
-      links.push({ ...f.work, id: f.id, name: f.name, key: 'W' + (i + 1) })
+      links.push({
+        ...f.work,
+        id: f.id,
+        name: f.name,
+        excerpt: f.work.selection ? f.text : undefined,
+        key: 'W' + (i + 1),
+      })
   const pending = new Map<string, Plan>()
   const output: Tool[] = []
   const read = async (target: Link, ctx: ToolContext) => {
@@ -38,6 +45,12 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
     ctx.signal.throwIfAborted()
     if (scope() !== owner || value.revision !== target.revision || value.content.kind !== target.kind)
       throw new Error('原件已更新，修订未写入。请从科研办公重新选择当前版本。')
+    if (
+      target.selection &&
+      (!target.focused ||
+        target.excerpt !== selectionText(value.content, target.selection, !!target.includeNotes))
+    )
+      throw Error('带入的修订材料已变化，请回到并排查看重新选择。')
     return value
   }
   function add(
@@ -77,7 +90,7 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
         const release = holdReview(owner, ctx.runId, ctx.callId, change.review)
         pending.set(key, { target, change, call: ctx.callId, run: ctx.runId })
         return {
-          summary: change.summary,
+          summary: (target.selection ? selectionLabel(target.selection) + ' · ' : '') + change.summary,
           detail: change.detail,
           prepared: key,
           dispose: () => {
@@ -137,8 +150,12 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
       ),
     },
     ['cells'],
-    (w, title, a) =>
-      reviseSheets(w as Work<Workbook>, title, a.cells as Parameters<typeof reviseSheets>[2]),
+    (w, title, a, link) => {
+      const book = w as Work<Workbook>
+      const changes = a.cells as Parameters<typeof reviseSheets>[2]
+      if (link.selection) limitCells(book.content, changes, link.selection)
+      return reviseSheets(book, title, changes)
+    },
   )
   const originalPage = { type: 'integer', minimum: 1, maximum: 300 }
   add(
@@ -184,7 +201,12 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
       order: list(originalPage, 300, 0),
     },
     [],
-    (w, title, a, link) => reviseDeck(w as Work<Deck>, title, a, !link.focused || !!link.includeNotes),
+    (w, title, a, link) => {
+      const deck = w as Work<Deck>
+      const notes = !link.focused || !!link.includeNotes
+      if (link.selection) limitPage(deck.content, a, link.selection, notes)
+      return reviseDeck(deck, title, a, notes)
+    },
   )
   return {
     tools: output,
@@ -198,6 +220,13 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
               l.kind +
               ' · ' +
               JSON.stringify(l.name) +
+              (l.selection
+                ? ' · 范围限制：' +
+                  selectionLabel(l.selection) +
+                  (l.kind === 'slides'
+                    ? '。必须仅提交一个 pages 元素，省略 additions、order 和 remove。只修改指定原始页码的文字。'
+                    : '。只改所选工作表选区内的原始格。新公式也只能直接或间接引用选区内的格。最多改 150 格。')
+                : '') +
               (l.kind === 'slides' && l.focused && !l.includeNotes
                 ? ' · 未提供讲者备注，不要传 notes 字段。'
                 : ''),

@@ -8,6 +8,7 @@ export type ViewActions = {
   open: (where: StudioLocator) => void
   remember: (where: Position) => void
   quote: (source: Excerpt) => void
+  revise: (selection: import('../office/selection').WorkSelection) => void
 }
 export function previews(thread: Thread) {
   const items: Artifact[] = []

@@ -8,6 +8,7 @@ import { kindLabels } from '../core/tools'
 import type { Attachment, Thread } from '../core/types'
 import { changeEvent, flushStudioItem, loadWork } from '../studio/library'
 import type { Work } from '../studio/model'
+import type { WorkSelection } from '../office/selection'
 import { isEditable } from '../office/follow'
 import { IconButton, Spinner, errorCaption } from '../ui/primitives'
 import { previews, sameWork, type ViewActions, type Position, type Excerpt } from './model'
@@ -26,7 +27,7 @@ export default function WorkPane({ thread, id, narrow }: { thread: Thread; id: s
   const [loading, wait] = useState(false)
   const [issue, fail] = useState('')
   const [retry, reload] = useState(0)
-  const [revise, review] = useState(false)
+  const [revise, review] = useState<true | false | { selection: WorkSelection; revision: number }>(false)
   const [picked, pick] = useState<{ file: Attachment; revision: number }>()
   const positions = useRef(new Map<string, Position>())
   const currentKind = current?.kind
@@ -114,6 +115,9 @@ export default function WorkPane({ thread, id, narrow }: { thread: Thread; id: s
   }
   const actions: ViewActions = {
     quote,
+    revise: (selection) => {
+      if (work && atHome()) review({ selection, revision: work.revision })
+    },
     open: (locator) => {
       if (work && atHome()) openStudio({ kind: work.kind, itemId: work.id, locator })
     },
@@ -186,7 +190,7 @@ export default function WorkPane({ thread, id, narrow }: { thread: Thread; id: s
       )}
       {work && current && isEditable(current) && (
         <div className="ly-side-revise">
-          <small>修订整份副本前可核对内容</small>
+          <small>需要调整整份作品？</small>
           <button className="text-btn" onClick={() => review(true)}>
             <FilePenLine size={15} />
             修订副本
@@ -213,6 +217,7 @@ export default function WorkPane({ thread, id, narrow }: { thread: Thread; id: s
             <RevisionSheet
               thread={thread}
               items={[current]}
+              part={revise === true ? undefined : revise}
               close={() => {
                 review(false)
                 if (ui().attachments.some((a) => a.id === id && a.work?.focused))
