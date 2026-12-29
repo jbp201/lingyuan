@@ -38,7 +38,12 @@ async function openWorkbook(bytes: Uint8Array) {
   return excel
 }
 
-export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
+/** A temporary comparison may request simple fixed-width number labels.
+ * Keep those outside Workbook so normal imports and arithmetic stay numeric. */
+export async function readWorkbook(
+  bytes: Uint8Array,
+  integerWidths?: Map<number, Record<string, number>>,
+): Promise<Workbook> {
   const input = preservePercentEscapes(bytes)
   const excel = await openWorkbook(input).catch(async (error: unknown) => {
     const copy = spreadsheetNamespaceCopy(input)
@@ -52,6 +57,7 @@ export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
     if (source.state === 'veryHidden' || source.state === 'hidden') continue
     checkDimensions(source.rowCount, source.columnCount, total)
     const sheet: Worksheet = { name: sheetName(source.name, sheets), rows: [] }
+    const widths: Record<string, number> | undefined = integerWidths ? {} : undefined
     const { rows } = sheet
     source.eachRow((row, at) => {
       while (rows.length < at) rows.push([])
@@ -62,6 +68,13 @@ export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
         const format = cell.numFmt
         const percent = isPercentFormat(format)
         line[column - 1] = importedValue(cell, percent)
+        if (
+          widths &&
+          typeof format === 'string' &&
+          /^0{2,32}$/.test(format) &&
+          (typeof cell.value === 'number' || cell.formula)
+        )
+          widths[address(at - 1, column - 1)] = format.length
         if (percent && line[column - 1]) {
           sheet.percentFormats ??= {}
           sheet.percentFormats[address(at - 1, column - 1)] = format
@@ -69,6 +82,7 @@ export async function readWorkbook(bytes: Uint8Array): Promise<Workbook> {
       })
       total += line.length
     })
+    if (widths && Object.keys(widths).length) integerWidths?.set(sheets.length, widths)
     sheets.push(sheet)
   }
   if (!sheets.length) throw new Error('没有找到可读取的可见工作表。')

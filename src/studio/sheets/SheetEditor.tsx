@@ -5,6 +5,7 @@ import {
   ChartNoAxesCombined,
   TableProperties,
   ListFilter,
+  GitCompareArrows,
   RefreshCw,
   Unlink,
   X,
@@ -38,6 +39,7 @@ import {
 import { calculator, displayCell } from './formula'
 import { DataAnalysis } from './DataAnalysis'
 import type { PivotDraft } from './PivotReport'
+import type { MatchDraft } from './MatchTables'
 import { usePivotColumns } from './usePivotColumns'
 import { metricTitle } from './pivot-fields'
 import { MailMerge } from './SheetTools'
@@ -55,10 +57,12 @@ import {
 import './sheet.css'
 const CreateDeck = lazy(() => import('../slides/CreateDeck'))
 const PivotReport = lazy(() => import('./PivotReport'))
+const MatchTables = lazy(() => import('./MatchTables'))
 
 type Tool =
   | 'presentation'
   | 'analysis'
+  | 'match'
   | 'pivot'
   | 'pivot-refresh'
   | 'pivot-detail'
@@ -100,6 +104,7 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
   const [expanded, setExpanded] = useState(0)
   const [tool, setTool] = useState<Tool>()
   const [pendingPivot, rememberPivot] = useState<PivotDraft>()
+  const [pendingMatch, rememberMatch] = useState<MatchDraft>()
   const [editing, setEditing] = useState(false)
   const [field, setField] = useState('')
   const [go, setGo] = useState<string | null>(null)
@@ -409,6 +414,12 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
         <Button icon={TableProperties} onClick={() => open('pivot')} tone="soft">
           透视报表
         </Button>
+        <Button icon={GitCompareArrows} onClick={() => open('match')} tone="soft">
+          {pendingMatch?.id === id ? '继续核对' : '双表核对'}
+        </Button>
+        {pendingMatch?.id === id && (
+          <Button label="清除暂存核对" icon={X} onClick={() => rememberMatch(undefined)} />
+        )}
         <Button icon={Presentation} onClick={() => open('presentation')}>
           生成汇报
         </Button>
@@ -718,6 +729,27 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
             move(0, 0, false)
           }}
         />
+      )}
+      {tool === 'match' && (
+        <Suspense fallback={null}>
+          <MatchTables
+            book={book}
+            title={title}
+            id={id}
+            selection={end ? range : undefined}
+            resume={pendingMatch}
+            close={() => {
+              rememberMatch(undefined)
+              close()
+            }}
+            locate={(index, y, x, draft) => {
+              if (index !== active) change({ ...book, active: index }, 'active-sheet')
+              rememberMatch(draft)
+              close()
+              move(y, x)
+            }}
+          />
+        </Suspense>
       )}
       {(tool === 'pivot' ||
         tool === 'pivot-refresh' ||

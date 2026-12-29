@@ -1,0 +1,737 @@
+.lyx-dialog.lyx-wide:has(> .lyx-dialog-frame > .lyx-dialog-content > .lym-editor) {
+  width: min(960px, 95vw);
+}
+.lyx-dialog-frame:has(> .lyx-dialog-content > .lym-editor) {
+  max-height: min(870px, calc(100dvh - var(--top, 0px) - var(--bottom, 0px) - 24px));
+}
+.lyx-dialog-content:has(> .lym-editor) {
+  padding: 0;
+  display: flex;
+  overflow: hidden;
+}
+.lym-editor,
+.lym-dialog {
+  min-width: 0;
+  line-height: 1.6;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lym-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  --match-pad: clamp(14px, 2.2vw, 22px);
+}
+.lym-content,
+.lym-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lym-content {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding: 18px var(--match-pad) 22px;
+  scroll-padding: 14px;
+}
+.lym-content > *,
+.lym-dialog > * {
+  flex: none;
+  min-width: 0;
+}
+.lym-steps {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--x-line);
+  background: var(--x-board);
+  padding: 10px var(--match-pad);
+  gap: 8px;
+}
+.lym-steps span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 570;
+  color: var(--x-muted);
+}
+.lym-steps b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font: 12px var(--x-mono);
+  background: var(--x-base);
+  border: 1px solid var(--x-line);
+}
+.lym-steps [data-active='true'] {
+  color: var(--x-accent);
+}
+.lym-steps [data-active='true'] b {
+  background: var(--x-accent);
+  border-color: transparent;
+  color: var(--x-on);
+}
+.lym-editor h4,
+.lym-dialog h4 {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.lym-content :is(section, label) {
+  min-width: 0;
+}
+.lym-content section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lym-editor :is(input:not([type='checkbox']), select),
+.lym-dialog input:not([type='checkbox']) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 37px;
+  line-height: 1.45;
+  padding: 7px 9px;
+  border: 1px solid var(--x-line);
+  border-radius: 8px;
+  color: var(--x-ink);
+  background: var(--x-base);
+  font-size: 13px;
+}
+.lym-editor select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lym-editor select[data-missing='true'],
+.lym-editor input[aria-invalid='true'] {
+  color: var(--x-error);
+  border-color: currentColor;
+}
+.lym-editor select[data-replace='true'] {
+  color: var(--warning, var(--x-error));
+}
+.lym-editor input[type='checkbox'],
+.lym-dialog input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--x-accent);
+}
+.lym-source label,
+.lym-dialog > label:not(.lym-approve, .lym-search) {
+  display: grid;
+  gap: 4px;
+}
+.lym-heading,
+.lym-row,
+.lym-return,
+.lym-book,
+.lym-load,
+.lym-search,
+.lym-approve,
+.lym-page,
+.lym-route,
+.lym-library {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lym-row,
+.lym-load,
+.lym-heading,
+.lym-route {
+  flex-wrap: wrap;
+}
+.lym-heading,
+.lym-page,
+.lym-return {
+  justify-content: space-between;
+}
+.lym-editor .lym-return select {
+  flex: 1;
+  max-width: 162px;
+  min-height: 32px;
+  padding-block: 4px;
+}
+.lym-return {
+  flex: none;
+  padding: 5px var(--match-pad);
+  font-size: 12px;
+  background: var(--x-tint);
+  color: var(--x-accent);
+}
+.lym-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.lym-source {
+  border: 1px solid var(--x-line);
+  border-radius: 13px;
+  padding: 15px;
+  min-width: 0;
+}
+.lym-source:first-child .lym-heading > strong {
+  color: var(--x-accent);
+}
+.lym-source .lym-heading > strong {
+  font-size: 14px;
+}
+.lym-book {
+  background: var(--x-board);
+  border-radius: 8px;
+  padding: 4px 10px;
+  min-height: 42px;
+}
+.lym-book span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lym-book svg {
+  flex: none;
+  color: var(--x-accent);
+}
+.lym-info {
+  display: grid;
+  gap: 3px;
+}
+.lym-info span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--x-good);
+  font-size: 12px;
+}
+.lym-info small,
+.lym-column small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.lym-column small {
+  white-space: pre;
+  margin: 3px 3px 0;
+  font: 11px/1.5 var(--x-mono);
+}
+.lym-note,
+.lym-tip,
+.lym-approve,
+.lym-error {
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.lym-note {
+  background: var(--x-board);
+  color: var(--x-muted);
+}
+.lym-balance table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--x-ink);
+}
+.lym-balance :is(th, td) {
+  padding: 5px;
+  text-align: right;
+  border-bottom: 1px solid var(--x-line);
+}
+.lym-balance :is(th, td):first-child {
+  text-align: left;
+}
+.lym-balance tbody tr:nth-last-child(2) {
+  font-weight: 650;
+  color: var(--x-accent);
+}
+.lyx-studio .lym-area .lym-row input {
+  width: 90px;
+}
+.lym-region {
+  overflow: auto;
+  max-height: 44dvh;
+  overscroll-behavior: contain;
+  border-radius: 9px;
+  border: 1px solid var(--x-line);
+}
+.lym-region table {
+  width: 100%;
+  min-width: max-content;
+  font-size: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.lym-region :is(td, th) {
+  min-width: 100px;
+  max-width: 175px;
+  padding: 6px 9px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  border-bottom: 1px solid var(--x-line);
+  border-right: 1px solid var(--x-line);
+}
+.lym-region th {
+  font-family: var(--x-mono);
+  background: var(--x-board);
+}
+.lym-region th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 55px;
+  width: 55px;
+  text-align: center;
+}
+.lym-region thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.lym-region thead th:first-child {
+  z-index: 3;
+}
+.lym-region tbody th {
+  padding: 0;
+}
+.lym-region th button {
+  width: 100%;
+  min-height: 36px;
+  color: var(--x-accent);
+}
+.lym-region tr[data-header='true'] td {
+  font-weight: 650;
+}
+.lym-region tr[data-chosen='true'] :is(th, td) {
+  background: var(--x-tint);
+  color: var(--x-accent);
+}
+.lym-region td[data-issue='true'] {
+  color: var(--x-error);
+}
+.lym-tip,
+.lym-approve {
+  color: var(--warning, var(--x-error));
+  background: color-mix(in srgb, currentColor 8%, var(--x-base));
+}
+.lym-error {
+  flex: none;
+  padding: 8px var(--match-pad);
+  border-top: 1px solid var(--x-line);
+  border-radius: 0;
+  color: var(--x-error);
+  max-height: 20dvh;
+  overflow: auto;
+}
+.lym-error[role='status'] {
+  color: var(--x-muted);
+}
+.lym-route {
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--x-muted);
+  font-size: 12px;
+}
+.lym-route + small {
+  margin-top: -9px;
+}
+.lym-tools .lyx-btn:last-child {
+  margin-left: auto;
+}
+.lym-keyhead,
+.lym-key {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 34px;
+  align-items: start;
+  gap: 8px;
+}
+.lym-keyhead {
+  margin-bottom: -7px;
+}
+.lym-key {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lym-rules {
+  font-size: 12px;
+}
+.lym-editor .lym-rules select,
+.lym-editor .lym-field .lym-heading select {
+  width: auto;
+}
+.lym-rules label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.lym-field {
+  border: 1px solid var(--x-line);
+  border-radius: 11px;
+  padding: 10px 12px 12px;
+}
+.lym-field .lym-heading strong {
+  margin-right: auto;
+  font-size: 12px;
+}
+.lym-mapping {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) minmax(0, 1fr) minmax(90px, 0.68fr);
+  gap: 8px;
+  align-items: start;
+  margin-top: 5px;
+}
+.lym-mapping > svg {
+  margin-top: 32px;
+  color: var(--x-muted);
+}
+.lym-mapping > div {
+  min-width: 0;
+}
+.lym-mapping > div > small {
+  display: block;
+  margin-bottom: 3px;
+}
+.lym-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--x-line);
+}
+.lym-counts > div {
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+}
+.lym-counts b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.lym-counts > div:last-child b {
+  color: var(--x-accent);
+}
+.lym-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lym-filters button,
+.lym-products button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 33px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--x-board);
+  font-size: 12px;
+}
+.lym-filters button[aria-pressed='true'],
+.lym-products button[aria-pressed='true'] {
+  color: var(--x-accent);
+  background: var(--x-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--x-accent) 40%, transparent);
+}
+.lym-filters b {
+  font: 600 12px var(--x-mono);
+}
+.lym-search {
+  border: 1px solid var(--x-line);
+  border-radius: 9px;
+  color: var(--x-muted);
+  padding: 0 10px;
+}
+.lym-search small,
+.lym-search svg {
+  flex: none;
+}
+.lym-editor .lym-search input,
+.lym-dialog .lym-search input {
+  flex: 1;
+  padding: 6px 0;
+  border: none;
+}
+.lym-results {
+  border-top: 1px solid var(--x-line);
+}
+.lym-result {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1.2fr) 18px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lym-result:hover,
+.lym-result[data-resumed='true'],
+button.lym-library:hover {
+  background: var(--x-hover);
+}
+.lym-result span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lym-result :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lym-result small {
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+.lym-result [data-kind] {
+  font-size: 12px;
+  color: var(--x-muted);
+}
+.lym-result [data-kind='fill'] {
+  color: var(--x-accent);
+}
+.lym-result [data-kind='same'] {
+  color: var(--x-good);
+}
+.lym-result :is([data-kind='invalid'], [data-kind='blank'], [data-kind='duplicate']) {
+  color: var(--x-error);
+}
+.lym-result [data-kind='different'] {
+  color: var(--warning, var(--x-error));
+}
+.lym-library {
+  padding: 10px 5px;
+  border-bottom: 1px solid var(--x-line);
+  text-align: left;
+}
+.lym-library span {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.lym-library button,
+.lym-library > svg {
+  flex: none;
+}
+.lym-library > svg {
+  color: var(--x-accent);
+}
+.lym-products {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lym-products button {
+  justify-content: center;
+  min-height: 42px;
+}
+.lym-manifest > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--x-line);
+  padding: 6px 0;
+}
+.lym-detail section {
+  display: grid;
+  gap: 8px;
+}
+.lym-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--x-board);
+}
+.lym-split > small {
+  grid-column: 1/-1;
+}
+.lym-split > small[data-write='true'] {
+  color: var(--x-accent);
+}
+.lym-value {
+  display: block;
+  white-space: pre-wrap;
+  max-height: 150px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.lym-detail summary {
+  padding: 7px 0;
+  font-weight: 600;
+}
+.lym-origin > div {
+  display: grid;
+  grid-template-columns: 65px minmax(54px, 0.7fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--x-line);
+}
+.lym-origin .lyx-btn,
+.lym-origin code {
+  color: var(--x-accent);
+  font: 12px var(--x-mono);
+  text-align: left;
+}
+@media (max-width: 700px) {
+  .lym-sources {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .lym-source {
+    padding: 11px;
+  }
+  .lym-source .lym-row {
+    gap: 2px;
+  }
+  .lym-keyhead,
+  .lym-key {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .lym-keyhead small:last-child {
+    display: none;
+  }
+  .lym-editor .lym-key > select {
+    grid-area: 2/1/3/3;
+    max-width: calc(100% - 42px);
+  }
+  .lym-key > .lyx-btn {
+    grid-area: 2/2/3/3;
+    justify-self: end;
+  }
+  .lym-mapping {
+    grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+    gap: 7px;
+  }
+  .lym-mapping > div:nth-child(4) {
+    grid-column: 1/2;
+  }
+  .lym-mapping > div:nth-child(5) {
+    grid-column: 3/4;
+  }
+  .lym-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lym-counts > div {
+    padding: 6px 5px;
+  }
+  .lym-counts b {
+    font-size: 17px;
+  }
+  .lym-result {
+    grid-template-columns: 74px minmax(0, 1fr) 18px;
+    gap: 6px 4px;
+    padding: 9px 2px;
+  }
+  .lym-result span:nth-child(3) {
+    grid-column: 1/3;
+    font-size: 12px;
+    color: var(--x-muted);
+  }
+  .lym-result span:nth-child(3) small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .lym-result > svg {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .lym-content,
+  .lym-dialog {
+    gap: 10px;
+  }
+  .lym-steps {
+    gap: 4px;
+    padding-block: 8px;
+  }
+  .lym-steps span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .lym-steps b {
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .lym-content {
+    padding-block: 12px;
+  }
+  .lym-field {
+    padding: 9px;
+  }
+  .lym-tools,
+  .lym-load {
+    gap: 5px;
+  }
+  .lym-load > span {
+    width: 100%;
+  }
+  .lyx-studio :is(.lym-tools, .lym-load) .lyx-btn {
+    padding-inline: 7px;
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .lyx-studio .lym-load svg {
+    display: none;
+  }
+  .lym-filters button {
+    padding: 6px 8px;
+  }
+  .lym-heading h4 {
+    font-size: 13px;
+  }
+  .lym-tip,
+  .lym-note {
+    padding: 8px 9px;
+  }
+  .lym-editor :is(select, input:not([type='checkbox'])) {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 415px) {
+  .lyx-studio .lym-tools svg {
+    display: none;
+  }
+  .lym-editor {
+    --match-pad: 11px;
+  }
+  .lym-editor .lym-return {
+    font-size: 11px;
+  }
+  .lym-products button {
+    padding-inline: 5px;
+  }
+  .lym-heading .lyx-btn {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 490px) {
+  .lym-steps {
+    display: none;
+  }
+  .lyx-dialog-frame:has(> .lyx-dialog-content > .lym-editor) > :is(header, footer) {
+    padding-block: 5px;
+  }
+}
