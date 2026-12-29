@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
+  AtSign,
   ChartScatter,
   CodeXml,
   ChevronDown,
@@ -53,6 +54,7 @@ import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
 import { useReplyChoice } from './Questions'
+import { useMention } from '../materials/mentions/useMention'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
@@ -240,6 +242,15 @@ export function Composer({ thread }: { thread?: Thread }) {
     isRemote = !!thread?.origin
   const space = projects.find((p) => p.id === project)
   const analysis = attachments.some((a) => !!a.analysis)
+  const mention = useMention({
+    draft,
+    area,
+    project: space,
+    thread: thread?.id,
+    remote: thread?.origin?.name,
+    disabled: analysis || loading,
+    menu: !!menu,
+  })
   const earlier = thread && !isRemote && !analysis ? earlierMaterials(thread.entries, attachments) : []
   const linked = !!knowledgeIds?.length && !isRemote && !analysis
   const rememberSources = (sources: string[] | undefined) => {
@@ -392,7 +403,8 @@ export function Composer({ thread }: { thread?: Thread }) {
           e.target.value = ''
         }}
       />
-      {visible && (
+      {mention.layer}
+      {visible && !mention.shown && (
         <div className="composer-menu skill-suggestions">
           <div className="menu-label">
             选择技能
@@ -438,6 +450,16 @@ export function Composer({ thread }: { thread?: Thread }) {
           <button disabled={analysis} onClick={() => setMenu('files')}>
             <FileText size={17} />
             引用本机资料
+          </button>
+          <button
+            disabled={analysis}
+            onClick={() => {
+              close()
+              mention.open()
+            }}
+          >
+            <AtSign size={17} />
+            选取文字与回复
           </button>
           <button
             disabled={analysis}
@@ -732,10 +754,17 @@ export function Composer({ thread }: { thread?: Thread }) {
                       ? '提问后先从已选资料里找证据…'
                       : thread
                         ? '继续提问…'
-                        : '说说你想做什么，输入 / 调用技能'
+                        : '说说你想做什么，输入 @ 引用资料，/ 调用技能'
         }
         aria-label="输入任务"
-        onChange={(e) => edit(e.target.value)}
+        onChange={(e) => {
+          edit(e.target.value)
+          const input = e.nativeEvent as InputEvent
+          if (input.inputType === 'insertFromPaste' || input.inputType === 'insertFromDrop') mention.close()
+          else if (!input.isComposing) mention.typed(e.currentTarget)
+        }}
+        onCompositionEnd={(e) => mention.typed(e.currentTarget)}
+        onPointerDown={mention.close}
         onPaste={(e) => {
           if (e.clipboardData.files.length) {
             e.preventDefault()
@@ -744,6 +773,7 @@ export function Composer({ thread }: { thread?: Thread }) {
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+          if (mention.pressed(e)) return
           if (visible && matches.length > 0) {
             const n = Math.min(matches.length, 7)
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -851,6 +881,7 @@ export function Composer({ thread }: { thread?: Thread }) {
                 thread?.origin && beginSend({ remoteTask: thread.id, peer: peerKey(thread.origin) })
               }
             />
+            <IconButton icon={AtSign} label="引用文字到回复" onClick={mention.open} />
             <span className="remote-compose">
               <SendHorizontal size={14} />
               <span>由 {thread?.origin?.name} 执行</span>

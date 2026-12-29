@@ -8,6 +8,11 @@ import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
 
 type Props = {
   file: Attachment
+  quote?: {
+    source: string
+    remote?: string
+    inline: (value: Attachment) => void
+  }
   snapshot?: boolean
   close: () => void
   change?: (value: Attachment) => void
@@ -27,7 +32,15 @@ function mask(text: string) {
     .replace(/(?:Bearer\s+|sk-|nap_)[\w._~-]{8,}/gi, '[访问凭据]')
 }
 
-export default function MaterialPreview({ file, change, close, position, lengths, snapshot }: Props) {
+export default function MaterialPreview({
+  file,
+  change,
+  close,
+  position,
+  lengths,
+  snapshot,
+  quote,
+}: Props) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [name, rename] = useState(file.name)
   const [value, set] = useState(file.text || '')
@@ -74,15 +87,17 @@ export default function MaterialPreview({ file, change, close, position, lengths
   const valid = !!name.trim() && (!file.text || !!value.trim())
   const table = file.analysis
   const editable = !!change
-  const preview = position
-    ? '资料 D' + position
-    : snapshot
-      ? editable
-        ? '编辑文字副本'
-        : '查看文字副本'
-      : editable
-        ? '发送前检查'
-        : '消息附件'
+  const preview = quote
+    ? '引用' + quote.source
+    : position
+      ? '资料 D' + position
+      : snapshot
+        ? editable
+          ? '编辑文字副本'
+          : '查看文字副本'
+        : editable
+          ? '发送前检查'
+          : '消息附件'
   function replace(next: string) {
     set(next)
     select(range)
@@ -130,6 +145,27 @@ export default function MaterialPreview({ file, change, close, position, lengths
       })
     close()
   }
+  const include = (inline: boolean) => {
+    if (!valid || !quote) return
+    const content = selected ? value.slice(selection.left, selection.right) : value
+    if (!content.trim()) return fail('请先选择包含文字的内容。')
+    const request: Attachment = {
+      id: file.id,
+      kind: file.kind,
+      name: name.trim(),
+      text: content,
+      size: new Blob([content]).size,
+      reuse: inline ? false : reuse,
+      excerpt: !!selected || changed || file.excerpt,
+    }
+    try {
+      if (inline) quote.inline(request)
+      else change?.(request)
+      close()
+    } catch (reason) {
+      fail(safeError(reason))
+    }
+  }
   const saveNote = () => {
     const content = selected ? text.slice(selection.left, selection.right) : text
     if (!content.trim()) return
@@ -161,11 +197,38 @@ export default function MaterialPreview({ file, change, close, position, lengths
     <Modal
       extra="ly-material-view"
       title={preview}
-      hint={scopeHint}
+      hint={
+        quote?.remote
+          ? '将摘录放入发给「' + quote.remote + '」的文字草稿。请核对后再发送。'
+          : quote
+            ? '默认只作本次的文字附件。也可以将摘录直接写进提问。'
+            : scopeHint
+      }
       close={close}
       foot={
         <>
-          {editable ? (
+          {quote ? (
+            <>
+              {quote.remote && (
+                <button className="btn" onClick={close}>
+                  取消
+                </button>
+              )}
+              <button
+                className={'btn' + (quote.remote ? ' primary' : '')}
+                disabled={!valid}
+                onClick={() => include(true)}
+              >
+                {quote.remote ? (selected ? '选段放入回复' : '放入回复草稿') : '写进提问'}
+              </button>
+              {!quote.remote && (
+                <button className="btn primary" disabled={!valid} onClick={() => include(false)}>
+                  <Check size={15} />
+                  {selected ? '选段作附件' : '作为文字附件'}
+                </button>
+              )}
+            </>
+          ) : editable ? (
             <>
               <button className="btn" onClick={close}>
                 取消
@@ -376,7 +439,7 @@ export default function MaterialPreview({ file, change, close, position, lengths
               </>
             )}
           </div>
-          {editable && !snapshot && (
+          {editable && !snapshot && !quote?.remote && (
             <div className="ly-material-options">
               <Row title="追问时继续带入" note="关闭后不会再次自动附上这份文字。对话正文仍可包含相关内容。">
                 <Toggle label="追问时继续带入" value={reuse} onChange={later} />
@@ -410,9 +473,13 @@ export default function MaterialPreview({ file, change, close, position, lengths
       {errorCaption(error)}
       {editable && !table && (
         <small className="footnote">
-          {file.image
-            ? '请选用支持图片输入的模型，照片可能含有个人信息。'
-            : '材料名称和文字会随问题提交。超出模型容量时将缩短内容，回复下方可核对。'}
+          {quote
+            ? quote.remote
+              ? '发送后，另一台设备及其模型可能看到材料名和摘录。原文件不会随回复传送。'
+              : '选中文字即可只引用选段。写进提问的内容会成为消息正文，能在后续对话和已授权的接力设备中出现。'
+            : file.image
+              ? '请选用支持图片输入的模型，照片可能含有个人信息。'
+              : '材料名称和文字会随问题提交。超出模型容量时将缩短内容，回复下方可核对。'}
         </small>
       )}
     </Modal>
