@@ -2,6 +2,7 @@ import type { NativeRequest, NativeReply, NoticeTarget, SharePayload } from './c
 import type { HostAction, HostStatus } from '../shared/lan'
 import type { DesktopRecording } from './recording'
 import type { ComputerBridge } from '../computer/contracts'
+import type { DownloadRequest, DownloadReceipt } from './verified-download'
 
 export type NetworkStop = { stopped: 'cancelled' | 'timeout' | 'closed' }
 
@@ -15,6 +16,9 @@ export type NativeCalls = {
   ]
   'net.read': [string, { done: boolean; text?: string } | NetworkStop]
   'net.abort': [string, void]
+  'release.download': [DownloadRequest, DownloadReceipt | null]
+  'release.cancel': [string, void]
+  'release.show': [string, void]
   'file.save': [{ name: string; bytes: Uint8Array; exclusive?: boolean }, boolean]
   'external.open': [string, void]
   'host.command': [HostAction, HostStatus]
@@ -36,7 +40,7 @@ export interface DesktopAPI {
   computer?: ComputerBridge
   request<T extends NativeTopic>(topic: T, args: NativeCalls[T][0]): Promise<NativeCalls[T][1]>
   listen(
-    topic: 'host.changed' | 'desktop.command' | 'workspace.event',
+    topic: 'host.changed' | 'desktop.command' | 'workspace.event' | 'release.progress',
     callback: (value: unknown) => void,
   ): () => void
 }

@@ -16,6 +16,7 @@ import { copyText } from '../core/clipboard'
 import { formatBytes } from '../shared/lan'
 import { IconButton, Modal, Row, Spinner } from './primitives'
 import VerifyDownload from './VerifyDownload'
+import { LocalDownload, DownloadStatus } from './VerifiedDownload'
 export function DownloadBox({ close }: { close: () => void }) {
   const [qr, image] = useState('')
   const [version, setVersion] = useState<Release>()
@@ -94,6 +95,7 @@ export function DownloadBox({ close }: { close: () => void }) {
             <IconButton icon={RefreshCw} label="检查更新" onClick={() => refresh((n) => n + 1)} />
           )}
         </div>
+        <DownloadStatus />
         {version && !busy && (
           <>
             <div className="soft-box">
@@ -104,7 +106,7 @@ export function DownloadBox({ close }: { close: () => void }) {
                 <p key={note}>{note}</p>
               ))}
             </div>
-            <div className="group-list">
+            <div className="group-list ly-release-list">
               {version.files
                 .filter((f) => ['apk', 'exe', 'zip'].includes(f.type))
                 .map((f) => (
@@ -129,7 +131,12 @@ export function DownloadBox({ close }: { close: () => void }) {
                           .catch(warn)
                       }
                     />
-                    <IconButton icon={Download} label="下载" onClick={() => open(fileURL(version, f))} />
+                    <LocalDownload file={f} release={version} />
+                    <IconButton
+                      icon={window.lingyuan && f.local ? ExternalLink : Download}
+                      label={window.lingyuan && f.local ? '用浏览器下载' : '下载'}
+                      onClick={() => open(fileURL(version, f))}
+                    />
                   </Row>
                 ))}
             </div>

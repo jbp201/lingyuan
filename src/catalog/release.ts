@@ -12,6 +12,7 @@ export type ReleaseFile = {
   local: boolean
 }
 export interface Release {
+  signed?: string
   app: 'lingyuan'
   version: string
   versionCode: number
@@ -64,5 +65,5 @@ export async function verifyRelease(raw: string): Promise<Release> {
     )
   )
     throw new Error('无法读取新版本说明。')
-  return release
+  return { ...release, signed: raw }
 }

@@ -18,6 +18,7 @@ import { pathToFileURL } from 'node:url'
 import { hostname } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { Requests } from './requests'
+import { downloads } from './verified-download'
 import { createVault } from './vault'
 import { openLogin } from './login'
 import { presence, reveal } from './presence'
@@ -134,6 +135,7 @@ function mount(win: BrowserWindow) {
     emit('desktop.command', { op: 'storage', pending }),
   )
   const requests = new Requests(app.getVersion())
+  const releases = downloads(win, (state) => emit('release.progress', state))
   const makeHost = (profile: string) =>
     new LinkHost(
       {
@@ -195,6 +197,11 @@ function mount(win: BrowserWindow) {
     'net.open': ({ id, options }) => requests.open(id, options),
     'net.read': (id) => requests.read(id),
     'net.abort': (id) => requests.abort(id),
+    'release.download': (item) => releases.start(item),
+    'release.cancel': (id) => releases.stop(id),
+    'release.show': (id) => {
+      if (!hidden) releases.reveal(id)
+    },
     'desktop.name': () => hostname(),
     'desktop.version': () => app.getVersion(),
     'desktop.closeReady': (key) => {
@@ -285,12 +292,14 @@ function mount(win: BrowserWindow) {
   win.webContents.on('will-attach-webview', (e) => e.preventDefault())
   win.webContents.on('render-process-gone', () => {
     requests.stop()
+    releases.stop()
     link.stop()
   })
   win.on('closed', () => {
     clearTimeout(timer)
     computer.dispose()
     requests.stop()
+    releases.stop()
     link.stop()
     workspace.dispose()
     ipcMain.removeHandler('lingyuan')

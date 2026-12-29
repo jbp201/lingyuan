@@ -3,7 +3,7 @@ import type { DesktopAPI } from '../src/platform/desktop-contract'
 import { recordingBridge } from './microphone-preload'
 import { computerBridge } from './computer/preload'
 
-const events = new Set(['host.changed', 'desktop.command', 'workspace.event'])
+const events = new Set(['host.changed', 'desktop.command', 'workspace.event', 'release.progress'])
 const api: DesktopAPI = {
   ...(process.isMainFrame && process.platform === 'win32'
     ? { recording: recordingBridge(), computer: computerBridge() }
