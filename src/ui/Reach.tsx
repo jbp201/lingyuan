@@ -67,6 +67,7 @@ import { ShareHistory } from './ShareHistory'
 import LinkCheck from './LinkCheck'
 import ReceiptList from './ReceiptList'
 import { openDelivered, intake } from './Intake'
+import { QuickTarget } from './QuickSend'
 
 interface ShareRequest {
   file?: File
@@ -713,6 +714,7 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
           </Row>
         </>
       )}
+      <QuickTarget peer={peer} />
       <div className="link-row wrap">
         <button className="btn sm" onClick={() => beginSend({ peer: peerKey(peer) })}>
           <Send size={14} />

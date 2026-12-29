@@ -469,7 +469,10 @@ public final class LingyuanPlugin extends Plugin {
         disk.execute(() -> {
             if (closed) return;
             try {
-                deliver("shared", files.receive(intent));
+                JSObject payload = files.receive(intent);
+                String target = HomeShortcuts.recipient(intent);
+                if (target != null) payload.put("target", target);
+                deliver("shared", payload);
             } catch (RuntimeException malformed) {
                 deliver("shared", new JSObject().put("issue", "无法读取分享内容，请从原应用重新分享。"));
             }
@@ -554,6 +557,13 @@ public final class LingyuanPlugin extends Plugin {
             return "prompt";
         }
         return "denied";
+    }
+
+    @PluginMethod public void quickTarget(PluginCall call) {
+        disk.execute(() -> {
+            String status = HomeShortcuts.quickTarget(getContext(), call.getString("id"));
+            if (!closed) call.resolve(new JSObject().put("status", status));
+        });
     }
 
     @PluginMethod public void requestWidgetPin(PluginCall call) {

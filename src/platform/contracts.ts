@@ -34,6 +34,7 @@ export type SharePayload = {
   files?: SharedFile[]
   issue?: string
   selection?: boolean
+  target?: string
 }
 export type RelayDuration = 0 | 15 | 30 | 60 | 120
 export type RelaySession = { until: number }
@@ -81,6 +82,7 @@ export interface PlatformBridge {
   capturePage?(): Promise<{ name: string; bytes: Uint8Array }>
   onShortcut?(callback: (action: 'compose' | 'scan' | 'link' | 'tasks' | 'note') => void): () => void
   requestWidgetPin?(): Promise<{ status: 'requested' | 'unsupported' }>
+  quickTarget?(id?: string): Promise<{ status: 'enabled' | 'off' | 'unsupported' | 'limited' }>
   workspace?<A extends WorkspaceAction>(action: A): Promise<WorkspaceReply<A>>
   onWorkspaceOutput?(listener: (event: WorkspaceOutput) => void): () => void
 }

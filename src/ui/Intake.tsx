@@ -43,6 +43,7 @@ import type { SharePayload } from '../platform/contracts'
 import type { Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { IconButton, Modal, Row, Spinner, errorCaption, type Glyph } from './primitives'
+import { QuickEntry, QuickSend, useQuickRecipient } from './QuickSend'
 
 type Payload = {
   key: string
@@ -51,14 +52,22 @@ type Payload = {
   shared?: boolean
   issue?: string
   selection?: boolean
+  target?: string
 }
 const useInbox = create<{ current?: Payload; queue: Payload[] }>(() => ({ queue: [] }))
 const dismiss = (key: string) =>
   useInbox.setState((s) => (s.current?.key === key ? { current: s.queue[0], queue: s.queue.slice(1) } : s))
 window.addEventListener('lingyuan:scope-leave', () => useInbox.setState({ current: undefined, queue: [] }))
-export function intake(files: File[], text = '', shared = false, issue?: string, selection = false) {
+export function intake(
+  files: File[],
+  text = '',
+  shared = false,
+  issue?: string,
+  selection = false,
+  target?: string,
+) {
   if (!files.length && !text.trim() && !issue) return
-  const batch = { key: id(), files, text, shared, issue, selection }
+  const batch = { key: id(), files, text, shared, issue, selection, target }
   useInbox.setState((s) => (s.current ? { queue: [...s.queue, batch] } : { current: batch }))
 }
 export async function openDelivered(
@@ -96,6 +105,7 @@ export function receiveShared(payload: SharePayload) {
     items.some((f) => f.modified == null),
     payload.issue,
     payload.selection,
+    payload.target,
   )
 }
 async function source(files: File[]) {
@@ -105,6 +115,7 @@ async function source(files: File[]) {
 }
 export function IncomingFiles() {
   const { current, queue } = useInbox()
+  useQuickRecipient()
   if (!current) return null
   const { key, ...payload } = current
   const props = { ...payload, after: queue.length, close: () => dismiss(key) }
@@ -133,8 +144,9 @@ export function IncomingFiles() {
 }
 type IntakeProps = Omit<Payload, 'key'> & { after: number; close: () => void }
 const queueHint = (n: number) => (n ? ' · 还有 ' + n + ' 批待处理' : '')
-function SharedText({ text: initial, issue, selection, after, close }: IntakeProps) {
+function SharedText({ text: initial, issue, selection, target, after, close }: IntakeProps) {
   const [text, edit] = useState(initial)
+  const [route, send] = useState(target)
   const existing = useUI(
     (s) => s.page === 'thread' || (s.page === 'home' && !!(s.draft.trim() || s.attachments.length)),
   )
@@ -142,6 +154,23 @@ function SharedText({ text: initial, issue, selection, after, close }: IntakePro
     fn()
     close()
   }
+  if (route !== undefined)
+    return (
+      <QuickSend
+        target={route}
+        text={text}
+        files={[]}
+        issue={issue}
+        after={after}
+        back={(_, remaining, queued) => {
+          if (queued) close()
+          else {
+            edit(remaining)
+            send(undefined)
+          }
+        }}
+      />
+    )
   return (
     <Modal
       title={selection ? '接收选中的文字' : '接收分享的文字'}
@@ -176,6 +205,7 @@ function SharedText({ text: initial, issue, selection, after, close }: IntakePro
       )}
       {!!text.trim() && (
         <div className="group-list">
+          <QuickEntry open={() => send('')} />
           {existing && (
             <Row
               icon={Plus}
@@ -234,8 +264,10 @@ function SharedText({ text: initial, issue, selection, after, close }: IntakePro
     </Modal>
   )
 }
-function Intake({ files: sources, text, shared, issue, after, close }: IntakeProps) {
+function Intake({ files: sources, text: initial, shared, issue, target, after, close }: IntakeProps) {
   const [files, setFiles] = useState(sources)
+  const [route, send] = useState(target)
+  const [text, edit] = useState(initial)
   const [renaming, rename] = useState<number>()
   const [name, setName] = useState('')
   const [indices, toggle] = useState(() => new Set(files.map((_, i) => i)))
@@ -263,6 +295,28 @@ function Intake({ files: sources, text, shared, issue, after, close }: IntakePro
     error('')
   }
   const active = files.filter((_, i) => indices.has(i))
+  if (route !== undefined)
+    return (
+      <QuickSend
+        target={route}
+        text={text}
+        files={active}
+        issue={issue}
+        after={after}
+        back={(sent, remaining) => {
+          const keep = files.filter((file) => !sent.has(file))
+          if (!keep.length && !remaining.trim()) {
+            close()
+            return
+          }
+          setFiles(keep)
+          toggle(new Set(keep.flatMap((file, index) => (active.includes(file) ? [index] : []))))
+          edit(remaining)
+          send(undefined)
+        }}
+      />
+    )
+  if (!files.length) return <SharedText files={[]} text={text} issue={issue} after={after} close={close} />
   const first = active[0],
     single = active.length === 1
   const match = (ext: RegExp) => active.length > 0 && active.every((f) => ext.test(f.name))
@@ -441,6 +495,7 @@ function Intake({ files: sources, text, shared, issue, after, close }: IntakePro
       )}
       {first && (
         <div className="group-list">
+          {!busy && renaming === undefined && <QuickEntry open={() => send('')} />}
           {single &&
             match(/\.lyvault$/i) &&
             entry(LockKeyhole, '打开加密备份', '在本机输入口令，预览后再导入', () =>

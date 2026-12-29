@@ -33,10 +33,12 @@ type EventData = {
   files?: SharedSource[]
   issue?: string
   selection?: boolean
+  target?: string
 }
 type FileChunk = Transfer & { base64: string }
 type NetworkHeader = Omit<NativeReply, 'body'>
 type Native = {
+  quickTarget(options: { id?: string }): Promise<{ status: 'enabled' | 'off' | 'unsupported' | 'limited' }>
   requestWidgetPin(): Promise<{ status: 'requested' | 'unsupported' }>
   relaySession(options: {
     minutes: RelayDuration
@@ -241,9 +243,10 @@ async function receiveBatch(data: EventData, active: () => boolean): Promise<Sha
       [data.issue, unread ? unread + ' 份文件未能读完，请从原应用重新分享。' : '']
         .filter(Boolean)
         .join(' ') || undefined
-    if (files.length > 1) return { text: data.text, files, issue }
-    if (files.length) return { text: data.text, file: files[0], issue }
-    if (data.text || issue) return { text: data.text, issue, selection: data.selection === true }
+    const target = data.target
+    if (files.length > 1) return { text: data.text, files, issue, target }
+    if (files.length) return { text: data.text, file: files[0], issue, target }
+    if (data.text || issue) return { text: data.text, issue, selection: data.selection === true, target }
   } finally {
     // A cancelled listener or a failed read must release the rest of the native batch too.
     for (const item of sources.slice(index)) await bridge.releaseShare({ id: item.id }).catch(() => {})
@@ -326,6 +329,7 @@ export const android: PlatformBridge = {
     return { name: file.name, bytes: await receiveFile(file) }
   },
   requestWidgetPin: () => bridge.requestWidgetPin(),
+  quickTarget: (id) => bridge.quickTarget({ id }),
   onShortcut(callback) {
     const listener = bridge.addListener('shortcut', ({ action }) => callback(action))
     return () => {

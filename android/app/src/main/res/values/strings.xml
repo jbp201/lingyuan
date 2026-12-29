@@ -15,6 +15,8 @@
     <string name="shortcut_scan">随手扫描</string>
     <string name="shortcut_link">设备接力</string>
     <string name="shortcut_note">新笔记</string>
+    <string name="shortcut_recipient">常用设备</string>
+    <string name="shortcut_retired">快捷投递已关闭，请在设备接力中重新设置。</string>
     <string name="widget_name">灵元快捷办公</string>
     <string name="widget_description">新对话、随手扫描、新笔记和任务中心</string>
     <string name="widget_compose">提问</string>

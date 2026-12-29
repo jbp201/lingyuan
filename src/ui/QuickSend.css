@@ -1,0 +1,94 @@
+.lyq-body,
+.lyq-label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.lyq-label,
+.lyq-summary strong {
+  font-weight: 600;
+}
+.lyq-label select {
+  width: 100%;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.lyq-body textarea {
+  min-height: 94px;
+  line-height: 1.6;
+}
+.lyq-summary,
+.lyq-destination,
+.lyq-files label,
+.lyq-include,
+.lyq-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lyq-destination {
+  padding: 14px;
+  border-radius: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+.lyq-summary {
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.lyq-files {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lyq-files label {
+  padding: 10px 12px;
+  min-height: 46px;
+  cursor: pointer;
+}
+.lyq-files label + label {
+  border-top: 1px solid var(--line);
+}
+.lyq-files input,
+.lyq-include input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+.lyq-files label span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lyq-files small {
+  flex: none;
+  color: var(--muted);
+}
+.lyq-body .lyq-warning {
+  color: var(--warning);
+  font-size: 13px;
+}
+.lyq-body .lyq-done {
+  color: var(--success);
+  gap: 4px;
+}
+.lyq-include {
+  min-height: 36px;
+  cursor: pointer;
+}
+.ly-quick-send .modal-foot .btn {
+  min-height: 42px;
+}
+@media (max-width: 480px) {
+  .ly-quick-send .modal-foot .btn {
+    flex: 1 1 auto;
+    padding-inline: 9px;
+  }
+  .lyq-body textarea,
+  .lyq-label select {
+    font-size: 16px;
+  }
+}

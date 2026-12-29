@@ -42,7 +42,7 @@ $env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
 
 脚本会校验产物签名并输出 SHA-256 校验值。APK 位于 `android/app/build/outputs/apk/release/app-release.apk`，AAB 位于 `android/app/build/outputs/bundle/release/app-release.aab`。调试签名无法直接覆盖正式版，卸载前请先备份本机数据。
 
-可以在构建进程中设置 `LINGYUAN_VERSION` 和 `LINGYUAN_VERSION_CODE`。两个变量未设置时默认构建 `3.0.1`、`30001`。发布更新要保持包名和签名一致，并使用递增的整数版本号，确保候选版可直接升级到正式版。
+默认从仓库根目录的 `package.json` 读取 `version` 和 `androidVersionCode`。构建时可以用环境变量 `LINGYUAN_VERSION` 和 `LINGYUAN_VERSION_CODE` 分别覆盖这两个值。发布更新要保持包名和签名一致，并使用递增的整数版本号，确保候选版可直接升级到正式版。
 
 ## 设备行为
 
@@ -67,6 +67,14 @@ $env:LINGYUAN_ANDROID_SIGNING = 'E:\AndroidSigning\signing.properties'
 “接收选中的文字”会显示可修改的副本。选“解释”“校对”或“整理待办”只会准备提问草稿，点发送后才会交给模型。也可以追加到当前输入框、保存为笔记、带入双语精读、记录为待办或打开为文稿。不想继续时关闭即可。连续选文和普通分享按到达顺序排队。
 
 灵元只从这次操作的 [`EXTRA_PROCESS_TEXT`](https://developer.android.com/reference/android/content/Intent#EXTRA_PROCESS_TEXT) 取出纯文字，保留缩进和换行，不读取剪贴板或附带的文件。即使原文可以编辑，灵元也不会回写或替换原文。
+
+## 把分享内容发到另一台设备
+
+先在“设备接力”里配对。收到其他应用分享的文字、图片或文件后，点“发送到配对设备”。选中的文字可以先修改，多份文件可以逐项勾选。核对设备名和局域网或账号通道，点“确认发送”后才开始投递。对方在“设备接力”里接收，整个过程不会创建模型任务。
+
+每份文件限 1 字节至 16 MB，文字最多 60000 字。文件按原样发送，请先检查其中的个人信息。随附文字需要单独勾选，会作为一条消息排队。空文件、过大的文件和未发送的内容留在当前收件页。中途可以停止后续投递，正在发送的一项可能已经发出。重试只处理尚未确认发出的项目，网络中断时请先在接收设备核对。
+
+在支持[系统分享快捷目标](https://developer.android.com/develop/ui/compose/sharing/direct-share-targets)且有空余名额的 Android 10 及以上设备上，可以在“设备接力”的配对设备下开启“系统分享常用设备”。一次只能选择一台。系统面板可能显示“常用设备”，具体排序和展示由安卓决定。点它直接进入该设备的发送确认页。解除配对后旧入口不能投递，仍可返回选择其他去处。
 
 ## 主屏小组件
 

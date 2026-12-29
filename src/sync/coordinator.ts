@@ -88,6 +88,7 @@ type Out = {
   fromThread?: string
 }
 type Saved = {
+  quickRecipient?: { id: string; peer: string }
   nodeId: string
   hosts: SpaceHost[]
   rooms: RemoteSpace[]
@@ -153,8 +154,22 @@ const storeName = () => scope() + '.sync-work'
 const fileName = (key: string, n: number, owner = scope()) => owner + '.packet.' + key + '.' + n
 async function persist() {
   if (!hub().loaded) return
-  const { rules, noticed, outgoing, requests, reports, inbox, known, name, nodeId, hosts, rooms } = hub()
+  const {
+    rules,
+    noticed,
+    outgoing,
+    requests,
+    reports,
+    inbox,
+    known,
+    name,
+    nodeId,
+    hosts,
+    rooms,
+    quickRecipient,
+  } = hub()
   await writeData(storeName(), {
+    quickRecipient,
     rules,
     noticed,
     outgoing,
@@ -174,6 +189,11 @@ function patch(next: Partial<Saved>) {
 }
 function addr(peer: PeerRef) {
   return hub().peers.find((p) => peerKey(p) === peerKey(peer))
+}
+export async function setQuickRecipient(peer?: PeerRef) {
+  if (!hub().loaded || (peer && !addr(peer))) throw new Error('配对已发生变化，请重新选择。')
+  // A new link or device always gets a new, opaque system shortcut ID.
+  await patch({ quickRecipient: peer ? { id: crypto.randomUUID(), peer: peerKey(peer) } : undefined })
 }
 function report(id: string, change: Partial<DispatchRecord>) {
   if (!hub().reports.some((r) => r.id === id)) return
@@ -247,6 +267,8 @@ function reconcilePairings(channel: PeerRef['channel'], peers: Peer[]) {
   rosters.set(channel, signature)
   const retiredKey = (key: string) => key.startsWith(channel + '/') && !keys.has(key)
   const retired = (p: PeerRef) => p.channel === channel && !keys.has(peerKey(p))
+  const quick = hub().quickRecipient
+  if (quick && retiredKey(quick.peer)) void patch({ quickRecipient: undefined }).catch(warn)
   const stale = (t: Thread) => !!t.origin && !t.sourceUnavailable && retired(t.origin)
   if (data().threads.some(stale)) {
     update((s) => ({
@@ -1847,6 +1869,8 @@ export async function sendFile(
   remoteTask?: string,
 ) {
   if (!bytes.length || bytes.length > MAX_TRANSFER) throw new Error('当前单个文件需在 16 MB 以内。')
+  if (!addr(peer) || !peersNow().some((p) => peerKey(p) === peerKey(peer)))
+    throw new Error('接收设备的配对已变化，请重新选择。')
   const task = remoteTask ? threadById(remoteTask) : undefined
   const thread = task?.origin?.originalId
   if (
