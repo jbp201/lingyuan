@@ -17,6 +17,7 @@ import {
   ClipboardPaste,
   Copy,
   Mail,
+  ContactRound,
   PenLine,
   Plus,
   Search,
@@ -78,6 +79,7 @@ type Tool =
   | 'pivot-resume'
   | 'pivot-detach'
   | 'message'
+  | 'cards'
   | 'rename'
   | 'delete'
   | 'paste'
@@ -85,6 +87,7 @@ type Tool =
   | 'assistant'
   | 'search'
   | 'range'
+const PrintCards = lazy(() => import('./print-cards'))
 const pageSize = 50
 const formulaRows = [
   ['合计', 'SUM(A2:A10)'],
@@ -448,6 +451,9 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
         </Button>
         <Button icon={Mail} onClick={() => open('message')}>
           批量通知
+        </Button>
+        <Button icon={ContactRound} onClick={() => open('cards')}>
+          名单制卡
         </Button>
         <Button icon={Grid2X2} onClick={() => open('range')}>
           区域
@@ -865,6 +871,20 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
             」当前单元格和手动修改，移除透视配置。转换后不再跟随明细刷新，本次编辑会话内可以撤销。
           </p>
         </Dialog>
+      )}
+      {tool === 'cards' && (
+        <Suspense fallback={null}>
+          <PrintCards
+            book={book}
+            evaluate={evaluate}
+            selection={end ? range : undefined}
+            close={close}
+            locate={(y, x) => {
+              close()
+              highlight(y, x, y, x)
+            }}
+          />
+        </Suspense>
       )}
       {tool === 'message' && (
         <MailMerge
