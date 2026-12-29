@@ -117,8 +117,8 @@ export const extras: PageId[] = [
   'models',
   'usage',
 ]
-export const mobileIds: PageId[] = ['home', 'tasks', 'studio', 'skills', 'settings']
-export const mobileLabels = ['工作台', '任务', '办公', '技能', '我的']
+export const mobileIds: PageId[] = ['home', 'tasks', 'tools', 'settings']
+export const mobileLabels = ['对话', '任务', '工具', '我的']
 export const icons: Record<string, Glyph> = {
   microscope: Microscope,
   files: Files,

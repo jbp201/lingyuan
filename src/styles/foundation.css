@@ -1,0 +1,119 @@
+/* The app shell consumes these primitives, including the embedded phone view. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-small: 8px;
+  --radius-control: 11px;
+  --radius-panel: 16px;
+  --radius-compose: 24px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.2, 0.72, 0.27, 1);
+  --motion-tap: 140ms;
+  --motion-panel: 220ms;
+  --rail: 248px;
+  --measure: 780px;
+  --bg: #fff;
+  --surface: #fff;
+  --panel: #f6f7f7;
+  --hover: #eceeed;
+  --text: #1b1e1e;
+  --muted: #606566;
+  --subtle: #757b7d;
+  --line: #e4e7e7;
+  --ink: #142521;
+  --brand: #125f55;
+  --paper-grey: #f5f5f7;
+  --button-ink: #17201e;
+  --button-contrast: #fff;
+  --divider: rgb(0 0 0/0.075);
+  --glass: rgb(255 255 255/0.82);
+  --glass-edge: rgb(255 255 255/0.78);
+  --glass-filter: blur(23px) saturate(165%);
+  --surface-glow: 0 6px 28px rgb(19 32 29/0.055), 0 1px 4px rgb(19 32 29/0.035);
+  --shadow: 0 5px 24px rgb(19 32 29/0.055), 0 1px 3px rgb(19 32 29/0.04);
+  --shadow-float: 0 12px 42px rgb(16 33 29/0.12), 0 1px 4px rgb(16 33 29/0.05);
+  --sans:
+    Manrope, 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui,
+    sans-serif;
+}
+:root[data-theme='dark'] {
+  --bg: #181a1b;
+  --surface: #202324;
+  --panel: #141617;
+  --hover: #2d3031;
+  --text: #eff1f0;
+  --muted: #aeb4b2;
+  --subtle: #949b99;
+  --line: #343839;
+  --ink: #e5efeb;
+  --brand: #89d9c5;
+  --paper-grey: #121414;
+  --button-ink: #e8edeb;
+  --button-contrast: #101514;
+  --divider: rgb(255 255 255/0.11);
+  --glass: rgb(33 37 37/0.86);
+  --glass-edge: rgb(255 255 255/0.11);
+  --shadow: 0 2px 8px rgb(0 0 0/0.12);
+  --surface-glow: 0 6px 28px rgb(0 0 0/0.16);
+  --shadow-float: 0 12px 40px rgb(0 0 0/0.32);
+}
+:root[data-ink='ink'] {
+  --accent: #09675e;
+  --accent-soft: #e4f3ef;
+  --on-accent: #fff;
+}
+:root[data-theme='dark'][data-ink='ink'] {
+  --accent: #8de1cd;
+  --accent-soft: #183832;
+  --on-accent: #10251f;
+}
+:root[data-contrast] {
+  --muted: #414849;
+  --subtle: #515859;
+  --line: #aeb4b3;
+  --divider: var(--line);
+}
+:root[data-contrast][data-theme='dark'] {
+  --muted: #e1e5e4;
+  --subtle: #cbd4d2;
+  --line: #767c7c;
+}
+:root:is([data-solid], [data-contrast]) {
+  --glass: var(--surface);
+  --glass-filter: none;
+  --glass-edge: var(--line);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-filter: none;
+    --glass-edge: var(--line);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-tap: 0s;
+    --motion-panel: 0s;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass: var(--surface);
+    --glass-filter: none;
+    --glass-edge: var(--line);
+  }
+}
+@media (max-width: 1040px) and (min-width: 761px) {
+  :root {
+    --rail: 222px;
+  }
+}
+.android {
+  --sans: system-ui, 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
+  font-family: var(--sans);
+}

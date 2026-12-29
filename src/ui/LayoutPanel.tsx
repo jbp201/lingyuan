@@ -23,11 +23,11 @@ const areas = [
 ] as const
 type Area = (typeof areas)[number][0]
 const maximum = { quick: 8, side: 9, tabs: 2 }
-const minimum = { quick: 1, side: 1, tabs: 2 }
+const minimum = { quick: 1, side: 1, tabs: 1 }
 const hints = {
   quick: '首页显示 1 至 8 个工具，点击下方候选项来增减。',
-  side: '首页和任务中心始终保留。其他入口可在「更多」里找到。',
-  tabs: '工作台、任务、我的固定显示。先点要替换的位置，再选工具。直接点新工具可替换最后一项。',
+  side: '点灵元标志回工作台。任务中心和工具箱始终保留，其他页面可在此固定。',
+  tabs: '对话、任务、我的固定显示。选 1 到 2 个常用入口。点已选项可替换，再点下方同一工具可移除。',
 }
 const valid = (s: Layout) => areas.every(([k]) => s[k].length <= maximum[k] && s[k].length >= minimum[k])
 export default function LayoutPanel() {
@@ -38,7 +38,9 @@ export default function LayoutPanel() {
   const pool =
     tab === 'quick'
       ? shortcuts
-      : toolIds.map((k) => ({ key: k as string, title: pages[k][0], icon: pages[k][1] }))
+      : toolIds
+          .filter((k) => tab !== 'side' || k !== 'tools' || list.includes(k))
+          .map((k) => ({ key: k as string, title: pages[k][0], icon: pages[k][1] }))
   const alter = (values: string[]) => {
     if (values.length > maximum[tab]) return
     set({ ...item, [tab]: values })

@@ -95,6 +95,10 @@ export default function AppearancePanel() {
         <span>减少界面动效</span>
         <Toggle value={value.still} onChange={(still) => patch({ still })} label="减少界面动效" />
       </div>
+      <div className="ly-read-row">
+        <span>减少透明效果</span>
+        <Toggle value={value.solid} onChange={(solid) => patch({ solid })} label="减少透明效果" />
+      </div>
       <p className="footnote">只调整本机显示。科研文稿、幻灯片和导出文件保留原排版。</p>
     </Modal>
   )

@@ -44,7 +44,7 @@ import { IncomingFiles, receiveShared, intake } from './ui/Intake'
 import { getWorkspace, useCode } from './core/workspace'
 import { usePrint } from './core/pdf'
 import { useAnalysis, addAnalysis, closeAnalysis } from './core/pick-data'
-import { defaultLayout, modes as deskModes, toolIds, tabLabel } from './ui/layout'
+import { defaultLayout, modes as deskModes, tabLabel } from './ui/layout'
 import { askFromEditor, prepareProjectChat, showCodeThread, useProjectChat } from './core/project-chat'
 import { flushStorage } from './core/storage'
 import type { PageId, Theme } from './core/types'
@@ -135,8 +135,9 @@ class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
 }
 function Nav() {
   const layout = useData((s) => s.layout) || defaultLayout
-  const sidebarIds: PageId[] = ['home', 'tasks', ...layout.side]
-  const extras = toolIds.filter((k) => !sidebarIds.includes(k))
+  const sidebarIds = Array.from(new Set<PageId>(['tasks', ...layout.side, 'tools']))
+  const extraPages: PageId[] = ['team', 'knowledge', 'link', 'workflow']
+  const extras = extraPages.filter((k) => !sidebarIds.includes(k))
   const page = useUI((s) => s.page)
   const compact = useUI((s) => s.compact)
   const sidebar = useUI((s) => s.sidebar)
@@ -144,6 +145,7 @@ function Nav() {
   const threads = useTasks()
   const [menu, setMenu] = useState<string>()
   const [more, setMore] = useState(false)
+  useEffect(() => setMore(false), [page, thread])
   const history = newest(threads.filter((t) => !t.archived && (!t.workspace || t.pinned || t.origin)))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
     .slice(0, 16)
@@ -193,10 +195,19 @@ function Nav() {
       )}
       <aside className={'side-rail' + (sidebar ? ' shown' : '')}>
         <div className="side-brand">
-          <Mark size={30} />
-          <span className="wordmark">
-            灵元<i>Lingyuan</i>
-          </span>
+          <button
+            type="button"
+            className="ly-brand-home"
+            title="工作台"
+            aria-label="工作台"
+            data-page="home"
+            onClick={() => go('home')}
+          >
+            <Mark size={28} />
+            <span className="wordmark">
+              灵元<i>Lingyuan</i>
+            </span>
+          </button>
           <IconButton
             label="切换侧栏"
             icon={PanelLeft}
@@ -237,7 +248,21 @@ function Nav() {
                 {more ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
               </span>
             </button>
-            {(more || extras.includes(page)) && extras.map(showLink)}
+            {more && (
+              <>
+                {extras.map(showLink)}
+                <button
+                  className="ly-side-edit"
+                  onClick={() => {
+                    setMore(false)
+                    show({ sidebar: false, activeDialog: 'layout' })
+                  }}
+                >
+                  <PanelLeft size={17} />
+                  <span>自定义侧栏</span>
+                </button>
+              </>
+            )}
           </nav>
           {(!compact || sidebar) && (
             <div className="folder-nav">

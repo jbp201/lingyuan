@@ -1,0 +1,374 @@
+.ly-brand-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-start;
+  padding: 0;
+  color: var(--text);
+}
+.side-brand {
+  padding-inline: 9px 5px;
+  height: 60px;
+  gap: 6px;
+}
+.side-brand .wordmark {
+  font-size: 17px;
+  font-weight: 680;
+  text-align: left;
+}
+.side-brand .wordmark i {
+  font-size: 12px;
+  font-weight: 510;
+}
+.side-rail {
+  background: var(--panel);
+  padding: 0 11px 10px;
+  border-right-color: var(--divider);
+}
+.side-nav > button,
+.side-rail .start-task,
+.side-rail .search-button {
+  height: 35px;
+  padding: 0 11px;
+  gap: 11px;
+  border-radius: var(--radius-small);
+  font-size: 13.5px;
+  font-weight: 520;
+  line-height: 1.4;
+  transition: background-color var(--motion-tap);
+}
+.side-rail .start-task {
+  min-height: 37px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.side-rail .start-task:hover {
+  background: var(--hover);
+}
+.side-rail .start-task svg,
+.side-nav > button > svg,
+.side-nav > button[data-active='true'] > svg,
+.side-rail .search-button svg {
+  color: var(--text);
+  stroke-width: 1.65;
+}
+.side-nav > button[data-active='true'],
+.history-item[data-active='true'] {
+  background: color-mix(in srgb, var(--text) 6%, var(--panel));
+  color: var(--text);
+  font-weight: 600;
+}
+.side-nav {
+  gap: 2px;
+}
+.side-rail .history-title {
+  font-size: 12px;
+  letter-spacing: 0.015em;
+  font-weight: 560;
+  color: var(--muted);
+  padding-left: 10px;
+}
+.side-rail .history-item {
+  border-radius: var(--radius-small);
+  color: var(--text);
+}
+.side-rail .history-item > button:first-of-type {
+  font-size: 13px;
+}
+.side-rail .nav-rule {
+  margin: 14px 10px 9px;
+  background: var(--divider);
+}
+.side-rail .ly-side-edit {
+  color: var(--muted);
+}
+.side-rail .ly-side-edit svg {
+  color: var(--muted);
+}
+.workspace .user-area {
+  border-color: var(--divider);
+}
+.workspace .user-pill .user-head {
+  background: var(--hover);
+  color: var(--ink);
+}
+.workspace .topbar {
+  height: 52px;
+}
+.workspace .title-label {
+  font-weight: 580;
+}
+.workspace .connect-chip {
+  border-radius: var(--radius-pill);
+  color: var(--button-contrast);
+  background: var(--button-ink);
+  padding-inline: 15px;
+}
+.workspace .btn.primary {
+  box-shadow: none;
+}
+.workspace :is(.icon-btn, .tool-btn, .btn, .text-btn, .lyf-trigger) {
+  transition:
+    background-color var(--motion-tap),
+    color var(--motion-tap);
+}
+.workspace .compose-shell {
+  border-radius: var(--radius-compose);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--muted) 27%, var(--surface));
+  box-shadow: var(--surface-glow);
+  padding: 17px 14px 13px;
+}
+.workspace .compose-shell:focus-within,
+.workspace .compose-shell.dragging {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 5%, transparent),
+    var(--surface-glow);
+}
+.workspace .compose-shell textarea {
+  padding: 0 6px;
+  line-height: 1.6;
+}
+.workspace .compose-shell textarea::placeholder {
+  color: var(--subtle);
+}
+.workspace .compose-actions .add-button {
+  background: none;
+  color: var(--text);
+  border-color: var(--line);
+}
+.workspace .compose-actions .tool-btn,
+.workspace .compose-actions .lyf-trigger {
+  font-size: 13px;
+  font-weight: 520;
+  min-height: 33px;
+  gap: 6px;
+}
+.workspace .compose-actions .tool-btn[data-mode] {
+  background: transparent;
+  color: var(--text);
+}
+.workspace .compose-actions [data-mode]:hover {
+  background: var(--panel);
+}
+.workspace .compose-actions .model-switch {
+  color: var(--text);
+  min-width: 58px;
+}
+.workspace .compose-actions .model-switch > svg {
+  flex: none;
+  color: var(--muted);
+}
+.workspace .compose-actions .tool-btn svg,
+.workspace .compose-actions .lyf-trigger svg {
+  stroke-width: 1.75;
+}
+.workspace .compose-actions .send,
+.workspace .compose-actions .stop-button {
+  color: var(--button-contrast);
+  background: var(--button-ink);
+}
+.workspace .compose-actions .send:hover {
+  filter: brightness(1.3);
+}
+.workspace .compose-actions .send:disabled {
+  filter: none;
+  color: var(--muted);
+  background: var(--hover);
+}
+.workspace .composer-menu {
+  border-radius: 18px;
+  box-shadow: var(--shadow-float);
+}
+.workspace .compose-dock .compose-shell {
+  padding-block: 14px 11px;
+}
+.workspace .compose-dock .hint {
+  color: var(--subtle);
+}
+.workspace .message-inner {
+  max-width: var(--measure);
+  padding-block-start: 28px;
+}
+.workspace .user-msg .bubble {
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 18px;
+  padding: 12px 17px;
+  line-height: 1.7;
+}
+.workspace .msg-name {
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.workspace .msg-name b {
+  font-size: 14px;
+}
+.workspace .msg-name > img {
+  width: 21px;
+  height: 21px;
+  border-radius: 7px;
+}
+.workspace .msg-actions {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.workspace .markdown :is(h1, h2, h3, h4) {
+  letter-spacing: -0.015em;
+}
+.workspace .code-example,
+.workspace .tool-call {
+  border-color: var(--divider);
+}
+@media (min-width: 761px) {
+  .workspace.slim .ly-brand-home {
+    display: none;
+  }
+  .workspace.slim .side-rail {
+    padding-inline: 10px;
+  }
+  .workspace.slim .side-rail .side-brand {
+    height: 52px;
+  }
+  .workspace .compose-shell {
+    container-type: inline-size;
+    container-name: compose;
+  }
+  .workspace .compose-actions .lyf-trigger {
+    max-width: 135px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1040px) {
+  .workspace .compose-actions {
+    gap: 3px;
+  }
+  .workspace .compose-actions .tool-btn {
+    padding: 0 6px;
+  }
+  .workspace .compose-actions .lyf-trigger > span {
+    display: none;
+  }
+  .workspace .compose-actions .lyf-trigger > svg:last-child {
+    display: none;
+  }
+}
+@container compose (max-width:615px) {
+  .workspace .compose-actions .wide-tool:not(.lyf-trigger) {
+    display: none;
+  }
+  .workspace .compose-actions .lyf-trigger > span,
+  .workspace .compose-actions .lyf-trigger > svg:last-child {
+    display: none;
+  }
+  .workspace .compose-actions .model-switch {
+    max-width: 37%;
+  }
+}
+@container compose (max-width:445px) {
+  .workspace .compose-actions :is(.tool-btn, .icon-btn, .lyf-trigger) {
+    padding-inline: 5px;
+  }
+  .workspace .compose-actions .wide-tool {
+    display: none;
+  }
+  .workspace .compose-actions .effort-button svg {
+    display: none;
+  }
+  .workspace .compose-actions .model-switch {
+    max-width: none;
+    flex: 1;
+  }
+  .workspace .compose-actions > .flex-1 {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .side-rail {
+    padding: var(--top) 10px calc(var(--bottom) + 12px) calc(var(--left) + 12px);
+    background: var(--surface);
+    width: min(88vw, 355px);
+  }
+  .workspace .side-nav > button,
+  .workspace .start-task,
+  .workspace .search-button,
+  .workspace .history-item {
+    min-height: 45px;
+    font-size: 15px;
+  }
+  .workspace .history-item > button:first-of-type {
+    font-size: 14px;
+  }
+  .workspace .topbar {
+    padding-inline: 12px;
+  }
+  .workspace .compose-actions {
+    gap: 3px;
+  }
+  .workspace .compose-actions .tool-btn {
+    min-height: 40px;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .workspace .compose-actions .model-switch {
+    flex: 1;
+    max-width: none;
+  }
+  .workspace .compose-actions .send,
+  .workspace .compose-actions .stop-button,
+  .workspace .compose-actions > .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .workspace .compose-actions .add-button {
+    border: 0;
+  }
+  .workspace .compose-actions > .flex-1 {
+    flex: none;
+    width: 0;
+  }
+  .workspace .compose-shell {
+    padding: 14px 10px 9px;
+  }
+  .workspace .compose-dock .compose-shell {
+    padding: 13px 10px 9px;
+  }
+  .workspace .compose-actions .effort-button > svg {
+    display: none;
+  }
+  .workspace .compose-actions .effort-button {
+    padding-inline: 7px;
+  }
+  .workspace .message-inner {
+    padding-top: 18px;
+  }
+  .workspace .user-msg .bubble {
+    font-size: var(--ly-size);
+    padding: 11px 14px;
+  }
+  .workspace .msg-name {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .workspace .compose-actions .tool-btn[data-mode] > svg,
+  .workspace .compose-actions .model-switch > svg {
+    display: none;
+  }
+  .workspace .compose-actions .tool-btn,
+  .workspace .compose-actions .effort-button {
+    font-size: 12px;
+    min-width: 36px;
+    padding-inline: 4px;
+  }
+  .workspace .compose-actions {
+    gap: 2px;
+  }
+  .workspace .compose-actions .model-switch {
+    min-width: 38px;
+  }
+}

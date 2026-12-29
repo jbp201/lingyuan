@@ -11,11 +11,11 @@ import {
 } from 'lucide-react'
 import { go, openStudio, scope, warn } from '../core/app'
 import type { HomeMode, Layout, PageId } from '../core/types'
-import { extras, mobileIds, pages, sidebarIds } from './navigation'
+import { extras, pages, sidebarIds } from './navigation'
 import type { Glyph } from './primitives'
 export const toolIds = [...sidebarIds, ...extras].filter((k) => !['home', 'tasks'].includes(k))
 const mobileText: Partial<Record<PageId, string>> = {
-  home: '工作台',
+  home: '对话',
   tasks: '任务',
   settings: '我的',
   studio: '办公',
@@ -156,8 +156,8 @@ export const modes: Record<HomeMode, Preset> = {
     name: '综合',
     note: '从一个想法开始，或把手头的材料交给灵元。',
     quick: ['papers', 'studio', 'code', 'link'],
-    side: sidebarIds.slice(2),
-    tabs: mobileIds.slice(2, 4),
+    side: ['spaces', 'studio', 'code', 'skills'],
+    tabs: ['tools'],
     roles: ['research-team', 'office-clerk', 'statistics', 'full-stack', 'slides'],
   },
   research: {
