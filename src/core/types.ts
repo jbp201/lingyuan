@@ -150,6 +150,8 @@ export type ChatEntry = {
   materialRefs?: { entry: string; file: string; lengths: number[] }[]
   usePriorMaterials?: boolean
   artifacts?: Artifact[]
+  /** Inline file bytes are reconstructed from the UTF-8 text in this local entry. */
+  outputs?: import('../delivery/files').FileSet[]
   sharedWorks?: SharedResult[]
   sharedSources?: WebSource[]
   origin?: string

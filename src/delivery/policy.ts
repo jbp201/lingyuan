@@ -1,0 +1,174 @@
+import type { Tool, ReplyDraft } from '../engine'
+import type { ChatEntry } from '../core/types'
+import { taskHint } from '../core/task-mode'
+import { fileInstruction, replyFiles, titleOf } from './files'
+
+type OfficeKind = 'document' | 'slides' | 'sheet'
+const label: Record<OfficeKind, string> = {
+  slides: '可编辑的 PPTX 演示文稿',
+  document: '可编辑的 Word 文档',
+  sheet: '可编辑的 Excel 工作簿',
+}
+
+function officeType(text: string): OfficeKind | undefined {
+  const h = taskHint(text)
+  return h.direct && (h.format === 'document' || h.format === 'sheet' || h.format === 'slides')
+    ? h.format
+    : undefined
+}
+export function deliveryInstruction(request: string, project: boolean) {
+  const kind = officeType(request)
+  const hint = taskHint(request)
+  const toolGuide = [
+    '交付优先。以用户这次要拿到的结果决定工具，即使已选择角色，也要遵循用户最新的格式要求。问题说明或只看示例才直接回答。涉及原文件的修改先读取，永远不要假称已运行、下载或发送。',
+    'Word、表格、PPT 通过 create_work 创建可编辑作品。演示用 slides，每一页以 ## 标题开头，紧跟正文、要点或表格。Word 用 document，内容为完整 Markdown。工作簿用 sheet，内容为带表头的制表符数据。题目、文件与版式已足够明确时直接调用，缺少关键内容时用 ask_user 只问最关键的问题。',
+    fileInstruction(project),
+  ]
+  if (kind)
+    toolGuide.push(
+      '明确要求的成果为' +
+        label[kind] +
+        '，优先调用 create_work，kind 为 ' +
+        kind +
+        '。交付完整成品，不要只给制作教程、程序代码、网络链接或没有保存的示例。',
+    )
+  if (kind === 'slides')
+    toolGuide.push(
+      '先确定主题。没有主题也没有可用材料时先问主题，不要编造无关题目。每页只讲一个观点。给出题目明确的封面和有内容的正文页，按内容组织为步骤、比较、关键指标或小结。没有数据就不编造数据。',
+    )
+  if (hint.direct && hint.format === 'files')
+    toolGuide.push(
+      project
+        ? '请判断是修改已打开的项目，还是交付独立文件。项目内写入必须使用 edit_files。'
+        : '已可在对话中创建独立文件。若为动画或网页，调用 create_files 给出完整可打开的入口和必要资源。',
+    )
+  return toolGuide.join('\n')
+}
+
+function proposedTitle(source: string, request: string) {
+  const heading = source.match(/^#{1,3}\s+(.+?)\s*$/mu)?.[1]
+  const known = request.match(/[《「“]([^》」”\n]{1,68})[》」”]/u)?.[1]
+  const quoted =
+    known || heading?.replace(/^(?:(?:幻灯片|第|Slide)\s*\d+\s*页?|\d+\s*页)\s*[·:：.\s-]*/iu, '')
+  return (
+    (quoted || request.split(/[，。？！\n]/u)[0] || '新作品')
+      .slice(0, 80)
+      .replace(/[\uD800-\uDBFF]$/u, '')
+      .trim() || '新作品'
+  )
+}
+
+function slideText(text: string) {
+  const fence = text.match(/```(?:md|markdown|json|text)?[ \t]*\r?\n([\s\S]+?)\r?\n```/iu)
+  const candidate = (fence?.[1] || text).trim()
+  if (/^[\[{]/u.test(candidate)) {
+    try {
+      const doc = JSON.parse(candidate)
+      const pages = Array.isArray(doc) ? doc : doc?.slides
+      if (
+        Array.isArray(pages) &&
+        pages.length &&
+        pages.every((p) => p && typeof p.title === 'string' && p.title.trim())
+      )
+        return candidate
+    } catch {
+      /* Ordinary Markdown can also start with a bracket. */
+    }
+  }
+  if (/```|<(?:svg|html)\b|(?:require|import)\s*[\s("'{}]*pptx/i.test(candidate)) return
+  const sections = candidate
+    .split(/\r?\n/u)
+    .map((row) =>
+      row
+        .replace(
+          /^\s*(?:#{1,4}\s+)?(?:\*\*)?(?:第\s*\d+\s*页|slide\s*\d+|幻灯片\s*\d+)\s*[:：.\-｜|·\s]+\s*(.+?)\s*(?:\*\*)?\s*$/iu,
+          '## $1',
+        )
+        .replace(/^#{1,3}\s+/, '## '),
+    )
+  const start = sections.findIndex((line) => /^##\s+\S/.test(line))
+  if (start < 0 || sections.filter((line) => /^##\s+\S/.test(line)).length < 2) return
+  const body = sections.slice(start).join('\n')
+  if (/^(?:##\s+[^\n]+\s*)+$/u.test(body)) return
+  return body
+}
+
+function sheetText(text: string) {
+  const block = text.match(/```(?:csv|tsv|text)?\s*\r?\n([\s\S]+?)\r?\n```/iu)
+  const candidate = block?.[1] || text
+  const rows = candidate.split(/\r?\n/),
+    start = rows.findIndex((row) => /^\s*\|.+\|/.test(row) || row.includes('\t'))
+  if (start >= 0) {
+    let end = start
+    while (end < rows.length && (/^\s*\|.+\|/.test(rows[end]) || rows[end].includes('\t'))) end++
+    if (end - start >= 2) return rows.slice(start, end).join('\n')
+  }
+  if (block && rows.length > 1 && rows.every((r) => r.includes(','))) return candidate
+}
+
+function documentText(text: string) {
+  const fenced = text.match(/```(?:markdown|md|text)\s*\r?\n([\s\S]+?)\r?\n```/iu)?.[1]
+  if (fenced) return fenced
+  const first = text.search(/^#{1,3}\s+\S/mu)
+  if (first >= 0 && !text.includes('```') && text.length - first > 60) return text.slice(first)
+}
+
+/** Recover an explicit file request on text-only routes. Only new in-app drafts
+ * are candidates. Never interpret model prose as project, system or network commands. */
+export function recoverDraft(request: string, text: string): ReplyDraft | undefined {
+  if (!text.trim() || text.length > 180000) return
+  const hint = taskHint(request)
+  if (!hint.direct || hint.explain) return
+  const kind = officeType(request)
+  if (kind) {
+    const raw =
+      kind === 'slides' ? slideText(text) : kind === 'sheet' ? sheetText(text) : documentText(text)
+    if (raw?.trim() && raw.length <= 128000)
+      return {
+        name: 'create_work',
+        args: { kind, title: proposedTitle(raw, request), content: raw.trim() },
+      }
+    return
+  }
+  if (hint.format && hint.format !== 'files') return
+  const files = replyFiles(text, request)
+  if (!files.length) return
+  return {
+    name: 'create_files',
+    args: { title: files.length === 1 ? titleOf(files[0].path).slice(0, 96) : '项目文件', files },
+  }
+}
+
+export function deliverableTurn(user: ChatEntry) {
+  return (
+    user.mode === 'execute' &&
+    !user.writing &&
+    !user.sentBy &&
+    !user.origin &&
+    !user.planStep &&
+    !user.attachments?.some((x) => x.analysis || x.work)
+  )
+}
+
+export function directDraft(turn: ChatEntry, tool: string) {
+  return (
+    turn.composerMode === 'auto' &&
+    deliverableTurn(turn) &&
+    (tool === 'create_files' || tool === 'create_work') &&
+    taskHint(turn.text).direct
+  )
+}
+
+export function focusOutput(tools: Tool[], turn: ChatEntry): Tool[] {
+  const kind = officeType(turn.text)
+  if (!kind || turn.composerMode !== 'auto' || !deliverableTurn(turn)) return tools
+  // Keep ability to ask for missing inputs and to create multiple requested outputs.
+  return tools.map((tool) =>
+    tool.name === 'create_work'
+      ? {
+          ...tool,
+          description: '本次请求优先创建' + label[kind] + '，kind=' + kind + '。' + tool.description,
+        }
+      : tool,
+  )
+}

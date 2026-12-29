@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowRight,
@@ -57,6 +57,8 @@ import {
 import { skillById } from '../core/skills'
 import { effortNames } from '../engine/effort'
 import { WorkActions } from '../delivery/FileActions'
+import { FileSetCard } from '../delivery/FileSetCard'
+import { replyFiles } from '../delivery/files'
 import { openPdfExport } from '../core/pdf'
 import { markSeen } from '../core/activity'
 import { priorRequest } from '../core/recovery'
@@ -487,6 +489,43 @@ function QueuedAction({ entry: m, thread: t, edit }: MessageProps) {
     </>
   )
 }
+function DeliveryText({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
+  const native = entry.outputs?.length
+  const request =
+    !native &&
+    !thread.origin &&
+    entry.state === 'done' &&
+    !entry.artifacts?.length &&
+    !entry.steps?.some((s) => s.status === 'denied' || s.risk !== 'read') &&
+    /\x60{3}|~{3}|^\s*<(?:svg|html|\?xml|!doctype)/i.test(entry.text)
+      ? (priorRequest(thread, entry)?.text ?? '')
+      : undefined
+  const inferred = useMemo(
+    () => (request !== undefined && entry.text.length <= 200000 ? replyFiles(entry.text, request) : []),
+    [request, entry.text],
+  )
+  const recovered = entry.steps?.some((step) => step.fromText && step.status === 'success')
+  const raw = !!entry.text && <AnswerText thread={thread} entry={entry} />
+  const outputs =
+    entry.outputs ?? (inferred.length ? [{ id: entry.id, title: '回复中的文件', files: inferred }] : [])
+  return (
+    <>
+      {recovered && raw ? (
+        <details className="ly-raw-delivery">
+          <summary>已从回复整理文件 · 查看原文</summary>
+          {raw}
+        </details>
+      ) : (
+        raw
+      )}
+      {!thread.origin &&
+        outputs.map((set) => (
+          <FileSetCard set={set} key={set.id} thread={thread} fromText={!!recovered || !native} />
+        ))}
+    </>
+  )
+}
+
 export function Message({ entry: m, thread: t, edit }: MessageProps) {
   if (m.role === 'user' && m.plan) return <PlanCard thread={t} entry={m} />
   if (m.role === 'user')
@@ -569,7 +608,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             )}
           </details>
         ))}
-      {m.text && <AnswerText thread={t} entry={m} />}
+      {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
       {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (
         <button className="ly-writing-review-jump" onClick={() => showResult(t, m)}>

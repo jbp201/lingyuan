@@ -4,7 +4,9 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import rehypeHighlight from 'rehype-highlight'
-import { Copy, Check, Code2 } from 'lucide-react'
+import { Copy, Check, Code2, Download } from 'lucide-react'
+import { snippetName } from '../delivery/files'
+import { downloadable } from '../delivery/FileSetCard'
 import 'katex/dist/katex.min.css'
 import { platform } from '../platform'
 import { go, id, warn } from '../core/app'
@@ -22,19 +24,7 @@ function Code({ language, text, children }: { language: string; text: string; ch
       go('creative', { creativeRequest: { id: id(), json: text } })
       return
     }
-    const extension: Record<string, string> = {
-      html: 'index.html',
-      css: 'style.css',
-      js: 'app.js',
-      javascript: 'app.js',
-      ts: 'main.ts',
-      typescript: 'main.ts',
-      py: 'main.py',
-      python: 'main.py',
-      json: 'data.json',
-      md: 'README.md',
-    }
-    const file = extension[language] || 'snippet.txt'
+    const file = snippetName(language, text)
     const ws = await getWorkspace()
     await ws.fromFiles('对话代码', { [file]: text }, file)
     go('code')
@@ -43,6 +33,16 @@ function Code({ language, text, children }: { language: string; text: string; ch
     <div className="code-example">
       <div>
         <span>{language || '文本'}</span>
+        <button
+          title="将代码另存为文件"
+          onClick={() => {
+            const output = downloadable({ path: snippetName(language, text), text })
+            void platform.saveFile(output.name, output.mime, output.bytes).catch(warn)
+          }}
+        >
+          <Download size={14} />
+          保存
+        </button>
         <button onClick={() => void open().catch(warn)}>
           <Code2 size={14} />
           {['python', 'py', 'python3'].includes(language.toLowerCase()) ? '带入 Python' : '打开'}

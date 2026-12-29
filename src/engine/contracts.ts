@@ -291,6 +291,8 @@ export interface Round {
   finish: string
 }
 export interface AuditEntry extends ToolCall {
+  /** A local file was prepared from a complete answer without a native tool call. */
+  fromText?: boolean
   round: number
   interrupted?: 'pending' | 'running'
   risk: ToolRisk
@@ -328,7 +330,9 @@ export type RunEvent = { runId: string; round: number } & (
   | { type: 'usage'; receipt: Round }
   | { type: 'context'; omittedMessages: number; omittedChars: number }
 )
+export type ReplyDraft = { name: 'create_work' | 'create_files'; args: ToolArgs }
 export interface RunOptions {
+  draftFromText?: (text: string) => ReplyDraft | undefined
   signal?: AbortSignal
   onEvent?: (event: RunEvent) => void
   tools?: readonly Tool[]

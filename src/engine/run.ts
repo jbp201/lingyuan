@@ -237,6 +237,56 @@ export async function runAgent(
       }
       if (!turn.calls.length) {
         if (!turn.text.trim()) throw new EngineError('模型没有返回最终答复。', 'empty')
+        // A text-only provider can still deliver a local attachment. Never turn
+        // text into a shell action, edit the project, or repeat a denied call.
+        if (
+          request.mode === 'execute' &&
+          options.draftFromText &&
+          seen.size < maxCalls &&
+          !result.steps.some(
+            (step) => step.risk !== 'read' || step.status !== 'success' || step.name === 'ask_user',
+          )
+        ) {
+          const draft = options.draftFromText(redact(turn.text, [secret]))
+          if (
+            draft &&
+            (draft.name === 'create_work' || draft.name === 'create_files') &&
+            tools.has(draft.name)
+          ) {
+            const index = result.steps.length
+            const publish = (raw: AuditEntry) => {
+              const entry = { ...raw, fromText: true }
+              result.steps[index] = entry
+              notify({ type: 'tool', runId: id, round, entry })
+            }
+            await invoke(
+              {
+                id: 'local_' + crypto.randomUUID(),
+                name: draft.name,
+                arguments: JSON.stringify(draft.args),
+              },
+              {
+                runId: id,
+                round,
+                mode: request.mode,
+                signal,
+                tools,
+                publish,
+                secret,
+                outputChars: 2048,
+                approve: options.approve ?? host.approve,
+              },
+            )
+            check(signal)
+            const step = result.steps[index]
+            if (step?.status === 'error')
+              return {
+                ...result,
+                status: 'error',
+                error: step.result || '生成的文件未能保存，原回复仍保留。',
+              }
+          }
+        }
         return { ...result, status: 'completed' }
       }
       if (round === maxRounds || seen.size + turn.calls.length > maxCalls) {

@@ -31,6 +31,14 @@ import { effectiveThinking } from '../engine/effort'
 import { skillById } from './skills'
 import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
 import { workTools } from './tools'
+import { newFileTool, type FileSet } from '../delivery/files'
+import {
+  deliverableTurn,
+  deliveryInstruction,
+  directDraft,
+  focusOutput,
+  recoverDraft,
+} from '../delivery/policy'
 import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types'
 import { useCode, ensureFolderReady } from './workspace'
 import { createSceneTool } from '../creative/agent'
@@ -524,6 +532,8 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       ? currentWorkspace
       : undefined
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
+  const outputs: FileSet[] = []
+  const canDeliver = deliverableTurn(user)
   let text = '',
     reasoning = '',
     info: string | undefined
@@ -544,6 +554,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       steps: [...steps],
       info,
       artifacts: [...artifacts],
+      outputs: outputs.length ? [...outputs] : undefined,
       materialRefs,
     })
     notifyThread(tid)
@@ -599,6 +610,16 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       ...(work?.tools() ?? []),
     ]
     const context = [user.writing ? writingInstruction : system(thread, user)]
+    if (canDeliver) {
+      tools.push(
+        newFileTool((item) => {
+          if (!current() || control.signal.aborted) throw Error('任务已经结束。')
+          outputs.push(item)
+          flush()
+        }),
+      )
+      context.push(deliveryInstruction(user.text, !!work))
+    }
     if (
       user.mode === 'execute' &&
       !user.writing &&
@@ -669,9 +690,18 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
           ? []
           : user.planStep
             ? toolsForStep(tools, user.planStep, materials.length > 0)
-            : autoPalette(tools, user, !!work),
+            : focusOutput(autoPalette(tools, user, !!work), user),
         onEvent,
-        approve: (request, signal) => localDecision(tid, request, signal),
+        draftFromText: canDeliver ? (answer) => recoverDraft(user.text, answer) : undefined,
+        approve: (request, signal) => {
+          if (!signal.aborted && current() && !thread.origin && directDraft(user, request.name)) {
+            return Promise.resolve({
+              allow: true,
+              note: '已按本次要求生成新文件。未覆盖原件，未运行代码。',
+            })
+          }
+          return localDecision(tid, request, signal)
+        },
       },
     )
     if (!current()) return
@@ -688,6 +718,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       duration: Date.now() - at,
       approval: undefined,
       artifacts,
+      outputs: outputs.length ? outputs : undefined,
       materialRefs,
     })
     if (document.hidden || !document.hasFocus())
