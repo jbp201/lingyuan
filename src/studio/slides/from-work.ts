@@ -1,7 +1,7 @@
 import { budget } from '../media'
 import type { Deck, Paper, Slide, SlideTheme, Workbook } from '../model'
 import { compileCitations } from '../research/citations'
-import { splitTableRow, widthOf } from '../sheets/delimited'
+import { address, splitTableRow, widthOf } from '../sheets/delimited'
 import { calculator, snapshotCell } from '../sheets/formula'
 import { cellsIn, parseRange, rangeName } from '../sheets/ranges'
 import { chartType, splitSlide, textGroups } from './arrange'
@@ -202,7 +202,7 @@ export function sheetGrid(book: Workbook, index: number, area: string, firstHead
     const row: string[] = []
     for (let col = range.left; col <= range.right; col++) {
       const raw = sheet.rows[at]?.[col] || ''
-      if (raw.startsWith('=')) {
+      if (raw.startsWith('=') || sheet.percentFormats?.[address(at, col)]) {
         const cell = evaluate(at, col, index)
         if (cell.error) errors++
         row.push(snapshotCell(sheet, at, col, cell.value))
