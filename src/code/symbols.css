@@ -66,7 +66,7 @@
 .lyc-rename-foot,
 .lyc-rename-ack,
 .lyc-rename-alias,
-.lyc-rename-banner,
+.lyc-draft-banner,
 .lyc-nav-trail,
 .lyc-trail-label {
   display: flex;
@@ -82,7 +82,7 @@
 .lyc-rename-foot,
 .lyc-rename-ack,
 .lyc-rename-alias,
-.lyc-rename-banner,
+.lyc-draft-banner,
 .lyc-nav-trail {
   flex: none;
 }
@@ -92,7 +92,7 @@
 .lyc-sym-row span,
 .lyc-sym-row code,
 .lyc-rename-name label,
-.lyc-rename-banner > div,
+.lyc-draft-banner > div,
 .lyc-trail-label,
 .lyc-trail-label span {
   flex: 1;
@@ -318,7 +318,7 @@
 .lyc-sym-row span strong,
 .lyc-sym-row span small,
 .lyc-sym-row code,
-.lyc-rename-banner strong,
+.lyc-draft-banner strong,
 .lyc-trail-label span {
   display: block;
   white-space: nowrap;
@@ -618,24 +618,24 @@
   flex: none;
   color: var(--accent);
 }
-.lyc-rename-banner {
+.lyc-draft-banner {
   padding: 7px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--accent-soft);
 }
-.lyc-rename-banner strong {
+.lyc-draft-banner strong {
   font-weight: 600;
   font-size: 12px;
 }
-.lyc-rename-banner span,
-.lyc-rename-banner small {
+.lyc-draft-banner span,
+.lyc-draft-banner small {
   font-size: 11.5px;
   color: var(--muted);
 }
-.lyc-rename-banner small {
+.lyc-draft-banner small {
   margin-left: 7px;
 }
-.lyc-rename-banner.lyc-redo-banner {
+.lyc-draft-banner.lyc-redo-banner {
   display: flex;
 }
 .lyc-redo-banner .lyc-button {
@@ -655,16 +655,16 @@
   }
 }
 @container ly-code (max-width:620px) {
-  .lyc-rename-banner {
+  .lyc-draft-banner {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 33px;
     gap: 5px;
     padding: 6px 9px;
   }
-  .lyc-rename-banner > div {
+  .lyc-draft-banner > div {
     grid-column: 1/-1;
   }
-  .lyc-rename-banner > div > span {
+  .lyc-draft-banner > div > span {
     font-size: 11px;
   }
 }

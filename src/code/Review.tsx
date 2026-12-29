@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react'
 import { Check, ChevronRight, FilePlus2, FilePenLine } from 'lucide-react'
 import { Modal } from '../ui/primitives'
 import type { ChangePlan, FilePatch } from './contracts'
-import type { CodeWorkspace } from './workspace'
+import type { CodeWorkspace, DraftBatch } from './workspace'
 import { fileDiff } from './patch'
 import { DiffView, type Locate } from './DiffView'
 
-export type Review = { plan: ChangePlan; editor: boolean; rename?: boolean }
+export type Review = { plan: ChangePlan; editor: boolean; batch?: DraftBatch['kind'] }
 
 function Delta({
   file,
@@ -87,7 +87,11 @@ export function ReviewChanges({
       title={plan.title}
       hint={
         (written ? '已写入 ' + written + ' 个文件。' : '') +
-        (review.rename ? '已有的草稿修改也会随重命名一起写入。建议同时保存关联文件。' : '') +
+        (review.batch === 'restore'
+          ? '差异包含恢复的历史片段和文件中其他未保存的修改。'
+          : review.batch === 'rename'
+            ? '已有的草稿修改也会随重命名一起写入。建议同时保存关联文件。'
+            : '') +
         '勾选要写入的文件，每次写入单独保存备份。定位将退出审阅，不写入剩余内容。'
       }
       wide

@@ -1,0 +1,699 @@
+.lyc-root .lyc-time-entry,
+.lyc-time-patch,
+.lyc-time-file,
+.lyc-time-file > button,
+.lyc-time-filelist > button,
+.lyc-time-modes,
+.lyc-time-modes button,
+.lyc-time-summary,
+.lyc-time-moment,
+.lyc-time-choose,
+.lyc-time-choose label,
+.lyc-time-step,
+.lyc-time-pages,
+.lyc-time-block header,
+.lyc-time-block label,
+.lyc-time-foot,
+.lyc-time-pair header,
+.lyc-time-check label,
+.lyc-time-code footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.lyc-root .lyc-time-entry {
+  width: 100%;
+  text-align: left;
+  margin: 5px 0 12px;
+  padding: 10px 9px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 75%, var(--surface));
+}
+.lyc-root .lyc-time-entry:hover {
+  background: var(--accent-soft);
+}
+.lyc-time-entry > span,
+.lyc-time-patch .lyc-patch-path,
+.lyc-time-file > button:first-child,
+.lyc-time-file > button > span,
+.lyc-time-filelist > button > span,
+.lyc-time-list button > span,
+.lyc-time-summary > span,
+.lyc-time-block label,
+.lyc-time-step span {
+  min-width: 0;
+  flex: 1;
+}
+.lyc-time-entry b,
+.lyc-time-entry small {
+  display: block;
+}
+.lyc-time-entry b {
+  font-size: 13px;
+}
+.lyc-time-entry small {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.lyc-time-patch {
+  margin-bottom: 8px;
+}
+.lyc-root .lyc-time-patch .lyc-patch-path {
+  padding: 0;
+}
+.lyc-root .lyc-time-patch .text-btn,
+.lyc-root .lyc-timeline .text-btn {
+  color: var(--accent);
+  font-size: 12px;
+  flex: none;
+  white-space: nowrap;
+}
+.lyc-time-original[open],
+.lyc-timeline[open],
+.lyc-time-review[open] {
+  width: min(1000px, calc(100vw - 36px));
+  height: min(85dvh, 790px);
+}
+.lyc-time-review[open] {
+  height: min(78dvh, 725px);
+}
+.lyc-time-picker[open] {
+  height: min(70dvh, 570px);
+}
+.lyc-time-original > .modal-scroll,
+.lyc-timeline > .modal-scroll,
+.lyc-time-review > .modal-scroll,
+.lyc-time-picker > .modal-scroll,
+.lyc-time-list,
+.lyc-time-detail,
+.lyc-time-pair > section,
+.lyc-time-code[data-full='true'] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.lyc-timeline > .modal-scroll,
+.lyc-time-review > .modal-scroll,
+.lyc-time-picker > .modal-scroll {
+  padding-top: 4px;
+  padding-bottom: 18px;
+}
+.lyc-timeline .search-box,
+.lyc-time-picker .search-box {
+  flex: none;
+  min-height: 35px;
+  font-size: 12px;
+}
+.lyc-root .lyc-timeline .search-box input:focus-visible {
+  outline: none;
+}
+.lyc-root .lyc-time-file > button:first-child {
+  border-radius: 9px;
+  background: var(--panel);
+  padding: 9px 11px;
+  text-align: left;
+  font: 13px/1.5 var(--mono);
+}
+.lyc-time-file > button > span,
+.lyc-time-list button b,
+.lyc-time-summary strong,
+.lyc-time-summary small,
+.lyc-time-review > .modal-title p {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyc-time-filelist,
+.lyc-time-list > div:last-child,
+.lyc-time-blocks,
+.lyc-time-code[data-full='true'] > div {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.lyc-time-filelist button {
+  width: 100%;
+  min-height: 42px;
+  text-align: left;
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.lyc-time-filelist > button > span {
+  font: 12px/1.6 var(--mono);
+  overflow-wrap: anywhere;
+}
+.lyc-time-filelist > button > small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.lyc-time-filelist svg,
+.lyc-time-file svg,
+.lyc-time-entry svg {
+  flex: none;
+}
+.lyc-root .lyc-time-filelist button:hover,
+.lyc-root .lyc-time-list button:hover,
+.lyc-root .lyc-time-file > button:first-child:hover {
+  background: var(--hover);
+}
+.lyc-root .lyc-time-filelist button[aria-pressed='true'],
+.lyc-root .lyc-time-list button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyc-time-file,
+.lyc-time-modes,
+.lyc-time-moment,
+.lyc-time-summary,
+.lyc-time-choose,
+.lyc-time-foot,
+.lyc-time-pages,
+.lyc-time-step,
+.lyc-time-check,
+.lyc-time-warning,
+.lyc-time-note {
+  flex: none;
+}
+.lyc-time-modes {
+  gap: 5px;
+}
+.lyc-root .lyc-time-modes button,
+.lyc-root .lyc-time-moment button {
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 33px;
+  padding: 5px 10px;
+  font-weight: 550;
+  gap: 5px;
+}
+.lyc-root .lyc-time-modes button[aria-pressed='true'],
+.lyc-root .lyc-time-moment button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyc-time-modes small {
+  font: 11px var(--mono);
+}
+.lyc-time-modes > span,
+.lyc-time-choose > span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyc-time-note,
+.lyc-time-warning,
+.lyc-time-check {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.lyc-time-warning {
+  color: var(--warning);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+}
+.lyc-time-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  flex: 1;
+  min-height: 0;
+}
+.lyc-time-layout > aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+.lyc-time-list > div:last-child {
+  position: relative;
+}
+.lyc-root .lyc-time-list button {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  gap: 10px;
+  text-align: left;
+  padding: 10px;
+  margin-bottom: 3px;
+  border-radius: 9px;
+  color: var(--text);
+}
+.lyc-time-list button svg {
+  margin-top: 1px;
+  color: var(--muted);
+}
+.lyc-time-list button[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.lyc-time-list time,
+.lyc-time-list small,
+.lyc-time-summary small,
+.lyc-time-moment small {
+  color: var(--muted);
+  font: 11px/1.6 var(--mono);
+}
+.lyc-time-list button b {
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.7;
+  margin-block: 2px;
+}
+.lyc-time-summary strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.lyc-time-summary small {
+  margin-top: 3px;
+}
+.lyc-root .lyc-time-summary .lyc-button {
+  display: none;
+}
+.lyc-time-moment {
+  gap: 4px;
+}
+.lyc-root .lyc-time-moment button {
+  border: 1px solid var(--line);
+  padding-inline: 13px;
+  flex: none;
+}
+.lyc-root .lyc-time-moment button[aria-pressed='true'] {
+  border-color: var(--accent-soft);
+}
+.lyc-time-moment small {
+  margin-left: 6px;
+}
+.lyc-time-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  color: var(--muted);
+  text-align: center;
+  padding: 15px;
+  line-height: 1.7;
+}
+.lyc-time-empty p,
+.lyc-timeline .lyc-error {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.lyc-time-choose,
+.lyc-time-step,
+.lyc-time-pages {
+  font-size: 12px;
+  min-height: 27px;
+}
+.lyc-time-choose {
+  padding-inline: 10px 3px;
+}
+.lyc-time-choose label,
+.lyc-time-block label,
+.lyc-time-check label {
+  cursor: pointer;
+  min-height: 28px;
+}
+.lyc-timeline input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex: none;
+}
+.lyc-time-block {
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin: 0 1px 10px;
+}
+.lyc-time-block[data-picked='true'] {
+  border-color: color-mix(in srgb, var(--accent) 54%, var(--line));
+}
+.lyc-time-block header,
+.lyc-time-pair header {
+  gap: 8px;
+  padding: 4px 10px;
+  min-height: 36px;
+  font-size: 12px;
+  background: var(--panel);
+}
+.lyc-time-block[data-picked='true'] header {
+  background: var(--accent-soft);
+}
+.lyc-time-block header b,
+.lyc-time-pair header b {
+  font-weight: 550;
+}
+.lyc-time-block header small,
+.lyc-time-step small {
+  font-size: 11px;
+  color: var(--warning);
+}
+.lyc-time-minus,
+.lyc-time-plus {
+  font: 11px/1.5 var(--mono);
+}
+.lyc-time-minus {
+  color: var(--danger);
+}
+.lyc-time-plus {
+  color: var(--success);
+}
+.lyc-time-code {
+  --tone: var(--danger);
+}
+.lyc-time-code[data-side='after'] {
+  --tone: var(--success);
+}
+.lyc-time-code > div > div {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  padding: 3px 10px 3px 5px;
+  gap: 10px;
+  align-items: baseline;
+  font: 12px/1.6 var(--mono);
+}
+.lyc-time-code > div > div[data-mark='true'] {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+}
+.lyc-time-code > div small {
+  user-select: none;
+  color: var(--muted);
+  text-align: right;
+  font-size: 11px;
+}
+.lyc-time-code code {
+  tab-size: 2;
+  font: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.lyc-time-code em,
+.lyc-time-code > small,
+.lyc-time-code p {
+  font: 11px/1.65 var(--sans);
+  color: var(--muted);
+}
+.lyc-time-code em {
+  margin-left: 5px;
+}
+.lyc-time-code > small,
+.lyc-time-code p {
+  display: block;
+  padding: 6px 12px;
+}
+.lyc-time-pages,
+.lyc-time-code footer {
+  justify-content: center;
+  color: var(--muted);
+}
+.lyc-time-foot {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyc-root .lyc-timeline .btn.primary {
+  color: var(--on-accent);
+  white-space: nowrap;
+}
+.lyc-time-foot .btn {
+  font-size: 13px;
+  flex: none;
+}
+.lyc-time-review > .modal-title p {
+  font: 12px/1.6 var(--mono);
+}
+.lyc-time-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  flex: 1;
+}
+.lyc-time-pair > section {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  gap: 0;
+}
+.lyc-time-pair header {
+  justify-content: space-between;
+  min-height: 39px;
+  flex: none;
+}
+.lyc-time-pair header span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.lyc-time-code[data-full='true'] {
+  padding-block: 8px;
+}
+.lyc-time-check label {
+  color: var(--warning);
+  font-size: 12.5px;
+  margin-top: 3px;
+}
+.lyc-time-original > .modal-title p {
+  font: 12px/1.6 var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lyc-time-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lyc-time-find .search-box {
+  flex: 1;
+  min-width: 0;
+}
+.lyc-time-find .search-box small {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.lyc-time-raw {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding-block: 7px;
+  user-select: text;
+}
+.lyc-time-raw > div {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font: 12px/1.8 var(--mono);
+  padding: 2px 8px 2px 4px;
+}
+.lyc-time-raw > div > small {
+  flex: none;
+  width: 5.5ch;
+  font: 11px/1.7 var(--mono);
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+.lyc-time-raw code {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  tab-size: 2;
+}
+.lyc-time-raw > div[data-change='true'] {
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
+  box-shadow: inset 2px 0 var(--success);
+}
+.lyc-time-raw > div[data-current='true'] {
+  background: var(--accent-soft);
+}
+.lyc-time-raw mark {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 2px;
+}
+.lyc-time-original .modal-foot .lyc-time-pages {
+  margin-right: auto;
+  font-size: 12px;
+}
+@media (max-width: 730px) {
+  .lyc-time-original[open],
+  .lyc-timeline[open],
+  .lyc-time-review[open] {
+    width: 100%;
+    height: calc(94dvh - var(--top));
+  }
+  .lyc-time-original > .modal-title,
+  .lyc-timeline > .modal-title,
+  .lyc-time-review > .modal-title,
+  .lyc-time-picker > .modal-title {
+    padding: 14px 14px 5px;
+  }
+  .lyc-timeline > .modal-title h2,
+  .lyc-time-review > .modal-title h2,
+  .lyc-time-picker > .modal-title h2 {
+    font-size: 17px;
+  }
+  .lyc-time-original > .modal-scroll,
+  .lyc-timeline > .modal-scroll,
+  .lyc-time-review > .modal-scroll,
+  .lyc-time-picker > .modal-scroll {
+    padding-inline: 12px;
+    gap: 7px;
+  }
+  .lyc-timeline > .modal-scroll {
+    padding-bottom: calc(11px + var(--bottom));
+  }
+  .lyc-time-layout {
+    display: flex;
+    padding-top: 7px;
+    min-height: 295px;
+  }
+  .lyc-time-layout > aside {
+    display: none;
+  }
+  .lyc-root .lyc-time-summary .lyc-button {
+    display: flex;
+    min-height: 36px;
+  }
+  .lyc-time-summary strong {
+    font-size: 13px;
+  }
+  .lyc-time-detail {
+    gap: 7px;
+  }
+  .lyc-time-modes {
+    gap: 3px;
+  }
+  .lyc-root .lyc-time-modes button,
+  .lyc-root .lyc-time-moment button {
+    padding-inline: 8px;
+    min-height: 36px;
+  }
+  .lyc-time-modes > span,
+  .lyc-time-choose > span {
+    font-size: 11px;
+  }
+  .lyc-time-note,
+  .lyc-time-check,
+  .lyc-time-warning,
+  .lyc-time-choose,
+  .lyc-time-step {
+    font-size: 11.5px;
+  }
+  .lyc-time-choose {
+    padding-inline: 8px 2px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .lyc-time-choose button svg {
+    display: none;
+  }
+  .lyc-time-raw > div {
+    font-size: 11.5px;
+    gap: 6px;
+  }
+  .lyc-root .lyc-time-raw .text-btn {
+    min-height: 32px;
+  }
+  .lyc-time-choose label,
+  .lyc-time-block label,
+  .lyc-time-check label {
+    min-height: 34px;
+    gap: 6px;
+  }
+  .lyc-timeline input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+  }
+  .lyc-time-block header {
+    padding: 3px 7px;
+    gap: 5px;
+  }
+  .lyc-time-block header small {
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .lyc-root .lyc-time-block .text-btn,
+  .lyc-root .lyc-time-choose .text-btn {
+    min-height: 36px;
+    padding-inline: 3px;
+    font-size: 11.5px;
+  }
+  .lyc-time-code > div > div {
+    font-size: 11.5px;
+    gap: 7px;
+    padding-inline: 3px 8px;
+  }
+  .lyc-root .lyc-timeline .icon-btn {
+    height: 37px;
+    width: 37px;
+    flex: none;
+  }
+  .lyc-time-pair {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    min-height: 254px;
+    gap: 8px;
+  }
+  .lyc-time-foot {
+    padding-top: 8px;
+    font-size: 11px;
+  }
+  .lyc-time-foot .btn {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 510px) {
+  .lyc-time-original[open],
+  .lyc-timeline[open],
+  .lyc-time-review[open],
+  .lyc-time-picker[open] {
+    height: 100dvh;
+    max-height: calc(100dvh - var(--top) - 4px);
+  }
+  .lyc-time-review .lyc-time-pair {
+    min-height: 230px;
+  }
+  .lyc-time-detail {
+    min-height: 310px;
+  }
+  .lyc-timeline > .modal-title,
+  .lyc-time-review > .modal-title,
+  .lyc-time-picker > .modal-title {
+    padding-block: 7px 2px;
+  }
+}

@@ -25,8 +25,8 @@ import {
   TextSelect,
   Undo2,
 } from 'lucide-react'
-import type { CodeWorkspace, BufferTab, DraftRename } from './workspace'
-import { inverseEdits, type RenameFile } from './compiler/rename'
+import type { CodeWorkspace, BufferTab, DraftBatch } from './workspace'
+import { inverseEdits, type DraftFile } from './draft-edits'
 import { syntaxFor } from './syntax'
 import { MAX_CONTEXT_CHARS, MAX_CONTEXT_PARTS, type CodePart } from './context-parts'
 
@@ -39,10 +39,10 @@ type EditorProps = {
   target?: { path: string; line: number; column: number; length?: number }
   cache: Map<string, EditorSnapshot>
   selectionReader: RefObject<SelectionReader | null>
-  rename?: DraftRename
+  draftBatch?: DraftBatch
 }
 
-function renameTransaction(state: EditorState, file: RenameFile, expected: string) {
+function batchTransaction(state: EditorState, file: DraftFile, expected: string, selectName: boolean) {
   const text = state.doc.toString()
   const edits =
     text === file.before && expected === file.text
@@ -53,9 +53,9 @@ function renameTransaction(state: EditorState, file: RenameFile, expected: strin
   if (!edits) return
   const changes = state.changes(edits.map(({ from, to, insert }) => ({ from, to, insert })))
   const range = state.selection.main
-  const match = edits.find((edit) => edit.from <= range.from && range.to <= edit.to)
+  const match = selectName && edits.find((edit) => edit.from <= range.from && range.to <= edit.to)
   const start = match ? changes.mapPos(match.from, -1) + match.offset : 0
-  const end = start + (match?.length ?? 0)
+  const end = start + (match ? match.length : 0)
   return state.update({
     changes,
     selection: match
@@ -104,15 +104,15 @@ const colors = new Compartment()
 const darkTheme = () => (document.documentElement.dataset.theme === 'dark' ? oneDark : [])
 
 function batchHistory(workspace: CodeWorkspace, path: string, forward: boolean) {
-  const { rename, undoneRename } = workspace.getState()
-  const batch = forward ? undoneRename : rename
+  const { draftBatch, undoneBatch } = workspace.getState()
+  const batch = forward ? undoneBatch : draftBatch
   if (!batch?.entries.some((entry) => entry.next.path === path)) return false
   // After subsequent edits, CodeMirror must undo those first. A batch is
   // reversed only while all of its documents still match the applied edits.
-  if (!forward && !workspace.canRevertRename()) return false
+  if (!forward && !workspace.canRevertBatch()) return false
   try {
-    if (forward) void workspace.redoRename().catch((reason) => workspace.notice(reason))
-    else workspace.revertRename()
+    if (forward) void workspace.redoBatch().catch((reason) => workspace.notice(reason))
+    else workspace.revertBatch()
   } catch (reason) {
     workspace.notice(reason)
   }
@@ -184,16 +184,16 @@ function insert(view: EditorView, pair: string) {
     })
 }
 
-export function Editor({ workspace, save, tab, target, cache, selectionReader, rename }: EditorProps) {
+export function Editor({ workspace, save, tab, target, cache, selectionReader, draftBatch }: EditorProps) {
   const mount = useRef<HTMLDivElement>(null)
   const instance = useRef<EditorView | null>(null)
-  const previous = useRef<DraftRename | undefined>(undefined)
+  const previous = useRef<DraftBatch | undefined>(undefined)
   const path = tab.path
   // Apply exact edits to the live view and inactive snapshots. Replacing the
   // entire document would invalidate unrelated selections and prior undo steps.
   useLayoutEffect(() => {
-    const batch = rename ?? previous.current
-    previous.current = rename
+    const batch = draftBatch ?? previous.current
+    previous.current = draftBatch
     if (!batch) return
     const tabs = new Map(workspace.getState().tabs.map((t) => [t.path, t]))
     for (const { change } of batch.entries) {
@@ -206,7 +206,7 @@ export function Editor({ workspace, save, tab, target, cache, selectionReader, r
       const view = target.path === workspace.getState().active ? instance.current : null
       const state = view?.state ?? saved?.state
       if (!state) continue
-      const tx = renameTransaction(state, change, target.text)
+      const tx = batchTransaction(state, change, target.text, batch.kind === 'rename')
       if (!tx) continue
       if (view) view.dispatch(tx)
       else if (saved)
@@ -215,7 +215,7 @@ export function Editor({ workspace, save, tab, target, cache, selectionReader, r
           position: saved.position.map(tx.changes) ?? saved.position,
         })
     }
-  }, [rename, cache, workspace])
+  }, [draftBatch, cache, workspace])
   useLayoutEffect(() => {
     if (!mount.current) return
     const initial = workspace.active?.text ?? ''

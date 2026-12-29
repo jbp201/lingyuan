@@ -20,9 +20,9 @@ import type {
   WorkspaceReply,
   WriteResult,
 } from './contracts'
-import { conflict, relativeName } from './files'
+import { conflict, relativeName, validateText } from './files'
 import type { ProjectSources, SymbolScan } from './compiler/project'
-import type { RenameFile } from './compiler/rename'
+import type { DraftFile } from './draft-edits'
 import { validateContext, type ContextPart } from './context-parts'
 import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
@@ -37,11 +37,23 @@ interface Layout {
   tabs: { path: string; draft?: BufferTab }[]
 }
 export const dirty = (tab: BufferTab) => !tab.base || tab.base.text !== tab.text
-export interface DraftRename {
+export interface DraftBatch {
+  kind: 'rename' | 'restore'
   title: string
   count: number
   previousActive: string | null
-  entries: { change: RenameFile; prior?: BufferTab; next: BufferTab }[]
+  entries: { change: DraftFile; prior?: BufferTab; next: BufferTab }[]
+}
+type BatchSnapshot = Pick<ProjectSources, 'lease' | 'tabs' | 'sources' | 'versions'>
+export interface TimelineSnapshot {
+  lease: string
+  path: string
+  tabs: BufferTab[]
+  current: string | null
+  saved: FileSnapshot | null
+  history: Checkpoint[]
+  dirty: boolean
+  conflict: string
 }
 
 export interface TerminalEntry {
@@ -66,8 +78,8 @@ export interface CodeState {
   /** Selections stay in memory for this lease and are never included in editor layout or tool context. */
   contextParts: ContextPart[]
   /** In-memory rollback for the last batch. Only the ordinary drafts are persisted. */
-  rename?: DraftRename
-  undoneRename?: DraftRename
+  draftBatch?: DraftBatch
+  undoneBatch?: DraftBatch
   files: ProjectFile[]
   truncated: boolean
   tabs: BufferTab[]
@@ -174,8 +186,8 @@ export class CodeWorkspace {
     this.#state = { ...this.#state, ...update }
     // Redo is valid only until another document or tab changes. Moving the
     // cursor or reading a panel does not invalidate the restored drafts.
-    if (update.tabs && !update.undoneRename) this.#state.undoneRename = undefined
-    const batch = this.#state.rename
+    if (update.tabs && !update.undoneBatch) this.#state.undoneBatch = undefined
+    const batch = this.#state.draftBatch
     if (
       update.tabs &&
       batch &&
@@ -183,7 +195,7 @@ export class CodeWorkspace {
         ({ next }) => update.tabs!.find((tab) => tab.path === next.path)?.base !== next.base,
       )
     )
-      this.#state.rename = undefined
+      this.#state.draftBatch = undefined
     const { project, active, tabs } = this.#state
     const selection = this.#selection.slice(0, 600)
     const changed = tabs.some(dirty)
@@ -400,8 +412,14 @@ export class CodeWorkspace {
   gitPatch(path: string, layer: GitLayer) {
     return this.#call({ type: 'gitPatch', lease: this.#lease(), path: relativeName(path), layer })
   }
-  backup(id: string, path: string) {
-    return this.#call({ type: 'backup', lease: this.#lease(), id, path: relativeName(path) })
+  gitFileHistory(path: string, lease: string) {
+    return this.#call({ type: 'gitFileHistory', lease, path: relativeName(path) })
+  }
+  gitFileSnapshot(path: string, id: string, index: number, lease: string) {
+    return this.#call({ type: 'gitFileSnapshot', lease, path: relativeName(path), id, index })
+  }
+  backup(id: string, path: string, lease = this.#lease()) {
+    return this.#call({ type: 'backup', lease, id, path: relativeName(path) })
   }
   isDirty(path: string) {
     return this.#state.tabs.some((item) => item.path === path && dirty(item))
@@ -489,10 +507,65 @@ export class CodeWorkspace {
   prepare(title: string, files: FileChange[], runId?: string, lease = this.#lease()) {
     return this.#call({ type: 'prepare', lease, files, title, runId })
   }
-  async stageRename(
-    input: Pick<ProjectSources, 'lease' | 'tabs' | 'sources' | 'versions'>,
-    files: RenameFile[],
+  async timelineSnapshot(input: string, lease: string, signal: AbortSignal): Promise<TimelineSnapshot> {
+    const path = relativeName(input)
+    signal.throwIfAborted()
+    this.assertCurrent(lease)
+    await this.refresh()
+    signal.throwIfAborted()
+    this.assertCurrent(lease)
+    const { files, tabs, history, truncated } = this.#state
+    const tab = tabs.find((entry) => entry.path === path)
+    const listed = files.some((file) => file.path === path)
+    // Never infer deletion from a truncated tree. A known open file may
+    // still be read through the ordinary path-checked workspace bridge.
+    const saved = listed || (truncated && !!tab?.base) ? await this.read(path, lease) : null
+    signal.throwIfAborted()
+    this.assertCurrent(lease)
+    if (tabs !== this.#state.tabs) throw new Error('读取期间草稿有变化，请刷新文件历史。')
+    const conflict =
+      !saved && truncated
+        ? '目录未完整载入，无法确认目标文件是否存在。'
+        : tab && tab.base?.version !== saved?.version
+          ? '此文件在工作台外有变更。请核对最新版本并保留所需草稿，再重新打开。'
+          : ''
+    return {
+      lease,
+      path,
+      tabs,
+      current: tab?.text ?? saved?.text ?? null,
+      saved,
+      history: history.filter((row) => row.paths.includes(path)),
+      dirty: !!tab && dirty(tab),
+      conflict,
+    }
+  }
+  stageRestore(snapshot: TimelineSnapshot, change: DraftFile, title: string, signal: AbortSignal) {
+    if (snapshot.conflict) throw new Error(snapshot.conflict)
+    if (change.path !== snapshot.path || change.before !== (snapshot.current ?? ''))
+      throw conflict(snapshot.path)
+    validateText(change.text)
+    return this.#stageBatch(
+      {
+        lease: snapshot.lease,
+        tabs: snapshot.tabs,
+        sources: [{ path: snapshot.path, text: change.before }],
+        versions: new Map([[snapshot.path, snapshot.saved?.version ?? null]]),
+      },
+      [change],
+      title,
+      'restore',
+      signal,
+    )
+  }
+  stageRename(input: BatchSnapshot, files: DraftFile[], title: string, signal: AbortSignal) {
+    return this.#stageBatch(input, files, title, 'rename', signal)
+  }
+  async #stageBatch(
+    input: BatchSnapshot,
+    files: DraftFile[],
     title: string,
+    kind: DraftBatch['kind'],
     signal: AbortSignal,
   ) {
     const { lease } = input
@@ -501,13 +574,13 @@ export class CodeWorkspace {
       this.assertCurrent(lease)
       if (this.#opening || this.#state.running || this.#state.writing)
         throw new Error('请先等待当前操作结束。')
-      if (input.tabs !== this.#state.tabs) throw new Error('编辑器内容已变，请重新查找符号。')
+      if (input.tabs !== this.#state.tabs) throw new Error('编辑器内容已变，请重新核对差异。')
     }
     ensure()
     if (!files.length) throw new Error('没有要更改的文件。')
     const memory = this.project?.kind === 'sandbox' ? await this.#sandbox.exportFiles(lease) : undefined
     if (!memory && files.some((file) => input.versions.get(file.path) === null)) await this.refresh()
-    const drafts: DraftRename['entries'] = []
+    const drafts: DraftBatch['entries'] = []
     const tabs = new Map(input.tabs.map((tab) => [tab.path, tab]))
     const text = new Map(input.sources.map((file) => [file.path, file.text]))
     for (const change of files) {
@@ -518,14 +591,14 @@ export class CodeWorkspace {
       if (
         version === undefined ||
         text.get(path) !== change.before ||
-        (prior && prior.text !== change.before)
+        (prior && (prior.text !== change.before || (prior.base?.version ?? null) !== version))
       )
         throw conflict(path)
       let base: FileSnapshot | null = null
       if (version === null) {
         if (
-          !prior ||
-          prior.base ||
+          (!prior && (kind !== 'restore' || change.before !== '' || this.#state.truncated)) ||
+          prior?.base ||
           (memory ?? this.#state.files).some((file) => file.path.toLowerCase() === path.toLowerCase())
         )
           throw conflict(path)
@@ -542,16 +615,31 @@ export class CodeWorkspace {
     // have passed validation. No file plan or disk write is issued here.
     ensure()
     this.#focus++
-    const rename = {
+    const draftBatch = {
+      kind,
       title,
       count: files.reduce((n, f) => n + f.edits.length, 0),
       previousActive: this.#state.active,
       entries: drafts,
     }
-    this.#set({ tabs: [...tabs.values()], rename, error: '', target: undefined })
+    const target =
+      kind === 'restore'
+        ? {
+            path: files[0].path,
+            line: files[0].before.slice(0, files[0].edits[0]?.from ?? 0).split('\n').length,
+            column: 1,
+          }
+        : undefined
+    this.#set({
+      tabs: [...tabs.values()],
+      draftBatch,
+      error: '',
+      active: target?.path ?? this.#state.active,
+      target,
+    })
   }
-  canRevertRename() {
-    const batch = this.#state.rename
+  canRevertBatch() {
+    const batch = this.#state.draftBatch
     return (
       !!batch &&
       batch.entries.every(({ next }) =>
@@ -561,9 +649,9 @@ export class CodeWorkspace {
       )
     )
   }
-  revertRename() {
-    const batch = this.#state.rename
-    if (!batch || !this.canRevertRename()) throw new Error('相关草稿有后续修改，无法整体撤销。')
+  revertBatch() {
+    const batch = this.#state.draftBatch
+    if (!batch || !this.canRevertBatch()) throw new Error('相关草稿有后续修改，无法整体撤销。')
     if (this.#opening || this.#state.writing || this.#state.running)
       throw new Error('请先等待当前操作结束。')
     this.#focus++
@@ -577,16 +665,16 @@ export class CodeWorkspace {
       tabs.some((tab) => tab.path === path),
     )
     this.#set({
-      rename: undefined,
-      undoneRename: batch,
+      draftBatch: undefined,
+      undoneBatch: batch,
       tabs,
       active: active ?? tabs.at(-1)?.path ?? null,
       target: undefined,
       error: '',
     })
   }
-  async redoRename() {
-    const { undoneRename: batch, tabs } = this.#state
+  async redoBatch() {
+    const { undoneBatch: batch, tabs } = this.#state
     if (!batch || this.#redoing) return
     const controller = (this.#redoing = new AbortController())
     try {
@@ -598,10 +686,11 @@ export class CodeWorkspace {
         sources: batch.entries.map(({ change }) => ({ path: change.path, text: change.before })),
         versions: new Map(batch.entries.map(({ next }) => [next.path, next.base?.version ?? null])),
       }
-      await this.stageRename(
+      await this.#stageBatch(
         input,
         batch.entries.map(({ change }) => change),
         batch.title,
+        batch.kind,
         controller.signal,
       )
     } catch (reason) {
@@ -610,13 +699,13 @@ export class CodeWorkspace {
       this.#redoing = undefined
     }
   }
-  forgetRename() {
+  forgetBatch() {
     this.#redoing?.abort()
-    this.#set({ rename: undefined, undoneRename: undefined })
+    this.#set({ draftBatch: undefined, undoneBatch: undefined })
   }
-  async prepareRename() {
-    const batch = this.#state.rename
-    if (!batch) throw new Error('本次重命名已结束，请用“审阅”查看当前草稿。')
+  async prepareBatch() {
+    const batch = this.#state.draftBatch
+    if (!batch) throw new Error('本次操作已结束，请用“审阅”查看当前草稿。')
     const files = this.#state.tabs.filter(
       (tab) => dirty(tab) && batch.entries.some((e) => e.next.path === tab.path),
     )

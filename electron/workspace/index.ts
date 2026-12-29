@@ -10,7 +10,7 @@ import { findFiles, preparePlan, relativeName } from '../../src/code/files'
 import { enumerate, readDisk, selectRoot, verifyRoot, type Root } from './disk'
 import { Journal, type WorkspaceVault } from './journal'
 import { executeCommand, planCommand } from './commands'
-import { gitSummary, gitPatch } from './git'
+import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
@@ -27,11 +27,13 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
   let tail = Promise.resolve()
   const executions = new Map<string, AbortController>()
   const edits = new Map<string, ChangePlan>()
+  const gitLists = new Map<string, { path: string; commits: string[] }>()
   const commands = new Map<string, Awaited<ReturnType<typeof planCommand>>>()
   function clear() {
     for (const control of executions.values()) control.abort()
     current = undefined
     edits.clear()
+    gitLists.clear()
     commands.clear()
   }
   function remember<T>(store: Map<string, T>, key: string, value: T) {
@@ -82,6 +84,27 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         return gitSummary(root)
       case 'gitPatch':
         return gitPatch(root, action.path, action.layer)
+      case 'gitFileHistory': {
+        const { path, commits, versions, truncated } = await gitFileHistory(root, action.path)
+        validate(action.lease)
+        const id = randomUUID()
+        remember(gitLists, id, { path, commits })
+        return { id, path, versions, truncated }
+      }
+      case 'gitFileSnapshot': {
+        const list = gitLists.get(action.id)
+        if (
+          !list ||
+          list.path !== relativeName(action.path) ||
+          !Number.isSafeInteger(action.index) ||
+          action.index < 0 ||
+          action.index >= list.commits.length
+        )
+          throw new Error('文件历史已失效，请重新读取 Git 记录。')
+        const file = await gitFileSnapshot(root, list.path, list.commits[action.index])
+        validate(action.lease)
+        return file
+      }
       case 'prepare': {
         const plan = await preparePlan(
           { id: randomUUID(), lease: action.lease, title: action.title, runId: action.runId },

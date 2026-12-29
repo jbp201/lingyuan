@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, CornerDownLeft, FileDiff, Files } from 'lucide-react'
+import { ArrowDown, ArrowUp, CornerDownLeft, FileClock, FileDiff, Files } from 'lucide-react'
 import { IconButton, Modal } from '../ui/primitives'
 import type { ChangePart } from './context-parts'
 
@@ -167,6 +167,7 @@ export type Comparison = {
   hint: string
   patch: string
   locatable: boolean
+  checkpoint?: string
   origin?: ChangePart['origin']
 }
 export function CompareModal({
@@ -174,11 +175,13 @@ export function CompareModal({
   close,
   open,
   stage,
+  timeline,
 }: {
   value: Comparison
   close: () => void
   open: Locate
   stage?: (part: ChangePart) => void
+  timeline?: () => void
 }) {
   const navigate = (line: number) => {
     close()
@@ -186,9 +189,17 @@ export function CompareModal({
   }
   return (
     <Modal title={value.title} hint={value.hint} wide close={close} extra="lyc-modal">
-      <div className="lyc-patch-path">
-        <FileDiff size={15} />
-        {value.path}
+      <div className="lyc-time-patch">
+        <div className="lyc-patch-path">
+          <FileDiff size={15} />
+          {value.path}
+        </div>
+        {timeline && (
+          <button type="button" className="text-btn" onClick={timeline}>
+            <FileClock size={14} />
+            {value.origin === 'working' || value.origin === 'staged' ? 'Git 文件历史' : '文件时间线'}
+          </button>
+        )}
       </div>
       <div className="lyc-patch-wrap">
         <DiffView

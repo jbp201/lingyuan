@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Files,
   FilePlus2,
+  FileClock,
   FileSearch,
   Folder,
   History,
@@ -27,6 +28,7 @@ import { GitChanges } from './GitChanges'
 import { CompareModal, type Comparison } from './DiffView'
 import { fileDiff } from './patch'
 import type { ChangePart } from './context-parts'
+import type { TimelineRequest } from './FileTimeline'
 
 export type Section = 'files' | 'search' | 'history'
 type Open = (path: string, line?: number, column?: number, length?: number) => void
@@ -39,6 +41,7 @@ interface Props {
   close: () => void
   create: () => void
   review: (item: Review) => void
+  timeline: (request: TimelineRequest) => void
   openTask?: (runId: string) => void
   stageChange?: (part: ChangePart) => void
   quick: () => void
@@ -427,16 +430,18 @@ function ProjectSearch({ workspace, open, review, state, section }: Props) {
   )
 }
 
-function Changes({ state, open, workspace, openTask, stageChange }: Props) {
+function Changes({ state, open, workspace, openTask, stageChange, timeline }: Props) {
   const [pending, ask] = useState<Checkpoint>()
   const [shown, compare] = useState<Comparison>()
   const drafts = state.tabs.filter(dirty)
+  const current = state.active ?? state.history[0]?.paths[0] ?? state.files[0]?.path
   async function view(row: Checkpoint, path: string) {
     const data = await workspace.backup(row.id, path)
     const locatable = data.current && !workspace.isDirty(path)
     compare({
       path,
       title: row.title,
+      checkpoint: row.pending ? undefined : row.id,
       patch: fileDiff({ path, text: data.text, before: data.before, previous: null }),
       hint: row.pending
         ? '上次写入未确认完成。此处显示计划变更，请先核对磁盘文件。'
@@ -449,6 +454,23 @@ function Changes({ state, open, workspace, openTask, stageChange }: Props) {
   }
   return (
     <div className="lyc-rail-body">
+      {current && (
+        <button
+          type="button"
+          className="lyc-time-entry"
+          aria-label="文件时间线"
+          disabled={state.writing || state.running}
+          title={current + ' · Ctrl+Alt+H'}
+          onClick={() => timeline({ path: current })}
+        >
+          <FileClock size={17} />
+          <span>
+            <b>文件时间线</b>
+            <small>对比版本，按片段恢复</small>
+          </span>
+          <ChevronRight size={14} />
+        </button>
+      )}
       {drafts.length > 0 && (
         <section className="lyc-drafts">
           <div className="lyc-changes-title">
@@ -535,7 +557,20 @@ function Changes({ state, open, workspace, openTask, stageChange }: Props) {
         </article>
       ))}
       {shown && (
-        <CompareModal value={shown} open={open} close={() => compare(undefined)} stage={stageChange} />
+        <CompareModal
+          value={shown}
+          open={open}
+          close={() => compare(undefined)}
+          stage={stageChange}
+          timeline={() => {
+            compare(undefined)
+            timeline({
+              path: shown.path,
+              checkpoint: shown.origin === 'editor' ? 'saved' : shown.checkpoint,
+              git: shown.origin === 'working' || shown.origin === 'staged',
+            })
+          }}
+        />
       )}
       {pending && (
         <Confirm

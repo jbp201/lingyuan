@@ -2,8 +2,15 @@ import { execFile } from 'node:child_process'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import type { GitFile, GitLayer, GitPatch, GitSummary } from '../../src/code/contracts'
-import { relativeName } from '../../src/code/files'
+import type {
+  GitFile,
+  GitFileHistory,
+  GitLayer,
+  GitPatch,
+  GitSummary,
+  SourceFile,
+} from '../../src/code/contracts'
+import { decodeFile, FILE_BYTES, relativeName } from '../../src/code/files'
 import { fileDiff } from '../../src/code/patch'
 import { childEnvironment, executable } from './commands'
 import { readDisk, verifyRoot, type Root } from './disk'
@@ -41,11 +48,12 @@ async function reader(root: Root) {
     GIT_WORK_TREE: root.base,
     GIT_ALLOW_PROTOCOL: '',
     GIT_NO_LAZY_FETCH: '1',
+    GIT_NO_REPLACE_OBJECTS: '1',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_ATTR_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: devNull,
   }
-  async function execute(args: string[], optional = false) {
+  async function bytes(args: string[], optional = false) {
     await verifyRoot(root)
     try {
       const result = await run(git, [...base, ...args], {
@@ -53,19 +61,22 @@ async function reader(root: Root) {
         env,
         windowsHide: true,
         shell: false,
-        maxBuffer: 2 * 1024 * 1024,
-        encoding: 'utf8',
+        maxBuffer: FILE_BYTES,
+        encoding: 'buffer',
         timeout: 15000,
       })
       await verifyRoot(root)
       return result.stdout
     } catch (error) {
       const code = (error as { code?: number | string }).code
-      if (optional && code === 1) return ''
+      if (optional && code === 1) return Buffer.alloc(0)
       if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
         throw new Error('差异或变更列表超过 2 MiB，请缩小检查范围。')
       throw new Error('无法只读访问当前 Git 仓库。请确认工作区有效、属于当前用户且本机 Git 可用。')
     }
+  }
+  async function execute(args: string[], optional = false) {
+    return (await bytes(args, optional)).toString('utf8')
   }
   // Git can invoke a custom clean/process filter even while merely comparing files.
   // Ignore system and global configuration and neutralize local filter commands as well.
@@ -93,7 +104,7 @@ async function reader(root: Root) {
     for (const entry of ['clean=', 'smudge=', 'process=', 'required=false'])
       base.push('-c', filter + '.' + entry)
   }
-  return execute
+  return Object.assign(execute, { bytes })
 }
 
 export async function gitSummary(root: Root): Promise<GitSummary> {
@@ -172,4 +183,85 @@ export async function gitPatch(root: Root, input: string, layer: GitLayer): Prom
     path,
   ])
   return { path, layer, patch, deleted: !disk }
+}
+
+const objectId = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
+const historyLimit = 100
+type ReadGit = Awaited<ReturnType<typeof reader>>
+
+// Query the exact path in a tree, then read the regular blob by object ID.
+// Never pass a user-supplied revision expression to Git, and never materialize
+// historical files, follow a historical symlink or invoke a checkout filter.
+async function regularBlob(read: ReadGit, commit: string, path: string) {
+  if (!objectId.test(commit)) throw new Error('Git 版本标识无效。')
+  const entry = await read(['ls-tree', '--full-tree', '-z', commit, '--', path])
+  if (!entry) return null
+  const hit = /^100(?:644|755) blob ([0-9a-f]+)\t([^\0]+)\0$/.exec(entry)
+  if (!hit || hit[2] !== path || !objectId.test(hit[1]))
+    throw new Error('此版本不是同一路径的普通文件，无法读取链接、目录或子模块。')
+  return hit[1]
+}
+
+export async function gitFileHistory(root: Root, input: string) {
+  const path = relativeName(input)
+  const current = await readDisk(root, path)
+  const read = await reader(root)
+  const head = (await read(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], true)).trim()
+  const versions: GitFileHistory['versions'] = []
+  const commits: string[] = []
+  if (!head) return { path, versions, commits, truncated: false }
+  if (!objectId.test(head)) throw new Error('无法确定本地 Git 版本。')
+  if (!current && !(await regularBlob(read, head, path)))
+    throw new Error('当前目录和本地 HEAD 中都没有此文件。')
+  const raw = await read([
+    'log',
+    '--no-decorate',
+    '--no-notes',
+    '--no-show-signature',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-renames',
+    '--ignore-submodules=all',
+    '--diff-filter=AM',
+    '--encoding=UTF-8',
+    '--max-count=' + (historyLimit + 1),
+    '--format=%H%x00%ct%x00%s',
+    '-z',
+    head,
+    '--',
+    path,
+  ])
+  const fields = raw.split('\0')
+  if (fields.at(-1) === '') fields.pop()
+  if (fields.length % 3) throw new Error('本地 Git 记录格式不可用。')
+  for (let i = 0; i < fields.length && versions.length < historyLimit; i += 3) {
+    const commit = fields[i]
+    const at = Number(fields[i + 1]) * 1000
+    if (!objectId.test(commit) || !Number.isSafeInteger(at) || !Number.isFinite(new Date(at).valueOf()))
+      throw new Error('本地 Git 记录格式不可用。')
+    const title = fields[i + 2]
+      .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ')
+      .trim()
+      .slice(0, 180)
+    versions.push({ short: commit.slice(0, 10), at, title: title || '未命名提交' })
+    commits.push(commit)
+  }
+  return { path, versions, commits, truncated: fields.length > historyLimit * 3 }
+}
+
+export async function gitFileSnapshot(root: Root, input: string, commit: string): Promise<SourceFile> {
+  const path = relativeName(input)
+  await readDisk(root, path)
+  const read = await reader(root)
+  const blob = await regularBlob(read, commit, path)
+  if (!blob) throw new Error('该版本中没有这个文件。')
+  const size = Number((await read(['cat-file', '-s', blob])).trim())
+  if (!Number.isSafeInteger(size) || size < 0 || size > FILE_BYTES)
+    throw new Error('历史文件超过 2 MiB，无法在工作台中恢复。')
+  const bytes = await read.bytes(['cat-file', 'blob', blob])
+  if (bytes.length !== size) throw new Error('历史内容不完整，请重新读取。')
+  const { text } = decodeFile(bytes)
+  if (text.startsWith('version https://git-lfs.github.com/spec/v1\n'))
+    throw new Error('这个版本只有 Git LFS 指针，未下载外部文件。')
+  return { path, text }
 }

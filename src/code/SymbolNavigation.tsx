@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, CheckCheck, RotateCcw, RotateCw, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, X } from 'lucide-react'
 import { IconButton } from '../ui/primitives'
 import type { CompilerSession } from './compiler/client'
 import { supported, spotKey, type SymbolMode, type Symbols, type SymbolSpot } from './compiler/protocol'
 import type { CodeWorkspace, CodeState, BufferTab } from './workspace'
-import { dirty } from './workspace'
-import type { Review } from './Review'
 
 type Place = { path: string; line: number; column: number; length?: number }
 type Open = (path: string, line?: number, column?: number, length?: number, expected?: string) => void
@@ -193,104 +191,6 @@ export function SymbolBar({ nav }: { nav: ReturnType<typeof useSymbolNavigation>
         )
       )}
       <IconButton label="清除符号导航历史" size={14} icon={X} onClick={nav.clear} />
-    </div>
-  )
-}
-
-export function useRenameReview(workspace: CodeWorkspace, review: (input: Review) => void) {
-  const [busy, working] = useState(false)
-  const pending = useRef(false)
-  const reviewFiles = useCallback(async () => {
-    const { rename: batch, tabs, project } = workspace.getState()
-    if (!batch || pending.current) return
-    pending.current = true
-    working(true)
-    try {
-      const plan = await workspace.prepareRename()
-      if (workspace.getState().rename !== batch || workspace.getState().tabs !== tabs) {
-        await workspace.discard(plan)
-        throw new Error('相关文件已更新，请重新审阅。')
-      }
-      review({ plan, editor: true, rename: true })
-    } catch (error) {
-      if (project === workspace.project) workspace.notice(error)
-    } finally {
-      working(false)
-      pending.current = false
-    }
-  }, [workspace, review])
-  return { busy, reviewFiles }
-}
-export function RenameBanner({
-  workspace,
-  state,
-  busy,
-  reviewFiles,
-}: {
-  workspace: CodeWorkspace
-  state: CodeState
-} & ReturnType<typeof useRenameReview>) {
-  const batch = state.rename
-  const waiting = busy || state.writing || state.running
-  if (!batch)
-    return state.undoneRename ? (
-      <div className="lyc-rename-banner lyc-redo-banner" role="status">
-        <div>
-          <strong title={state.undoneRename.title}>已撤销{state.undoneRename.title}</strong>
-        </div>
-        <button
-          className="lyc-button"
-          disabled={waiting}
-          onClick={() => void workspace.redoRename().catch((reason) => workspace.notice(reason))}
-        >
-          <RotateCw />
-          重做重命名
-        </button>
-        <IconButton icon={X} label="结束本次重做" onClick={() => workspace.forgetRename()} size={15} />
-      </div>
-    ) : null
-  const canRevert = workspace.canRevertRename()
-  const unsaved = state.tabs.filter(
-    (tab) => dirty(tab) && batch.entries.some((row) => row.next.path === tab.path),
-  ).length
-  return (
-    <div className="lyc-rename-banner" role="status">
-      <div>
-        <strong title={batch.title}>{batch.title}</strong>
-        <span>
-          {batch.entries.length} 个文件 · {batch.count} 处 · {unsaved ? '草稿未写入' : '与已保存版本一致'}
-        </span>
-        {!canRevert && <small>草稿有后续编辑，已停用整批撤销。</small>}
-      </div>
-      <button
-        className="lyc-button"
-        disabled={waiting || !canRevert}
-        onClick={() => {
-          try {
-            workspace.revertRename()
-          } catch (e) {
-            workspace.notice(e)
-          }
-        }}
-      >
-        <RotateCcw />
-        撤销重命名
-      </button>
-      <button
-        className="lyc-button lyc-primary"
-        disabled={waiting || !unsaved}
-        onClick={() => void reviewFiles()}
-      >
-        <CheckCheck />
-        审阅并保存
-      </button>
-      <IconButton
-        icon={X}
-        label="保留草稿并结束本次重命名"
-        disabled={waiting}
-        onClick={() => workspace.forgetRename()}
-        size={15}
-      />
     </div>
   )
 }

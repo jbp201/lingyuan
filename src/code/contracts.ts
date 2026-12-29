@@ -90,6 +90,13 @@ export type GitSummary = {
   truncated: boolean
 }
 export type GitPatch = { path: string; layer: GitLayer; patch: string; deleted: boolean }
+/** The short commit ID is a label only. Snapshots are selected by list and row. */
+export type GitFileHistory = {
+  id: string
+  path: string
+  versions: { short: string; at: number; title: string }[]
+  truncated: boolean
+}
 export type BackupView = {
   path: string
   before: string | null
@@ -148,6 +155,8 @@ interface Calls {
   backup: [Bound & { id: string; path: string }, BackupView]
   gitStatus: [Bound, GitSummary]
   gitPatch: [Bound & { path: string; layer: GitLayer }, GitPatch]
+  gitFileHistory: [Bound & { path: string }, GitFileHistory]
+  gitFileSnapshot: [Bound & { path: string; id: string; index: number }, SourceFile]
   undo: [Bound & { id: string }, WriteResult]
   prepareCommand: [Bound & { command: WorkspaceCommand; runId?: string }, CommandPlan]
   run: [Bound & { planId: string; requestId: string }, CommandResult]

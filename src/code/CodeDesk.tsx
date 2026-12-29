@@ -38,7 +38,9 @@ import { AssistantDock, useAssistantDock, type RenderAssistant } from './Assista
 import { EditorActions, QuickOpen, Requirements } from './EditorActions'
 import { contextFor, type AskContext, type Target } from './context'
 import { ContextPicker } from './ContextPicker'
-import { RenameBanner, SymbolBar, useRenameReview, useSymbolNavigation } from './SymbolNavigation'
+import { SymbolBar, useSymbolNavigation } from './SymbolNavigation'
+import { DraftBanner, useBatchReview } from './DraftBanner'
+import { FileTimeline, type TimelineRequest } from './FileTimeline'
 import { SymbolDialog } from './SymbolDialog'
 import type { ChangePart, IssuePart } from './context-parts'
 import './code.css'
@@ -90,10 +92,11 @@ function ProjectView({
   const checker = useRef<CompilerSession | null>(null)
   const pending = useRef<AbortController | null>(null)
   const [review, examine] = useState<Review>()
-  const { busy: reviewingRename, reviewFiles } = useRenameReview(workspace, examine)
+  const [timeline, showTimeline] = useState<TimelineRequest>()
+  const { busy: reviewingBatch, reviewFiles } = useBatchReview(workspace, examine)
   const saveCurrent = useCallback(() => {
-    const { rename, active } = workspace.getState()
-    if (rename?.entries.some((entry) => entry.next.path === active)) void reviewFiles()
+    const { draftBatch, active } = workspace.getState()
+    if (draftBatch?.entries.some((entry) => entry.next.path === active)) void reviewFiles()
     else perform(() => workspace.save())
   }, [workspace, perform, reviewFiles])
   const [creating, create] = useState(false)
@@ -113,8 +116,13 @@ function ProjectView({
       ? active.path
       : state.files.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.path
   const runnable = active && scriptKind(active.path)
-  const busy = state.writing || state.running || reviewingRename
-  const savingRename = state.rename?.entries.some((entry) => entry.next.path === state.active)
+  const busy = state.writing || state.running || reviewingBatch
+  const savingBatch = state.draftBatch?.entries.some((entry) => entry.next.path === state.active)
+  const saveLabel = savingBatch
+    ? state.draftBatch?.kind === 'restore'
+      ? '审阅并保存恢复内容'
+      : '审阅并保存重命名'
+    : '保存当前文件'
   const dirtyCount = state.tabs.filter(dirty).length
   const lastRun = state.runs[0]?.id
   const canAsk = !!onAskContext || !!ask
@@ -213,6 +221,7 @@ function ProjectView({
       }
       if (event.target instanceof Element && event.target.closest('.lyc-assistant')) return
       if (key === 'k' && event.altKey && canAsk && active) send({ intent: 'attach' })
+      else if (key === 'h' && event.altKey && active && !busy) openTimeline({ path: active.path })
       else if (event.altKey) return
       else if (key === 'p' && !event.shiftKey) jump('')
       else if (key === 'g' && !event.shiftKey) jump(':')
@@ -226,6 +235,16 @@ function ProjectView({
   })
 
   const narrow = () => (layout.current?.clientWidth ?? window.innerWidth) < 760
+  function openTimeline(request: TimelineRequest) {
+    if (busy) return
+    if (checking) {
+      stopInspection()
+      inspect(undefined)
+    }
+    if (dock.visible && dock.narrow) dock.close()
+    drawer(false)
+    showTimeline(request)
+  }
   function side(next: Section) {
     if (dock.visible && dock.narrow) dock.close()
     switchTo(next)
@@ -364,8 +383,8 @@ function ProjectView({
           <IconButton icon={FilePlus2} label="新建文件" onClick={() => create(true)} disabled={busy} />
           <button
             className="lyc-button"
-            aria-label={savingRename ? '审阅并保存重命名' : '保存当前文件'}
-            title={savingRename ? '先审阅重命名涉及的所有草稿' : '保存当前文件'}
+            aria-label={saveLabel}
+            title={saveLabel}
             disabled={!active || !dirty(active) || busy}
             onClick={saveCurrent}
           >
@@ -379,7 +398,11 @@ function ProjectView({
             disabled={!dirtyCount || busy}
             onClick={() =>
               perform(async () =>
-                examine({ plan: await workspace.prepareOpen(true), editor: true, rename: !!state.rename }),
+                examine({
+                  plan: await workspace.prepareOpen(true),
+                  editor: true,
+                  batch: state.draftBatch?.kind,
+                }),
               )
             }
           >
@@ -422,7 +445,7 @@ function ProjectView({
           )}
         </div>
       </header>
-      <RenameBanner workspace={workspace} state={state} busy={reviewingRename} reviewFiles={reviewFiles} />
+      <DraftBanner workspace={workspace} state={state} busy={reviewingBatch} reviewFiles={reviewFiles} />
       <div className="lyc-body">
         <div ref={layout} className="lyc-main-area" data-rail={rail} inert={dock.visible && dock.narrow}>
           {mobile && (
@@ -442,6 +465,7 @@ function ProjectView({
               else toggle(false)
             }}
             review={examine}
+            timeline={openTimeline}
             openTask={openTask}
             open={open}
             quick={() => jump('')}
@@ -504,7 +528,7 @@ function ProjectView({
                       target={state.target}
                       cache={cache.current}
                       selectionReader={selectionReader}
-                      rename={state.rename}
+                      draftBatch={state.draftBatch}
                     />
                   </Suspense>
                 ) : (
@@ -705,6 +729,20 @@ function ProjectView({
         />
       )}
       {needs && <Requirements workspace={workspace} send={send} close={() => describe(false)} />}
+      {timeline && (
+        <FileTimeline
+          workspace={workspace}
+          state={state}
+          request={timeline}
+          close={() => showTimeline(undefined)}
+          staged={() => {
+            symbols.clear()
+            inspect(undefined)
+            showTimeline(undefined)
+            if ((center.current?.clientWidth ?? 0) < 680) viewPage(false)
+          }}
+        />
+      )}
       {review && (
         <ReviewChanges
           review={review}

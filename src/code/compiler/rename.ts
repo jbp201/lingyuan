@@ -1,15 +1,8 @@
 import { BATCH_BYTES, MAX_EDITS, relativeName, utf8, validateText } from '../files'
 import type { SymbolSpot } from './protocol'
+import type { DraftFile, TextEdit } from '../draft-edits'
 
-export interface TextEdit {
-  from: number
-  to: number
-  insert: string
-  /** Offset and length of the resulting identifier within the complete replacement. */
-  offset: number
-  length: number
-}
-export type RenameFile = { path: string; before: string; text: string; edits: TextEdit[] }
+export type RenameFile = DraftFile
 
 export function proposedName(old: string, input: string) {
   const value = input.trim()
@@ -90,19 +83,4 @@ export function offsetMap(edits: TextEdit[]) {
     const edit = edits[index]
     return source < edit.to ? edit.from + (offsets[index - 1] ?? 0) + edit.offset : source + offsets[index]
   }
-}
-
-export function inverseEdits(file: RenameFile): TextEdit[] {
-  let delta = 0
-  return file.edits.map((e) => {
-    const from = e.from + delta
-    delta += e.insert.length - (e.to - e.from)
-    return {
-      from,
-      to: from + e.insert.length,
-      insert: file.before.slice(e.from, e.to),
-      offset: 0,
-      length: e.to - e.from,
-    }
-  })
 }
