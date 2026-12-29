@@ -10,6 +10,7 @@ import {
   FilePlus2,
   Globe,
   Library,
+  ListChecks,
   NotebookPen,
   Pencil,
   Plus,
@@ -40,8 +41,10 @@ import type { ReadingSeed } from '../reading/contract'
 import './research.css'
 const ReviewWorkspace = lazy(() => import('../../knowledge/review/Workspace'))
 const ReadingRoom = lazy(() => import('../reading'))
+const ScreeningDesk = lazy(() => import('./screening'))
 
-type Panel = 'search' | 'paste' | 'edit' | 'delete' | 'ai' | 'notes' | 'detail' | 'export' | 'review'
+type Panel =
+  'search' | 'paste' | 'edit' | 'delete' | 'ai' | 'notes' | 'detail' | 'export' | 'review' | 'screening'
 
 function Status({ item }: { item: Source }) {
   return (
@@ -254,6 +257,9 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
             <span className="lyx-muted">
               {selected.length ? '已选 ' + selected.length + ' 条' : '当前 ' + visible.length + ' 条'}
             </span>
+            <Button icon={ListChecks} tone="soft" onClick={() => show('screening')}>
+              文献筛选
+            </Button>
             <Button
               icon={Copy}
               disabled={!batch.length}
@@ -358,6 +364,24 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
       {reading && (
         <Suspense fallback={null}>
           <ReadingRoom seed={reading} close={() => read(undefined)} />
+        </Suspense>
+      )}
+      {panel === 'screening' && (
+        <Suspense
+          fallback={
+            <div role="status" className="lyx-busy">
+              正在打开文献筛选…
+            </div>
+          }
+        >
+          <ScreeningDesk
+            input={{ work: id, title, style, items: batch, chosen: !!selected.length }}
+            close={close}
+            read={(seed) => {
+              close()
+              read(seed)
+            }}
+          />
         </Suspense>
       )}
       {panel === 'review' && (
