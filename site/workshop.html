@@ -8,7 +8,7 @@
     <title>3D 创作工坊 · 灵元</title>
     <meta
       name="description"
-      content="转动原创三维道具，逐帧查看机械结构和动画。下载灵元可编辑项目与带动画的 GLB 模型，在 Windows 或安卓继续创作。"
+      content="转动四件原创三维作品，逐步拆开引航灯再原路复装。下载灵元可编辑项目、动画 GLB 和装拆图解，在 Windows 或安卓继续创作。"
     />
     <link rel="icon" href="./workshop/media/mark.svg" />
     <link rel="stylesheet" href="./workshop/workshop.css" />
@@ -26,6 +26,13 @@
       </symbol>
       <symbol id="layers" viewBox="0 0 24 24">
         <path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5" />
+      </symbol>
+      <symbol id="assembly-icon" viewBox="0 0 24 24">
+        <path d="m12 7 8 4-8 4-8-4zM4 16l8 4 8-4M12 2v3M9 4l3-3 3 3" />
+      </symbol>
+      <symbol id="pin" viewBox="0 0 24 24">
+        <circle cx="5" cy="17" r="2" />
+        <path d="m6.5 15.5 6-6H21M14 5h7M14 14h7" />
       </symbol>
       <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.4 10a8.8 8.8 0 1 1 1.8 8" /></symbol>
       <symbol id="view" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5" /></symbol>
@@ -97,7 +104,14 @@
     <main class="wrap">
       <section id="gallery" class="gallery" aria-label="灵元原创作品">
         <div class="heading">
-          <p class="eyebrow"><i></i>3D 创作工坊</p>
+          <div class="kicker">
+            <p class="eyebrow"><i></i><span id="mode-name">3D 创作工坊</span></p>
+            <a class="lesson-link" href="#explode" id="lesson-link">
+              <svg aria-hidden="true"><use href="#assembly-icon" /></svg>
+              <span id="lesson-label">试拆引航灯</span>
+              <svg aria-hidden="true" class="arrow"><use href="#chevron" /></svg>
+            </a>
+          </div>
           <div class="headline">
             <h1 id="piece-title">脉冲补给匣</h1>
             <span class="counter" aria-hidden="true"><b id="number">01</b> / 04</span>
@@ -122,9 +136,21 @@
               aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Space 0"
               tabindex="0"
             ></canvas>
+            <svg id="guides" class="guides interactive" aria-hidden="true"></svg>
             <div class="stage-head">
               <span id="status" role="status">作品预览</span>
               <div class="stage-tools interactive" role="group" aria-label="模型显示">
+                <button
+                  id="labels"
+                  type="button"
+                  class="icon-btn"
+                  title="隐藏部件指引"
+                  aria-label="隐藏部件指引"
+                  aria-pressed="true"
+                  hidden
+                >
+                  <svg aria-hidden="true"><use href="#pin" /></svg>
+                </button>
                 <button
                   type="button"
                   id="detail"
@@ -202,6 +228,10 @@
               <select aria-label="切换动作" id="clip"></select>
               <svg aria-hidden="true"><use href="#chevron" /></svg>
             </label>
+            <div id="direction" class="run-direction" role="group" aria-label="装拆方向" hidden>
+              <button type="button" id="outward" title="切换到拆解方向" aria-pressed="true">拆解</button>
+              <button type="button" id="inward" title="切换到复装方向" aria-pressed="false">复装</button>
+            </div>
             <label class="scrub">
               <progress id="filled" value="0" max="1" aria-hidden="true"></progress>
               <input type="range" id="seek" aria-label="动作进度" min="0" max="1" step="1" value="0" />
@@ -225,22 +255,84 @@
             >
               <svg aria-hidden="true"><use href="#loop" /></svg>
             </button>
+            <button id="still-start" type="button" hidden>回到起点</button>
           </div>
+          <section
+            id="assembly"
+            aria-label="引航灯装拆步骤"
+            data-title="霁火引航灯 · 装拆示范"
+            data-open="106"
+            data-total="248"
+            hidden
+          >
+            <div id="stops" role="group" aria-label="选择步骤，停在本步结束处">
+              <button
+                type="button"
+                data-code="A05"
+                data-start="0"
+                data-end="22"
+                data-qty="6"
+                data-out="提梁上移，两侧插销一起离开灯罩。"
+                data-in="提梁下降，两端插销回到原位。"
+              >
+                <b>01</b><span>提手</span>
+              </button>
+              <button
+                type="button"
+                data-code="A04"
+                data-start="28"
+                data-end="50"
+                data-qty="16"
+                data-out="向上移开灯罩，露出护栏和光芯。"
+                data-in="沿中轴放回灯罩，观察十根通风柱。"
+              >
+                <b>02</b><span>灯罩</span>
+              </button>
+              <button
+                type="button"
+                data-code="A02"
+                data-start="56"
+                data-end="78"
+                data-qty="5"
+                data-out="光芯向侧面移出，玻璃罩内是琥珀棱晶。"
+                data-in="光芯归位，观察上下两个发光封环。"
+              >
+                <b>03</b><span>光芯</span>
+              </button>
+              <button
+                type="button"
+                data-code="A03"
+                data-start="84"
+                data-end="106"
+                data-qty="24"
+                data-out="六根支柱一起移开，下方稳定座留在原位。"
+                data-in="六根支柱一起复位，核对十二个铜套。"
+              >
+                <b>04</b><span>护栏</span>
+              </button>
+            </div>
+            <div class="step-detail">
+              <p><strong id="part-count"></strong><span id="part-tip"></span></p>
+              <button id="replay" type="button" aria-label="重播本步">
+                <svg aria-hidden="true"><use href="#reset" /></svg>重播
+              </button>
+            </div>
+          </section>
         </section>
 
         <div class="description">
           <p id="story">两侧拉扣先松开，箱盖再绕铰链抬起。转到上方，看看三枚能量模块怎样嵌入内舱。</p>
           <dl class="facts">
             <div>
-              <dt>图层</dt>
+              <dt id="layers-name">图层</dt>
               <dd id="layers-count">114</dd>
             </div>
             <div>
-              <dt>三角面</dt>
+              <dt id="faces-name">三角面</dt>
               <dd id="faces-count">16,644</dd>
             </div>
             <div>
-              <dt>动作</dt>
+              <dt id="clips-name">动作</dt>
               <dd id="clips-count">1</dd>
             </div>
           </dl>
@@ -304,6 +396,19 @@
             >
             <svg aria-hidden="true"><use href="#download" /></svg>
           </a>
+          <a
+            class="file kit"
+            id="kit"
+            href="./workshop/models/explode.sample.zip"
+            download="引航灯装拆样例.zip"
+            hidden
+          >
+            <svg aria-hidden="true"><use href="#assembly-icon" /></svg>
+            <span
+              >下载完整装拆样例<small>含项目、编排、GLB、清单、图解 · <span id="kit-size"></span></small
+            ></span>
+            <svg aria-hidden="true"><use href="#download" /></svg>
+          </a>
         </div>
       </section>
       <noscript>
@@ -330,6 +435,13 @@
               download
               >GLB</a
             >
+          </p>
+          <p id="explode">
+            引航灯装拆演示　<a href="./workshop/models/explode.sample.zip" download>完整样例包</a>　<a
+              href="./workshop/models/explode.ly3d"
+              download
+              >LY3D</a
+            >　<a href="./workshop/models/explode.motion.glb" download>GLB</a>
           </p>
           <p id="port">
             雾航补给台　<a href="./workshop/models/port.ly3d" download>LY3D</a>　<a

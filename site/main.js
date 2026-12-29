@@ -7,6 +7,15 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  screening:{title:"查重后，\n两位读者分别筛选。",text:'从多份题录开始，分别记录初筛和全文判断。核对复核分歧、排除理由和每一步的数量，导出流程图与记录表。',type:'题录　筛选　复核',alt:'灵元校园空间观察演练的筛选流程、标准和计数',article:'screening'},
+  voice:{title:"回到原句，\n核实时间和人名。",text:'在本机把普通话转成文字，回听不确定的片段。校对后导出字幕、访谈稿和纪要，也能把待办带进日程。',type:'离线转写　字幕　纪要',alt:'模拟组会录音的六段文字稿，已手工校对两段，时间轴标出当前发言',article:'listen'},
+  study:{title:"先想一次，\n再翻过来看答案。",text:'从笔记、论文或课堂文字稿做填空和问答题。默写或选择后自己评分，按复习安排再练，换机可以带走进度。',type:'回忆　测验卷　复习',alt:'灵元研究方法小测的翻面回忆和四个自评选项',article:'study'},
+  match:{title:"一份名单，\n逐行查清差别。",text:'指定匹配列和比较字段。把重复项、缺失记录和不一致的值分开，确认要带入的内容，再生成工作簿副本。',type:'Excel　匹配　回填',alt:'模拟名单的双表核对结果和回填方向选择',article:'match'},
+  survey:{title:"每个数字，\n可以回到原始计数。",text:'把反向题、缺失值和越界记录列清楚，再看量表的内部一致性。用交叉表对照每个类别的实际与预期频数。',type:'量表　交叉表　复现',alt:'本机 Python 环境分析模拟阅读空间问卷的交叉表和逐行分布',article:'survey'},
+  changes:{title:"合并前，\n先看哪一句变了。",text:'一次打开两稿，检查日期、数值和否定词。逐处选择保留或采用，另存新稿，导出带处理状态的 Excel 核对表。',type:'逐处核对　另存　交接',alt:'两版模拟观察说明的文字、时间和人数变动对照',article:'toolbox'},
+  parts:{title:"让装配顺序\n一步一步动起来。",text:'从原创引航灯开始，选中要联动的部件。核对拆解方向和复装步骤，交付 GLB 动画、编号图、清单和逐步图解。',type:'GLB　Excel　PDF',alt:'霁火引航灯展开后的五个编号组件和可调整的四步动画时间轴',article:'explode'},
+  routeReview:{title:"同一模型，\n按分组看历史表现。",text:'把输入输出量、缓存情况、任务类型接近的请求放在一起看。比较最后一轮耗时，按请求编号核对实际账单。',type:'分组　历史回执　实扣',alt:'两个演示分组使用同一模型时的请求耗时，仅含合成记录',article:'route-review'},
+  toolbox:{title:"从文件和任务\n找到合适的工具。",text:'用“录音”“对账”或“PDF”查找入口。把常用工具放到首页，为电脑侧栏和安卓底栏分别选择顺手的布局。',type:'分类　搜索　首页星标',alt:'灵元桌面版工具箱中的用途分类、文档办公和科研学习入口',article:'toolbox'},
   writing:{title:'拿着原文，\n逐处核对建议。',text:'在对话旁打开文稿，只提交选段。检查原句、数字和引用，逐处采用建议，也可以在原稿之外另存一份。',type:'改写　比较　Word',alt:'灵元对话和文稿并排显示，两处精简建议可独立勾选',article:'writing'},
   returnReview:{title:'手机改一章，\n电脑接着写。',text:'返修时只发送要讨论的选段。回稿同时列出发出时、本机和对方的文字。先合入没分歧的修改，重叠处自己决定。',type:'选段　回稿　合并',alt:'回稿里两端修改了不同的时间，另一个人数修正已选中',article:'return-review'},
   pivot:{title:'从完成率，\n一路查到明细。',text:'按单位和月份交叉汇总。追加数据后预览刷新结果。分享给同事时，可以单独导出不带原始明细的工作表。',type:'多指标　可刷新　Excel',alt:'服务站月报的行列设置与跨月目标量、实绩量和完成率',article:'pivot'},
@@ -34,7 +43,12 @@ function select(key){
   $('#description').textContent=item.text
   $('#guide').href=item.article?'./manual.html#chapter-'+item.article:'./guide.html#'+key
   const demo=$('#try-workshop')
-  if(demo)demo.hidden=key!=='creative'
+  if(demo){
+    demo.hidden=key!=='creative'&&key!=='parts'
+    demo.href=key==='parts'?'./workshop.html#explode':'./workshop.html'
+    demo.textContent=key==='parts'?'试拆引航灯 ↗':'试转模型与下载动作 ↗'
+  }
+  $('#scene-link').href='#view-'+key
   document.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.mode===key?'true':'false'))
   const target=views.find(b=>b.dataset.mode===key)
   if(target){
@@ -47,7 +61,9 @@ function select(key){
   $('.feature').classList.remove('changing')
   requestAnimationFrame(()=>requestAnimationFrame(()=>$('.feature').classList.add('changing')))
 }
-const views=[...document.querySelectorAll('[data-mode]')]
+const allViews=[...document.querySelectorAll('[data-mode]')]
+let views=allViews
+const areas=[...document.querySelectorAll('[data-area]')]
 const featureCounter=$('#feature-number')
 if(featureCounter)featureCounter.textContent='01 / '+views.length
 function shiftView(n){
@@ -56,7 +72,7 @@ function shiftView(n){
   select(next.dataset.mode)
   return next
 }
-for(const b of views){
+for(const b of allViews){
   b.addEventListener('click',()=>select(b.dataset.mode))
   b.addEventListener('keydown',e=>{
     if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return
@@ -65,6 +81,34 @@ for(const b of views){
   })
 }
 for(const b of document.querySelectorAll('[data-shift]'))b.addEventListener('click',()=>shiftView(Number(b.dataset.shift)))
+function area(key,requested){
+  views=allViews.filter(b=>key==='all'||b.dataset.series===key)
+  for(const button of areas)button.setAttribute('aria-pressed',String(button.dataset.area===key))
+  for(const button of allViews)button.hidden=!views.includes(button)
+  const fromHash=views.find(b=>b.dataset.mode===requested)
+  select((fromHash||views[0]).dataset.mode)
+}
+for(const button of areas)button.addEventListener('click',()=>area(button.dataset.area))
+function routeExample(){
+  const id=location.hash.startsWith('#view-')?location.hash.slice(6):''
+  const button=allViews.find(b=>b.dataset.mode===id)
+  if(!button)return
+  area(button.dataset.series,id)
+  $('#showcase').scrollIntoView({block:'start'})
+}
+if(navigator.clipboard?.writeText)$('#scene-link').textContent='复制此功能链接'
+$('#scene-link').addEventListener('click',async event=>{
+  if(!navigator.clipboard?.writeText)return
+  event.preventDefault()
+  const link=event.currentTarget
+  try{
+    await navigator.clipboard.writeText(link.href)
+    link.textContent='已复制直达链接'
+    setTimeout(()=>{link.textContent='复制此功能链接'},1800)
+  }catch{location.hash=link.hash}
+})
+addEventListener('hashchange',routeExample)
+routeExample()
 const phoneCaptions={
   mobileTable:'安卓端离线识表，核对模拟表格中的汉字、负金额与空白单元格',
   mobileList:'在安卓任务中心查看电脑发来的对话和任务进度',

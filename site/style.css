@@ -3,6 +3,14 @@
 .device-shot-choice button[aria-pressed=true]{background:#baf3e7;border-color:#baf3e7;color:#122a46}
 .device-shot-choice button:hover{border-color:#baf3e7}
 #try-workshop[hidden]{display:none}
+.view-groups{display:flex;gap:7px 24px;flex-wrap:wrap;margin-top:32px;border-bottom:1px solid var(--line)}
+.view-groups button{border:0;border-bottom:3px solid transparent;padding:11px 2px;background:none;color:var(--muted);font-size:15px;font-weight:660}
+.view-groups button:hover{color:var(--accent)}
+.view-groups button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+.showcase .switches{padding-top:19px}
+.showcase .switches [hidden]{display:none}
+.describe #scene-link{display:block;margin-top:13px;color:var(--muted);font-weight:560;font-size:13px}
+@media(max-width:660px){.view-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:21px;padding-bottom:11px}.view-groups button{font-size:13px;padding:9px 2px;border:0;border-radius:10px}.view-groups button[aria-pressed=true]{background:#eeecff}.showcase .switches{padding-top:13px}}
 #try-workshop:not([hidden]){display:block;margin-top:14px}
 @media(max-width:400px){.device-shot-choice button{font-size:12px;padding-inline:9px}}
 .verify-download:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:18px;border:1px solid var(--line);border-radius:20px;padding:18px 24px;background:#f8f9fd;}

@@ -26,7 +26,7 @@
         <h1>电脑上的任务，<br>拿起手机<span>继续。</span></h1>
         <p class="lede">把论文、报表或代码任务放进同一个项目。让灵元按步骤做，离开工位后，用安卓 App 回复问题、核对结果、继续下一步。</p>
         <div class="actions"><a href="#download" class="cta">获取灵元 <span>↓</span></a><a href="./guide.html" class="cta outline">快速上手 <span>↗</span></a></div>
-        <p class="hint">两端都能单独使用。<a href="./samples.html">试用练习材料 ↗</a>　<a href="./manual.html">搜索完整手册 ↗</a></p>
+        <p class="hint">两端都能单独使用。<a href="./samples.html">试用练习材料 ↗</a>　<a href="#view-voice">看看课堂工具 ↗</a>　<a href="./manual.html">搜索完整手册 ↗</a></p>
       </div>
       <div class="dual">
         <div class="aura"></div>
@@ -38,19 +38,39 @@
     </section>
     <section class="showcase wrap" id="showcase">
       <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>切换下方工具，查看灵元实际界面。截图中的账号、材料和用量均为演示数据。</p></div>
+      <div class="view-groups" role="group" aria-label="选择工作场景">
+        <button type="button" aria-pressed="true" data-area="all">全部</button>
+        <button type="button" aria-pressed="false" data-area="research">科研与数据</button>
+        <button type="button" aria-pressed="false" data-area="office">写作办公</button>
+        <button type="button" aria-pressed="false" data-area="learn">课堂学习</button>
+        <button type="button" aria-pressed="false" data-area="create">开发与创作</button>
+        <button type="button" aria-pressed="false" data-area="account">项目与用量</button>
+      </div>
       <div class="switches" role="group" aria-label="切换功能预览">
-        <button type="button" aria-pressed="true" data-mode="office">科研办公</button>
-        <button type="button" aria-pressed="false" data-mode="reading">多篇研读</button>
-        <button type="button" aria-pressed="false" data-mode="writing">并排写作</button>
-        <button type="button" aria-pressed="false" data-mode="returnReview">跨端返修</button>
-        <button type="button" aria-pressed="false" data-mode="pivot">透视报表</button>
-        <button type="button" aria-pressed="false" data-mode="poster">学术海报</button>
-        <button type="button" aria-pressed="false" data-mode="projects">项目空间</button>
-        <button type="button" aria-pressed="false" data-mode="evidence">证据检索</button>
-        <button type="button" aria-pressed="false" data-mode="bilingual">双语精读</button><button type="button" aria-pressed="false" data-mode="notes">资料笔记</button>
-        <button type="button" aria-pressed="false" data-mode="code">编写代码</button><button type="button" aria-pressed="false" data-mode="python">Python 分析</button><button type="button" aria-pressed="false" data-mode="creative">3D 创作</button>
-        <button type="button" aria-pressed="false" data-mode="skillsBrief">任务模板</button>
-        <button type="button" aria-pressed="false" data-mode="accountAnalysis">用量分析</button>
+        <button type="button" aria-pressed="true" data-mode="office" data-series="office">科研办公</button>
+        <button type="button" aria-pressed="false" data-mode="reading" data-series="research">多篇研读</button>
+        <button type="button" aria-pressed="false" data-mode="voice" data-series="learn">录音整理</button>
+        <button type="button" aria-pressed="false" data-mode="study" data-series="learn">学习卡片</button>
+        <button type="button" aria-pressed="false" data-mode="screening" data-series="research">文献筛选</button>
+        <button type="button" aria-pressed="false" data-mode="survey" data-series="research">问卷分析</button>
+        <button type="button" aria-pressed="false" data-mode="match" data-series="office">双表核对</button>
+        <button type="button" aria-pressed="false" data-mode="writing" data-series="office">并排写作</button>
+        <button type="button" aria-pressed="false" data-mode="returnReview" data-series="office">跨端返修</button>
+        <button type="button" aria-pressed="false" data-mode="changes" data-series="office">文字对照</button>
+        <button type="button" aria-pressed="false" data-mode="pivot" data-series="office">透视报表</button>
+        <button type="button" aria-pressed="false" data-mode="poster" data-series="research">学术海报</button>
+        <button type="button" aria-pressed="false" data-mode="projects" data-series="account">项目空间</button>
+        <button type="button" aria-pressed="false" data-mode="evidence" data-series="research">证据检索</button>
+        <button type="button" aria-pressed="false" data-mode="bilingual" data-series="learn">双语精读</button>
+        <button type="button" aria-pressed="false" data-mode="notes" data-series="office">资料笔记</button>
+        <button type="button" aria-pressed="false" data-mode="code" data-series="create">编写代码</button>
+        <button type="button" aria-pressed="false" data-mode="python" data-series="research">Python 分析</button>
+        <button type="button" aria-pressed="false" data-mode="creative" data-series="create">3D 创作</button>
+        <button type="button" aria-pressed="false" data-mode="parts" data-series="create">部件拆装</button>
+        <button type="button" aria-pressed="false" data-mode="skillsBrief" data-series="account">任务模板</button>
+        <button type="button" aria-pressed="false" data-mode="accountAnalysis" data-series="account">用量分析</button>
+        <button type="button" aria-pressed="false" data-mode="routeReview" data-series="account">方案复盘</button>
+        <button type="button" aria-pressed="false" data-mode="toolbox" data-series="account">工具箱</button>
       </div>
       <div class="feature">
         <figure><button class="zoom" aria-label="放大截图"><img id="screen" src="./media/office.webp" width="1440" height="926" loading="lazy" alt="从灵元办公模板创建文档、表格、演示稿或研究资料"></button></figure>
@@ -59,11 +79,12 @@
           <p id="description">从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。</p>
           <a href="./guide.html#office" id="guide">查看操作方法 ↗</a>
           <a id="try-workshop" href="./workshop.html" hidden>试转模型与下载动作 ↗</a>
+          <a id="scene-link" href="#view-office">本页直达链接 ↗</a>
         </div>
       </div>
       <div class="feature-steer" role="group" aria-label="浏览工作台截图">
         <button type="button" data-shift="-1" aria-label="上一个工具">←</button>
-        <span id="feature-number">01 / 15</span>
+        <span id="feature-number">01 / 24</span>
         <button type="button" data-shift="1" aria-label="下一个工具">→</button>
       </div>
     </section>
@@ -94,7 +115,7 @@
       <div class="skill-poster">
         <p class="eyebrow">03　技能市场</p>
         <h2>让熟悉的搭档<br>加入这次工作</h2>
-        <p>48 个内置技能，<span id="skill-count">64</span> 个可选扩展。用 <b>/</b> 调用，或从 16 份可填写的模板开始。在课题组之间分享同一套要求，项目和材料各自选择。</p>
+        <p>52 个内置技能，<span id="skill-count">64</span> 个可选扩展。用 <b>/</b> 调用，或从 20 份可填写的模板开始。在课题组之间分享同一套要求，项目和材料各自选择。</p>
         <button id="show-skills" class="cta clear" type="button">浏览灵元精选 <span>↓</span></button>
       </div>
       <section id="catalog" class="catalog" hidden>
@@ -135,7 +156,8 @@
       <details><summary>手机锁屏后还能收到进度吗？</summary><p>先配对设备，再于手机端开启「限时后台接力」。原生提醒可以提示有新消息，回到灵元后继续接收正文。可选择 15 分钟到两小时，随时从通知栏停止。电脑休眠、网络波动或系统省电可能延迟提醒。</p></details>
       <details><summary>一定要同时安装电脑端和手机端吗？</summary><p>只安装一端就能使用。要把手机任务交给电脑、接收文件或远程确认修改时，再安装另一端并配对。</p></details>
       <details><summary>怎样登录和选择模型？</summary><p>使用灵元账号在站点窗口完成登录，也可用个人访问令牌。打开「模型与分组」，选择可用的分组、模型和 API 令牌。还可使用自己的 DeepSeek 密钥或兼容模型地址。</p></details>
-      <details><summary>哪些工作可以离线做？</summary><p>文稿、表格、演示、已导入资料的检索、图片识字、3D 编辑和内置代码示例均可在设备上处理。外部模型、公共文献索引和跨网接力需要联网。编译已有的开发项目可能仍需项目自身的工具链。</p></details>
+      <details><summary>哪些工作可以离线做？</summary><p>文稿、表格、演示、已导入资料的检索、图片识字、普通话转写、卡片练习、问卷分析、三维编辑和内置代码示例均可在设备上处理。外部模型、公共文献索引和跨网接力需要联网。编译已有的开发项目可能仍需项目自身的工具链。</p></details>
+      <details><summary>课堂录音会传给模型吗？</summary><p>本机转写和回听不上传音频。只有你主动使用智能校对、模型出题或提问，确认的文字才会交给模型。录制前请征得参与者同意。<a href="./guide.html#learning">查看录音与制卡步骤 ↗</a></p></details>
       <details><summary>能完整保留学校发来的文档格式吗？</summary><p>常规导入侧重可编辑内容。复杂分页、域、版式、宏和动画等可能不同。请保留原件，正式提交前用学校指定的软件确认版式。</p></details>
       <details><summary>资料会被发送到哪里？</summary><p>对话和原始文稿保存在设备上。发起模型任务时，请求内容和选中的材料会发给对应服务。跨设备接力按你的配对与共享设置工作。详见<a href="./privacy.html">数据与隐私说明</a>。</p></details>
     </section>

@@ -1,4 +1,4 @@
-// Browser entry for scripts/build-workshop.mjs. All four GLBs are self-contained.
+// Browser entry for scripts/build-workshop.mjs. All sample GLBs are self-contained.
 import {
   AnimationMixer,
   Box3,
@@ -37,6 +37,7 @@ const poses = {
   cargo: [0.81, 0.64, 1.44],
   drone: [0.83, 0.83, 1.62],
   lamp: [0.69, 0.47, 1.57],
+  explode: [0.83, 0.43, 1.65],
   port: [1.1, 0.76, 1.66],
 }
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
@@ -180,9 +181,31 @@ function applyTime(mixer, action, time) {
   mixer.update(0)
 }
 
+// Anchors live in each animated assembly's local coordinates. Project only
+// these five points after rendering, not every vertex on every animation frame.
+function anchors(root) {
+  const out = []
+  const references = { A01: 'P001', A02: 'P011', A03: 'P014', A04: 'P018', A05: 'P027' }
+  root.updateMatrixWorld(true)
+  root.traverse((node) => {
+    const code = /^A0[1-5](?=[ _])/.exec(node.name)?.[0]
+    if (!code) return
+    const targets = []
+    node.traverse((child) => {
+      if (!child.isMesh || !child.name.startsWith(references[code] + '_')) return
+      const home = new Box3().setFromObject(child, true).getCenter(new Vector3())
+      targets.push({ home, local: node.worldToLocal(home.clone()), point: new Vector3() })
+    })
+    if (!targets.length) throw new Error('装拆指引缺少对应零件。')
+    out.push({ code, node, targets, point: new Vector3(), origin: new Vector3() })
+  })
+  if (new Set(out.map((anchor) => anchor.code)).size !== 5) throw new Error('装拆组件编号缺失。')
+  return out
+}
+
 // Fit animated poses as well as the rest mesh, especially the open cargo lid.
 // Unchanged meshes only contribute vertices once during the sweep.
-function framing(root, mixer, clips, direction, subject = root) {
+function framing(root, mixer, clips, direction, subject = root, lift = 0.035) {
   const world = new Box3()
   const projected = new Box3()
   const basis = new Matrix4().lookAt(direction, new Vector3(), up)
@@ -218,17 +241,19 @@ function framing(root, mixer, clips, direction, subject = root) {
   root.updateMatrixWorld(true)
   const view = projected.getSize(new Vector3())
   const look = projected.getCenter(new Vector3())
-  look.y -= view.y * 0.035
+  look.y -= view.y * lift
   look.applyMatrix4(basis)
   return { base, world, view, look, direction }
 }
 
 export class WorkshopStage {
-  constructor(canvas, gl, { dark, reduced, onTime, onScale, onFailure }) {
+  constructor(canvas, gl, { dark, reduced, onTime, onScale, onFailure, onPins, splitFrame }) {
     this.canvas = canvas
     this.onTime = onTime
     this.onScale = onScale
     this.onFailure = onFailure
+    this.onPins = onPins
+    this.splitFrame = splitFrame
     this.camera = new PerspectiveCamera(27, 1, 0.03, 200)
     this.scene = new Scene()
     this.renderer = new WebGLRenderer({ canvas, context: gl, antialias: true, alpha: true })
@@ -296,8 +321,9 @@ export class WorkshopStage {
     this.mixer = new AnimationMixer(root)
     this.clips = result.animations
     if (!this.clips.length) throw new Error('找不到动画轨道。')
+    this.pins = id === 'explode' ? anchors(root) : null
     this.direction = new Vector3(...poses[id]).normalize()
-    this.bounds = framing(root, this.mixer, this.clips, this.direction)
+    this.bounds = framing(root, this.mixer, this.clips, this.direction, root, this.pins ? 0 : undefined)
     this.focuses = this.clips.map((clip) => {
       if (id !== 'port') return null
       const prop = root.getObjectByName(clip.name.split(' · ')[0])
@@ -319,7 +345,7 @@ export class WorkshopStage {
     this.contact.position.copy(this.floor.position)
     this.dial.position.copy(this.floor.position)
     this.hasDial = id !== 'port'
-    const dialRadius = { cargo: 0.528, drone: 0.385, lamp: 0.483, port: 0 }[id]
+    const dialRadius = { cargo: 0.528, drone: 0.385, lamp: 0.483, explode: 0.483, port: 0 }[id]
     this.dial.scale.setScalar(Math.hypot(size.x, size.z) * dialRadius)
     this.key.position.copy(center).addScaledVector(new Vector3(-1.1, 5.0, 1.3), span)
     this.key.target.position.copy(center)
@@ -347,6 +373,9 @@ export class WorkshopStage {
   }
   clear() {
     this.running = false
+    this.pins = null
+    this.reverse = false
+    this.until = undefined
     if (this.root) {
       this.mixer.stopAllAction()
       this.mixer.uncacheRoot(this.root)
@@ -399,8 +428,16 @@ export class WorkshopStage {
     if (this.bounds) {
       const factor = initial ? 1 : this.zoomLevel()
       const { x, y, z } = this.subject.view
-      const vertical = clamp(1 - 76 / h, 0.58, 0.83)
-      const width = clamp(1 - 54 / w, 0.74, 0.855)
+      const vertical = this.pins
+        ? h < 222 && w > 305
+          ? 0.715
+          : w < 415
+            ? clamp(1 - 115 / h, 0.53, 0.83)
+            : clamp(1 - 52 / h, 0.66, 0.85)
+        : clamp(1 - 76 / h, 0.58, 0.83)
+      const width = this.pins
+        ? clamp(1 - (w < 540 ? 138 : 226) / w, 0.58, 0.79)
+        : clamp(1 - 54 / w, 0.74, 0.855)
       const margin = Math.max(y / vertical, x / (width * this.camera.aspect))
       this.distance = margin / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) + z * 0.29
       this.controls.minDistance = this.distance / 3.5
@@ -454,7 +491,9 @@ export class WorkshopStage {
     this.index = index
     if (this.focused) this.focus(true)
     this.action = actionFor(this.mixer, clip)
-    this.duration = clip.duration
+    this.reverse = false
+    this.until = undefined
+    this.duration = this.pins ? this.splitFrame / 30 : clip.duration
     this.seek(0)
   }
   focus(on) {
@@ -463,20 +502,35 @@ export class WorkshopStage {
     this.camera.near = Math.max(...this.subject.view.toArray()) * 0.015
     this.resize(true)
   }
+  // The GLB includes two mirrored legs separated by a presentation hold.
+  // Keep the scrubber local to one leg so turning around preserves the pose.
+  setDirection(reverse) {
+    if (!this.pins || !this.action || this.reverse === reverse) return
+    this.reverse = reverse
+    this.until = undefined
+    this.last = performance.now()
+    this.seek(this.duration - this.time)
+  }
+  pose() {
+    const clip = this.clips[this.index]
+    const start = this.reverse ? Math.round(clip.duration * 30) / 30 - this.duration : 0
+    applyTime(this.mixer, this.action, Math.min(clip.duration, start + this.time))
+    this.renderer.shadowMap.needsUpdate = true
+    this.onTime(this.time, this.duration, this.running, this.reverse)
+  }
   seek(seconds) {
     if (!this.action) return
     this.time = clamp(seconds, 0, this.duration)
-    applyTime(this.mixer, this.action, this.time)
-    this.renderer.shadowMap.needsUpdate = true
-    this.onTime(this.time, this.duration, this.running)
+    this.pose()
     this.invalidate()
   }
-  play(on) {
+  play(on, until) {
     if (!this.action) return
     if (on && this.time >= this.duration - 0.00001) this.seek(0)
+    this.until = on && until > this.time ? Math.min(until, this.duration) : undefined
     this.running = on
     this.last = performance.now()
-    this.onTime(this.time, this.duration, this.running)
+    this.onTime(this.time, this.duration, this.running, this.reverse)
     this.invalidate()
   }
   setActive(on) {
@@ -508,11 +562,18 @@ export class WorkshopStage {
       if (this.running) {
         this.last = now
         const next = this.time + Math.max(0, delta) * 0.001 * this.speed
-        if (!this.loop && next >= this.duration) this.running = false
-        this.time = this.loop ? next % this.duration : Math.min(this.duration, next)
-        applyTime(this.mixer, this.action, this.time)
-        this.onTime(this.time, this.duration, this.running)
-        this.renderer.shadowMap.needsUpdate = true
+        const boundary = this.until ?? this.duration
+        if (this.until !== undefined || !this.loop) {
+          this.time = Math.min(boundary, next)
+          if (next >= boundary) {
+            this.running = false
+            this.until = undefined
+          }
+        } else {
+          if (this.pins && Math.floor(next / this.duration) % 2) this.reverse = !this.reverse
+          this.time = next % this.duration
+        }
+        this.pose()
       }
       this.dirty = false
       this.controls.update()
@@ -526,6 +587,21 @@ export class WorkshopStage {
         this.onScale(scale)
       }
       this.renderer.render(this.scene, this.camera)
+      if (this.pins && this.onPins) {
+        for (const pin of this.pins) {
+          // Use a visible outer rail for the open guard. Its centre is empty.
+          let right = -Infinity
+          for (const { point, local, home } of pin.targets) {
+            point.copy(local).applyMatrix4(pin.node.matrixWorld).project(this.camera)
+            if (point.x > right) {
+              pin.point.copy(point)
+              pin.origin.copy(home).project(this.camera)
+              right = point.x
+            }
+          }
+        }
+        this.onPins(this.pins)
+      }
       if (this.running || this.dirty) this.schedule()
     } catch (error) {
       this.running = false
