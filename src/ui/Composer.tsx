@@ -62,7 +62,9 @@ import { moveChat } from '../core/move-space'
 import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
 import { busy, modeHelp, modeLabels, sendDraft, stopEntry } from '../core/runner'
-import { allSkills, skillById, skillSearch } from '../core/skills'
+import { allSkills, commandSkill, skillCommand, skillById, skillSearch } from '../core/skills'
+import { profiles } from '../guides/specialists'
+import { stepMode } from '../plans/state'
 import type { Skill, Thread } from '../core/types'
 import type { Mode, Thinking } from '../engine'
 import type { StudioSummary } from '../studio/contract'
@@ -81,13 +83,16 @@ export function SkillIcon({ skill, size = 20 }: { skill: Skill; size?: number })
   )
 }
 export function invokeSkill(skill: Skill, prompt?: string) {
+  const profile = profiles.get(skill.id)
   newChat(prompt || '', {
     skillId: skill.id,
-    mode: ['full-stack', 'debug', 'architecture'].includes(skill.id)
-      ? 'plan'
-      : ['game-modeler', 'slides', 'office-clerk', 'spreadsheet'].includes(skill.id)
-        ? 'execute'
-        : data().defaultMode,
+    mode: profile
+      ? stepMode(profile[4])
+      : ['full-stack', 'debug', 'architecture'].includes(skill.id)
+        ? 'plan'
+        : ['game-modeler', 'slides', 'office-clerk', 'spreadsheet'].includes(skill.id)
+          ? 'execute'
+          : data().defaultMode,
   })
 }
 
@@ -246,7 +251,11 @@ export function Composer({ thread }: { thread?: Thread }) {
     (s) => isRemote && !!working && s.reports.some((r) => waitingFor(r, 'stop/' + working.id)),
   )
   const submitting = useRef(false)
-  const matches = skillSearch(allSkills(), query || '')
+  const matches = menu === 'skills' || query !== undefined ? skillSearch(allSkills(), query || '') : []
+  if (!query && matches.length && data().favorites.length) {
+    const chosen = new Set(data().favorites)
+    matches.sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)))
+  }
   const [highlight, move] = useState(0)
   const visible = menu === 'skills' || (query !== undefined && matches.length > 0)
   const close = () => setMenu(undefined)
@@ -309,9 +318,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const edit = (value: string) => {
     const command = value.match(/^\/(\S+)\s+([\s\S]*)/)
     if (command && !isRemote) {
-      const found = allSkills().find(
-        (s) => s.id.toLowerCase() === command[1].toLowerCase() || s.name === command[1],
-      )
+      const found = commandSkill(command[1])
       if (found) {
         show({ draft: command[2], skillId: found.id })
         close()
@@ -401,7 +408,7 @@ export function Composer({ thread }: { thread?: Thread }) {
                 <strong>{s.name}</strong>
                 <small>{s.description}</small>
               </span>
-              <kbd>/{s.id}</kbd>
+              <kbd>/{skillCommand(s)}</kbd>
             </button>
           ))}
         </div>

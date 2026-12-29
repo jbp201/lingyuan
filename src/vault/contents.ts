@@ -4,6 +4,7 @@ import { readQuestions } from '../core/questions'
 import { copyPlan, projectPlan, readPlan, readStepLink, remapStep } from '../plans/transfer'
 import { stepSources, type WorkPlan } from '../plans/state'
 import { selectionLimit, snapshotText, textLimit } from '../materials/text'
+import { profiles } from '../guides/specialists'
 
 export type Choices = {
   chats: boolean
@@ -118,7 +119,7 @@ function flow(r: Bag): Flow {
     description: plain(r.description, 8192, true),
     steps: list(r.steps, 100, (s) => ({
       id: uid(),
-      role: tag(s.role),
+      role: typeof s.role === 'string' && profiles.has(s.role) ? s.role : tag(s.role),
       title: plain(s.title, 240),
       task: plain(s.task, 60000),
     })),

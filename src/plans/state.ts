@@ -73,6 +73,7 @@ export interface PlanPart {
   /** Undefined follows the conversation. An empty role explicitly uses no skill. */
   role?: string
   binding?: string
+  pauseAfter?: boolean
   /** Undefined includes future additions. An explicit list selects exactly these texts. */
   sourceIds?: string[]
   /** Shared plans can announce a dependency without exposing a filename or content. */
@@ -246,6 +247,7 @@ export const planBody = (plan: WorkPlan) =>
         '## ' + (i + 1) + '. ' + s.title + ' · ' + products[s.product],
         s.task,
         s.check ? '核对要求　' + s.check : '',
+        s.pauseAfter ? '本步完成后暂停，等待核对。' : '',
       ]
         .filter(Boolean)
         .join('\n\n'),

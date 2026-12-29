@@ -170,7 +170,7 @@ export default function PlanEditor({
   copy?: boolean
   origin?: string
   initial?: WorkPlan
-  fromFlow?: boolean | 'skill'
+  fromFlow?: boolean | 'skill' | 'guide'
   materials?: LocalText[]
   project?: string
   close: () => void
@@ -248,11 +248,13 @@ export default function PlanEditor({
             ? '另存为新计划'
             : fromFlow === 'skill'
               ? '用技能创建计划'
-              : fromFlow
-                ? '从技能流程创建计划'
-                : initial
-                  ? '把回答整理成计划'
-                  : '新建任务计划'
+              : fromFlow === 'guide'
+                ? '核对任务单计划'
+                : fromFlow
+                  ? '从技能流程创建计划'
+                  : initial
+                    ? '把回答整理成计划'
+                    : '新建任务计划'
       }
       hint="先保存，再决定怎么执行。编辑和保存计划不调用模型。"
       close={close}
@@ -295,7 +297,9 @@ export default function PlanEditor({
         <p className="footnote">
           {fromFlow === 'skill'
             ? '这项技能已加入第一步。可以继续添加其他角色。'
-            : '已沿用流程中的技能和方案。'}
+            : fromFlow === 'guide'
+              ? '已按任务单建立步骤，计划保存前可继续调整。'
+              : '已沿用流程中的技能和方案。'}
           请补充具体目标，核对各步的交付类型和验收要点。
         </p>
       )}
@@ -429,6 +433,16 @@ export default function PlanEditor({
                       placeholder="例如　每项任务都有负责人和截止时间"
                     />
                   </Field>
+                  {i < form.steps.length - 1 && (
+                    <div className="row spread">
+                      <span>本步后暂停核对</span>
+                      <Toggle
+                        label="本步后暂停核对"
+                        value={!!step.pauseAfter}
+                        onChange={(pauseAfter) => change(step.id, { pauseAfter })}
+                      />
+                    </div>
+                  )}
                   <div className="row">
                     <IconButton
                       label="上移一步"

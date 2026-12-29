@@ -65,7 +65,7 @@
 
 - [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。将多文件选区、Git 差异和诊断位置加入草稿。核对变更与命令后再执行。内置网页和 JavaScript 示例可以独立运行，已有项目的编译和版本控制仍可能需要其工具链。
 - [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
-- [技能市场](docs/skills.md)内置 32 项技能，另有 64 项可选扩展和 10 个专题包。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
+- [技能市场](docs/skills.md)内置 48 项技能，另有 64 项可选扩展和 10 个专题包。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
 
 ## 灵元账号
 

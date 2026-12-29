@@ -84,6 +84,7 @@ export default function Editor({
         goal: form.goal.trim(),
         due: form.due || undefined,
         chatBinding: form.chatBinding,
+        searchNotes: !!form.searchNotes,
         preset: form.preset,
         color: form.color,
       }
@@ -173,6 +174,19 @@ export default function Editor({
             onChange={(e) => patch({ goal: e.target.value })}
           />
         </Field>
+        <div className="ly-project-examples">
+          <div className="row spread">
+            <b>允许搜索项目笔记</b>
+            <Toggle
+              label="允许搜索项目笔记"
+              value={!!form.searchNotes}
+              onChange={(searchNotes) => patch({ searchNotes })}
+            />
+          </div>
+          <p className="footnote">
+            你在本机发起规划或执行时，模型可按关键词获得这个项目中的笔记片段。任务计划和来自配对设备的请求不开放此搜索。
+          </p>
+        </div>
         <Field label="项目对话默认方案" hint="单条对话或计划步骤可以另行指定方案。">
           <select
             aria-label="项目对话默认方案"

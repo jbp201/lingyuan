@@ -101,11 +101,7 @@ export function toolsForStep(tools: Tool[], link: PlanLink): Tool[] {
     if (tool.name === expected) return true
     if (tool.risk !== 'read') return false
     if (tool.name === 'query_tasks') return product === 'schedule' || product === 'inspect'
-    return (
-      product === 'inspect' ||
-      codeProduct(product) ||
-      ['ask_user', 'local_time', 'project_notes'].includes(tool.name)
-    )
+    return product === 'inspect' || codeProduct(product) || ['ask_user', 'local_time'].includes(tool.name)
   })
   if (expected && !subset.some((t) => t.name === expected))
     throw new Error('当前没有可用的「' + products[product] + '」工具，请核对原代码项目或调整计划。')

@@ -30,7 +30,7 @@ import {
   short,
   when,
 } from '../core/app'
-import { allSkills } from '../core/skills'
+import { allSkills, skillCommand } from '../core/skills'
 import { kindLabels } from '../core/tools'
 import { useDraftList } from '../core/drafts'
 import type { Thread } from '../core/types'
@@ -174,8 +174,8 @@ export function baseIndex(): Result[] {
       key: 'role/' + s.id,
       group: '技能',
       title: s.name,
-      note: s.group + ' · /' + s.id,
-      words: [s.group, s.id, s.description].join(' '),
+      note: s.group + ' · /' + skillCommand(s),
+      words: [s.group, skillCommand(s), s.description, ...s.examples].join(' '),
       icon: Sparkles,
       open: () => invokeSkill(s),
     })

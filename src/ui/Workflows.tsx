@@ -8,6 +8,7 @@ import type { Flow, WorkflowStep } from '../core/types'
 import { Field, Modal, Page, Row, Spinner } from './primitives'
 import { Markdown } from './Markdown'
 import { maxParts, type Product, type WorkPlan } from '../plans/state'
+import { profiles } from '../guides/specialists'
 
 const PlanEditor = lazy(() => import('../plans/Editor'))
 const suggested: Partial<Record<string, Product>> = {
@@ -33,7 +34,8 @@ function flowPlan(flow: Flow): WorkPlan {
       title: s.title,
       task: s.task || skillById(s.role)?.description || '',
       check: '',
-      product: Object.hasOwn(suggested, s.role) ? suggested[s.role]! : 'answer',
+      product:
+        profiles.get(s.role)?.[4] ?? (Object.hasOwn(suggested, s.role) ? suggested[s.role]! : 'answer'),
     })),
   }
 }

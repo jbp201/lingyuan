@@ -1,5 +1,6 @@
 import type { Skill } from './types'
 import { data } from './app'
+import { profiles, specialistId, specialists } from '../guides/specialists'
 
 type Definition = [string, string, string, string, string, string, string, string, string]
 const definitions: Definition[] = [
@@ -355,6 +356,17 @@ const definitions: Definition[] = [
     '把这个创意整理为镜头表。',
     '检查这组镜头的连续性。',
   ],
+  ...specialists.map<Definition>(([command, name, group, icon, , description, method, a, b, c]) => [
+    specialistId(command),
+    name,
+    group,
+    icon,
+    description,
+    method,
+    a,
+    b,
+    c,
+  ]),
 ]
 const colors: Record<string, string> = {
   科研: 'indigo',
@@ -383,9 +395,47 @@ export function allSkills() {
 export function skillById(id?: string) {
   return id ? allSkills().find((v) => v.id === id) : undefined
 }
-export function skillSearch(skills: Skill[], text: string) {
-  const q = text.trim().replace(/^\//, '').toLocaleLowerCase()
-  return skills.filter((s) =>
-    [s.id, s.name, s.description, s.group].join(' ').toLocaleLowerCase().includes(q),
+export function skillCommand(skill: Skill) {
+  const normal = profiles.get(skill.id)?.[0]
+  return normal && !data().skills.some((s) => s.id === normal) ? normal : skill.id
+}
+export const portableName = (skill: Skill) => profiles.get(skill.id)?.[0] ?? skill.id
+const normalize = (s: string) => s.normalize('NFKC').trim().toLocaleLowerCase()
+export function commandSkill(text: string) {
+  const q = normalize(text)
+  const list = allSkills()
+  return (
+    list.find((s) => s.id === q) ??
+    list.find((s) => skillCommand(s) === q) ??
+    list.find((s) => normalize(s.name) === q)
   )
+}
+export function skillSearch(skills: Skill[], text: string) {
+  const q = normalize(text).replace(/^\//, '').trim()
+  if (!q) return skills
+  const words = q.split(/\s+/)
+  const byScore = skills.map((skill) => {
+    const name = normalize(skill.name)
+    const alias = skillCommand(skill)
+    const terms = normalize(
+      [skill.id, alias, name, skill.group, skill.description, ...skill.examples].join(' '),
+    )
+    const score =
+      skill.id === q
+        ? 6
+        : alias === q || name === q
+          ? 5
+          : alias.startsWith(q) || name.startsWith(q)
+            ? 4
+            : name.includes(q)
+              ? 3
+              : words.every((w) => terms.includes(w))
+                ? 1
+                : 0
+    return { skill, score }
+  })
+  return byScore
+    .filter((v) => v.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((v) => v.skill)
 }

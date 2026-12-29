@@ -95,13 +95,14 @@ export function freshPlan(plan: WorkPlan): WorkPlan {
     goal: plan.goal,
     updated: Date.now(),
     createdBy: 'user',
-    steps: plan.steps.map(({ title, task, product, check, role, binding }) => ({
+    steps: plan.steps.map(({ title, task, product, check, role, binding, pauseAfter }) => ({
       title,
       task,
       product,
       check,
       role,
       binding,
+      pauseAfter,
       id: id(),
     })),
   }
@@ -196,6 +197,7 @@ export async function executePlan(
   set((s) => ({ active: { ...s.active, [tid]: job }, messages: { ...s.messages, [choice.origin]: '' } }))
   let completed = 0
   let message = ''
+  let reviewing = false
   try {
     const first = plan.steps.findIndex((s) => s.id === choice.step)
     for (let index = first; index < plan.steps.length; index++) {
@@ -258,6 +260,11 @@ export async function executePlan(
         break
       }
       completed++
+      if (step.pauseAfter && summarize(after.thread, choice.origin, after.plan).next) {
+        reviewing = true
+        message = '已完成「' + step.title + '」。请先核对结果，再继续计划。'
+        break
+      }
       if (!choice.all) break
       const last = after.thread.entries.at(-1)
       if (last?.id !== result.result.message) throw Error('收到新的对话要求，已暂停后续步骤。')
@@ -271,7 +278,7 @@ export async function executePlan(
         delete active[tid]
         return { active, messages: { ...s.messages, [choice.origin]: message } }
       })
-      if (message) toast(message, 'alert')
+      if (message) toast(message, reviewing ? 'ok' : 'alert')
       else if (completed) toast('「' + plan.title + '」本次完成 ' + completed + ' 步。')
     }
   }

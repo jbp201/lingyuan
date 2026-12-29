@@ -59,6 +59,7 @@ export type Project = {
   chatBinding?: string
   preset?: 'thesis' | 'office' | 'delivery'
   starred?: boolean
+  searchNotes?: boolean
   /** Local library keys. Links never grant permission to send a document to a model. */
   linked?: string[]
   pinnedSources?: string[]

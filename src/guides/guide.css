@@ -1,0 +1,192 @@
+.ly-brief-editor {
+  width: min(610px, 100%);
+}
+.ly-brief-editor :is(.field, select, .form-stack) {
+  min-width: 0;
+}
+.ly-brief-editor select {
+  text-overflow: ellipsis;
+  width: 100%;
+}
+.ly-brief-editor small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ly-brief-editor b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.ly-brief-files b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ly-brief-examples {
+  display: grid;
+  gap: 5px;
+  margin-top: -6px;
+}
+.ly-brief-examples button {
+  text-align: left;
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 5px 2px;
+}
+.ly-brief-files,
+.ly-brief-choice {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--panel);
+  padding: 13px 15px;
+}
+.ly-brief-files > small,
+.ly-brief-review small {
+  display: block;
+  margin-top: 4px;
+}
+.ly-brief-files .ly-source-files {
+  background: var(--surface);
+}
+.ly-brief-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+.ly-brief-formats button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 8px 11px;
+}
+.ly-brief-formats [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+.ly-brief-formats small {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 50%;
+  place-items: center;
+  line-height: 18px;
+}
+.ly-brief-choice {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ly-brief-choice b {
+  display: block;
+}
+.ly-brief-choice > span {
+  display: block;
+  color: var(--accent);
+  font-weight: 560;
+  margin-top: 4px;
+}
+.ly-brief-choice p {
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: var(--muted);
+  margin: 9px 0;
+}
+.ly-brief-choice summary {
+  cursor: pointer;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.ly-brief-shortcuts {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 21px;
+}
+.ly-brief-shortcuts > span {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ly-brief-shortcuts > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ly-brief-shortcuts button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 8px 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 12px;
+}
+.ly-brief-shortcuts button svg {
+  opacity: 0.72;
+}
+.skill-hall .skill-card > .row {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.skill-hall .skill-card > .row > span:first-child {
+  margin-right: auto;
+}
+.skill-hall .skill-card .ly-brief-start {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 6px 7px;
+  border-radius: 8px;
+}
+@media (hover: hover) {
+  .skill-hall .skill-card .ly-brief-start:hover,
+  .ly-brief-shortcuts button:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .ly-brief-shortcuts button:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .ly-brief-examples button:hover {
+    text-decoration: underline;
+  }
+}
+@media (max-width: 680px) {
+  .ly-brief-shortcuts > div {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    padding-block: 4px;
+    scrollbar-width: none;
+  }
+  .ly-brief-shortcuts {
+    min-width: 0;
+    display: block;
+    margin-bottom: 14px;
+  }
+  .ly-brief-shortcuts > span {
+    margin-bottom: 6px;
+  }
+  .ly-brief-shortcuts button {
+    flex: none;
+  }
+  .ly-brief-editor .modal-foot > .btn {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .ly-brief-editor .modal-foot > .btn svg {
+    display: none;
+  }
+}

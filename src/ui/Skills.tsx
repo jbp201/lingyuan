@@ -13,7 +13,8 @@ import {
   Workflow,
 } from 'lucide-react'
 import { id, go, toast, update, useData, useUI, warn } from '../core/app'
-import { builtin, skillById, skillSearch } from '../core/skills'
+import { builtin, portableName, skillCommand, skillById, skillSearch } from '../core/skills'
+import { outputFor } from '../guides/specialists'
 import type { Skill } from '../core/types'
 import { emptyPart, type WorkPlan } from '../plans/state'
 import { platform } from '../platform'
@@ -22,11 +23,12 @@ import { Confirm, Empty, Field, IconButton, Modal, Spinner, Row, errorCaption } 
 import { icons } from './navigation'
 import { useMarket, install, loadCatalog } from '../catalog/market'
 import { Bundles } from './SkillBundles'
+import TaskForm, { Shortcuts } from '../guides/TaskForm'
 
 export function serializeSkill(s: Skill) {
   return [
     '---',
-    'name: ' + s.id,
+    'name: ' + portableName(s),
     'description: ' + JSON.stringify(s.description),
     'metadata:',
     '  lingyuan-title: ' + JSON.stringify(s.name),
@@ -227,6 +229,7 @@ const newSkill = (): Skill => ({
 })
 const PlanEditor = lazy(() => import('../plans/Editor'))
 export default function Skills() {
+  const [brief, prepare] = useState<Skill>()
   const [plan, createPlan] = useState<WorkPlan>()
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState('全部')
@@ -361,6 +364,7 @@ export default function Skills() {
             />
           </div>
         </div>
+        {tab === '发现' && group === '全部' && !query.trim() && <Shortcuts open={prepare} />}
         {online && (
           <>
             <div className="section-line">
@@ -408,6 +412,11 @@ export default function Skills() {
                           : '已安装'
                       : '内置'}
                 </span>
+                {!installable(s) && !conflict(s) && (
+                  <button className="text-btn ly-brief-start" onClick={() => prepare(s)}>
+                    填任务单
+                  </button>
+                )}
                 <button className="text-btn" onClick={() => handleSkill(s)}>
                   {actionText(s)}
                   {installable(s) ? <CloudDownload size={15} /> : <ArrowRight size={14} />}
@@ -434,15 +443,16 @@ export default function Skills() {
             }
           />
         )}
+        {brief && <TaskForm skill={brief} close={() => prepare(undefined)} />}
         {plan && (
           <Suspense fallback={<Spinner />}>
             <PlanEditor initial={plan} fromFlow="skill" close={() => createPlan(undefined)} />
           </Suspense>
         )}
-        {pick && !editing && !plan && (
+        {pick && !editing && !plan && !brief && (
           <Modal
             title={pick.name}
-            hint={'/' + pick.id + ' · ' + pick.group}
+            hint={'/' + skillCommand(pick) + ' · ' + pick.group}
             close={() => setPick(undefined)}
             foot={
               <>
@@ -460,7 +470,7 @@ export default function Skills() {
                   onClick={() =>
                     void platform
                       .saveFile(
-                        pick.id + '-SKILL.md',
+                        portableName(pick) + '-SKILL.md',
                         'text/markdown',
                         new TextEncoder().encode(serializeSkill(pick)),
                       )
@@ -479,7 +489,7 @@ export default function Skills() {
                         : {
                             skill: {
                               ...pick,
-                              id: pick.id + '-' + id().slice(0, 4),
+                              id: portableName(pick).slice(0, 54) + '-' + id().slice(0, 4),
                               name: pick.name + ' 副本',
                             },
                           },
@@ -538,6 +548,7 @@ export default function Skills() {
             )}
             {[
               'game-modeler',
+              '_ly_scene-builder',
               'motion-script',
               'pivot-guide',
               'clip-coach',
@@ -557,6 +568,12 @@ export default function Skills() {
             {!installable(pick) && !conflict(pick) && (
               <div className="group-list">
                 <Row
+                  title="填写任务单"
+                  icon={icons.list}
+                  note="选材料和交付格式，再放入草稿或做成计划"
+                  onClick={() => prepare(pick)}
+                />
+                <Row
                   title="用技能创建计划"
                   icon={Workflow}
                   note="为不同步骤分配技能，核对后再执行"
@@ -571,6 +588,7 @@ export default function Skills() {
                           ...emptyPart(),
                           title: pick.name,
                           role: pick.id,
+                          product: outputFor(pick.id),
                           task: pick.description || pick.examples[0] || '',
                         },
                       ],

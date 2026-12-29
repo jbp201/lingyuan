@@ -112,6 +112,7 @@ export function readPlan(raw: WorkPlan | undefined, clean: Clean): WorkPlan | un
       check: clean(s.check.slice(0, 260)),
     }
     if (s.mark === 'manual' || s.mark === 'skipped') step.mark = s.mark
+    if (s.pauseAfter === true) step.pauseAfter = true
     if (
       typeof s.sourceCount === 'number' &&
       Number.isInteger(s.sourceCount) &&

@@ -94,12 +94,10 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
   const next = candidates[0]
   const repeat = !!next?.attempts.length
   const retryIndex = candidates.findIndex((r) => r.attempts.length)
-  const available =
-    all && !repeat
-      ? retryIndex > 0
-        ? candidates.slice(0, retryIndex)
-        : candidates
-      : candidates.slice(0, 1)
+  const confirmedRange = retryIndex > 0 ? candidates.slice(0, retryIndex) : candidates
+  const pauseAt = confirmedRange.findIndex((row) => row.step.pauseAfter)
+  const continuous = pauseAt < 0 ? confirmedRange : confirmedRange.slice(0, pauseAt + 1)
+  const available = all && !repeat ? continuous : candidates.slice(0, 1)
   const actors = available.map((r) => choose(r.step))
   const needsChoice = actors.some((a, i) => !a.binding && !available[i].step.binding)
   const problem = actors.find((a) => a.problem)?.problem
@@ -161,7 +159,7 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
       {repeat && (
         <p className="alert-panel">上次可能已完成部分操作。请先检查原文件和作品，避免重复创建。</p>
       )}
-      {!repeat && candidates.length > 1 && (
+      {!repeat && continuous.length > 1 && (
         <div className="ly-run-range" role="group" aria-label="本次执行范围">
           <button aria-pressed={!all} onClick={() => together(false)}>
             只做下一步
@@ -170,6 +168,9 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
             按顺序连续执行
           </button>
         </div>
+      )}
+      {available.at(-1)?.step.pauseAfter && candidates.length > available.length && (
+        <p className="footnote">已安排在「{available.at(-1)?.step.title}」之后暂停。请核对结果再继续。</p>
       )}
       {combinations.size > 1 && (
         <p className="alert-panel">
@@ -451,6 +452,7 @@ export function PlanCard({ thread, entry }: Ref) {
                   <b>{step.title}</b>
                   <small>
                     {products[step.product]}
+                    {step.pauseAfter && i < total - 1 && ' · 核对后继续'}
                     {!thread.origin && step.role && ' · ' + (skillById(step.role)?.name || '技能已移除')}
                     {r.attempts.length > 1 ? ' · 第 ' + r.attempts.length + ' 次' : ''}
                   </small>

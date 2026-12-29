@@ -18,8 +18,14 @@ export const kindLabels = {
   research: '文献库',
   pdf: 'PDF',
 }
-export function workTools(project?: string, created?: (item: Artifact) => void): Tool[] {
+export function workTools(
+  project?: string,
+  created?: (item: Artifact) => void,
+  localInquiry = false,
+): Tool[] {
   const owner = scope()
+  const search = () =>
+    !!project && localInquiry && data().projects.some((p) => p.id === project && p.searchNotes)
   return [
     {
       name: 'create_work',
@@ -114,7 +120,7 @@ export function workTools(project?: string, created?: (item: Artifact) => void):
         return new Date().toString() + ' ' + Intl.DateTimeFormat().resolvedOptions().timeZone
       },
     },
-    ...(project
+    ...(search()
       ? [
           {
             name: 'project_notes',
@@ -123,7 +129,9 @@ export function workTools(project?: string, created?: (item: Artifact) => void):
             parameters: params({ keyword: string }),
             async execute(args: Record<string, unknown>) {
               if (owner !== scope()) throw new Error('项目已切换')
+              if (!search()) throw Error('项目笔记检索已关闭。')
               const q = String(args.keyword).toLowerCase()
+              if (!q.trim()) throw Error('请给出具体检索关键词。')
               return JSON.stringify(
                 data()
                   .notes.filter(
