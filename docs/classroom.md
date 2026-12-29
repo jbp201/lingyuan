@@ -1,5 +1,7 @@
 # 灵元课堂资料包
 
+课前可先打印[一页上手卡](https://tonkenbyg.com/lingyuan/quickstart.pdf)，用两枚二维码分别打开灵元下载页与课堂资料页。
+
 [下载页面](https://tonkenbyg.com/lingyuan/samples.html#classroom) · [学生包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Student.zip) · [教师包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Teacher.zip) · [校验值](https://tonkenbyg.com/lingyuan/classroom/SHA256SUMS.txt)
 
 每套资料围绕相同的 16 个练习。课堂笔记、研究资料、通知、问卷、工单、字幕与三维演示都用模拟内容。可以先在[灵元精选](https://tonkenbyg.com/lingyuan/#skill-lecture-proof)做一道课堂笔记题，熟悉题型。教学资料单独更新，安装灵元 3.3.0 后也可直接在客户端里做这些练习。
