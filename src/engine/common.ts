@@ -57,10 +57,23 @@ export class EngineError extends Error {
     readonly code: string,
     readonly status?: number,
     readonly requestId?: string,
+    readonly retryAt?: number,
   ) {
     super(message)
     this.name = 'EngineError'
   }
+}
+
+export function retryTime(reply: HttpReply, now = Date.now()) {
+  const value = header(reply, 'retry-after')?.trim()
+  if (!value) return
+  if (/^\d+$/.test(value)) {
+    const delay = Number(value) * 1000
+    if (Number.isSafeInteger(now + delay)) return now + delay
+    return
+  }
+  const date = Date.parse(value)
+  if (Number.isFinite(date) && date >= now) return date
 }
 
 export function remoteError(data: unknown, reply: HttpReply, privateValues: string[] = []): EngineError {
@@ -91,11 +104,16 @@ export function remoteError(data: unknown, reply: HttpReply, privateValues: stri
         /(?:not (?:supported|allowed|enabled|available|implemented)|unsupported|does(?:n['’]?t| not) support|unknown (?:parameter|field)|unrecognized|不支持|无法使用|未开放|不可用|尚未启用)/i.test(
           message,
         )))
+  const retryAt = status === 429 ? retryTime(reply) : undefined
+  const hint = retryAt
+    ? ' 请在 ' + Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)) + ' 秒后再试。'
+    : ''
   return new EngineError(
-    redact(message, privateValues).slice(0, 640),
+    redact(message, privateValues).slice(0, 560) + hint,
     rejectsTools ? 'tool_support' : 'provider',
     status,
     requestId(reply),
+    retryAt,
   )
 }
 

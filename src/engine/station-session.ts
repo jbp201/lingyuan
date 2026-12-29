@@ -81,7 +81,71 @@ export class Session {
     })
   }
 
-  lease(id: number): AbortSignal {
+  private readonly modelKeys = new Map<
+    number,
+    { key: string; expires: number; timer: ReturnType<typeof setTimeout> }
+  >()
+  private keyWaitUntil = 0
+
+  private dropKey(id: number) {
+    const previous = this.modelKeys.get(id)
+    if (!previous) return
+    clearTimeout(previous.timer)
+    this.modelKeys.delete(id)
+  }
+
+  /** Station.acquire serializes lookups and rechecks scope, token, group and model
+   * on every turn. This short-lived value never goes in encode() or the UI. */
+  async modelKey(id: number, signal: AbortSignal) {
+    check(signal)
+    let current = this.modelKeys.get(id)
+    if (current && current.expires <= Date.now()) {
+      this.dropKey(id)
+      current = undefined
+    }
+    if (!current) {
+      const blocked = () => {
+        const left = Math.max(1, Math.ceil((this.keyWaitUntil - Date.now()) / 1000))
+        return new EngineError(
+          '站点暂时限制读取模型令牌。本次没有发送给模型，请至少等 ' + left + ' 秒后再尝试。',
+          'token_rate',
+          429,
+          undefined,
+          this.keyWaitUntil,
+        )
+      }
+      if (Date.now() < this.keyWaitUntil) throw blocked()
+      let raw: string
+      try {
+        const reply = await this.request('/api/token/' + id + '/key', signal, 'POST')
+        check(signal)
+        raw = str(object(reply.data).key)
+      } catch (error) {
+        if (error instanceof EngineError && error.status === 429) {
+          this.keyWaitUntil = error.retryAt ?? Date.now() + 60_000
+          throw blocked()
+        }
+        throw error
+      }
+      if (!raw || /[\s*•\p{Cc}]/u.test(raw))
+        throw new EngineError('无法取得令牌，请核对账号权限。', 'token')
+      const lifetime = 300_000
+      const timer = setTimeout(() => this.dropKey(id), lifetime)
+      if (typeof timer === 'object' && 'unref' in timer) timer.unref()
+      current = { key: raw.startsWith('sk-') ? raw : 'sk-' + raw, expires: Date.now() + lifetime, timer }
+      this.modelKeys.set(id, current)
+    }
+    const acquired = current
+    return {
+      key: acquired.key,
+      signal: this.lease(id),
+      forget: () => {
+        if (this.modelKeys.get(id) === acquired) this.dropKey(id)
+      },
+    }
+  }
+
+  private lease(id: number): AbortSignal {
     const existing = this.leases.get(id)
     if (existing) return existing.signal
     const created = new AbortController()
@@ -90,6 +154,9 @@ export class Session {
   }
 
   revoke(id?: number): void {
+    if (id === undefined) {
+      for (const token of this.modelKeys.keys()) this.dropKey(token)
+    } else this.dropKey(id)
     for (const [token, controller] of this.leases) {
       if (id === undefined || token === id) {
         controller.abort(new EngineError('账号或令牌已更换，已停止本次任务。', 'revoked'))

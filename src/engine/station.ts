@@ -368,11 +368,7 @@ export class Station implements StationClient {
       if (!matched || !(await this.groupModels(session, route.group, signal)).includes(route.model)) {
         throw new EngineError('当前分组、令牌或协议不支持此模型。', 'model')
       }
-      const key = str(
-        object((await session.request('/api/token/' + token.id + '/key', signal, 'POST')).data).key,
-      )
-      if (!key || /[\s*•]/u.test(key)) throw new EngineError('无法取得令牌，请核对账号权限。', 'token')
-      return { key: key.startsWith('sk-') ? key : 'sk-' + key, signal: session.lease(token.id) }
+      return session.modelKey(token.id, signal)
     })
   }
 }

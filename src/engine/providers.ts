@@ -10,6 +10,7 @@ export type Connection = {
   headers: Record<string, string>
   key: string
   signal: AbortSignal
+  forget?: () => void
 }
 
 function privateSlot(route: DirectRoute): string {
@@ -141,13 +142,14 @@ export class Providers {
   async connect(route: Route, signal: AbortSignal): Promise<Connection> {
     check(signal)
     const url = modelUrl(route)
-    const { key, signal: lease } =
+    const grant =
       route.kind === 'station'
         ? await this.station.acquire(route, signal)
         : await this.credential(route, signal)
+    const { key, signal: lease } = grant
     check(signal)
     check(lease)
     if (!key) throw new EngineError('此服务尚未设置密钥，或服务地址已经更改。', 'api_key')
-    return { url, headers: auth(key, route.protocol), key, signal: lease }
+    return { url, headers: auth(key, route.protocol), ...grant }
   }
 }

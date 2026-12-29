@@ -79,6 +79,7 @@ async function submit({
       controller.signal,
     )
     receipt.requestId = requestId(response)
+    if (response.status === 401 || response.status === 403) connection.forget?.()
     if (response.status < 200 || response.status >= 300) {
       const raw = await interruptible(
         readBody(response.body, controller.signal, 1_000_000),
