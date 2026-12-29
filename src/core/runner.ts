@@ -5,6 +5,7 @@ import { priorRequest, settleSteps } from './recovery'
 import { offerDelivery, replyDirection, replyStyles, type ReplyKind } from '../delivery/compatibility'
 import { analysisContext, analysisFiles } from '../python/agent/context'
 import { webCapability } from '../engine/web-sources'
+import { webWorkFor, webWorkPrompt } from '../web-work/intent'
 import {
   data,
   update,
@@ -691,6 +692,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
   const papers = paperRecorder(runId)
   const outputs: FileSet[] = []
   const canDeliver = deliverableTurn(user)
+  const webWork = webWorkFor(user)
   let text = '',
     reasoning = '',
     info: string | undefined
@@ -781,6 +783,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       ...(work?.tools() ?? []),
     ]
     const context = [user.writing ? writingInstruction : system(thread, user)]
+    if (webWork) context.push(webWorkPrompt(webWork))
     if (windowTask && thread.private && user.windowTask && !user.sentBy && !thread.origin) {
       const computer = computerTools(account, tid)
       if (!computer.length) throw Error('窗口授权已结束，请重新选择窗口。')
@@ -922,6 +925,18 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     )
     if (!current()) return
     if (frame) clearTimeout(frame)
+    let webNotice: string | undefined
+    if (webWork && r.status === 'completed' && !control.signal.aborted) {
+      try {
+        const { buildWebWork } = await import('../web-work/produce')
+        const outcome = await buildWebWork(webWork, account, user.text, r, control.signal)
+        if (outcome.item) artifacts.push(outcome.item)
+        webNotice = outcome.notice
+      } catch (error) {
+        if (!control.signal.aborted) webNotice = '已保留联网回答，未能生成文件。' + safeError(error)
+      }
+      if (!current()) return
+    }
     const missingRevision =
       focusedRevision &&
       user.mode === 'execute' &&
@@ -929,7 +944,14 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       !artifacts.length &&
       !outputs.length
     revise(tid, runId, {
-      state: r.status === 'completed' ? 'done' : r.status === 'cancelled' ? 'stopped' : 'failed',
+      state:
+        webWork && control.signal.aborted
+          ? 'stopped'
+          : r.status === 'completed'
+            ? 'done'
+            : r.status === 'cancelled'
+              ? 'stopped'
+              : 'failed',
       text: r.text || text,
       thinking: r.reasoning || reasoning,
       usage: r.usage,
@@ -941,6 +963,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       info:
         [
           missingRevision && '本轮没有生成修订副本，原件保持不变。',
+          webNotice,
           user.onlyReply && '独立请求 · ' + replyStyles[user.onlyReply] + ' · 未调用模型工具',
           info,
         ]

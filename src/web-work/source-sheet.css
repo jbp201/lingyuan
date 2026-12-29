@@ -1,0 +1,76 @@
+.ly-web-ledger,
+.ly-web-ledger-actions,
+.ly-web-tick,
+.ly-web-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ly-web-ledger {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.ly-web-ledger-actions,
+.ly-web-tick {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-web-ledger .ly-web-make,
+.ly-web-ledger .text-btn {
+  min-height: 36px;
+}
+.ly-web-filter {
+  min-width: 0;
+  flex: 1 1 224px;
+  border-radius: 10px;
+  color: var(--muted);
+  background: var(--panel);
+  padding-inline: 11px;
+}
+.ly-web-filter:focus-within {
+  outline: 2px solid var(--accent);
+}
+.ly-web-filter input {
+  background: none;
+  border: 0;
+  outline: 0;
+  flex: 1;
+  padding: 0;
+  font-size: 14px;
+  min-height: 40px;
+  min-width: 0;
+  color: var(--text);
+}
+.ly-web-tick {
+  cursor: pointer;
+  min-height: 32px;
+}
+.ly-web-tick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  margin: 0;
+  flex: none;
+}
+.ly-web-tick span {
+  overflow-wrap: anywhere;
+}
+.ly-web-tick:has(input:checked) {
+  color: var(--accent);
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .ly-web-filter input,
+  .ly-web-ledger .text-btn,
+  .ly-web-tick {
+    min-height: 44px;
+  }
+  .ly-web-ledger-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ly-web-ledger {
+    gap: 4px;
+  }
+}

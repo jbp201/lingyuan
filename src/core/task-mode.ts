@@ -92,6 +92,19 @@ function destination(text: string): WorkFormat | undefined {
   }
 }
 
+/** A specific negative instruction wins over a format name elsewhere in the request. */
+export function declinedFile(raw: string) {
+  const compact = raw.replace(/\s+/gu, '')
+  return (
+    /(?:不要|不用|无需|暂不|不必|不想|请勿|别)(?:再|替我|给我|另外|自动|直接|实际|帮我){0,4}(?:做成|制作|创建|生成|输出|提供|交付|整理成|写成|转成|另存为?|保存为?|导出为?)?(?:新的?|单独的?|一份|任何|可下载的?){0,3}(?:文件|文档|表格|工作簿|演示稿|演示文稿|简报|报告|word|docx?|pptx?|pdf|excel|xlsx?)|(?:不用|不要|无需|请勿)(?:再)?(?:另存|写入|保存|导出|落盘)/iu.test(
+      compact,
+    ) ||
+    /\b(?:do not|don't|never)\s+(?:make|generate|write|create|save|export)\s+(?:a(?:ny)?\s+)?(?:files?|docx?|xlsx?|word|pptx?|pdf|documents?)\b/iu.test(
+      raw,
+    )
+  )
+}
+
 /** This is a hint for the tool palette and local file recovery, never authorization. */
 export function taskHint(input: string): TaskHint {
   const text = input
@@ -104,12 +117,13 @@ export function taskHint(input: string): TaskHint {
       text,
     )
   const explain =
-    !wantingFile &&
-    (noChanges.test(text) ||
-      (advicePattern.test(text) &&
-        !/直接(?:生成|保存|帮我做|创建|输出)|并(?:生成|保存|创建|导出)|and (?:create|save|make)/iu.test(
-          text,
-        )))
+    declinedFile(text) ||
+    (!wantingFile &&
+      (noChanges.test(text) ||
+        (advicePattern.test(text) &&
+          !/直接(?:生成|保存|帮我做|创建|输出)|并(?:生成|保存|创建|导出)|and (?:create|save|make)/iu.test(
+            text,
+          ))))
   const code = filePattern.test(text)
   const target = destination(text)
   const requestedPaper =

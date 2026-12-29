@@ -78,6 +78,7 @@ import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../c
 import { moveChat } from '../core/move-space'
 import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
+import { webNames, webTarget } from '../web-work/intent'
 import { busy, modeHelp, sendDraft, stopEntry } from '../core/runner'
 import { composerNames as modeLabels, composeModes, requestRoute, taskHint } from '../core/task-mode'
 import { useAccount } from '../core/models'
@@ -262,6 +263,7 @@ export function Composer({ thread }: { thread?: Thread }) {
   const reauth = useAccount((s) => s.reauth) && plan.saved?.route.kind === 'station'
   const promptRoute = binding && requestRoute(binding.route, mode === 'auto' ? 'execute' : mode, station)
   const kind = webCapability(binding?.route)
+  const onlineDocument = webTarget(mode, web, draft)
   const [menu, setMenu] = useState<
     | 'add'
     | 'mode'
@@ -773,7 +775,8 @@ export function Composer({ thread }: { thread?: Thread }) {
             </div>
           )}
           <p className="footnote">
-            请避免发送私有链接和含口令的网址。联网查证使用对话模式，切换到执行或规划会关闭此功能。
+            「智能」下可以要求查询资料并制作 Word、Excel、PPT 或
+            PDF。有网页出处时，灵元会在本机排版。仅需回答可选「对话」。请避免发送私有链接和含口令的网址。
           </p>
         </Modal>
       )}
@@ -884,6 +887,7 @@ export function Composer({ thread }: { thread?: Thread }) {
             <button className="chip selected" onClick={() => show({ web: 'off' })}>
               <Globe2 size={14} />
               {web === 'links' ? '阅读链接' : '联网查证'}
+              {onlineDocument && ' · ' + webNames[onlineDocument]}
               <X size={13} />
             </button>
           )}

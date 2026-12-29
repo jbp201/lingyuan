@@ -1,57 +1,35 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpRight, Bookmark, Copy, Globe2, SquareArrowOutUpRight } from 'lucide-react'
-import type { WebSource } from '../engine'
-import type { ChatEntry } from '../core/types'
-import { openStudio, update, id, toast, short, warn } from '../core/app'
+import { ArrowUpRight, Bookmark, Copy, Globe2, Search, SquareArrowOutUpRight, Table2 } from 'lucide-react'
+import type { ChatEntry, Thread } from '../core/types'
+import { openStudio, update, id, toast, short, warn, patchThread, scope, threadById } from '../core/app'
+import { notifyThread } from '../core/runner'
 import { copyText } from '../core/clipboard'
 import { platform } from '../platform'
-import { IconButton, Modal } from './primitives'
-function uniqueSources(m: ChatEntry) {
-  const map = new Map<string, WebSource>()
-  for (const item of m.sharedSources || []) map.set(item.url, item)
-  for (const round of m.rounds || []) {
-    for (const item of round.web?.sources || []) {
-      const old = map.get(item.url)
-      if (!old || item.cited) map.set(item.url, item)
-    }
-  }
-  return [...map.values()].sort((a, b) => Number(b.cited) - Number(a.cited))
-}
-export function sourceList(entry: ChatEntry) {
-  const list = uniqueSources(entry)
-  if (!list.length) return ''
-  const cited = list.filter((s) => s.cited)
-  return (
-    '\n\n## ' +
-    (cited.length ? '引用来源' : '检索材料') +
-    '\n\n' +
-    (cited.length ? cited : list)
-      .map(
-        (v, i) =>
-          i + 1 + '. [' + v.title.replace(/[\\[\]\r\n]/g, ' ') + '](' + v.url.replaceAll(')', '%29') + ')',
-      )
-      .join('\n')
-  )
-}
-function contextText(entry: ChatEntry, source: WebSource) {
-  const first = source.at[0]
-  if (!first || first.from >= entry.text.length || first.to > entry.text.length) return ''
-  let fragment = entry.text.slice(first.from, first.to).trim()
-  if (fragment.length < 10)
-    fragment = entry.text.slice(Math.max(0, first.from - 52), Math.min(entry.text.length, first.to + 8))
-  return short(fragment, 260)
-}
-export function Sources({ entry }: { entry: ChatEntry }) {
+import { IconButton, Modal, Spinner } from './primitives'
+import { uniqueSources, sourceList, contextText, sourceSheet, preferredSources } from '../web-work/sources'
+import '../web-work/source-sheet.css'
+export { sourceList }
+
+export function Sources({ entry, thread }: { entry: ChatEntry; thread?: Thread }) {
   const [open, setOpen] = useState(false)
   const [full, all] = useState(false)
+  const [selected, choose] = useState<Set<string>>()
+  const [saving, wait] = useState(false)
+  const [query, find] = useState('')
   const sources = useMemo(() => uniqueSources(entry), [entry.rounds, entry.sharedSources])
   const chosen = sources.filter((s) => s.cited)
   const reads = entry.rounds?.reduce((count, r) => count + (r.web?.calls || 0), 0) || 0
   if (!sources.length) {
     if (!entry.web || entry.web === 'off' || entry.state !== 'done') return null
-    return <p className="footnote">已开启联网选项，服务没有返回可核对的网页引用。</p>
+    return <p className="footnote">服务没有返回可核对的网页出处，本次只保留回答。</p>
   }
   const summary = sourceList(entry)
+  const close = () => {
+    if (saving) return
+    setOpen(false)
+    choose(undefined)
+    find('')
+  }
   const note = () => {
     const title = '网页资料 · ' + short(entry.text || sources[0].title, 30)
     const item = {
@@ -63,10 +41,67 @@ export function Sources({ entry }: { entry: ChatEntry }) {
       content: entry.text + summary,
     }
     update((s) => ({ notes: [item, ...s.notes] }))
-    setOpen(false)
+    close()
     toast('已将回复和来源保存到资料笔记')
   }
-  const list = chosen.length && !full ? chosen : sources
+  const words = query.trim().toLowerCase().split(/\s+/u)
+  const list = selected
+    ? sources.filter((s) =>
+        words.every((word) =>
+          [s.title, s.url, s.date, s.snippet].some((field) => field.toLowerCase().includes(word)),
+        ),
+      )
+    : chosen.length && !full
+      ? chosen
+      : sources
+  const picks = selected ? sources.filter((s) => selected.has(s.url)) : []
+  const include = (urls: string[], add: boolean) => {
+    choose((prev) => {
+      const next = new Set(prev)
+      for (const url of urls) {
+        if (add) next.add(url)
+        else next.delete(url)
+      }
+      return next
+    })
+  }
+  const complete = !!list.length && list.every((s) => selected?.has(s.url))
+  const makeSheet = async () => {
+    if (saving || !picks.length) return
+    const owner = scope()
+    wait(true)
+    try {
+      const { createWork } = await import('../studio/library')
+      if (owner !== scope()) return
+      const title = '来源核对表 · ' + short(thread?.title || picks[0].title, 48)
+      const work = await createWork(
+        title,
+        { kind: 'sheet', active: 0, sheets: [sourceSheet(picks, entry.text)] },
+        owner,
+      )
+      if (owner !== scope()) return
+      if (thread && !thread.origin && threadById(thread.id)?.entries.some((item) => item.id === entry.id)) {
+        patchThread(thread.id, (t) => ({
+          updated: Math.max(t.updated + 1, Date.now()),
+          entries: t.entries.map((m) =>
+            m.id !== entry.id
+              ? m
+              : {
+                  ...m,
+                  artifacts: [...(m.artifacts ?? []), { id: work.id, title: work.title, kind: 'sheet' }],
+                },
+          ),
+        }))
+        notifyThread(thread.id, true)
+      }
+      setOpen(false)
+      openStudio({ kind: 'sheet', itemId: work.id })
+    } catch (err) {
+      if (owner === scope()) warn(err)
+    } finally {
+      wait(false)
+    }
+  }
   return (
     <>
       <div className="source-links">
@@ -91,55 +126,145 @@ export function Sources({ entry }: { entry: ChatEntry }) {
       </div>
       {open && (
         <Modal
-          title="网页来源"
-          close={() => setOpen(false)}
+          title={selected ? '来源核对表' : '网页来源'}
+          close={close}
           hint={
-            '模型返回 ' +
-            sources.length +
-            ' 个网页' +
-            (reads ? '，进行了 ' + reads + ' 次联网操作' : '') +
-            '。请打开原文核对。'
+            selected
+              ? '在本机生成 Excel，包含出处、摘要、回答片段和核对栏。勾选后仍需阅读原文。'
+              : '模型返回 ' +
+                sources.length +
+                ' 个网页' +
+                (reads ? '，进行了 ' + reads + ' 次联网操作' : '') +
+                '。请打开原文核对。'
           }
           foot={
-            <>
-              <IconButton label="复制来源" icon={Copy} onClick={() => void copyText(summary).catch(warn)} />
-              <button className="btn" onClick={note}>
-                <Bookmark size={14} />
-                保存笔记
-              </button>
-              <button
-                className="btn primary"
-                onClick={() =>
-                  openStudio({ kind: 'document', title: '资料整理', text: entry.text + summary })
-                }
-              >
-                转为文稿
-              </button>
-            </>
+            selected ? (
+              <>
+                <button
+                  className="text-btn"
+                  onClick={() => {
+                    choose(undefined)
+                    find('')
+                  }}
+                  disabled={saving}
+                >
+                  返回来源
+                </button>
+                <button
+                  className="btn primary"
+                  onClick={() => void makeSheet()}
+                  disabled={!picks.length || saving}
+                >
+                  {saving ? <Spinner /> : <Table2 size={16} />} 生成 Excel · {picks.length}
+                </button>
+              </>
+            ) : (
+              <>
+                <IconButton
+                  label="复制来源"
+                  icon={Copy}
+                  onClick={() => void copyText(summary).catch(warn)}
+                />
+                <button className="btn" onClick={note}>
+                  <Bookmark size={14} />
+                  保存笔记
+                </button>
+                <button
+                  className="btn primary"
+                  onClick={() =>
+                    openStudio({ kind: 'document', title: '资料整理', text: entry.text + summary })
+                  }
+                >
+                  转为文稿
+                </button>
+              </>
+            )
           }
         >
-          {chosen.length > 0 && chosen.length < sources.length && (
-            <div className="switch-tabs">
-              <button data-active={!full} onClick={() => all(false)}>
-                已引用 {chosen.length}
-              </button>
-              <button data-active={full} onClick={() => all(true)}>
-                全部检索 {sources.length}
-              </button>
-            </div>
-          )}
+          <div className="ly-web-ledger">
+            {selected ? (
+              <>
+                <label className="ly-web-filter">
+                  <Search size={16} />
+                  <input
+                    aria-label="搜索网页来源"
+                    type="search"
+                    placeholder="标题、网站、日期或摘要"
+                    value={query}
+                    onChange={(e) => find(e.target.value)}
+                  />
+                </label>
+                <div className="ly-web-ledger-actions">
+                  <span>
+                    {list.length} 条 · 已选 {picks.length}
+                  </span>
+                  <button
+                    className="text-btn"
+                    disabled={!list.length || saving}
+                    onClick={() =>
+                      include(
+                        list.map((s) => s.url),
+                        !complete,
+                      )
+                    }
+                  >
+                    {complete ? '取消本组勾选' : '全选本组'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                {chosen.length > 0 && chosen.length < sources.length && (
+                  <div className="switch-tabs">
+                    <button data-active={!full} onClick={() => all(false)}>
+                      已引用 {chosen.length}
+                    </button>
+                    <button data-active={full} onClick={() => all(true)}>
+                      全部检索 {sources.length}
+                    </button>
+                  </div>
+                )}
+                <button
+                  className="text-btn ly-web-make"
+                  disabled={entry.state === 'running'}
+                  onClick={() =>
+                    choose(new Set((full ? sources : preferredSources(sources)).map((s) => s.url)))
+                  }
+                >
+                  <Table2 size={16} /> 做来源核对表
+                </button>
+              </>
+            )}
+          </div>
+          {selected && !list.length && <p className="footnote">没有匹配的网页。清空关键词查看全部来源。</p>}
           {list.map((s, index) => {
-            const fragment = contextText(entry, s)
+            const fragment = contextText(entry.text, s)
             return (
               <article key={s.url} className="source-preview">
-                <small>
-                  {index + 1} · {new URL(s.url).hostname}
-                  {s.date ? ' · ' + s.date.slice(0, 10) : ''}
-                </small>
+                {selected ? (
+                  <label className="ly-web-tick">
+                    <input
+                      type="checkbox"
+                      disabled={saving}
+                      checked={selected.has(s.url)}
+                      aria-label={'选择 ' + s.title}
+                      onChange={(e) => include([s.url], e.target.checked)}
+                    />
+                    <span>
+                      {s.cited ? '回答有引用' : '仅检索到'}　{new URL(s.url).hostname}
+                      {s.date ? ' · ' + s.date.slice(0, 10) : ''}
+                    </span>
+                  </label>
+                ) : (
+                  <small>
+                    {index + 1} · {new URL(s.url).hostname}
+                    {s.date ? ' · ' + s.date.slice(0, 10) : ''}
+                  </small>
+                )}
                 <a
                   href={s.url}
-                  onClick={(e) => {
-                    e.preventDefault()
+                  onClick={(event) => {
+                    event.preventDefault()
                     void platform.openUrl(s.url).catch(warn)
                   }}
                 >

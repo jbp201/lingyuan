@@ -691,7 +691,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <ContinueTask thread={t} answer={m} edit={edit} />
         </Suspense>
       )}
-      <Sources entry={m} />
+      <Sources entry={m} thread={t} />
       {m.planStep && <StepFollowUp entry={m} thread={t} />}
       {m.steps
         ?.filter((step) => step.status === 'success' && step.reference?.startsWith('planner:'))

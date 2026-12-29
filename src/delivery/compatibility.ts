@@ -43,7 +43,7 @@ export function offerDelivery(
     return { reason: 'no-file', kind }
 }
 
-const formats: Record<WorkFormat, string> = {
+export const formats: Record<WorkFormat, string> = {
   slides:
     '每页使用一行 ## 标题 开始。标题后先放 2 至 4 个简短可见要点，每个要点用 - 起行。表格可以直接写 Markdown 表格。需要讲稿时放在每页最后一行，以 > 讲者备注： 开头。严格遵守页数要求，正文可直接投影。不要输出制作建议。',
   document:
