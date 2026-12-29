@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Braces,
   CheckCheck,
+  ChevronDown,
   Download,
   Eye,
   FilePlus2,
@@ -21,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { Confirm, IconButton, Modal, Row } from '../ui/primitives'
+import { openFolders } from '../folders/state'
 import { MonitorSmartphone } from 'lucide-react'
 import type { CodeWorkspace, CodeState, LocalCommand } from './workspace'
 import { dirty } from './workspace'
@@ -130,7 +132,7 @@ function ProjectView({
         lastPage ??
         state.files.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.path)
   const runnable = active && scriptKind(active.path)
-  const busy = state.writing || state.running || reviewingBatch
+  const busy = state.opening || state.writing || state.running || reviewingBatch
   const savingBatch = state.draftBatch?.entries.some((entry) => entry.next.path === state.active)
   const saveLabel = savingBatch
     ? state.draftBatch?.kind === 'restore'
@@ -418,7 +420,20 @@ function ProjectView({
             narrow() ? drawer(!mobile) : toggle(!rail)
           }}
         />
-        <strong title={project.location || project.name}>{project.name}</strong>
+        <strong>
+          <button
+            type="button"
+            className="lyc-folder-title"
+            title={project.location || project.name}
+            aria-label={'查看 ' + project.name + ' 的文件夹与对话'}
+            aria-haspopup="dialog"
+            disabled={busy}
+            onClick={() => openFolders({ intent: 'browse', folderId: project.id })}
+          >
+            <span>{project.name}</span>
+            <ChevronDown size={14} />
+          </button>
+        </strong>
         <div className="lyc-actions">
           <IconButton icon={FilePlus2} label="新建文件" onClick={() => create(true)} disabled={busy} />
           <button
@@ -895,7 +910,7 @@ export default function CodeDesk(props: CodeDeskProps) {
     [workspace],
   )
   return (
-    <div data-code-desk="" className="lyc-root">
+    <div data-code-desk="" className="lyc-root" inert={state.opening} aria-busy={state.opening}>
       {state.error && (
         <div role="alert" className="lyc-warning">
           <span>{state.error}</span>

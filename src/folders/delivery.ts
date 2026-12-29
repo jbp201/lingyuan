@@ -14,8 +14,15 @@ export async function saveToFolder(
   const owner = scope()
   ensureOwner(owner)
   try {
-    if (isDesktop && selection && /^[0-9a-f]{64}$/i.test(selection.id)) {
+    if (isDesktop && selection) {
       deliveryExtension(name)
+      if (
+        !/^[0-9a-f]{64}$/i.test(selection.id) &&
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selection.id)
+      )
+        throw new Error('文件夹记录无效，请重新选择。')
+    }
+    if (isDesktop && selection && /^[0-9a-f]{64}$/i.test(selection.id)) {
       await ensureFolderReady(selection)
       ensureOwner(owner)
       const workspace = await getWorkspace()
@@ -26,8 +33,10 @@ export async function saveToFolder(
     await platform.saveFile(name, mime, bytes)
     return { name, inFolder: false }
   } catch (error) {
-    if ((error as { code?: string })?.code === 'CANCELLED' ||
-        (error instanceof Error && (error.name === 'AbortError' || /^已取消保存[。.]?$/.test(error.message))))
+    if (
+      (error as { code?: string })?.code === 'CANCELLED' ||
+      (error instanceof Error && (error.name === 'AbortError' || /^已取消保存[。.]?$/.test(error.message)))
+    )
       return
     throw error
   }

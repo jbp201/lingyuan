@@ -7,10 +7,12 @@ import {
   Folder,
   FolderOpen,
   FolderUp,
+  MessageSquare,
   Trophy,
   Trash2,
 } from 'lucide-react'
 import { Confirm, IconButton, Modal } from '../ui/primitives'
+import { openFolders } from '../folders/state'
 import type { CodeState, CodeWorkspace } from './workspace'
 import type { LocalCard } from './sandbox'
 import { templates, type Template } from './templates'
@@ -185,6 +187,47 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
             )}
           </div>
         </div>
+        {state.recentIssue && (
+          <div className="lyc-warning" role="alert">
+            <span>{state.recentIssue}</span>
+            <button className="text-btn" onClick={() => perform(() => workspace.refreshRecent())}>
+              刷新
+            </button>
+          </div>
+        )}
+        {workspace.desktop && state.desktopFolders.length > 0 && (
+          <section className="lyc-folder-recents">
+            <div className="lyc-folder-heading">
+              <h2>
+                最近的文件夹 <span>{state.desktopFolders.length}</span>
+              </h2>
+              <button type="button" className="text-btn" onClick={() => openFolders({ intent: 'browse' })}>
+                全部文件夹与对话
+              </button>
+            </div>
+            {state.desktopFolders.slice(0, 5).map((item) => (
+              <div key={item.id} className="lyc-local">
+                <button
+                  type="button"
+                  disabled={state.opening}
+                  title={item.location}
+                  onClick={() => perform(() => workspace.reopenFolder(item.id))}
+                >
+                  <FolderOpen size={18} />
+                  <b>{item.name}</b>
+                  <small>{item.location}</small>
+                  <time>{new Date(item.updated).toLocaleDateString()}</time>
+                </button>
+                <IconButton
+                  icon={MessageSquare}
+                  label={'查看 ' + item.name + ' 的对话'}
+                  disabled={state.opening}
+                  onClick={() => openFolders({ intent: 'browse', folderId: item.id })}
+                />
+              </div>
+            ))}
+          </section>
+        )}
         <section>
           <h2>从模板开始</h2>
           <div className="lyc-samples">
@@ -220,6 +263,11 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
                   <time>{new Date(card.updated).toLocaleDateString()}</time>
                   <ChevronRight size={15} />
                 </button>
+                <IconButton
+                  icon={MessageSquare}
+                  label={'查看 ' + card.name + ' 的对话'}
+                  onClick={() => openFolders({ intent: 'browse', folderId: card.id })}
+                />
                 <IconButton
                   icon={Trash2}
                   label={'删除 ' + card.name}

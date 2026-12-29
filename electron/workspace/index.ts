@@ -29,6 +29,7 @@ export interface WorkspaceOptions {
 export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort {
   let current: { root: Root; journal: Journal; git: LocalGitReview; owner: string } | undefined
   let closed = false
+  let closing: string | undefined
   let tail = Promise.resolve()
   const executions = new Map<string, AbortController>()
   const edits = new Map<string, ChangePlan>()
@@ -38,6 +39,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
     for (const control of executions.values()) control.abort()
     current?.git.dispose()
     current = undefined
+    closing = undefined
     edits.clear()
     gitLists.clear()
     commands.clear()
@@ -47,12 +49,16 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
     if (store.size > 12) store.delete(store.keys().next().value!)
   }
   function requireScope(owner: string) {
-    if (closed || typeof owner !== 'string' || !/^[\w-]{1,96}$/.test(owner) ||
-        (options.activeScope && options.activeScope() !== owner))
+    if (
+      closed ||
+      typeof owner !== 'string' ||
+      !/^[\w-]{1,96}$/.test(owner) ||
+      (options.activeScope && options.activeScope() !== owner)
+    )
       throw new Error('资料空间已切换。请在当前资料空间重新选择文件夹。')
   }
   function validate(lease: string) {
-    if (closed || !current || current.root.project.lease !== lease)
+    if (closed || closing === lease || !current || current.root.project.lease !== lease)
       throw new Error('当前项目已改变，请重新选择文件。')
     requireScope(current.owner)
     return current
@@ -103,7 +109,9 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         return
       case 'saveDelivery': {
         if (!options.chooseDelivery) throw new Error('当前版本暂不支持保存到项目，请使用普通另存为。')
-        return saveDelivery(root, action.name, action.bytes, options.chooseDelivery, () => validate(action.lease))
+        return saveDelivery(root, action.name, action.bytes, options.chooseDelivery, () =>
+          validate(action.lease),
+        )
       }
       case 'tree':
         return enumerate(root)
@@ -202,6 +210,8 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       return undefined as WorkspaceReply<A>
     }
     if (action.type === 'close' && current?.root.project.lease === action.lease) {
+      // The native picker may still be awaiting a decision when the renderer leaves its scope.
+      closing = action.lease
       for (const control of executions.values()) control.abort()
     }
     const request = structuredClone(action)

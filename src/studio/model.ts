@@ -275,13 +275,21 @@ export function summaryOf(work: Work): StudioSummary {
 }
 
 export function fileStem(value: string): string {
-  return (
-    value
-      .replace(/[\/\\<>:"|?*\u0000-\u001f]/g, '-')
-      .trim()
-      .replace(/[. ]+$/g, '')
-      .slice(0, 110) || '灵元作品'
+  // Keep the display title intact. Exports may contain full-width punctuation
+  // which turns into a path separator or a reserved character under NFKC.
+  const clean = Array.from(value, (c) =>
+    /[\/\\<>:"|?*\p{Cc}\p{Cf}\p{Cs}]/u.test(c.normalize('NFKC')) ? '-' : c,
   )
+    .join('')
+    .trim()
+    .replace(/^[.． ]+/u, '')
+    .slice(0, 110)
+    .replace(/[\uD800-\uDBFF]$/u, '')
+    .replace(/[.． ]+$/u, '')
+  if (!clean) return '灵元作品'
+  return /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(clean.normalize('NFKC'))
+    ? '灵元-' + clean
+    : clean
 }
 
 export function errorText(reason: unknown): string {

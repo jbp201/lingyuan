@@ -311,9 +311,10 @@ export class CodeWorkspace {
     this.#set({
       recent: local.status === 'fulfilled' ? local.value : this.#state.recent,
       desktopFolders: folders.status === 'fulfilled' ? folders.value : this.#state.desktopFolders,
-      recentIssue: local.status === 'rejected' || folders.status === 'rejected'
-        ? '部分最近项目暂时无法读取，请刷新后重试。'
-        : '',
+      recentIssue:
+        local.status === 'rejected' || folders.status === 'rejected'
+          ? '部分最近项目暂时无法读取，请刷新后重试。'
+          : '',
     })
   }
   #available() {
@@ -322,12 +323,19 @@ export class CodeWorkspace {
       throw new Error('文件夹正在切换或执行操作，请稍后重试。')
     this.beforeSwitch?.(this.project)
   }
-  async #switch(choose: () => Promise<WorkspaceProject | null>, main?: string) {
+  async #beginSwitch() {
     this.#available()
+    const tabs = this.#state.tabs
     await this.flushDrafts()
     this.#available()
+    if (tabs !== this.#state.tabs && this.getContext().dirty)
+      throw new Error('保存草稿期间编辑内容已变化，请核对后重新切换。')
     this.#opening = true
     this.#set({ opening: true })
+  }
+  async #switch(choose: () => Promise<WorkspaceProject | null>, main?: string) {
+    await this.#beginSwitch()
+    if (this.#disposed) throw new Error('资料空间已切换，请重试。')
     const prior = this.project
     try {
       const project = await choose()
@@ -352,6 +360,15 @@ export class CodeWorkspace {
         if (file) await this.openFile(file.path).catch((error) => this.notice(error))
       }
       return this.assertCurrent(project.lease)
+    } catch (error) {
+      // A partial open must not flush an empty layout over this project's saved drafts.
+      const failed = this.project
+      if (failed && failed !== prior && !this.#disposed) {
+        await this.#call({ type: 'close', lease: failed.lease }).catch(() => undefined)
+        const { recent, desktopFolders } = this.#state
+        this.#set({ ...empty(), recent, desktopFolders, opening: true })
+      }
+      throw error
     } finally {
       if (!this.#disposed && this.project !== prior) await this.refreshRecent()
       this.#opening = false
@@ -431,11 +448,7 @@ export class CodeWorkspace {
     await this.refreshRecent()
   }
   async close() {
-    this.#available()
-    await this.flushDrafts()
-    this.#available()
-    this.#opening = true
-    this.#set({ opening: true })
+    await this.#beginSwitch()
     try {
       const project = this.project
       if (project) await this.#call({ type: 'close', lease: project.lease })
