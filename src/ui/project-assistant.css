@@ -257,6 +257,30 @@
 }
 .ly-pa-controls {
   margin-top: 7px;
+  gap: 4px;
+}
+.ly-pa-controls .effort-button {
+  flex: none;
+  padding: 6px 5px;
+  gap: 3px;
+  font-size: 12px;
+}
+.ly-pa-controls .effort-button:not([data-level='auto']) {
+  color: var(--accent);
+}
+.ly-pa-controls .effort-button svg:last-child {
+  display: none;
+}
+.ly-pa-box {
+  container-type: inline-size;
+}
+@container (max-width: 310px) {
+  .ly-pa-controls .effort-button > svg {
+    display: none;
+  }
+  .ly-pa-controls .effort-button {
+    padding-inline: 3px;
+  }
 }
 .ly-pa-controls select {
   width: auto;
@@ -269,6 +293,8 @@
 }
 .ly-pa-model {
   flex: 1;
+  min-width: 0;
+  padding: 6px 0;
   color: var(--muted);
   font-size: 12px;
 }

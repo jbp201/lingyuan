@@ -2,20 +2,34 @@ import { create } from 'zustand'
 import { data, id, scope, threadById, warn } from './app'
 import { readData, writeData } from './storage'
 import type { CodeSelection, WorkspaceProject } from '../code/contracts'
-import type { Mode } from '../engine'
+import type { Thinking } from '../engine'
+import type { ComposerMode } from './types'
 
 type Location = Pick<CodeSelection, 'path' | 'fromLine' | 'toLine' | 'dirty'>
-type Draft = { text: string; mode: Mode; location?: Location; local?: boolean }
+type Draft = {
+  text: string
+  mode: ComposerMode
+  location?: Location
+  local?: boolean
+  nextBinding?: string
+  effort?: Thinking
+}
 export type RetainedDraft = { key: string; draft: Draft }
 type Session = { active: string; drafts: Record<string, Draft>; retained?: RetainedDraft[] }
 type Dock = { current?: string; session?: Session; focus?: string }
 export const useProjectChat = create<Dock>(() => ({}))
 const get = useProjectChat.getState
 const set = useProjectChat.setState
-const fresh: Draft = { text: '', mode: 'plan' }
-const local: Draft = { ...fresh, local: true }
+function newDraft(active: string): Draft {
+  const thread = active ? threadById(active) : undefined
+  return {
+    text: '',
+    mode: thread?.composerMode ?? thread?.mode ?? data().defaultMode,
+    local: thread ? !!thread.private : !!data().privateByDefault,
+  }
+}
 export function activeDraft(s?: Session) {
-  return s?.drafts[s.active] ?? (data().privateByDefault ? local : fresh)
+  return s?.drafts[s.active] ?? newDraft(s?.active ?? '')
 }
 const slot = (pid: string) => 'editor/assistant/' + scope() + '/' + pid
 export const projectReady = (project?: WorkspaceProject | null) =>
@@ -55,9 +69,7 @@ function retain(session: Session, thread: string): Session {
   const prefix = 'thread:' + thread
   let key = prefix
   for (let n = 1; session.retained?.some((row) => row.key === key); n++) key = prefix + ':' + n
-  const retained = draft?.text
-    ? [{ key, draft }, ...(session.retained ?? [])]
-    : session.retained
+  const retained = draft?.text ? [{ key, draft }, ...(session.retained ?? [])] : session.retained
   return { active: session.active === thread ? '' : session.active, drafts, retained }
 }
 
@@ -76,9 +88,8 @@ export function detachCodeDraft(projectId: string, threadId: string) {
 
 export async function retainedCodeDrafts(projectId: string) {
   const key = slot(projectId)
-  const stored = get().current === key && get().session
-    ? get().session
-    : await readData<Session | null>(key, null)
+  const stored =
+    get().current === key && get().session ? get().session : await readData<Session | null>(key, null)
   if (key !== slot(projectId) || !stored) return []
   return reconcile(stored, projectId).retained ?? []
 }
@@ -106,7 +117,10 @@ export async function prepareProjectChat(project: WorkspaceProject) {
     const active =
       saved?.active ?? data().threads.find((t) => t.workspace?.id === project.id && !t.archived)?.id ?? ''
     const exists = threadById(active)?.workspace?.id === project.id
-    const session = reconcile({ ...saved, active: exists ? active : '', drafts: saved?.drafts ?? {} }, project.id)
+    const session = reconcile(
+      { ...saved, active: exists ? active : '', drafts: saved?.drafts ?? {} },
+      project.id,
+    )
     set({ session })
   }
   const running = (restore = start())
@@ -140,12 +154,7 @@ export function showCodeThread(active: string) {
   const thread = threadById(active)
   if (active && (!thread?.workspace || slot(thread.workspace.id) !== current)) return
   const drafts = { ...s.drafts }
-  if (!drafts[active])
-    drafts[active] = {
-      text: '',
-      mode: thread?.mode || 'plan',
-      local: thread ? !!thread.private : !!data().privateByDefault,
-    }
+  if (!drafts[active]) drafts[active] = newDraft(active)
   save({ ...s, active, drafts }, true)
 }
 
@@ -162,7 +171,7 @@ export function markCodeSent(project: WorkspaceProject, previous: string, draft:
 export async function askFromEditor(
   project: WorkspaceProject,
   prompt: string,
-  mode: Mode,
+  mode: ComposerMode,
   selection?: CodeSelection,
 ) {
   const owner = scope()

@@ -25,21 +25,22 @@ import {
   showCodeThread,
   useProjectChat,
 } from '../core/project-chat'
-import { newest, openThread, show, toast, useData, warn } from '../core/app'
-import { busy, modeHelp, modeLabels, stopEntry, submit } from '../core/runner'
+import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
+import { busy, modeHelp, stopEntry, submit } from '../core/runner'
+import { composerNames, composeModes, modeForDraft, requestRoute } from '../core/task-mode'
+import { useAccount } from '../core/models'
+import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { selectConversation, useConversationModel } from '../core/conversation-model'
 import { markSeen } from '../core/activity'
-import type { Mode } from '../engine'
 import type { CodeWorkspace } from '../code/workspace'
-import type { ChatEntry } from '../core/types'
+import type { ChatEntry, ComposerMode } from '../core/types'
 import { isAndroid } from '../platform'
 import { IconButton, Mark, Spinner } from './primitives'
 import { Message } from './Thread'
 import { useReplyChoice } from './Questions'
 import './project-assistant.css'
 
-const modes: Mode[] = ['chat', 'plan', 'execute']
 const starters = [
   ['熟悉项目', '从项目入口开始，说明主要模块和运行方式，列出关键文件和依赖。'],
   ['检查改动', '结合当前项目状态，检查可能影响已有功能的改动。按影响排序并指出可复查的文件位置。'],
@@ -65,7 +66,17 @@ export function ProjectAssistant({
   const threads = useData((s) => s.threads)
   const list = newest(threads.filter((t) => t.workspace?.id === project?.id && !t.origin))
   const t = list.find((t) => t.id === s?.active)
-  const { binding, problem, source } = useConversationModel(t)
+  const { binding, problem, source } = useConversationModel(t, undefined, draft.nextBinding)
+  const station = useAccount((s) => s.snapshot)
+  const defaultEffort = useData((s) => s.thinking)
+  const effort = t?.effort ?? draft.effort ?? defaultEffort
+  const [thinking, setThinking] = useState(false)
+  const mode = modeForDraft(
+    { mode: draft.mode, draft: draft.text, attachments: [], skillId: 'full-stack' },
+    true,
+  )
+  const route = binding && requestRoute(binding.route, mode, station)
+  const hint = draft.mode === 'auto' ? '按需读取项目，写入文件和运行命令前请你确认' : modeHelp[draft.mode]
   const running = busy(t)
   const reply = useReplyChoice(t)
   const privacy = useThreadPrivacy(t, () => editCodeDraft({ local: !t?.private }))
@@ -145,14 +156,17 @@ export function ProjectAssistant({
     )
   const sendRequest = async () => {
     if (locked || !draft.text.trim()) return
-    const selected = selectConversation(t)
+    const selected = selectConversation(t, undefined, draft.nextBinding)
     if (!selected) return
     setLocked(true)
     try {
       const thread = await submit({
         thread: t?.id,
         text: draft.text,
-        mode: draft.mode,
+        mode,
+        composerMode: draft.mode,
+        nextBinding: t ? undefined : draft.nextBinding,
+        effort,
         skill: 'full-stack',
         workspace: { id: project.id, name: project.name },
         binding: selected,
@@ -172,7 +186,10 @@ export function ProjectAssistant({
   }
   const edit = (entry: ChatEntry) => {
     editCodeDraft(
-      { text: [draft.text, entry.text].filter(Boolean).join('\n\n'), mode: entry.mode || draft.mode },
+      {
+        text: [draft.text, entry.text].filter(Boolean).join('\n\n'),
+        mode: entry.composerMode ?? entry.mode ?? draft.mode,
+      },
       true,
     )
   }
@@ -185,6 +202,18 @@ export function ProjectAssistant({
     <div className="ly-project-assistant">
       {reply.dialog}
       {privacy.prompt}
+      {thinking && (
+        <ThinkingPicker
+          route={route}
+          wanted={effort}
+          close={() => setThinking(false)}
+          choose={(choice) => {
+            if (useProjectChat.getState().session?.active !== s.active || !projectReady(project)) return
+            if (t) patchThread(t.id, () => ({ effort: choice }))
+            else editCodeDraft({ effort: choice })
+          }}
+        />
+      )}
       <div className="ly-pa-toolbar">
         <Mark size={24} />
         <button className="ly-pa-title" aria-label="项目对话历史" onClick={() => toggle(!menu)}>
@@ -348,12 +377,12 @@ export function ProjectAssistant({
             <select
               aria-label="项目工作模式"
               value={draft.mode}
-              title={modeHelp[draft.mode]}
-              onChange={(e) => editCodeDraft({ mode: e.target.value as Mode })}
+              title={hint}
+              onChange={(e) => editCodeDraft({ mode: e.target.value as ComposerMode })}
             >
-              {modes.map((m) => (
+              {composeModes.map((m) => (
                 <option key={m} value={m}>
-                  {modeLabels[m]}
+                  {composerNames[m]}
                 </option>
               ))}
             </select>
@@ -371,6 +400,12 @@ export function ProjectAssistant({
               </span>
               <ChevronDown size={12} />
             </button>
+            <ThinkingButton
+              route={route}
+              wanted={effort}
+              active={thinking}
+              open={() => setThinking(true)}
+            />
             {running && t && (
               <IconButton
                 icon={Square}
@@ -390,7 +425,7 @@ export function ProjectAssistant({
             )}
           </div>
         </div>
-        <small>{modeHelp[draft.mode]}</small>
+        <small>{hint}</small>
       </div>
     </div>
   )

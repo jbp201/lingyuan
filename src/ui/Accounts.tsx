@@ -51,7 +51,7 @@ import {
   useBinding,
 } from '../core/models'
 import type { Binding } from '../core/types'
-import { useProjectChat } from '../core/project-chat'
+import { editCodeDraft, useProjectChat } from '../core/project-chat'
 import { applyLabels, useConversationModel, type ApplyTo } from '../core/conversation-model'
 import './model-scope.css'
 import type { Quote } from '../engine/quotes'
@@ -400,19 +400,21 @@ function RoutePicker() {
   const bindings = useData((s) => s.bindings)
   const profile = useAccount((s) => s.snapshot?.profile)
   const { page, thread: current, project: space, nextBinding } = useUI()
-  const code = useProjectChat((s) => s.session?.active)
+  const codeSession = useProjectChat((s) => s.session)
+  const code = codeSession?.active
+  const codeDraft = page === 'code' && code === ''
   const tid = page === 'thread' ? current : page === 'code' ? code : undefined
   const t = useData((s) => (tid ? s.threads.find((item) => item.id === tid) : undefined))
   const global = useData((s) => s.activeBinding)
-  const canPin = page === 'home' || (!!t && !t.origin)
+  const canPin = page === 'home' || codeDraft || (!!t && !t.origin)
   const plan = useConversationModel(
     t,
     page === 'home' ? space : undefined,
-    page === 'home' ? nextBinding : undefined,
+    page === 'home' ? nextBinding : codeDraft ? codeSession?.drafts['']?.nextBinding : undefined,
   )
   const project = canPin ? plan.project : undefined
   const [target, setTarget] = useState<ApplyTo>(() =>
-    canPin ? (plan.fixed || t ? 'thread' : project ? 'project' : 'default') : 'default',
+    canPin ? (plan.fixed || t || codeDraft ? 'thread' : project ? 'project' : 'default') : 'default',
   )
   const modes: ApplyTo[] = ['thread', ...(project ? ['project' as const] : []), 'default']
   const selected = target === 'thread' ? plan.fixed : target === 'project' ? project?.chatBinding : global
@@ -423,6 +425,8 @@ function RoutePicker() {
           threads: s.threads.map((item) => (item.id === t.id ? { ...item, chatBinding: id } : item)),
         }))
       else if (page === 'home') show({ nextBinding: id })
+      else if (codeDraft && codeSession === useProjectChat.getState().session)
+        editCodeDraft({ nextBinding: id })
       else return
     } else if (target === 'project' && project) {
       update((s) => ({
