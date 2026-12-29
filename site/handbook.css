@@ -185,6 +185,12 @@
   vertical-align: top;
   text-align: left;
 }
+.ly-book .book-body [data-align='right'] {
+  text-align: right;
+}
+.ly-book .book-body [data-align='center'] {
+  text-align: center;
+}
 .ly-book .book-body th {
   background: #f5f7fe;
 }

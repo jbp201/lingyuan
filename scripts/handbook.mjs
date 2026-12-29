@@ -7,6 +7,12 @@ import gfm from 'remark-gfm'
 import { entries } from '../src/manual/directory.ts'
 
 const available = new Set(entries.map(([slug]) => slug))
+// GFM table alignment normally renders as inline CSS. The published site
+// uses a self-only style policy, so keep alignment in the shared style sheet.
+const cell =
+  (tag) =>
+  ({ children, style }) =>
+    el(tag, { 'data-align': style?.textAlign }, children)
 function link(href = '') {
   const match = /^(?:\.\/)?([a-z0-9-]+)\.md(?:#.*)?$/.exec(href)
   if (match && available.has(match[1])) return '#chapter-' + match[1]
@@ -21,6 +27,8 @@ const components = {
   a: ({ href, children }) => el('a', { href: link(href), rel: 'noreferrer' }, children),
   img: ({ alt }) => el('span', {}, alt),
   table: ({ children }) => el('div', { className: 'book-table' }, el('table', {}, children)),
+  th: cell('th'),
+  td: cell('td'),
 }
 export async function handbook(version) {
   const items = await Promise.all(

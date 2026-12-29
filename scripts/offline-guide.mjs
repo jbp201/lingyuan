@@ -52,6 +52,7 @@ html = html
   )
   .replace('</body>', () => '<script>' + bookScript + '</script></body>')
   .replaceAll('href="./manual.html"', 'href="#handbook"')
+  .replaceAll('href="./manual.html#chapter-', 'href="#chapter-')
   .replaceAll('href="./guide.html"', 'href="#install"')
   .replaceAll('href="./privacy.html"', 'href="#privacy"')
   .replaceAll('href="./', 'href="' + site)

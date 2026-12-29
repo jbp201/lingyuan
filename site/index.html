@@ -24,9 +24,9 @@
       <div class="intro">
         <p class="eyebrow"><i></i> WINDOWS & ANDROID</p>
         <h1>电脑上的任务，<br>拿起手机<span>继续。</span></h1>
-        <p class="lede">在灵元里查文献、写文稿、做表格和改代码。离开工位后，打开安卓 App 就能查看进度，回复问题，确认下一步。</p>
+        <p class="lede">把论文、报表或代码任务放进同一个项目。让灵元按步骤做，离开工位后，用安卓 App 回复问题、核对结果、继续下一步。</p>
         <div class="actions"><a href="#download" class="cta">获取灵元 <span>↓</span></a><a href="./guide.html" class="cta outline">快速上手 <span>↗</span></a></div>
-        <p class="hint">两端都能单独使用。<a href="./samples.html">查看随包提供的七份练习材料 ↗</a></p>
+        <p class="hint">两端都能单独使用。<a href="./samples.html">试用练习材料 ↗</a>　<a href="./manual.html">搜索完整手册 ↗</a></p>
       </div>
       <div class="dual">
         <div class="aura"></div>
@@ -37,20 +37,30 @@
       </div>
     </section>
     <section class="showcase wrap" id="showcase">
-      <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>按任务打开工具。对话生成的内容，可以在原地接着编辑。</p></div>
+      <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>切换下方工具，查看灵元实际界面。截图中的账号、材料和用量均为演示数据。</p></div>
       <div class="switches" role="group" aria-label="切换功能预览">
-        <button type="button" aria-pressed="true" data-mode="office">科研办公</button><button type="button" aria-pressed="false" data-mode="evidence">证据检索</button>
+        <button type="button" aria-pressed="true" data-mode="office">科研办公</button>
+        <button type="button" aria-pressed="false" data-mode="reading">多篇研读</button>
+        <button type="button" aria-pressed="false" data-mode="projects">项目空间</button>
+        <button type="button" aria-pressed="false" data-mode="evidence">证据检索</button>
         <button type="button" aria-pressed="false" data-mode="bilingual">双语精读</button><button type="button" aria-pressed="false" data-mode="notes">资料笔记</button>
         <button type="button" aria-pressed="false" data-mode="code">编写代码</button><button type="button" aria-pressed="false" data-mode="python">Python 分析</button><button type="button" aria-pressed="false" data-mode="creative">3D 创作</button>
+        <button type="button" aria-pressed="false" data-mode="skillsBrief">技能任务单</button>
+        <button type="button" aria-pressed="false" data-mode="accountAnalysis">用量分析</button>
       </div>
       <div class="feature">
         <figure><button class="zoom" aria-label="放大截图"><img id="screen" src="./media/office.webp" width="1440" height="926" loading="lazy" alt="从灵元办公模板创建文档、表格、演示稿或研究资料"></button></figure>
-        <div class="describe"><span class="feature-type" id="type">DOCX　XLSX　PPTX</span>
+        <div class="describe" aria-live="polite" aria-atomic="true"><span class="feature-type" id="type">DOCX　XLSX　PPTX</span>
           <h3 id="heading">同一份课题，<br>从开题写到答辩。</h3>
-          <p id="description">导入 PDF 或 Word，整理文献和批注。用表格做统计和批量通知，再用演示稿逐页计时演练。</p>
+          <p id="description">从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。</p>
           <a href="./guide.html#office" id="guide">查看操作方法 ↗</a>
           <a id="try-workshop" href="./workshop.html" hidden>试转模型与下载动作 ↗</a>
         </div>
+      </div>
+      <div class="feature-steer" role="group" aria-label="浏览工作台截图">
+        <button type="button" data-shift="-1" aria-label="上一个工具">←</button>
+        <span id="feature-number">01 / 11</span>
+        <button type="button" data-shift="1" aria-label="下一个工具">→</button>
       </div>
     </section>
     <section class="join" id="link">
@@ -65,11 +75,12 @@
             <button type="button" data-phone="mobileTask" aria-pressed="false">审核操作</button>
             <button type="button" data-phone="mobileHandoff" aria-pressed="false">交接对话</button>
             <button type="button" data-phone="mobileRelay" aria-pressed="false">后台提醒</button>
+            <button type="button" data-phone="mobileTable" aria-pressed="false">离线识表</button>
           </div>
           <ol class="steps">
             <li><strong>同一网络</strong><p>在桌面端开启局域网连接，用手机扫码，或输入地址和一次性配对码。核对两端数字后确认。</p></li>
             <li><strong>不在同一网络</strong><p>两端登录同一灵元账号，核对设备校验码。对话和文件由两端加密，再经灵元设备服务传递。</p></li>
-            <li><strong>按设备授权</strong><p>自动接收任务和远程审批分开设置。可以随时解除配对，或将某次对话设为仅本机。</p></li>
+            <li><strong>按项目接力</strong><p>给配对设备一个项目入口，勾选要补发的旧任务。手机能回复、补答或请求下一步。新建项目任务需在原设备确认。</p></li>
           </ol>
           <a class="light-link" href="./guide.html#link">查看配对与权限说明 ↗</a>
         </div>
@@ -79,7 +90,7 @@
       <div class="skill-poster">
         <p class="eyebrow">03　技能市场</p>
         <h2>让熟悉的搭档<br>加入这次工作</h2>
-        <p>48 个内置技能，<span id="skill-count">64</span> 个可选扩展。用 <b>/</b> 调用，也可以从 10 个专题包开始编排工作流。</p>
+        <p>48 个内置技能，<span id="skill-count">64</span> 个可选扩展。用 <b>/</b> 调用，或填一份任务单，同时准备文稿、表格和演示稿。也可从 10 个专题包开始编排工作流。</p>
         <button id="show-skills" class="cta clear" type="button">浏览灵元精选 <span>↓</span></button>
       </div>
       <section id="catalog" class="catalog" hidden>
