@@ -1,292 +1,32 @@
 import { lazy, Suspense, useState } from 'react'
 import {
-  CalendarDays,
   BookOpenText,
-  FileText,
-  Folder,
   FolderOpen,
   GraduationCap,
   Layers3,
   LayoutGrid,
   Link2,
   LockKeyhole,
-  MessageSquare,
   Monitor,
   MonitorSmartphone,
   Palette,
   Activity,
   PenLine,
-  Plus,
-  ReceiptText,
   ShieldCheck,
   Sparkles,
-  Trash2,
   Wallet,
 } from 'lucide-react'
-import {
-  data,
-  go,
-  id,
-  newChat,
-  openPlan,
-  newest,
-  openThread,
-  short,
-  show,
-  update,
-  useData,
-  useUI,
-  when,
-} from '../core/app'
-import { useAccount, useBinding, bindingProblem } from '../core/models'
-import type { Project, Theme } from '../core/types'
+import { data, go, short, show, update, useData } from '../core/app'
+import { useAccount, useBinding } from '../core/models'
+import type { Theme } from '../core/types'
 import { modeLabels } from '../core/runner'
 import { IdentityRow, LogoutRow } from './Accounts'
-import { Confirm, Empty, Field, IconButton, Modal, Page, Row } from './primitives'
+import { Field, Modal, Page, Row } from './primitives'
 import { PresenceSettings } from './Presence'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
-const TaskUsage = lazy(() => import('./TaskUsage'))
 const Diagnostics = lazy(() => import('./Diagnostics'))
 
-export function Projects() {
-  const { projects, threads, notes, bindings } = useData()
-  const snapshot = useAccount((s) => s.snapshot)
-  const [draft, setDraft] = useState<Project>()
-  const [costs, account] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-  const [open, setOpen] = useState<string | undefined>(useUI.getState().project)
-  const current = projects.find((i) => i.id === open)
-  const newItem = () =>
-    setDraft({ id: id(), title: '', goal: '', color: 'indigo', created: Date.now(), updated: Date.now() })
-  const save = () => {
-    if (!draft?.title.trim()) return
-    update((s) => ({
-      projects: [
-        { ...draft, title: draft.title.trim(), updated: Date.now() },
-        ...s.projects.filter((p) => p.id !== draft.id),
-      ],
-    }))
-    setDraft(undefined)
-    setOpen(draft.id)
-  }
-  const remove = () => {
-    if (!current) return
-    update((s) => ({
-      projects: s.projects.filter((t) => t.id !== current.id),
-      threads: s.threads.map((t) =>
-        t.project === current.id
-          ? { ...t, project: undefined, chatBinding: t.chatBinding || current.chatBinding }
-          : t,
-      ),
-      notes: s.notes.map((t) => (t.project === current.id ? { ...t, project: undefined } : t)),
-    }))
-    setOpen(undefined)
-    show({ project: undefined })
-  }
-  return (
-    <Page
-      title={current?.title || '项目空间'}
-      caption={current ? '同一项目的对话会带入下方的目标。' : '让资料、对话与目标保持关联。'}
-      action={
-        current ? (
-          <button className="btn" onClick={() => setOpen(undefined)}>
-            全部项目
-          </button>
-        ) : (
-          <button className="btn primary" onClick={newItem}>
-            <Plus size={16} />
-            新建项目
-          </button>
-        )
-      }
-    >
-      {current ? (
-        <>
-          <div className="soft-box stack">
-            <div className="row spread">
-              <Folder className="accent" size={24} />
-              <div className="row">
-                <IconButton icon={PenLine} label="编辑" onClick={() => setDraft(current)} />
-                <IconButton icon={Trash2} label="解散项目" onClick={() => setConfirm(true)} />
-              </div>
-            </div>
-            <p style={{ whiteSpace: 'pre-wrap' }}>{current.goal || '编辑项目以填写目标和说明'}</p>
-            {current.due && <small>截止 {current.due}</small>}
-            <small>
-              项目对话方案 ·{' '}
-              {current.chatBinding
-                ? bindings.find((b) => b.id === current.chatBinding)?.name || '原方案已移除，请编辑项目'
-                : '跟随全局默认'}
-            </small>
-            <div className="row wrap">
-              <button className="btn primary" onClick={() => newChat('', { project: current.id })}>
-                <Plus size={15} />
-                新建项目对话
-              </button>
-              <button className="btn" onClick={() => account(true)}>
-                <ReceiptText size={16} />
-                项目对话用量
-              </button>
-              <button className="btn" onClick={() => go('library', { project: current.id })}>
-                添加资料
-              </button>
-              <button
-                className="btn"
-                onClick={() =>
-                  openPlan({
-                    project: current.id,
-                    title: current.title,
-                    text: current.goal,
-                    date: current.due,
-                  })
-                }
-              >
-                <CalendarDays size={15} />
-                安排日程
-              </button>
-            </div>
-          </div>
-          <h2 className="section-title">对话</h2>
-          <div className="group-list">
-            {threads
-              .filter((t) => t.project === current.id)
-              .map((t) => (
-                <Row
-                  icon={MessageSquare}
-                  title={t.title}
-                  note={when(t.updated)}
-                  key={t.id}
-                  onClick={() => openThread(t.id)}
-                />
-              ))}
-            <Row icon={Plus} title="开始新任务" onClick={() => newChat('', { project: current.id })} />
-          </div>
-          <h2 className="section-title">项目资料</h2>
-          <div className="group-list">
-            {notes
-              .filter((t) => t.project === current.id)
-              .map((t) => (
-                <Row
-                  icon={FileText}
-                  title={t.title}
-                  note={short(t.content, 68)}
-                  key={t.id}
-                  onClick={() => go('library', { project: current.id, noteId: t.id })}
-                />
-              ))}
-            <Row icon={Plus} title="整理资料" onClick={() => go('library', { project: current.id })} />
-          </div>
-        </>
-      ) : projects.length ? (
-        <div className="skill-grid">
-          {newest(projects).map((p) => (
-            <button key={p.id} className="model-card" onClick={() => setOpen(p.id)}>
-              <div className="row">
-                <span className={'tone ' + p.color}>
-                  <Folder size={22} />
-                </span>
-                <span className="row-data">
-                  <strong>{p.title}</strong>
-                  <small>
-                    {threads.filter((t) => t.project === p.id).length} 个对话 ·{' '}
-                    {notes.filter((n) => n.project === p.id).length} 份资料
-                  </small>
-                </span>
-              </div>
-              <p className="footnote">{short(p.goal, 80) || '还未填写项目说明'}</p>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <Empty
-          icon={FolderOpen}
-          title="把一件事放在一起做"
-          hint="为研究课题、日常工作或软件开发建立独立空间。"
-          action={
-            <button className="btn" onClick={newItem}>
-              创建第一个项目
-            </button>
-          }
-        />
-      )}
-      {current && costs && (
-        <Suspense fallback={null}>
-          <TaskUsage target={{ project: current.id }} title={current.title} close={() => account(false)} />
-        </Suspense>
-      )}
-      {draft && (
-        <Modal
-          small
-          title="项目资料"
-          close={() => setDraft(undefined)}
-          foot={
-            <button className="btn primary" disabled={!draft.title.trim()} onClick={save}>
-              保存项目
-            </button>
-          }
-        >
-          <div className="form-stack">
-            <Field label="项目名称">
-              <input
-                maxLength={96}
-                value={draft.title}
-                placeholder="例如，毕业论文"
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              />
-            </Field>
-            <Field label="目标和要求">
-              <textarea
-                rows={5}
-                value={draft.goal}
-                placeholder="将作为本项目对话的额外说明。"
-                onChange={(e) => setDraft({ ...draft, goal: e.target.value })}
-              />
-            </Field>
-            <Field label="项目对话默认方案" hint="单条对话可另行固定。模型、分组和令牌以本机方案为准。">
-              <select
-                aria-label="项目对话默认方案"
-                value={draft.chatBinding || ''}
-                onChange={(e) => setDraft({ ...draft, chatBinding: e.target.value || undefined })}
-              >
-                <option value="">跟随全局默认</option>
-                {draft.chatBinding && !bindings.some((b) => b.id === draft.chatBinding) && (
-                  <option disabled value={draft.chatBinding}>
-                    原方案已移除
-                  </option>
-                )}
-                {bindings.map((b) => (
-                  <option key={b.id} value={b.id} disabled={!!bindingProblem(b, snapshot)}>
-                    {b.name}
-                    {bindingProblem(b, snapshot) ? ' · 不可用' : ''}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="截止日期">
-              <input
-                type="date"
-                value={draft.due ?? ''}
-                onChange={(e) => setDraft({ ...draft, due: e.target.value })}
-              />
-            </Field>
-          </div>
-        </Modal>
-      )}
-      {confirm && (
-        <Confirm
-          title="解散这个项目？"
-          danger
-          confirm={remove}
-          action="解散"
-          close={() => setConfirm(false)}
-        >
-          对话和笔记仍可在各自的列表里查看。
-        </Confirm>
-      )}
-    </Page>
-  )
-}
 export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: Theme) => void }) {
   const [diagnostics, inspect] = useState(false)
   const [downloads, setDownloads] = useState(false)

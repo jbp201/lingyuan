@@ -57,6 +57,12 @@ export type Project = {
   id: string
   /** Default for conversations in this project, local to this account and device. */
   chatBinding?: string
+  preset?: 'thesis' | 'office' | 'delivery'
+  starred?: boolean
+  /** Local library keys. Links never grant permission to send a document to a model. */
+  linked?: string[]
+  pinnedSources?: string[]
+  hiddenResults?: string[]
   title: string
   goal: string
   color: string
@@ -234,6 +240,7 @@ export type UiState = {
   knowledgeIds?: string[]
   thread?: string
   project?: string
+  projectTab?: 'overview' | 'tasks' | 'schedule' | 'files'
   sidebar: boolean
   compact: boolean
   search: boolean

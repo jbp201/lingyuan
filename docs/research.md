@@ -28,3 +28,6 @@
 - [Claude Code 的交互式问题](https://code.claude.com/docs/en/tools-reference#askuserquestion-tool-behavior)提供了选择与自填并用的参考。灵元把补答和具体操作的审批分成不同请求，配对手机可以只回答问题，实际写入仍单独确认。
 - [DeepSeek 工具调用](https://api-docs.deepseek.com/guides/tool_calls/)将模型提出的调用交给客户端执行。灵元以实际工具回执核对计划中每个交付步骤，将成功创建的作品带到交付页。没有收到文件创建结果时保留为待核对。
 - Android 的[处理选中文本接口](https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT)允许用户从其他应用交出文字。灵元先显示确认页，按用户选择进入笔记、对话或双语精读。
+- [AnythingLLM 的文档范围](https://docs.anythingllm.com/chatting-with-documents/introduction)和 [Open WebUI 的知识库](https://docs.openwebui.com/features/knowledge/knowledge-bases/)提供了资料组织方式的参考。灵元区分本机作品链接与文字副本，固定常用资料后，仍需选择才会附入请求。
+- [Gemini Notebook 的笔记来源](https://support.google.com/gemininotebook/answer/16262519?hl=en)支持勾选资料。灵元在计划的每一步单独记录选择，并允许从回答回看当轮实际附入的范围。
+- [GitHub Projects 的项目视图](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/quickstart-for-projects)为跟踪进展提供了参考。灵元的项目日程使用同一批本机记录生成里程碑、看板和进度简报。

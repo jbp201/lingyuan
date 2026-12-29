@@ -64,12 +64,13 @@ import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
-import { Projects, SettingsPage } from './ui/Personal'
+import { SettingsPage } from './ui/Personal'
 import Tasks from './ui/TaskCenter'
 import { SearchAll } from './ui/SearchAll'
 import { pages } from './ui/navigation'
 import { Empty, IconButton, Loading, Mark, Modal, Toast } from './ui/primitives'
 const Studio = lazy(() => import('./studio'))
+const Projects = lazy(() => import('./projects'))
 const Knowledge = lazy(() => import('./knowledge'))
 const Code = lazy(() => import('./code/CodeDesk'))
 const ProjectAssistant = lazy(() =>
@@ -608,7 +609,7 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
     case 'thread':
       return <Thread />
     case 'spaces':
-      return <Projects />
+      return <Projects key={scope()} />
     case 'library':
       return <Notes key={scope()} />
     case 'knowledge':

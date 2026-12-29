@@ -89,8 +89,9 @@ export default function Notes() {
   }, [requested])
   useEffect(() => {
     if (!createRequest || ui().newNoteRequest !== createRequest) return
-    const row = fresh()
-    chooseProject('')
+    const space = data().projects.find((p) => p.id === ui().project)?.id
+    const row = fresh(space)
+    chooseProject(space || '')
     choose('all')
     search('')
     tagBy('')

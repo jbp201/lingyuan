@@ -249,7 +249,7 @@ export function resumeDraft(key: string) {
   }
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())
 }
-const history: Pick<UiState, 'page' | 'thread' | 'project' | 'noteId' | 'currentTool'>[] = []
+const history: Pick<UiState, 'page' | 'thread' | 'project' | 'projectTab' | 'noteId' | 'currentTool'>[] = []
 window.addEventListener('lingyuan:scope-leave', () => {
   history.length = 0
 })
@@ -261,6 +261,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
       page: prev.page,
       thread: prev.thread,
       project: prev.project,
+      projectTab: prev.projectTab,
       noteId: prev.noteId,
       currentTool: prev.currentTool,
     })
@@ -277,6 +278,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   }
   const base: Partial<UiState> = {
     page,
+    projectTab: undefined,
     nextWorkspace: undefined,
     nextBinding: undefined,
     knowledgeIds: undefined,
@@ -317,7 +319,10 @@ export function openThread(thread: string, focusEntry?: string) {
   const t = threadById(thread)
   if (t) go('thread', { thread, project: t.project, focusEntry })
 }
-export function newChat(prompt = '', extra: { skillId?: string; mode?: Mode; project?: string } = {}) {
+export function newChat(
+  prompt = '',
+  extra: { skillId?: string; mode?: Mode; project?: string; attachments?: UiState['attachments'] } = {},
+) {
   go('home', {
     draft: prompt,
     nextWorkspace: undefined,

@@ -58,6 +58,7 @@ import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
 import { FollowUp, MaterialChip } from './Materials'
 import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../core/material'
+import { moveChat } from '../core/move-space'
 import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
 import { busy, modeHelp, modeLabels, sendDraft, stopEntry } from '../core/runner'
@@ -342,11 +343,12 @@ export function Composer({ thread }: { thread?: Thread }) {
     file.current?.click()
   }
   const setProject = (value?: string) => {
-    show({ project: value })
-    if (thread)
-      update((s) => ({
-        threads: s.threads.map((t) => (t.id === thread.id ? { ...t, project: value } : t)),
-      }))
+    try {
+      if (thread && thread.project !== value) moveChat(thread, value)
+      show({ project: value })
+    } catch (e) {
+      warn(e)
+    }
     close()
   }
   const quick = (type: Mode) => {

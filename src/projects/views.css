@@ -1,0 +1,583 @@
+.ly-project-quick {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 9px 12px;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.ly-project-quick input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 7px;
+  font-size: 14px;
+}
+.ly-project-quick input:first-child {
+  flex: 1;
+}
+.ly-project-quick input:focus {
+  outline: 2px solid var(--accent-soft);
+  border-radius: 8px;
+}
+.ly-project-quick .text-btn[aria-pressed='false'] {
+  color: var(--muted);
+}
+.ly-project-rail {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin-bottom: 24px;
+  padding: 14px 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  scroll-snap-type: x proximity;
+}
+.ly-project-rail button {
+  width: 136px;
+  min-width: 118px;
+  flex: 1 0 118px;
+  max-width: 185px;
+  align-self: stretch;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  scroll-snap-align: start;
+  --rail-dot: var(--subtle);
+  --rail-track: var(--line);
+}
+.ly-project-rail button[data-state='done'] {
+  --rail-dot: var(--success);
+  --rail-track: var(--success);
+}
+.ly-project-rail button[aria-current='step'] {
+  --rail-dot: var(--pt-text);
+}
+.ly-project-rail button[data-late='true'] {
+  --rail-dot: var(--warning);
+}
+.ly-project-rail button span {
+  position: relative;
+  height: 18px;
+}
+.ly-project-rail button span::before,
+.ly-project-rail button span::after {
+  content: '';
+  position: absolute;
+}
+.ly-project-rail button span::before {
+  inset: 8px 0 8px 0;
+  background: var(--rail-track);
+}
+.ly-project-rail button:first-child span::before {
+  left: 23px;
+}
+.ly-project-rail button:last-child span::before {
+  width: 24px;
+}
+.ly-project-rail button:only-child span::before {
+  display: none;
+}
+.ly-project-rail button span::after {
+  width: 10px;
+  height: 10px;
+  top: 4px;
+  left: 17px;
+  background: var(--rail-dot);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  box-sizing: border-box;
+  outline: 1px solid var(--rail-dot);
+}
+.ly-project-rail button[aria-current='step'] span::after {
+  box-shadow: 0 0 0 6px var(--pt-tint);
+}
+.ly-project-rail button :is(time, b, small) {
+  margin-inline: 13px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-project-rail button b {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 590;
+  overflow-wrap: anywhere;
+}
+.ly-project-rail button small {
+  color: var(--rail-dot);
+  margin-top: auto;
+}
+.ly-project-rail button[aria-current='step'] b {
+  color: var(--pt-text);
+}
+.ly-project-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+.ly-project-board > div {
+  background: var(--panel);
+  border: 1px solid transparent;
+  padding: 12px;
+  border-radius: 17px;
+  display: grid;
+  gap: 11px;
+}
+.ly-project-board > div[data-dragging='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ly-project-board h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 640;
+  padding: 3px;
+}
+.ly-project-board h3 small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.ly-project-board h3::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+.ly-project-board [data-stage='doing'] h3::before {
+  background: var(--accent);
+}
+.ly-project-board [data-stage='done'] h3::before {
+  background: var(--success);
+}
+.ly-project-board article {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: grab;
+}
+.ly-project-board .ly-project-task {
+  padding: 8px 7px 8px 6px;
+  gap: 5px;
+}
+.ly-project-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 13px 10px;
+}
+.ly-project-stage select {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 5px 4px;
+  font-size: 12px;
+}
+.ly-project-stage .text-btn,
+.ly-project-stage span {
+  font-size: 12px;
+}
+.ly-project-stage span {
+  color: var(--warning);
+}
+.ly-project-well {
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  padding: 19px 6px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-project-file {
+  padding: 9px 13px;
+  gap: 9px;
+}
+.ly-project-file-open {
+  flex: 1;
+  padding: 4px 0;
+}
+.ly-projects input[type='checkbox'],
+.ly-project-modal input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex: none;
+  cursor: pointer;
+}
+.ly-project-selection {
+  padding: 9px 13px;
+  gap: 8px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  margin-bottom: 12px;
+}
+.ly-project-selection label {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 8px;
+  cursor: pointer;
+}
+.ly-project-selection .text-btn {
+  font-size: 13px;
+}
+.ly-project-removal {
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.ly-projects .ly-project-library + * {
+  margin-top: 15px;
+}
+@media (hover: hover) {
+  .ly-project-tile-open:hover,
+  .ly-project-starters button:hover {
+    border-color: color-mix(in srgb, var(--pt, var(--accent)) 32%, var(--line));
+    box-shadow: var(--shadow);
+  }
+  .ly-project-star:hover,
+  .ly-project-menu button:hover,
+  .ly-project-choose :is(label, button):hover {
+    background: var(--hover);
+  }
+  .ly-project-totals button:hover b,
+  .ly-project-texts button:hover,
+  .ly-project-file-open:hover b,
+  .ly-project-task-text:hover b,
+  .ly-project-thread > button:first-child:hover b,
+  .ly-project-rail button:hover b {
+    color: var(--pt-text);
+  }
+  .ly-project-filter button:not([aria-pressed='true']):hover,
+  .ly-project-tabs button:hover {
+    background: var(--panel);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ly-project-tile-open,
+  .ly-project-starters button {
+    transition:
+      transform 0.16s ease,
+      border-color 0.16s ease,
+      box-shadow 0.16s ease;
+  }
+  .ly-project-tile-open:hover,
+  .ly-project-starters button:hover {
+    transform: translateY(-2px);
+  }
+  .ly-project-leaf {
+    transform-origin: 178px 85px;
+    animation: ly-paper-place 0.52s cubic-bezier(0.2, 0.8, 0.1, 1) both;
+  }
+  @keyframes ly-paper-place {
+    from {
+      transform: translateY(-14px) rotate(5deg);
+    }
+    to {
+      transform: rotate(10deg);
+    }
+  }
+}
+@container (max-width:950px) {
+  .ly-project-starters > div {
+    gap: 10px;
+  }
+  .ly-project-starters button {
+    gap: 9px;
+    padding: 14px;
+  }
+  .ly-project-starters button > svg {
+    display: none;
+  }
+  .ly-project-starters button small {
+    font-size: 12px;
+  }
+  .ly-project-columns {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 15px;
+  }
+  .ly-project-board .ly-project-task > .icon-btn {
+    width: 26px;
+    height: 28px;
+  }
+  .ly-project-board > div {
+    padding: 8px;
+  }
+  .ly-project-board {
+    gap: 9px;
+  }
+  .ly-project-head {
+    gap: 12px;
+  }
+}
+@container (max-width:780px) {
+  .ly-projects .page-wrap {
+    padding-inline: 20px;
+  }
+  .ly-project-starters > div {
+    grid-template-columns: 1fr;
+  }
+  .ly-project-starters button {
+    align-items: center;
+    gap: 15px;
+  }
+  .ly-project-starters button > svg {
+    display: block;
+  }
+  .ly-project-starters button b,
+  .ly-project-starters button em {
+    display: inline-block;
+    margin: 0 10px 0 0;
+    vertical-align: middle;
+  }
+  .ly-project-starters button small {
+    margin-top: 4px;
+  }
+  .ly-project-starters button span:nth-child(2) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .ly-project-starters button small {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .ly-project-head h1 {
+    overflow-wrap: anywhere;
+  }
+  .ly-project-welcome {
+    padding: 26px;
+  }
+  .ly-project-welcome h2 {
+    font-size: 24px;
+  }
+  .ly-project-welcome p {
+    font-size: 14px;
+    margin-bottom: 18px;
+  }
+  .ly-project-columns,
+  .ly-project-board {
+    grid-template-columns: 1fr;
+  }
+  .ly-project-columns {
+    gap: 24px;
+  }
+  .ly-project-board > div {
+    padding: 12px;
+  }
+  .ly-project-board .ly-project-task > .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .ly-project-quick {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .ly-project-quick input:first-child {
+    flex-basis: 100%;
+  }
+  .ly-project-quick input[type='date'] {
+    flex: 1;
+  }
+  .ly-project-summary {
+    padding: 18px;
+  }
+  .ly-project-tabs {
+    gap: 4px;
+  }
+}
+@container (max-width:590px) {
+  .ly-projects .page-wrap {
+    padding: 14px 16px 74px;
+  }
+  .ly-project-head {
+    margin-bottom: 19px;
+    align-items: flex-start;
+  }
+  .ly-project-head p {
+    font-size: 13px;
+  }
+  .ly-project-head > .row {
+    width: 100%;
+  }
+  .ly-project-head > .row button {
+    flex: 1;
+  }
+  .ly-project-top {
+    margin-bottom: 12px;
+  }
+  .ly-project-top .icon-btn,
+  .ly-project-star {
+    width: 36px;
+    height: 36px;
+  }
+  .ly-project-welcome {
+    display: flex;
+    flex-direction: column-reverse;
+    text-align: center;
+    align-items: center;
+    padding: 16px 21px 26px;
+  }
+  .ly-project-welcome .ly-project-eyebrow {
+    display: none;
+  }
+  .ly-project-art {
+    width: min(210px, 74cqw);
+  }
+  .ly-project-welcome h2 {
+    margin-top: 3px;
+    font-size: 22px;
+  }
+  .ly-project-welcome p {
+    font-size: 13px;
+  }
+  .ly-project-starters {
+    margin-top: 22px;
+  }
+  .ly-project-starters button {
+    padding: 14px;
+  }
+  .ly-project-starters button small {
+    line-height: 1.5;
+  }
+  .ly-project-totals {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 20px;
+  }
+  .ly-project-totals button:nth-child(even) {
+    padding-inline: 17px 0;
+    border-right: 0;
+  }
+  .ly-project-totals button:nth-child(odd) {
+    padding-inline: 0 17px;
+  }
+  .ly-project-default {
+    gap: 6px;
+  }
+  .ly-project-default span + span {
+    margin-left: 0;
+  }
+  .ly-project-tabs {
+    gap: 0;
+    justify-content: space-between;
+    margin-bottom: 17px;
+  }
+  .ly-project-tabs button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .ly-project-find {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .ly-project-quick input:first-child,
+  .ly-project-find input {
+    font-size: 16px;
+  }
+  .ly-project-filter {
+    gap: 2px;
+  }
+  .ly-project-filter button {
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+  .ly-project-selection {
+    gap: 10px 13px;
+  }
+  .ly-project-selection .flex-1 {
+    display: none;
+  }
+  .ly-project-file {
+    padding-inline: 10px 6px;
+    gap: 5px;
+  }
+  .ly-project-file-open {
+    gap: 7px;
+  }
+  .ly-project-thread .ly-project-mini,
+  .ly-project-file-icon {
+    display: none;
+  }
+  .ly-project-thread {
+    gap: 6px;
+  }
+  .ly-project-heading h2 {
+    font-size: 16px;
+  }
+  .ly-project-heading > .row:has(.btn.sm) {
+    gap: 8px;
+  }
+  .ly-project-heading .btn.sm {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .ly-project-heading > .row:has(.btn.sm) .btn.sm svg {
+    display: none;
+  }
+}
+@container (max-width: 425px) {
+  .ly-project-title .ly-project-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+  }
+  .ly-project-title {
+    gap: 11px;
+  }
+  .ly-project-title h1 {
+    font-size: clamp(19px, 5.5cqw, 22px);
+    text-wrap: balance;
+  }
+  .ly-project-filter {
+    gap: 1px;
+  }
+  .ly-project-filter button {
+    padding: 9px 6px;
+    font-size: 12px;
+  }
+  .ly-project-selection {
+    gap: 6px 12px;
+  }
+  .ly-project-selection .text-btn {
+    font-size: 12px;
+    padding-block: 7px;
+  }
+  .ly-projects .ly-project-quick {
+    column-gap: 8px;
+  }
+}
+@media (max-width: 540px) {
+  .ly-project-modal .modal-foot .row {
+    gap: 7px;
+  }
+  .ly-project-modal .modal-foot .row .btn {
+    font-size: 13px;
+    padding: 8px 11px;
+  }
+  .ly-project-modal .modal-foot .row .btn svg {
+    display: none;
+  }
+  .ly-project-layout {
+    gap: 5px;
+  }
+  .ly-project-layout button {
+    font-size: 12px;
+  }
+  .ly-project-modal .ly-project-find input {
+    font-size: 16px;
+  }
+}

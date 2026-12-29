@@ -68,6 +68,8 @@ const header = (r: Bag) => ({
   created: stamp(r.created),
   updated: stamp(r.updated),
 })
+const noteLinks = (value: unknown) =>
+  value === undefined ? undefined : tags(value, 30000, 175).filter((key) => key.startsWith('note:'))
 function project(r: Bag): Project {
   const color =
     typeof r.color === 'string' &&
@@ -77,6 +79,12 @@ function project(r: Bag): Project {
   return {
     ...header(r),
     color,
+    preset:
+      r.preset === 'office' || r.preset === 'thesis' || r.preset === 'delivery' ? r.preset : undefined,
+    starred: r.starred === true,
+    linked: noteLinks(r.linked),
+    pinnedSources: noteLinks(r.pinnedSources)?.slice(0, selectionLimit),
+    hiddenResults: noteLinks(r.hiddenResults),
     goal: plain(r.goal, 100000),
     done: r.done === true,
     due: typeof r.due === 'string' && /^\d\d\d\d-\d\d-\d\d$/.test(r.due) ? r.due : undefined,
@@ -292,12 +300,20 @@ export function selected(data: Data, choose: Choices) {
 }
 export function makeContents(data: Data, choices: Choices) {
   const chosen = selected(data, choices)
+  const noteKeys = new Set(chosen.notes.map((n) => 'note:' + n.id))
+  const included = (key: string) => noteKeys.has(key)
   const raw = {
     format: 'lingyuan.portable',
     v: 1,
     uid: uid(),
     created: Date.now(),
     ...chosen,
+    projects: chosen.projects.map((p) => ({
+      ...p,
+      linked: p.linked?.filter(included),
+      pinnedSources: p.pinnedSources?.filter(included),
+      hiddenResults: p.hiddenResults?.filter(included),
+    })),
     threads: chosen.threads.map((t) => ({
       ...t,
       entries: t.entries.map((m) =>
@@ -353,7 +369,21 @@ export function mergeContent(data: Data, c: Contents, builtins: Skill[], choices
         entries: recoveredEntries(t.entries, choices.attachments),
       }))
     : []
-  const notes = choices.notes ? c.notes.map((n) => ({ ...n, id: uid(), project: map(n.project) })) : []
+  const noteIds = new Map<string, string>()
+  const notes = choices.notes
+    ? c.notes.map((n) => {
+        const id = uid()
+        noteIds.set('note:' + n.id, 'note:' + id)
+        return { ...n, id, project: map(n.project) }
+      })
+    : []
+  // Never resolve references by title or a source device ID on the receiving device.
+  const rebind = (key: string) => noteIds.get(key) ?? []
+  for (const project of projects) {
+    project.linked = project.linked?.flatMap(rebind)
+    project.pinnedSources = project.pinnedSources?.flatMap(rebind)
+    project.hiddenResults = project.hiddenResults?.flatMap(rebind)
+  }
   if (choices.preferences && c.preferences)
     notes.push({
       id: uid(),

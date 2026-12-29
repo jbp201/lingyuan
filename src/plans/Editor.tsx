@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, Check, ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { data, safeError, useData } from '../core/app'
 import type { Thread } from '../core/types'
+import type { LocalText } from '../materials/text'
 import { Field, IconButton, Modal, Toggle, errorCaption } from '../ui/primitives'
 import { addPlan, putPlan } from './actions'
 import { useActors } from './actors'
@@ -161,6 +162,7 @@ export default function PlanEditor({
   origin,
   initial,
   fromFlow,
+  materials,
   project,
   close,
 }: {
@@ -169,11 +171,14 @@ export default function PlanEditor({
   origin?: string
   initial?: WorkPlan
   fromFlow?: boolean | 'skill'
+  materials?: LocalText[]
   project?: string
   close: () => void
 }) {
   const existing = thread?.entries.find((e) => e.id === origin)?.plan
-  const [form, edit] = useState<WorkPlan>(() => structuredClone(initial ?? existing ?? roughPlan('')))
+  const [form, edit] = useState<WorkPlan>(() =>
+    structuredClone(initial ?? existing ?? { ...roughPlan(''), materials }),
+  )
   const [expanded, expand] = useState(form.steps[0]?.id)
   const [issue, fail] = useState('')
   const [space, select] = useState(project || '')
@@ -192,7 +197,14 @@ export default function PlanEditor({
       task,
       check,
     }))
-    edit({ title: example.title, goal: example.goal, steps, updated: Date.now(), createdBy: 'user' })
+    edit({
+      title: example.title,
+      goal: example.goal,
+      materials: form.materials,
+      steps,
+      updated: Date.now(),
+      createdBy: 'user',
+    })
     expand(steps[0].id)
     showExamples(false)
   }
@@ -260,7 +272,7 @@ export default function PlanEditor({
       {templating && (
         <MyTemplates
           pick={(plan) => {
-            edit(plan)
+            edit({ ...plan, materials: form.materials })
             expand(plan.steps[0].id)
             showExamples(false)
             fail('')
