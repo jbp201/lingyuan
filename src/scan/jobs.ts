@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { toast, warn } from '../core/app'
+import { scope, toast, warn } from '../core/app'
 import { platform } from '../platform'
 import { base64Encode } from '../shared/lan'
 import type { Progress, ScanBook, ScanPage, ScanProps } from './contract'
@@ -8,11 +8,12 @@ import { importPage, renderScan } from './images'
 import type { Archive } from './library'
 import { outputTitle, pageText } from './marks'
 import { isPdf, usePdfImport } from './pdf-import'
-import { buildPdf, type PdfOptions } from './pdf'
+import { buildPdf, type PdfActions, type PdfOptions } from './pdf'
+import type { Decision, PdfStep, Review, ReviewPrompt, SearchReport } from './searchable/status'
 
 export type Output =
   'pdf' | 'share' | 'studio-pdf' | 'document' | 'note' | 'text' | 'chat' | 'image' | 'visual'
-type Task = (signal: AbortSignal, step: (index: number, pages?: number) => void) => Promise<void>
+type Task = (signal: AbortSignal, step: PdfStep) => Promise<void>
 
 function fileBase(book: ScanBook) {
   return (
@@ -39,21 +40,51 @@ async function deliver(
   output: Output,
   options: PdfOptions,
   signal: AbortSignal,
-  step: (index: number) => void,
+  step: PdfStep,
+  actions: PdfActions,
 ) {
   const title = outputTitle(book),
     name = fileBase(book)
   const index = book.pages.indexOf(current) + 1
   if (output === 'pdf' || output === 'share' || output === 'studio-pdf') {
-    const bytes = await buildPdf(props.scope, book, options, signal, step)
+    let summary: SearchReport | undefined
+    const bytes = await buildPdf(props.scope, book, options, signal, step, {
+      ...actions,
+      done: (value) => {
+        summary = value
+      },
+    })
+    actions.check()
     const filename = name + '.pdf'
     if (output === 'studio-pdf') {
       if (bytes.length > 50 * 1024 * 1024)
         throw new Error('这份 PDF 超过办公区的 50 MB 上限，请选用紧凑模式或直接保存文件。')
       props.openStudio({ kind: 'pdf', title, file: { name: filename, bytes } })
-    } else if (output === 'share' && platform.shareFile) {
+      return
+    }
+    // The system owns the file chooser from this point. Only its save result confirms a write.
+    if (output === 'share' && platform.shareFile) {
+      step(0, 1, '正在打开系统分享', true)
       await platform.shareFile(filename, 'application/pdf', bytes)
-    } else await platform.saveFile(filename, 'application/pdf', bytes)
+      return
+    }
+    step(0, 1, '等待系统保存 PDF', true)
+    try {
+      await platform.saveFile(filename, 'application/pdf', bytes)
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message === '已取消保存' || ('code' in error && error.code === 'CANCELLED'))
+      )
+        return
+      throw new Error('PDF 未能保存，请检查可用空间和目标位置后重试。扫描草稿已保留。')
+    }
+    if (summary && !signal.aborted && props.scope === scope())
+      toast(
+        summary.indexed
+          ? 'PDF 已保存，' + summary.indexed + ' / ' + summary.total + ' 页含检索文字。'
+          : '已保存图片 PDF。',
+      )
     return
   }
   if (output === 'image' || output === 'visual') {
@@ -102,6 +133,22 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: (crop: 
   const active = useRef<AbortController | null>(null)
   const { prompt, importPdf } = usePdfImport()
   const [progress, show] = useState<Progress>()
+  const [review, ask] = useState<ReviewPrompt>()
+  const inspect: Review = (summary, signal, pages) =>
+    new Promise<Decision>((resolve) => {
+      if (signal.aborted) return resolve('cancel')
+      let settled = false
+      const cancel = () => answer('cancel')
+      const answer = (value: Decision) => {
+        if (settled) return
+        settled = true
+        signal.removeEventListener('abort', cancel)
+        ask(undefined)
+        resolve(value)
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+      ask({ summary, pages, answer })
+    })
   useEffect(() => {
     const stop = () => active.current?.abort()
     window.addEventListener('lingyuan:scope-leave', stop)
@@ -115,8 +162,8 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: (crop: 
     if (active.current) return
     const controller = new AbortController()
     active.current = controller
-    const step = (index: number, pages?: number) =>
-      show({ label, total: pages ?? total, current: index + 1 })
+    const step: PdfStep = (index, pages, phase, system) =>
+      show({ label: phase ?? label, total: pages ?? total, current: index + 1, system })
     step(0)
     try {
       await task(controller.signal, step)
@@ -217,13 +264,31 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: (crop: 
     return start(pdf ? '生成 PDF' : '正在准备', pdf ? book.pages.length : 1, async (signal, step) => {
       await archive.flush()
       signal.throwIfAborted()
-      await deliver(props, book, page, output, options, signal, step)
+      const check = () => {
+        signal.throwIfAborted()
+        const shelf = archive.snapshot().shelf
+        if (
+          scope() !== props.scope ||
+          shelf?.active !== book.id ||
+          shelf.books.find((b) => b.id === book.id) !== book
+        )
+          throw new Error('扫描页或资料空间已经变化，请核对后重新导出。')
+      }
+      await deliver(props, book, page, output, options, signal, step, {
+        recognize: platform.recognizeLayout,
+        refineHeadings: platform.kind === 'desktop',
+        check,
+        review: inspect,
+      })
     })
   }
   return {
     progress,
     prompt,
-    cancel: () => active.current?.abort(),
+    review,
+    cancel: () => {
+      if (!progress?.system) active.current?.abort()
+    },
     importFiles,
     capture,
     recognize,

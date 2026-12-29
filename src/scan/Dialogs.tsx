@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   Check,
   ChevronRight,
@@ -9,6 +9,7 @@ import {
   MessageSquare,
   NotebookPen,
   Plus,
+  Search,
   ScanText,
   Share2,
   Trash2,
@@ -22,6 +23,8 @@ import { masked, outputTitle, pageText } from './marks'
 import type { ScanBook, Shelf } from './contract'
 import type { Output } from './jobs'
 import type { PdfOptions } from './pdf'
+import { asRanges } from './ranges'
+import './searchable/searchable.css'
 
 export function LibraryDialog({
   shelf,
@@ -133,9 +136,11 @@ export function ExportDialog({
   preferences: PdfOptions
 }) {
   const [options, configure] = useState(preferences)
+  const searchHint = useId()
   const pages = book.pages
   const count = pages.filter((p) => pageText(p).trim()).length
-  const protectedCount = pages.filter(masked).length
+  const protectedPages = pages.flatMap((page, index) => (masked(page) ? [index + 1] : []))
+  const eligible = pages.length - protectedPages.length
   const stale = pages.filter(outdated).length
   const run = (output: Output) => send(output, options)
   return (
@@ -164,10 +169,11 @@ export function ExportDialog({
         </>
       }
     >
-      {protectedCount > 0 && (
+      {protectedPages.length > 0 && (
         <p className="lys-warning">
-          {protectedCount} 页含遮挡。图像和 PDF 会写入黑块，导出名称统一为「已遮挡扫描件」。
-          请逐页核对边缘及校对文字。本机草稿仍可恢复原图。
+          第 {asRanges(protectedPages)} 页含遮挡，在 PDF
+          中只保留图像。黑块写入像素，文件统一命名为「已遮挡扫描件」。
+          请逐页核对边缘与修订文字。本机草稿仍可恢复原图。
         </p>
       )}
       <section className="lys-route">
@@ -202,7 +208,51 @@ export function ExportDialog({
             紧凑文件
           </label>
         </div>
-        <p>按当前顺序合并校正后的图像。每页自动适配横竖方向，修订文字单独导出。</p>
+        {platform.recognizeLayout && (
+          <label className="lys-search-option" data-on={!!options.searchable} data-disabled={!eligible}>
+            <Search size={19} aria-hidden="true" />
+            <span>
+              <strong>可检索 PDF</strong>
+              <small id={searchHint}>
+                {!eligible
+                  ? '所有页面都含遮挡，只能生成图片 PDF。'
+                  : options.searchable
+                    ? '在本机重新识别 ' + eligible + ' 页，可搜索和复制文字。'
+                    : '保留扫描版面，在对应位置加入文字层。'}
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              aria-label="可检索 PDF"
+              aria-describedby={searchHint}
+              data-scan-action="searchable-pdf"
+              checked={!!options.searchable && eligible > 0}
+              disabled={!eligible}
+              onChange={(e) => configure({ ...options, searchable: e.currentTarget.checked })}
+            />
+          </label>
+        )}
+        {options.searchable && eligible > 0 ? (
+          <>
+            <div className="lys-option-line">
+              <label>
+                <input
+                  type="checkbox"
+                  data-scan-action="proofread-pdf"
+                  checked={!!options.proofread}
+                  onChange={(e) => configure({ ...options, proofread: e.currentTarget.checked })}
+                />
+                导出前核对文字
+              </label>
+            </div>
+            <p>
+              只识别本次导出图像，不带入草稿文字。请核对编号和金额。
+              {options.proofread && '本次核对只影响 PDF 中可检索的文字。'}
+            </p>
+          </>
+        ) : (
+          <p>按当前顺序生成图片 PDF，自动适配横竖方向。修订文字可在下方单独导出。</p>
+        )}
         <button
           type="button"
           className="lys-row"

@@ -63,4 +63,4 @@ export interface Raster {
   pixels: Uint8ClampedArray<ArrayBuffer>
 }
 export type ProcessInput = Raster & { corners: Quad; filter: Filter; masks?: Mask[] }
-export type Progress = { label: string; current: number; total: number }
+export type Progress = { label: string; current: number; total: number; system?: boolean }

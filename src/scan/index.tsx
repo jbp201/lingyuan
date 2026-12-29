@@ -6,6 +6,7 @@ import { Confirm, IconButton, Loading, Spinner } from '../ui/primitives'
 import { ScanCanvas, type CanvasActions } from './ScanCanvas'
 import { DetailsPanel, EmptyScan, ImageTools, Pages, useAdjustments } from './Panels'
 import { ExportDialog, LibraryDialog } from './Dialogs'
+import { ReviewTextLayer } from './searchable/ReviewTextLayer'
 import { PdfSelector } from './PdfSelector'
 import { MarkEditor } from './MarkEditor'
 import { isPdf } from './pdf-import'
@@ -350,15 +351,20 @@ function ScanSession(props: ScanProps) {
         </div>
       )}
       {jobs.prompt && <PdfSelector prompt={jobs.prompt} />}
-      {jobs.progress && !jobs.prompt && (
+      {jobs.review && <ReviewTextLayer prompt={jobs.review} />}
+      {jobs.progress && !jobs.prompt && !jobs.review && (
         <div className="lys-progress" role="status">
           <div>
             <Spinner />
             <b>{jobs.progress.label}</b>
-            <span>
-              {jobs.progress.current} / {jobs.progress.total}
-            </span>
-            <IconButton icon={X} label="停止处理" onClick={jobs.cancel} />
+            {!jobs.progress.system && (
+              <>
+                <span>
+                  {jobs.progress.current} / {jobs.progress.total}
+                </span>
+                <IconButton icon={X} label="停止处理" onClick={jobs.cancel} />
+              </>
+            )}
           </div>
         </div>
       )}
@@ -406,7 +412,7 @@ function ScanSession(props: ScanProps) {
           close={() => open(undefined)}
           recognize={() => recognize(true)}
           send={(type, config) => {
-            setOptions(config)
+            setOptions({ ...config, searchable: false, proofread: false })
             open(undefined)
             void jobs.exportTo(book, page, type, config)
           }}

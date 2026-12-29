@@ -78,7 +78,7 @@ export class Book {
   ) {
     pdf.registerFontkit(fontkit)
   }
-  async init(text: Iterable<string>) {
+  async init(text: Iterable<string>, options?: { textLayerOnly?: boolean }) {
     const manifest = (this.#manifest = (await (
       await resource('index.json', this.signal)
     ).json()) as Manifest)
@@ -103,9 +103,11 @@ export class Book {
         set.add(symbol)
       }
     }
-    consider(
-      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz 0123456789!?.,:;()[]{}<>+#-*/$%=~_|@^\\\'"•　–—…、。，：；“”·（）〔〕第页共图片表目录注释参考文献续分栏至行列空缺失项目数据示例',
-    )
+    if (options?.textLayerOnly) consider(' ')
+    else
+      consider(
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz 0123456789!?.,:;()[]{}<>+#-*/$%=~_|@^\\\'"•　–—…、。，：；“”·（）〔〕第页共图片表目录注释参考文献续分栏至行列空缺失项目数据示例',
+      )
     for (const item of text) consider(item)
     let done = 0
     for (const [id, characters] of needed) {
@@ -135,6 +137,8 @@ export class Book {
         this.#glyphs.set(value, { face: id, width, encoded })
       }
     }
+    // Invisible OCR layers never draw fallback images or substitute guessed glyphs.
+    if (options?.textLayerOnly) return
     if (missing.size > 240)
       throw new Error('有较多字形未被本地字体覆盖。请分段导出或换用支持该文字的文档工具。')
     let at = 0
@@ -162,6 +166,9 @@ export class Book {
           ' 种字符，已尝试使用系统字形转为图片。请核对显示，图片部分不能搜索。示例 ' +
           [...missing].slice(0, 8).join(' '),
       )
+  }
+  canEncode(char: string) {
+    return !!this.#glyphs.get(char)?.encoded
   }
   glyph(char: string): Glyph {
     const result = this.#glyphs.get(char)
@@ -289,7 +296,16 @@ export class Surface {
         ' Do Q',
     )
   }
-  text(text: string, x: number, top: number, size: number, color = bodyInk, bold = false, hidden = false) {
+  text(
+    text: string,
+    x: number,
+    top: number,
+    size: number,
+    color = bodyInk,
+    bold = false,
+    hidden = false,
+    stretch = 1,
+  ) {
     let id: number | undefined,
       buffer = '',
       left = x
@@ -314,7 +330,9 @@ export class Surface {
             id +
             ' ' +
             fmt(size) +
-            ' Tf 1 0 0 1 ' +
+            ' Tf ' +
+            fmt(stretch) +
+            ' 0 0 1 ' +
             fmt(left) +
             ' ' +
             fmt(this.height - top - size * 0.88) +
@@ -334,7 +352,7 @@ export class Surface {
       }
       if (glyph.fallback && !hidden) this.image(glyph.fallback, x, top, size, size)
       if (glyph.encoded) buffer += glyph.encoded
-      x += glyph.width * size
+      x += glyph.width * size * stretch
     }
     flush()
     commands.push('ET Q')
