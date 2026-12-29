@@ -28,6 +28,8 @@ import { go, newChat, newest, openPlan, openThread, short, toast, useData, warn,
 import { activityKey, markSeen, markTasks, unread } from '../core/activity'
 import { busy } from '../core/runner'
 import { pendingQuestion } from '../core/questions'
+import { NewPlan } from '../plans/PlanCard'
+import { latestPlan } from '../plans/state'
 import type { Thread } from '../core/types'
 import { pollCloud, useHub } from '../sync/coordinator'
 import { resumeLocal } from '../sync/local'
@@ -43,6 +45,7 @@ import { ShareHistory } from './ShareHistory'
 import './tasks.css'
 
 const status: Record<string, string> = {
+  planned: '按计划推进',
   stopped: '已停止',
   running: '进行中',
   review: '待确认',
@@ -51,7 +54,18 @@ const status: Record<string, string> = {
   queued: '已排队',
   unavailable: '共享已停止',
 }
-const tabs = ['全部', '未读', '待确认', '进行中', '其他设备', '未完成', '已完成', '已置顶', '归档'] as const
+const tabs = [
+  '全部',
+  '未读',
+  '待确认',
+  '进行中',
+  '任务计划',
+  '其他设备',
+  '未完成',
+  '已完成',
+  '已置顶',
+  '归档',
+] as const
 type Tab = (typeof tabs)[number]
 const initial = { tab: '全部' as Tab, project: '', device: '', query: '' }
 const useTaskFilter = create(() => initial)
@@ -63,7 +77,9 @@ const states = new WeakMap<Thread, string>()
 function stateOf(t: Thread) {
   const existing = states.get(t)
   if (existing) return existing
-  const state = t.sourceUnavailable ? 'unavailable' : busy(t)?.state || t.entries.at(-1)?.state || 'done'
+  const state = t.sourceUnavailable
+    ? 'unavailable'
+    : busy(t)?.state || (latestPlan(t) ? 'planned' : t.entries.at(-1)?.state || 'done')
   states.set(t, state)
   return state
 }
@@ -80,10 +96,12 @@ function match(t: Thread, tab: Tab) {
       return state === 'running' || state === 'queued' || state === 'review'
     case '其他设备':
       return !!t.origin
+    case '任务计划':
+      return t.entries.some((e) => !!e.plan)
     case '已置顶':
       return !!t.pinned
     case '未完成':
-      return ['failed', 'stopped', 'unavailable'].includes(state)
+      return ['failed', 'stopped', 'unavailable', 'planned'].includes(state)
     case '已完成':
       return state === 'done'
     default:
@@ -96,6 +114,9 @@ const matches = (t: Thread, q: string) =>
   t.entries.some(
     (m) =>
       m.text.toLocaleLowerCase().includes(q) ||
+      m.plan?.steps.some((step) =>
+        [step.title, step.task, step.check].some((text) => text.toLocaleLowerCase().includes(q)),
+      ) ||
       m.questions?.some(
         (x) => x.title.toLocaleLowerCase().includes(q) || x.answer?.toLocaleLowerCase().includes(q),
       ) ||
@@ -204,6 +225,7 @@ export default function TaskCenter() {
             />
           )}
           <IconButton icon={CalendarDays} label="日程待办" onClick={() => openPlan()} />
+          <NewPlan project={project || undefined} />
           <button className="btn primary" onClick={() => newChat()}>
             <Plus size={16} />
             新对话
@@ -383,6 +405,7 @@ export default function TaskCenter() {
               const last = busy(t) || t.entries.at(-1),
                 state = stateOf(t)
               const src = t.origin
+              const plan = latestPlan(t)
               const peer = src ? peers.find((p) => peerKey(p) === peerKey(src)) : undefined
               const queued = t.sourceUnavailable ? 0 : t.entries.filter((e) => e.state === 'queued').length
               const Icon = !src
@@ -395,6 +418,7 @@ export default function TaskCenter() {
               const preview =
                 (!t.sourceUnavailable && pendingQuestion(last)?.title) ||
                 (!t.sourceUnavailable && last?.approval?.summary) ||
+                (state === 'planned' && plan?.summary.next && '下一步　' + plan.summary.next.step.title) ||
                 last?.error ||
                 last?.text ||
                 last?.info ||
@@ -445,6 +469,12 @@ export default function TaskCenter() {
                           </span>
                         )}
                         {queued > 0 && <span>{queued} 条排队</span>}
+                        {plan && (
+                          <span>
+                            <ListChecks size={13} />
+                            {plan.summary.finished + plan.summary.skipped}/{plan.summary.total} 步
+                          </span>
+                        )}
                         {t.project && names.has(t.project) && (
                           <span>{short(names.get(t.project)!, 18)}</span>
                         )}

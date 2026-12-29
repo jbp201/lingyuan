@@ -13,6 +13,7 @@ import type { AssembleRequest } from '../assemble/contract'
 import type { KnowledgeHit } from '../knowledge/contract'
 import type { BilingualRequest } from '../bilingual/contract'
 import type { TaskQuestion } from './questions'
+import type { PlanLink, WorkPlan } from '../plans/state'
 export type PageId =
   | 'home'
   | 'thread'
@@ -104,6 +105,8 @@ export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | '
 export type ChatEntry = {
   id: string
   questions?: TaskQuestion[]
+  plan?: WorkPlan
+  planStep?: PlanLink
   interrupted?: boolean
   role: 'user' | 'assistant'
   text: string

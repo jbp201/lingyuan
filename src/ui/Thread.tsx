@@ -79,6 +79,7 @@ import { useThreadPrivacy } from './ThreadPrivacy'
 import { TaskFiles } from './TaskFiles'
 import { Questions } from './Questions'
 import { answeredText } from '../core/questions'
+import { PlanCard, PlanBar, StepTag, AnswerToPlan } from '../plans/PlanCard'
 import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
@@ -181,6 +182,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             }
           />
           <IconButton icon={Bookmark} size={15} label="保存到资料库" onClick={note} />
+          <AnswerToPlan entry={entry} thread={thread} />
           <IconButton
             icon={FileDown}
             size={15}
@@ -393,9 +395,11 @@ function QueuedAction({ entry: m, thread: t, edit }: MessageProps) {
   )
 }
 export function Message({ entry: m, thread: t, edit }: MessageProps) {
+  if (m.role === 'user' && m.plan) return <PlanCard thread={t} entry={m} />
   if (m.role === 'user')
     return (
       <div className="user-msg">
+        {m.planStep && <StepTag entry={m} thread={t} />}
         {!!m.attachments?.length && <SentFiles files={m.attachments} />}
         <div className="bubble">{m.text}</div>
         {t.origin && m.info && m.state !== 'stopped' && <small className="footnote">{m.info}</small>}
@@ -445,7 +449,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </details>
       )}
       {m.steps
-        ?.filter((step) => step.name !== 'ask_user' || step.status === 'error')
+        ?.filter((step) => !['ask_user', 'draft_plan'].includes(step.name) || step.status === 'error')
         .map((step) => (
           <details className="tool-call" key={step.id}>
             <summary>
@@ -472,6 +476,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           </details>
         ))}
       {m.text && <AnswerText thread={t} entry={m} />}
+      {m.plan && <PlanCard entry={m} thread={t} />}
       {!!m.questions?.length && <Questions entry={m} thread={t} />}
       {!t.sourceUnavailable && m.state === 'running' && !m.text && (
         <div className="stream-pulse">
@@ -872,6 +877,7 @@ export default function ThreadView() {
         </div>
       )}
       {thread.origin && <RemoteStrip thread={thread} />}
+      <PlanBar thread={thread} />
       {!thread.origin && !thread.private && <TaskFiles key={thread.id} thread={thread.id} />}
       <div
         className="message-scroll"

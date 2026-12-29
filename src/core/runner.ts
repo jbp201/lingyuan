@@ -34,6 +34,7 @@ import { createSceneTool } from '../creative/agent'
 import { createBoardTool } from '../board/agent'
 import { plannerTools } from '../planner/tools'
 import { sameTask } from '../sync/paths'
+import { forStep, planTool, toolsForStep, planInstruction } from '../plans/tools'
 import {
   pendingQuestion,
   questionInstruction,
@@ -216,6 +217,8 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
 }
 
 export type Submission = {
+  planStep?: ChatEntry['planStep']
+  carryFiles?: boolean
   workspace?: Thread['workspace']
   knowledgeIds?: string[]
   web?: WebMode
@@ -235,6 +238,8 @@ export type Submission = {
 }
 export async function submit(input: Submission): Promise<string | undefined> {
   const existing = threadById(input.thread)
+  if (input.planStep && (!existing || existing.origin || busy(existing)))
+    throw new Error('需要在空闲的原对话里执行计划。')
   const prompt = input.text.trim()
   if (!prompt && !input.files?.length) throw new Error('先输入问题或添加资料。')
   const tables = analysisFiles(input.files || [])
@@ -271,6 +276,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   const user: ChatEntry = {
     id: input.refId || id(),
+    planStep: input.planStep,
     role: 'user',
     text: prompt || (tables.length ? '请对选中的表做本机描述统计。' : '请阅读附件并整理要点。'),
     at: Date.now(),
@@ -279,7 +285,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     origin: input.origin,
     sentBy: input.sentBy,
     attachments: input.files,
-    usePriorMaterials: existing?.usePriorMaterials !== false,
+    usePriorMaterials: existing?.usePriorMaterials !== false && input.carryFiles !== false,
     bindingId: route.id,
     web: input.mode === 'chat' && webCapability(route.route) ? input.web : 'off',
   }
@@ -306,8 +312,10 @@ export async function submit(input: Submission): Promise<string | undefined> {
         entries: [user],
         private: input.origin ? false : (input.private ?? data().privateByDefault),
       }
-  thread.skill = input.skill
-  thread.mode = input.mode
+  if (!input.planStep) {
+    thread.skill = input.skill
+    thread.mode = input.mode
+  }
   replaceThread(thread)
   if (!input.quiet) {
     show({ draft: '', attachments: [], web: 'off', focusEntry: undefined })
@@ -320,7 +328,8 @@ export async function submit(input: Submission): Promise<string | undefined> {
     if (!input.quiet) toast('已加入队列，当前任务结束后继续')
     return thread.id
   }
-  void run(thread.id, user, route).catch(warn)
+  if (input.planStep) await run(thread.id, user, route)
+  else void run(thread.id, user, route).catch(warn)
   return thread.id
 }
 export function sendDraft() {
@@ -388,6 +397,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
   const runId = id()
   const assistant: ChatEntry = {
     id: runId,
+    planStep: user.planStep,
     text: '',
     role: 'assistant',
     at,
@@ -491,6 +501,17 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       ...(work?.tools() ?? []),
     ]
     const context = [system(thread, user)]
+    if (user.planStep) context.push(forStep(user.planStep))
+    else if (user.mode === 'plan') {
+      context.push(planInstruction)
+      tools.push(
+        planTool(!!work, (plan) => {
+          if (!current()) return
+          revise(tid, runId, { plan })
+          notifyThread(tid, true)
+        }),
+      )
+    }
     if (user.mode !== 'chat' && !user.attachments?.some((f) => f.analysis))
       context.push(questionInstruction)
     if (evidence.length) {
@@ -530,7 +551,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
       },
       {
         signal: control.signal,
-        tools,
+        tools: user.planStep ? toolsForStep(tools, user.planStep) : tools,
         onEvent,
         approve: (request, signal) => localDecision(tid, request, signal),
       },
@@ -614,6 +635,10 @@ export function forkThread(thread: Thread, entry?: string) {
     entries: parts.map((m) => ({
       ...m,
       id: ids.get(m.id)!,
+      planStep:
+        m.planStep && ids.has(m.planStep.origin)
+          ? { ...m.planStep, origin: ids.get(m.planStep.origin)! }
+          : undefined,
       materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),
       state: isWaiting(m) ? 'stopped' : m.state,
       approval: undefined,
