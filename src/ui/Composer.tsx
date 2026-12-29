@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import {
   ArrowUp,
   ChartScatter,
+  CodeXml,
   ChevronDown,
   ChevronRight,
   FileText,
@@ -50,6 +51,7 @@ import { useHub } from '../sync/coordinator'
 import { peerKey } from '../sync/wire'
 import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
+import { CodeScope } from './CodeScope'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
@@ -186,8 +188,20 @@ function AttachPicker({ close }: { close: () => void }) {
   )
 }
 export function Composer({ thread }: { thread?: Thread }) {
-  const { draft, mode, attachments, skillId, project, web, localOnly, knowledgeIds, nextBinding } = useUI()
+  const {
+    draft,
+    mode,
+    attachments,
+    skillId,
+    project,
+    web,
+    localOnly,
+    knowledgeIds,
+    nextBinding,
+    nextWorkspace,
+  } = useUI()
   const localChat = thread ? !!thread.private : !!localOnly
+  const activeCode = thread ? thread.workspace : nextWorkspace
   const privacy = useThreadPrivacy(thread)
   const flipPrivacy = () => {
     setMenu(undefined)
@@ -208,6 +222,7 @@ export function Composer({ thread }: { thread?: Thread }) {
       show({ web: 'off' })
   }, [kind, mode, web])
   const [loading, setLoading] = useState(false)
+  const [codePanel, inspectCode] = useState(false)
   const [dragging, setDragging] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -408,6 +423,16 @@ export function Composer({ thread }: { thread?: Thread }) {
             引用本机资料
           </button>
           <button
+            disabled={analysis}
+            onClick={() => {
+              close()
+              inspectCode(true)
+            }}
+          >
+            <CodeXml size={17} />
+            {activeCode ? '查看代码范围' : '关联代码项目'}
+          </button>
+          <button
             disabled={attachments.length > 0 && !analysis}
             onClick={() => {
               close()
@@ -589,6 +614,9 @@ export function Composer({ thread }: { thread?: Thread }) {
             新建或管理项目
           </button>
         </div>
+      )}
+      {(codePanel || activeCode) && !isRemote && (
+        <CodeScope thread={thread} open={codePanel} setOpen={inspectCode} />
       )}
       {(localChat ||
         role ||

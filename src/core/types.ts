@@ -220,6 +220,7 @@ export type Data = {
 }
 export type UiState = {
   page: PageId
+  nextWorkspace?: Thread['workspace']
   nextBinding?: string
   knowledgeIds?: string[]
   thread?: string

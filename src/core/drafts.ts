@@ -13,6 +13,7 @@ export type Draft = Pick<
   | 'localOnly'
   | 'knowledgeIds'
   | 'nextBinding'
+  | 'nextWorkspace'
 >
 export type DraftItem = { key: string; when: number; thread?: string; value: Draft }
 type Entry = Omit<DraftItem, 'value'> & { value: Omit<Draft, 'attachments'> & { attachments: string[] } }
@@ -78,6 +79,7 @@ export class Drafts {
       localOnly,
       knowledgeIds,
       nextBinding,
+      nextWorkspace,
     } = state
     const key = keyOf(thread)
     if (!draft.trim() && !attachments.length) {
@@ -94,6 +96,7 @@ export class Drafts {
       old.localOnly === localOnly &&
       old.knowledgeIds === knowledgeIds &&
       old.nextBinding === nextBinding &&
+      old.nextWorkspace === nextWorkspace &&
       old.project === project &&
       old.attachments === attachments
     )
@@ -101,7 +104,18 @@ export class Drafts {
     this.#records.set(key, {
       key,
       thread,
-      value: { draft, mode, attachments, skillId, project, web, localOnly, knowledgeIds, nextBinding },
+      value: {
+        draft,
+        mode,
+        attachments,
+        skillId,
+        project,
+        web,
+        localOnly,
+        knowledgeIds,
+        nextBinding,
+        nextWorkspace,
+      },
       when: Date.now(),
     })
     this.#changed()

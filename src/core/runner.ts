@@ -278,6 +278,7 @@ export function sendDraft() {
     web: s.web,
     text: s.draft,
     thread: s.thread,
+    workspace: s.thread ? undefined : s.nextWorkspace,
     mode: s.mode,
     skill: s.skillId,
     files: s.attachments,
@@ -304,7 +305,7 @@ function system(thread: Thread, user: ChatEntry) {
   const project = data().projects.find((s) => s.id === thread.project)
   const role = skillById(user.skill)
   const context = useCode.getState().workspace?.getContext()
-  const work = !thread.workspace || thread.workspace.id === context?.projectId ? context : undefined
+  const work = thread.workspace && thread.workspace.id === context?.projectId ? context : undefined
   return [
     defaultSystem,
     '设备当地日期 ' + new Date().toLocaleDateString('zh-CN'),
@@ -367,7 +368,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding) {
   let materialRefs: ChatEntry['materialRefs']
   const currentWorkspace = useCode.getState().workspace
   const work =
-    !thread.workspace || thread.workspace.id === currentWorkspace?.project?.id
+    thread.workspace && thread.workspace.id === currentWorkspace?.project?.id && user.mode !== 'chat'
       ? currentWorkspace
       : undefined
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
