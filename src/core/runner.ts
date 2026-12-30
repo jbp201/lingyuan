@@ -61,6 +61,7 @@ import { progressTools } from '../task-progress/model'
 import { selectConversation } from './conversation-model'
 import { effectiveThinking } from '../engine/effort'
 import { skillById } from './skills'
+import { smart } from '../method-match/choice'
 import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
 import {
   available as canReviewExport,
@@ -860,7 +861,7 @@ export function editQueueItem(tid: string, id: string, before: string, body: str
 
 function system(thread: Thread, user: ChatEntry) {
   const project = data().projects.find((s) => s.id === thread.project)
-  const role = skillById(user.skill)
+  const role = user.skill === smart.id ? undefined : skillById(user.skill)
   const context = thread.workspace ? useCode.getState().workspace?.getContext() : undefined
   const work = thread.workspace && thread.workspace.id === context?.projectId ? context : undefined
   return [
@@ -914,6 +915,7 @@ function taskHints(thread: Thread, user: ChatEntry, context: string[]) {
 /** Count ordinary in-memory instructions for the context panel. Avoid
  * workspace, attached-work and permission setup altogether. */
 export function ordinaryPromptLength(thread: Thread, user: ChatEntry) {
+  if (user.skill === smart.id) return
   if (
     thread.workspace ||
     user.planStep ||
@@ -1239,6 +1241,37 @@ async function run(
       ...workspaceTools,
     ]
     const context = [user.writing ? writingInstruction : system(thread, user)]
+    if (
+      user.skill === smart.id &&
+      !thread.origin &&
+      !user.origin &&
+      !user.sentBy &&
+      !user.planStep &&
+      !user.writing &&
+      !user.onlyReply &&
+      !windowTask &&
+      !user.windowTask &&
+      !focusedRevision &&
+      !user.attachments?.some((f) => f.analysis)
+    ) {
+      const activeMatch = () =>
+        current() && !control.signal.aborted && threadById(tid)?.workspace?.id === thread.workspace?.id
+      const { methods } = await import('../method-match/runtime')
+      const match = await methods(
+        user.text,
+        !goal && user.mode !== 'chat' && (!user.web || user.web === 'off'),
+        activeMatch,
+      )
+      control.signal.throwIfAborted()
+      if (!activeMatch()) throw Error('对话已变化，未使用自动匹配的技能。')
+      if (match) {
+        context.push(match.prompt)
+        if (match.tool) tools.push(match.tool)
+        revise(tid, runId, { usedMethod: match.primary, skillName: match.primary.name })
+      } else {
+        revise(tid, runId, { skillName: '灵元 · 通用' })
+      }
+    }
     if (access) context.push(access.instruction())
     if (gitAvailable && !goal)
       context.push(

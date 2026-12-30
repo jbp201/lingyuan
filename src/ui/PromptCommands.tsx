@@ -45,6 +45,7 @@ import { isModelTarget, modelTarget, pinModelSet } from '../core/quick-binding'
 import { install, localCatalog, useMarket } from '../catalog/market'
 import { fileAccessName, fileAccessOptions } from '../core/file-access'
 import { allSkills, commandSkill, skillCommand, skillSearch } from '../core/skills'
+import { smart } from '../method-match/choice'
 import type { FileAccess, Skill, Thread, ModelSet } from '../core/types'
 import { useStopKeys } from './useStopKeys'
 import './prompt-commands.css'
@@ -186,7 +187,9 @@ function commands(
   }
   if (skill) {
     const favorites = new Set(data().favorites)
-    const found = q ? skillSearch(allSkills(), query) : allSkills().filter((item) => favorites.has(item.id))
+    const found = q
+      ? skillSearch([smart, ...allSkills()], query)
+      : allSkills().filter((item) => favorites.has(item.id))
     const exact = q ? commandSkill(q) : undefined
 
     const visible = found.slice(0, q ? 9 : 3).map((s) => ({

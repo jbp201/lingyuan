@@ -288,3 +288,70 @@
     min-height: 145px;
   }
 }
+.ly-adapt-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+  padding: 9px 8px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 8px 8px 0 0;
+}
+.ly-adapt-select > svg {
+  flex: none;
+  color: var(--accent);
+}
+.ly-adapt-select > span {
+  min-width: 0;
+  flex: 1;
+}
+.ly-adapt-select strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ly-adapt-select small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ly-adapt-select:hover {
+  background: var(--hover);
+}
+.ly-adapt-select code {
+  background: none;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+  padding-inline-start: 5px;
+}
+.ly-role-results .ly-by-draft {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  margin: 12px 8px 1px;
+}
+.ly-role-results .ly-role-item[data-related] + .ly-role-item:not([data-related]) {
+  position: relative;
+  margin-block-start: 12px;
+}
+.ly-role-results .ly-role-item[data-related] + .ly-role-item:not([data-related])::before {
+  position: absolute;
+  content: '';
+  height: 1px;
+  top: -6px;
+  left: 8px;
+  right: 8px;
+  background: var(--line);
+}
+@media (max-width: 540px) {
+  .ly-adapt-select {
+    gap: 9px;
+    padding-inline: 6px;
+  }
+}

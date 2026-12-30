@@ -48,6 +48,7 @@ import { pending, hasQueue } from '../core/prompt-queue'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import { builtin, commandSkill } from '../core/skills'
+import { smart } from '../method-match/choice'
 import type { ChatEntry, ComposerMode, FileAccess, Skill, ModelSet } from '../core/types'
 import { isAndroid } from '../platform'
 import { IconButton, Mark, Spinner } from './primitives'
@@ -108,7 +109,9 @@ export function ProjectAssistant({
   const roleId = draft.role !== undefined ? draft.role : t ? t.skill : 'full-stack'
   const installed = useData((s) => s.skills)
   const role = roleId
-    ? (builtin.find((s) => s.id === roleId) ?? installed.find((s) => s.id === roleId))
+    ? roleId === smart.id
+      ? smart
+      : (builtin.find((s) => s.id === roleId) ?? installed.find((s) => s.id === roleId))
     : undefined
   const skillId = role?.id
   const mode = modeForDraft({ mode: draft.mode, draft: draft.text, attachments: [], skillId }, true)
@@ -361,6 +364,7 @@ export function ProjectAssistant({
       {choosing && (
         <Suspense fallback={null}>
           <ChooseSkill
+            draft={draft.text}
             term=""
             pick={chooseRole}
             close={() => showSkills(false)}

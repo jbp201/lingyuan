@@ -144,6 +144,7 @@ import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coord
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 import ActionTrace from './ActionTrace'
+import { AppliedMethod } from '../method-match/AppliedMethod'
 import '../activity/trigger.css'
 import LiveRun from './LiveRun'
 import TurnProgress from '../task-progress/TurnProgress'
@@ -871,7 +872,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
     <section className="agent-msg" data-ly-turn-id={m.id}>
       <div className="msg-name">
         <Mark size={25} />
-        <b>{m.skillName || skillById(m.skill)?.name || '灵元'}</b>
+        {m.usedMethod && !t.origin && !m.contextForeign ? (
+          <AppliedMethod entry={m} thread={t} />
+        ) : (
+          <b>{m.skillName || skillById(m.skill)?.name || '灵元'}</b>
+        )}
         <span>{m.model}</span>
         {m.effort && m.effort !== 'auto' && <small title="本轮思考强度">{effortNames[m.effort]}</small>}
         {!t.origin &&

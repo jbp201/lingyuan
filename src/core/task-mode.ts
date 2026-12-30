@@ -210,6 +210,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
   const role = turn.skill ?? ''
   const names = new Set([
     'ask_user',
+    'load_skill',
     'update_progress',
     'calculate',
     'create_work',

@@ -1,0 +1,72 @@
+.ly-method-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: min(100%, 260px);
+  padding: 3px 4px;
+  margin: -3px -4px;
+  border-radius: 6px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.ly-method-trigger b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ly-method-trigger svg {
+  color: var(--muted);
+  flex: none;
+}
+.ly-method-trigger:hover {
+  background: var(--hover);
+}
+.ly-method-sheet {
+  white-space: normal;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.76;
+  overflow-wrap: anywhere;
+}
+.ly-method-text {
+  margin-block-start: 8px;
+  font-size: 13px;
+}
+.ly-method-sheet p {
+  margin: 0;
+}
+.ly-method-sheet .ly-method-lead {
+  font-size: 15px;
+}
+.ly-method-text,
+.ly-method-sheet details p {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.ly-method-sheet details {
+  border-top: 1px solid var(--line);
+  margin-block: 16px;
+  padding-block-start: 12px;
+}
+.ly-method-sheet summary {
+  cursor: pointer;
+  font-weight: 570;
+}
+.ly-method-sheet details p {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.ly-method-sheet .footnote {
+  margin-top: 16px;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-method-trigger {
+    min-height: 36px;
+  }
+  .ly-method-sheet .modal-foot .btn {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}

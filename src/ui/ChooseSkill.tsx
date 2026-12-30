@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Download, Search, Star, X } from 'lucide-react'
+import { useEffect, useRef, useState, useMemo } from 'react'
+import { smart, smartCommand } from '../method-match/choice'
+import { rankSkills } from '../method-match/rank'
+import { ArrowUpRight, Download, Search, Star, X, ListFilter } from 'lucide-react'
 import { go, safeError, useData } from '../core/app'
 import { builtin, skillCommand, skillSearch } from '../core/skills'
 import type { Skill } from '../core/types'
@@ -14,11 +16,13 @@ type Filter = (typeof filters)[number]
 /** Selecting a role keeps the draft, attachments, model, project and current thread. */
 export default function ChooseSkill({
   term,
+  draft = '',
   pick,
   close,
   touch,
 }: {
   term: string
+  draft?: string
   pick: (s: Skill) => void
   close: () => void
   touch: boolean
@@ -52,7 +56,18 @@ export default function ChooseSkill({
           ? local
           : [...local, ...market]
   if (!query.trim()) pool.sort((a, b) => Number(starred.has(b.id)) - Number(starred.has(a.id)))
-  const matches = skillSearch(pool, query)
+  const recommended = useMemo(() => {
+    if (filter !== '全部' || query.trim() || !draft.trim()) return []
+    const chosen = [...builtin, ...mine]
+    const known = new Set(chosen.map((s) => s.id))
+    return rankSkills([...chosen, ...(catalog?.skills || []).filter((s) => !known.has(s.id))], draft, 3)
+  }, [filter, query, draft, mine, catalog])
+  const related = new Set(recommended.map((s) => s.id))
+  const ordered = recommended.length ? [...recommended, ...pool.filter((s) => !related.has(s.id))] : pool
+  const matches = skillSearch(ordered, query)
+  const showSmart =
+    filter === '全部' &&
+    (!query.trim() || smart.name.includes(query.trim()) || query.trim() === smartCommand)
   const use = (s: Skill) => {
     try {
       pick(existing.has(s.id) ? s : install(s))
@@ -82,13 +97,24 @@ export default function ChooseSkill({
           }}
           onKeyDown={(e) => {
             if (
+              showSmart &&
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              e.nativeEvent.keyCode !== 229 &&
+              [smart.name, smartCommand].includes(query.trim())
+            ) {
+              e.preventDefault()
+              pick(smart)
+              return
+            }
+            if (
               e.key === 'Enter' &&
               !e.nativeEvent.isComposing &&
               e.nativeEvent.keyCode !== 229 &&
               matches.length
             ) {
               e.preventDefault()
-              const target = list.current?.querySelector<HTMLButtonElement>('button')
+              const target = list.current?.querySelector<HTMLButtonElement>('button.ly-role-item')
               if (target && existing.has(matches[0].id)) use(matches[0])
               else target?.focus()
             }
@@ -122,7 +148,24 @@ export default function ChooseSkill({
       </div>
       {errorCaption(error || (!catalog && filter === '灵元精选' ? marketError : undefined))}
       <div className="ly-role-results" ref={list}>
-        {!matches.length && (
+        {showSmart && (
+          <button
+            type="button"
+            className="ly-adapt-select"
+            aria-label="按任务选技能"
+            onClick={() => pick(smart)}
+          >
+            <ListFilter size={19} />
+            <span>
+              <strong>
+                按任务选技能 <code>/{smartCommand}</code>
+              </strong>
+              <small>{smart.description}</small>
+            </span>
+            <ArrowUpRight size={16} />
+          </button>
+        )}
+        {!matches.length && !showSmart && (
           <p className="ly-role-empty">
             {busy && !catalog ? (
               <Spinner />
@@ -133,11 +176,17 @@ export default function ChooseSkill({
             )}
           </p>
         )}
+        {!!recommended.length && (
+          <div className="ly-by-draft" role="heading" aria-level={3}>
+            与草稿相关
+          </div>
+        )}
         {matches.slice(0, limit).map((s) => {
           const here = existing.has(s.id)
           return (
             <button
               key={s.id}
+              data-related={related.has(s.id) || undefined}
               className="ly-role-item"
               aria-label={(here ? '使用' : '安装并使用') + ' ' + s.name}
               onClick={() => use(s)}

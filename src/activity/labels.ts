@@ -38,6 +38,7 @@ export const names: Record<string, string> = {
   create_scene: '创建三维场景',
   present_files: '核对项目成果',
   ask_user: '确认需求',
+  load_skill: '读取补充技能',
   update_progress: '更新进度',
   draft_plan: '拟定计划',
 }

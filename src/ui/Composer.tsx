@@ -93,6 +93,7 @@ import { busy, modeHelp, sendDraft, stopEntry, startDirectTeam } from '../core/r
 import { composerNames as modeLabels, composeModes, requestRoute, taskHint } from '../core/task-mode'
 import { useAccount } from '../core/models'
 import { commandSkill, skillById } from '../core/skills'
+import { smart } from '../method-match/choice'
 import { chooseAccess, fileAccess } from '../core/file-access'
 import TurnEditNotice from './TurnEditNotice'
 import { ContextPanel, inspectContext } from './ContextPanel'
@@ -843,7 +844,13 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
       )}
       {menu === 'skills' && (
         <Suspense fallback={<Spinner />}>
-          <ChooseSkill term={query || ''} touch={touch} pick={select} close={close} />
+          <ChooseSkill
+            term={query || ''}
+            draft={query === undefined ? draft : ''}
+            touch={touch}
+            pick={select}
+            close={close}
+          />
         </Suspense>
       )}
       {menu === 'files' && <AttachPicker close={close} />}
@@ -1226,7 +1233,9 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                       ? '可以先写下一条，当前电脑任务结束后再发送'
                       : '补充要求，将在当前任务结束后继续…'
                     : role
-                      ? '交给' + role.name + '处理…'
+                      ? role.id === smart.id
+                        ? '描述任务，按内容选择技能…'
+                        : '交给' + role.name + '处理…'
                       : linked
                         ? '提问后先从已选资料里找证据…'
                         : activeCode

@@ -166,6 +166,8 @@ export type ChatEntry = {
   model?: string
   routeName?: string
   skillName?: string
+  /** The public method actually selected for this local turn. No draft, file content or candidate history. */
+  usedMethod?: import('../method-match/choice').Method
   bindingId?: string
   web?: WebMode
   info?: string

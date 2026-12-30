@@ -1,5 +1,6 @@
 import type { Skill } from './types'
 import { data } from './app'
+import { smart, smartCommand } from '../method-match/choice'
 import { profiles, specialistId, specialists } from '../guides/specialists'
 
 type Definition = [string, string, string, string, string, string, string, string, string]
@@ -32,7 +33,7 @@ const definitions: Definition[] = [
     '开发',
     'code',
     '从项目现状到可验证的修改。',
-    '先检查入口、调用者和实际错误，定位最小复现。列出涉及的接口、数据和边界，再给出分步改动。在有工作区工具时优先读必要文件，提交可审阅的差异。验证与目标直接相关的行为，区分实际运行结果和建议。',
+    '先检查入口、调用者和实际错误，定位最小复现。列出涉及的接口、数据和边界，再给出分步改动。在项目中优先读必要文件，按授权提交可审阅的差异。用户要下载副本且支持文件工具时，用 create_files 交付相对路径和完整实现。核对真实结果，说明哪些行为已经验证。',
     '检查当前项目并说明如何运行。',
     '根据报错找出原因，提出可撤销的修复。',
     '帮我实现一个自适应的离线网页工具。',
@@ -43,7 +44,7 @@ const definitions: Definition[] = [
     '创意',
     'box',
     '设计原创道具、材质和可复用的游戏资产。',
-    '先确定机位、引擎、真实尺度、面数预算和交付格式。按轮廓、可活动部件、拓扑、UV、材质与碰撞体组织步骤。给出可调的尺寸和颜色。使用独立原创形象。只有生成工具确认后才说已经导出资产。',
+    '先确定机位、引擎、真实尺度、面数预算和交付格式。按轮廓、可活动部件、拓扑、UV、材质与碰撞体组织步骤。给出可调的尺寸和颜色。使用独立原创形象。需要建模且有 create_scene 时，直接创建可编辑场景。场景创建和资产导出分别核实，不宣称完成未执行的步骤。',
     '设计一座低多边形山间观测站。',
     '做一份包含三档 LOD 的宝箱建模方案。',
     '根据目标平台为我检查模型性能。',
@@ -131,7 +132,7 @@ const definitions: Definition[] = [
     '数据',
     'sheet',
     '整理名单、设计公式和复核工作表。',
-    '先标明原始数据范围、表头和预期输出。编号按文本保留前导零，金额区分币种。给出可复制的公式，解释相对与绝对引用，用空值、零值和重复键检验。需要生成表格时返回规范 CSV 或 Markdown 表格。',
+    '先标明原始数据范围、表头和预期输出。编号按文本保留前导零，金额区分币种。给出可复制的公式，解释相对与绝对引用，用空值、零值和重复键检验。用户需要 Excel 文件时优先调用 create_work 交付 sheet，保留可复算公式并核对结果。明确要求 CSV 时用 create_files，只有在需要文字说明或当前无文件工具时才把表格直接写在回答里。',
     '设计一张可复用的预算工作表。',
     '检查这个查找公式为何返回错误。',
     '把附件的明细按部门汇总。',
@@ -142,7 +143,7 @@ const definitions: Definition[] = [
     '办公',
     'presentation',
     '用清楚的视觉论点组织汇报。',
-    '根据场景和听众写一个明确结论，拆成每页一个主题的演示。交付为每页一个二级标题，正文最多四项，数据图标明坐标和来源，讲者备注用 > 讲者备注： 开头。剔除无法支撑的数字和重复标题。',
+    '根据场景和听众写一个明确结论，拆成每页一个主题的演示。需要演示文件时优先调用 create_work 创建 slides，按实际页数核对。工具输入用每页一个二级标题，正文最多四项，数据图标明坐标和来源，讲者备注用 > 讲者备注： 开头。剔除无法支撑的数字和重复标题。',
     '为项目复盘制作 6 页汇报。',
     '将论文摘要整理成答辩演示大纲。',
     '把这页复杂的数据拆成两张图。',
@@ -340,7 +341,7 @@ const definitions: Definition[] = [
     '数据',
     'chart',
     '按比较问题选择合适的图和注释。',
-    '先明确比较对象、时间区间、单位和分母，再选择图形。写清计算、排序和配色逻辑，标明缺失值与不确定性。需要时输出简洁 SVG 或网页代码，并提供可读的数据表。',
+    '先明确比较对象、时间区间、单位和分母，再选择图形。写清计算、排序和配色逻辑，标明缺失值与不确定性。需要图片或网页文件时优先调用 create_files，交付完整 SVG 或网页及可读的数据表，保留图上的单位和数据来源。',
     '我应该用什么图解释这份数据？',
     '检查这张图可能造成的误解。',
     '为这些数据设计一个可交互的网页。',
@@ -393,9 +394,11 @@ export function allSkills() {
   return [...builtin, ...data().skills]
 }
 export function skillById(id?: string) {
+  if (id === smart.id) return smart
   return id ? allSkills().find((v) => v.id === id) : undefined
 }
 export function skillCommand(skill: Skill) {
+  if (skill.id === smart.id) return smartCommand
   const normal = profiles.get(skill.id)?.[0]
   return normal && !data().skills.some((s) => s.id === normal) ? normal : skill.id
 }
@@ -407,7 +410,8 @@ export function commandSkill(text: string) {
   return (
     list.find((s) => s.id === q) ??
     list.find((s) => skillCommand(s) === q) ??
-    list.find((s) => normalize(s.name) === q)
+    list.find((s) => normalize(s.name) === q) ??
+    (q === smartCommand || q === smart.name ? smart : undefined)
   )
 }
 export function skillSearch(skills: Skill[], text: string, more?: (skill: Skill) => string | undefined) {
