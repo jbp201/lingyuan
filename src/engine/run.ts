@@ -23,6 +23,7 @@ import { buildPrompt, contextLimit, type Exchange } from './context'
 import type { Connection, Providers } from './providers'
 import { explainFailure } from './failures'
 import { frames } from './stream'
+import { checkExchange, publicReceipt, visibleOutput } from './visible-output'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
 import { watchRepetition } from './repetition'
@@ -252,36 +253,45 @@ export async function runAgent(
       let lastKind = '',
         lastUpdate = 0,
         lastCount = -1
-      const reader = new TurnReader(
-        protocol,
-        (type, fragment) => {
-          const separator = !fresh.has(type) && result[type] ? '\n\n' : ''
-          fresh.add(type)
-          const delta = separator + fragment
-          result[type] += delta
-          notify({ type, round, runId: id, delta })
-        },
-        (name, characters, total) => {
-          if (!tools.has(name)) return
-          const now = Date.now()
-          if (name === lastKind && total === lastCount && now - lastUpdate < 240) return
-          lastKind = name
-          lastCount = total
-          lastUpdate = now
-          notify({ type: 'drafting', runId: id, round, name, characters, total })
-        },
-      )
-      let turn: Turn
+      const output = visibleOutput(secret, (type, fragment) => {
+        const separator = !fresh.has(type) && result[type] ? '\n\n' : ''
+        fresh.add(type)
+        const delta = separator + fragment
+        result[type] += delta
+        notify({ type, round, runId: id, delta })
+      })
+      const reader = new TurnReader(protocol, output.push, (name, characters, total) => {
+        if (!tools.has(name)) return
+        const now = Date.now()
+        if (name === lastKind && total === lastCount && now - lastUpdate < 240) return
+        lastKind = name
+        lastCount = total
+        lastUpdate = now
+        notify({ type: 'drafting', runId: id, round, name, characters, total })
+      })
+      let turn: Turn | undefined
       try {
         turn = await submit({ host, connection, request, signal, body, reader, receipt })
       } finally {
-        const state = reader.snapshot()
-        receipt.model = state.model || model
+        output.finish(!turn)
+        // Do this before any return spreads the result or a local checkpoint
+        // observes the final text. This path also covers cancelled responses.
+        result.text = redact(result.text, [secret])
+        result.reasoning = redact(result.reasoning, [secret])
+        const state = turn ?? reader.snapshot()
+        receipt.model = publicReceipt(state.model || model, secret, model)
+        if (receipt.requestId) receipt.requestId = publicReceipt(receipt.requestId, secret, '') || undefined
         receipt.elapsedMs = Date.now() - started
-        receipt.finish = signal.aborted ? 'cancelled' : state.finish || 'interrupted'
+        receipt.finish = signal.aborted
+          ? 'cancelled'
+          : publicReceipt(state.finish || 'interrupted', secret, 'interrupted')
         receipt.usage = state.usage
         const web = reader.web.report()
-        if (web) receipt.web = web
+        if (web)
+          receipt.web = {
+            ...web,
+            sources: web.sources.filter((s) => secret.length < 6 || !JSON.stringify(s).includes(secret)),
+          }
         if (state.usage) {
           result.usage = combineUsage(result.usage, state.usage)
           reported++
@@ -406,6 +416,7 @@ export async function runAgent(
           failure: { kind: 'steps', during: 'model', request: receipt.requestId },
         }
       }
+      checkExchange(turn, secret)
       for (const call of turn.calls) {
         if (!call.id || !call.name || seen.has(call.id))
           throw new EngineError('模型返回了缺失或重复的工具调用编号，已阻止重复执行。', 'bad_call')
@@ -464,9 +475,5 @@ export async function runAgent(
     }
   } finally {
     detach?.()
-    if (secret) {
-      result.text = redact(result.text, [secret])
-      result.reasoning = redact(result.reasoning, [secret])
-    }
   }
 }
