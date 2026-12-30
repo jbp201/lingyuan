@@ -1,0 +1,149 @@
+.ly-work-actions .ly-export-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ly-export-action small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  font-size: 11px;
+  border-radius: 10px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.ly-export-action[data-status='blocked'] small {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+}
+.ly-export-sheet .btn,
+.ly-check-issues button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.ly-export-sheet .modal-title p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ly-export-report {
+  font-size: 14px;
+  min-width: 0;
+  color: var(--text);
+  line-height: 1.6;
+}
+.ly-check-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 2px 0 16px;
+}
+.ly-check-head svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.ly-check-head[data-status='blocked'] svg,
+.ly-check-issues b[data-level='error'] {
+  color: var(--danger, var(--text));
+}
+.ly-export-report[data-previous='true'] .ly-check-head svg {
+  color: var(--muted);
+}
+.ly-check-head strong {
+  font-weight: 590;
+  font-size: 16px;
+}
+.ly-check-head small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.ly-export-report dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  padding: 13px 15px;
+  gap: 12px 18px;
+  border-radius: 10px;
+  background: var(--panel);
+  margin: 0 0 15px;
+}
+.ly-export-report dl div {
+  min-width: 0;
+}
+.ly-export-report dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-export-report dd {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  font-weight: 560;
+  margin: 2px 0 0;
+}
+.ly-check-issues {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.ly-check-issues li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ly-check-issues li:last-child {
+  border: 0;
+}
+.ly-check-issues li div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ly-check-issues b {
+  font-size: 13px;
+  font-weight: 560;
+}
+.ly-check-issues p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-check-issues button {
+  flex: none;
+  min-height: 36px;
+  font-size: 13px;
+}
+.ly-export-report .footnote {
+  margin: 12px 0 5px;
+  white-space: normal;
+}
+.ly-check-tail {
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 11px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .ly-export-sheet button:is(.text-btn, .btn) {
+    min-height: 44px;
+  }
+  .ly-export-report dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 11px 12px;
+  }
+  .ly-export-report dd {
+    font-size: 16px;
+  }
+  .ly-check-issues li {
+    align-items: flex-start;
+  }
+}

@@ -61,6 +61,12 @@ import { selectConversation } from './conversation-model'
 import { effectiveThinking } from '../engine/effort'
 import { skillById } from './skills'
 import { writingInput, writingInstruction, selectionLimit } from '../writing/contracts'
+import {
+  available as canReviewExport,
+  asksForChecks,
+  exportChecks,
+  offerCheck,
+} from '../office/verification/lane'
 import { workTools } from './tools'
 import { paperRecorder } from '../paper-cards/results'
 import { newFileTool, type FileSet } from '../delivery/files'
@@ -866,6 +872,10 @@ function system(thread: Thread, user: ChatEntry) {
     .join('\n\n')
 }
 function taskHints(thread: Thread, user: ChatEntry, context: string[]) {
+  if (offerCheck(thread, user) && asksForChecks(user.text))
+    context.push(
+      '对于本轮新建的 Word、工作簿或演示，用户要求核对时，先完成 create_work，再用其核查编号调用 check_office 一次。只根据已返回的诊断说明结果和需要人工核对的位置。没有完成检查不能声称已验证。不要把核查编号写进给用户的回复。',
+    )
   if (enableTeam(thread, user) && wantsTeam(user.text))
     context.push(
       '用户希望分工处理。优先调用 consult_team 拟定共同问题，按用户要求拟选人数，由本机用户先核对。不得把工具使用权、隐私、账号或凭据交给成员。拒绝后请直接处理，不重复申请。只使用工具实际返回的独立意见，按用户原始要求完成交付。',
@@ -1012,6 +1022,17 @@ async function run(
   const steps: NonNullable<ChatEntry['steps']> = []
   let frame: ReturnType<typeof setTimeout> | undefined
   const current = () => active.has(runId) && account === scope()
+  const checking = offerCheck(thread, user) && !windowTask
+  const inspection =
+    canReviewExport(thread, user) && !windowTask
+      ? exportChecks(account, tid, runId, checking, current, (link) => {
+          if (!current() || control.signal.aborted) return
+          const row = threadById(tid)?.entries.find((m) => m.id === runId)
+          if (!row?.artifacts?.some((a) => a.id === link.version.id && a.kind === link.version.kind)) return
+          const other = (row.exportLinks || []).filter((x) => x.version.id !== link.version.id)
+          revise(tid, runId, { exportLinks: [...other, link] })
+        })
+      : undefined
   const flush = () => {
     if (frame) {
       clearTimeout(frame)
@@ -1181,7 +1202,9 @@ async function run(
         !user.sentBy && !user.planStep,
         user.text,
         !thread.origin && !user.sentBy && !windowTask && !user.windowTask ? papers.capture : undefined,
+        inspection?.register,
       ),
+      ...(inspection && checking ? [inspection.tool] : []),
       ...plannerTools(account, { thread: tid, project: thread.project }),
       createSceneTool(account),
       createBoardTool(account),
@@ -1501,6 +1524,7 @@ async function run(
         approval: undefined,
       })
   } finally {
+    inspection?.close()
     stopWatching?.()
     if (frame) clearTimeout(frame)
     const live = current()
@@ -1569,6 +1593,7 @@ export function forkThread(thread: Thread, entry?: string) {
       writingResult: undefined,
       paperHits: undefined,
       paperChecks: undefined,
+      exportLinks: undefined,
       consult: undefined,
       interrupted: undefined,
       ...(m.consultOnly && m.role === 'assistant' ? { info: '成员意见可在原对话中查看。' } : {}),

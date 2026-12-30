@@ -180,6 +180,8 @@ export type ChatEntry = {
   steps?: AuditEntry[]
   /** Index metadata stays with this local turn. It is never model context or shared-work data. */
   paperHits?: import('../paper-cards/model').PaperBatch[]
+  /** Local version and export inspection. Never a work lookup for peer devices. */
+  exportLinks?: import('../office/verification/lane').ExportLink[]
   paperChecks?: import('../paper-cards/model').AcceptedPaper[]
   duration?: number
   approval?: Approval

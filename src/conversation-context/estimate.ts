@@ -17,6 +17,7 @@ import { permittedTools } from '../engine/tools'
 import { declareTools } from '../engine/wire'
 import { canLookup, lookupSchema } from '../code/lookup/schema'
 import { schema as layoutSchema } from '../code/layout-check/contract'
+import { offerCheck, checkSchema } from '../office/verification/lane'
 import { forGoal } from '../delivery-goal/model'
 import { enableTeam, consultSchema } from '../team/consult/contract'
 import { presentationSchema } from '../code/present/tool'
@@ -29,6 +30,7 @@ function inert(): never {
  * A recent fixed-size receipt already includes its tool declarations. */
 export function dynamicOverhead(t: Thread, u: ChatEntry, protocol: Protocol) {
   const tools = progressTools(u)
+  if (offerCheck(t, u)) tools.push({ ...checkSchema, execute: inert })
   if (enableTeam(t, u)) tools.push({ ...consultSchema, execute: inert })
   if (canLookup(t, u)) {
     tools.push({ ...lookupSchema, execute: inert }, { ...layoutSchema, execute: inert })
@@ -49,6 +51,7 @@ export function ordinaryOverhead(t: Thread, u: ChatEntry, protocol: Protocol, te
       arithmeticTool,
       questionTool(inert),
       ...progressTools(u),
+      ...(offerCheck(t, u) ? [{ ...checkSchema, execute: inert }] : []),
       ...(enableTeam(t, u) ? [{ ...consultSchema, execute: inert }] : []),
       ...workTools(t.project, inert, true, u.text),
       ...plannerTools(''),

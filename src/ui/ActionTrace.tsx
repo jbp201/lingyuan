@@ -38,6 +38,7 @@ const names: Record<string, string> = {
   project_notes: '查找项目笔记',
   plan_tasks: '安排待办',
   consult_team: '团队分工',
+  check_office: '导出检查',
   query_tasks: '查看日程',
   computer_observe: '查看授权窗口',
   computer_act: '操作授权窗口',

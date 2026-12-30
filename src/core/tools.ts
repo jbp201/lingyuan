@@ -24,12 +24,13 @@ export function workTools(
   localInquiry = false,
   request = '',
   papers?: (batch: import('../paper-cards/model').PaperBatch) => void,
+  register?: import('../office/verification/lane').RegisterWork,
 ): Tool[] {
   const owner = scope()
   const search = () =>
     !!project && localInquiry && data().projects.some((p) => p.id === project && p.searchNotes)
   return [
-    officeTool(owner, request, created),
+    officeTool(owner, request, created, register),
     {
       name: 'save_note',
       description: '将用户要保留的文字整理为当前项目的资料笔记。只写入新笔记，不改原文。',

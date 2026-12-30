@@ -213,6 +213,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
     'update_progress',
     'calculate',
     'create_work',
+    'check_office',
     'create_files',
     'local_time',
   ])

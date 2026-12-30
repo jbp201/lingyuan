@@ -69,7 +69,12 @@ function titleOf(args: ToolArgs) {
   return title
 }
 
-export function officeTool(owner: string, request: string, created?: (item: Artifact) => void): Tool {
+export function officeTool(
+  owner: string,
+  request: string,
+  created?: (item: Artifact) => void,
+  register?: import('../office/verification/lane').RegisterWork,
+): Tool {
   return {
     name: 'create_work',
     description:
@@ -152,6 +157,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         kind = args.kind as Format,
         text = String(args.content)
       let item: Artifact
+      let stored: import('../studio/model').Work | undefined
       let calculation = ''
       if (kind === 'pdf') {
         const { makePdfWork } = await import('./pdf')
@@ -162,6 +168,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         ctx.signal.throwIfAborted()
         if (scope() !== owner) throw Error('当前资料空间已改变。')
         const work = await createWork(title, result.book, owner)
+        stored = work
         item = {
           kind,
           id: work.id,
@@ -172,6 +179,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
       } else if (kind === 'slides') {
         const { deck, notices } = ctx.prepared as Composition
         const work = await createWork(title, deck, owner)
+        stored = work
         item = {
           kind,
           id: work.id,
@@ -184,6 +192,7 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         if (draft?.kind !== 'document' || draft.input !== title || draft.source !== text)
           throw Error('待交付的文稿与预览不一致，请重新核对。')
         const work = await createWork(draft.title, draft.paper, owner)
+        stored = work
         item = {
           kind,
           id: work.id,
@@ -196,7 +205,11 @@ export function officeTool(owner: string, request: string, created?: (item: Arti
         throw Error('任务已停止，未保留新副本。')
       }
       created?.(item)
+      const key = stored && register ? await register(stored, ctx) : undefined
       const response = [
+        key
+          ? '本轮核查编号 ' + key + '。如需检查导出，调用 check_office，参数 key 使用该编号，勿重复创建。'
+          : '',
         '已在本机生成' + names[kind] + '《' + item.title + '》。',
         calculation,
         item.pageCount ? '实际生成 ' + item.pageCount + ' 页，请按此数字汇报。' : '',

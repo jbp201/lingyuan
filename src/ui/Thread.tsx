@@ -106,6 +106,7 @@ const ProjectPatch = lazy(() => import('./ProjectPatch'))
 const ConsultApproval = lazy(() =>
   import('../team/consult/Panel').then((m) => ({ default: m.ConsultApproval })),
 )
+const ExportCheck = lazy(() => import('../office/verification/Report'))
 const GoalSummary = lazy(() => import('../delivery-goal/Summary'))
 const ConsultProgress = lazy(() =>
   import('../team/consult/Panel').then((m) => ({ default: m.ConsultProgress })),
@@ -1097,6 +1098,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
             </details>
           )}
           {!t.origin && <WorkActions item={item} thread={t} />}
+          {!t.origin && m.exportLinks?.some((l) => l.version.id === item.id) && (
+            <Suspense fallback={null}>
+              <ExportCheck item={item} thread={t} entry={m} />
+            </Suspense>
+          )}
           {!edit && !t.origin && ['pdf', 'slides', 'sheet'].includes(item.kind) && (
             <button
               type="button"

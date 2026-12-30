@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   edit_files: '准备项目修改',
   create_files: '生成文件内容',
   revise_files: '整理文件修订',
+  check_office: '准备检查导出文件',
   create_work: '准备作品内容',
   revise_slides: '准备演示修订',
   revise_document: '准备文稿修订',

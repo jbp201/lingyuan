@@ -53,6 +53,13 @@ export const entries: [string, string, string, PageId, string][] = [
   ],
   ['materials', '发送与引用', '附件、选段与追问范围', 'home', '回到对话'],
   ['skills', '技能与工作流', '专题包、个人技能、团队', 'skills', '浏览技能市场'],
+  [
+    'office-check',
+    '检查导出的 Office 文件',
+    '公式、表格、脚注、图片、图表与位置核对',
+    'studio',
+    '打开科研办公',
+  ],
   ['studio', '科研与办公', '论文、文献、Word、Excel、PPT', 'studio', '打开科研办公'],
   [
     'word-delivery',
