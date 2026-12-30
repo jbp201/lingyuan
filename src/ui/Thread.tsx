@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useReadingScroll } from './useReadingScroll'
 import {
   ArrowDown,
   ArrowRight,
@@ -71,7 +72,6 @@ import ProjectResults from '../code/present/ProjectResults'
 import { TurnEntry } from '../code/turns/TurnEntry'
 import { replyFiles } from '../delivery/files'
 import { openPdfExport } from '../core/pdf'
-import { markSeen } from '../core/activity'
 import { chooseAccess, fileAccess } from '../core/file-access'
 import { priorRequest } from '../core/recovery'
 import { canRewrite } from '../conversation-branches/model'
@@ -1390,66 +1390,28 @@ export default function ThreadView() {
   const center = focus ? log.findIndex((m) => m.id === focus) : -1
   const target = useRef<HTMLDivElement>(null)
   const [followingCount, extend] = useState(14)
-  const scroller = useRef<HTMLDivElement>(null)
-  const messages = useRef<HTMLDivElement>(null)
-  const following = useRef(true)
-  const lastTop = useRef(0)
-  const [below, setBelow] = useState(false)
   const [limit, setLimit] = useState(32)
+  const {
+    scroller,
+    messages,
+    below,
+    hold,
+    latest,
+    view,
+    boundary,
+    end: visibleEnd,
+    later,
+  } = useReadingScroll(thread, log, focus)
   const goBottom = () => {
     if (focus) show({ focusEntry: undefined })
-    const p = scroller.current
-    if (p) {
-      p.scrollTop = p.scrollHeight
-      lastTop.current = p.scrollTop
-      following.current = true
-      setBelow(false)
-    }
+    latest()
   }
   useLayoutEffect(() => {
     setLimit(32)
     extend(14)
-    if (focus && target.current) {
-      following.current = false
-      setBelow(false)
-      target.current.scrollIntoView({ block: 'center' })
-      return
-    }
-    following.current = true
-    goBottom()
+    if (focus && target.current) target.current.scrollIntoView({ block: 'center' })
+    else if (focus) show({ focusEntry: undefined })
   }, [tid, focus])
-  useLayoutEffect(() => {
-    if (following.current && !focus) goBottom()
-  }, [thread?.updated])
-  // Late previews and the soft keyboard can resize the conversation
-  // without a new message. Don't move readers who already scrolled up.
-  useLayoutEffect(() => {
-    const frame = scroller.current,
-      list = messages.current
-    if (!frame || !list || focus) return
-    const observer = new ResizeObserver(() => {
-      const distance = frame.scrollHeight - frame.scrollTop - frame.clientHeight
-      if (distance <= 2) {
-        following.current = true
-        lastTop.current = frame.scrollTop
-        setBelow(false)
-        return
-      }
-      if (following.current && frame.scrollTop >= lastTop.current - 2) goBottom()
-      else setBelow(distance > 40)
-    })
-    observer.observe(frame)
-    observer.observe(list)
-    return () => observer.disconnect()
-  }, [tid, focus, !!thread])
-  useEffect(() => {
-    const read = () => {
-      if (tid && !document.hidden && !below && !focus && following.current) markSeen(tid)
-    }
-    read()
-    document.addEventListener('visibilitychange', read)
-    return () => document.removeEventListener('visibilitychange', read)
-  }, [tid, thread?.activity, below, focus])
   if (!thread)
     return (
       <div className="blank">
@@ -1459,8 +1421,8 @@ export default function ThreadView() {
         </button>
       </div>
     )
-  const end = center >= 0 ? Math.min(log.length, center + 1 + followingCount) : log.length
-  const start = Math.max(0, (center >= 0 ? center + 15 : end) - limit)
+  const end = center >= 0 ? Math.min(log.length, center + 1 + followingCount) : visibleEnd
+  const start = Math.max(0, (center >= 0 ? center + 15 : boundary) - limit)
   return (
     <WritingFrame thread={thread}>
       <div className="thread-view">
@@ -1481,16 +1443,9 @@ export default function ThreadView() {
         <div
           className="message-scroll"
           ref={scroller}
-          onScroll={(e) => {
-            const p = e.currentTarget
-            const gap = p.scrollHeight - p.scrollTop - p.clientHeight
-            if (gap <= 12) following.current = true
-            else if (p.scrollTop < lastTop.current - 1) following.current = false
-            lastTop.current = p.scrollTop
-            setBelow(!following.current && gap > 40)
-          }}
+          {...view}
           onClickCapture={(e) => {
-            if ((e.target as Element).closest('summary')) following.current = false
+            if ((e.target as Element).closest('summary')) hold()
           }}
         >
           <div className="message-inner" ref={messages}>
@@ -1500,7 +1455,7 @@ export default function ThreadView() {
                 onClick={() => {
                   const p = scroller.current!
                   const old = p.scrollHeight
-                  following.current = false
+                  hold()
                   setLimit(limit + 40)
                   requestAnimationFrame(() => (p.scrollTop += p.scrollHeight - old))
                 }}
@@ -1523,7 +1478,7 @@ export default function ThreadView() {
               </Fragment>
             ))}
             {end < log.length && (
-              <button className="btn" onClick={() => extend(followingCount + 32)}>
+              <button className="btn" onClick={center >= 0 ? () => extend(followingCount + 32) : later}>
                 查看后续消息
               </button>
             )}
