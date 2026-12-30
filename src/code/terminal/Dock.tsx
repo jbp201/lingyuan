@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { LoaderCircle, Terminal } from 'lucide-react'
 import type { CodeWorkspace } from '../workspace'
 import type { DockBounds, DockState, TerminalDock } from './contracts'
+import { useTerminalQuote } from './useTerminalQuote'
 import './dock.css'
 
 type Props = { api: TerminalDock; lease: string; covered: boolean }
@@ -135,8 +136,8 @@ function Anchor({ api, lease, covered }: Props) {
   )
 }
 
-/** This component receives only a tab count and a layout signal. The PTY
- * and all user input stay in the dedicated desktop webContents. */
+/** The dock never receives a terminal stream or input function. A separate
+ * one-way receiver handles only text reviewed in the isolated terminal. */
 export function useLocalTerminal(
   workspace: CodeWorkspace,
   main: RefObject<HTMLDivElement | null>,
@@ -145,6 +146,7 @@ export function useLocalTerminal(
   const lease = workspace.project?.kind === 'desktop' ? workspace.project.lease : ''
   const api = lease && workspace.desktop ? window.lingyuan?.terminal : undefined
   const [show, display] = useState(false)
+  useTerminalQuote(workspace, main, api, lease, show && !covered)
   const [starting, wait] = useState(false)
   const [state, set] = useState<DockState>()
   const live = useRef(false)

@@ -20,6 +20,8 @@ import {
   panelRequest,
   panelBounds,
   panelState,
+  panelQuote,
+  panelTarget,
   terminalAction,
   terminalStream,
   tabLimit,
@@ -27,6 +29,7 @@ import {
   type Screen,
 } from './protocol'
 import { start, validSize, type Shell } from './process'
+import { QuoteGate } from './quote'
 
 type Slot = {
   id: string
@@ -130,11 +133,49 @@ export function installTerminal(
       stop()
     }
   }
+  const quotes = new QuoteGate<Owner>(
+    (o, id) => {
+      const slot = o.slots.get(id)
+      return (
+        valid(o) &&
+        visible() &&
+        win.isFocused() &&
+        o.view.webContents.isFocused() &&
+        o.view.webContents.getURL() === html &&
+        !!o.bounds &&
+        o.view.getVisible() &&
+        o.active === id &&
+        !!slot &&
+        !slot.closed &&
+        (slot.phase === 'live' || slot.phase === 'ended')
+      )
+    },
+    (o, request) => {
+      if (!valid(o)) return false
+      try {
+        win.webContents.send(panelQuote, { ...request, lease: o.lease })
+        return true
+      } catch {
+        return false
+      }
+    },
+    send,
+    (o) => collapse(o, true),
+  )
+  function destination(event: IpcMainEvent, lease: string, ticket: string, target: unknown) {
+    const o = owner
+    if (!o || o.lease !== lease || !trustedTop(event)) return
+    quotes.target(o, ticket, target, o.root.project.name)
+  }
+  const dropQuote = () => {
+    if (owner) quotes.drop(owner)
+  }
   function stop() {
     generation++
     const o = owner
     owner = undefined
     if (!o) return
+    quotes.drop(o)
     o.wake?.()
     for (const item of o.slots.values()) {
       item.closed = true
@@ -152,6 +193,7 @@ export function installTerminal(
   }
   function collapse(o: Owner, notify = false) {
     if (owner !== o) return
+    quotes.drop(o)
     o.bounds = null
     o.view.setVisible(false)
     if (notify) {
@@ -160,6 +202,7 @@ export function installTerminal(
     }
   }
   function createTab(o: Owner) {
+    quotes.drop(o)
     if (o.slots.size >= tabLimit) {
       send(o, { kind: 'notice', message: '已打开 4 个标签。请先关闭不再需要的终端。' })
       return
@@ -177,6 +220,7 @@ export function installTerminal(
     }
     const rect = o.bounds
     if (!o.ready || !rect || !visible()) {
+      quotes.drop(o)
       o.view.setVisible(false)
       return
     }
@@ -187,6 +231,7 @@ export function installTerminal(
     const w = Math.min(width - x, Math.round(rect.width * zoom)),
       h = Math.min(height - y, Math.round(rect.height * zoom))
     if (w < 176 || h < 92 || y < 20 || h > height * 0.84) {
+      quotes.drop(o)
       o.view.setVisible(false)
       return
     }
@@ -314,10 +359,18 @@ export function installTerminal(
     if (!('id' in msg)) return
     const item = o.slots.get(msg.id)
     if (!item || item.closed) return
-    if (msg.kind === 'select') {
+    if (msg.kind === 'quote-open') {
+      if (o.active === item.id) quotes.open(o, item.id, msg.ticket)
+    } else if (msg.kind === 'quote-cancel') {
+      if (o.active === item.id) quotes.drop(o, msg.ticket)
+    } else if (msg.kind === 'quote-confirm') {
+      if (o.active === item.id) quotes.confirm(o, item.id, msg.ticket, msg.text)
+    } else if (msg.kind === 'select') {
+      quotes.drop(o)
       o.active = item.id
       send(o, { kind: 'selected', id: item.id })
     } else if (msg.kind === 'close') {
+      quotes.drop(o)
       item.closed = true
       item.shell?.close()
       o.slots.delete(item.id)
@@ -393,6 +446,7 @@ export function installTerminal(
     view.setVisible(false)
     win.contentView.addChildView(view)
     const wc = view.webContents
+    wc.on('blur', () => quotes.drop(o))
     wc.setWindowOpenHandler(() => ({ action: 'deny' }))
     wc.on('will-navigate', (event) => event.preventDefault())
     wc.on('will-frame-navigate', (event) => event.preventDefault())
@@ -473,6 +527,7 @@ export function installTerminal(
     if (owner) layout(owner)
   }
   const pause = () => {
+    dropQuote()
     if (owner) owner.view.setVisible(false)
   }
   const lock = () => {
@@ -487,6 +542,8 @@ export function installTerminal(
   ipcMain.handle(panelRequest, open)
   ipcMain.on(panelBounds, position)
   ipcMain.on(terminalAction, receive)
+  ipcMain.on(panelTarget, destination)
+  win.on('blur', dropQuote)
   win.on('hide', pause)
   win.on('minimize', pause)
   win.on('restore', refresh)
@@ -506,6 +563,8 @@ export function installTerminal(
       ipcMain.removeHandler(panelRequest)
       ipcMain.removeListener(panelBounds, position)
       ipcMain.removeListener(terminalAction, receive)
+      ipcMain.removeListener(panelTarget, destination)
+      win.removeListener('blur', dropQuote)
       win.removeListener('hide', pause)
       win.removeListener('minimize', pause)
       win.removeListener('restore', refresh)

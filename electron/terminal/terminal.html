@@ -15,6 +15,15 @@
         <svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></svg>
       </button>
       <div class="space"></div>
+      <button
+        id="quote"
+        disabled
+        title="引用到项目助手 · 先选中文字，核对后加入草稿"
+        aria-label="引用到项目助手"
+      >
+        <svg viewBox="0 0 20 20"><path d="M8 5H3v6h4l-3 4M17 5h-5v6h4l-3 4" /></svg
+        ><span>引用到项目助手</span>
+      </button>
       <button id="interrupt" title="发送 Ctrl+C，尝试中断当前命令" aria-label="中断当前命令">
         <svg viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="1.5" /></svg><span>中断</span>
       </button>
@@ -26,13 +35,31 @@
         <svg viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" /></svg>
       </button>
     </header>
-    <main id="screens"></main>
+    <main id="screens" tabindex="-1"></main>
     <footer><span id="state" role="status"></span><span id="scope">本机 · 当前用户权限</span></footer>
-    <dialog id="confirm" aria-labelledby="heading">
+    <dialog id="confirm" aria-labelledby="heading" aria-describedby="detail">
       <strong id="heading"></strong>
       <p id="detail"></p>
       <pre id="snippet" hidden dir="auto"></pre>
-      <div><button id="cancel" autofocus>取消</button><button id="accept"></button></div>
+      <section id="quote-review" hidden>
+        <textarea
+          id="quote-text"
+          aria-label="选区文字副本"
+          aria-describedby="quote-note"
+          readonly
+          maxlength="16000"
+          spellcheck="false"
+          autocapitalize="off"
+          autocorrect="off"
+          autocomplete="off"
+          translate="no"
+        ></textarea>
+        <small id="quote-note" role="status"></small>
+      </section>
+      <div>
+        <small id="quote-clock" hidden title="超时后清空预览，保留原草稿"></small>
+        <button id="cancel" autofocus>取消</button><button id="accept"></button>
+      </div>
     </dialog>
   </body>
 </html>

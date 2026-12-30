@@ -224,6 +224,69 @@ dialog button {
   background: var(--accent);
   color: var(--paper);
 }
+#quote:not(:disabled) {
+  color: var(--accent);
+  font-weight: 580;
+}
+dialog[data-quoting][open] {
+  display: flex;
+  flex-direction: column;
+  width: min(740px, calc(100vw - 12px));
+  height: min(420px, calc(100vh - 10px));
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+  scrollbar-width: thin;
+}
+dialog[data-quoting] > * {
+  flex: none;
+}
+dialog[data-quoting] p {
+  margin: 2px 0 6px;
+}
+dialog[data-quoting] > div {
+  position: static;
+  padding-block: 3px 0;
+}
+#quote-review:not([hidden]) {
+  display: contents;
+}
+#quote-text {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  resize: none;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--ink);
+  font:
+    13px/1.42 Consolas,
+    'Microsoft YaHei UI',
+    monospace;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+#quote-text:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+#quote-note,
+#quote-clock {
+  color: var(--soft);
+  font-size: 11px;
+}
+#quote-note {
+  flex: none;
+  margin-top: 4px;
+}
+#quote-clock {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
 @media (max-width: 490px) {
   header button > span,
   #scope {
@@ -232,6 +295,21 @@ dialog button {
   button {
     padding-inline: 4px;
   }
+  dialog[data-quoting] {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 290px) {
+  #quote-clock {
+    display: none;
+  }
+  dialog[data-quoting] > div {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  dialog[data-quoting] button {
+    padding-inline: 5px;
+  }
 }
 @media (max-height: 165px) {
   body {
@@ -239,6 +317,15 @@ dialog button {
   }
   footer {
     display: none;
+  }
+  footer:has(#state[data-notice]) {
+    display: flex;
+    position: absolute;
+    inset: auto 0 0;
+    background: var(--paper);
+    padding-block: 2px;
+    z-index: 8;
+    pointer-events: none;
   }
   dialog {
     padding: 6px 9px;
@@ -255,5 +342,36 @@ dialog button {
     bottom: -6px;
     background: var(--paper);
     padding-block: 4px;
+  }
+}
+footer:has(#state[data-notice]) #scope {
+  display: none;
+}
+@media (max-height: 206px) {
+  dialog[data-quoting][open] {
+    height: calc(100vh - 4px);
+    max-height: calc(100vh - 4px);
+    padding-block: 4px;
+  }
+  dialog[data-quoting] strong {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  dialog[data-quoting] p {
+    margin-block: 1px 4px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  #quote-text {
+    padding: 3px 6px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  #quote-note {
+    margin-top: 2px;
+    line-height: 1.35;
+  }
+  dialog[data-quoting] button {
+    height: 27px;
   }
 }

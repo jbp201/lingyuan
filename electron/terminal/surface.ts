@@ -6,6 +6,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import './surface.css'
 import { terminalAction, terminalStream, tabLimit, type Action, type Screen } from './protocol'
+import { cleanSelection, quoteTime } from '../../src/code/terminal/selection'
 
 type Slot = {
   id: string
@@ -59,14 +60,33 @@ function mount() {
   let inputOwner: string | undefined
   let inputTimer: ReturnType<typeof setTimeout> | undefined
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
+  const review = get('quote-review')
+  const text = get<HTMLTextAreaElement>('quote-text')
+  const note = get('quote-note')
+  const clock = get('quote-clock')
+  let quote:
+    | {
+        ticket: string
+        slot: Slot
+        ready: boolean
+        sending: boolean
+        timer?: ReturnType<typeof setTimeout>
+      }
+    | undefined
+  function quoteButton() {
+    button('quote').disabled =
+      !!prompt.open || !current || current.phase === 'starting' || !current.term.hasSelection()
+  }
 
   function announce(text?: string) {
     clearTimeout(noticeTimer)
     status.textContent = text ?? current?.status ?? ''
+    status.toggleAttribute('data-notice', !!text)
     if (text) noticeTimer = setTimeout(() => announce(), 4000)
     button('interrupt').disabled = current?.phase !== 'live'
     button('new').disabled = items.size >= tabLimit
     button('clear').disabled = !current
+    quoteButton()
   }
   function fit() {
     cancelAnimationFrame(frame)
@@ -86,6 +106,7 @@ function mount() {
     inputOwner = undefined
   }
   function active(item: Slot, focus = true) {
+    if (quote) release(false)
     revoke()
     current = item
     for (const v of items.values()) {
@@ -100,12 +121,131 @@ function mount() {
     fit()
     if (focus && !prompt.open) item.term.focus()
   }
-  function clearDecision() {
+  function release(focus = true, notify = true) {
+    const previous = quote
+    quote = undefined
+    if (previous) {
+      clearTimeout(previous.timer)
+      if (notify && !previous.sending)
+        post({ kind: 'quote-cancel', id: previous.slot.id, ticket: previous.ticket })
+      text.value = ''
+      text.readOnly = true
+      review.hidden = true
+      note.textContent = ''
+      clock.hidden = true
+      clock.textContent = ''
+      get('heading').textContent = ''
+      get('detail').textContent = ''
+      get('snippet').hidden = true
+      delete prompt.dataset.quoting
+      button('accept').disabled = false
+      button('cancel').disabled = false
+    }
     activeDecision = undefined
     get('snippet').textContent = ''
     if (prompt.open) prompt.close()
-    current?.term.focus()
+    quoteButton()
+    if (focus) current?.term.focus()
+    // A timeout or a rejected request can close the review while the
+    // user is typing. Keep subsequent keys away from the prompt.
+    else if (previous && !previous.sending && document.hasFocus()) screens.focus({ preventScroll: true })
   }
+  const clearDecision = () => release()
+  function summary() {
+    if (!quote || quote.sending) return
+    const accept = button('accept')
+    try {
+      const checked = cleanSelection(text.value)
+      accept.disabled = !quote.ready || (!checked.usable && !checked.changed)
+      accept.textContent = checked.changed ? '清理并复核' : '加入草稿'
+      note.textContent =
+        (checked.changed
+          ? '有待清理的内容。'
+          : checked.usable
+            ? '已尝试遮盖敏感信息，请核对。'
+            : '请保留可用的错误信息。') +
+        ' ' +
+        text.value.length +
+        ' 字符 · ' +
+        text.value.split('\n').length +
+        ' 行'
+    } catch {
+      note.textContent = '请缩短至 8,000 字符、200 行以内。'
+      accept.disabled = true
+    }
+  }
+  function choose() {
+    const slot = current
+    if (!slot || prompt.open || !slot.term.hasSelection()) return
+    revoke()
+    try {
+      // The only selection read in this integration, inside a trusted click.
+      const value = cleanSelection(slot.term.getSelection())
+      if (!value.text.trim()) {
+        announce('请选中一些非空文字。')
+        return
+      }
+      const ticket = crypto.randomUUID()
+      const end = performance.now() + quoteTime
+      const tick = () => {
+        if (quote?.ticket !== ticket) return
+        const left = end - performance.now()
+        if (left <= 0) {
+          release(false)
+          announce('选区预览已过期，请重新核对。')
+          return
+        }
+        clock.textContent = '预览 ' + Math.ceil(left / 1000) + ' 秒后关闭'
+        quote.timer = setTimeout(tick, Math.min(1000, left))
+      }
+      quote = { slot, ticket, ready: false, sending: false }
+      clock.hidden = false
+      tick()
+      text.value = value.text
+      text.readOnly = false
+      text.scrollTop = 0
+      text.setSelectionRange(0, 0)
+      prompt.dataset.quoting = 'true'
+      review.hidden = false
+      get('snippet').hidden = true
+      get('heading').textContent = '引用到项目助手 · 终端 ' + slot.number
+      get('detail').textContent = '正在核对本机项目和草稿…'
+      summary()
+      prompt.showModal()
+      button('cancel').focus()
+      prompt.scrollTop = 0
+      post({ kind: 'quote-open', id: slot.id, ticket })
+    } catch {
+      release(false)
+      announce('请选取 8,000 字符、200 行以内的终端文字。')
+    }
+  }
+  function append() {
+    const q = quote
+    if (!q || !q.ready || q.sending || q.slot !== current || !prompt.open) return
+    try {
+      const checked = cleanSelection(text.value)
+      if (checked.changed) {
+        text.value = checked.text
+        summary()
+        note.textContent = '已重新清理，请核对处理后的文字。'
+        button('cancel').focus()
+        return
+      }
+      if (!checked.usable) {
+        summary()
+        return
+      }
+      q.sending = true
+      text.readOnly = true
+      button('accept').disabled = true
+      button('cancel').disabled = true
+      post({ kind: 'quote-confirm', id: q.slot.id, ticket: q.ticket, text: checked.text })
+    } catch {
+      summary()
+    }
+  }
+  text.addEventListener('input', summary)
   function confirm(heading: string, detail: string, accept: string, execute: () => void, content = '') {
     if (prompt.open) return
     revoke()
@@ -139,6 +279,8 @@ function mount() {
       if (event.isTrusted && !button.disabled) action()
     })
   trusted(button('new'), () => post({ kind: 'new' }))
+  button('quote').addEventListener('mousedown', (event) => event.preventDefault())
+  trusted(button('quote'), choose)
   trusted(button('hide'), () => post({ kind: 'hide' }))
   trusted(button('clear'), () => {
     current?.term.clear()
@@ -146,13 +288,39 @@ function mount() {
   })
   trusted(button('interrupt'), interrupt)
   trusted(button('cancel'), clearDecision)
+  // Enter normally activates a button at keydown. In the review, wait
+  // for release so repeats cannot reach the editor or the command line.
+  for (const name of ['accept', 'cancel']) {
+    const control = button(name)
+    let pressed = false
+    control.addEventListener('keydown', (event) => {
+      if (!quote || event.key !== 'Enter' || !event.isTrusted || event.isComposing) return
+      event.preventDefault()
+      if (!event.repeat) pressed = true
+    })
+    control.addEventListener('blur', () => {
+      pressed = false
+    })
+    control.addEventListener('keyup', (event) => {
+      if (!event.isTrusted || event.key !== 'Enter' || !pressed) return
+      pressed = false
+      if (!quote || event.isComposing || control.disabled) return
+      if (name === 'cancel') clearDecision()
+      else append()
+    })
+  }
   trusted(button('accept'), () => {
+    if (quote) {
+      append()
+      return
+    }
     const execute = activeDecision
     clearDecision()
     execute?.()
   })
   prompt.addEventListener('cancel', (event) => {
     event.preventDefault()
+    if (quote?.sending) return
     clearDecision()
   })
 
@@ -213,6 +381,9 @@ function mount() {
     // hyperlinks, file/clipboard controls or notifications into host actions.
     for (const osc of [0, 2, 7, 8, 9, 52, 777, 1337]) term.parser.registerOscHandler(osc, () => true)
     term.open(pane)
+    term.onSelectionChange(() => {
+      if (slot === current) quoteButton()
+    })
     term.onData((text) => {
       if (!text || slot !== current || slot.phase !== 'live' || prompt.open || inputOwner !== id) return
       post({ kind: 'input', id, text })
@@ -252,7 +423,10 @@ function mount() {
     'compositionend',
   ])
     document.addEventListener(name, intent, true)
-  window.addEventListener('blur', revoke)
+  window.addEventListener('blur', () => {
+    revoke()
+    if (quote) release(false)
+  })
   document.addEventListener(
     'keydown',
     (event) => {
@@ -287,6 +461,7 @@ function mount() {
   document.addEventListener(
     'paste',
     (event) => {
+      if (quote && prompt.open && event.target === text) return
       event.preventDefault()
       event.stopImmediatePropagation()
       const item = current
@@ -341,6 +516,28 @@ function mount() {
   new ResizeObserver(fit).observe(screens)
   window.addEventListener('focus', fit)
   ipcRenderer.on(terminalStream, (_event, msg: Screen) => {
+    if (msg.kind === 'quote-drop') {
+      if (quote?.ticket === msg.ticket) release(false, false)
+      return
+    }
+    if (msg.kind === 'quote-target') {
+      if (
+        !quote ||
+        quote.ticket !== msg.ticket ||
+        quote.slot !== current ||
+        quote.slot.id !== msg.id ||
+        !prompt.open
+      )
+        return
+      quote.ready = true
+      const kind = msg.target.startsWith('current') ? '当前对话' : '新对话'
+      const sync = msg.target.endsWith('-local') ? '对话仅保留在本机' : '对话可能同步到配对设备'
+      get('heading').textContent = '终端 ' + quote.slot.number + ' → 项目助手 · ' + kind
+      get('detail').textContent =
+        '项目「' + msg.project + '」 · 仅加入本机草稿。手动发送后交给模型，' + sync + '。'
+      summary()
+      return
+    }
     if (msg.kind === 'visible') {
       build = msg.build
       document.documentElement.dataset.dark = String(msg.dark)
@@ -388,6 +585,7 @@ function mount() {
         if (current === item) announce()
         break
       case 'closed':
+        if (quote?.slot === item) release(false)
         if (current === item) {
           current = undefined
           revoke()
