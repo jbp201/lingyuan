@@ -889,6 +889,7 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
       {tool === 'message' && (
         <MailMerge
           {...tools}
+          selection={end ? range : undefined}
           onChange={(message) =>
             change(
               { ...book, sheets: sheets.map((page, i) => (i === active ? { ...page, message } : page)) },

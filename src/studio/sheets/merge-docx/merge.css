@@ -1,0 +1,478 @@
+.lyx-studio .lyx-dialog:has(.wm-work) {
+  width: min(97vw, 1060px);
+}
+.lyx-dialog:has(.wm-work) .lyx-dialog-frame {
+  height: min(90vh, 820px);
+  height: min(90dvh, 820px);
+  max-height: 96vh;
+  max-height: 96dvh;
+}
+.lyx-dialog:has(.wm-work) .lyx-dialog-content {
+  flex: 1;
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.wm-work {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  color: var(--x-ink);
+}
+.wm-work :is(div, span, section, button),
+.wm-footer :is(div, span, button) {
+  min-width: 0;
+}
+.wm-work :is(p, small, em),
+.wm-footer > button {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.wm-work p:not(.lyx-error, .wm-alert),
+.wm-work small {
+  color: var(--x-muted);
+}
+.wm-work .wm-alert,
+.wm-work em,
+.wm-footer .wm-alert {
+  color: var(--x-error);
+  font-style: normal;
+}
+.wm-work .wm-note,
+.wm-footer .wm-note {
+  color: color-mix(in srgb, var(--x-ink) 34%, #bc7400);
+}
+.wm-work > .wm-alert,
+.wm-work > .lyx-error {
+  padding: 5px 16px;
+}
+.wm-top,
+.wm-range,
+.wm-range label,
+.wm-filename,
+.wm-hint,
+.wm-move,
+.wm-current,
+.wm-choose,
+.wm-search,
+.wm-footer,
+.wm-footer > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.wm-sheet {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(410px, 1.65fr);
+  gap: 18px;
+  border-bottom: 1px solid var(--x-line);
+  padding: 10px 17px;
+}
+.wm-top svg {
+  color: var(--x-accent);
+  flex-shrink: 0;
+}
+.wm-top strong,
+.wm-current span,
+.wm-range small,
+.wm-record strong,
+.wm-record small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wm-top strong,
+.wm-current span,
+.wm-record span {
+  flex: 1;
+}
+.wm-range label,
+.wm-filename {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.wm-range label {
+  min-width: 0;
+  flex: 0 1 200px;
+}
+.wm-range label > span {
+  flex: none;
+}
+.wm-work .wm-range input {
+  flex: 1;
+  min-width: 0;
+}
+.wm-range input {
+  width: 100%;
+  max-width: 144px;
+  padding: 7px 8px;
+  font: 13px var(--x-mono);
+}
+.wm-range small {
+  margin-left: auto;
+}
+.wm-work .wm-range button {
+  padding-inline: 8px;
+}
+.wm-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(330px, 39%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.wm-layout {
+  display: contents;
+}
+.wm-work .wm-tabs {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--x-line);
+}
+.wm-work .wm-tabs button {
+  flex: 1;
+}
+.wm-sidebar,
+.wm-proof {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.wm-sidebar {
+  padding: 0 16px 18px;
+}
+.wm-review {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  border-left: 1px solid var(--x-line);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--x-panel);
+}
+.wm-pair,
+.wm-hint {
+  border-bottom: 1px solid var(--x-line);
+  padding: 10px 0;
+}
+.wm-hint,
+.wm-choose {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.wm-link {
+  display: grid;
+  gap: 5px;
+  align-items: center;
+  grid-template-columns: minmax(78px, 1fr) minmax(0, 1.9fr) auto;
+}
+.wm-link > span {
+  word-break: break-word;
+  font-weight: 560;
+  font-size: 13px;
+}
+.wm-link select {
+  width: 100%;
+}
+.wm-link select[aria-invalid='true'] {
+  border-color: var(--x-error);
+}
+.wm-pair > p {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.wm-pair > p b,
+.wm-choose > span,
+.wm-current span {
+  font-variant-numeric: tabular-nums;
+}
+.wm-pair > p b {
+  font-family: var(--x-mono);
+  font-weight: 500;
+  color: var(--x-accent);
+}
+.wm-format {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 7px;
+  padding: 9px;
+  border-radius: 9px;
+  background: var(--x-panel);
+  font-size: 12px;
+}
+.wm-format > label:not(.lyx-check) {
+  flex: 1 1 105px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wm-format .lyx-check {
+  width: 100%;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+}
+.wm-filename {
+  margin: 12px 0 6px;
+}
+.wm-filename select,
+.wm-search input {
+  flex: 1;
+}
+.wm-search {
+  padding: 12px 0 6px;
+}
+.wm-choose {
+  padding: 5px 0;
+}
+.wm-record {
+  display: flex;
+  align-items: stretch;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--x-line);
+}
+.wm-record[data-active='true'] {
+  background: var(--x-tint);
+  border-radius: 7px;
+}
+.wm-record label,
+.wm-record button {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.wm-record label {
+  width: 39px;
+  justify-content: center;
+}
+.wm-record button {
+  flex: 1;
+  padding: 5px 5px 5px 0;
+  gap: 5px;
+  text-align: left;
+}
+.wm-record button:hover {
+  color: var(--x-accent);
+}
+.wm-record strong {
+  font-size: 13px;
+  font-weight: 540;
+}
+.wm-record em {
+  display: block;
+}
+.wm-current {
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 14px 7px;
+}
+.wm-review > .wm-help,
+.wm-review > .wm-alert {
+  padding: 7px 14px;
+}
+.wm-review > .wm-alert {
+  max-height: 64px;
+  overflow: auto;
+}
+.wm-move {
+  font-size: 13px;
+  padding: 10px 12px 6px;
+}
+.wm-move span {
+  font-variant-numeric: tabular-nums;
+}
+.wm-move button:nth-last-child(2) {
+  margin-left: auto;
+}
+.wm-proof {
+  flex: 1;
+  padding: 2px 14px 16px;
+  user-select: text;
+}
+.wm-paper {
+  background: white;
+  color: #1b2631;
+  padding: 6% 8%;
+  min-height: 100%;
+  box-shadow: 0 2px 4px #0001;
+  border: 1px solid #10172012;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+.wm-paper section + section {
+  margin-top: 14px;
+}
+.wm-work .wm-paper small {
+  color: #636d72;
+  font-size: 11px;
+  border-bottom: 1px solid #e4e7e9;
+  display: block;
+  margin-bottom: 6px;
+}
+.wm-work .wm-paper p:not(.lyx-error, .wm-alert) {
+  color: inherit;
+  font: inherit;
+  min-height: 1em;
+  margin: 0 0 0.65em;
+}
+.wm-paper table {
+  width: 100%;
+  font-size: 0.94em;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 9px 0;
+}
+.wm-paper td {
+  border: 1px solid #bdc5c8;
+  padding: 5px;
+  vertical-align: middle;
+}
+.wm-work .wm-paper td p:last-child {
+  margin-bottom: 0;
+}
+.wm-paper img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+.wm-review[data-zoom='true'] .wm-paper {
+  width: 590px;
+  padding: 28px 38px;
+  font-size: 15px;
+}
+.wm-footer {
+  width: 100%;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.wm-footer > button {
+  color: var(--x-muted);
+  text-align: left;
+  max-height: 65px;
+  overflow: auto;
+}
+.wm-footer > button:hover {
+  color: var(--x-accent);
+}
+.wm-footer > div {
+  flex: none;
+}
+
+@media (max-width: 760px) {
+  .lyx-studio .lyx-dialog:has(.wm-work) {
+    width: 97vw;
+    max-height: 98dvh;
+    border-radius: 15px;
+  }
+  .lyx-dialog:has(.wm-work) .lyx-dialog-frame {
+    height: 96dvh;
+  }
+  .lyx-dialog:has(.wm-work) .lyx-dialog-frame > :is(header, footer) {
+    padding: 6px 10px;
+  }
+  .wm-work .lyx-btn,
+  .wm-footer .lyx-btn {
+    min-height: 38px;
+  }
+  .wm-work :is(select, input:not([type='checkbox'])) {
+    min-height: 38px;
+  }
+  .wm-work :is(.lyx-icon-only) {
+    width: 38px;
+  }
+  .wm-sheet {
+    grid-template-columns: 100%;
+    padding: 3px 11px 7px;
+    gap: 2px;
+  }
+  .wm-range {
+    gap: 5px;
+  }
+  .wm-range label {
+    flex: 1;
+  }
+  .wm-range input {
+    max-width: none;
+  }
+  .wm-range small {
+    display: none;
+  }
+  .wm-main {
+    display: flex;
+    flex-direction: column;
+  }
+  .wm-work .wm-tabs {
+    padding: 5px 10px;
+  }
+  .wm-sidebar,
+  .wm-review {
+    flex: 1;
+    border-left: 0;
+  }
+  .wm-sidebar {
+    padding-inline: 12px;
+  }
+  .wm-move {
+    gap: 3px;
+    padding: 5px 9px;
+  }
+  .wm-current {
+    padding-inline: 10px;
+  }
+  .wm-proof {
+    padding-inline: 8px;
+  }
+  .wm-paper {
+    padding: 6%;
+    font-size: 13px;
+  }
+  .wm-footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+  .wm-footer > button {
+    text-align: center;
+    width: 100%;
+    min-height: 26px;
+    max-height: 50px;
+  }
+  .wm-footer > div {
+    gap: 5px;
+    width: 100%;
+    justify-content: center;
+  }
+  .wm-footer > div > .lyx-btn {
+    padding-inline: 6px;
+    flex: 1 1 auto;
+    font-size: 12px;
+  }
+}
+@media (max-height: 520px) {
+  .lyx-dialog:has(.wm-work) .lyx-dialog-content {
+    overflow: auto;
+  }
+  .wm-work {
+    min-height: 400px;
+  }
+  .wm-footer > button {
+    max-height: 30px;
+  }
+}
