@@ -1,0 +1,324 @@
+.lyc-git .lyc-git-file .lyc-path-diff {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.lyc-git .lyc-git-file .lyg-pick {
+  flex: none;
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 6px 5px;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.lyc-git .lyc-git-file .lyg-pick:hover:not(:disabled) {
+  background: var(--hover);
+}
+.sheet-modal.lyg-dialog[open] {
+  width: min(1150px, calc(100vw - 34px));
+  height: min(82dvh, 780px);
+}
+.lyg-dialog > .modal-title p {
+  font: 13px/1.5 var(--mono);
+  max-height: 3em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.lyg-dialog > .modal-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 11px;
+  font-size: 13px;
+  line-height: 1.55;
+  padding-block: 4px 12px;
+}
+.lyg-header,
+.lyg-header > span,
+.lyg-row,
+.lyg-row button > span,
+.lyg-picker footer,
+.lyg-ctrl,
+.lyg-ctrl label,
+.lyg-template section header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.lyg-header {
+  flex: none;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.lyg-header > span {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyg-header .lyg-totals {
+  flex: none;
+  font: 13px var(--mono);
+}
+.lyg-header bdi,
+.lyg-row button > code,
+.lyg-row button > span code {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyg-header svg,
+.lyg-ctrl svg {
+  flex: none;
+}
+.lyg-header bdi,
+.lyg-dialog code {
+  font-family: var(--mono, monospace);
+}
+.lyg-header button {
+  flex: none;
+  white-space: nowrap;
+}
+.lyg-header .text-btn {
+  padding-inline: 5px;
+}
+.lyg-review {
+  display: grid;
+  grid-template-columns: clamp(192px, 24%, 270px) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 218px;
+  flex: 1;
+}
+.lyg-picker,
+.lyg-inspect,
+.lyg-template section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.lyg-picker {
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.lyg-picker > div {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyg-picker footer {
+  flex: none;
+  justify-content: center;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.lyg-row {
+  border-radius: 9px;
+  border: 1px solid transparent;
+  gap: 0;
+}
+.lyg-row[data-current='true'] {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.lyg-row:hover:not([data-current='true']) {
+  background: var(--hover);
+}
+.lyg-dialog label {
+  cursor: pointer;
+}
+.lyg-row label {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.lyg-dialog input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lyg-dialog .lyg-row button {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  background: transparent;
+  padding: 10px 8px 10px 0;
+  color: var(--text);
+  text-align: left;
+}
+.lyg-row button > code,
+.lyg-row button > span code {
+  font-size: 12px;
+}
+.lyg-row button > span code {
+  flex: 1;
+}
+.lyg-row button > span b,
+.lyg-row button > span small {
+  font: 12px var(--mono);
+}
+.lyg-row button > span b {
+  color: var(--accent);
+}
+.lyg-row button > code {
+  color: var(--muted);
+  display: block;
+  line-height: 1.5;
+}
+.lyg-inspect {
+  gap: 9px;
+}
+.lyg-ctrl {
+  justify-content: flex-end;
+}
+.lyg-ctrl label {
+  margin-right: auto;
+  min-height: 36px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.lyg-ctrl select {
+  display: none;
+}
+.lyg-template {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.lyg-template section {
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.lyg-template section header {
+  flex: none;
+  gap: 7px;
+  background: var(--panel);
+  padding: 9px;
+}
+.lyg-template section header b {
+  font-size: 12px;
+  flex: 1;
+}
+.lyg-template section header code,
+.lyg-template section header span {
+  font: 12px var(--mono);
+}
+.lyg-template section header code {
+  color: var(--muted);
+}
+.lyg-template .lyc-time-code > div > div {
+  grid-template-columns: 5ch minmax(0, 1fr);
+}
+.lyg-note {
+  flex: none;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.lyg-note p {
+  margin: 0;
+}
+.lyg-note .lyc-error {
+  margin-top: 5px;
+  color: var(--danger);
+}
+@media (max-width: 930px) {
+  .lyg-template {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .lyg-review {
+    min-height: 290px;
+  }
+}
+@media (max-width: 730px) {
+  .lyg-header .lyg-totals {
+    display: none;
+  }
+  .sheet-modal.lyg-dialog[open] {
+    height: min(96dvh, 840px);
+    width: calc(100vw - 12px);
+  }
+  .lyg-dialog > :is(.modal-scroll, .modal-title, .modal-foot) {
+    padding-inline: 13px;
+  }
+  .lyg-dialog > .modal-scroll {
+    gap: 7px;
+  }
+  .lyg-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyg-picker {
+    display: none;
+  }
+  .lyg-ctrl {
+    gap: 5px;
+  }
+  .lyg-ctrl select {
+    display: block;
+    flex: 1;
+    font-size: 12px;
+    height: 38px;
+    min-width: 0;
+  }
+  .lyg-header {
+    gap: 5px;
+  }
+  .lyg-header > span {
+    min-width: 34px;
+  }
+  .lyg-header strong {
+    font-size: 12px;
+  }
+  .lyg-header .text-btn,
+  .lyg-ctrl label,
+  .lyg-ctrl button,
+  .lyc-git .lyc-git-file .lyg-pick {
+    min-height: 40px;
+  }
+  .lyg-ctrl label {
+    gap: 5px;
+  }
+  .lyg-dialog input[type='checkbox'] {
+    height: 19px;
+    width: 19px;
+  }
+  .lyg-template .lyc-time-code[data-full='true'] {
+    padding-block: 5px;
+    gap: 0;
+  }
+  .lyg-template section header {
+    padding-block: 6px;
+  }
+  .lyg-dialog .modal-foot .btn {
+    min-height: 42px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 370px) {
+  .lyg-dialog .modal-foot .btn {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .lyg-header > span {
+    display: none;
+  }
+  .lyg-header strong {
+    margin-right: auto;
+  }
+}

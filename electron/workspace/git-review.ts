@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { freezeHunks, makeHunks, recheckHunks, type FrozenHunks } from './hunks'
 import type { GitIntent, GitMessage, GitPlan, GitReceipt } from '../../src/code/contracts'
 import { gitMessage } from '../../src/code/git-input'
 import type { Root } from './disk'
@@ -19,6 +20,7 @@ import {
 
 const life = 15 * 60_000
 type Prepared = {
+  hunks?: FrozenHunks
   id: string
   expires: number
   state: GitState
@@ -95,7 +97,10 @@ export class LocalGitReview {
   #pending?: Prepared
   #undo?: Undo
   #closed = false
-  constructor(private readonly root: Root) {}
+  constructor(
+    private readonly root: Root,
+    private readonly active?: () => void,
+  ) {}
   dispose() {
     this.#closed = true
     this.#pending = undefined
@@ -105,11 +110,21 @@ export class LocalGitReview {
     if (id === this.#pending?.id) this.#pending = undefined
   }
   #live(expires: number) {
+    this.active?.()
     if (this.#closed || Date.now() > expires) throw stale()
   }
   async prepare(intent: GitIntent): Promise<GitPlan> {
     if (!intent || !['stage', 'unstage', 'commit', 'undoIndex'].includes(intent.kind))
       throw new Error('未知的 Git 审阅操作。')
+    if (
+      'byBlock' in intent &&
+      intent.byBlock !== undefined &&
+      ((intent.kind !== 'stage' && intent.kind !== 'unstage') ||
+        intent.byBlock !== true ||
+        !Array.isArray(intent.paths) ||
+        intent.paths.length !== 1)
+    )
+      throw Error('请为按块操作选择一个普通文本文件。')
     this.#pending = undefined
     const repo = await repository(this.root, intent.kind)
     const state = await gitState(repo)
@@ -135,11 +150,15 @@ export class LocalGitReview {
       blobs = changes.blobs
     }
     const files = await reviewFiles(repo, edits, blobs)
+    const hunks =
+      (intent.kind === 'stage' || intent.kind === 'unstage') && intent.byBlock
+        ? await freezeHunks(repo, edits[0], files[0], blobs!)
+        : undefined
     ensureState(state, await gitState(repo, true))
     const id = randomUUID(),
       expires = intent.kind === 'undoIndex' && this.#undo ? this.#undo.expires : Date.now() + life
     this.#live(expires)
-    this.#pending = { id, expires, state, edits, kind: intent.kind }
+    this.#pending = { id, expires, state, edits, kind: intent.kind, hunks }
     return {
       id,
       lease: this.root.project.lease,
@@ -147,15 +166,19 @@ export class LocalGitReview {
       branch: repo.branch,
       head: repo.head,
       files,
+      blocks: hunks ? structuredClone(hunks.blocks) : undefined,
       expires,
       identity: repo.identity,
     }
   }
-  async apply(id: string, request?: GitMessage): Promise<GitReceipt> {
+  async apply(id: string, request?: GitMessage, blocks?: number[]): Promise<GitReceipt> {
     const plan = this.#pending
     if (!plan || plan.id !== id) throw stale()
     this.#pending = undefined
-    const { state, edits, expires, kind } = plan
+    const { state, edits, expires, kind, hunks } = plan
+    if (!!hunks !== (blocks !== undefined) || (hunks && request !== undefined)) throw stale()
+    let effective = edits
+    let selectedBlocks: number | undefined
     this.#live(expires)
     const message = kind === 'commit' ? gitMessage(request) : undefined
     const repo = await repository(this.root, kind)
@@ -168,7 +191,12 @@ export class LocalGitReview {
         edits.map((e) => e.path),
       )
       if (!sameEdits(edits, now.edits)) throw changed()
-      blobs = now.blobs
+      if (hunks) {
+        const selected = await makeHunks(repo, edits[0], hunks, now.blobs, blocks)
+        effective = selected.edits
+        blobs = selected.blobs
+        selectedBlocks = selected.count
+      } else blobs = now.blobs
     } else if (kind === 'commit') {
       if (!sameEdits(edits, await stagedEntries(repo))) throw changed()
       await checkAttributes(
@@ -181,6 +209,8 @@ export class LocalGitReview {
       this.#live(this.#undo.expires)
     }
     const receipt: GitReceipt = { kind, count: edits.length, branch: repo.branch, head: repo.head }
+    if (selectedBlocks) receipt.selectedBlocks = selectedBlocks
+    this.#live(expires)
     return withLockedIndex(repo, state, async (lock) => {
       this.#live(expires)
       if (message) {
@@ -198,9 +228,10 @@ export class LocalGitReview {
         this.#undo = undefined
       } else {
         if (blobs) await writeBlobs(repo, blobs)
-        await editIndex(repo, lock.file, edits)
+        await editIndex(repo, lock.file, effective)
+        this.#live(expires)
         const current = await recheck(repo, kind, state)
-        if (kind === 'stage') {
+        if (kind === 'stage' || (kind === 'unstage' && hunks)) {
           // Re-evaluate ignore rules, attributes, mode and canonical content
           // under the index lock. No selected path is ever added implicitly.
           const now = await indexChanges(
@@ -209,6 +240,7 @@ export class LocalGitReview {
             edits.map((edit) => edit.path),
           )
           if (!sameEdits(edits, now.edits)) throw changed()
+          if (hunks) await recheckHunks(current, edits[0], hunks)
         }
         this.#live(expires)
         const version = await lock.publish()
@@ -219,7 +251,7 @@ export class LocalGitReview {
                 token: randomUUID(),
                 expires: Date.now() + life,
                 state: { ...state, index: version },
-                edits: edits.map(({ path, before, after }) => ({
+                edits: effective.map(({ path, before, after }) => ({
                   path,
                   before: after,
                   after: before,

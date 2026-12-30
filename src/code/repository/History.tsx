@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, GitCommitHorizontal, GitMerge } from 'lucide-react'
 import { Spinner } from '../../ui/primitives'
 import type { CodeWorkspace } from '../workspace'
+import type { HistoryRevision } from '../context-parts'
 import type { CommitRow, RepositoryCommit, RepositoryPath } from './contracts'
 
 export const pathLabel = { A: '新增', M: '修改', D: '删除' }
@@ -53,7 +54,7 @@ export function History({
   workspace: CodeWorkspace
   lease: string
   head: string | null
-  compare: (title: string, path: string, load: () => Promise<string>) => void
+  compare: (title: string, path: string, load: () => Promise<string>, revision: HistoryRevision) => void
 }) {
   const [items, list] = useState<Row[]>([])
   const [query, filter] = useState('')
@@ -191,8 +192,11 @@ export function History({
               files={focus.files}
               disabled={false}
               show={(file) =>
-                compare('提交 ' + focus.short, file.path, () =>
-                  workspace.repositoryPatch(selected.page, selected.index, file.path, lease),
+                compare(
+                  '提交 ' + focus.short,
+                  file.path,
+                  () => workspace.repositoryPatch(selected.page, selected.index, file.path, lease),
+                  { head: focus.head, parent: focus.parents[0] },
                 )
               }
             />

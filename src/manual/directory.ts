@@ -77,6 +77,8 @@ export const entries: [string, string, string, PageId, string][] = [
     'code',
     '打开编程工作台',
   ],
+  ['git-index', '按块暂存', '同一文件部分暂存、取消暂存与还原', 'code', '进入编程工作台'],
+  ['git-review', '评审历史变更', '选取提交差异，交给项目助手', 'code', '进入编程工作台'],
   ['worktrees', 'Git 工作树', '任务分支、起点、独立目录与原项目草稿', 'code', '进入编程工作台'],
   ['git', 'Git 远程仓库', 'HTTPS、克隆、获取、快进、上游、推送与本机确认', 'code', '进入编程工作台'],
   ['terminal', 'Windows 本机终端', '多标签、复制粘贴、断开和权限范围', 'code', '进入编程工作台'],

@@ -18,7 +18,7 @@ import { dirty } from '../workspace'
 import { CompareModal, DiffView, type Comparison, type Locate } from '../DiffView'
 import { GitChanges } from '../GitChanges'
 import type { TimelineRequest } from '../FileTimeline'
-import type { ChangePart } from '../context-parts'
+import type { ChangePart, HistoryRevision } from '../context-parts'
 import type {
   RepositoryIntent,
   RepositoryOverview,
@@ -138,13 +138,28 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
     choose('changes')
     void load()
   }
-  async function compare(title: string, path: string, read: () => Promise<string>) {
+  async function compare(
+    title: string,
+    path: string,
+    read: () => Promise<string>,
+    revision?: HistoryRevision,
+  ) {
     const pending = current.current
     checking(true)
     try {
       const patch = await read()
       if (alive.current && pending === current.current)
-        view({ title, path, patch, hint: path, locatable: false })
+        view({
+          title,
+          path,
+          patch,
+          hint: revision
+            ? (revision.parent ? '对照父提交 ' + revision.parent.slice(0, 12) : '初始提交') + ' · 历史版本'
+            : path,
+          locatable: false,
+          origin: revision ? 'history' : undefined,
+          revision,
+        })
     } catch (e) {
       if (alive.current && pending === current.current)
         view({ title, path, patch: problem(e), hint: path, locatable: false })
@@ -379,7 +394,22 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
           compare={(...args) => void compare(...args)}
         />
       )}
-      {comparison && <CompareModal value={comparison} close={() => view(undefined)} open={open} />}
+      {comparison && (
+        <CompareModal
+          value={comparison}
+          close={() => view(undefined)}
+          open={open}
+          stage={
+            stage && comparison.revision
+              ? (part) => {
+                  workspace.assertCurrent(lease)
+                  stage(part)
+                  hide()
+                }
+              : undefined
+          }
+        />
+      )}
     </Modal>
   )
 }

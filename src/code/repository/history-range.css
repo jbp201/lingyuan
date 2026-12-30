@@ -1,0 +1,46 @@
+.lyc-patch-wrap .lyh-lines .lyc-diff {
+  overscroll-behavior: contain;
+}
+.lyc-patch-wrap .lyh-lines .lyc-diff-line > button {
+  min-height: 27px;
+  align-items: center;
+  padding-inline: 4px;
+  color: var(--accent);
+}
+.lyc-patch-wrap .lyh-lines .lyc-diff-line > button > span {
+  width: 6ch;
+  font-size: 11px;
+}
+.lyh-lines .lyc-diff-line[data-picked='true'] {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--accent-soft);
+}
+.lyh-lines .lyc-diff-line > button[aria-pressed='true'] {
+  background: var(--hover);
+  font-weight: 650;
+}
+.lyh-lines .lyc-diff-context small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyh-lines .lyc-diff-context button {
+  white-space: nowrap;
+}
+.lyh-lines .lyc-diff-context .lyc-error {
+  width: 100%;
+}
+@media (max-width: 730px) {
+  .lyc-patch-wrap .lyh-lines .lyc-diff-line > button {
+    min-height: 38px;
+  }
+  .lyh-lines .lyc-diff-line code {
+    padding-block: 7px;
+  }
+  .lyh-lines .lyc-diff-context {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .lyh-lines .lyc-diff-context button {
+    min-height: 38px;
+  }
+}

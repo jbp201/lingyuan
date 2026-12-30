@@ -1,4 +1,5 @@
 import type { TurnPlan, TurnQuery, TurnReport, TurnSelection } from './turns/contracts'
+import type { RestoreBlock } from './timeline'
 import type { WorktreeIntent, WorktreePlan, WorktreeList, WorktreeReceipt } from './worktrees/contracts'
 export type * from './worktrees/contracts'
 import type {
@@ -136,7 +137,9 @@ export type GitFileHistory = {
   truncated: boolean
 }
 export type GitIntent =
-  { kind: 'stage' | 'unstage'; paths: string[] } | { kind: 'commit' } | { kind: 'undoIndex'; token: string }
+  | { kind: 'stage' | 'unstage'; paths: string[]; byBlock?: true }
+  | { kind: 'commit' }
+  | { kind: 'undoIndex'; token: string }
 export type GitIdentity = { name: string; email: string }
 export type GitMessage = GitIdentity & { subject: string; body: string }
 export type GitReviewFile = {
@@ -155,9 +158,11 @@ export type GitPlan = {
   head: string | null
   expires: number
   files: GitReviewFile[]
+  blocks?: RestoreBlock[]
   identity?: GitIdentity
 }
 export type GitReceipt = {
+  selectedBlocks?: number
   kind: GitIntent['kind']
   branch: string
   head: string | null
@@ -254,7 +259,7 @@ interface Calls {
   gitFileHistory: [Bound & { path: string }, GitFileHistory]
   gitFileSnapshot: [Bound & { path: string; id: string; index: number }, SourceFile]
   gitPrepare: [Bound & { intent: GitIntent }, GitPlan]
-  gitApply: [Bound & { id: string; message?: GitMessage }, GitReceipt]
+  gitApply: [Bound & { id: string; message?: GitMessage; blocks?: number[] }, GitReceipt]
   undo: [Bound & { id: string; reviewed?: string[] }, WriteResult]
   prepareCommand: [Bound & { command: WorkspaceCommand; runId?: string }, CommandPlan]
   run: [Bound & { planId: string; requestId: string }, CommandResult]

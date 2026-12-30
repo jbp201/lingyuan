@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, CornerDownLeft, FileClock, FileDiff, Files } from 'lucide-react'
 import { IconButton, Modal } from '../ui/primitives'
 import type { ChangePart } from './context-parts'
+import { historyExcerpt, type ReviewRange } from './repository/history-range'
+import './repository/history-range.css'
 
 export type Locate = (path: string, line?: number, column?: number, length?: number) => void
 type Segment = { from: number; before: number; after: number; title: string; length: number }
@@ -46,15 +48,18 @@ type Props = {
   target?: 'before' | 'after'
   navigate?: (line: number) => void
   attach?: (text: string) => void
+  history?: boolean
 }
-export function DiffView({ patch, navigate, target = 'after', attach }: Props) {
+export function DiffView({ patch, navigate, target = 'after', attach, history = false }: Props) {
   const { lines, pages, added, removed } = useMemo(() => split(patch), [patch])
   const [index, jump] = useState(0)
   const [error, warn] = useState('')
+  const [range, pick] = useState<ReviewRange>()
   const body = useRef<HTMLDivElement>(null)
   const page = pages[Math.min(index, pages.length - 1)]
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0
+    pick(undefined)
     warn('')
   }, [index, patch])
   if (!page) return <pre className="lyc-readout">{patch || '没有可显示的差异，请刷新变更状态。'}</pre>
@@ -81,6 +86,14 @@ export function DiffView({ patch, navigate, target = 'after', attach }: Props) {
     }
   })
   const focus = slice.find((item) => item.change)?.line ?? Math.max(1, page.after)
+  const choosing = !!attach && history
+  const chosen = (n: number) =>
+    !!range &&
+    n >= Math.min(range.anchor, range.end ?? range.anchor) &&
+    n <= Math.max(range.anchor, range.end ?? range.anchor)
+  const count = choosing
+    ? slice.filter((row, i) => !row.text.startsWith('\\') && (!range || chosen(i))).length
+    : 0
   function include() {
     // A hunk may span multiple pages. Include only the rows shown on this page.
     const header =
@@ -94,13 +107,18 @@ export function DiffView({ patch, navigate, target = 'after', attach }: Props) {
       (next - page.after) +
       ' @@'
     try {
-      attach?.([header, ...slice.map((row) => row.text)].join('\n'))
+      const rows = slice.map((row) => row.text)
+      attach?.(
+        choosing && range
+          ? historyExcerpt(rows, page.before, page.after, range)
+          : [header, ...rows].join('\n'),
+      )
     } catch (reason) {
       warn(reason instanceof Error ? reason.message : String(reason))
     }
   }
   return (
-    <div className="lyc-delta">
+    <div className={'lyc-delta' + (choosing ? ' lyh-lines' : '')}>
       <div className="lyc-delta-bar">
         <span className="lyc-ins">+{added}</span>
         <span className="lyc-out">−{removed}</span>
@@ -130,12 +148,27 @@ export function DiffView({ patch, navigate, target = 'after', attach }: Props) {
       </div>
       <div className="lyc-diff" ref={body} tabIndex={0}>
         {page.title && <div className="lyc-range">{page.title}</div>}
-        {slice.map((row) => (
-          <div key={row.at} className={'lyc-diff-line ' + row.kind}>
+        {slice.map((row, i) => (
+          <div
+            key={row.at}
+            className={'lyc-diff-line ' + row.kind}
+            data-picked={
+              (choosing && (chosen(i) || (row.text.startsWith('\\') && chosen(i - 1)))) || undefined
+            }
+          >
             <button
-              disabled={!navigate}
-              title={navigate ? '定位第 ' + row.line + ' 行' : undefined}
-              onClick={() => navigate?.(row.line)}
+              type="button"
+              disabled={!navigate && (!choosing || row.text.startsWith('\\'))}
+              title={
+                navigate ? '定位第 ' + row.line + ' 行' : choosing ? '点击选起点，再点选终点' : undefined
+              }
+              aria-label={choosing ? '选择本页第 ' + (i + 1) + ' 行' : undefined}
+              aria-pressed={choosing ? chosen(i) : undefined}
+              onClick={() => {
+                if (!choosing) return navigate?.(row.line)
+                warn('')
+                pick(range && range.end === undefined ? { anchor: range.anchor, end: i } : { anchor: i })
+              }}
             >
               <span>{row.old}</span>
               <span>{row.next}</span>
@@ -151,9 +184,34 @@ export function DiffView({ patch, navigate, target = 'after', attach }: Props) {
               {error}
             </span>
           )}
-          <button className="text-btn" onClick={include}>
+          {choosing && (
+            <small>
+              {range
+                ? '已选 ' + count + ' 行' + (range.end === undefined ? ' · 可再点终点' : '')
+                : '点行号限定范围'}
+            </small>
+          )}
+          {choosing && range && (
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => {
+                pick(undefined)
+                warn('')
+              }}
+            >
+              清除
+            </button>
+          )}
+          <button
+            type="button"
+            className="text-btn"
+            onClick={include}
+            disabled={choosing && !count}
+            title={choosing ? '加入本机上下文，预览后可放入助手草稿' : undefined}
+          >
             <Files size={14} />
-            将这段差异加入上下文
+            {choosing ? (range ? '选段加入评审' : '本页加入评审') : '将这段差异加入上下文'}
           </button>
         </div>
       )}
@@ -169,6 +227,7 @@ export type Comparison = {
   locatable: boolean
   checkpoint?: string
   origin?: ChangePart['origin']
+  revision?: ChangePart['revision']
 }
 export function CompareModal({
   value,
@@ -204,11 +263,18 @@ export function CompareModal({
       <div className="lyc-patch-wrap">
         <DiffView
           patch={value.patch}
+          history={!!value.revision}
           navigate={value.locatable ? navigate : undefined}
           attach={
             stage && value.origin
               ? (text) => {
-                  stage({ kind: 'diff', path: value.path, origin: value.origin!, text })
+                  stage({
+                    kind: 'diff',
+                    path: value.path,
+                    origin: value.origin!,
+                    text,
+                    ...(value.revision ? { revision: value.revision } : {}),
+                  })
                   close()
                 }
               : undefined

@@ -149,7 +149,7 @@ export function createWorkspaceService(
         root,
         owner,
         journal: new Journal(options.vault, root, () => validate(root.project.lease)),
-        git: new LocalGitReview(root),
+        git: new LocalGitReview(root, () => validate(root.project.lease)),
         log: new RepositoryLog(root),
         branches: new BranchActions(root, () => validate(root.project.lease)),
         remote: new RemoteActions(root, () => validate(root.project.lease)),
@@ -264,7 +264,7 @@ export function createWorkspaceService(
           commands.clear()
           gitLists.clear()
           git.dispose()
-          live.git = new LocalGitReview(root)
+          live.git = new LocalGitReview(root, () => validate(root.project.lease))
         }
         return result
       }
@@ -279,7 +279,7 @@ export function createWorkspaceService(
           commands.clear()
           gitLists.clear()
           git.dispose()
-          live.git = new LocalGitReview(root)
+          live.git = new LocalGitReview(root, () => validate(root.project.lease))
         }
         return result
       }
@@ -309,7 +309,7 @@ export function createWorkspaceService(
       case 'gitPrepare':
         return git.prepare(action.intent)
       case 'gitApply':
-        return git.apply(action.id, action.message)
+        return git.apply(action.id, action.message, action.blocks)
       case 'prepare': {
         const plan = await preparePlan(
           { id: randomUUID(), lease: action.lease, title: action.title, runId: action.runId },

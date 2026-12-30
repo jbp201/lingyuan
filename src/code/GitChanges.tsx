@@ -7,6 +7,7 @@ import type { CodeState, CodeWorkspace } from './workspace'
 import type { Comparison } from './DiffView'
 import { MAX_EDITS } from './files'
 import { GitReview } from './GitReview'
+import { HunkReview } from './hunks/HunkReview'
 import './git-review.css'
 
 type Props = {
@@ -54,6 +55,7 @@ export const GitChanges = memo(function GitChanges({
   const [error, warn] = useState('')
   const [selected, pick] = useState<Selection>()
   const [review, show] = useState<{ intent: GitIntent; plan: GitPlan }>()
+  const Reviewer = review?.plan.blocks ? HunkReview : GitReview
   const [receipt, report] = useState<GitReceipt>()
   const [collapsed, collapse] = useState(false)
   const [lastFile, storeFile] = useState<string>()
@@ -230,6 +232,7 @@ export const GitChanges = memo(function GitChanges({
                   <Check size={14} />
                   <b>
                     {receiptNames[receipt.kind]} · {receipt.count} 个文件
+                    {receipt.selectedBlocks ? ' · ' + receipt.selectedBlocks + ' 块' : ''}
                   </b>
                   <IconButton
                     icon={X}
@@ -382,6 +385,25 @@ export const GitChanges = memo(function GitChanges({
                       {dirty.has(file.path) && <small>有草稿</small>}
                       <ChevronRight size={13} />
                     </button>
+                    {code(file, layer) === 'M' && pickable(file) && (
+                      <button
+                        className="lyg-pick"
+                        type="button"
+                        title={
+                          selected && (!chosen || chosen.size !== 1 || !chosen.has(file.path))
+                            ? '请先清空整文件选择'
+                            : '按块' + action
+                        }
+                        aria-label={'按块' + action + ' ' + file.path}
+                        disabled={
+                          disabled ||
+                          (!!selected && (selected.paths.size !== 1 || !selected.paths.has(file.path)))
+                        }
+                        onClick={() => prepare({ kind, paths: [file.path], byBlock: true })}
+                      >
+                        按块
+                      </button>
+                    )}
                   </div>
                 ))}
               </details>
@@ -395,7 +417,7 @@ export const GitChanges = memo(function GitChanges({
             </p>
           )}
           {!!status.files.length && (
-            <small className="lyc-git-hint">勾选文件整理暂存区，点路径查看差异。</small>
+            <small className="lyc-git-hint">勾选整文件，或点「按块」挑选修改。点路径查看差异。</small>
           )}
         </>
       )}
@@ -408,7 +430,7 @@ export const GitChanges = memo(function GitChanges({
           active modal outside the rail so review and dismissal stay usable. */}
       {review &&
         createPortal(
-          <GitReview
+          <Reviewer
             initial={review.plan}
             intent={review.intent}
             workspace={workspace}

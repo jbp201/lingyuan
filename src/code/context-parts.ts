@@ -6,7 +6,12 @@ export const MAX_CONTEXT_CHARS = 24_000
 export const MAX_CONTEXT_PARTS = 8
 
 export type CodePart = CodeSelection & { kind: 'code'; whole?: boolean }
-export type ChangePart = SourceFile & { kind: 'diff'; origin: GitLayer | 'editor' }
+export type HistoryRevision = { head: string; parent?: string }
+export type ChangePart = SourceFile & {
+  kind: 'diff'
+  origin: GitLayer | 'editor' | 'history'
+  revision?: HistoryRevision
+}
 export type IssuePart = SourceFile & { kind: 'issue'; line: number; column: number; code?: number }
 export type ContextPart = CodePart | ChangePart | IssuePart
 export const changeNames: Record<ChangePart['origin'], string> = {
@@ -14,6 +19,16 @@ export const changeNames: Record<ChangePart['origin'], string> = {
   working: 'Git 未暂存',
   untracked: 'Git 未跟踪',
   editor: '编辑器未保存的修改',
+  history: 'Git 历史提交',
+}
+export function changeLabel(part: ChangePart) {
+  const rev = part.revision
+  if (part.origin !== 'history' || !rev) return changeNames[part.origin]
+  return (
+    'Git 提交 ' +
+    rev.head.slice(0, 12) +
+    (rev.parent ? ' · 对照父提交 ' + rev.parent.slice(0, 12) : ' · 初始提交')
+  )
 }
 
 export const contextLength = (items: ContextPart[]) => items.reduce((n, row) => n + row.text.length, 0)
@@ -31,6 +46,16 @@ function startsBefore(a: CodeSelection, b: CodeSelection) {
 }
 
 export function contextProblem(items: ContextPart[], part: ContextPart): string | undefined {
+  if (part.kind === 'diff' && part.origin === 'history') {
+    const ref = part.revision
+    const oid = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/
+    if (
+      !ref ||
+      !oid.test(ref.head) ||
+      (ref.parent !== undefined && (!oid.test(ref.parent) || ref.parent.length !== ref.head.length))
+    )
+      return '历史提交来源不完整，请重新选择差异。'
+  }
   const remaining = MAX_CONTEXT_CHARS - contextLength(items)
   if (part.text.length > remaining)
     return '还可加入 ' + remaining.toLocaleString('zh-CN') + ' 个字符，请缩小范围或移除部分片段。'
@@ -47,7 +72,12 @@ export function contextProblem(items: ContextPart[], part: ContextPart): string 
       )
         return '这条诊断已在列表中。'
     } else if (part.kind === 'diff') {
-      if (item.kind === 'diff' && part.origin === item.origin && part.text === item.text)
+      if (
+        item.kind === 'diff' &&
+        part.origin === item.origin &&
+        part.text === item.text &&
+        part.revision?.head === item.revision?.head
+      )
         return '这段差异已在列表中。'
     } else if (
       item.kind === 'code' &&

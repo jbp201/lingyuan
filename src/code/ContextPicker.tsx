@@ -17,7 +17,7 @@ import {
 import { IconButton, Modal, Spinner } from '../ui/primitives'
 import { contextMessage, locationText } from './context'
 import {
-  changeNames,
+  changeLabel,
   contextLength,
   contextProblem,
   issueLabel,
@@ -379,7 +379,7 @@ function caption(part: ContextPart) {
   if (part.kind === 'issue') return issueLabel(part)
   if (part.kind === 'diff') {
     const hunk = /^@@ -(\d+),\d+ \+(\d+),\d+ @@/.exec(part.text)
-    return changeNames[part.origin] + (hunk ? ' · −' + hunk[1] + ' +' + hunk[2] : '')
+    return changeLabel(part) + (hunk ? ' · −' + hunk[1] + ' +' + hunk[2] : '')
   }
   const position = part.fromLine === part.toLine ? lineTag(part) + ':' + part.fromColumn : lineTag(part)
   return [part.whole ? '全文' : position, part.dirty && '未保存'].filter(Boolean).join(' · ')

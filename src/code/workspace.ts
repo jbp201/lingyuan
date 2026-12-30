@@ -812,7 +812,7 @@ export class CodeWorkspace {
       throw new Error('请先等待当前操作结束。')
     return this.#call({ type: 'gitPrepare', lease, intent })
   }
-  async applyGit(plan: GitPlan, message?: GitMessage) {
+  async applyGit(plan: GitPlan, message?: GitMessage, blocks?: number[]) {
     if (this.assertCurrent(plan.lease).kind !== 'desktop') throw new Error('项目已更改，请重新审阅。')
     if (this.#opening || this.#state.running || this.#state.writing)
       throw new Error('请先等待当前操作结束。')
@@ -820,7 +820,7 @@ export class CodeWorkspace {
     try {
       // Git changes only its local index/branch. Never reload editor tabs
       // or record this as a work-tree file checkpoint.
-      return await this.#call({ type: 'gitApply', lease: plan.lease, id: plan.id, message })
+      return await this.#call({ type: 'gitApply', lease: plan.lease, id: plan.id, message, blocks })
     } finally {
       if (this.project?.lease === plan.lease) this.#set({ writing: false })
     }
