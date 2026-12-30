@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState, useEffect } from 'react'
+import { lazy, Suspense, memo, useMemo, useRef, useState, useEffect } from 'react'
 import { diffChars } from 'diff'
 import {
   ArrowDownUp,
@@ -33,6 +33,9 @@ import {
   type Tags,
 } from './compare'
 import './compare.css'
+const ComparePdf = lazy(() => import('./pdf-compare'))
+const pdfOf = (file?: File) =>
+  file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') ? file : undefined
 
 type Slice = 'all' | Tags | 'pending' | 'adopt' | 'keep'
 const filters: Record<Slice, string> = {
@@ -136,6 +139,8 @@ function Source({
 export default function Compare({ close, initial }: { close: () => void; initial?: [File, File] }) {
   const [left, base] = useState<Passage>(blank)
   const [right, next] = useState<Passage>(blank)
+  const [pdf, openPdf] = useState(false)
+  const [originals, retain] = useState<[File?, File?]>(() => [pdfOf(initial?.[0]), pdfOf(initial?.[1])])
   const [report, set] = useState<Report>()
   const [decisions, choose] = useState<Decisions>(new Map())
   const [term, search] = useState('')
@@ -206,6 +211,7 @@ export default function Compare({ close, initial }: { close: () => void; initial
   }
   const load = async (f: File, put: (item: Passage) => void) => {
     if (busy) return
+    retain(([a, b]) => (put === base ? [pdfOf(f), b] : [a, pdfOf(f)]))
     wait(true)
     fail('')
     try {
@@ -249,6 +255,7 @@ export default function Compare({ close, initial }: { close: () => void; initial
     }
     if (key === 'reset') choose(new Map())
     if (key === 'example') {
+      retain([])
       base({ name: '模拟材料 · 讨论稿', text: demoTexts[0] })
       next({ name: '模拟材料 · 送审稿', text: demoTexts[1] })
       fail('')
@@ -281,6 +288,28 @@ export default function Compare({ close, initial }: { close: () => void; initial
     }
   }
   const mass = guard === 'adopt' || guard === 'keep'
+  if (pdf)
+    return (
+      <Suspense
+        fallback={
+          <Modal title="两版 PDF 对照" close={() => openPdf(false)}>
+            <Spinner />
+          </Modal>
+        }
+      >
+        <ComparePdf
+          initial={scope() === owner ? originals : []}
+          close={() => openPdf(false)}
+          onLeave={() => {
+            retain([])
+            base(blank)
+            next(blank)
+            openPdf(false)
+            close()
+          }}
+        />
+      </Suspense>
+    )
   return (
     <Modal
       title="文字对照"
@@ -360,8 +389,28 @@ export default function Compare({ close, initial }: { close: () => void; initial
         {errorCaption(issue)}
         {!report ? (
           <>
+            <div className="row">
+              <button
+                className="btn sm"
+                disabled={busy}
+                onClick={() => openPdf(true)}
+                title="按原页核对文字、图片与增删页"
+              >
+                <Columns2 size={15} />
+                两版 PDF 对照
+              </button>
+            </div>
             <div className="lycm-inputs">
-              <Source label="原稿" item={left} patch={base} load={(f) => void load(f, base)} busy={busy} />
+              <Source
+                label="原稿"
+                item={left}
+                patch={(v) => {
+                  base(v)
+                  retain(([, b]) => [undefined, b])
+                }}
+                load={(f) => void load(f, base)}
+                busy={busy}
+              />
               <button
                 className="btn sm"
                 aria-label="交换两份材料"
@@ -369,6 +418,7 @@ export default function Compare({ close, initial }: { close: () => void; initial
                 onClick={() => {
                   base(right)
                   next(left)
+                  retain(([a, b]) => [b, a])
                 }}
               >
                 <ArrowDownUp size={14} />
@@ -376,7 +426,10 @@ export default function Compare({ close, initial }: { close: () => void; initial
               <Source
                 label="修改稿"
                 item={right}
-                patch={next}
+                patch={(v) => {
+                  next(v)
+                  retain(([a]) => [a, undefined])
+                }}
                 load={(f) => void load(f, next)}
                 busy={busy}
               />

@@ -91,6 +91,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ],
   ['study', '学习卡片与自测', '选词填空、原文出题、默写、薄弱题和复习安排', 'study', '打开学习卡片'],
   ['card-files', '卡片文件与测验卷', '导入题库、Excel 列、课堂试卷和跨设备交接', 'study', '打开学习卡片'],
+  ['pdf-compare', '两版 PDF 对照', '插页、删页、逐页图像和文字变化、手动配对与核对表', 'tools', '打开工具箱'],
   ['pdf-assemble', 'PDF 组卷', '选页、排序、拆分与合并', 'assemble', '编排 PDF'],
   ['pdf-plans', '对话里本机处理 PDF', '按页码重排、分卷和核对页序', 'home', '打开对话'],
   ['pdf-export', '导出 PDF', '排版、中文字体和分页', 'studio', '打开作品库'],
