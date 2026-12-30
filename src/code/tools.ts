@@ -1,6 +1,7 @@
 import type { Tool, ToolArgs, ToolContext, ToolPreview } from '../engine/contracts'
 import type { ChangePlan, FileChange, FileSnapshot, WorkspaceCommand, WorkspaceProject } from './contracts'
 import { normalized, relativeName } from './files'
+import { afterWrite, completeRead, readPage, replaceAt, type Observation } from './text-page'
 import { scriptKind } from './isolated'
 import { supported } from './compiler/protocol'
 import { reviewText } from './patch'
@@ -23,14 +24,7 @@ function edit(request: ToolArgs, previous: FileSnapshot | undefined): FileChange
     if (!previous || request.text !== undefined)
       throw new Error(path + ' 需要先读取当前版本，且仅提交局部替换。')
     let text = previous.text
-    for (const operation of edits) {
-      const before = normalized(operation.before)
-      if (!before || !text.includes(before))
-        throw new Error('没有找到 ' + path + ' 中的原始内容，请重新读取。')
-      if (text.indexOf(before) !== text.lastIndexOf(before))
-        throw new Error(path + ' 中有重复片段，请提供更多上下文以唯一定位。')
-      text = text.replace(before, () => normalized(operation.after))
-    }
+    for (const operation of edits) text = replaceAt(text, operation, path)
     return { path, previous: previous.version, text }
   }
   if (typeof request.text !== 'string') throw new Error('新建文件需提供 text，修改文件可提供 edits。')
@@ -67,7 +61,7 @@ function proposal(workspace: CodeWorkspace, plan: ChangePlan): ToolPreview {
 
 export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject): Tool[] {
   const lease = project.lease
-  const seen = new Map<string, FileSnapshot>()
+  const seen = new Map<string, Observation>()
   function current(ctx: ToolContext) {
     ctx.signal.throwIfAborted()
     workspace.assertCurrent(lease)
@@ -86,26 +80,18 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'read_file',
       risk: 'read',
       description:
-        '按行读取已保存的文本文件。行号从 1 开始，endLine 含末行。修改已有文件前必须先用此工具读取。',
-      parameters: schema({ path: word, startLine: line, endLine: line }, ['path']),
+        '按行读取保存版，修改前必须先读。行号和 UTF-16 列号从 1 开始，endLine 含末行。长文件或长行按可用空间分页，有 next 时用其中的 startLine 和 startColumn 续读。',
+      parameters: schema({ path: word, startLine: line, startColumn: line, endLine: line }, ['path']),
       async execute(args, ctx) {
         current(ctx)
         const path = relativeName(String(args.path))
         clean(path)
         const file = await workspace.read(path, lease)
         current(ctx)
-        const lines = file.text.split('\n')
-        const start = Number(args.startLine ?? 1)
-        const end = Math.min(lines.length, Number(args.endLine ?? start + 199), start + 399)
-        if (start > end) throw new Error('行号超出文件范围，当前共有 ' + lines.length + ' 行。')
-        seen.set(ctx.runId + '\0' + path, file)
-        return JSON.stringify({
-          path,
-          startLine: start,
-          endLine: end,
-          totalLines: lines.length,
-          text: lines.slice(start - 1, end).join('\n'),
-        })
+        const key = ctx.runId + '\0' + path
+        const page = readPage(file, args, ctx.outputChars ?? 16000, seen.get(key))
+        seen.set(key, page.seen)
+        return page.payload
       },
     },
     {
@@ -145,7 +131,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'edit_files',
       risk: 'write',
       description:
-        '在当前项目中按会话的文件权限一次写入一批修改。新文件用 text，已读取文件可用 text 完整写入或 edits 数组按顺序进行唯一原文替换。省略不变的文件。',
+        '按授权写入项目。新文件及完整读过的文件可用 text 整体写入。局部修改用 edits 依次按 before 原文精确替换为 after。原文重复时附 line，必要时加 column（从 1 开始，按前一个修改后的行和 UTF-16 列）。',
       parameters: schema(
         {
           title: word,
@@ -160,7 +146,10 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
                 edits: {
                   type: 'array',
                   maxItems: 50,
-                  items: schema({ before: word, after: { type: 'string' } }, ['before', 'after']),
+                  items: schema({ before: word, after: { type: 'string' }, line, column: line }, [
+                    'before',
+                    'after',
+                  ]),
                 },
               },
               ['path'],
@@ -177,7 +166,9 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
           const prior = seen.get(ctx.runId + '\0' + path)
           if (!prior && workspace.getState().files.some((file) => file.path === path))
             throw new Error('请先用 read_file 读取 ' + path)
-          return edit(item, prior)
+          if (prior && item.text !== undefined && !completeRead(prior))
+            throw Error(path + ' 只读取了部分内容。请用 edits 局部替换，或续读完整后再整体写入。')
+          return edit(item, prior?.file)
         })
         const plan = await workspace.prepare(String(args.title).slice(0, 140), files, ctx.runId, lease)
         current(ctx)
@@ -188,7 +179,10 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
         const plan = ctx.prepared as ChangePlan
         if (plan?.lease !== lease || plan.runId !== ctx.runId) throw new Error('提交预览已失效。')
         const result = await workspace.apply(plan)
-        for (const file of result.files) seen.set(ctx.runId + '\0' + file.path, file)
+        for (const file of result.files) {
+          const key = ctx.runId + '\0' + file.path
+          seen.set(key, afterWrite(file, seen.get(key)))
+        }
         return {
           text: JSON.stringify({ saved: result.checkpoint.paths, checkpoint: result.checkpoint.id }),
           reference: result.checkpoint.id,
