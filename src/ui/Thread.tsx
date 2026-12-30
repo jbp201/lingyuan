@@ -121,6 +121,7 @@ const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
 const AnswerReview = lazy(() => import('../answer-review'))
 const SharePictures = lazy(() => import('../share-pictures'))
+const Activity = lazy(() => import('../activity/Activity'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const TurnProblem = lazy(() => import('./TurnProblem'))
 const TurnOutline = lazy(() => import('../turn-outline'))
@@ -143,6 +144,7 @@ import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coord
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 import ActionTrace from './ActionTrace'
+import '../activity/trigger.css'
 import LiveRun from './LiveRun'
 import TurnProgress from '../task-progress/TurnProgress'
 import './reply.css'
@@ -778,6 +780,7 @@ function DeliveryText({ entry, thread }: { entry: ChatEntry; thread: ChatThread 
 export function Message({ entry: m, thread: t, edit }: MessageProps) {
   const [target, reviseTarget] = useState<Editable>()
   const sent = useSentText(m)
+  const [timing, inspectTime] = useState(false)
   if (m.role === 'user' && m.plan)
     return (
       <div data-ly-turn-id={m.id}>
@@ -871,8 +874,30 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         <b>{m.skillName || skillById(m.skill)?.name || '灵元'}</b>
         <span>{m.model}</span>
         {m.effort && m.effort !== 'auto' && <small title="本轮思考强度">{effortNames[m.effort]}</small>}
-        {m.duration != null && <small>{(m.duration / 1000).toFixed(1)} 秒</small>}
+        {!t.origin &&
+        !m.contextForeign &&
+        (m.state === 'done' || m.state === 'failed' || m.state === 'stopped') &&
+        ((m.rounds?.length ?? 0) > 1 || !!m.steps?.length) ? (
+          <button
+            className="ly-time-trigger"
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="查看任务用时"
+            title="查看任务用时"
+            onClick={() => inspectTime(true)}
+          >
+            {m.duration == null ? '任务用时' : (m.duration / 1000).toFixed(1) + ' 秒'}
+            <ChevronDown size={13} />
+          </button>
+        ) : (
+          m.duration != null && <small>{(m.duration / 1000).toFixed(1)} 秒</small>
+        )}
       </div>
+      {timing && !t.origin && (
+        <Suspense fallback={<Spinner />}>
+          <Activity entry={m} close={() => inspectTime(false)} />
+        </Suspense>
+      )}
       {m.thinking && (
         <details className="fold">
           <summary>

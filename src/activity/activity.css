@@ -1,0 +1,262 @@
+.ly-activity-dialog {
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+}
+.ly-activity-dialog .modal-scroll {
+  min-width: 0;
+}
+.ly-time-body {
+  --time-model: var(--accent);
+  --time-decision: #b17a25;
+  --time-action: #5684b8;
+  --time-gap: color-mix(in srgb, var(--muted) 42%, var(--panel));
+  --time-concurrent: #ae6253;
+  display: grid;
+  gap: 14px;
+  line-height: 1.55;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ly-time-body > * {
+  min-width: 0;
+}
+.ly-time-body i[data-type='model'] {
+  background: var(--time-model);
+}
+.ly-time-body i[data-type='decision'] {
+  background: var(--time-decision);
+}
+.ly-time-body i[data-type='action'] {
+  background: var(--time-action);
+}
+.ly-time-body i[data-type='gap'] {
+  background: var(--time-gap);
+}
+.ly-time-body i[data-type='concurrent'] {
+  background: var(--time-concurrent);
+}
+.ly-time-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.ly-time-bar i {
+  flex-basis: 0;
+}
+.ly-time-bar i[data-dim='true'] {
+  opacity: 0.35;
+}
+.ly-time-share ul {
+  list-style: none;
+  display: flex;
+  gap: 4px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-time-share li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ly-time-share bdi {
+  color: var(--text);
+}
+.ly-time-share li i,
+.ly-time-entry button > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  flex: none;
+}
+.ly-time-longest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: start;
+  border: 1px solid transparent;
+}
+.ly-time-longest bdi {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-weight: 570;
+}
+.ly-time-longest svg {
+  flex: none;
+  color: var(--muted);
+}
+.ly-time-longest:hover {
+  border-color: var(--line);
+}
+.ly-time-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ly-time-filters button {
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 6px 10px;
+  color: var(--muted);
+  min-height: 34px;
+}
+.ly-time-filters button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--panel);
+  font-weight: 600;
+}
+.ly-time-filters button:hover,
+.ly-time-entry > button:hover {
+  background: var(--hover);
+}
+.ly-time-rows {
+  overflow: visible;
+  min-height: 50px;
+  margin-block: -5px;
+}
+.ly-time-entry {
+  border-top: 1px solid var(--line);
+}
+.ly-time-entry > button {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(42px, max-content) 8px minmax(0, 1fr) auto 16px;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 6px;
+  text-align: start;
+}
+.ly-time-at,
+.ly-time-duration {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ly-time-at,
+.ly-time-item small,
+.ly-time-entry > button > svg {
+  color: var(--muted);
+}
+.ly-time-entry > button[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.ly-time-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.ly-time-item small {
+  font-size: 12px;
+}
+.ly-time-entry[data-problem='true'] .ly-time-item small {
+  color: var(--danger);
+}
+.ly-time-body .text-btn {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  width: fit-content;
+  font-size: 13px;
+}
+.ly-time-info {
+  display: grid;
+  gap: 6px;
+  background: var(--panel);
+  border-radius: 8px;
+  margin: 0 2px 10px 56px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-time-info strong {
+  font-weight: 580;
+  color: var(--text);
+}
+.ly-time-info dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 12px;
+  margin: 0;
+}
+.ly-time-info dd {
+  font-size: 13px;
+  color: var(--text);
+  margin: 0;
+}
+.ly-time-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ly-time-note summary {
+  cursor: pointer;
+}
+.ly-time-note p {
+  margin: 6px 0;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-time-body {
+    gap: 10px;
+  }
+  .ly-time-filters {
+    gap: 2px;
+  }
+  .ly-time-filters button {
+    padding: 6px;
+    min-height: 40px;
+  }
+  .ly-time-entry > button {
+    gap: 6px;
+    min-height: 48px;
+    padding-inline: 1px;
+  }
+  .ly-time-info {
+    margin-inline-start: 0;
+    padding: 10px;
+  }
+  .ly-time-body button.text-btn {
+    min-height: 40px;
+  }
+  .ly-time-info dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ly-time-longest {
+    padding: 10px 9px;
+    font-size: 12px;
+  }
+  .ly-time-duration {
+    max-width: 74px;
+    white-space: normal;
+  }
+  .ly-time-at {
+    font-size: 11px;
+  }
+  .ly-time-item {
+    font-size: 13px;
+  }
+}
+
+@media (forced-colors: active) {
+  .ly-time-bar i,
+  .ly-time-body i {
+    border: 1px solid CanvasText;
+  }
+}

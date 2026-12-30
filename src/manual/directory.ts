@@ -41,6 +41,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['resume-tasks', '接着上次中断的任务', '上次中断、核对操作、恢复队列和继续回答', 'tasks', '打开任务中心'],
   ['task-progress', '任务进度清单', '进度更新、受阻、待确认和继续未完成项', 'tasks', '打开任务中心'],
   ['execution-loops', '重复操作提醒', '相同工具、参数和结果的处理', 'tasks', '打开任务中心'],
+  ['task-time', '查看任务用时', '按模型请求和工具调用核对用时、用量与原始记录', 'home', '打开对话'],
   ['task-plans', '任务计划与交付', '拆分步骤、补答、审批、用量与打包', 'tasks', '打开任务中心'],
   ['projects', '项目空间', '目标、里程碑、固定资料与进度简报', 'spaces', '打开项目空间'],
   ['devices', '手机与电脑接力', '配对、同步、后台提醒', 'link', '打开设备接力'],

@@ -8,56 +8,7 @@ const PythonRecord = lazy(() =>
   import('../code/python-project/agent/Output').then((m) => ({ default: m.RecordButton })),
 )
 
-const names: Record<string, string> = {
-  local_time: '读取本地时间',
-  list_files: '浏览项目文件',
-  search_files: '在项目中查找',
-  read_file: '阅读文件',
-  check_syntax: '检查代码',
-  code_lookup: '查询项目代码',
-  check_layout: '检查静态布局',
-  edit_files: '修改项目文件',
-  git_status: '查看仓库状态',
-  git_history: '读取提交历史',
-  git_diff: '查看 Git 差异',
-  git_index: '更改暂存区',
-  git_branch: '管理仓库分支',
-  git_commit: '创建本地提交',
-  git_worktrees: '查看任务工作树',
-  git_worktree: '创建任务工作树',
-  git_remotes: '查看本地跟踪记录',
-  git_remote: '操作远程分支',
-  run_project: '运行项目',
-  run_python_project: '运行本机 Python 项目',
-  find_papers: '检索文献',
-  calculate: '核算数据',
-  create_files: '生成源文件',
-  revise_files: '修订源文件',
-  create_work: '制作文件',
-  save_note: '保存笔记',
-  project_notes: '查找项目笔记',
-  plan_tasks: '安排待办',
-  consult_team: '团队分工',
-  check_office: '导出检查',
-  query_tasks: '查看日程',
-  computer_observe: '查看授权窗口',
-  computer_act: '操作授权窗口',
-  create_board: '制作白板',
-  create_study_cards: '制作学习卡片',
-  create_scene: '创建三维场景',
-  present_files: '核对项目成果',
-  ask_user: '确认需求',
-  update_progress: '更新进度',
-  draft_plan: '拟定计划',
-}
-const states: Record<AuditEntry['status'], string> = {
-  pending: '等待确认',
-  running: '进行中',
-  success: '完成',
-  error: '未完成',
-  denied: '已拒绝',
-  cancelled: '已停止',
-}
+import { names, states, displayStep } from '../activity/labels'
 
 function headline(s: AuditEntry) {
   const title = s.summary?.trim()
@@ -87,6 +38,7 @@ function Step({
     <details
       className="tool-call"
       data-state={step.status}
+      data-ly-step-ordinal={entry.steps?.indexOf(step)}
       onToggle={(event) => toggle(event.currentTarget.open)}
     >
       <summary>
@@ -121,15 +73,7 @@ function Step({
 }
 
 export default function ActionTrace({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
-  const visible = entry.steps?.filter((s) =>
-    s.name === 'consult_team'
-      ? !!thread.origin ||
-        s.status === 'denied' ||
-        s.status === 'error' ||
-        s.status === 'cancelled' ||
-        (s.status === 'success' && !s.reference)
-      : !['ask_user', 'draft_plan', 'update_progress'].includes(s.name) || s.status === 'error',
-  )
+  const visible = entry.steps?.filter((s) => displayStep(s, !!thread.origin))
   if (!visible?.length) return null
   if (visible.length === 1)
     return (
