@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, Check, Copy, FileText, RotateCcw, Scissors, Search, ShieldCheck } from 'lucide-react'
 import { copyText } from '../core/clipboard'
 import { data, go, id, openStudio, safeError, scope, short, threadById, ui, update } from '../core/app'
@@ -24,6 +24,7 @@ type Props = {
     check?: (view: Attachment, value: Attachment, inline: boolean) => Promise<Attachment>
   }
   snapshot?: boolean
+  imageReview?: () => void
   close: () => void
   change?: (value: Attachment) => void
   position?: number
@@ -52,6 +53,7 @@ export default function MaterialPreview({
   position,
   lengths,
   snapshot,
+  imageReview,
   quote,
 }: Props) {
   const [segment, load] = useState<Attachment>()
@@ -98,6 +100,23 @@ export default function MaterialPreview({
   }
   const [needle, find] = useState('')
   const [selection, select] = useState(range)
+  // Android selection handles and programmatic search can change a selection
+  // without the pointerup/keyup events used by React's synthetic onSelect.
+  useLayoutEffect(() => {
+    const field = input.current
+    if (!imageReview || !field) return
+    const sync = () => {
+      const left = field.selectionStart,
+        right = field.selectionEnd
+      select((old) => (old.left === left && old.right === right ? old : { left, right }))
+    }
+    field.addEventListener('select', sync)
+    document.addEventListener('selectionchange', sync)
+    return () => {
+      field.removeEventListener('select', sync)
+      document.removeEventListener('selectionchange', sync)
+    }
+  }, [!!imageReview])
   const [status, note] = useState('')
   const [error, fail] = useState('')
   const [reuse, later] = useState(file.reuse !== false)
@@ -112,7 +131,8 @@ export default function MaterialPreview({
   const excerpt = changed || name.trim() !== file.name
   const selected = selection.right - selection.left
   const original = !!(file.work || file.sourceVersion)
-  const valid = !!name.trim() && (!file.text || !!value.trim())
+  const chosen = imageReview && selected ? text.slice(selection.left, selection.right) : value
+  const valid = !!name.trim() && (!file.text || !!chosen.trim())
   const table = file.analysis
   const editable = !!change
   const preview = quote
@@ -156,7 +176,25 @@ export default function MaterialPreview({
   }
   const apply = () => {
     if (!change || !valid) return
-    if (table) change({ ...file, analysis: { ...table, shareSummary: summary } })
+    if (imageReview) {
+      const field = input.current
+      if (!field || field.value !== text) return fail('文字已经变化，请重新核对。')
+      const left = field.selectionStart,
+        right = field.selectionEnd
+      if ((selected || left !== right) && (selection.left !== left || selection.right !== right)) {
+        select({ left, right })
+        return fail('选取范围已经变化，请核对后再替换。')
+      }
+      if (chosen.length > 64_000) return fail('文字超过 64,000 个字符，请选取需要的部分或删减后再试。')
+      change({
+        id: file.id,
+        kind: 'file',
+        name: name.trim(),
+        text: chosen,
+        size: new Blob([chosen]).size,
+        reuse: false,
+      })
+    } else if (table) change({ ...file, analysis: { ...table, shareSummary: summary } })
     else if (file.image) change({ ...file, name: name.trim() })
     else
       change({
@@ -231,14 +269,16 @@ export default function MaterialPreview({
             : '这里显示加入对话时的本机副本。'
   return (
     <Modal
-      extra={'ly-material-view' + (quote?.range ? ' ly-at-code-view' : '')}
-      title={preview}
+      extra={'ly-material-view' + (imageReview ? ' ly-draft-text' : quote?.range ? ' ly-at-code-view' : '')}
+      title={imageReview ? '核对图片文字' : preview}
       hint={
-        quote?.remote
-          ? '将摘录放入发给「' + quote.remote + '」的文字草稿。请核对后再发送。'
-          : quote
-            ? '默认只作本次的文字附件。也可以将摘录直接写进提问。'
-            : scopeHint
+        imageReview
+          ? '确认后仅保留本轮文字附件，这张图片会从草稿移除。'
+          : quote?.remote
+            ? '将摘录放入发给「' + quote.remote + '」的文字草稿。请核对后再发送。'
+            : quote
+              ? '默认只作本次的文字附件。也可以将摘录直接写进提问。'
+              : scopeHint
       }
       close={close}
       foot={
@@ -271,11 +311,17 @@ export default function MaterialPreview({
           ) : editable ? (
             <>
               <button className="btn" onClick={close}>
-                取消
+                {imageReview ? '返回图片' : '取消'}
               </button>
               <button className="btn primary" disabled={!valid} onClick={apply}>
                 <Check size={16} />
-                {snapshot ? '保存文字副本' : '应用到草稿'}
+                {imageReview
+                  ? selected
+                    ? '用选段替换图片'
+                    : '用文字替换图片'
+                  : snapshot
+                    ? '保存文字副本'
+                    : '应用到草稿'}
               </button>
             </>
           ) : (
@@ -443,6 +489,7 @@ export default function MaterialPreview({
             value={text}
             onChange={(e) => {
               set(e.target.value)
+              if (imageReview) fail('')
               note('')
             }}
             readOnly={!editable || verifying}
@@ -456,21 +503,32 @@ export default function MaterialPreview({
               {selected ? '选中 ' + selected + ' / ' : ''}
               {text.length.toLocaleString()} 字符
             </span>
-            <ReadButton
-              name={name.trim() || file.name}
-              text={text}
-              origin={position ? preview + ' · 第 ' + (step + 1) + ' 轮' : preview}
-              note={
-                cut
-                  ? full
-                    ? '已展开本机副本，超过本轮带入范围。'
-                    : '仅查找本轮带入的文字。'
-                  : file.excerpt || excerpt
-                    ? '仅查找当前副本中的文字，行号相对副本。'
-                    : '仅查找已显示的附件文字。'
-              }
-              initial={selected ? { from: selection.left, to: selection.right } : undefined}
-            />
+            {imageReview ? (
+              <button
+                type="button"
+                className="text-btn"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={imageReview}
+              >
+                对照图片
+              </button>
+            ) : (
+              <ReadButton
+                name={name.trim() || file.name}
+                text={text}
+                origin={position ? preview + ' · 第 ' + (step + 1) + ' 轮' : preview}
+                note={
+                  cut
+                    ? full
+                      ? '已展开本机副本，超过本轮带入范围。'
+                      : '仅查找本轮带入的文字。'
+                    : file.excerpt || excerpt
+                      ? '仅查找当前副本中的文字，行号相对副本。'
+                      : '仅查找已显示的附件文字。'
+                }
+                initial={selected ? { from: selection.left, to: selection.right } : undefined}
+              />
+            )}
             {editable && (
               <>
                 <button
@@ -540,16 +598,24 @@ export default function MaterialPreview({
           {status}
         </p>
       )}
-      {errorCaption(error)}
+      {imageReview && error ? (
+        <p className="alert-panel" role="alert">
+          {error}
+        </p>
+      ) : (
+        errorCaption(error)
+      )}
       {editable && !table && (
         <small className="footnote">
-          {quote
-            ? quote.remote
-              ? '发送后，另一台设备及其模型可能看到材料名和摘录。原文件不会随回复传送。'
-              : '选中文字即可只引用选段。写进提问的内容会成为消息正文，能在后续对话和已授权的接力设备中出现。'
-            : file.image
-              ? '请选用支持图片输入的模型，照片可能含有个人信息。'
-              : '材料名称和文字会随问题提交。超出模型容量时将缩短内容，回复下方可核对。'}
+          {imageReview
+            ? '请核对识别结果。选择文字后，只会用选中的部分替换图片。'
+            : quote
+              ? quote.remote
+                ? '发送后，另一台设备及其模型可能看到材料名和摘录。原文件不会随回复传送。'
+                : '选中文字即可只引用选段。写进提问的内容会成为消息正文，能在后续对话和已授权的接力设备中出现。'
+              : file.image
+                ? '请选用支持图片输入的模型，照片可能含有个人信息。'
+                : '材料名称和文字会随问题提交。超出模型容量时将缩短内容，回复下方可核对。'}
         </small>
       )}
     </Modal>

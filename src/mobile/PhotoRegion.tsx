@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type TouchEvent,
+} from 'react'
 import { Brush, Crop, Hand, Minus, Plus, Redo2, Square, Undo2, ZoomIn } from 'lucide-react'
 import { safeError } from '../core/app'
 import { Confirm, Modal, Spinner } from '../ui/primitives'
@@ -201,11 +209,13 @@ function Drawing({
 export default function PhotoRegion({
   photo,
   multi,
+  inDraft,
   apply,
   close,
 }: {
   photo: Picture
   multi: boolean
+  inDraft?: boolean
   apply: (result: Picture, only: boolean) => void
   close: () => void
 }) {
@@ -275,6 +285,21 @@ export default function PhotoRegion({
       }
     }
   }
+  // After a drawing gesture a WebView can omit click. Finish a draft tap
+  // on touchend, consuming its synthetic click before a cached preview can
+  // close this dialog and expose the real replacement button underneath.
+  const stage = (run: () => void) => ({
+    onClick: run,
+    onTouchEnd: inDraft
+      ? (e: TouchEvent<HTMLButtonElement>) => {
+          if (!e.cancelable || e.currentTarget.disabled) return
+          e.preventDefault()
+          if (e.touches.length || e.changedTouches.length !== 1) return
+          const { clientX, clientY } = e.changedTouches[0]
+          if (e.currentTarget.contains(document.elementFromPoint(clientX, clientY))) run()
+        }
+      : undefined,
+  })
   const accept = () => {
     if (photo.words !== undefined || photo.edited) ask('clear')
     else void finish(false)
@@ -292,7 +317,7 @@ export default function PhotoRegion({
               className="btn"
               type="button"
               disabled={!changed || busy || drawing}
-              onClick={() => void finish(true)}
+              {...stage(() => void finish(true))}
             >
               <ZoomIn size={17} />
               预览成品
@@ -301,9 +326,10 @@ export default function PhotoRegion({
               className="btn primary"
               type="button"
               disabled={!changed || busy || drawing}
-              onClick={accept}
+              {...stage(accept)}
             >
-              {busy ? <Spinner /> : null}应用修改
+              {busy ? <Spinner /> : null}
+              {inDraft ? '应用并核对' : '应用修改'}
             </button>
           </>
         }
@@ -377,7 +403,9 @@ export default function PhotoRegion({
             </label>
           )}
           <p className="ly-region-note">
-            相册原图不变。应用后只用成品提问、识字和扫描。
+            {inDraft
+              ? '先核对处理后的图片，再决定替换或识字。'
+              : '相册原图不变。应用后只用成品提问、识字和扫描。'}
             {photo.words !== undefined ? '本张已有文字会清空。' : ''}
           </p>
           {error && (
@@ -400,7 +428,9 @@ export default function PhotoRegion({
         >
           {confirm === 'clear'
             ? '这张照片已有识别或校对文字。应用成功后会清空旧文字，请根据处理后的图片重新识别。'
-            : '本次裁切与遮挡不会保留，相册原图不变。'}
+            : inDraft
+              ? '将返回编辑前的图片，草稿不变。'
+              : '本次裁切与遮挡不会保留，相册原图不变。'}
         </Confirm>
       )}
     </>

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useState } from 'react'
+import { imageTarget, watchImage, type Target } from '../materials/image-draft/target'
 import { ChevronRight, FileText, History, Paperclip, X } from 'lucide-react'
 import type { Snippet } from './snippet'
 import { patchThread, short, show } from '../core/app'
@@ -7,12 +8,17 @@ import { formatBytes } from '../shared/lan'
 import { Loading, Modal, Row, Toggle } from './primitives'
 import './materials.css'
 
+const DraftImage = lazy(() => import('../materials/image-draft'))
 const SnippetRunner = lazy(() => import('./SnippetRunner'))
 const Preview = lazy(() => import('./MaterialPreview'))
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })))
 
 export function MaterialChip({ file, execute }: { file: Attachment; execute: boolean }) {
-  const [open, edit] = useState(false)
+  const [open, edit] = useState<{ file: Attachment; image?: Target }>()
+  const close = () => edit(undefined)
+  useLayoutEffect(() => {
+    if (open?.image) return watchImage(open.image, close)
+  }, [open])
   const text = file.analysis
     ? '本机分析 · '
     : (file.work || file.sourceVersion) && execute
@@ -26,7 +32,7 @@ export function MaterialChip({ file, execute }: { file: Attachment; execute: boo
     <>
       <span className="chip ly-compose-file">
         <button
-          onClick={() => edit(true)}
+          onClick={() => edit({ file, image: file.image ? imageTarget(file) : undefined })}
           aria-label={'检查附件 ' + file.name}
           title={'检查 ' + file.name + ' · ' + formatBytes(file.size)}
         >
@@ -44,15 +50,22 @@ export function MaterialChip({ file, execute }: { file: Attachment; execute: boo
           <X size={14} />
         </button>
       </span>
-      {open && (
+      {open?.file === file && (
         <Suspense fallback={<Loading />}>
-          <Preview
-            file={file}
-            change={(value) =>
-              show((s) => ({ attachments: s.attachments.map((a) => (a === file ? value : a)) }))
-            }
-            close={() => edit(false)}
-          />
+          {open.image ? (
+            <DraftImage target={open.image} close={close} />
+          ) : (
+            <Preview
+              file={file}
+              change={
+                file.image
+                  ? undefined
+                  : (value) =>
+                      show((s) => ({ attachments: s.attachments.map((a) => (a === file ? value : a)) }))
+              }
+              close={close}
+            />
+          )}
         </Suspense>
       )}
     </>
