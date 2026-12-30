@@ -1050,96 +1050,110 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
               <AnalysisResult scope={scope()} reference={s.reference!} />
             </Suspense>
           ))}
-      {m.artifacts?.map((item) => (
-        <div className="ly-work-actions ly-chat-output" data-kind={item.kind} key={item.id}>
+      {m.artifacts?.map((item) => {
+        const revisionAction = isEditable(item) && (
           <button
-            className="artifact-link"
-            onClick={() => openStudio({ kind: item.kind, itemId: item.id })}
+            className="ly-revise-copy"
+            title="选择当前版本并准备修订要求，原件不变"
+            aria-label="修订副本"
+            onClick={() => {
+              if (t.origin || edit || ui().thread !== t.id)
+                void reviseInChat(item.id, item.title).catch(warn)
+              else reviseTarget(item)
+            }}
           >
-            {item.kind === 'slides' && !t.origin ? (
-              <Suspense
-                fallback={
-                  <span className="ly-slide-mini">
-                    <Presentation size={22} />
-                  </span>
-                }
-              >
-                <SlideCover id={item.id} />
-              </Suspense>
-            ) : (
-              <span className="ly-work-symbol">
-                {item.kind === 'sheet' ? (
-                  <Table2 size={21} />
-                ) : item.kind === 'slides' ? (
-                  <Presentation size={21} />
-                ) : item.kind === 'research' ? (
-                  <GraduationCap size={21} />
-                ) : (
-                  <FileText size={21} />
-                )}
-              </span>
-            )}
-            <span className="row-data">
-              <ArtifactLabel id={item.id} title={item.title} />
-              <small>
-                {kindLabels[item.kind]}
-                {item.pageCount ? ' · 初稿 ' + item.pageCount + ' 页' : ''} ·{' '}
-                {item.kind === 'pdf' ? '打开阅读' : '打开编辑'}
-              </small>
+            <Sparkles size={14} />
+            <span>
+              修订<span className="ly-extension">副本</span>
             </span>
-            <ArrowRight size={16} />
           </button>
-          {!!item.warnings?.length && (
-            <details className="ly-result-notes">
-              <summary>排版说明 · {item.warnings.length}</summary>
-              {item.warnings.map((notice, index) => (
-                <p key={index}>{notice}</p>
-              ))}
-            </details>
-          )}
-          {!t.origin && <WorkActions item={item} thread={t} />}
-          {!t.origin && m.exportLinks?.some((l) => l.version.id === item.id) && (
-            <Suspense fallback={null}>
-              <ExportCheck item={item} thread={t} entry={m} />
-            </Suspense>
-          )}
-          {!edit && !t.origin && ['pdf', 'slides', 'sheet'].includes(item.kind) && (
+        )
+        return (
+          <div className="ly-work-actions ly-chat-output" data-kind={item.kind} key={item.id}>
             <button
-              type="button"
-              className="ly-revise-copy"
-              aria-label={'并排查看 ' + item.title}
-              title="保留对话，在旁边打开文件"
-              onClick={() => choosePreview(t.id, item.id)}
+              className="artifact-link"
+              onClick={() => openStudio({ kind: item.kind, itemId: item.id })}
             >
-              <PanelRightOpen size={15} />
-              并排查看
-            </button>
-          )}
-          {item.kind === 'document' && !edit && !t.origin && (
-            <button className="ly-revise-copy" onClick={() => choosePaper(t.id, item.id)}>
-              <PenLine size={14} />
-              并排编辑
-            </button>
-          )}
-          {isEditable(item) && (
-            <button
-              className="ly-revise-copy"
-              title="选择当前版本并准备修订要求，原件不变"
-              aria-label="修订副本"
-              onClick={() => {
-                if (t.origin || edit || ui().thread !== t.id)
-                  void reviseInChat(item.id, item.title).catch(warn)
-                else reviseTarget(item)
-              }}
-            >
-              <Sparkles size={14} />
-              <span>
-                修订<span className="ly-extension">副本</span>
+              {item.kind === 'slides' && !t.origin ? (
+                <Suspense
+                  fallback={
+                    <span className="ly-slide-mini">
+                      <Presentation size={22} />
+                    </span>
+                  }
+                >
+                  <SlideCover id={item.id} />
+                </Suspense>
+              ) : (
+                <span className="ly-work-symbol">
+                  {item.kind === 'sheet' ? (
+                    <Table2 size={21} />
+                  ) : item.kind === 'slides' ? (
+                    <Presentation size={21} />
+                  ) : item.kind === 'research' ? (
+                    <GraduationCap size={21} />
+                  ) : (
+                    <FileText size={21} />
+                  )}
+                </span>
+              )}
+              <span className="row-data">
+                <ArtifactLabel id={item.id} title={item.title} />
+                <small>
+                  {kindLabels[item.kind]}
+                  {item.pageCount ? ' · 初稿 ' + item.pageCount + ' 页' : ''} ·{' '}
+                  {item.kind === 'pdf' ? '打开阅读' : '打开编辑'}
+                </small>
               </span>
+              <ArrowRight size={16} />
             </button>
-          )}
-        </div>
-      ))}
+            {!!item.warnings?.length && (
+              <details className="ly-result-notes">
+                <summary>排版说明 · {item.warnings.length}</summary>
+                {item.warnings.map((notice, index) => (
+                  <p key={index}>{notice}</p>
+                ))}
+              </details>
+            )}
+            {t.origin ? (
+              revisionAction
+            ) : (
+              <WorkActions
+                item={item}
+                thread={t}
+                primary={
+                  <>
+                    {!t.origin && m.exportLinks?.some((l) => l.version.id === item.id) && (
+                      <Suspense fallback={null}>
+                        <ExportCheck item={item} thread={t} entry={m} />
+                      </Suspense>
+                    )}
+                    {!edit && !t.origin && ['pdf', 'slides', 'sheet'].includes(item.kind) && (
+                      <button
+                        type="button"
+                        className="ly-revise-copy"
+                        aria-label={'并排查看 ' + item.title}
+                        title="保留对话，在旁边打开文件"
+                        onClick={() => choosePreview(t.id, item.id)}
+                      >
+                        <PanelRightOpen size={15} />
+                        并排查看
+                      </button>
+                    )}
+                    {item.kind === 'document' && !edit && !t.origin && (
+                      <button className="ly-revise-copy" onClick={() => choosePaper(t.id, item.id)}>
+                        <PenLine size={14} />
+                        并排编辑
+                      </button>
+                    )}
+                  </>
+                }
+                extra={revisionAction}
+              />
+            )}
+          </div>
+        )
+      })}
       {target && (
         <Suspense fallback={<Spinner />}>
           <RevisionSheet items={[target]} thread={t} close={() => reviseTarget(undefined)} />

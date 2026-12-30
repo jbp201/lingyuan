@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { ArrowDownToLine, FolderDown, Palette, Send, Share2 } from 'lucide-react'
+import { useState, useId, useRef, type ReactNode } from 'react'
+import { MoreHorizontal, ArrowDownToLine, FolderDown, Palette, Send, Share2 } from 'lucide-react'
 import { platform, isDesktop } from '../platform'
 import { scope, threadById, toast, warn } from '../core/app'
 import type { Artifact, Thread } from '../core/types'
@@ -7,6 +7,50 @@ import { Spinner } from '../ui/primitives'
 import { useSavedLocation } from './SavedLocation'
 import { WordAction } from './word/WordAction'
 import './actions.css'
+
+function MoreActions({ children }: { children: ReactNode }) {
+  const [open, set] = useState(false)
+  const id = useId()
+  const button = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button
+        type="button"
+        className="ly-delivery-more"
+        ref={button}
+        aria-controls={id}
+        aria-expanded={open}
+        aria-label={open ? '收起文件操作' : '更多文件操作'}
+        onClick={() => set(!open)}
+      >
+        <MoreHorizontal size={17} />
+        <span>{open ? '收起' : '更多'}</span>
+      </button>
+      <div
+        id={id}
+        className="ly-delivery-extras"
+        role="group"
+        aria-label="其他文件操作"
+        hidden={!open}
+        onKeyDown={(e) => {
+          if (
+            e.key !== 'Escape' ||
+            e.defaultPrevented ||
+            e.nativeEvent.isComposing ||
+            document.querySelector('dialog[open]')
+          )
+            return
+          e.stopPropagation()
+          e.preventDefault()
+          set(false)
+          button.current?.focus({ preventScroll: true })
+        }}
+      >
+        {children}
+      </div>
+    </>
+  )
+}
 
 type Handoff = { name: string; mime: string; bytes: Uint8Array }
 type Operation = 'save' | 'folder' | 'device' | 'share'
@@ -16,12 +60,18 @@ export function FileActions({
   thread,
   canExport = true,
   allowFolder = true,
+  primary,
+  extra,
+  compact = false,
 }: {
   file: () => Promise<Handoff>
   format: string
   thread?: Thread
   canExport?: boolean
   allowFolder?: boolean
+  compact?: boolean
+  primary?: ReactNode
+  extra?: ReactNode
 }) {
   const [running, set] = useState<Operation>()
   const location = useSavedLocation()
@@ -62,22 +112,8 @@ export function FileActions({
       set(undefined)
     }
   }
-  return (
+  const extras = (
     <>
-      <button
-        type="button"
-        className="ly-out-save"
-        aria-label={'保存 ' + format}
-        disabled={!!running || !canExport}
-        title={'另存为 ' + format}
-        onClick={() => void exportFile('save')}
-      >
-        {running === 'save' ? <Spinner /> : <ArrowDownToLine size={15} />}
-        <span>
-          保存<span className="ly-extension"> {format}</span>
-        </span>
-      </button>
-      {location.button}
       {bound && allowFolder && (
         <button
           type="button"
@@ -99,8 +135,29 @@ export function FileActions({
           aria-label="发送给已配对设备"
         >
           {running === 'device' ? <Spinner /> : <Send size={15} />}
+          {compact && '发送到设备'}
         </button>
       )}
+      {extra}
+    </>
+  )
+  return (
+    <>
+      <button
+        type="button"
+        className="ly-out-save"
+        aria-label={'保存 ' + format}
+        disabled={!!running || !canExport}
+        title={'另存为 ' + format}
+        onClick={() => void exportFile('save')}
+      >
+        {running === 'save' ? <Spinner /> : <ArrowDownToLine size={15} />}
+        <span>
+          保存<span className="ly-extension"> {format}</span>
+        </span>
+      </button>
+      {location.button}
+      {primary}
       {platform.shareFile && (
         <button
           type="button"
@@ -112,6 +169,13 @@ export function FileActions({
         >
           {running === 'share' ? <Spinner /> : <Share2 size={15} />}
         </button>
+      )}
+      {compact ? (
+        extra || (bound && allowFolder) || !thread?.private ? (
+          <MoreActions>{extras}</MoreActions>
+        ) : null
+      ) : (
+        extras
       )}
     </>
   )
@@ -151,12 +215,33 @@ function StyleAction({ id }: { id: string }) {
 }
 
 const extensions = { document: 'docx', sheet: 'xlsx', slides: 'pptx', pdf: 'pdf', research: 'bib' } as const
-export function WorkActions({ item, thread }: { item: Artifact; thread: Thread }) {
+export function WorkActions({
+  item,
+  thread,
+  primary,
+  extra,
+}: {
+  item: Artifact
+  thread: Thread
+  primary?: ReactNode
+  extra?: ReactNode
+}) {
   const format = extensions[item.kind]
   return (
     <>
       <FileActions
         format={format.toUpperCase()}
+        compact
+        primary={primary}
+        extra={
+          format === 'pptx' || format === 'docx' || extra ? (
+            <>
+              {extra}
+              {format === 'pptx' && <StyleAction id={item.id} />}
+              {format === 'docx' && !thread.origin && <WordAction id={item.id} />}
+            </>
+          ) : null
+        }
         thread={thread}
         allowFolder={format !== 'bib'}
         file={async () => {
@@ -182,8 +267,6 @@ export function WorkActions({ item, thread }: { item: Artifact; thread: Thread }
           }
         }}
       />
-      {format === 'pptx' && <StyleAction id={item.id} />}
-      {format === 'docx' && !thread.origin && <WordAction id={item.id} />}
     </>
   )
 }

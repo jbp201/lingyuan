@@ -152,32 +152,52 @@ export function FileSetCard({
           format={format.toUpperCase()}
           thread={thread}
           allowFolder={multi}
+          compact
+          primary={
+            <>
+              <button type="button" className="ly-out-link" onClick={() => show(main)}>
+                {viewable(main) ? <ScanEye size={15} /> : <Files size={15} />}{' '}
+                {viewable(main) ? '预览' : '查看'}
+              </button>
+              {folder && !thread.origin && (
+                <button
+                  type="button"
+                  className="ly-out-link"
+                  disabled={active}
+                  onClick={() => void run(true)}
+                >
+                  <FolderInput size={15} />
+                  审阅并写入
+                </button>
+              )}
+            </>
+          }
+          extra={
+            <>
+              {!thread.origin && files.some((f) => /\.html?$/iu.test(f.path)) && (
+                <button type="button" className="ly-out-link" onClick={() => install(true)}>
+                  <AppWindow size={15} />
+                  加入工具箱
+                </button>
+              )}
+              {runId && !thread.origin && ui().thread === thread.id && (
+                <button type="button" className="ly-out-link" onClick={() => revise(true)}>
+                  <FilePenLine size={15} />
+                  修订副本
+                </button>
+              )}
+              <button
+                type="button"
+                className="ly-out-link"
+                disabled={active}
+                onClick={() => void run(false)}
+              >
+                <Code2 size={15} />
+                编程台打开副本
+              </button>
+            </>
+          }
         />
-        <button type="button" className="ly-out-link" onClick={() => show(main)}>
-          {viewable(main) ? <ScanEye size={15} /> : <Files size={15} />} {viewable(main) ? '预览' : '查看'}
-        </button>
-        {!thread.origin && files.some((f) => /\.html?$/iu.test(f.path)) && (
-          <button type="button" className="ly-out-link" onClick={() => install(true)}>
-            <AppWindow size={15} />
-            加入工具箱
-          </button>
-        )}
-        {runId && !thread.origin && ui().thread === thread.id && (
-          <button type="button" className="ly-out-link" onClick={() => revise(true)}>
-            <FilePenLine size={15} />
-            修订副本
-          </button>
-        )}
-        <button type="button" className="ly-out-link" disabled={active} onClick={() => void run(false)}>
-          <Code2 size={15} />
-          编程台打开副本
-        </button>
-        {folder && !thread.origin && (
-          <button type="button" className="ly-out-link" disabled={active} onClick={() => void run(true)}>
-            <FolderInput size={15} />
-            审阅并写入
-          </button>
-        )}
       </div>
       {revising && runId && (
         <Suspense fallback={<Spinner />}>
