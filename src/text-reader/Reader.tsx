@@ -15,7 +15,9 @@ import {
   WrapText,
   X,
 } from 'lucide-react'
-import { safeError, scope, useStoreStatus } from '../core/app'
+import { asQuote, maxQuoted } from '../materials/mentions/quoteDraft'
+import { selected as addAttachment } from '../core/material'
+import { safeError, scope, useStoreStatus, threadById, ui } from '../core/app'
 import { copyText } from '../core/clipboard'
 import { IconButton, Spinner } from '../ui/primitives'
 import TextSurface from '../project-preview/TextSurface'
@@ -29,6 +31,21 @@ const count = (n: number) => n.toLocaleString('zh-CN')
 
 export default function Reader({ source, close }: Props) {
   const [owner] = useState(scope)
+  const [targetThread] = useState(() => (!close && ui().page === 'thread' ? ui().thread : undefined))
+  const original = () => {
+    if (!targetThread || owner !== scope() || ui().page !== 'thread' || ui().thread !== targetThread)
+      return false
+    const thread = threadById(targetThread)
+    return (
+      !!thread &&
+      !thread.origin &&
+      thread.entries.some((entry) =>
+        entry.outputs?.some((set) =>
+          set.files.some((file) => file.path === source.name && file.text === source.text),
+        ),
+      )
+    )
+  }
   const owned = useStoreStatus((s) => s.ready && s.scope === owner)
   const view = useMemo(
     () => readSource(source),
@@ -206,6 +223,24 @@ export default function Reader({ source, close }: Props) {
     review(false)
     clear()
     requestAnimationFrame(() => root.current?.focus({ preventScroll: true }))
+  }
+  function cite() {
+    clear()
+    if (!owned || !original()) return alert('原对话或文件已变化，请重新选择。')
+    if (merged.length > maxQuoted) return alert('作为本轮材料时最多 24,000 字符，请减少选段或直接复制。')
+    const other = ui().attachments
+    try {
+      if (other.some((item) => item.sourceVersion || item.work?.focused)) throw Error('请先完成作品修订。')
+      addAttachment(
+        asQuote(
+          { name: '文件摘录.txt', text: merged, chars: merged.length, count: items.length, reason: '' },
+          other,
+        ),
+      )
+      note('已放入本轮材料，关闭预览后可继续编辑。')
+    } catch (e) {
+      alert(safeError(e))
+    }
   }
   async function copy(text: string) {
     if (!text || owner !== scope() || !owned || !root.current) return
@@ -411,7 +446,7 @@ export default function Reader({ source, close }: Props) {
             value={merged}
             aria-label="复制前核对全部选段"
           />
-          <small>按原文顺序合并。关闭阅读或切换文件后清空。</small>
+          <small>按原文顺序合并。关闭阅读或切换文件后清空暂存。</small>
           <div className="lytr-header">
             <label>
               <input
@@ -424,6 +459,11 @@ export default function Reader({ source, close }: Props) {
               />
               附文件名和行列
             </label>
+            {original() && (
+              <button type="button" className="btn lytr-cite" onClick={cite}>
+                引用到草稿
+              </button>
+            )}
             <button type="button" className="btn primary" onClick={() => void copy(merged)}>
               <Copy size={15} />
               复制摘录

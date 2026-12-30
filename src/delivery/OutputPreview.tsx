@@ -97,7 +97,7 @@ export default function OutputPreview({ file, all }: { file: Source; all: Source
           }
         >
           <Copy size={14} />
-          复制
+          复制全文
         </button>
       </div>
       <div className="ly-output-stage" key={revision}>

@@ -252,6 +252,19 @@
   gap: 5px;
   min-height: 32px;
 }
+.lytr-header label:has(~ .lytr-cite) {
+  margin-inline-end: auto;
+}
+@container lytr (max-width:490px) {
+  .lytr-header label:has(~ .lytr-cite) {
+    width: 100%;
+  }
+  .lytr-header:has(.lytr-cite) .btn {
+    min-height: 44px;
+    flex: 1;
+    min-width: max-content;
+  }
+}
 .lytr-header label input {
   accent-color: var(--accent);
 }

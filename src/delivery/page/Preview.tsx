@@ -403,7 +403,7 @@ export default function PagePreview({
             }
           >
             <Copy size={14} />
-            复制
+            复制全文
           </button>
         )}
         <button className="text-btn" type="button" disabled={stale} onClick={() => revise()}>
