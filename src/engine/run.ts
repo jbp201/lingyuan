@@ -26,7 +26,7 @@ import { frames } from './stream'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
 import { watchRepetition } from './repetition'
-import { declareTools, exchange, payload, type Feedback } from './wire'
+import { addSupplement, declareTools, exchange, payload, type Feedback } from './wire'
 
 type Notify = (event: RunEvent) => void
 interface RequestStep {
@@ -192,6 +192,11 @@ export async function runAgent(
     let connection: Connection | undefined
     for (let round = 1; round <= maxRounds; round++) {
       check(signal)
+      const extra = round > 1 && history.length ? options.supplement?.(round) : undefined
+      if (extra) {
+        const last = history.length - 1
+        history[last] = addSupplement(history[last], request.route.protocol, extra.text)
+      }
       const prompt = buildPrompt(transportRequest, history, toolChars, round === maxRounds)
       const packet = payload(transportRequest, prompt, declarations)
       const body = JSON.stringify(packet)
@@ -209,6 +214,7 @@ export async function runAgent(
         detach = linkSignals(controller, connection.signal)
       }
       check(signal)
+      if (extra && !extra.accept()) throw new EngineError('补充要求已变化，请核对待发队列。', 'messages')
       const { model, protocol } = request.route
       notify({ type: 'start', round, runId: id, model, protocol, materialChars: prompt.materialChars })
       check(signal)

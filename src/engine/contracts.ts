@@ -369,6 +369,8 @@ export type RunEvent = { runId: string; round: number } & (
 )
 export type ReplyDraft = { name: 'create_work' | 'create_files'; args: ToolArgs }
 export interface RunOptions {
+  /** User additions can only join an already-required follow-up call. */
+  supplement?: (round: number) => { text: string; accept: () => boolean } | undefined
   /** Request per-round counts for the local conversation inspector. */
   measureContext?: boolean
   /** Build a new local file from one text response. Never advertise or accept tool calls. */

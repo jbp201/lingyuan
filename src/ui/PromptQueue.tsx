@@ -15,6 +15,7 @@ import {
 import { openThread, safeError, scope, show, threadById, toast, ui, useData } from '../core/app'
 import { dequeue, editQueueItem, holdQueue, moveQueueItem, resumeQueue } from '../core/runner'
 import { holdNames, localEditable, queueOf } from '../core/prompt-queue'
+import { marked, scheduleSupplement, supplementTarget } from '../core/supplement'
 import type { ChatEntry, Thread } from '../core/types'
 import { effortNames } from '../engine/effort'
 import { IconButton, Modal, errorCaption } from './primitives'
@@ -123,9 +124,20 @@ export default function PromptQueue({ thread, edit }: Props) {
       fail(safeError(e))
     }
   }
+  const join = (item: ChatEntry) => {
+    try {
+      scheduleSupplement(thread.id, item.id, !!item.supplementFor)
+      fail('')
+      if (!item.supplementFor) showList(false)
+    } catch (e) {
+      if (opened) fail(safeError(e))
+      else toast(safeError(e), 'alert')
+    }
+  }
   const label = held ? '继续队列' : '暂停队列'
   const reason = held ? holdNames[held] : ''
-  const top = rows[0]
+  const supplement = marked(thread)
+  const top = supplement ?? rows[0]
   return (
     <>
       <div className="ly-queue-strip" data-held={!!held} role="group" aria-label="待发队列">
@@ -138,11 +150,23 @@ export default function PromptQueue({ thread, edit }: Props) {
         >
           <ListOrdered size={15} />
           <strong>
-            {held ? '待继续' : '排队中'} · {rows.length}
+            {held ? '待继续' : supplement ? '待补充' : '排队中'} · {rows.length}
           </strong>
           <span>{held && held !== 'manual' ? reason : top.text}</span>
           <ChevronRight size={14} />
         </button>
+        {(supplement || (rows.length === 1 && supplementTarget(thread, top))) && (
+          <button
+            type="button"
+            className="ly-queue-shortcut"
+            title={
+              supplement ? '改回单独排队' : '不打断已有操作，在下一次模型请求时补入。未赶上时保留并暂停。'
+            }
+            onClick={() => join(top)}
+          >
+            {supplement ? '取消补充' : '补充本轮'}
+          </button>
+        )}
         <button type="button" aria-label={label} title={label} onClick={toggle}>
           {held ? <Play size={14} /> : <Pause size={14} />}
           {held ? '继续' : '暂停'}
@@ -236,6 +260,18 @@ export default function PromptQueue({ thread, edit }: Props) {
                       </div>
                       <p>{item.text}</p>
                       {!!files.length && <small>{files.map((f) => f.name).join('、')}</small>}
+                      {(item.supplementFor || (!supplement && supplementTarget(thread, item))) && (
+                        <div className="ly-queue-join" data-selected={!!item.supplementFor}>
+                          <small>
+                            {item.supplementFor
+                              ? '等待下一次模型请求。未赶上时保留并暂停。'
+                              : '在下一次模型请求前加入，不打断已开始的操作。'}
+                          </small>
+                          <button type="button" onClick={() => join(item)}>
+                            {item.supplementFor ? '取消补充' : '补充本轮'}
+                          </button>
+                        </div>
+                      )}
                       <div className="ly-queue-row">
                         {rows.length > 1 && (
                           <>

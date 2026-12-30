@@ -259,7 +259,7 @@ export function ProjectAssistant({
         markCodeSent(project, s.active, draft, thread)
         bottom()
         if (t?.queueHold) toast('已加入暂停的队列。')
-        else if (running) toast('已排队，当前任务结束后继续。')
+        else if (running) toast('已加入待发队列。')
       }
     } catch (error) {
       warn(error)

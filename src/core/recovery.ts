@@ -32,6 +32,10 @@ export function restoreTask(t: Thread, at: number): Thread {
     if (localEditable(m) && m.queueTarget && m.bindingId) {
       waiting = true
       if (!t.queueHold) changed = interrupted = true
+      if (m.supplementFor) {
+        changed = true
+        return { ...m, supplementFor: undefined }
+      }
       return m
     }
     if (!wasPending(m)) {

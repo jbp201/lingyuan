@@ -2,6 +2,7 @@ import type { ChatEntry, Thread } from './types'
 
 export const holdNames = {
   manual: '已暂停',
+  unread: '上轮已结束，补充未发送',
   editing: '编辑时暂停',
   failed: '上一条未完成',
   stopped: '已停止当前任务',

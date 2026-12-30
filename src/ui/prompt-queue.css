@@ -146,3 +146,53 @@
     display: none;
   }
 }
+
+.ly-queue-modal .ly-queue-join {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 2px;
+}
+.ly-queue-modal .ly-queue-join small {
+  flex: 1;
+  line-height: 1.56;
+}
+.ly-queue-join button {
+  flex: none;
+  padding: 5px 10px;
+  color: var(--accent);
+  background: var(--hover);
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 550;
+}
+.ly-queue-join[data-selected='true'] button {
+  color: var(--text);
+}
+.ly-queue-join button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .ly-queue-join button {
+    min-height: 44px;
+  }
+}
+.ly-queue-strip .ly-queue-shortcut {
+  color: var(--accent);
+  font-weight: 540;
+  flex-shrink: 0;
+}
+@media (max-width: 450px) {
+  .ly-queue-strip:has(.ly-queue-shortcut) {
+    gap: 2px;
+  }
+  .ly-queue-strip:has(.ly-queue-shortcut) button {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  .ly-queue-strip:has(.ly-queue-shortcut) .ly-queue-expand svg:first-child {
+    display: none;
+  }
+}

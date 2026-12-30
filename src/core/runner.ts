@@ -11,6 +11,7 @@ import {
 } from './prompt-queue'
 import { folderGuideRule, folderGuideForTurn, withFolderGuide } from '../folder-guides/request'
 import { inputForTurn } from './history'
+import { releaseSupplement, supplementFor } from './supplement'
 import { canRewrite, historyAt, nextPoint } from '../conversation-branches/model'
 import { activityFor } from './activity'
 import { priorRequest, settleSteps } from './recovery'
@@ -583,7 +584,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   if (enqueue) {
     notifyThread(thread.id)
-    if (!input.quiet) toast(thread.queueHold ? '已加入暂停的队列' : '已加入队列，当前任务结束后继续')
+    if (!input.quiet) toast(thread.queueHold ? '已加入暂停的队列' : '已加入待发队列')
     return thread.id
   }
   // Keep the receiver free to process peer approvals while a remote step is running.
@@ -1208,6 +1209,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
             : pythonTurnTools(focusOutput(autoPalette(tools, user, !!work), user)),
         onEvent,
         measureContext: !!contextSources,
+        supplement: (round) => (current() ? supplementFor(tid, runId, round) : undefined),
         onlyReply: !!user.onlyReply,
         draftFromText: canDeliver
           ? (answer) =>
@@ -1316,6 +1318,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     gates.delete(runId)
     questions.delete(runId)
     if (live) {
+      releaseSupplement(tid, runId)
       notifyThread(tid, true)
       void saveLocal().catch(() => {})
       const liveThread = threadById(tid)
@@ -1365,6 +1368,7 @@ export function forkThread(thread: Thread, entry?: string) {
       ...m,
       id: ids.get(m.id)!,
       queueTarget: undefined,
+      supplementFor: undefined,
       contextSources: undefined,
       contextForeign: thread.origin || m.sentBy || m.origin ? true : m.contextForeign,
       rounds: m.rounds?.map(({ context: _, ...round }) => round),

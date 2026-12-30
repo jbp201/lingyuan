@@ -191,6 +191,7 @@ export type ChatEntry = {
   /** Local record of the device that queued this entry, never forwarded. */
   sentBy?: string
   /** Local target at enqueue time. A changed folder cannot receive a waiting request. */
+  supplementFor?: string
   queueTarget?: { folder?: string; project?: string }
   canWithdraw?: boolean
   mode?: Mode

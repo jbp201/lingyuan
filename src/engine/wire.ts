@@ -191,3 +191,18 @@ export function exchange(route: Route, turn: Turn, replies: Feedback[]): Exchang
     summary: replies.map((item) => item.summary).join(' · '),
   }
 }
+
+/** Keep the supplement after all the previous tool results, where each
+ * protocol accepts user text. It is never a system message or a tool call. */
+export function addSupplement(exchange: Exchange, protocol: Protocol, text: string): Exchange {
+  const blocks = exchange.blocks.slice()
+  if (protocol === 'anthropic') {
+    const last = blocks[blocks.length - 1]
+    if (!last || last.role !== 'user' || !Array.isArray(last.content))
+      throw Error('上一轮工具结果不完整，无法插入补充要求。')
+    blocks[blocks.length - 1] = { ...last, content: [...last.content, { type: 'text', text }] }
+  } else if (protocol === 'responses') {
+    blocks.push({ role: 'user', content: [{ type: 'input_text', text }] })
+  } else blocks.push({ role: 'user', content: text })
+  return { blocks, chars: JSON.stringify(blocks).length, summary: exchange.summary + '\n' + text }
+}
