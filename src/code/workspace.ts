@@ -467,6 +467,36 @@ export class CodeWorkspace {
     const { name, contents } = await this.projectZip()
     await this.#host.saveFile(name, 'application/zip', contents)
   }
+  async renameSavedProject(id: string, name: string) {
+    this.#available()
+    this.#set({ writing: true })
+    try {
+      await this.#sandbox.renameSaved(id, name)
+      await this.refreshRecent()
+    } finally {
+      if (!this.#disposed) this.#set({ writing: false })
+    }
+  }
+  async copySavedProject(id: string, name: string) {
+    this.#available()
+    const saved = await this.#sandbox.saved(id)
+    this.#available()
+    return this.fromFiles(
+      name,
+      saved.files.map(({ path, text, bom, eol }) => ({
+        path,
+        text: (bom ? '\uFEFF' : '') + (eol === 'crlf' ? text.replaceAll('\n', '\r\n') : text),
+      })),
+    )
+  }
+  async exportSavedZip(id: string) {
+    this.#available()
+    const { files, name } = await this.#sandbox.saved(id)
+    const { makeZip } = await import('./archive')
+    const contents = await makeZip(files)
+    this.#available()
+    await this.#host.saveFile(name.replace(/[\\/:*?"<>|]/g, '_') + '.zip', 'application/zip', contents)
+  }
   async removeLocal(id: string) {
     await this.#sandbox.remove(id)
     await writeData(this.#layoutKey(id), null)

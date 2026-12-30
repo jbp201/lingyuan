@@ -2,49 +2,72 @@
   display: inline-flex;
   align-items: stretch;
   flex: none;
-  border-radius: 10px;
   padding: 3px;
   gap: 2px;
+  border-radius: 10px;
   background: var(--hover);
   max-width: 100%;
 }
-.ly-file-access button {
-  border-radius: 8px;
-  min-height: 27px;
-  padding: 3px 10px;
-  flex: 1 0 auto;
+.ly-file-access label {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
   display: inline-flex;
+  flex: 1 0 auto;
+  align-items: stretch;
+}
+.ly-file-access label > input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+.ly-file-access label > span {
+  display: inline-flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
+  gap: 3px;
+  border-radius: 8px;
+  min-height: 27px;
+  padding: 3px 7px;
   white-space: nowrap;
   font-size: 12px;
   line-height: 1.35;
   color: var(--muted);
+  pointer-events: none;
   transition:
     background-color 0.12s ease,
     color 0.12s ease;
 }
-.ly-file-access button:hover:not(:disabled) {
-  color: var(--ink);
+.ly-file-access label:hover > span {
+  color: var(--text);
 }
-.ly-file-access button[aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--surface, var(--bg));
-  font-weight: 600;
+.ly-file-access input:checked + span {
+  font-weight: 610;
+  color: var(--text);
+  background: var(--surface);
   box-shadow:
     0 1px 3px #14262116,
     0 0 0 1px #14262108;
 }
-.ly-file-access button[aria-pressed='true'][data-level='write'] {
+.ly-file-access label[data-level='write'] input:checked + span {
   color: var(--accent);
   background: var(--accent-soft);
 }
-.ly-file-access button:focus-visible {
+.ly-file-access input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
-.ly-file-access button:disabled {
-  opacity: 0.6;
+.ly-file-access input:disabled {
+  cursor: default;
+}
+.ly-file-access input:disabled + span {
+  opacity: 0.62;
 }
 .ly-pa-prompt-help {
   margin-top: 10px;
@@ -65,17 +88,14 @@
   color: var(--muted);
   font-size: 12px;
 }
-.ly-pa-permission button {
-  min-height: 26px;
-}
 @media (max-width: 760px), (pointer: coarse) {
-  .ly-file-access button {
-    min-height: 36px;
-    padding-inline: 8px;
+  .ly-file-access label > span {
+    min-height: 38px;
+    padding-inline: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ly-file-access button {
+  .ly-file-access label > span {
     transition: none;
   }
 }

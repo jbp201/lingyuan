@@ -9,7 +9,7 @@ import {
   GitFork,
   MessageSquare,
   Trophy,
-  Trash2,
+  Ellipsis,
 } from 'lucide-react'
 import { Confirm, IconButton, Modal } from '../ui/primitives'
 import { openFolders } from '../folders/state'
@@ -17,6 +17,7 @@ import type { CodeState, CodeWorkspace } from './workspace'
 import type { LocalCard } from './sandbox'
 import { templates, type Template } from './templates'
 import './repository/home.css'
+const ManageLocal = lazy(() => import('./ManageLocal'))
 const Clone = lazy(() => import('./repository/Clone'))
 
 interface HomeProps {
@@ -141,6 +142,7 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
   const [expanded, expand] = useState(false)
   const busy = state.opening || state.writing
   const [removing, remove] = useState<LocalCard>()
+  const [settings, manage] = useState<LocalCard>()
   useEffect(() => {
     void workspace.refreshRecent().catch((error) => workspace.notice(error))
   }, [workspace])
@@ -234,6 +236,7 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
                   type="button"
                   disabled={state.opening}
                   title={item.location}
+                  aria-label={'打开文件夹 ' + item.name}
                   onClick={() => perform(() => workspace.reopenFolder(item.id))}
                 >
                   <FolderOpen size={18} />
@@ -258,7 +261,12 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
           {state.recent.length ? (
             state.recent.map((card) => (
               <div key={card.id} className="lyc-local">
-                <button type="button" onClick={() => perform(() => workspace.openLocal(card.id))}>
+                <button
+                  type="button"
+                  aria-label={'打开项目 ' + card.name}
+                  disabled={busy}
+                  onClick={() => perform(() => workspace.openLocal(card.id))}
+                >
                   <Folder size={19} />
                   <b>{card.name}</b>
                   <small>{card.count} 个文件</small>
@@ -270,12 +278,18 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
                   label={'查看 ' + card.name + ' 的对话'}
                   onClick={() => openFolders({ intent: 'browse', folderId: card.id })}
                 />
-                <IconButton
-                  icon={Trash2}
-                  label={'删除 ' + card.name}
-                  onClick={() => remove(card)}
-                  size={15}
-                />
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="项目选项"
+                  aria-description={card.name}
+                  title="重命名、复制、导出或删除"
+                  aria-haspopup="dialog"
+                  disabled={busy}
+                  onClick={() => manage(card)}
+                >
+                  <Ellipsis size={17} />
+                </button>
               </div>
             ))
           ) : (
@@ -323,6 +337,19 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
       )}
       {pending && (
         <CreateProject workspace={workspace} template={pending} close={() => setPending(undefined)} />
+      )}
+      {settings && (
+        <Suspense fallback={null}>
+          <ManageLocal
+            card={settings}
+            workspace={workspace}
+            close={() => manage(undefined)}
+            remove={() => {
+              manage(undefined)
+              remove(settings)
+            }}
+          />
+        </Suspense>
       )}
       {removing && (
         <Confirm

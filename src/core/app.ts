@@ -222,6 +222,16 @@ export function replaceThread(thread: Thread) {
 export function patchThread(threadId: string, fn: (value: Thread) => Partial<Thread>) {
   update((s) => ({ threads: s.threads.map((t) => (t.id === threadId ? { ...t, ...fn(t) } : t)) }))
 }
+export function renamedFolder(id: string, name: string) {
+  update((state) => ({
+    threads: state.threads.map((t) =>
+      !t.origin && t.workspace?.id === id ? { ...t, workspace: { ...t.workspace, name } } : t,
+    ),
+  }))
+  const ref = ui().nextWorkspace
+  if (ref?.id === id) show({ nextWorkspace: { ...ref, name } })
+  drafts.renameFolder(id, name)
+}
 export function rememberDraft() {
   if (!suspended && useStoreStatus.getState().ready) drafts.keep(ui())
 }

@@ -213,6 +213,30 @@ export class Sandbox {
     this.turns.clear()
     return { ...this.active }
   }
+  async saved(id: string) {
+    return this.serialized(async () => {
+      if (this.active?.id === id) throw Error('请先关闭当前项目。')
+      const { card, files } = await this.load(id)
+      return { name: card.name, files }
+    })
+  }
+  async renameSaved(id: string, label: string) {
+    const name = label.trim()
+    if (!name || name.length > 120 || /[\\/\p{Cc}]/u.test(name)) throw Error('请核对项目名。')
+    return this.serialized(async () => {
+      if (this.active?.id === id) throw Error('请先关闭当前项目。')
+      const project = await this.load(id)
+      const updated = { ...project, card: { ...project.card, name, updated: Date.now() } }
+      const storage = this.prefix + 'project/' + id
+      await writeData(storage, updated)
+      try {
+        await this.updateCard(updated.card)
+      } catch (e) {
+        await writeData(storage, project)
+        throw e
+      }
+    })
+  }
   async remove(id: string): Promise<void> {
     if (this.active?.id === id) throw new Error('请先关闭此项目。')
     await this.serialized(async () => {

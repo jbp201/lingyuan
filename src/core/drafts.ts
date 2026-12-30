@@ -64,6 +64,16 @@ export class Drafts {
   discard(thread?: string) {
     this.remove(keyOf(thread))
   }
+  renameFolder(id: string, name: string) {
+    let found = false
+    for (const [key, item] of this.#records) {
+      const ref = item.value.nextWorkspace
+      if (ref?.id !== id || ref.name === name) continue
+      this.#records.set(key, { ...item, value: { ...item.value, nextWorkspace: { ...ref, name } } })
+      found = true
+    }
+    if (found) this.#changed()
+  }
   remove(key: string) {
     if (this.#records.delete(key)) this.#changed()
   }

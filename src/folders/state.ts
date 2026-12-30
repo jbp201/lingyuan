@@ -99,6 +99,20 @@ export async function refreshFolders() {
   }
 }
 
+export async function refreshPinName(owner: string, id: string, name: string) {
+  ensureOwner(owner)
+  if (loading || useLibrary.getState().scope !== owner) await refreshFolders()
+  ensureOwner(owner)
+  const saved = useLibrary.getState().defaults
+  if (!saved.some((row) => row.folder.id === id)) return
+  const defaults = saved.map((row) =>
+    row.folder.id === id ? { ...row, folder: { ...row.folder, name } } : row,
+  )
+  await writeData(slot(owner), defaults)
+  ensureOwner(owner)
+  useLibrary.setState({ defaults })
+}
+
 export async function setDefaultFolder(owner: string, project: string, folder?: FolderRef) {
   ensureOwner(owner)
   if (!data().projects.some((p) => p.id === project && !p.done)) throw new Error('项目空间已结项或已移除。')

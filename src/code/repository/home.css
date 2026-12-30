@@ -61,3 +61,48 @@
     padding-inline: 6px;
   }
 }
+.lyc-manage-local button:not(.btn, .icon-btn) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 45px;
+  text-align: left;
+  width: 100%;
+  padding-inline: 12px;
+  font-size: 14px;
+}
+.lyc-manage-local .group-list > button:hover {
+  background: var(--hover);
+}
+.lyc-manage-local .lyc-remove-local {
+  color: var(--danger, #b43428);
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.lyc-manage-local .footnote {
+  margin: 9px 4px 0;
+  line-height: 1.6;
+}
+.lyc-local > button:first-child,
+.lyc-local > .icon-btn {
+  min-height: 43px;
+}
+.lyc-local > .icon-btn {
+  min-width: 42px;
+  justify-content: center;
+}
+.lyc-local b {
+  display: block;
+  min-width: 0;
+}
+@media (max-width: 410px) {
+  .lyc-local {
+    gap: 1px;
+  }
+  .lyc-local > button:first-child {
+    gap: 7px;
+  }
+  .lyc-local > button:first-child > svg:last-child {
+    display: none;
+  }
+}
