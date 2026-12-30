@@ -235,6 +235,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
       'check_syntax',
       'code_lookup',
       'check_layout',
+      'present_files',
       'run_project',
       'run_python_project',
       ...repositoryActions,

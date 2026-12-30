@@ -6,7 +6,8 @@ import { digest } from '../../transfer/shared'
 import type { Snapshot } from '../wire'
 import { MAX_OFFERS, OFFER_MS, type FileGrant, type FileOffer } from './protocol'
 
-export const deliveryTool = (name: string) => name === 'create_files' || name === 'revise_files'
+export const deliveryTool = (name: string) =>
+  name === 'create_files' || name === 'revise_files' || name === 'present_files'
 const localText = '【文件正文仅在原设备可见】'
 const encoder = new TextEncoder()
 
@@ -76,7 +77,7 @@ function candidates(thread: Thread, entry: ChatEntry) {
     entry.steps?.some((s) => s.name.startsWith('computer_'))
   )
     return []
-  const steps = entry.steps?.filter((s) => deliveryTool(s.name))
+  const steps = entry.steps?.filter((s) => s.name !== 'present_files' && deliveryTool(s.name))
   const sets = sourceSets(thread, entry)
   return sets.filter(
     (set, i) =>

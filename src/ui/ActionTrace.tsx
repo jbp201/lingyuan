@@ -42,6 +42,7 @@ const names: Record<string, string> = {
   create_board: '制作白板',
   create_study_cards: '制作学习卡片',
   create_scene: '创建三维场景',
+  present_files: '核对项目成果',
   ask_user: '确认需求',
   update_progress: '更新进度',
   draft_plan: '拟定计划',

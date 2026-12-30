@@ -24,6 +24,7 @@ import type {
   RepositoryPlan,
   RepositoryTab,
   ProjectFile,
+  ProjectResult,
   SourceFile,
   WorkspaceAction,
   WorkspaceCommand,
@@ -32,7 +33,9 @@ import type {
   WorkspaceReply,
   WriteResult,
 } from './contracts'
-import { conflict, relativeName, validateText } from './files'
+import { conflict, relativeName, validateText, sourceBytes } from './files'
+import { outputPath } from './present/records'
+import { projectDocument } from './project-documents'
 import type { ProjectSources, SymbolScan } from './compiler/project'
 import type { DraftFile } from './draft-edits'
 import type { TurnPlan, TurnQuery, TurnSelection } from './turns/contracts'
@@ -537,6 +540,21 @@ export class CodeWorkspace {
   }
   read(path: string, lease = this.#lease()) {
     return this.#call({ type: 'read', lease, path: relativeName(path) })
+  }
+
+  async projectResult(raw: string, lease: string, version?: string): Promise<ProjectResult> {
+    const path = outputPath(raw)
+    const project = this.assertCurrent(lease)
+    const files = projectDocument(path) ? this.#state.documents : this.#state.files
+    if (!files?.some((f) => f.path === path))
+      throw Error('未在当前项目找到可交付的文件 ' + path + '。请核对路径与保存状态。')
+    if (this.isDirty(path)) throw Error('请先保存编辑器中的修改，再交付 ' + path + '。')
+    if (project.kind === 'desktop') return this.#call({ type: 'projectResult', lease, path, version })
+    const source = await this.read(path, lease)
+    if (version !== undefined && version !== source.version)
+      throw Error('项目文件已更新，请重新核对交付版本。')
+    const contents = sourceBytes(source.text, source)
+    return { version: source.version, size: contents.byteLength, ...(version ? { bytes: contents } : {}) }
   }
   async readDocument(path: string, lease: string, verify?: string) {
     if (

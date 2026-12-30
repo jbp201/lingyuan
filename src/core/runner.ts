@@ -44,6 +44,7 @@ import { repositoryTools } from '../code/repository/agent/tools'
 import { canLookup } from '../code/lookup/schema'
 import { lookupTool } from '../code/lookup/tool'
 import { layoutTool } from '../code/layout-check/tool'
+import { presentTool } from '../code/present/tool'
 import { projectAccess } from './file-access'
 import { openTurnEdits, endTurnEdits, turnMayEdit } from './turn-edits'
 import { remind } from './notifications'
@@ -986,7 +987,11 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         )
       }
       workspaceTools.push(
-        ...access.tools([lookupTool(work, lease, attached), layoutTool(work, lease, attached)]),
+        ...access.tools([
+          lookupTool(work, lease, attached),
+          layoutTool(work, lease, attached),
+          ...(user.mode === 'execute' ? [presentTool(work, lease, attached, user.text)] : []),
+        ]),
       )
     }
     const gitAvailable =

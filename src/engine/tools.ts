@@ -149,7 +149,14 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     const args = argumentsFor(call)
     entry.args = auditArguments(args, secret)
     validate(args, tool.parameters, 'input')
-    const context: ToolContext = { signal, runId, mode, round, callId: call.id }
+    const context: ToolContext = {
+      signal,
+      runId,
+      mode,
+      round,
+      callId: call.id,
+      outputChars: env.outputChars,
+    }
     if (tool.prepare) {
       const pending = tool.prepare(structuredClone(args), context)
       proposal = await interruptible(pending, signal).catch((error) => {

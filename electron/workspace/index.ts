@@ -9,6 +9,8 @@ import type {
 import { findFiles, preparePlan, relativeName } from '../../src/code/files'
 import { enumerate, readDisk, readDocument, selectRoot, verifyRoot, type Root } from './disk'
 import { Journal, type WorkspaceVault } from './journal'
+import { outputPath } from '../../src/code/present/records'
+import { projectDocument } from '../../src/code/project-documents'
 import { executeCommand, planCommand } from './commands'
 import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
 import { LocalGitReview } from './git-review'
@@ -181,6 +183,30 @@ export function createWorkspaceService(
         const tree = await enumerate(root, true)
         validate(action.lease)
         return tree
+      }
+
+      case 'projectResult': {
+        const path = outputPath(action.path)
+        // The renderer receives only a fingerprint for a model proposal.
+        // Export requires the exact fingerprint again after a local click.
+        let bytes: Uint8Array
+        let version: string
+        if (projectDocument(path)) {
+          const file = await readDocument(root, path)
+          if (!file.bytes) throw Error('当前文档不可用。')
+          bytes = file.bytes
+          version = file.version
+        } else {
+          const file = await readDisk(root, path)
+          if (!file) throw Error('项目文件已移动或删除。')
+          bytes = file.bytes
+          version = file.document.version
+        }
+        await verifyRoot(root)
+        validate(action.lease)
+        if (action.version !== undefined && action.version !== version)
+          throw Error('项目文件已更新，请重新核对交付版本。')
+        return { version, size: bytes.byteLength, ...(action.version === version ? { bytes } : {}) }
       }
       case 'readDocument': {
         const file = await readDocument(root, action.path, action.verify)

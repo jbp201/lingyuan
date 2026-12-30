@@ -67,6 +67,7 @@ import { TaskFolderLink } from '../code/worktrees/TaskFolderLink'
 import { CommitLink } from '../code/repository/agent/Entry'
 import { LookupLinks } from '../code/lookup/LookupLinks'
 import { LayoutLinks } from '../code/layout-check/LayoutLinks'
+import ProjectResults from '../code/present/ProjectResults'
 import { TurnEntry } from '../code/turns/TurnEntry'
 import { replyFiles } from '../delivery/files'
 import { openPdfExport } from '../core/pdf'
@@ -588,13 +589,15 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
             ? a.name === 'computer_observe'
               ? '确认把下列窗口内容发给模型'
               : '确认对目标窗口执行一次操作'
-            : a.name === 'query_tasks'
-              ? '确认向模型提供日程'
-              : a.risk === 'command'
-                ? '确认运行命令'
-                : a.risk === 'external'
-                  ? '确认访问外部服务'
-                  : '确认修改'}
+            : a.name === 'present_files'
+              ? '确认核对项目成果'
+              : a.name === 'query_tasks'
+                ? '确认向模型提供日程'
+                : a.risk === 'command'
+                  ? '确认运行命令'
+                  : a.risk === 'external'
+                    ? '确认访问外部服务'
+                    : '确认修改'}
         </strong>
         {turnFiles && !feedback && (
           <button type="button" className="ly-grant-note" onClick={() => showFeedback(true)}>
@@ -859,6 +862,9 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       {!t.origin && <CommitLink entry={m} thread={t} />}
       {!t.origin && <LookupLinks entry={m} thread={t} />}
       {!t.origin && <LayoutLinks entry={m} thread={t} />}
+      {!t.origin && m.steps?.some((s) => s.name === 'present_files') && (
+        <ProjectResults entry={m} thread={t} />
+      )}
       {!t.origin && <TaskFolderLink entry={m} thread={t} />}
       {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (

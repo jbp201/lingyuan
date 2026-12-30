@@ -52,6 +52,7 @@ export interface ProjectFile {
   size: number
   modified: number
 }
+export type ProjectResult = { version: string; size: number; bytes?: Uint8Array }
 export interface SourceFile {
   path: string
   text: string
@@ -230,6 +231,7 @@ interface Calls {
   close: [Bound, void]
   tree: [Bound, ProjectTree]
   read: [Bound & { path: string }, FileSnapshot]
+  projectResult: [Bound & { path: string; version?: string }, ProjectResult]
   readDocument: [Bound & { path: string; verify?: string }, { version: string; bytes?: Uint8Array }]
   search: [Bound & FindOptions, FindResult]
   prepare: [Bound & { title: string; files: FileChange[]; runId?: string }, ChangePlan]

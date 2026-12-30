@@ -230,6 +230,8 @@ export interface ToolContext {
   mode: Mode
   round: number
   callId: string
+  /** Remaining characters available in this call's model feedback. */
+  outputChars?: number
   /** Opaque platform plan returned by prepare. Never sent to the model. */
   prepared?: unknown
 }

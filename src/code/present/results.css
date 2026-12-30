@@ -1,0 +1,87 @@
+.ly-project-results {
+  max-width: min(100%, 38rem);
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-block: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ly-project-results :is(.ly-pr-head, .ly-pr-row) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+}
+.ly-pr-head b {
+  flex: none;
+  font-weight: 560;
+}
+.ly-pr-head small {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-pr-head button {
+  margin-inline-start: auto;
+}
+.ly-project-results button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 7px;
+  min-height: 34px;
+  min-width: 34px;
+  color: var(--accent);
+  font-size: 13px;
+  border-radius: 7px;
+}
+.ly-project-results button:enabled:hover {
+  background: var(--hover);
+}
+.ly-project-results .ly-pr-row {
+  border-top: 1px solid var(--line);
+  padding-block: 9px;
+}
+.ly-pr-row > svg {
+  flex: none;
+  color: var(--muted);
+}
+.ly-pr-row > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-pr-row bdi {
+  display: block;
+  font-weight: 550;
+}
+.ly-project-results small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-project-results p[role='alert'] {
+  margin: 4px 0 10px;
+  color: var(--danger, var(--text));
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse), (max-width: 620px) {
+  .ly-project-results {
+    padding-inline: 10px;
+  }
+  .ly-project-results :is(.ly-pr-head, .ly-pr-row) {
+    gap: 5px;
+  }
+  .ly-project-results button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ly-pr-row > svg {
+    display: none;
+  }
+}
