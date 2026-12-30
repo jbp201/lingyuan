@@ -1,7 +1,7 @@
 import type { Protocol, Usage } from './contracts'
 import { WebSources } from './web-sources'
 import type { Frame } from './stream'
-import { EngineError, num, object, rows, str, type JsonObject } from './common'
+import { EngineError, num, object, rows, serviceReason, str, type JsonObject } from './common'
 
 export interface FunctionCall {
   id: string
@@ -108,6 +108,10 @@ export class TurnReader {
       throw new EngineError(
         str(error.message) || str(data.message) || str(data.error) || '模型服务中途返回错误。',
         'provider_stream',
+        undefined,
+        undefined,
+        undefined,
+        serviceReason(error) ?? serviceReason(data),
       )
     }
     this.metadata(data)

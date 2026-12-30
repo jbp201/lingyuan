@@ -1,4 +1,5 @@
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
+import { summaryOf } from '../engine/failures'
 import { inputForTurn } from './history'
 import { activityFor } from './activity'
 import { priorRequest, settleSteps } from './recovery'
@@ -1063,7 +1064,8 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       rounds: r.rounds,
       steps: settleSteps(r.steps),
       paperHits: papers.completed(r.steps),
-      error: r.error,
+      error: r.failure ? summaryOf(r.failure) : r.error,
+      failure: r.failure,
       deliveryOffer: offerDelivery(user, r, !!(artifacts.length || outputs.length)),
       info:
         [

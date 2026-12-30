@@ -1,0 +1,113 @@
+import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { AlertCircle, ChevronDown, Copy } from 'lucide-react'
+import { show, toast, warn } from '../core/app'
+import { copyText } from '../core/clipboard'
+import type { Thread, ChatEntry } from '../core/types'
+import { failureGuide, type RunFailure } from '../engine/failures'
+import { requestModel } from './model-request'
+import './turn-problem.css'
+
+const Usage = lazy(() => import('./TaskUsage'))
+const date = (value: number) =>
+  new Date(value).toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+const diagnostics = (problem: RunFailure) =>
+  [
+    problem.http ? 'HTTP ' + problem.http : '',
+    problem.code,
+    problem.request ? '请求编号 ' + problem.request : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+export default function TurnProblem({
+  thread,
+  entry,
+  code,
+  restore,
+  children,
+}: {
+  thread: Thread
+  entry: ChatEntry
+  code: boolean
+  restore?: () => void
+  children?: ReactNode
+}) {
+  const [usage, view] = useState(false)
+  const issue = entry.failure!
+  const guide = failureGuide[issue.kind]
+  if (!guide || thread.origin) return <p className="footnote">{entry.error}</p>
+  const action = 'action' in guide ? guide.action : undefined
+  const attempted = issue.during === 'model'
+  const completed = entry.steps?.filter((item) => item.status === 'success').length || 0
+  const retry = issue.retryAt
+  const diagnosticsText = diagnostics(issue)
+  const info = issue.detail && issue.detail !== entry.error ? issue.detail : undefined
+  const preparing = !attempted && !entry.rounds?.length
+  const canReview = !!entry.rounds?.length
+  return (
+    <section className="ly-turn-problem" aria-label="处理本次问题">
+      <div className="ly-problem-title">
+        <AlertCircle size={16} />
+        <strong>{guide.title}</strong>
+        {preparing && issue.kind !== 'tokenRate' && <span>未发给模型</span>}
+        {completed > 0 && <span>已完成 {completed} 步</span>}
+      </div>
+      <p role="status">
+        {guide.help}
+        {retry && retry > Date.now() ? ' 建议在 ' + date(retry) + ' 之后尝试。' : ''}
+      </p>
+      <div className="ly-problem-row">
+        {action === 'login' && <button onClick={() => show({ activeDialog: 'login' })}>重新登录</button>}
+        {action === 'model' && <button onClick={() => requestModel(thread.id, code)}>切换模型</button>}
+        {action === 'usage' && canReview && <button onClick={() => view(true)}>查看本轮用量</button>}
+        {restore && <button onClick={restore}>将原问题放回草稿</button>}
+        {!restore && children}
+      </div>
+      <details>
+        <summary>
+          <ChevronDown size={13} />
+          查看详情
+        </summary>
+        <div className="ly-problem-details">
+          <div>
+            {!attempted ? '请求准备阶段' : '模型调用阶段'}
+            {diagnosticsText && ' · ' + diagnosticsText}
+          </div>
+          {info && <div>{info}</div>}
+          <div className="ly-problem-row">
+            {diagnosticsText && (
+              <button
+                onClick={() =>
+                  void copyText(guide.title + ' · ' + diagnosticsText)
+                    .then(() => toast('已复制诊断信息，未包含对话正文'))
+                    .catch(warn)
+                }
+              >
+                <Copy size={13} />
+                复制诊断信息
+              </button>
+            )}
+            {action !== 'usage' && canReview && <button onClick={() => view(true)}>查看本轮用量</button>}
+            {restore && children}
+          </div>
+        </div>
+      </details>
+      {usage && (
+        <Suspense fallback={null}>
+          <Usage
+            title={entry.model || '本轮用量'}
+            target={{ thread: thread.id, reply: entry.id }}
+            close={() => view(false)}
+          />
+        </Suspense>
+      )}
+    </section>
+  )
+}

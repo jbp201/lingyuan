@@ -14,10 +14,12 @@ export default function ContinueTask({
   thread,
   answer,
   edit,
+  inline = false,
 }: {
   thread: Thread
   answer: ChatEntry
   edit?: (e: ChatEntry) => void
+  inline?: boolean
 }) {
   const source = priorRequest(thread, answer)
   const [editing, view] = useState(false)
@@ -57,16 +59,23 @@ export default function ContinueTask({
   }
   return (
     <>
-      <div className="ly-paused-card">
-        <span>
-          {completed.length ? '已完成 ' + completed.length + ' 步' : '任务尚未完成'}
-          {uncertain.length ? ' · ' + uncertain.length + ' 步需核对' : ''}
-        </span>
+      {inline ? (
         <button className="text-btn" onClick={() => view(true)}>
           <RotateCcw size={14} />
           准备继续
         </button>
-      </div>
+      ) : (
+        <div className="ly-paused-card">
+          <span>
+            {completed.length ? '已完成 ' + completed.length + ' 步' : '任务尚未完成'}
+            {uncertain.length ? ' · ' + uncertain.length + ' 步需核对' : ''}
+          </span>
+          <button className="text-btn" onClick={() => view(true)}>
+            <RotateCcw size={14} />
+            准备继续
+          </button>
+        </div>
+      )}
       {editing && (
         <Modal
           title="继续未完成的任务"

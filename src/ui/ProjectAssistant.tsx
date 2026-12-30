@@ -37,6 +37,7 @@ import { selectConversation, useConversationModel } from '../core/conversation-m
 import { markSeen } from '../core/activity'
 import type { CodeWorkspace } from '../code/workspace'
 import { chooseSide } from '../writing/state'
+import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import type { ChatEntry, ComposerMode, FileAccess } from '../core/types'
 import { isAndroid } from '../platform'
@@ -156,6 +157,7 @@ export function ProjectAssistant({
     if (!useData.getState().bindings.length && !station?.profile) show({ activeDialog: 'login' })
     else openModels(true)
   }
+  useModelRequest(t, true, chooseModel)
   const commands = usePromptCommands({
     field: area,
     thread: t,

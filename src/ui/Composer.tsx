@@ -87,6 +87,7 @@ import { composerNames as modeLabels, composeModes, requestRoute, taskHint } fro
 import { useAccount } from '../core/models'
 import { commandSkill, skillById } from '../core/skills'
 import { chooseAccess, fileAccess } from '../core/file-access'
+import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import { chooseFiles as chooseProjectFiles, choosePaper, chooseSide } from '../writing/state'
 import { openChatRepository } from '../code/repository/agent/Entry'
@@ -229,7 +230,7 @@ function AttachPicker({ close }: { close: () => void }) {
 const WindowAccess = lazy(() => import('../computer/ComputerPanel'))
 const RevisionSheet = lazy(() => import('../office/RevisionSheet'))
 const ChooseSources = lazy(() => import('../delivery/ChooseSources'))
-export function Composer({ thread }: { thread?: Thread }) {
+export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => void }) {
   const narrow = useMedia('(max-width: 760px)')
   const touch = isAndroid || narrow
   const {
@@ -334,6 +335,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     if (reauth || (!data().bindings.length && !station?.profile)) show({ activeDialog: 'login' })
     else openModels(true)
   }
+  useModelRequest(thread, false, switchModel)
   const updateEffort = (choice: typeof effort) => {
     show({ effort: choice })
     if (thread && !thread.origin) patchThread(thread.id, () => ({ effort: choice }))
@@ -367,9 +369,15 @@ export function Composer({ thread }: { thread?: Thread }) {
     if (copies.problem) return toast(copies.problem, 'alert')
     close()
     submitting.current = true
-    void sendDraft().finally(() => {
-      submitting.current = false
-    })
+    void sendDraft()
+      .then((tid) => {
+        // A local send should follow its reply even after inspecting an old
+        // message. Background updates and draft changes leave reading in place.
+        if (tid && tid === thread?.id && ui().thread === tid && ui().page === 'thread') onSent?.()
+      })
+      .finally(() => {
+        submitting.current = false
+      })
   }
   const queueOrSend = () => {
     if (loading || submitting.current) return

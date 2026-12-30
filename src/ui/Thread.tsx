@@ -102,6 +102,7 @@ const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
 const SharePictures = lazy(() => import('../share-pictures'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
+const TurnProblem = lazy(() => import('./TurnProblem'))
 const ContinueTask = lazy(() => import('./ContinueTask'))
 const RetryContent = lazy(() => import('../delivery/RetryContent'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
@@ -755,6 +756,33 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </div>
       </div>
     )
+  const failure = !t.origin && m.state === 'failed' && m.failure
+  const prior =
+    failure && !busy(t) && !m.text && !m.steps?.length && !m.windowTask && !m.onlyReply
+      ? priorRequest(t, m)
+      : undefined
+  const restore =
+    prior &&
+    prior.text.trim() &&
+    !prior.attachments?.length &&
+    !prior.writing &&
+    !prior.plan &&
+    !prior.planStep &&
+    !prior.windowTask &&
+    !prior.sentBy &&
+    !prior.origin
+      ? () => {
+          if (edit) return edit(prior)
+          if (ui().thread !== t.id) return
+          const draft = [ui().draft, prior.text].filter(Boolean).join('\n\n')
+          if (draft.length > 60000) return toast('合并后超过输入长度，请先缩短草稿。', 'alert')
+          show({ draft, focusEntry: undefined })
+          requestAnimationFrame(() => {
+            if (ui().thread === t.id)
+              document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus()
+          })
+        }
+      : undefined
   return (
     <section className="agent-msg">
       <div className="msg-name">
@@ -806,10 +834,18 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </div>
       )}
       {m.approval && !t.sourceUnavailable && <ApprovalBox key={m.approval.id} entry={m} thread={t} />}
-      {m.error && (
-        <div role="status" className={m.state === 'stopped' ? 'footnote' : 'alert-panel'}>
-          {m.error}
-        </div>
+      {failure ? (
+        <Suspense fallback={<p className="footnote">{m.error}</p>}>
+          <TurnProblem entry={m} thread={t} code={!!edit} restore={restore}>
+            {!busy(t) && <ContinueTask thread={t} answer={m} edit={edit} inline />}
+          </TurnProblem>
+        </Suspense>
+      ) : (
+        m.error && (
+          <div role="status" className={m.state === 'stopped' ? 'footnote' : 'alert-panel'}>
+            {m.error}
+          </div>
+        )
       )}
       {m.info && <p className="footnote">{m.info}</p>}
       {!t.origin && !edit && m.deliveryOffer && t.entries.at(-1)?.id === m.id && !busy(t) && (
@@ -817,7 +853,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <RetryContent key={m.id} answer={m} thread={t} />
         </Suspense>
       )}
-      {!t.origin && !busy(t) && (m.state === 'failed' || m.state === 'stopped') && (
+      {!failure && !t.origin && !busy(t) && (m.state === 'failed' || m.state === 'stopped') && (
         <Suspense fallback={null}>
           <ContinueTask thread={t} answer={m} edit={edit} />
         </Suspense>
@@ -1397,7 +1433,7 @@ export default function ThreadView() {
             <p className="hint">共享已停止或配对已解除，当前显示最后一次同步的记录。</p>
           ) : (
             <>
-              <Composer thread={thread} />
+              <Composer thread={thread} onSent={goBottom} />
               <div className="hint">重要内容请对照原始材料核实</div>
             </>
           )}

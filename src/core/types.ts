@@ -158,6 +158,8 @@ export type ChatEntry = {
   web?: WebMode
   info?: string
   error?: string
+  /** Local diagnostic fields only. Paired devices get a short summary. */
+  failure?: import('../engine/failures').RunFailure
   thinking?: string
   /** Actual effort sent for this turn, independent of any streamed reasoning text. */
   effort?: Thinking

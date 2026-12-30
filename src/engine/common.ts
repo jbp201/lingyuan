@@ -31,7 +31,7 @@ export function header(reply: HttpReply, key: string): string | undefined {
 export function requestId(reply: HttpReply): string | undefined {
   for (const key of ['x-new-api-request-id', 'x-oneapi-request-id', 'x-request-id', 'request-id']) {
     const id = header(reply, key)
-    if (id && /^[a-z0-9_:.+-]{1,180}$/i.test(id)) return id
+    if (id && /^[a-z0-9_:.+-]{1,180}$/i.test(id) && redact(id) === id) return id
   }
 }
 
@@ -58,9 +58,47 @@ export class EngineError extends Error {
     readonly status?: number,
     readonly requestId?: string,
     readonly retryAt?: number,
+    readonly serviceCode?: string,
   ) {
     super(message)
     this.name = 'EngineError'
+  }
+}
+
+// Provider identifiers are untrusted. Store a stable code only when known.
+const serviceReasons = new Set([
+  'context_length_exceeded',
+  'context_window_exceeded',
+  'input_too_long',
+  'model_context_window_exceeded',
+  'insufficient_quota',
+  'insufficient_balance',
+  'quota_exceeded',
+  'billing_hard_limit_reached',
+  'rate_limit_exceeded',
+  'rate_limit_error',
+  'too_many_requests',
+  'model_not_found',
+  'invalid_api_key',
+  'authentication_error',
+  'invalid_request_error',
+  'unsupported_parameter',
+  'service_unavailable',
+  'server_error',
+  'invalid_model',
+  'channel_not_found',
+  'permission_denied',
+  'insufficient_user_quota',
+  'overloaded_error',
+  'bad_request',
+  'model_not_available',
+  'no_available_channel',
+  'token_quota_exhausted',
+])
+export function serviceReason(input: JsonObject) {
+  for (const raw of [input.code, input.type]) {
+    const code = str(raw).toLowerCase()
+    if (serviceReasons.has(code)) return code
   }
 }
 
@@ -114,6 +152,7 @@ export function remoteError(data: unknown, reply: HttpReply, privateValues: stri
     status,
     requestId(reply),
     retryAt,
+    serviceReason(nested) ?? serviceReason(value),
   )
 }
 

@@ -21,6 +21,7 @@ import {
 } from './common'
 import { buildPrompt, contextLimit, type Exchange } from './context'
 import type { Connection, Providers } from './providers'
+import { explainFailure } from './failures'
 import { frames } from './stream'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
@@ -243,7 +244,17 @@ export async function runAgent(
       }
       check(signal)
       const truncated = incomplete(turn)
-      if (truncated) return { ...result, status: 'limit', error: truncated }
+      if (truncated)
+        return {
+          ...result,
+          status: 'limit',
+          error: truncated,
+          failure: {
+            kind: turn.finish === 'model_context_window_exceeded' ? 'context' : 'generation',
+            during: 'model',
+            request: receipt.requestId,
+          },
+        }
       if (['content_filter', 'failed', 'cancelled', 'refusal', 'in_progress'].includes(turn.finish)) {
         throw new EngineError('模型未批准或未完成本轮请求。', 'unfinished')
       }
@@ -318,6 +329,7 @@ export async function runAgent(
           ...result,
           status: 'limit',
           error: '本次任务已达到轮数或工具次数上限，尚未执行最后提出的操作。',
+          failure: { kind: 'steps', during: 'model', request: receipt.requestId },
         }
       }
       for (const call of turn.calls) {
@@ -367,7 +379,12 @@ export async function runAgent(
       !result.reasoning
     )
       result.unsupportedTools = true
-    return { ...result, status: 'error', error: errorText(error, [secret]) }
+    return {
+      ...result,
+      status: 'error',
+      error: errorText(error, [secret]),
+      failure: explainFailure(error, result.rounds, [secret]),
+    }
   } finally {
     detach?.()
     if (secret) {

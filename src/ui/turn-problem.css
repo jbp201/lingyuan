@@ -1,0 +1,90 @@
+.ly-turn-problem {
+  display: grid;
+  gap: 5px;
+  border: 1px solid var(--line);
+  padding: 13px 15px 11px;
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.58;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.ly-turn-problem .ly-problem-title,
+.ly-turn-problem .ly-problem-row,
+.ly-turn-problem summary,
+.ly-turn-problem button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ly-turn-problem .ly-problem-title svg {
+  color: var(--danger);
+}
+.ly-turn-problem .ly-problem-title span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-turn-problem strong {
+  font-weight: 610;
+}
+.ly-turn-problem p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-turn-problem .ly-problem-row {
+  gap: 0 16px;
+}
+.ly-turn-problem button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 0;
+  color: var(--accent);
+}
+.ly-turn-problem .ly-problem-row:empty {
+  display: none;
+}
+.ly-turn-problem button:hover {
+  text-decoration: underline;
+}
+.ly-turn-problem details {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+.ly-turn-problem summary {
+  cursor: pointer;
+  list-style: none;
+  width: max-content;
+  min-height: 23px;
+  gap: 4px;
+}
+.ly-turn-problem summary::-webkit-details-marker {
+  display: none;
+}
+.ly-turn-problem details:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+.ly-problem-details {
+  display: grid;
+  gap: 5px;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  user-select: text;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-turn-problem button,
+  .ly-turn-problem summary {
+    min-height: 40px;
+  }
+  .ly-turn-problem button {
+    font-size: 14px;
+  }
+  .ly-turn-problem {
+    padding: 12px;
+    gap: 3px;
+  }
+}

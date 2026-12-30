@@ -359,6 +359,7 @@ export interface RunResult {
   text: string
   reasoning: string
   error?: string
+  failure?: import('./failures').RunFailure
   unsupportedTools?: true
   usage: Usage
   rounds: Round[]
