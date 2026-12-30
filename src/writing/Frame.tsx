@@ -1,27 +1,114 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpenText, Columns2, FolderOpen, MessageSquare, NotebookPen, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { BookOpenText, Columns2, FolderTree, FolderOpen, MessageSquare, NotebookPen, X } from 'lucide-react'
 import type { Thread } from '../core/types'
 import { useUI } from '../core/app'
 import { IconButton, Spinner } from '../ui/primitives'
-import { choosePaper, useWriter, changeTarget, closeWriter } from './state'
+import {
+  choosePaper,
+  choosePreview,
+  chooseFiles,
+  useWriter,
+  changeTarget,
+  closeWriter,
+  type Target,
+} from './state'
+import { previews } from '../work-preview/model'
+import './view-switch.css'
 import './writing.css'
 
 const WritingPane = lazy(() => import('./Pane'))
 const WorkPane = lazy(() => import('../work-preview/Pane'))
+const ProjectPane = lazy(() => import('../project-preview'))
+
+function activeView(target?: Target) {
+  if (target?.files) return 'files'
+  return target?.preview ? 'work' : 'paper'
+}
 export function WritingToggle({ thread }: { thread: Thread }) {
-  const active = useWriter((s) => s.target?.thread === thread.id)
-  const preview = useWriter((s) => s.target?.preview)
+  const target = useWriter((s) => (s.target?.thread === thread.id ? s.target : undefined))
   if (thread.origin) return null
+  const files = !!thread.workspace
+  const title = target
+    ? target.files
+      ? '收起项目文件'
+      : target.preview
+        ? '收起作品预览'
+        : '收起文稿'
+    : files
+      ? '项目文件'
+      : '打开并排写作'
   return (
     <IconButton
-      icon={active ? Columns2 : NotebookPen}
-      active={active}
-      label={active ? (preview ? '收起作品预览' : '收起文稿') : '打开并排写作'}
+      icon={target ? Columns2 : files ? FolderTree : NotebookPen}
+      active={!!target}
+      label={title}
       onClick={() => {
-        if (active) closeWriter()
+        if (target) closeWriter()
+        else if (files) chooseFiles(thread.id)
         else choosePaper(thread.id, thread.openPapers?.[0])
       }}
     />
+  )
+}
+function SideViews({ thread, target, narrow }: { thread: Thread; target: Target; narrow: boolean }) {
+  const recent = useMemo(() => previews(thread), [thread])
+  const kind = activeView(target)
+  const chat = narrow && target.mobile === 'chat'
+  const options = [
+    ...(thread.workspace
+      ? [
+          {
+            key: 'files',
+            name: narrow ? '文件' : '项目文件',
+            icon: FolderTree,
+            act: () => chooseFiles(thread.id),
+          },
+        ]
+      : []),
+    {
+      key: 'paper',
+      name: '文稿',
+      icon: NotebookPen,
+      act: () => choosePaper(thread.id, thread.openPapers?.[0]),
+    },
+    ...(recent.length
+      ? [
+          {
+            key: 'work',
+            name: '作品',
+            icon: BookOpenText,
+            act: () => choosePreview(thread.id, recent[0].id),
+          },
+        ]
+      : []),
+  ]
+  if (!narrow && options.length < 2) return null
+  return (
+    <div role="group" aria-label="切换工作侧栏" className="ly-pane-switch">
+      {narrow && (
+        <button type="button" aria-pressed={chat} onClick={() => changeTarget({ mobile: 'chat' })}>
+          <MessageSquare size={14} />
+          对话
+        </button>
+      )}
+      {options.map(({ key, name, icon: Icon, act }) => (
+        <button
+          type="button"
+          key={key}
+          aria-pressed={!chat && key === kind}
+          onClick={() => {
+            if (key === kind) {
+              if (narrow) changeTarget({ mobile: 'paper' })
+              return
+            }
+            act()
+          }}
+        >
+          <Icon size={14} />
+          {name}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -41,7 +128,30 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
     resize(clamp(v))
     localStorage.setItem(layoutKey, String(clamp(v)))
   }
-  const count = thread.entries.length
+  useEffect(() => {
+    if (target?.files && target.files.folder !== thread.workspace?.id) closeWriter()
+  }, [target?.files, thread.workspace?.id])
+  useEffect(() => {
+    if (thread.origin || !thread.workspace) return
+    const shortcut = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        !(e.ctrlKey || e.metaKey) ||
+        !e.shiftKey ||
+        e.altKey ||
+        e.key.toLowerCase() !== 'e' ||
+        document.querySelector('dialog[open]')
+      )
+        return
+      e.preventDefault()
+      if (target?.files && (!narrow || target.mobile === 'paper')) closeWriter()
+      else if (target?.files) changeTarget({ mobile: 'paper' })
+      else chooseFiles(thread.id)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [thread.id, thread.workspace, thread.origin, target, narrow])
   useEffect(() => {
     if (!ref.current || !active) return
     const outer = ref.current
@@ -90,29 +200,14 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
     >
       {mobile && (
         <div className="ly-writing-tabs">
-          <div role="group" aria-label={target.preview ? '对话与作品' : '对话与文稿'}>
-            <button
-              aria-pressed={target.mobile === 'chat'}
-              onClick={() => changeTarget({ mobile: 'chat' })}
-            >
-              <MessageSquare size={15} />
-              对话 <small>{count}</small>
-            </button>
-            <button
-              aria-pressed={target.mobile === 'paper'}
-              onClick={() => changeTarget({ mobile: 'paper' })}
-            >
-              <BookOpenText size={15} />
-              {target.preview ? '作品' : '文稿'}
-            </button>
-          </div>
+          <SideViews thread={thread} target={target} narrow />
           {target.document && (
             <IconButton icon={FolderOpen} label="换文稿" size={17} onClick={() => choosePaper(thread.id)} />
           )}
           <IconButton
             icon={X}
             size={16}
-            label={target.preview ? '关闭作品预览' : '关闭并排写作'}
+            label={target.files ? '关闭项目文件' : target.preview ? '关闭作品预览' : '关闭并排写作'}
             onClick={closeWriter}
           />
         </div>
@@ -128,7 +223,13 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
               className="ly-writing-separator"
               tabIndex={0}
               aria-orientation="vertical"
-              aria-label={target.preview ? '调整对话和作品宽度' : '调整对话和文稿宽度'}
+              aria-label={
+                target.files
+                  ? '调整对话和文件宽度'
+                  : target.preview
+                    ? '调整对话和作品宽度'
+                    : '调整对话和文稿宽度'
+              }
               aria-valuemin={35}
               aria-valuemax={65}
               aria-valuenow={Math.round(width)}
@@ -162,17 +263,31 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
           <aside
             className="ly-writing-side"
             aria-hidden={mobile && target.mobile === 'chat'}
-            aria-label={target.preview ? '并排查看作品' : '并排写作'}
+            aria-label={target.files ? '项目文件侧栏' : target.preview ? '并排查看作品' : '并排写作'}
           >
+            {!mobile && <SideViews thread={thread} target={target} narrow={false} />}
             <Suspense
               fallback={
                 <div className="ly-writing-loading">
                   <Spinner />
-                  {target.preview ? '正在读取本机作品…' : '正在打开本机文稿…'}
+                  {target.files
+                    ? '正在打开项目文件…'
+                    : target.preview
+                      ? '正在读取本机作品…'
+                      : '正在打开本机文稿…'}
                 </div>
               }
             >
-              {target.preview ? (
+              {target.files ? (
+                <ProjectPane
+                  thread={thread}
+                  narrow={mobile}
+                  initialPath={target.files.path}
+                  key={thread.id + '-' + target.files.folder + '-' + target.files.key}
+                  close={closeWriter}
+                  toChat={() => changeTarget({ mobile: 'chat' })}
+                />
+              ) : target.preview ? (
                 <WorkPane key={thread.id} thread={thread} id={target.preview} narrow={mobile} />
               ) : (
                 <WritingPane key={thread.id} thread={thread} target={target} />

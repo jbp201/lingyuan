@@ -1,7 +1,8 @@
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Checkpoint, WriteStats } from '../contracts'
-import { ChevronRight, FileDiff, FilePlus2, FilePenLine } from 'lucide-react'
-import { scope } from '../../core/app'
+import { chooseFiles } from '../../writing/state'
+import { PanelRightOpen, ChevronRight, FileDiff, FilePlus2, FilePenLine } from 'lucide-react'
+import { openThread, scope, ui } from '../../core/app'
 import type { ChatEntry, Thread } from '../../core/types'
 import { useCode } from '../../core/workspace'
 import { Spinner } from '../../ui/primitives'
@@ -35,10 +36,12 @@ export function TurnEntry({ entry, thread }: Props) {
 }
 
 function FileRows({
+  threadId,
   rows,
   open,
   complete,
 }: {
+  threadId: string
   rows: Checkpoint[]
   open: (path: string) => void
   complete: boolean
@@ -84,28 +87,43 @@ function FileRows({
                     ? '查看'
                     : ''
         return (
-          <button
-            type="button"
-            key={path}
-            aria-label={'查看文件差异 ' + path}
-            title={path}
-            onClick={() => open(path)}
-            aria-haspopup="dialog"
-          >
-            <Icon size={15} />
-            <bdi dir="ltr">{path}</bdi>
-            {info && <small>{info}</small>}
-            {added !== undefined && removed !== undefined && (
-              <span
-                className="lyc-change-tally"
-                aria-label={'增加 ' + added + ' 行，删除 ' + removed + ' 行'}
+          <div className="lyc-change-row" key={path}>
+            <button
+              type="button"
+              aria-label={'查看文件差异 ' + path}
+              title={path}
+              onClick={() => open(path)}
+              aria-haspopup="dialog"
+            >
+              <Icon size={15} />
+              <bdi dir="ltr">{path}</bdi>
+              {info && <small>{info}</small>}
+              {added !== undefined && removed !== undefined && (
+                <span
+                  className="lyc-change-tally"
+                  aria-label={'增加 ' + added + ' 行，删除 ' + removed + ' 行'}
+                >
+                  <span>+{added}</span>
+                  <span>−{removed}</span>
+                </span>
+              )}
+              <ChevronRight size={14} />
+            </button>
+            {!pending && returned !== batches && (
+              <button
+                type="button"
+                className="lyc-change-file-open"
+                aria-label={'打开当前文件 ' + path}
+                title="在侧栏查看当前文件"
+                onClick={() => {
+                  if (ui().page === 'code') openThread(threadId)
+                  if (ui().thread === threadId && ui().page === 'thread') chooseFiles(threadId, path)
+                }}
               >
-                <span>+{added}</span>
-                <span>−{removed}</span>
-              </span>
+                <PanelRightOpen size={15} />
+              </button>
             )}
-            <ChevronRight size={14} />
-          </button>
+          </div>
         )
       })}
       {files.size > 4 && (
@@ -196,6 +214,7 @@ function Receipt({ thread, entry, count }: Props & { count: number }) {
             </span>
           </button>
           <FileRows
+            threadId={thread.id}
             rows={rows}
             complete={complete}
             open={(path) => {

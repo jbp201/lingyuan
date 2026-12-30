@@ -1,0 +1,70 @@
+.ly-writing-side > .ly-pane-switch,
+.ly-writing-tabs > .ly-pane-switch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: transparent;
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ly-writing-side > .ly-pane-switch button,
+.ly-writing-tabs > .ly-pane-switch button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 33px;
+  padding: 5px 12px;
+  border-radius: 9px;
+}
+.ly-writing-side > .ly-pane-switch button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ly-writing-side > .ly-pane-switch button[aria-pressed='true'],
+.ly-writing-tabs > .ly-pane-switch button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+.ly-writing-tabs > .ly-pane-switch {
+  padding: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  border: none;
+  gap: 2px;
+}
+.ly-writing-tabs > .ly-pane-switch button {
+  min-height: 39px;
+  padding: 6px 9px;
+}
+.ly-writing-tabs > .icon-btn {
+  flex: none;
+}
+@media (max-width: 530px) {
+  .ly-writing-tabs > .ly-pane-switch button > svg {
+    display: none;
+  }
+  .ly-writing-tabs > .ly-pane-switch button {
+    font-size: 13px;
+    padding-inline: 10px;
+    min-height: 41px;
+  }
+  .ly-writing-frame .ly-writing-tabs {
+    padding-inline: 10px;
+    gap: 4px;
+  }
+}
+@media (max-width: 360px) {
+  .ly-writing-tabs > .ly-pane-switch button {
+    padding-inline: 7px;
+  }
+}

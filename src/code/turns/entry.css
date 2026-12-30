@@ -82,7 +82,19 @@
   border-top: 1px solid var(--line);
   padding: 5px 0;
 }
-.lyc-change-files > button {
+.lyc-change-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.lyc-change-row .lyc-change-file-open {
+  width: 36px;
+  min-width: 36px;
+  flex: none;
+  justify-content: center;
+}
+.lyc-change-files button {
   display: flex;
   width: 100%;
   gap: 8px;
@@ -96,7 +108,7 @@
   text-align: left;
   color: var(--text);
 }
-.lyc-change-files > button:hover {
+.lyc-change-files button:hover {
   background: var(--hover);
 }
 .lyc-change-files svg,
@@ -140,7 +152,7 @@
   .lyc-change-files {
     margin-inline: 8px;
   }
-  .lyc-change-files > button {
+  .lyc-change-files button {
     min-height: 43px;
     gap: 6px;
   }

@@ -16,6 +16,7 @@ import type { WritingResult } from './contracts'
 export type Target = {
   thread: string
   preview?: string
+  files?: { folder: string; path?: string; key: string }
   document?: string
   result?: string
   insert?: string
@@ -48,6 +49,13 @@ export function startFromPaper(document: string, title: string) {
 }
 addEventListener('lingyuan:scope-leave', closeWriter)
 addEventListener('lingyuan:sign-out', closeWriter)
+export function chooseFiles(thread: string, path?: string) {
+  const t = threadById(thread)
+  if (!t?.workspace || t.origin) return
+  useWriter.setState({
+    target: { thread, files: { folder: t.workspace.id, path, key: id() }, mobile: 'paper' },
+  })
+}
 export function choosePreview(thread: string, preview: string) {
   const item = threadById(thread)
   if (
