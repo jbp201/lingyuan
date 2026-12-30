@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  assembleFiles:{"title":"几轮对话的文件，\n合成一份能用的网页。","text":"从同一段对话选入口、脚本和样式。核对静态路径提示，选定要保留的版本，再下载 ZIP 或审阅写入项目。","type":"文件整理　网页引用","alt":"开放日网页整理副本中的样式文件路径与网页引用不一致，可手动改名","article":"arrange-files","asset":"combine-deliveries.png"},
+  sourcePicture:{"title":"图片先遮好，\n再发给模型。","text":"点草稿里的图片，裁切、旋转、遮挡或识字。确认图片或文字后，只替换当前附件，原图还在。","type":"裁切　遮挡　识字","alt":"在对话草稿中遮住读书会物资登记表的内部编号","article":"materials","asset":"draft-picture-check.png"},
+  reviewCaption:{"title":"两张表都叫表 1，\n先看内容再改。","text":"从正文原句展开候选，在这里查看图片或表格。多处引用可以一起核对、预览再修改，也能一次撤销。","type":"论文　题注　引用","alt":"两条表题均为表 1，展开第二组照度表核对正文所指","article":"crossrefs","asset":"caption-proof.png"},
+  reuseTeam:{"title":"熟悉的分工，\n换个问题继续用。","text":"保存常用成员、模型和思考档位，套用时保留手头的新问题。确认前可分别调整本次分工。","type":"团队　模型　思考","alt":"选择已保存的开题双人复核组合，保留本次问卷问题","article":"team-consult","asset":"saved-teams.png"},
   setOutput:{"title":"先定要交的成果，\n再看实际回执。","text":"用 /goal 选择作品、可下载文件或项目改动。可指定文件名和模型请求上限。勾选补做时，如果只收到文字且条件允许，灵元会再尝试一次。","type":"选择格式　请求上限","alt":"在输入框选择可下载文件，指定名称为安排.md","article":"delivery-goal","asset":"delivery-target.png"},
   auditExport:{"title":"合计漏了一行，\n从提醒回到原格。","text":"本机读取实际导出结果，核对公式和缓存。点击提醒旁的「定位」回到相应位置。Word 和演示也能核对导出内容。","type":"图表　公式　排版","alt":"读书会工作簿导出检查里提醒第 1 表 D5 的合计范围可能漏掉一行","article":"office-check","asset":"office-results.png"},
   resumeWork:{"title":"回到中断处，\n先看做到了哪一步。","text":"重新打开灵元，在一处找回上次中断的工作。核对完成记录、失效审批和待发消息，再决定从哪一步继续。","type":"本机记录　接续任务","alt":"两条中断任务各自显示原来的进度和待确认事项","article":"resume-tasks","asset":"recover-thread.png"},
@@ -111,7 +115,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['setOutput','askSide','auditExport','pdfQuote','teamReview','savedLocal','resumeWork'])
+const highlights=new Set(['askSide','assembleFiles','sourcePicture','setOutput','reviewCaption','teamReview','auditExport'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

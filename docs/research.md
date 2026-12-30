@@ -109,3 +109,11 @@ DeepSeek Harness 的 [0.4.1 测试版](https://github.com/deepseek-ai/deepseek-h
 - 参考[会话检查点](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/session/session-checkpoint-policy/README.zh.md)和[中断恢复](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/experimental/session-auto-resume/README.zh.md)，在操作进入执行和收到回执时尝试保存。存储失败时沿用现有提示。恢复时由用户决定是否继续，旧审批失效，待发队列暂停。
 - [文档工具](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/document/tool-document/README.zh.md)把排版检查放进交付流程。灵元在内存中使用默认导出器生成真实 Office 文件，再读回结构和字段并与本机作品对照。对话工具只接受本轮的短编号，人工核查可以从当前编辑器发起。
 - [终端侧栏](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-sidebar-terminal/README.md)方便在同一个项目内查看命令和输出。灵元由用户选中一段文字，在独立终端内核对后只传所选材料，终端历史不自动加入模型请求。
+
+## 灵元 4.7 的材料整理与定位
+
+- 参考 [DeepSeek Harness 交付面板](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-deliverables/README.zh.md)和[工作区变更记录](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/deliverables/workspace-changes/README.zh.md)，把助手当轮操作的记录和用户自己整理的副本分开。灵元允许从同一对话中选择多个早先的交付，按已有正文重组路径。静态 HTML 只用于发现路径差异，用户核准后才改副本。
+- [代码导航](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/lsp/tool-lsp/README.zh.md)区分位置、引用与结果截断。灵元直接用内置解析器查询 Python 显式导入、函数、类和别名，保留路径、行列、版本和范围限制。动作沿用项目里的只读授权。运行时派发与动态加载没有可靠的静态关系时不猜测。
+- [本机附件](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/attachment/attachment-local/README.zh.md)和 [ChatGPT 对话中的文件与截图](https://help.openai.com/en/articles/9295234-using-the-chat-bar-files-and-screenshots-in-chatgpt-classic-for-mac)都把图片当作当前任务的材料。灵元在原有草稿附件上增加临时裁切、遮挡和选段识字。替换时核对账号、草稿及附件身份，处理过程不会向模型提交图片。
+- 借鉴[团队](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/team/agent-team/README.zh.md)的成员和任务分离方式。常用配置只保留成员、已保存模型方案的本地引用和思考选择，不纳入历史任务或聊天内容。
+- 参考[文档工具](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/document/office-kit/README.zh.md)中的导出核对思路，灵元在现有 Word 编号方案上把正文引用、题注和正文附近的表格或插图放到一起核对。不会在打包时自动改写有歧义的文字。
