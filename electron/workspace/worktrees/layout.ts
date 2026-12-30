@@ -187,3 +187,33 @@ export async function verifyGitRoot(root: Root) {
   })
   if (redirected) throw unknownLink()
 }
+
+/** A passive branch label is not a repository scan. Reuse the checked
+ * metadata reader, never resolve a ref from HEAD or invoke Git here. */
+export async function repositoryHead(root: Root): Promise<string | null> {
+  await verifyRoot(root)
+  if (!managed(root)) {
+    const entry = await lstat(join(root.base, '.git')).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw expired()
+      return null
+    })
+    if (!entry) return null
+  }
+  await verifyGitRoot(root)
+  const common = commonDirectory(root)
+  await realDirectory(join(common, 'refs'))
+  await realDirectory(join(common, 'objects'))
+  const { text } = await file(join(privateDirectory(root), 'HEAD'))
+  await verifyGitRoot(root)
+  if (/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(text)) return '游离 · ' + text.slice(0, 8)
+  const prefix = 'ref: refs/heads/'
+  if (!text.startsWith(prefix)) throw expired()
+  const name = text.slice(prefix.length)
+  if (
+    name.length > 1024 ||
+    /[\s~^:?*[\]\\]|\.\.|@\{|\.$/u.test(name) ||
+    name.split('/').some((part) => !part || part.startsWith('.') || part.endsWith('.lock'))
+  )
+    throw expired()
+  return name
+}

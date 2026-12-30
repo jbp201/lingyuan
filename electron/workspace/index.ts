@@ -23,7 +23,7 @@ import { DesktopFolders, presentFolder } from './folders'
 import { saveDelivery } from './delivery'
 import { WorktreeActions } from './worktrees'
 import { WorktreeStore } from './worktrees/store'
-import { denyLink, linked, verifyGitRoot } from './worktrees/layout'
+import { denyLink, linked, repositoryHead, verifyGitRoot } from './worktrees/layout'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
@@ -237,6 +237,11 @@ export function createWorkspaceService(
         return journal.turnCommit(action.planId)
       case 'gitStatus':
         return gitSummary(root)
+      case 'repositoryHead': {
+        const label = await repositoryHead(root)
+        validate(action.lease)
+        return label
+      }
       case 'repositoryWorktrees': {
         const result = await worktrees.list()
         validate(action.lease)

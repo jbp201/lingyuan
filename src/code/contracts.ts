@@ -259,6 +259,7 @@ interface Calls {
   turnPreview: [Bound & { selection: TurnSelection }, TurnPlan]
   turnCommit: [Bound & { planId: string }, WriteResult]
   gitStatus: [Bound, GitSummary]
+  repositoryHead: [Bound, string | null]
   repositoryOverview: [Bound, RepositoryOverview]
   repositoryWorktrees: [Bound, WorktreeList]
   worktreePrepare: [Bound & { intent: WorktreeIntent }, WorktreePlan | null]

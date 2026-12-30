@@ -13,6 +13,7 @@ import type {
   FindOptions,
   GitIntent,
   GitLayer,
+  GitSummary,
   GitMessage,
   GitPlan,
   ClonePlan,
@@ -99,6 +100,8 @@ export interface CodeState {
   project: WorkspaceProject | null
   repositoryView?: { tab: RepositoryTab; key: string; request?: RemoteIntent }
   repositoryBranch?: string
+  /** Saved working tree only. Never persisted or included in a model context. */
+  repositoryCheck?: { branch: string; modified: boolean; at: number }
   /** Selections stay in memory for this lease and are never included in editor layout or tool context. */
   contextParts: ContextPart[]
   /** In-memory rollback for the last batch. Only the ordinary drafts are persisted. */
@@ -126,6 +129,7 @@ const empty = (): CodeState => ({
   project: null,
   repositoryView: undefined,
   repositoryBranch: undefined,
+  repositoryCheck: undefined,
   contextParts: [],
   files: [],
   truncated: false,
@@ -178,6 +182,7 @@ export class CodeWorkspace {
   #focus = 0
   #timer?: ReturnType<typeof setTimeout>
   #disposed = false
+  #gitGeneration = 0
 
   constructor(
     host: PlatformBridge,
@@ -189,6 +194,8 @@ export class CodeWorkspace {
     this.#sandbox = new Sandbox(scope)
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', this.#onHide)
+      window.addEventListener('blur', this.#forgetGitCheck)
+      document.addEventListener('visibilitychange', this.#forgetGitCheck)
       document.addEventListener('visibilitychange', this.#onHide)
     }
     this.#detach = host.onWorkspaceOutput?.((e) => {
@@ -229,6 +236,10 @@ export class CodeWorkspace {
       this.#range = undefined
     }
     this.#state = { ...this.#state, ...update }
+    if (update.writing || update.running || update.opening || update.project !== undefined) {
+      this.#gitGeneration++
+      this.#state.repositoryCheck = undefined
+    }
     // Redo is valid only until another document or tab changes. Moving the
     // cursor or reading a panel does not invalidate the restored drafts.
     if (update.tabs && !update.undoneBatch) this.#state.undoneBatch = undefined
@@ -602,8 +613,30 @@ export class CodeWorkspace {
       truncated: tree.truncated,
     })
   }
-  gitStatus() {
-    return this.#call({ type: 'gitStatus', lease: this.#lease() })
+  #forgetGitCheck = () => {
+    this.#gitGeneration++
+    if (this.#state.repositoryCheck) this.#set({ repositoryCheck: undefined })
+  }
+  #rememberGitCheck(info: GitSummary, generation: number) {
+    if (generation !== this.#gitGeneration || this.#state.writing || this.#state.running) return
+    const modified = !!(info.files.length || info.skipped)
+    const branch = info.branch
+    this.#set({
+      repositoryBranch: branch || undefined,
+      repositoryCheck:
+        branch && (modified || !info.truncated) ? { branch, modified, at: Date.now() } : undefined,
+    })
+  }
+  repositoryHead(lease: string) {
+    if (this.assertCurrent(lease).kind !== 'desktop') throw Error('请在电脑上打开项目目录。')
+    return this.#call({ type: 'repositoryHead', lease })
+  }
+  async gitStatus() {
+    this.#forgetGitCheck()
+    const generation = this.#gitGeneration
+    const info = await this.#call({ type: 'gitStatus', lease: this.#lease() })
+    this.#rememberGitCheck(info, generation)
+    return info
   }
   showRepository(tab: RepositoryTab = 'changes') {
     if (this.project?.kind !== 'desktop') throw Error('请先在电脑端打开本机项目文件夹。')
@@ -825,8 +858,10 @@ export class CodeWorkspace {
     }
   }
   async repositoryOverview(lease = this.#lease()) {
+    this.#forgetGitCheck()
+    const generation = this.#gitGeneration
     const value = await this.#call({ type: 'repositoryOverview', lease })
-    this.#set({ repositoryBranch: value.branch || undefined })
+    this.#rememberGitCheck(value, generation)
     return value
   }
   repositoryHistory(cursor?: string, lease = this.#lease()) {
@@ -1484,6 +1519,8 @@ export class CodeWorkspace {
     this.#disposed = true
     if (typeof window !== 'undefined') {
       window.removeEventListener('pagehide', this.#onHide)
+      window.removeEventListener('blur', this.#forgetGitCheck)
+      document.removeEventListener('visibilitychange', this.#forgetGitCheck)
       document.removeEventListener('visibilitychange', this.#onHide)
     }
     this.stop()

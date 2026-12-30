@@ -1,16 +1,25 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { ChevronRight, Copy, GitBranch, GitCommitHorizontal } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  Check,
+  CircleDot,
+  CircleHelp,
+  ChevronRight,
+  Copy,
+  GitBranch,
+  GitCommitHorizontal,
+  PenLine,
+} from 'lucide-react'
 import { go, scope, threadById, toast, ui, warn } from '../../../core/app'
 import { copyText } from '../../../core/clipboard'
-import { ensureFolderReady, getWorkspace, useCode } from '../../../core/workspace'
+import { ensureFolderReady, getWorkspace } from '../../../core/workspace'
 import type { ChatEntry, Thread } from '../../../core/types'
 import { isDesktop } from '../../../platform'
 import { Spinner } from '../../../ui/primitives'
 import type { RepositoryTab } from '../../contracts'
+import { useRepositoryLabel } from './useRepositoryLabel'
 import './entry.css'
 
 type Folder = NonNullable<Thread['workspace']>
-const noChanges = () => () => {}
 
 export async function openChatRepository(folder: Folder, id?: string, tab: RepositoryTab = 'changes') {
   const owner = scope()
@@ -45,14 +54,16 @@ export async function openChatRepository(folder: Folder, id?: string, tab: Repos
 }
 
 export function RepositoryButton({ folder, id }: { folder: Folder; id?: string }) {
-  const code = useCode((s) => s.workspace)
   const [loading, wait] = useState(false)
-  const state = useSyncExternalStore(code?.subscribe ?? noChanges, () => {
-    if (!isDesktop || !code) return
-    if (code.project?.id === folder.id)
-      return code.project.kind === 'desktop' ? code.getState().repositoryBranch || 'Git' : undefined
-    if (code.getState().desktopFolders.some((row) => row.id === folder.id)) return 'Git'
-  })
+  const state = useRepositoryLabel(folder.id, id)
+  const Mark =
+    state?.status === 'modified'
+      ? CircleDot
+      : state?.status === 'clean'
+        ? state.drafts
+          ? PenLine
+          : Check
+        : CircleHelp
   const open = async () => {
     if (loading || !state) return
     wait(true)
@@ -87,13 +98,28 @@ export function RepositoryButton({ folder, id }: { folder: Folder; id?: string }
     <button
       type="button"
       className="ly-chat-repo"
+      data-branch={!!state.branch}
+      data-status={state.status}
       aria-label="打开项目 Git 仓库"
-      title={'Git 仓库 · ' + state + ' · Ctrl+Shift+G'}
+      aria-description={state.description}
+      title={state.description}
       onClick={() => void open()}
       disabled={loading}
     >
       {loading ? <Spinner /> : <GitBranch size={14} />}
-      <bdi>{state}</bdi>
+      <span className="ly-git-name" dir="ltr">
+        <span>{state.leading}</span>
+        <span>{state.tail}</span>
+      </span>
+      {(state.branch || state.failed) && (
+        <span className="ly-git-state">
+          <Mark size={13} />
+          <span>{state.caption}</span>
+        </span>
+      )}
+      {state.branch && state.drafts && state.status !== 'clean' && (
+        <PenLine className="ly-git-draft" size={13} aria-hidden="true" />
+      )}
     </button>
   ) : null
 }

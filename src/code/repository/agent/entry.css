@@ -16,15 +16,45 @@
   color: var(--muted);
   font-size: 12px;
 }
-.ly-chat-repo bdi {
+.ly-chat-repo[data-branch='true'] {
+  max-width: min(244px, 34cqi);
+  background: var(--panel);
+}
+.ly-chat-repo .ly-git-name {
+  display: inline-flex;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
+  unicode-bidi: isolate;
+  color: var(--text);
+}
+.ly-chat-repo .ly-git-name > span:first-child {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+.ly-chat-repo .ly-git-name > span:last-child {
+  flex: none;
+}
+.ly-git-state {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-size: 11px;
+  flex: none;
+  white-space: nowrap;
+}
+.ly-chat-repo[data-status='modified'] .ly-git-state,
+.ly-chat-repo .ly-git-draft {
+  color: var(--warning);
+}
+.ly-chat-repo[data-status='clean'] .ly-git-state svg {
+  color: var(--success);
 }
 .ly-chat-repo svg {
   flex: none;
 }
-.ly-chat-repo:hover,
+.ly-chat-repo:not(:disabled):hover,
 .ly-commit-receipts button:hover {
   background: var(--hover);
   color: var(--ink);
@@ -66,13 +96,27 @@
 .ly-commit-copy {
   flex: none;
 }
+@container compose (max-width:735px) {
+  .ly-chat-repo .ly-git-state span {
+    display: none;
+  }
+}
+@container compose (max-width:590px) {
+  .ly-folder-context:has(.ly-chat-repo[data-branch='true']):has(.ly-file-access) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .ly-folder-context:has(.ly-chat-repo[data-branch='true']):has(.ly-file-access) > .ly-chat-project-path {
+    width: 100%;
+  }
+}
 @container compose (max-width:520px) {
   .ly-chat-repo {
     padding: 5px;
     min-width: 30px;
     justify-content: center;
   }
-  .ly-chat-repo bdi {
+  .ly-chat-repo[data-branch='false'] .ly-git-name {
     display: none;
   }
 }
@@ -80,5 +124,15 @@
   .ly-chat-repo,
   .ly-commit-receipts button {
     min-height: 42px;
+  }
+}
+@media (max-width: 600px) {
+  .ly-chat-repo .ly-git-state span {
+    display: none;
+  }
+  .ly-chat-repo[data-branch='true'] {
+    gap: 3px;
+    padding-inline: 4px;
+    max-width: min(134px, 40vw);
   }
 }
