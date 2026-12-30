@@ -123,6 +123,8 @@ export type Attachment = {
   source?: string
 }
 export type Artifact = {
+  /** A value-only workbook created from this reply's numbered table. */
+  fromReplyTable?: number | 'all'
   id: string
   kind: StudioKind
   title: string

@@ -14,6 +14,7 @@ import { go, id, warn } from '../core/app'
 import { getWorkspace } from '../core/workspace'
 
 import { copyText } from '../core/clipboard'
+import { ReplyTable } from './ReplyTable'
 function Code({
   language,
   text,
@@ -84,6 +85,7 @@ function Code({
 }
 type MarkdownProps = {
   prose?: string
+  tableThread?: string
   text: string
   sources?: number[]
   openSource?: (index: number) => void
@@ -95,6 +97,7 @@ export const Markdown = memo(function Markdown({
   openSource,
   onTrial,
   prose,
+  tableThread,
 }: MarkdownProps) {
   const marks = (children: ReactNode) => {
     if (!openSource || !sources?.length) return children
@@ -149,11 +152,16 @@ export const Markdown = memo(function Markdown({
               <span>{children}</span>
             ),
           img: ({ alt }) => <em>{alt || '外部图片'}</em>,
-          table: ({ children }) => (
-            <div className="table-scroll">
-              <table>{children}</table>
-            </div>
-          ),
+          table: ({ children }) =>
+            tableThread && prose ? (
+              <ReplyTable thread={tableThread} entry={prose}>
+                {children}
+              </ReplyTable>
+            ) : (
+              <div className="table-scroll">
+                <table>{children}</table>
+              </div>
+            ),
           pre: ({ node, children }) => {
             const child = node?.children[0]
             const language =
