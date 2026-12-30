@@ -1,0 +1,14 @@
+.lyc-root .lyc-top .lyc-repository-link span {
+  max-width: clamp(60px, 9vw, 145px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyc-root .lyc-top .lyc-repository-link:not(:disabled) {
+  color: var(--accent);
+}
+.lyc-root .lyc-git > .lyc-changes-title > .text-btn {
+  flex: none;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 4px;
+}

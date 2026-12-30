@@ -22,19 +22,58 @@ type Prepared = {
   observed?: { path: string; version: string }
 }
 
-export async function executable(name: string, root: Root): Promise<string> {
+async function binaryAt(root: Root, location: string) {
+  try {
+    const full = await realpath(location)
+    if (inside(root, full) || !(await stat(full)).isFile()) return
+    await access(full, constants.X_OK)
+    return full
+  } catch {
+    return
+  }
+}
+
+async function onPath(name: string, root: Root) {
   for (const folder of (process.env.PATH ?? '').split(delimiter)) {
     if (!isAbsolute(folder)) continue
-    const location = join(folder, windows ? name + '.exe' : name)
-    try {
-      const full = await realpath(location)
-      if (inside(root, full) || !(await stat(full)).isFile()) continue
-      await access(full, constants.X_OK)
-      return full
-    } catch {
-      /* Continue through PATH entries. */
-    }
+    const file = await binaryAt(root, join(folder, windows ? name + '.exe' : name))
+    if (file) return file
   }
+}
+
+// Prefer the user's Git. The optional Windows distribution stays under the
+// installed application and is never added to PATH or used for other commands.
+export async function gitExecutable(root: Root) {
+  const installed = await onPath('git', root)
+  if (installed) return { binary: installed, runtime: 'system' as const }
+  if (!windows) return
+  for (const base of [
+    process.env.ProgramFiles,
+    process.env['ProgramFiles(x86)'],
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Programs'),
+  ]) {
+    if (!base || !isAbsolute(base)) continue
+    const binary = await binaryAt(root, join(base, 'Git', 'cmd', 'git.exe'))
+    if (binary) return { binary, runtime: 'system' as const }
+  }
+  const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
+  if (!resources || !isAbsolute(resources)) return
+  const binary = await binaryAt(root, join(resources, 'git', 'cmd', 'git.exe'))
+  if (
+    binary &&
+    binary.toLowerCase() === join(await realpath(resources), 'git', 'cmd', 'git.exe').toLowerCase()
+  )
+    return { binary, runtime: 'bundled' as const }
+}
+
+export async function executable(name: string, root: Root): Promise<string> {
+  if (name === 'git') {
+    const git = await gitExecutable(root)
+    if (!git) throw new Error('未找到 Git。请安装包含 Git 组件的灵元，或安装 Git for Windows 后重新启动。')
+    return git.binary
+  }
+  const binary = await onPath(name, root)
+  if (binary) return binary
   throw new Error('本机未找到 ' + name + '，可使用工作台内置的 JS 沙盒和语法检查。')
 }
 

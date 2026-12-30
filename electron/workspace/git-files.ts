@@ -197,7 +197,7 @@ export async function checkAttributes(repo: Repository, paths: string[], cached:
 // Git applies native EOL rules before calculating the blob ID. Only accept
 // reviewed UTF-8 bytes or their CRLF-to-LF normalization. The final object is
 // independently checked by Git again when the user approves the operation.
-function canonical(bytes: Buffer, oid: string) {
+export function canonical(bytes: Buffer, oid: string) {
   const match = (data: Buffer) =>
     createHash(oid.length === 64 ? 'sha256' : 'sha1')
       .update('blob ' + data.length + '\0')

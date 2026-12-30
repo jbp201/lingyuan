@@ -11,6 +11,7 @@ import {
   Eye,
   FilePlus2,
   FolderOpen,
+  GitBranch,
   History,
   LoaderCircle,
   PanelLeft,
@@ -47,9 +48,11 @@ import { FileTimeline, type TimelineRequest } from './FileTimeline'
 import { SymbolDialog } from './SymbolDialog'
 import type { ChangePart, IssuePart } from './context-parts'
 import './code.css'
+import './repository/entry.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
 const loadPreview = () => import('./ProjectPreview')
+const RepositoryDesk = lazy(() => import('./repository/RepositoryDesk'))
 const PythonProject = lazy(() => import('./python-project/ProjectDialog'))
 const ProjectPreview = lazy(() => loadPreview().then((module) => ({ default: module.ProjectPreview })))
 
@@ -260,6 +263,8 @@ function ProjectView({
       else if (event.altKey) return
       else if (key === 'p' && !event.shiftKey) jump('')
       else if (key === 'g' && !event.shiftKey) jump(':')
+      else if (key === 'g' && event.shiftKey && workspace.project?.kind === 'desktop')
+        workspace.showRepository()
       else if ((key === 'f' || key === 'h') && event.shiftKey) {
         side('search')
         const text =
@@ -488,6 +493,22 @@ function ProjectView({
             <ChevronDown size={14} />
           </button>
         </strong>
+        {project.kind === 'desktop' && (
+          <button
+            type="button"
+            className="lyc-button lyc-repository-link"
+            aria-label="打开 Git 仓库"
+            aria-haspopup="dialog"
+            title={
+              (state.repositoryBranch ? state.repositoryBranch + ' · ' : '') + 'Git 仓库 · Ctrl+Shift+G'
+            }
+            disabled={busy}
+            onClick={() => workspace.showRepository()}
+          >
+            <GitBranch />
+            <span>{state.repositoryBranch || '仓库'}</span>
+          </button>
+        )}
         <div className="lyc-actions">
           <IconButton icon={FilePlus2} label="新建文件" onClick={() => create(true)} disabled={busy} />
           <button
@@ -948,6 +969,19 @@ function ProjectView({
             if (narrow()) hidePreview()
           }}
         />
+      )}
+      {state.repositoryView && project.kind === 'desktop' && (
+        <Suspense fallback={null}>
+          <RepositoryDesk
+            key={state.repositoryView.key}
+            initial={state.repositoryView.tab}
+            workspace={workspace}
+            state={state}
+            open={open}
+            timeline={openTimeline}
+            stage={canAsk ? stageContext : undefined}
+          />
+        </Suspense>
       )}
       {pythonEntry?.lease === project.lease && (
         <Suspense fallback={null}>

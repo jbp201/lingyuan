@@ -16,6 +16,8 @@ type Props = {
   workspace: CodeWorkspace
   compare: (view: Comparison) => void
   history: (path: string) => void
+  repository?: GitSummary
+  reload?: () => Promise<void>
 }
 const captions: Record<GitLayer, string> = { working: '未暂存', staged: '已暂存', untracked: '未跟踪' }
 const statusNames: Record<string, string> = {
@@ -43,6 +45,8 @@ export const GitChanges = memo(function GitChanges({
   workspace,
   compare,
   history,
+  repository,
+  reload,
 }: Props) {
   const [snapshot, store] = useState<{ data: GitSummary; files: CodeState['files'] }>()
   const [filter, find] = useState('')
@@ -79,7 +83,10 @@ export const GitChanges = memo(function GitChanges({
         ?.querySelector(error ? '.lyc-error' : '.lyc-git-receipt')
         ?.scrollIntoView({ block: 'nearest' })
   }, [error, receipt])
-  const status = snapshot?.data
+  const status = repository ?? snapshot?.data
+  useEffect(() => {
+    if (repository) pick(undefined)
+  }, [repository])
   const needle = filter.trim().toLowerCase()
   const files = status?.files.filter((file) => file.path.toLowerCase().includes(needle)) ?? []
   const dirty = new Set(drafts ? drafts.split('\0') : [])
@@ -106,7 +113,8 @@ export const GitChanges = memo(function GitChanges({
   }
   function load() {
     void read(async () => {
-      store({ data: await workspace.gitStatus(), files: inventory })
+      if (reload) await reload()
+      else store({ data: await workspace.gitStatus(), files: inventory })
       pick(undefined)
     })
   }
@@ -163,17 +171,34 @@ export const GitChanges = memo(function GitChanges({
   }
   return (
     <section className="lyc-git" ref={panel}>
-      <div className="lyc-changes-title">
-        <GitBranch size={15} />
-        <strong title={status?.branch}>{status?.branch || 'Git 变更'}</strong>
-        {busy ? (
-          <Spinner />
-        ) : (
-          status && (
-            <IconButton label="刷新 Git 状态" icon={RefreshCw} size={14} disabled={locks} onClick={load} />
-          )
-        )}
-      </div>
+      {!repository && (
+        <div className="lyc-changes-title">
+          <GitBranch size={15} />
+          <strong title={status?.branch}>{status?.branch || 'Git 变更'}</strong>
+          <button
+            type="button"
+            className="text-btn"
+            disabled={locks}
+            aria-label="查看 Git 仓库"
+            onClick={() => workspace.showRepository()}
+          >
+            仓库
+          </button>
+          {busy ? (
+            <Spinner />
+          ) : (
+            status && (
+              <IconButton
+                label="刷新 Git 状态"
+                icon={RefreshCw}
+                size={14}
+                disabled={locks}
+                onClick={load}
+              />
+            )
+          )}
+        </div>
+      )}
       {!status ? (
         <button
           className="lyc-button"
@@ -193,7 +218,7 @@ export const GitChanges = memo(function GitChanges({
               </span>
             )}
           </div>
-          {snapshot.files !== inventory && (
+          {!repository && snapshot?.files !== inventory && (
             <button className="text-btn" disabled={locks} onClick={load}>
               目录已刷新，重新读取 Git
             </button>

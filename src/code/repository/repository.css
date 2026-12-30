@@ -1,0 +1,438 @@
+.sheet-modal.lyr-desk[open] {
+  width: min(1090px, calc(100vw - 36px));
+  height: min(84dvh, 815px);
+}
+.lyr-desk > .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lyr-desk > .modal-title {
+  padding-bottom: 2px;
+}
+.lyr-desk > .modal-title p {
+  max-height: 3.4em;
+  overflow: auto;
+}
+.lyr-desk p,
+.lyr-confirm p,
+.lyr-desk h3 {
+  margin: 0;
+}
+.lyr-desk code,
+.lyr-desk bdi,
+.lyr-confirm bdi {
+  font-family: var(--mono, monospace);
+  overflow-wrap: anywhere;
+}
+.lyr-desk small,
+.lyr-desk .lyr-caption span,
+.lyr-desk .lyr-toolbar code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyr-desk svg,
+.lyr-tabs button,
+.lyr-confirm svg {
+  flex-shrink: 0;
+}
+.lyr-toolbar,
+.lyr-current,
+.lyr-tracking,
+.lyr-tabs,
+.lyr-tabs button,
+.lyr-commit-row,
+.lyr-caption,
+.lyr-paths button,
+.lyr-branch,
+.lyr-branch strong,
+.lyr-branches form > div,
+.lyr-branches form label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lyr-toolbar {
+  flex: none;
+  flex-wrap: wrap;
+}
+.lyr-toolbar .lyr-current {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  font-weight: 600;
+  border-radius: 9px;
+  max-width: 46%;
+  font-size: 13px;
+}
+.lyr-current bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyr-current svg:first-child,
+.lyr-tracking {
+  color: var(--accent);
+}
+.lyr-tracking {
+  gap: 2px;
+  font: 12px var(--mono);
+}
+.lyr-spacer {
+  flex: 1;
+}
+.lyr-tabs {
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  overflow: auto;
+  flex: none;
+}
+.lyr-tabs button {
+  min-height: 38px;
+  font-weight: 550;
+  padding: 3px 15px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.lyr-tabs [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lyr-tabs button small {
+  font: 11px var(--mono);
+  padding: 2px 5px;
+  background: var(--panel);
+  border-radius: 5px;
+}
+.lyr-desk .lyr-receipt,
+.lyr-desk > .modal-scroll > .lyc-error,
+.lyr-confirm .lyc-error {
+  border-radius: 9px;
+  padding: 9px 12px;
+  flex: none;
+  max-height: 7em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.lyr-desk .lyr-receipt {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyr-desk [role='alert'],
+.lyr-confirm .lyc-error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+.lyr-split:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(265px, 35%) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+.lyr-split[hidden] {
+  display: none;
+}
+.lyr-index,
+.lyr-content,
+.lyr-branches {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.lyr-index {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 9px;
+}
+.lyr-content {
+  padding: 8px 6px;
+}
+.lyr-index > small,
+.lyr-content > small {
+  display: block;
+  margin-block: 6px;
+}
+.lyr-desk .lyr-index .lyc-git {
+  padding: 0;
+  border: 0;
+}
+.lyr-work .lyc-git-file label {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 31px;
+  flex-shrink: 0;
+}
+.lyr-desk .lyc-git-file .lyc-path-diff {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 37px;
+}
+.lyr-desk .lyc-git-file .lyc-path-diff span {
+  font-size: 12px;
+}
+.lyr-desk .lyc-git details summary {
+  padding-block: 9px;
+  font-size: 12px;
+}
+.lyr-desk .lyc-git button.lyc-button {
+  min-height: 36px;
+}
+.lyr-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+}
+.lyr-diff .lyc-delta {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.lyr-caption {
+  justify-content: space-between;
+  margin-block: 7px;
+  flex-wrap: wrap;
+}
+.lyr-caption strong {
+  font-size: 14px;
+  min-width: 0;
+  max-height: 5em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.lyr-caption button {
+  flex: none;
+}
+.lyr-commit-row {
+  width: 100%;
+  padding: 10px;
+  gap: 10px;
+  text-align: left;
+  border-radius: 9px;
+  line-height: 1.6;
+}
+.lyr-commit-row span {
+  min-width: 0;
+  flex: 1;
+}
+.lyr-commit-row :is(strong, small, code) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lyr-commit-row code {
+  font-size: 11px;
+  color: var(--muted);
+}
+.lyr-commit-row:hover,
+.lyr-paths button:hover,
+.lyr-current:hover {
+  background: var(--hover);
+}
+.lyr-commit-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyr-history h3 {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.lyr-oid {
+  user-select: text;
+  display: block;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyr-body {
+  user-select: text;
+  margin: 0 0 14px;
+  padding: 11px;
+  font: 13px/1.6 var(--sans);
+  white-space: pre-wrap;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+  border-radius: 9px;
+}
+.lyr-paths {
+  border-block: 1px solid var(--line);
+}
+.lyr-paths button {
+  width: 100%;
+  min-height: 38px;
+  text-align: left;
+  padding: 7px 5px;
+}
+.lyr-paths button + button {
+  border-top: 1px solid var(--line);
+}
+.lyr-paths [data-flag] {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+.lyr-paths [data-flag='A'] {
+  color: var(--success);
+}
+.lyr-paths [data-flag='D'] {
+  color: var(--danger);
+}
+.lyr-paths bdi,
+.lyr-branch > span {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lyr-init,
+.lyr-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  padding: 20px;
+  margin: auto;
+  max-width: 430px;
+  text-align: center;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.lyr-blank > svg,
+.lyr-init > svg {
+  color: var(--accent);
+}
+.lyr-init h3,
+.lyr-blank strong {
+  font-size: 16px;
+}
+.lyr-init p,
+.lyr-blank p {
+  color: var(--muted);
+}
+.lyr-init label {
+  display: grid;
+  gap: 6px;
+  width: min(270px, 100%);
+  text-align: left;
+}
+.lyr-init .btn {
+  width: min(270px, 100%);
+}
+.lyr-branches {
+  flex: 1;
+}
+.lyr-branches form {
+  padding: 14px;
+  background: var(--panel);
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+.lyr-branches form label {
+  padding-block: 10px;
+  cursor: pointer;
+}
+.lyr-branches form input[type='checkbox'] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.lyr-branches .lyr-caption .lyc-input {
+  max-width: 220px;
+}
+.lyr-branch {
+  border-top: 1px solid var(--line);
+  padding: 11px 7px;
+}
+.lyr-branch bdi {
+  display: block;
+  font-weight: 550;
+}
+.lyr-branch[data-current='true'] > svg,
+.lyr-branch strong {
+  color: var(--accent);
+}
+.lyr-confirm-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.lyr-confirm-body .lyr-carry {
+  color: var(--muted);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 10px;
+}
+.lyr-confirm .lyr-paths {
+  max-height: 36dvh;
+  overflow: auto;
+}
+@media (max-width: 730px) {
+  .sheet-modal.lyr-desk[open] {
+    width: calc(100vw - 14px);
+    height: min(95dvh, 820px);
+  }
+  :is(.lyr-desk, .lyr-confirm) .modal-scroll,
+  :is(.lyr-desk, .lyr-confirm) .modal-title,
+  :is(.lyr-desk, .lyr-confirm) .modal-foot {
+    padding-inline: 13px;
+  }
+  .lyr-split:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(114px, 43%) minmax(0, 1fr);
+    gap: 9px;
+  }
+  .lyr-tabs button {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .lyr-toolbar > small {
+    display: none;
+  }
+  .lyr-toolbar .lyr-current {
+    max-width: 59%;
+  }
+  .lyr-branch .btn,
+  .lyr-branches form .btn,
+  .lyr-work .lyc-git-file label {
+    min-height: 40px;
+  }
+  .lyr-work .lyc-git-file input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+  }
+  .lyr-branches form > div {
+    flex-wrap: wrap;
+  }
+  .lyr-branches form > div input {
+    min-width: 120px;
+  }
+  .lyr-init,
+  .lyr-blank {
+    padding: 7px;
+    gap: 7px;
+    justify-content: flex-start;
+  }
+  .lyr-init {
+    margin-top: 10px;
+  }
+}

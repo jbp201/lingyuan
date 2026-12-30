@@ -1,4 +1,13 @@
 import type { TurnPlan, TurnQuery, TurnReport, TurnSelection } from './turns/contracts'
+import type {
+  RepositoryCommit,
+  RepositoryHistory,
+  RepositoryIntent,
+  RepositoryOverview,
+  RepositoryPlan,
+  RepositoryReceipt,
+} from './repository/contracts'
+export type * from './repository/contracts'
 
 /** Wire contract shared by Electron's trusted renderer and its project service.
  * Each selected root gets a fresh, non-persistent lease. All paths below are relative. */
@@ -212,6 +221,13 @@ interface Calls {
   turnPreview: [Bound & { selection: TurnSelection }, TurnPlan]
   turnCommit: [Bound & { planId: string }, WriteResult]
   gitStatus: [Bound, GitSummary]
+  repositoryOverview: [Bound, RepositoryOverview]
+  repositoryHistory: [Bound & { cursor?: string }, RepositoryHistory]
+  repositoryCommit: [Bound & { id: string; index: number }, RepositoryCommit]
+  repositoryPatch: [Bound & { id: string; index: number; path: string }, string]
+  repositoryPrepare: [Bound & { intent: RepositoryIntent }, RepositoryPlan]
+  repositoryTransition: [Bound & { id: string; path: string }, string]
+  repositoryApply: [Bound & { id: string }, RepositoryReceipt]
   gitPatch: [Bound & { path: string; layer: GitLayer }, GitPatch]
   gitFileHistory: [Bound & { path: string }, GitFileHistory]
   gitFileSnapshot: [Bound & { path: string; id: string; index: number }, SourceFile]

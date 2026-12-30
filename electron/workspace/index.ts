@@ -12,6 +12,8 @@ import { Journal, type WorkspaceVault } from './journal'
 import { executeCommand, planCommand } from './commands'
 import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
 import { LocalGitReview } from './git-review'
+import { overview, RepositoryLog } from './repository/read'
+import { BranchActions } from './repository/write'
 import { DesktopFolders, presentFolder } from './folders'
 import { saveDelivery } from './delivery'
 
@@ -27,7 +29,16 @@ export interface WorkspaceOptions {
 }
 
 export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort {
-  let current: { root: Root; journal: Journal; git: LocalGitReview; owner: string } | undefined
+  let current:
+    | {
+        root: Root
+        journal: Journal
+        git: LocalGitReview
+        log: RepositoryLog
+        branches: BranchActions
+        owner: string
+      }
+    | undefined
   let closed = false
   let closing: string | undefined
   let tail = Promise.resolve()
@@ -38,6 +49,8 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
   function clear() {
     for (const control of executions.values()) control.abort()
     current?.git.dispose()
+    current?.branches.clear()
+    current?.log.clear()
     current = undefined
     closing = undefined
     edits.clear()
@@ -101,11 +114,13 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         owner,
         journal: new Journal(options.vault, root, () => validate(root.project.lease)),
         git: new LocalGitReview(root),
+        log: new RepositoryLog(root),
+        branches: new BranchActions(root, () => validate(root.project.lease)),
       }
       return presentFolder(root.project)
     }
     if (action.type === 'close' && current?.root.project.lease === action.lease) return clear()
-    const { root, journal, git } = validate(action.lease)
+    const { root, journal, git, log, branches } = validate(action.lease)
     await verifyRoot(root)
     validate(action.lease)
     const read = async (path: string) => (await readDisk(root, relativeName(path)))?.document ?? null
@@ -152,6 +167,43 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         return journal.turnCommit(action.planId)
       case 'gitStatus':
         return gitSummary(root)
+      case 'repositoryOverview': {
+        const result = await overview(root)
+        validate(action.lease)
+        return result
+      }
+      case 'repositoryHistory': {
+        const result = await log.list(action.cursor)
+        validate(action.lease)
+        return result
+      }
+      case 'repositoryCommit': {
+        const result = await log.detail(action.id, action.index)
+        validate(action.lease)
+        return result
+      }
+      case 'repositoryPatch': {
+        const result = await log.patch(action.id, action.index, action.path)
+        validate(action.lease)
+        return result
+      }
+      case 'repositoryPrepare':
+        return branches.prepare(action.intent)
+      case 'repositoryTransition':
+        return branches.preview(action.id, action.path)
+      case 'repositoryApply': {
+        const result = await branches.apply(action.id)
+        const live = validate(action.lease)
+        log.clear()
+        if (result.checkout) {
+          edits.clear()
+          commands.clear()
+          gitLists.clear()
+          git.dispose()
+          live.git = new LocalGitReview(root)
+        }
+        return result
+      }
       case 'gitPatch':
         return gitPatch(root, action.path, action.layer)
       case 'gitFileHistory': {
@@ -199,6 +251,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         edits.delete(action.planId)
         commands.delete(action.planId)
         git.discard(action.planId)
+        branches.discard(action.planId)
         return
       case 'undo':
         return journal.undo(action.id, action.reviewed)

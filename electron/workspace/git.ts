@@ -113,8 +113,8 @@ export async function gitReader(root: Root) {
   return Object.assign(execute, { bytes, binary: git, flags: base, env })
 }
 
-export async function gitSummary(root: Root): Promise<GitSummary> {
-  const read = await gitReader(root)
+export async function gitSummary(root: Root, existing?: ReadGit): Promise<GitSummary> {
+  const read = existing ?? (await gitReader(root))
   const raw = await read([
     'status',
     '--porcelain=v2',

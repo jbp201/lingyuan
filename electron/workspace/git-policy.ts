@@ -200,8 +200,16 @@ const commitHooks = [
   'post-commit',
   'reference-transaction',
 ]
-async function verifyHooks(root: Root, custom: string | undefined, commit: boolean, events: string[]) {
-  const watched = commit ? [...commitHooks, 'post-index-change'] : ['post-index-change']
+type GitOperation = GitIntent['kind'] | 'branch' | 'checkout'
+async function verifyHooks(root: Root, custom: string | undefined, kind: GitOperation, events: string[]) {
+  const watched =
+    kind === 'commit'
+      ? [...commitHooks, 'post-index-change']
+      : kind === 'branch'
+        ? ['reference-transaction']
+        : kind === 'checkout'
+          ? ['post-index-change', 'reference-transaction', 'post-checkout']
+          : ['post-index-change']
   if (events.some((event) => watched.includes(event.toLowerCase())))
     throw new Error('Git 配置了相关钩子。为保留项目检查，请用原有 Git 工具执行。')
   if (custom === '/dev/null') return
@@ -224,7 +232,7 @@ async function verifyHooks(root: Root, custom: string | undefined, commit: boole
 }
 
 const disabled = (value: string | undefined) => value === undefined || /^(?:no|false|off|0)$/i.test(value)
-async function policies(root: Root, reader: Reader, kind: GitIntent['kind']) {
+async function policies(root: Root, reader: Reader, kind: GitOperation) {
   const commit = kind === 'commit'
   const keys =
     '^(core\\.(hookspath|autocrlf|safecrlf|eol|filemode|bare|worktree|splitindex|sparsecheckout)|extensions\\.(worktreeconfig|refstorage)|hook\\..+\\.event' +
@@ -258,7 +266,7 @@ async function policies(root: Root, reader: Reader, kind: GitIntent['kind']) {
     throw unsupported()
   if (!disabled(get('core.splitindex')) || !disabled(get('core.sparsecheckout')))
     throw new Error('当前仓库使用分拆索引或稀疏检出。请在原 Git 工具中操作，避免遗漏文件。')
-  await verifyHooks(root, get('core.hookspath'), commit, events)
+  await verifyHooks(root, get('core.hookspath'), kind, events)
   for (const key of ['core.autocrlf', 'core.safecrlf', 'core.eol', 'core.filemode']) {
     const value = get(key)
     if (value === undefined) continue
@@ -268,7 +276,20 @@ async function policies(root: Root, reader: Reader, kind: GitIntent['kind']) {
   return commit ? { name: get('user.name') ?? '', email: get('user.email') ?? '' } : undefined
 }
 
-export async function repository(root: Root, kind: GitIntent['kind']) {
+export async function ordinaryRef(root: Root, ref: string) {
+  if (
+    !ref.startsWith('refs/heads/') ||
+    ref.split('/').some((part) => !part || part === '.' || part === '..')
+  )
+    throw unsupported()
+  for (const name of [ref, 'logs/' + ref, 'logs/HEAD']) {
+    const target = join(metadata(root), name)
+    await safeDirectory(root, join(target, '..'))
+    await ordinary(target)
+  }
+}
+
+export async function repository(root: Root, kind: GitOperation) {
   const location = await verifyLayout(root)
   const reader = await gitReader(root)
   const identity = await policies(root, reader, kind)
@@ -276,22 +297,21 @@ export async function repository(root: Root, kind: GitIntent['kind']) {
   const line = async (args: string[], opts?: GitInvocation) =>
     (await run(args, opts)).toString('utf8').trim()
   const ref = await line(['symbolic-ref', '--quiet', '--no-recurse', 'HEAD'], { optional: true })
-  if (!ref.startsWith('refs/heads/') || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(ref))
+  const detached = !ref && (kind === 'branch' || kind === 'checkout')
+  if (!detached && (!ref.startsWith('refs/heads/') || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(ref)))
     throw new Error('当前 HEAD 未指向本地分支。请先在原有 Git 工具中切换到有效分支。')
-  await run(['check-ref-format', ref])
-  const branch = ref.slice(11)
-  if (branch.split('/').some((part) => !part || part === '.' || part === '..')) throw unsupported()
-  if (await line(['symbolic-ref', '--quiet', '--no-recurse', ref], { optional: true })) throw unsupported()
-  for (const name of [ref, 'logs/' + ref, 'logs/HEAD']) {
-    const target = join(metadata(root), name)
-    await safeDirectory(root, join(target, '..'))
-    await ordinary(target)
+  if (!detached) {
+    await run(['check-ref-format', ref])
+    if (await line(['symbolic-ref', '--quiet', '--no-recurse', ref], { optional: true }))
+      throw unsupported()
+    await ordinaryRef(root, ref)
   }
   const head =
     (await line(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], { optional: true })) || null
   if (head !== null && !validOid(head)) throw unsupported()
+  const branch = detached ? '游离 · ' + head?.slice(0, 8) : ref.slice(11)
   if ((await run(['ls-files', '--unmerged', '-z'], { limit: 1024 * 1024 })).length)
     throw new Error('暂存区中还有未解决的冲突，请先处理。')
-  return { root, location, ref, branch, head, run, line, identity }
+  return { root, location, ref, branch, head, run, line, identity, reader }
 }
 export type Repository = Awaited<ReturnType<typeof repository>>

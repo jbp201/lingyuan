@@ -15,6 +15,9 @@ import type {
   GitLayer,
   GitMessage,
   GitPlan,
+  RepositoryIntent,
+  RepositoryPlan,
+  RepositoryTab,
   ProjectFile,
   SourceFile,
   WorkspaceAction,
@@ -32,6 +35,7 @@ import { validateContext, type ContextPart } from './context-parts'
 import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
 import { projectTools } from './tools'
+import { afterCheckout, checkDrafts } from './repository/editor'
 
 export type { WorkspaceContext } from './contracts'
 export interface BufferTab extends SourceFile {
@@ -83,6 +87,8 @@ export type LocalCommand =
     }
 export interface CodeState {
   project: WorkspaceProject | null
+  repositoryView?: { tab: RepositoryTab; key: string }
+  repositoryBranch?: string
   /** Selections stay in memory for this lease and are never included in editor layout or tool context. */
   contextParts: ContextPart[]
   /** In-memory rollback for the last batch. Only the ordinary drafts are persisted. */
@@ -108,6 +114,8 @@ export interface CodeState {
 
 const empty = (): CodeState => ({
   project: null,
+  repositoryView: undefined,
+  repositoryBranch: undefined,
   contextParts: [],
   files: [],
   truncated: false,
@@ -148,6 +156,7 @@ export class CodeWorkspace {
   }
   #detach?: () => void
   #running?: AbortController
+  #repositoryPlan?: string
   #turnPlans = new WeakMap<TurnPlan, { lease: string; id: string; paths: string[] }>()
   #redoing?: AbortController
   #opening = false
@@ -535,6 +544,76 @@ export class CodeWorkspace {
   }
   gitStatus() {
     return this.#call({ type: 'gitStatus', lease: this.#lease() })
+  }
+  showRepository(tab: RepositoryTab = 'changes') {
+    if (this.project?.kind !== 'desktop') throw Error('请先在电脑端打开本机项目文件夹。')
+    this.#set({ repositoryView: { tab, key: crypto.randomUUID() } })
+  }
+  closeRepository() {
+    this.#set({ repositoryView: undefined })
+  }
+  async repositoryOverview(lease = this.#lease()) {
+    const value = await this.#call({ type: 'repositoryOverview', lease })
+    this.#set({ repositoryBranch: value.branch || undefined })
+    return value
+  }
+  repositoryHistory(cursor?: string, lease = this.#lease()) {
+    return this.#call({ type: 'repositoryHistory', cursor, lease })
+  }
+  repositoryCommit(id: string, index: number, lease = this.#lease()) {
+    return this.#call({ type: 'repositoryCommit', id, index, lease })
+  }
+  repositoryPatch(id: string, index: number, path: string, lease = this.#lease()) {
+    return this.#call({ type: 'repositoryPatch', id, index, path: relativeName(path), lease })
+  }
+  repositoryTransition(plan: RepositoryPlan, path: string) {
+    return this.#call({
+      type: 'repositoryTransition',
+      id: plan.id,
+      path: relativeName(path),
+      lease: plan.lease,
+    })
+  }
+  async prepareRepository(intent: RepositoryIntent, lease = this.#lease()) {
+    if (this.assertCurrent(lease).kind !== 'desktop') throw Error('请先打开本机项目文件夹。')
+    if (this.#opening || this.#state.running || this.#state.writing) throw Error('请先等待当前操作结束。')
+    const plan = await this.#call({ type: 'repositoryPrepare', intent, lease })
+    try {
+      checkDrafts(this.#state.tabs, plan.files)
+    } catch (error) {
+      await this.discard(plan)
+      throw error
+    }
+    this.#repositoryPlan = JSON.stringify(plan)
+    return plan
+  }
+  async applyRepository(plan: RepositoryPlan) {
+    const { lease } = plan
+    if (this.assertCurrent(lease).kind !== 'desktop' || this.#repositoryPlan !== JSON.stringify(plan))
+      throw Error('请重新核对仓库操作。')
+    if (this.#opening || this.#state.running || this.#state.writing) throw Error('请先等待当前操作结束。')
+    const tabs = this.#state.tabs
+    checkDrafts(tabs, plan.files)
+    this.#repositoryPlan = undefined
+    this.#focus++
+    this.#set({ writing: true, error: '' })
+    try {
+      const receipt = await this.#call({ type: 'repositoryApply', id: plan.id, lease })
+      this.#set({ repositoryBranch: receipt.branch })
+      if (receipt.files.length) {
+        const { update, notice } = await afterCheckout(this, lease, receipt.files, tabs)
+        this.#set(update)
+        if (notice) receipt.notice = notice
+      }
+      try {
+        await this.refresh()
+      } catch {
+        receipt.notice = [receipt.notice, '仓库操作已完成，请手动刷新文件树。'].filter(Boolean).join(' ')
+      }
+      return receipt
+    } finally {
+      if (this.project?.lease === lease) this.#set({ writing: false })
+    }
   }
   gitPatch(path: string, layer: GitLayer) {
     return this.#call({ type: 'gitPatch', lease: this.#lease(), path: relativeName(path), layer })
