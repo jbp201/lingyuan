@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import { Button, Dialog, Empty, useStudio } from '../shared'
 import { citationLibrary } from '../library'
@@ -35,12 +35,16 @@ export function CitationDialog({
   close,
   onInsert,
   onStyle,
+  proof,
+  paused = false,
 }: {
   value: Paper
   missing: string[]
   close: () => void
   onInsert: (source: Source, locator: string, missingKey: string) => void
   onStyle: (style: CitationStyle) => void
+  proof: () => void
+  paused?: boolean
 }) {
   const { scope } = useStudio()
   const [sources, setSources] = useState<Source[]>(value.references)
@@ -49,6 +53,12 @@ export function CitationDialog({
   const [locator, setLocator] = useState('')
   const [missingKey, setMissingKey] = useState('')
   const [error, setError] = useState('')
+  const assigned = useMemo(() => {
+    const seen = new Map<string, Source | undefined>()
+    for (const row of value.references) seen.set(row.key, seen.has(row.key) ? undefined : row)
+    for (const key of missing) seen.set(key, undefined)
+    return seen
+  }, [value.references, missing])
   useEffect(() => {
     let active = true
     void citationLibrary(scope)
@@ -60,13 +70,23 @@ export function CitationDialog({
       active = false
     }
   }, [scope])
+  // Keep uninserted text, page notes and pasted candidates in memory while
+  // the author checks a possible match. No second dialog remains open.
+  if (paused) return null
   const matched = sources.filter((s) =>
     [s.title, ...s.authors, s.doi, s.year, s.key].join(' ').toLowerCase().includes(filter.toLowerCase()),
   )
   return (
     <Dialog title="插入引文" onClose={close} wide>
       <div className="lyx-stack">
-        <StylePick style={value.citationStyle} onSelect={onStyle} />
+        <div className="lyx-wrap">
+          <div className="lyx-flex">
+            <StylePick style={value.citationStyle} onSelect={onStyle} />
+          </div>
+          <Button tone="outline" onClick={proof}>
+            核对引文
+          </Button>
+        </div>
         {value.references.some((item) => item.readings?.length) && (
           <Suspense fallback={null}>
             <CitationPages paper={value} />
@@ -79,7 +99,7 @@ export function CitationDialog({
               <option value="">在光标处插入新引文</option>
               {missing.map((key) => (
                 <option key={key} value={key}>
-                  替换所有 [@{key}] 的来源
+                  补全 [@{key}] · 先核对原句
                 </option>
               ))}
             </select>
@@ -96,7 +116,7 @@ export function CitationDialog({
             />
           </label>
         )}
-        <details className="lyx-details" open={!sources.length}>
+        <details className="lyx-details" open={!sources.length || !!paste.trim()}>
           <summary>粘贴 BibTeX、RIS、CSL JSON 或题录</summary>
           <textarea
             value={paste}
@@ -131,11 +151,23 @@ export function CitationDialog({
         />
         {matched.length ? (
           <div className="lyx-outline">
-            {matched.slice(0, 160).map((item) => (
-              <button key={item.key} onClick={() => onInsert(item, locator.trim(), missingKey)}>
+            {matched.slice(0, 160).map((item, index) => (
+              <button
+                key={item.key + '_' + index}
+                onClick={() => onInsert(item, locator.trim(), missingKey)}
+              >
                 {reference(item, value.citationStyle)}
                 <small>
                   {item.provenance === 'local' ? '本地录入 · 待核对' : item.provenance}　[@{item.key}]
+                  {!missingKey &&
+                    assigned.has(item.key) &&
+                    assigned.get(item.key) !== item &&
+                    ' · 插入时另用独立标识'}
+                  {item.flag && (
+                    <b className="lyx-error">
+                      {item.flag === 'withdrawn' ? ' · 有撤稿关联标记' : ' · 有更正关联标记'}
+                    </b>
+                  )}
                 </small>
               </button>
             ))}

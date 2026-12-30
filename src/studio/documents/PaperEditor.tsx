@@ -24,7 +24,15 @@ import { PaperPreview } from './PaperPreview'
 import { Assistant, Button, Dialog, Empty, Tabs, useStudio, Toolstrip, type EditorProps } from '../shared'
 import { budget, figureKey, readFigure } from '../media'
 import { CitationDialog } from './CitationDialog'
-import { citationLocation, citeLabels, compileCitations } from '../research/citations'
+import {
+  allocateCitationKey,
+  publicSource,
+  citationLocation,
+  citeLabels,
+  compileCitations,
+  reservedKeys,
+} from '../research/citations'
+import type { Start } from './refproof/changes'
 import { type Paper, type PaperStyle } from '../model'
 import { PaperFormat, PaperCheck } from './PaperOptions'
 import { words, revealOffset, insertFootnote } from './editor-tools'
@@ -39,6 +47,7 @@ const ReviewDesk = lazy(() => import('./review/ReviewDesk'))
 const ThesisDialog = lazy(() => import('./thesis'))
 const CaptionDialog = lazy(() => import('./thesis/CaptionDialog'))
 const CrossReferences = lazy(() => import('./crossrefs'))
+const RefProof = lazy(() => import('./refproof'))
 
 type Pane = 'source' | 'both' | 'view'
 type Tool =
@@ -46,6 +55,7 @@ type Tool =
   | 'thesis'
   | 'caption'
   | 'crossrefs'
+  | 'refproof'
   | 'outline'
   | 'search'
   | 'cite'
@@ -67,6 +77,10 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
   const [narrow, setNarrow] = useState(false)
   const [pane, setPane] = useState<Pane>('both')
   const [tool, setTool] = useState<Tool>()
+  const [repair, preset] = useState<{ seed?: Start; origin?: Paper }>()
+  const resumeCitations = tool === 'refproof' && repair?.origin === value
+  const proofSource = useRef(value)
+  proofSource.current = value
   const [range, setRange] = useState([0, 0])
   const [find, setFind] = useState('')
   const [replace, setReplace] = useState('')
@@ -81,7 +95,14 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
   const count = useMemo(() => words(text), [text])
   const reading = useMemo(() => previewMath(citations.markdown), [citations.markdown])
   const hits = find ? text.split(find).length - 1 : 0
-  const close = () => setTool(undefined)
+  const close = () => {
+    setTool(undefined)
+    preset(undefined)
+  }
+  const proof = (item?: Start) => {
+    preset({ seed: item, origin: tool === 'cite' ? value : undefined })
+    setTool('refproof')
+  }
   const patch = (item: Partial<Paper>, group?: string) => change({ ...value, ...item }, group)
   const selection = (): [number, number] =>
     area.current ? [area.current.selectionStart, area.current.selectionEnd] : [text.length, text.length]
@@ -401,7 +422,13 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
         </Suspense>
       )}
       {tool === 'check' && (
-        <PaperCheck paper={value} close={close} focus={focus} references={() => setTool('crossrefs')} />
+        <PaperCheck
+          paper={value}
+          close={close}
+          focus={focus}
+          references={() => setTool('crossrefs')}
+          proof={() => proof()}
+        />
       )}
       {tool === 'crossrefs' && (
         <Suspense
@@ -526,25 +553,67 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
           </div>
         </Dialog>
       )}
-      {tool === 'cite' && (
+      {tool === 'refproof' && (
+        <Suspense
+          fallback={
+            <div className="lyx-busy" role="status">
+              正在核对引文…
+            </div>
+          }
+        >
+          <RefProof
+            paper={value}
+            title={title}
+            preset={repair?.seed}
+            resume={
+              resumeCitations
+                ? () => {
+                    preset(undefined)
+                    setTool('cite')
+                  }
+                : undefined
+            }
+            close={close}
+            locate={(at, end) => revealReference(text, at, end)}
+            apply={({ next, at, end, notice }) => {
+              if (proofSource.current !== value) throw Error('文稿已变化。')
+              change(next)
+              if (at === undefined || end === undefined) close()
+              else revealReference(next.text, at, end)
+              notify(notice)
+            }}
+          />
+        </Suspense>
+      )}
+      {(tool === 'cite' || resumeCitations) && (
         <CitationDialog
+          paused={resumeCitations}
           value={value}
           missing={citations.unresolved}
+          proof={() => proof()}
           onStyle={(style) => patch({ citationStyle: style })}
           onInsert={(item, locator, missingKey) => {
-            const next = references.some((entry) => entry.key === item.key)
-              ? references
-              : [...references, item]
-            close()
             if (missingKey) {
-              const updated = text.replace(/\[@([\w:.-]+)(?=[,\]])/g, (marker, key) =>
-                key === missingKey ? '[@' + item.key : marker,
-              )
-              patch({ references: next, text: updated })
-            } else {
-              const citation = '[@' + item.key + (locator ? ', ' + locator : '') + ']'
-              splice(range[1], range[1], citation, { references: next })
+              proof({ key: missingKey, source: item })
+              return
             }
+            const matching = references.filter((entry) => entry.key === item.key)
+            // The combined picker can carry a newer warning or a completed
+            // record. Never silently substitute an older same-key snapshot.
+            const same = matching.length === 1 && matching[0] === item && /^[\w:.-]+$/.test(item.key)
+            const source = same
+              ? item
+              : {
+                  ...publicSource(item),
+                  ...(item.readings?.length ? { readings: item.readings } : {}),
+                  key: allocateCitationKey(item.key, reservedKeys(text, references)),
+                }
+            const next = same ? references : [...references, source]
+            close()
+            const citation = '[@' + source.key + (locator ? ', ' + locator : '') + ']'
+            splice(range[1], range[1], citation, { references: next })
+            if (source.key !== item.key)
+              notify('已使用独立标识 [@' + source.key + ']，其他引文保持原有来源。')
           }}
           close={close}
         />

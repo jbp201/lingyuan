@@ -14,15 +14,19 @@ export interface LinkedSource {
   pages: LinkedPage[]
 }
 
+export function citationPage(locator?: string) {
+  const label = locator?.trim().match(/^PDF\s*第\s*(\d+)\s*页(?:\s*·.*)?$/i)
+  return label ? Number(label[1]) : undefined
+}
+
 export function linkedSources(paper: Paper): LinkedSource[] {
   const refs = new Map(paper.references.map((entry) => [entry.key, entry]))
   const used = new Map<string, { page?: number; at: number }[]>()
   for (const match of paper.text.matchAll(citationTokens())) {
     const key = match[1]
     if (!key || !refs.get(key)?.readings?.length) continue
-    const label = match[2]?.trim().match(/^PDF\s*第\s*(\d+)\s*页(?:\s*·.*)?$/i)
     if (!used.has(key)) used.set(key, [])
-    used.get(key)!.push({ at: match.index, page: label ? Number(label[1]) : undefined })
+    used.get(key)!.push({ at: match.index, page: citationPage(match[2]) })
   }
   const result: LinkedSource[] = []
   for (const [key, markers] of used) {

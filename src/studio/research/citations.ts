@@ -30,6 +30,59 @@ export function sourceUrl(item: Source): string | undefined {
   return undefined
 }
 
+/** Citation snapshots exclude private annotations, uncited readings, tags and abstracts. */
+export function publicSource(item: Source): Source {
+  const {
+    key,
+    type,
+    title,
+    authors,
+    year,
+    publication,
+    publisher,
+    place,
+    volume,
+    issue,
+    pages,
+    doi,
+    url,
+    flag,
+    provenance,
+  } = item
+  return {
+    key,
+    type,
+    title,
+    authors: [...authors],
+    year,
+    publication,
+    publisher,
+    place,
+    volume,
+    issue,
+    pages,
+    doi,
+    url,
+    flag,
+    provenance,
+  }
+}
+
+/** Reserve unresolved and quoted keys as well as attached records. Adding
+ * a citation must never silently bind an unrelated marker elsewhere. */
+export function allocateCitationKey(raw: string, taken: Set<string>) {
+  const base = raw.replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 128) || 'ref'
+  let key = base
+  for (let i = 2; taken.has(key); i++) key = base + '-' + i
+  taken.add(key)
+  return key
+}
+export function reservedKeys(text: string, sources: Source[]) {
+  const used = new Set(sources.map((v) => v.key))
+  for (const mark of text.matchAll(/\[@([\w:.-]+)/g)) used.add(mark[1])
+  return used
+}
+
 const compact = (text: string) =>
   text
     .normalize('NFKC')
@@ -197,8 +250,19 @@ function apaInText(source: Source, locator?: string): string {
   return '(' + join([text || source.title || source.doi, source.year, locator], ', ') + ')'
 }
 
-/** Code examples are matched without a key, so they never become citation targets. */
-export const citationTokens = () => /```[\s\S]*?```|`[^`\n]*`|\[@([\w:.-]+)(?:,\s*([^\]\n]+))?\]/g
+/** Keep groups 1 and 2 reserved for the key and locator. Code fences
+ * (including open-ended examples) and inline code consume the entire span
+ * with no key so preview, Word, lookup and repair see the same references. */
+export const citationTokens = () =>
+  /(?<!\\)\[@([\w:.-]+)(?:,[^\S\r\n]*([^\]\r\n]+))?\]|^ {0,3}(`{3,})(?!`)[^`\n]*(?:\n|$)[\s\S]*?(?:^ {0,3}\3`*[ \t]*\r?$|(?![\s\S]))|^ {0,3}(~{3,})(?!~)[^\n]*(?:\n|$)[\s\S]*?(?:^ {0,3}\4~*[ \t]*\r?$|(?![\s\S]))|(?<!`)(`+)(?!`)(?:(?!\5)[^\n])*\5(?!`)/gm
+
+export function citationLabel(source: Source, style: CitationStyle, order: number, locator?: string) {
+  const at = locator?.trim()
+  if (style === 'apa') return apaInText(source, at)
+  const number = '[' + order + ']'
+  if (!at) return number
+  return style === 'ieee' ? '[' + order + ', ' + at + ']' : number + '（' + at + '）'
+}
 
 export function citationLocation(text: string, key: string) {
   for (const match of text.matchAll(citationTokens())) {
@@ -222,11 +286,7 @@ export function compileCitations(text: string, sources: Source[], style: Citatio
       ordered.push(source)
       used.set(key, ordered.length)
     }
-    const at = locator?.trim()
-    if (style === 'apa') return apaInText(source, at)
-    const number = '[' + used.get(key) + ']'
-    if (!at) return number
-    return style === 'ieee' ? '[' + used.get(key) + ', ' + at + ']' : number + '（' + at + '）'
+    return citationLabel(source, style, used.get(key)!, locator)
   })
   if (style === 'apa')
     ordered.sort((a, b) => (a.authors[0] ?? a.title).localeCompare(b.authors[0] ?? b.title))

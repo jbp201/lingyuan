@@ -231,24 +231,28 @@ export function SourceEditor({
   save,
   notesOnly,
   error,
+  blankFields,
 }: {
   close: () => void
   current?: Source
   save: (item: Source) => void
   notesOnly: boolean
   error: string
+  /** Editor-local metadata supplement. Existing values, notes and type are immutable. */
+  blankFields?: ReadonlySet<string>
 }) {
   const [item, setItem] = useState<Source>(() => current ?? newSource())
   const [authors, setAuthors] = useState(item.authors.join('\n'))
   const [problem, setProblem] = useState('')
   const patch = (entry: Partial<Source>) => setItem({ ...item, ...entry })
+  const show = (key: string) => !blankFields || blankFields.has(key)
   const submit = () => {
     if (notesOnly) {
       save(item)
       return
     }
     const doi = findDoi(item.doi || '')
-    if (item.doi?.trim() && !doi) {
+    if (show('doi') && item.doi?.trim() && !doi) {
       setProblem('DOI 格式不正确。')
       return
     }
@@ -256,11 +260,11 @@ export function SourceEditor({
       setProblem('请填写题名或 DOI。')
       return
     }
-    if (item.year && !/^\d{4}$/.test(item.year)) {
+    if (show('year') && item.year && !/^\d{4}$/.test(item.year)) {
       setProblem('年份需要 4 位数字。')
       return
     }
-    if (item.url && !/^https?:\/\/\S+$/i.test(item.url)) {
+    if (show('url') && item.url && !/^https?:\/\/\S+$/i.test(item.url)) {
       setProblem('来源网址需要以 http:// 或 https:// 开头。')
       return
     }
@@ -278,13 +282,13 @@ export function SourceEditor({
   return (
     <Dialog
       wide
-      title={notesOnly ? '阅读笔记' : current ? '编辑题录' : '添加题录'}
+      title={blankFields ? '补全本稿题录' : notesOnly ? '阅读笔记' : current ? '编辑题录' : '添加题录'}
       onClose={close}
       footer={
         <>
           <Button onClick={close}>取消</Button>
           <Button tone="primary" onClick={submit}>
-            保存
+            {blankFields ? '预览补全' : '保存'}
           </Button>
         </>
       }
@@ -294,69 +298,93 @@ export function SourceEditor({
           <h4 className="lyx-full-field">{item.title || item.doi}</h4>
         ) : (
           <>
-            <label className="lyx-field lyx-full-field">
-              类型
-              <select value={item.type} onChange={(e) => patch({ type: e.target.value as SourceType })}>
-                {Object.entries(sourceLabels).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="lyx-field lyx-full-field">
-              题名
-              <textarea
-                autoFocus
-                rows={2}
-                value={item.title}
-                onChange={(e) => patch({ title: e.target.value })}
-              />
-            </label>
-            <label className="lyx-field lyx-full-field">
-              作者（每行一位，或用分号隔开）
-              <textarea
-                rows={2}
-                value={authors}
-                placeholder="保留中文姓名或使用 Family, Given"
-                onChange={(e) => setAuthors(e.target.value)}
-              />
-            </label>
-            {fields.map(([key, label]) => (
-              <label className="lyx-field" key={key}>
-                {label}
-                <input value={item[key] ?? ''} onChange={(e) => patch({ [key]: e.target.value })} />
+            {blankFields ? (
+              <p className="lyx-full-field">
+                [@{current?.key}] · {current?.title || current?.doi || sourceLabels[item.type]}
+              </p>
+            ) : (
+              <label className="lyx-field lyx-full-field">
+                类型
+                <select value={item.type} onChange={(e) => patch({ type: e.target.value as SourceType })}>
+                  {Object.entries(sourceLabels).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
               </label>
-            ))}
-            <label className="lyx-field lyx-full-field">
-              摘要
-              <textarea
-                rows={4}
-                value={item.abstract || ''}
-                onChange={(e) => patch({ abstract: e.target.value })}
-              />
-            </label>
+            )}
+            {show('title') && (
+              <label className="lyx-field lyx-full-field">
+                题名
+                <textarea
+                  autoFocus
+                  rows={2}
+                  value={item.title}
+                  onChange={(e) => patch({ title: e.target.value })}
+                />
+              </label>
+            )}
+            {show('authors') && (
+              <label className="lyx-field lyx-full-field">
+                作者（每行一位，或用分号隔开）
+                <textarea
+                  rows={2}
+                  value={authors}
+                  placeholder="保留中文姓名或使用 Family, Given"
+                  onChange={(e) => setAuthors(e.target.value)}
+                />
+              </label>
+            )}
+            {fields
+              .filter(([key]) => show(key))
+              .map(([key, label]) => (
+                <label className="lyx-field" key={key}>
+                  {label}
+                  <input value={item[key] ?? ''} onChange={(e) => patch({ [key]: e.target.value })} />
+                </label>
+              ))}
+            {!blankFields && (
+              <label className="lyx-field lyx-full-field">
+                摘要
+                <textarea
+                  rows={4}
+                  value={item.abstract || ''}
+                  onChange={(e) => patch({ abstract: e.target.value })}
+                />
+              </label>
+            )}
           </>
         )}
-        <label className="lyx-field lyx-full-field">
-          标签
-          <input
-            placeholder="综述、核心样本、待读…"
-            value={item.tags || ''}
-            onChange={(e) => patch({ tags: e.target.value })}
-          />
-        </label>
-        <label className="lyx-field lyx-full-field">
-          笔记
-          <textarea
-            rows={6}
-            placeholder="研究问题、研究设计、关键证据、局限与启发"
-            value={item.notes || ''}
-            onChange={(e) => patch({ notes: e.target.value })}
-          />
-        </label>
-        {!notesOnly && (
-          <p className="lyx-muted lyx-full-field">缺失字段可留空。手工录入或修改后的题录会标记为待核对。</p>
+        {!blankFields && (
+          <label className="lyx-field lyx-full-field">
+            标签
+            <input
+              placeholder="综述、核心样本、待读…"
+              value={item.tags || ''}
+              onChange={(e) => patch({ tags: e.target.value })}
+            />
+          </label>
+        )}
+        {!blankFields && (
+          <label className="lyx-field lyx-full-field">
+            笔记
+            <textarea
+              rows={6}
+              placeholder="研究问题、研究设计、关键证据、局限与启发"
+              value={item.notes || ''}
+              onChange={(e) => patch({ notes: e.target.value })}
+            />
+          </label>
+        )}
+        {blankFields ? (
+          <p className="lyx-muted lyx-full-field">只填有依据的空白项。修改仅用于这份文稿，不更新文献库。</p>
+        ) : (
+          !notesOnly && (
+            <p className="lyx-muted lyx-full-field">
+              缺失字段可留空。手工录入或修改后的题录会标记为待核对。
+            </p>
+          )
         )}
         {(error || problem) && (
           <p className="lyx-error lyx-full-field" role="alert">

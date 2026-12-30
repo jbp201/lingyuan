@@ -1,47 +1,11 @@
 import { flushStudioItem, listStudioItems, loadWork } from '../library'
 import type { Source } from '../model'
-import { findDoi } from '../research/citations'
+import { findDoi, publicSource } from '../research/citations'
 import { excerptMatches, textOf } from './capture'
 import { check, readDocument, readPage, stampOf, type Reader } from './documents'
 import type { Clip, Material, Study } from './model'
 
-/** Citation snapshots exclude private annotations, uncited readings, tags and abstracts. */
-export function publicSource(item: Source): Source {
-  const {
-    key,
-    type,
-    title,
-    authors,
-    year,
-    publication,
-    publisher,
-    place,
-    volume,
-    issue,
-    pages,
-    doi,
-    url,
-    flag,
-    provenance,
-  } = item
-  return {
-    key,
-    type,
-    title,
-    authors: [...authors],
-    year,
-    publication,
-    publisher,
-    place,
-    volume,
-    issue,
-    pages,
-    doi,
-    url,
-    flag,
-    provenance,
-  }
-}
+export { publicSource }
 export function signature(item: Source) {
   const { key, provenance, ...fields } = publicSource(item)
   return JSON.stringify(fields)

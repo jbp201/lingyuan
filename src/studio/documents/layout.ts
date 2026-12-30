@@ -1,5 +1,5 @@
 import type { Paper, PaperLayout } from '../model'
-import { compileCitations } from '../research/citations'
+import { citationTokens, compileCitations } from '../research/citations'
 import { openDisplay } from './typesetting'
 import { outlineOf, planFor, type Heading } from './thesis/plan'
 
@@ -82,17 +82,20 @@ export function inspectPaper(paper: Paper): Check[] {
   }
   if (code)
     issues.push({ title: '代码块未闭合', hint: '需要补上末尾的三个反引号。', at: text.length, length: 0 })
+  // A key can appear first in a code example, or prefix another key.
+  // Reuse the compiler's actual spans, including the page locator.
+  const first = new Map<string, { at: number; length: number }>()
+  for (const hit of text.matchAll(citationTokens()))
+    if (hit[1] && !first.has(hit[1])) first.set(hit[1], { at: hit.index!, length: hit[0].length })
   for (const key of citations.unresolved) {
     issues.push({
       title: '缺少引文来源',
       hint: '请在“引文”中补全 [@' + key + ']。',
-      at: text.indexOf('[@' + key),
-      length: key.length + 3,
+      ...first.get(key)!,
     })
   }
   for (const item of citations.ordered) {
-    const at = text.indexOf('[@' + item.key)
-    const note = { at, length: item.key.length + 3 }
+    const note = first.get(item.key)!
     const missing = [!item.title && '题名', !item.authors.length && '作者', !item.year && '年份'].filter(
       Boolean,
     )
