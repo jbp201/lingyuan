@@ -450,6 +450,26 @@ export function ProjectSearch({ workspace, open, state, section, searchFocus }: 
             onChange={(e) => edit({ extensions: e.target.value })}
           />
         </div>
+        <div className="lyc-rail-row lyc-search-scope lyc-search-include">
+          <input
+            className="lyc-input"
+            value={spec.include ?? ''}
+            aria-label="包含或排除文件的路径模式"
+            placeholder="路径模式（*、?、**）"
+            maxLength={1024}
+            autoCapitalize="none"
+            spellCheck={false}
+            title="按项目相对路径筛选，如 src/**/*.{ts,tsx}, !**/*.test.ts。只写文件名可匹配任意目录。"
+            onPaste={guardPaste}
+            onChange={(e) => edit({ include: e.target.value })}
+          />
+          {!!spec.include && (
+            <IconButton icon={X} size={14} label="清除路径模式" onClick={() => edit({ include: '' })} />
+          )}
+        </div>
+        <small className="lyc-include-tip">
+          用逗号分隔，! 排除。** 可跨目录。只写文件名可匹配任意目录。
+        </small>
         {expanded && (
           <div className="lyc-rail-row lyc-search-scope">
             <input

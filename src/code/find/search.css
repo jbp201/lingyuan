@@ -35,6 +35,9 @@
   cursor: pointer;
   color: var(--warning);
 }
+.lyc-search-include:not(:focus-within) + .lyc-include-tip {
+  display: none;
+}
 .lyc-find-choices > div,
 .lyc-find-pages,
 .lyc-find-overview,

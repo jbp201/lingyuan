@@ -1,24 +1,18 @@
 import { relativeName } from '../files'
+import { compileInclude, maySearch } from './glob'
+export { literalPattern } from './literal'
 
 export type SearchSpec = {
   query: string
   path: string
   extensions: string
+  include?: string
   matchCase: boolean
   whole: boolean
 }
 
-export function literalPattern({ query, matchCase, whole }: SearchSpec) {
-  if (!query || query.length > 512 || /[\r\n\0\p{Cs}]/u.test(query))
-    throw Error('请输入单行查找文字，最多 512 个字符。首尾空格也参与匹配。')
-  const text = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  // JS's ASCII-only \b does not give the expected result for 中文 and $name.
-  const word = '[$_\\p{ID_Continue}\\u200c\\u200d]'
-  const source = whole ? '(?<!' + word + ')' + text + '(?!' + word + ')' : text
-  return new RegExp(source, matchCase ? 'gu' : 'giu')
-}
-
-export function fileFilter({ path, extensions }: SearchSpec) {
+export function fileFilter({ path, extensions, include }: SearchSpec) {
+  const matches = compileInclude(include)
   const relative = path.trim().replaceAll('\\', '/')
   if (relative.startsWith('/')) throw Error('请使用项目内的相对目录或文件名。')
   const input = relative.replace(/^\.\//, '').replace(/\/+$/, '')
@@ -40,6 +34,8 @@ export function fileFilter({ path, extensions }: SearchSpec) {
   return (path: string) => {
     const name = path.toLowerCase()
     return (
+      maySearch(path) &&
+      matches(path) &&
       (!folder || name === folder || name.startsWith(folder + '/')) &&
       (!accept.length || accept.some((ext) => name.endsWith(ext))) &&
       !exclude.some((ext) => name.endsWith(ext))

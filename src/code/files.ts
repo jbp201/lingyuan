@@ -1,7 +1,6 @@
 import type {
   ChangePlan,
   FileChange,
-  FileHit,
   FileSnapshot,
   FindOptions,
   FindResult,
@@ -132,43 +131,11 @@ export function selectChanges(plan: ChangePlan | undefined, paths?: string[]) {
 export async function findFiles(
   list: ProjectFile[],
   options: FindOptions,
-  read: (path: string) => Promise<Pick<FileSnapshot, 'text'> | null>,
+  read: (
+    path: string,
+  ) => Promise<(Pick<FileSnapshot, 'text'> & Partial<Pick<FileSnapshot, 'version'>>) | null>,
+  treeTruncated = false,
 ): Promise<FindResult> {
-  const query = options.query.trim()
-  if (!query || query.length > 512 || query.includes('\n'))
-    throw new Error('请输入单行搜索词，最多 512 个字符。')
-  const scope = options.path ? relativeName(options.path.replace(/[\\/]+$/, '')) : ''
-  const limit = Math.min(250, Math.max(1, Math.trunc(options.limit || 80)))
-  const match = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), options.matchCase ? 'g' : 'gi')
-  const hits: FileHit[] = []
-  let scanned = 0
-  let used = 0
-  for (const file of list) {
-    if (scope && file.path !== scope && !file.path.startsWith(scope + '/')) continue
-    if (file.size > FILE_BYTES) continue
-    used += file.size
-    if (used > 16 * 1024 * 1024 || scanned >= 1500) return { hits, scanned, truncated: true }
-    const snapshot = await read(file.path).catch(() => null)
-    if (!snapshot) continue
-    scanned++
-    const lines = snapshot.text.split('\n')
-    for (let i = 0; i < lines.length; i++) {
-      match.lastIndex = 0
-      for (let found = match.exec(lines[i]); found; found = match.exec(lines[i])) {
-        if (hits.length >= limit) return { hits, scanned, truncated: true }
-        const at = found.index
-        const start = Math.max(0, at - 36)
-        const snippet = (start ? '…' : '') + lines[i].slice(start, at + query.length + 90)
-        hits.push({
-          path: file.path,
-          line: i + 1,
-          column: at + 1,
-          snippet,
-          offset: at - start + (start ? 1 : 0),
-          length: found[0].length,
-        })
-      }
-    }
-  }
-  return { hits, scanned, truncated: false }
+  const { scanSaved } = await import('./find/saved')
+  return scanSaved(list, options, read, treeTruncated)
 }

@@ -4,6 +4,7 @@ import { normalized, relativeName } from './files'
 import { scriptKind } from './isolated'
 import { supported } from './compiler/protocol'
 import { reviewText } from './patch'
+import { projectSearchTools } from './find/tools'
 import type { CodeWorkspace, LocalCommand } from './workspace'
 
 const word = { type: 'string', minLength: 1 }
@@ -80,48 +81,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       ? [...isolated, 'git_status', 'git_diff', 'git_log', 'node_check', 'node_file', 'npm_run']
       : isolated
   return [
-    {
-      name: 'list_files',
-      risk: 'read',
-      description: '列出当前项目可访问的源码文件，返回项目相对路径。prefix 可限定目录。',
-      parameters: schema({ prefix: { type: 'string' }, offset: { type: 'integer', minimum: 0 } }),
-      async execute(args, ctx) {
-        current(ctx)
-        await workspace.refresh()
-        current(ctx)
-        const { files, truncated } = workspace.getState()
-        const prefix = String(args.prefix ?? '').replace(/^\.\//, '')
-        const offset = Number(args.offset ?? 0)
-        const list = files.filter((file) => file.path.startsWith(prefix))
-        return JSON.stringify({
-          project: project.name,
-          total: list.length,
-          truncated,
-          files: list.slice(offset, offset + 160).map((file) => file.path),
-          next: offset + 160 < list.length ? offset + 160 : undefined,
-        })
-      },
-    },
-    {
-      name: 'search_files',
-      risk: 'read',
-      description: '在已保存的项目文本内做字面量搜索，返回相对路径、行、列和片段。path 可限定目录或文件。',
-      parameters: schema({ query: word, path: word, matchCase: { type: 'boolean' } }, ['query']),
-      async execute(args, ctx) {
-        current(ctx)
-        const result = await workspace.find(
-          {
-            query: String(args.query),
-            path: args.path ? String(args.path) : undefined,
-            matchCase: args.matchCase === true,
-            limit: 35,
-          },
-          lease,
-        )
-        current(ctx)
-        return JSON.stringify(result)
-      },
-    },
+    ...projectSearchTools(workspace, project, current),
     {
       name: 'read_file',
       risk: 'read',

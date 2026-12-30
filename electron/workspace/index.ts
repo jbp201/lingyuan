@@ -221,7 +221,7 @@ export function createWorkspaceService(
       }
       case 'search': {
         const tree = await enumerate(root)
-        const result = await findFiles(tree.files, action, read)
+        const result = await findFiles(tree.files, action, read, tree.truncated)
         result.truncated ||= tree.truncated
         return result
       }

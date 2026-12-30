@@ -183,13 +183,25 @@ export type BackupView = {
 export interface FindOptions {
   query: string
   path?: string
+  include?: string
   matchCase?: boolean
+  whole?: boolean
+  /** Opaque position returned by this same project's previous saved-text search. */
+  cursor?: string
+  outputChars?: number
   limit?: number
 }
 export interface FindResult {
   hits: FileHit[]
   truncated: boolean
   scanned: number
+  /** A budget boundary can yield a next page even if this page has no hits. */
+  next?: string
+  limitedBy?: 'hits' | 'output' | 'bytes' | 'files'
+  treeTruncated?: boolean
+  unreadable?: number
+  oversized?: number
+  notice?: string
 }
 export interface WorkspaceCommand {
   program: 'git' | 'npm' | 'node'
