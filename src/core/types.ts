@@ -213,6 +213,8 @@ export type Thread = {
   localBranch?: import('../conversation-branches/model').BranchPoint
   /** Device-local history boundary. Never include in a fork, backup or paired thread. */
   localContext?: import('../conversation-context/policy').LocalContext
+  /** The latest local interruption reminder hidden by this device's user. */
+  recoveryDismissed?: string
   queueHold?: import('./prompt-queue').QueueHold
   composerMode?: ComposerMode
   effort?: Thinking

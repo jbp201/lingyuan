@@ -36,6 +36,7 @@ export const entries: [string, string, string, PageId, string][] = [
     'tools',
     '打开工具箱',
   ],
+  ['resume-tasks', '接着上次中断的任务', '上次中断、核对操作、恢复队列和继续回答', 'tasks', '打开任务中心'],
   ['task-progress', '任务进度清单', '进度更新、受阻、待确认和继续未完成项', 'tasks', '打开任务中心'],
   ['execution-loops', '重复操作提醒', '相同工具、参数和结果的处理', 'tasks', '打开任务中心'],
   ['task-plans', '任务计划与交付', '拆分步骤、补答、审批、用量与打包', 'tasks', '打开任务中心'],

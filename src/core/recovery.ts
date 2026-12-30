@@ -81,11 +81,16 @@ export function priorRequest(t: Thread, answer: ChatEntry) {
   for (let k = i - 1; k >= 0; k--) if (t.entries[k].role === 'user') return t.entries[k]
 }
 export function resumeText(answer: ChatEntry) {
-  const completed = (answer.steps || []).filter((s) => s.status === 'success')
+  const completed = (answer.steps || []).filter(
+    (s) => s.status === 'success' && s.name !== 'update_progress',
+  )
   const unknown = (answer.steps || []).filter(
     (s) => s.interrupted === 'running' || (s.status === 'cancelled' && s.decision === 'allowed'),
   )
-  const carries = answer.mode === 'execute' || completed.length > 0 || unknown.length > 0
+  const files =
+    (answer.artifacts?.length || 0) +
+    (answer.outputs?.reduce((count, set) => count + set.files.length, 0) || 0)
+  const carries = answer.mode === 'execute' || completed.length > 0 || unknown.length > 0 || files > 0
   const display = (items: AuditEntry[]) =>
     items
       .slice(-8)
@@ -95,6 +100,7 @@ export function resumeText(answer: ChatEntry) {
     answer.text
       ? '请接着上次的要求和已收到的内容继续，保留已经确认的结果。'
       : '请继续处理上次未完成的要求。',
+    files ? '本机已收到 ' + files + ' 份成果，先核对保留的版本，不要重复生成。' : '',
     completed.length ? '上次已有完成记录的步骤包括 ' + display(completed) + '。' : '',
     unknown.length ? '这些步骤还没有可靠的完成记录，请先核对实际状态 ' + display(unknown) + '。' : '',
     carries

@@ -75,3 +75,34 @@
   width: 100%;
   min-width: 0;
 }
+.ly-resume-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-resume-tail summary {
+  cursor: pointer;
+  min-height: 30px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.ly-resume-tail p {
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--text);
+  margin: 4px 0 9px;
+  max-height: 28dvh;
+  overflow: auto;
+  line-height: 1.65;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .ly-resume-tail summary,
+  .ly-paused-card button {
+    min-height: 44px;
+    line-height: 44px;
+  }
+}

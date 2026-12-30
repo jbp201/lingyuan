@@ -38,6 +38,7 @@ import { peerKey, spaceKey, threadSpace } from '../sync/wire'
 import { Empty, IconButton, Page, Spinner } from './primitives'
 import { DeviceActions } from './DeviceActions'
 import { PlanLinks } from './PlanLinks'
+import RecoveryShelf from '../recovery/Shelf'
 import { DraftShelf } from './DraftShelf'
 import { useTasks } from './useTasks'
 import { ThreadMenu } from './Thread'
@@ -310,6 +311,9 @@ export default function TaskCenter() {
       )}
       <PlanLinks />
       <DeviceActions />
+      {!q && !picking && (!device || device === 'local') && (
+        <RecoveryShelf project={project || undefined} />
+      )}
       <DraftShelf />
       {(!mobile || tasks.length > 0 || reset) && (
         <div className="ly-task-controls">

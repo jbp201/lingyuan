@@ -1,0 +1,110 @@
+.ly-remind-closed,
+.ly-recovery-sheet :is(.ly-recovery-row header, .ly-recovery-row footer, .ly-recovery-undo) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ly-remind-closed {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 9px 13px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--text);
+}
+.ly-remind-closed b {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-remind-closed:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.ly-remind-closed span:last-child,
+.ly-recovery-sheet .text-btn,
+.ly-recovery-row small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ly-remind-closed span:last-child,
+.ly-recovery-undo button {
+  margin-inline-start: auto;
+  color: var(--accent);
+}
+.ly-remind-closed small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-recovery-undo {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-recovery-row {
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+.ly-recovery-row + .ly-recovery-row {
+  border-top: 1px solid var(--line);
+}
+.ly-recovery-row header {
+  justify-content: space-between;
+}
+.ly-recovery-title {
+  text-align: start;
+  font-size: 15px;
+  font-weight: 590;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ly-recovery-title:hover {
+  color: var(--accent);
+}
+.ly-recovery-row small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-recovery-row p {
+  margin-block: 7px;
+  color: var(--text);
+  font-size: 14px;
+}
+.ly-recovery-row p[data-attention='true'] {
+  font-weight: 580;
+}
+.ly-recovery-row footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.ly-recovery-sheet .text-btn {
+  min-height: 34px;
+  padding: 6px 9px;
+}
+.ly-recovery-sheet .ly-recovery-row footer .text-btn:first-child:not(:last-child) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border-radius: 8px;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .ly-remind-closed {
+    padding: 9px 12px;
+    flex-wrap: wrap;
+  }
+  .ly-remind-closed small {
+    order: 3;
+    width: 100%;
+    padding-left: 26px;
+  }
+  .ly-recovery-row footer {
+    flex-wrap: wrap;
+  }
+  .ly-recovery-sheet .text-btn,
+  .ly-recovery-row .icon-btn {
+    min-height: 44px;
+  }
+  .ly-recovery-row .icon-btn {
+    min-width: 44px;
+  }
+}

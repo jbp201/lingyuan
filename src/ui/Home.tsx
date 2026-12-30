@@ -18,6 +18,7 @@ import { Composer } from './Composer'
 import { DeviceActions } from './DeviceActions'
 import { useDraftList } from '../core/drafts'
 import { DraftShelf } from './DraftShelf'
+import RecoveryShelf from '../recovery/Shelf'
 import { Attention, ContinueWork } from './Continuity'
 import { defaultLayout, modes, promptNames, shortcut, starters } from './layout'
 import { icons } from './navigation'
@@ -100,6 +101,7 @@ export function Home() {
         </div>
         <div className="ly-start-library">
           <Attention />
+          <RecoveryShelf project={project} folder={folder?.id} />
           <DeviceActions home />
           {(!!fixed.length || managing) && (
             <HomePins
