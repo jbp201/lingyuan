@@ -165,7 +165,7 @@ async function attributes(repo: Repository, files: RepositoryPath[], target: str
           (['filter', 'working-tree-encoding', 'ident'].includes(key) &&
             !['unspecified', 'unset'].includes(value))
         )
-          throw Error('切换涉及二进制或需要专用转换的文件。请在项目原有 Git 工具中处理。')
+          throw Error('涉及二进制或需要专用转换的文件。请在项目原有 Git 工具中处理。')
       }
     }
   }
@@ -187,7 +187,7 @@ async function workingFiles(repo: Repository, edits: IndexEdit[]) {
   for (const edit of edits) {
     const file = await readDisk(repo.root, edit.path)
     if (!edit.before) {
-      if (file) throw Error('目标文件与本机已有内容重名，已停止切换。请先检查 ' + edit.path)
+      if (file) throw Error('目标文件与本机已有内容重名，已停止操作。请先检查 ' + edit.path)
       proof.push('')
     } else {
       if (!file) throw changed()
@@ -203,7 +203,7 @@ export async function inspectCheckout(repo: Repository, target: string) {
   const status = await gitSummary(repo.root, repo.reader)
   const local = new Set(status.files.map((f) => f.path.normalize('NFC').toLowerCase()))
   const conflict = files.find((f) => local.has(f.path.normalize('NFC').toLowerCase()))
-  if (conflict) throw Error('「' + conflict.path + '」有未提交的修改，切换会影响它。请先提交或另存。')
+  if (conflict) throw Error('「' + conflict.path + '」有未提交的修改，本次操作会影响它。请先提交或另存。')
   await attributes(repo, files, target)
   const previews = await reviewFiles(repo, edits)
   const proofs = await workingFiles(repo, edits)

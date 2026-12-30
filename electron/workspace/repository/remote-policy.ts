@@ -1,3 +1,4 @@
+import { checkAdvancePolicy } from './fast-forward'
 import type { RemoteOverview, RemoteEntry } from '../../../src/code/contracts'
 import { address, endpointURL } from '../../../src/code/repository/remotes'
 import { ordinaryRef, repository, type Repository } from '../git-policy'
@@ -172,17 +173,7 @@ export async function externalPolicy(
     )
       throw Error('检测到专用推送策略，请在原 Git 工具中执行。')
   }
-  if (kind === 'advance') {
-    if (
-      (await exists(repo, [
-        '--get-regexp',
-        '^merge\\.(verifysignatures|autostash)$',
-        '!^(no|off|false|0)$',
-      ])) ||
-      (await exists(repo, ['--get-all', prefix + 'mergeoptions']))
-    )
-      throw Error('此分支有额外合并策略，请在原有 Git 工具中继续。')
-  }
+  if (kind === 'advance') await checkAdvancePolicy(repo)
 }
 
 export async function remoteOverview(root: Root): Promise<RemoteOverview> {

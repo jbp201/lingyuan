@@ -41,6 +41,7 @@ import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
 import { projectTools } from './tools'
 import { afterCheckout, checkDrafts } from './repository/editor'
+import type { WorktreeComparison } from './worktrees/return/types'
 import { address, endpointURL, localRequest } from './repository/remotes'
 
 export type { WorkspaceContext } from './contracts'
@@ -165,6 +166,7 @@ export class CodeWorkspace {
   #repositoryPlan?: string
   #remotePlan?: string
   #worktreePlan?: string
+  #worktreeReturn?: { id: string; proof: string }
   #clonePlan?: { id: string; proof: string }
   #turnPlans = new WeakMap<TurnPlan, { lease: string; id: string; paths: string[] }>()
   #redoing?: AbortController
@@ -594,6 +596,75 @@ export class CodeWorkspace {
   }
   repositoryWorktrees(lease = this.#lease()) {
     return this.#call({ type: 'repositoryWorktrees', lease })
+  }
+  async compareWorktree(folderId: string, lease = this.#lease()): Promise<WorktreeComparison> {
+    this.#gitAvailable()
+    const project = this.assertCurrent(lease)
+    if (project.kind !== 'desktop') throw Error('请在本机仓库查看任务差异。')
+    this.#worktreeReturn = undefined
+    const drafts = this.#state.tabs.filter(dirty).map((tab) => tab.path)
+    const plan = await this.#call({ type: 'worktreeCompare', lease, folderId, drafts })
+    if (plan.status === 'ready' && project.id === plan.primaryId) {
+      try {
+        this.#available()
+        checkDrafts(this.#state.tabs, plan.files)
+      } catch (error) {
+        return {
+          ...plan,
+          status: 'blocked',
+          reason: error instanceof Error ? error.message : '原仓库仍有任务或文件正在编辑，请稍后再试。',
+        }
+      }
+      this.#worktreeReturn = { id: plan.id, proof: JSON.stringify(plan) }
+    }
+    return plan
+  }
+  worktreeCommits(plan: WorktreeComparison, offset: number) {
+    return this.#call({ type: 'worktreeCommits', id: plan.id, lease: plan.lease, offset })
+  }
+  worktreeDifference(plan: WorktreeComparison, path: string) {
+    return this.#call({
+      type: 'worktreeDifference',
+      id: plan.id,
+      lease: plan.lease,
+      path: relativeName(path),
+    })
+  }
+  async mergeWorktree(plan: WorktreeComparison) {
+    const { lease } = plan
+    const project = this.assertCurrent(lease)
+    if (
+      project.kind !== 'desktop' ||
+      project.id !== plan.primaryId ||
+      plan.status !== 'ready' ||
+      this.#worktreeReturn?.proof !== JSON.stringify(plan)
+    )
+      throw Error('请在原仓库重新核对要合入的任务。')
+    this.#worktreeReturn = undefined
+    const tabs = this.#state.tabs
+    try {
+      this.#available()
+      checkDrafts(tabs, plan.files)
+    } catch (error) {
+      await this.discard(plan).catch(() => {})
+      throw error
+    }
+    this.#focus++
+    this.#set({ writing: true, error: '' })
+    try {
+      const receipt = await this.#call({ type: 'worktreeMerge', lease, id: plan.id })
+      try {
+        const { update, notice } = await afterCheckout(this, lease, receipt.files, tabs)
+        this.#set(update)
+        if (notice) receipt.notice = notice
+        await this.refresh()
+      } catch {
+        receipt.notice = '任务提交已合入，请刷新项目，核对原仓库的工作文件。'
+      }
+      return receipt
+    } finally {
+      if (this.project?.lease === lease) this.#set({ writing: false })
+    }
   }
   async prepareWorktree(intent: WorktreeIntent, lease = this.#lease()) {
     this.#gitAvailable()
@@ -1184,6 +1255,7 @@ export class CodeWorkspace {
     )
   }
   async discard(plan: Pick<ChangePlan, 'lease' | 'id'>): Promise<void> {
+    if (this.#worktreeReturn?.id === plan.id) this.#worktreeReturn = undefined
     if (this.project?.lease === plan.lease)
       await this.#call({ type: 'discard', lease: plan.lease, planId: plan.id })
   }

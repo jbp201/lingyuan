@@ -8,6 +8,7 @@ import { repository } from '../git-policy'
 import { bind, checkPool, inspectLink, linked } from './layout'
 import { checkAttributes, destination, drift, empty, request, snapshot, startPoint } from './snapshot'
 import type { WorktreeStore } from './store'
+import { WorktreeReturn } from './return'
 
 type Pending = { intent: WorktreeIntent; target: Root; plan: WorktreePlan; proof: string }
 const expired = () => Error('工作树审阅已失效，请重新选择空目录并核对。')
@@ -16,18 +17,23 @@ const expired = () => Error('工作树审阅已失效，请重新选择空目录
 // failure never triggers worktree remove, branch deletion, pruning or repair.
 export class WorktreeActions {
   private pending?: Pending
+  readonly integration: WorktreeReturn
   constructor(
     private readonly source: Root,
     private readonly store: WorktreeStore,
     private readonly owner: string,
     private readonly pick: () => Promise<string | null>,
     private readonly valid: () => void,
-  ) {}
+  ) {
+    this.integration = new WorktreeReturn(source, store, valid)
+  }
   clear() {
     this.pending = undefined
+    this.integration.clear()
   }
   discard(id: string) {
     if (this.pending?.plan.id === id) this.clear()
+    this.integration.discard(id)
   }
   list() {
     return this.store.inspect(this.source)

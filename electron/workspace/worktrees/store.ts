@@ -13,6 +13,7 @@ import {
   expired,
   inspectLink,
   linked,
+  realDirectory,
   verifyGitRoot,
   type LinkProof,
 } from './layout'
@@ -167,6 +168,52 @@ export class WorktreeStore {
     }
     this.valid()
     return { primary: { id: home.project.id, name: home.project.name }, entries }
+  }
+  /** Bind the exact pair selected in this profile. A missing task grant
+   * permits only a read-only comparison in an already open primary repo.
+   * Never infer the task path from a Git marker or a renderer argument. */
+  async comparison(
+    root: Root,
+    id: string,
+  ): Promise<{ primary: Root; task?: Root; entry: Entry; reason?: string }> {
+    this.valid()
+    if (!identity(id) || (linked(root) && root.project.id !== id)) throw missing()
+    await verifyGitRoot(root)
+    const primary = commonRoot(root)
+    const entry = (await this.records()).find(
+      (row) => row.id === id && row.primaryId === primary.project.id,
+    )
+    if (!entry) throw missing()
+    const saved = await this.folders.reopen(primary.project.id)
+    if (
+      saved.node !== primary.node ||
+      saved.base !== primary.base ||
+      (await realDirectory(metadata(primary))) !== entry.proof.commonNode
+    )
+      throw expired()
+    this.valid()
+    if (!(await this.folders.list()).some((row) => row.id === id)) {
+      if (linked(root)) throw missing()
+      return {
+        primary,
+        entry,
+        reason: '任务目录的授权已移除。仅展示原仓库内登记分支的差异，请先重新授权原任务目录。',
+      }
+    }
+    try {
+      const task = await this.folders.reopen(id)
+      if (linked(root) && (task.base !== root.base || task.node !== root.node)) throw expired()
+      await this.assertRegistration(primary, task, entry)
+      return { primary, task, entry }
+    } catch {
+      this.valid()
+      if (linked(root)) throw expired()
+      return {
+        primary,
+        entry,
+        reason: '任务目录、分支或双向登记已变化。只能对照原仓库内的分支，请先核对工作树位置。',
+      }
+    }
   }
   async open(root: Root, id: string) {
     this.valid()

@@ -218,6 +218,26 @@ export function createWorkspaceService(
       }
       case 'worktreePrepare':
         return worktrees.prepare(action.intent)
+      case 'worktreeCompare':
+        return worktrees.integration.review(action.folderId, action.drafts)
+      case 'worktreeCommits':
+        return worktrees.integration.commits(action.id, action.offset)
+      case 'worktreeDifference':
+        return worktrees.integration.difference(action.id, action.path)
+      case 'worktreeMerge': {
+        const result = await worktrees.integration.merge(action.id)
+        const live = validate(action.lease)
+        log.clear()
+        branches.clear()
+        worktrees.clear()
+        remote.clear()
+        commands.clear()
+        gitLists.clear()
+        edits.clear()
+        git.dispose()
+        live.git = new LocalGitReview(root, () => validate(root.project.lease))
+        return result
+      }
       case 'worktreeApply': {
         const result = await worktrees.apply(action.id)
         validate(action.lease)

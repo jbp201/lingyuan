@@ -1,0 +1,293 @@
+.lyw-row .lywi-controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+}
+.lywi-controls strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.lywi-controls .text-btn {
+  min-height: 34px;
+  font-size: 13px;
+  padding-inline: 6px;
+}
+.sheet-modal.lywi-dialog[open] {
+  width: min(985px, calc(100vw - 30px));
+  max-height: min(88dvh, 865px);
+}
+.lywi-dialog > .modal-title p {
+  overflow-wrap: anywhere;
+  max-height: 3.1em;
+  overflow: auto;
+}
+.lywi-dialog > .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 125px;
+  padding-block: 6px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.lywi-dialog p {
+  margin: 0;
+}
+.lywi-dialog bdi,
+.lywi-dialog code {
+  font-family: var(--mono, monospace);
+}
+.lywi-dialog .lywi-refs,
+.lywi-changes {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.lywi-refs > div {
+  padding: 12px;
+  border-radius: 11px;
+  background: var(--panel);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 5px 7px;
+  align-items: center;
+}
+.lywi-refs svg {
+  color: var(--accent);
+}
+.lywi-refs span,
+.lywi-refs code,
+.lywi-ref-detail,
+.lywi-notes small,
+.lywi-caption small,
+.lywi-muted,
+.lywi-success p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lywi-refs bdi {
+  grid-column: 1/-1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.lywi-refs code {
+  grid-column: 3;
+  grid-row: 1;
+  user-select: text;
+}
+.lywi-ref-detail summary {
+  cursor: pointer;
+  padding-block: 3px;
+}
+.lywi-ref-detail summary:hover {
+  color: var(--accent);
+}
+.lywi-ref-detail dl {
+  margin: 4px 0;
+}
+.lywi-ref-detail dl > div {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+}
+.lywi-ref-detail dd {
+  margin: 0;
+  font-family: var(--mono, monospace);
+  user-select: text;
+}
+.lywi-dialog .lywi-alert {
+  border-radius: 9px;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+  font-size: 13px;
+  padding: 8px 11px;
+  line-height: 1.6;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lywi-dialog .modal-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lywi-dialog .modal-foot > .lywi-alert {
+  flex-basis: 100%;
+  max-height: 5.5em;
+  overflow: auto;
+}
+.lywi-changes {
+  align-items: start;
+}
+.lywi-changes > section {
+  min-width: 0;
+}
+.lywi-caption,
+.lywi-pages,
+.lywi-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lywi-caption {
+  justify-content: space-between;
+  min-height: 34px;
+}
+.lywi-commits,
+.lywi-files {
+  overflow: auto;
+  max-height: 32dvh;
+  overscroll-behavior: contain;
+}
+.lywi-commits {
+  border-top: 1px solid var(--line);
+}
+.lywi-commits details {
+  border-bottom: 1px solid var(--line);
+  padding-block: 3px;
+}
+.lywi-commits summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 5px;
+  border-radius: 7px;
+}
+.lywi-commits summary:hover {
+  background: var(--hover);
+}
+.lywi-commits summary span {
+  flex: 1;
+  min-width: 0;
+  user-select: text;
+}
+.lywi-commits summary svg,
+.lywi-commits code,
+.lywi-pages button {
+  flex: none;
+}
+.lywi-commits summary svg {
+  color: var(--accent);
+}
+.lywi-commits code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lywi-commits details > code {
+  display: block;
+  padding: 6px;
+  user-select: text;
+}
+.lywi-commits p,
+.lywi-files p,
+.lywi-changes section > p {
+  padding-block: 8px;
+  color: var(--muted);
+}
+.lywi-changes .lyc-input {
+  width: 100%;
+  margin-bottom: 8px;
+  min-height: 36px;
+}
+.lywi-notes {
+  display: grid;
+  gap: 4px;
+  margin-top: 3px;
+  padding: 11px 13px;
+  background: var(--panel);
+  border-radius: 10px;
+}
+.lywi-notes p {
+  font-weight: 540;
+}
+.lywi-wait,
+.lywi-success {
+  justify-content: center;
+  color: var(--muted);
+  min-height: 150px;
+}
+.lywi-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.lywi-success svg {
+  color: var(--success);
+}
+.lywi-success strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+@media (max-width: 730px) {
+  .sheet-modal.lywi-dialog[open] {
+    width: calc(100vw - 8px);
+    max-height: 95dvh;
+  }
+  .lywi-dialog > :is(.modal-title, .modal-scroll, .modal-foot) {
+    padding-inline: 12px;
+  }
+  .lywi-dialog > .modal-scroll {
+    gap: 8px;
+  }
+  .lywi-dialog .lywi-refs,
+  .lywi-changes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .lywi-refs > div {
+    padding: 9px 10px;
+    gap: 4px 6px;
+  }
+  .lywi-refs bdi {
+    font-size: 13px;
+  }
+  .lywi-commits,
+  .lywi-files {
+    max-height: 28dvh;
+  }
+  .lywi-commits summary,
+  .lywi-files button,
+  .lywi-dialog .modal-foot .btn,
+  .lywi-pages button,
+  .lywi-controls .text-btn {
+    min-height: 40px;
+  }
+  .lyw-panel .lyw-row {
+    flex-wrap: wrap;
+  }
+  .lyw-row .lywi-controls {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+  .lywi-dialog .modal-foot .btn {
+    padding-inline: 9px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .lywi-dialog .modal-foot {
+    gap: 6px;
+  }
+}
+@media (max-width: 385px) {
+  .lywi-dialog .modal-foot .btn svg {
+    display: none;
+  }
+  .lywi-dialog .modal-foot .btn {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .lywi-commits summary {
+    flex-wrap: wrap;
+  }
+  .lywi-commits summary span {
+    min-width: 120px;
+  }
+}

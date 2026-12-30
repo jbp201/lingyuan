@@ -50,7 +50,7 @@ async function ordinary(path: string) {
   if (info && (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1n)) throw unsupported()
 }
 
-async function verifyLayout(tree: Root) {
+export async function verifyLayout(tree: Root) {
   await verifyGitRoot(tree)
   const root = commonRoot(tree)
   const base = metadata(root)
@@ -92,6 +92,8 @@ async function verifyLayout(tree: Root) {
 }
 
 export type GitInvocation = {
+  /** Revalidate local authorization after asynchronous root checks. */
+  beforeSpawn?: () => void
   input?: string | Buffer
   /** For configuration policy checks, expose only a match, never the value. */
   presenceOnly?: boolean
@@ -162,6 +164,7 @@ async function execute(root: Root, reader: Reader, args: string[], options: GitI
     env.GIT_AUTHOR_EMAIL = env.GIT_COMMITTER_EMAIL = options.identity.email
   }
   const result = await new Promise<Buffer>((resolve, reject) => {
+    options.beforeSpawn?.()
     const child = spawn(reader.binary, [...flags, ...args], {
       cwd: root.base,
       env,

@@ -6,6 +6,9 @@ import type { CodeWorkspace } from '../workspace'
 import { problem } from '../repository/History'
 import type { WorktreeList, WorktreePlan } from './contracts'
 import './worktrees.css'
+import { TaskReviewDialog } from './return/Review'
+import { takeReview } from './return/handoff'
+import type { TaskReview } from './return/types'
 
 type Props = {
   workspace: CodeWorkspace
@@ -32,6 +35,7 @@ export function Worktrees({ workspace, lease, overview, busy, drafts, refresh }:
   const [progress, work] = useState(false)
   const [created, remember] = useState('')
   const [expanded, expand] = useState(false)
+  const [comparison, compare] = useState<TaskReview>()
   const mounted = useRef(false)
   const pending = useRef<WorktreePlan | undefined>(undefined)
   const running = useRef(false)
@@ -50,6 +54,8 @@ export function Worktrees({ workspace, lease, overview, busy, drafts, refresh }:
   const picked = bases.includes(base) ? base : overview.branch
   useEffect(() => {
     mounted.current = true
+    const pendingReturn = takeReview(workspace, lease)
+    if (pendingReturn) compare(pendingReturn)
     return () => {
       mounted.current = false
       if (pending.current) void workspace.discard(pending.current).catch(() => {})
@@ -258,23 +264,36 @@ export function Worktrees({ workspace, lease, overview, busy, drafts, refresh }:
                         </p>
                       )}
                     </div>
-                    {current ? (
-                      <strong>
-                        <Check size={14} />
-                        当前
-                      </strong>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn sm"
-                        aria-label={'打开工作树 ' + item.branch}
-                        disabled={disabled || item.status !== 'ready'}
-                        onClick={() => switchTo(item.id)}
-                      >
-                        打开
-                        <ArrowRight size={14} />
-                      </button>
-                    )}
+                    <div className="lywi-controls">
+                      {(!linked || current) && (
+                        <button
+                          type="button"
+                          className="text-btn"
+                          aria-label={'查看任务差异 ' + item.branch}
+                          disabled={disabled}
+                          onClick={() => compare({ folderId: item.id })}
+                        >
+                          查看差异
+                        </button>
+                      )}
+                      {current ? (
+                        <strong>
+                          <Check size={14} />
+                          当前
+                        </strong>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={'打开工作树 ' + item.branch}
+                          disabled={disabled || item.status !== 'ready'}
+                          onClick={() => switchTo(item.id)}
+                        >
+                          打开
+                          <ArrowRight size={14} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )
               })}
@@ -285,6 +304,16 @@ export function Worktrees({ workspace, lease, overview, busy, drafts, refresh }:
       <p className="lyw-note">
         仅列出此资料空间内由灵元创建的工作树。一次使用一个目录，切换前请结束当前任务。各目录的草稿分别保留，返回原仓库不会删除工作树。
       </p>
+      {comparison && (
+        <TaskReviewDialog
+          selection={comparison}
+          lease={lease}
+          workspace={workspace}
+          drafts={drafts}
+          close={() => compare(undefined)}
+          refresh={refresh}
+        />
+      )}
       {plan && (
         <Modal
           title="确认创建工作树"

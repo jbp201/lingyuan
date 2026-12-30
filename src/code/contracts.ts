@@ -1,6 +1,7 @@
 import type { TurnPlan, TurnQuery, TurnReport, TurnSelection } from './turns/contracts'
 import type { RestoreBlock } from './timeline'
 import type { WorktreeIntent, WorktreePlan, WorktreeList, WorktreeReceipt } from './worktrees/contracts'
+import type { WorktreeComparison, WorktreeMerged, CommitPage } from './worktrees/return/types'
 export type * from './worktrees/contracts'
 import type {
   ClonePlan,
@@ -244,6 +245,10 @@ interface Calls {
   repositoryWorktrees: [Bound, WorktreeList]
   worktreePrepare: [Bound & { intent: WorktreeIntent }, WorktreePlan | null]
   worktreeApply: [Bound & { id: string }, WorktreeReceipt]
+  worktreeCompare: [Bound & { folderId: string; drafts: string[] }, WorktreeComparison]
+  worktreeCommits: [Bound & { id: string; offset: number }, CommitPage]
+  worktreeDifference: [Bound & { id: string; path: string }, string]
+  worktreeMerge: [Bound & { id: string }, WorktreeMerged]
   repositoryHistory: [Bound & { cursor?: string }, RepositoryHistory]
   repositoryCommit: [Bound & { id: string; index: number }, RepositoryCommit]
   repositoryPatch: [Bound & { id: string; index: number; path: string }, string]

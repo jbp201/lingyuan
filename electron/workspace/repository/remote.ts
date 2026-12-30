@@ -1,3 +1,4 @@
+import { fastForward } from './fast-forward'
 import { randomUUID } from 'node:crypto'
 import type { GitReviewFile, RemoteIntent, RemotePlan, RemoteReceipt } from '../../../src/code/contracts'
 import { address, endpointURL } from '../../../src/code/repository/remotes'
@@ -130,25 +131,7 @@ async function advance(check: Checked, guard: Guard): Promise<RemoteReceipt> {
   const { repo, plan, before } = check
   if (!plan.targetHead || (await tracking(repo, plan.remote, plan.target)) !== plan.targetHead)
     throw changedRemote()
-  ensureState(before, await gitState(repo, true))
-  guard.valid()
-  await repo
-    .run([
-      'merge',
-      '--ff-only',
-      '--no-overwrite-ignore',
-      '--no-autostash',
-      '--no-stat',
-      '--no-edit',
-      '--quiet',
-      plan.targetHead,
-    ])
-    .catch(() => {
-      throw Error('Git 未能确认快进。请检查文件冲突与本机策略，刷新后核对实际状态。')
-    })
-  const after = await gitState(repo, true)
-  if (after.location !== before.location || after.ref !== before.ref || after.head !== plan.targetHead)
-    throw Error('快进后分支状态又发生变化，请刷新并核对已打开的文件。')
+  await fastForward(repo, before, plan.targetHead, guard.valid)
   return {
     kind: 'advance',
     message: '已快进 ' + plan.count + ' 个提交，更新 ' + plan.files.length + ' 个文件。',
