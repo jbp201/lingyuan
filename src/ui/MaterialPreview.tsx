@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, Check, Copy, FileText, RotateCcw, Scissors, Search, ShieldCheck } from 'lucide-react'
 import { copyText } from '../core/clipboard'
-import { data, go, id, openStudio, safeError, scope, short, update } from '../core/app'
+import { data, go, id, openStudio, safeError, scope, short, threadById, ui, update } from '../core/app'
 import type { Attachment, Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
@@ -68,13 +68,24 @@ export default function MaterialPreview({
     if (!hit || verifying) return
     wait(true)
     const owner = scope()
+    const thread = hit.source.kind === 'pdf' && ui().page === 'thread' ? threadById(ui().thread) : undefined
+    const field = input.current
+    const range =
+      field && value === hit.quote && displayed(hit.quote).startsWith(field.value)
+        ? { start: field.selectionStart, end: field.selectionEnd }
+        : undefined
     try {
-      const { verifySelection } = await import('../knowledge/evidence')
+      const { verifySelection, sourceLocator } = await import('../knowledge/evidence')
       await verifySelection(owner, data().notes, [hit])
-      if (owner !== scope() || !input.current) return
+      if (owner !== scope() || !input.current || (thread && ui().thread !== thread.id)) return
       close()
       if (hit.source.kind === 'note') go('library', { noteId: hit.source.originId })
-      else openStudio({ kind: hit.source.kind, itemId: hit.source.originId, locator: hit.locator })
+      else
+        openStudio({
+          kind: hit.source.kind,
+          itemId: hit.source.originId,
+          locator: sourceLocator(hit, undefined, { owner, thread, range }),
+        })
     } catch (e) {
       fail(
         safeError(e).includes('原件')

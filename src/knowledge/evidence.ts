@@ -5,6 +5,7 @@ import { typeLabel } from './contract'
 import type { KnowledgeHit, KnowledgeProps } from './contract'
 import { availability, check } from './freshness'
 import { chosenSources, readParts } from './storage'
+export { sourceLocator } from '../studio/pdf/proof/target'
 
 export const maxSelections = 10
 export const labelOf = (hit: KnowledgeHit) => hit.source.title + ' · ' + hit.label
@@ -105,7 +106,15 @@ export async function verifySelection(
         !original ||
         hit.revision !== index.revision ||
         hit.quote !== original.quote ||
-        hit.label !== original.label
+        hit.label !== original.label ||
+        hit.source.kind !== index.source.kind ||
+        hit.source.originId !== index.source.originId ||
+        (index.source.kind === 'pdf' &&
+          (hit.kind !== original.kind ||
+            hit.locator?.page !== original.locator?.page ||
+            (!!hit.pdfAnchor &&
+              (hit.pdfAnchor.offset !== original.pdfAnchor?.offset ||
+                hit.pdfAnchor.stamp !== original.pdfAnchor?.stamp))))
       )
         throw stale()
     }

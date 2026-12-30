@@ -9,6 +9,17 @@ export interface StudioLocator {
   offset?: number
   length?: number
   sourceKey?: string
+  /** One local navigation only. Never persist the excerpt or draft route
+   * in PDF notes, the source index, a publication or a linked device. */
+  pdfTarget?: {
+    layer: 'pdf' | 'ocr' | 'annotation'
+    quote?: string
+    selection?: string
+    selectionOffset?: number
+    fileStamp?: string
+    pageStamp?: string
+    back?: { owner: string; thread: string; created: number }
+  }
 }
 
 export interface StudioFile {

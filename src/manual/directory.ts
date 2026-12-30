@@ -72,6 +72,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['slide-composition', '用大纲制作演示', '页数、版式、备注和可编辑图表', 'studio', '打开科研办公'],
   ['writing', '并排写作', '选段改写、逐处核对、回复入稿与 Word', 'studio', '打开科研办公'],
   ['return-review', '跨设备返修', '选一章发给手机、回稿、逐处比较和合并', 'studio', '打开科研办公'],
+  ['pdf-evidence', '回到 PDF 原句', '对照原版、核对同页重复位置、引用到草稿', 'studio', '打开科研办公'],
   ['reading', '多篇研读与回查', '多篇对照、原句、题录、文稿和证据表', 'studio', '进入科研办公'],
   ['paper-cards', '对话题录', '检索来源、DOI 核对、比较文献库和引用导出', 'home', '打开对话'],
   ['screening', '文献筛选与复核', '批量归并、题摘初筛、全文核对、复核差异与计数', 'studio', '打开科研办公'],

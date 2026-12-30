@@ -1,0 +1,131 @@
+.lypq-bar,
+.lypq-locate,
+.lypq-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lypq-bar {
+  flex: none;
+  padding: 5px 14px;
+  color: var(--x-ink);
+  background: var(--x-panel);
+  border-bottom: 1px solid var(--x-line);
+  font-size: 13px;
+}
+.lypq-bar > span,
+.lypq-locate {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.lypq-locate {
+  text-align: left;
+  color: var(--x-accent);
+  min-height: 36px;
+  font-size: 13px;
+}
+.lypq-locate svg {
+  flex: none;
+}
+.lypq-locate:hover span {
+  text-decoration: underline;
+}
+.lypq-row {
+  flex-wrap: wrap;
+}
+.lypq-row small {
+  color: var(--x-muted);
+  margin-left: auto;
+}
+.lypq-quote strong,
+.lypq-context,
+.lypq-options button,
+.lypq-quote pre,
+.lypq-past {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.lypq-caution {
+  color: color-mix(in srgb, var(--x-ink) 34%, #b67209);
+}
+.lypq-context {
+  font-size: 13px;
+  color: var(--x-muted);
+}
+.lypq-quote .lypq-context textarea {
+  margin: 7px 0;
+  border-left: 3px solid var(--x-accent);
+  line-height: 1.58;
+  background: var(--x-tint);
+  color: var(--x-ink);
+  font-size: 15px;
+}
+.lypq-quote,
+.lypq-options {
+  font-size: 14px;
+}
+.lypq-quote summary {
+  cursor: pointer;
+  color: var(--x-accent);
+}
+.lypq-quote pre {
+  margin: 8px 0;
+  padding: 10px;
+  max-height: 190px;
+  overflow: auto;
+  font: inherit;
+  background: var(--x-panel);
+}
+.lypq-options > button:not(.lyx-btn) {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 13px 7px;
+  border-bottom: 1px solid var(--x-line);
+  line-height: 1.7;
+}
+.lypq-options > button:hover {
+  background: var(--x-hover);
+}
+.lypq-options strong {
+  display: block;
+  color: var(--x-muted);
+  font-size: 12px;
+}
+.lypq-options mark {
+  background: #efb52b59;
+  color: inherit;
+}
+.lyx-pdf-page .lyrd-layer[data-selectable='false'] {
+  user-select: none;
+  pointer-events: none;
+}
+.lyx-pdf-page .lyrd-layer ::selection {
+  background: #0b897c4a;
+  color: transparent;
+}
+@media (max-width: 560px) {
+  .lypq-bar {
+    padding: 4px 8px;
+    gap: 5px;
+  }
+  .lypq-locate {
+    gap: 5px;
+  }
+  .lyx-studio .lypq-bar .lyx-btn {
+    min-height: 38px;
+    padding-inline: 7px;
+  }
+  .lyx-dialog:has(.lypq-quote) .lyx-dialog-frame > footer {
+    gap: 5px;
+    padding-inline: 10px;
+  }
+  .lyx-dialog:has(.lypq-quote) .lyx-dialog-frame > footer .lyx-btn {
+    font-size: 12px;
+    padding-inline: 7px;
+    min-height: 39px;
+  }
+}

@@ -32,6 +32,7 @@ import {
 import { Capture } from './Capture'
 import { location } from './audit'
 import { verify, type Verification } from './verify'
+import { sourceLocator } from '../../studio/pdf/proof/target'
 
 interface Props {
   api: WorkspaceProps
@@ -87,11 +88,19 @@ export function StudyPane({ api, review, row, change, remove, back, go }: Props)
     change({ evidence: next })
   }
   const original = (item: Support) => {
-    if (item.pdf) api.open('pdf', item.pdf, { page: item.page })
+    if (item.pdf)
+      api.open('pdf', item.pdf, {
+        page: item.page,
+        pdfTarget: {
+          layer: item.type === 'ocr' ? 'ocr' : 'pdf',
+          quote: item.quote,
+          fileStamp: item.documentStamp,
+        },
+      })
     else if (item.hit) {
-      const { source, locator } = item.hit
+      const { source } = item.hit
       if (source.kind === 'note') api.openNote?.(source.originId)
-      else api.open(source.kind, source.originId, locator)
+      else api.open(source.kind, source.originId, sourceLocator(item.hit, item.quote))
     } else if (origin) api.open(origin.kind, origin.workId, { sourceKey: origin.key })
   }
   const canOpen = (item: Support) =>

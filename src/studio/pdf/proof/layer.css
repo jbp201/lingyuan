@@ -1,0 +1,43 @@
+/* Position the transparent PDF.js runs over the rendered page, including rotated pages. */
+.lyrd-layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  overflow: clip;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  forced-color-adjust: none;
+  line-height: 1;
+  color: transparent;
+  user-select: text;
+}
+.lyrd-layer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.lyrd-layer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.lyrd-layer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+.lyrd-layer :is(span, br) {
+  position: absolute;
+  transform-origin: 0 0;
+  white-space: pre;
+  color: transparent;
+  user-select: text;
+  cursor: text;
+  font-size: calc(var(--font-height, 0px) * var(--lyrd-scale) * var(--min-font-size, 1));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size, 1)));
+}
+.lyrd-layer mark {
+  color: transparent;
+  background: #efb52b70;
+}
+.lyrd-layer ::selection {
+  color: transparent;
+  background: #5149d75e;
+}

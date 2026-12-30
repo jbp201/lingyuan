@@ -111,6 +111,7 @@ async function spreadsheet(book: Workbook, options: IndexOptions): Promise<Extra
 async function pdf(id: string, content: PdfNotes, options: IndexOptions): Promise<Extraction> {
   const { signal, scope, recognizeText, progress } = options
   const { openPdf, pageText, rasterPage } = await import('../studio/pdf/pdf')
+  const { stampOf } = await import('../studio/reading/documents')
   check(signal)
   const job = openPdf(await loadAttachment(id, scope))
   const parts: Passage[] = []
@@ -146,12 +147,27 @@ async function pdf(id: string, content: PdfNotes, options: IndexOptions): Promis
         ocr = !!text
       }
       if (!text) unreadablePages++
-      const add = (value: string, suffix: string, kind: Passage['kind']) => {
+      const add = (value: string, suffix: string, kind: Passage['kind'], stamp?: string, base = 0) => {
         chars += value.length
         checkLength(chars)
-        parts.push(...splitText(value, { label: label + suffix, kind, locator }))
+        const passages = splitText(
+          value,
+          { label: label + suffix, kind, locator },
+          stamp ? base : undefined,
+        )
+        if (stamp)
+          for (const part of passages) {
+            // Keep the old locator identity: rebuilding an index must not
+            // detach existing saved cards merely because offsets are available.
+            part.pdfAnchor = { offset: part.locator!.offset!, stamp }
+            part.locator = locator
+          }
+        parts.push(...passages)
       }
-      if (text) add(text, '', ocr ? 'ocr' : 'text')
+      if (text) {
+        const body = ocr && content.ocr?.[page]?.trim() ? content.ocr[page] : text
+        add(text, '', ocr ? 'ocr' : 'text', await stampOf(body), body.length - body.trimStart().length)
+      }
       if (content.notes[page]) add(content.notes[page], ' · 页边笔记', 'annotation')
       for (const mark of marks.get(page) || []) {
         if (mark.quote && !text.includes(mark.quote)) add(mark.quote, ' · 摘录', 'annotation')

@@ -40,6 +40,8 @@ export interface KnowledgeHit {
   url?: string
   ordinal?: number
   kind?: 'text' | 'ocr' | 'annotation' | 'data' | 'record'
+  /** UTF-16 position in this specific PDF page and text layer, if indexed. */
+  pdfAnchor?: { offset: number; stamp: string }
 }
 
 export interface KnowledgeSearchOptions {

@@ -12,7 +12,7 @@ import { errorText } from '../studio/model'
 import type { KnowledgeHit, KnowledgeProps, KnowledgeSource } from './contract'
 import { AddSources, type SourcePicker, type SourceTab } from './AddSources'
 import { EvidenceDesk, type EvidenceDraft } from './EvidenceDesk'
-import { maxSelections } from './evidence'
+import { maxSelections, sourceLocator } from './evidence'
 import type { CurrentIndex } from './freshness'
 import { Annotate, Reader, Result, type HitActions } from './Passages'
 import { Start } from './Start'
@@ -160,7 +160,7 @@ function Workspace({ api }: { api: KnowledgeProps }) {
   }
   const original = (source: KnowledgeSource, hit?: KnowledgeHit) => {
     if (source.kind === 'note') api.openNote(source.originId)
-    else api.openStudio({ kind: source.kind, itemId: source.originId, locator: hit?.locator })
+    else api.openStudio({ kind: source.kind, itemId: source.originId, locator: hit && sourceLocator(hit) })
   }
   const save = async (card: Evidence) => {
     await pin(scope, card)

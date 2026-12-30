@@ -1,7 +1,7 @@
 import type { StudioLocator } from '../studio/contract'
 import type { KnowledgeHit } from './contract'
 
-export type Passage = Pick<KnowledgeHit, 'quote' | 'label' | 'locator' | 'url' | 'kind'>
+export type Passage = Pick<KnowledgeHit, 'quote' | 'label' | 'locator' | 'url' | 'kind' | 'pdfAnchor'>
 export type PassageInfo = Omit<Passage, 'quote'>
 
 const punctuation = /[。！？；.!?;]\s*|\n+/g

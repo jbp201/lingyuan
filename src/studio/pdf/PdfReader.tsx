@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,7 +19,7 @@ import {
   Sparkles,
   Columns2,
 } from 'lucide-react'
-import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { PermissionFlag, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {
   Assistant,
   Button,
@@ -33,49 +33,105 @@ import {
 } from '../shared'
 import { loadAttachment } from '../library'
 import { blankPaper, errorText, type PdfNotes, type PdfMark, type PageRect, type Figure } from '../model'
-import { openPdf, pageText, rasterPage } from './pdf'
+import { openPdf, pageMapping, rasterPage } from './pdf'
 import { budget, regionImage } from '../media'
 import { libraryNote, turnRect } from './notebook'
 import { markPosition } from './anchors'
 import { AnnotationLayer, ClipToLibrary, draftMark, HighlightedText, MarkEditor } from './Annotations'
 import type { ReadingSeed } from '../reading/contract'
-import { SearchPdf, type PageHit } from './SearchPdf'
+import { SearchPdf } from './SearchPdf'
+import { stampOf } from '../reading/documents'
+import { NativeLayer, useSelection, type NativePage, type View } from './proof/NativeLayer'
+import { atLocation, type Quote } from './proof/target'
+import { ProofBar } from './proof/ProofBar'
+import { useTarget } from './proof/useTarget'
 import { PdfContents } from './PdfContents'
 import './reader.css'
 
 const ReadingRoom = lazy(() => import('../reading'))
+const QuoteDialog = lazy(() => import('./proof/QuoteDialog'))
 
 type Mode = 'page' | 'text' | 'notes'
 type Tool = 'find' | 'bookmarks' | 'assistant' | 'library'
 
-export default function PdfReader({ value, id, title, change }: EditorProps<PdfNotes>) {
+export default function PdfReader({ value, id, title, change, locator }: EditorProps<PdfNotes>) {
   const { scope, start, notify, run, recognizeText } = useStudio()
   const [doc, setDoc] = useState<PDFDocumentProxy>()
   const [problem, setProblem] = useState('')
   const [unlock, setUnlock] = useState<{ submit: (p: string) => void; retry: boolean }>()
-  const [mode, setMode] = useState<Mode>('page')
+  const [mode, setMode] = useState<Mode>(
+    locator?.pdfTarget?.layer === 'ocr'
+      ? 'text'
+      : locator?.pdfTarget?.layer === 'annotation'
+        ? 'notes'
+        : 'page',
+  )
   const [tool, setTool] = useState<Tool>()
   const [reading, read] = useState<ReadingSeed>()
   const [zoom, setZoom] = useState(1)
   const [turn, setTurn] = useState(0)
   const [pageInput, setInput] = useState('')
-  const [pageContent, setPageContent] = useState<{ n: number; text: string }>()
+  const [pageContent, setPageContent] = useState<NativePage>()
   const [mark, setMark] = useState<PdfMark>()
   const [overlap, chooseMark] = useState<PdfMark[]>()
-  const [useNative, preferNative] = useState(false)
-  const [result, highlight] = useState<PageHit>()
+  const [useNative, preferNative] = useState(locator?.pdfTarget?.layer === 'pdf')
+  const [request, highlight] = useState(locator?.pdfTarget ? locator : undefined)
+  const [selected, pick] = useState<Quote>()
+  const [intent, quote] = useState<Quote>()
+  const [allowed, allow] = useState(false)
+  const [stamp, fileStamp] = useState<string>()
+  const [lost, missing] = useState(false)
+  const [jump, repeat] = useState(0)
   const [drawing, setDrawing] = useState(false)
   const textNode = useRef<HTMLParagraphElement>(null)
-  const selection = useRef('')
-  const selectionStart = useRef(0)
   const password = useRef<HTMLInputElement>(null)
   const page = Math.max(1, Math.min(value.page, doc?.numPages ?? value.page))
   const marked = value.bookmarks.includes(page)
   const recognized = value.ocr?.[page]
-  const original = pageContent?.n === page ? pageContent.text : ''
+  const mapped = pageContent?.n === page ? pageContent : undefined
+  const original = mapped?.text ?? ''
   const layer = recognized && (!useNative || !original) ? 'ocr' : 'pdf'
   const content = layer === 'ocr' ? recognized! : original
-  const focus = result?.page === page && result.ocr === (layer === 'ocr') ? result : undefined
+  const locate = useTarget(request, page, doc?.numPages ?? 0, mapped?.text, recognized, stamp)
+  const target = locate.state === 'located' ? locate.quote : undefined
+  const focus = target?.layer === layer ? target : undefined
+  const selectedLayer = mode === 'page' ? 'pdf' : layer
+  const selection =
+    selected?.page === page &&
+    selected.layer === selectedLayer &&
+    (selected.layer === 'pdf' ? original : recognized)?.startsWith(selected.text, selected.at)
+      ? selected
+      : undefined
+  const current = selection ?? target
+  const nativeFailed = lost || !mapped?.content
+  const select = useCallback((q: Quote | undefined) => {
+    if (q?.layer === 'pdf') preferNative(true)
+    pick(q)
+  }, [])
+  useSelection(textNode, content, page, layer, mode !== 'page', select)
+  function locateQuote(q: Quote) {
+    preferNative(q.layer === 'pdf')
+    pick(undefined)
+    if (q !== target) highlight(atLocation(q))
+    repeat((n) => n + 1)
+    if (mode === 'page' && (q.layer === 'ocr' || nativeFailed)) setMode('text')
+  }
+  function capture(q: Quote) {
+    quote(undefined)
+    preferNative(q.layer === 'pdf')
+    setMark(draftMark(q.page, q.text, undefined, { layer: q.layer, offset: q.at }))
+  }
+  function study(q?: Quote) {
+    quote(undefined)
+    read({
+      kind: 'pdf',
+      id,
+      page,
+      text: q?.text,
+      offset: q?.at,
+      ocr: q ? q.layer === 'ocr' : layer === 'ocr',
+    })
+  }
   const note = value.notes[page] ?? ''
   const marks = value.marks || []
   const onPage = useMemo(() => marks.filter((m) => m.page === page), [page, value.marks])
@@ -94,28 +150,13 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
     setMark(undefined)
   }
   useEffect(() => {
-    selection.current = ''
-    if (mode === 'page') return
-    const selected = () => {
-      const range = window.getSelection()
-      if (!range || !range.rangeCount || !textNode.current) return
-      const current = range.getRangeAt(0)
-      if (textNode.current.contains(current.commonAncestorContainer)) {
-        const text = current.toString()
-        selection.current = text.trim()
-        const before = document.createRange()
-        before.selectNodeContents(textNode.current)
-        before.setEnd(current.startContainer, current.startOffset)
-        selectionStart.current = before.toString().length + text.length - text.trimStart().length
-      }
-    }
-    document.addEventListener('selectionchange', selected)
-    return () => document.removeEventListener('selectionchange', selected)
-  }, [mode, page, content, layer])
+    pick(undefined)
+    missing(false)
+  }, [page, mode])
   useEffect(() => {
     if (focus && mode !== 'page')
       textNode.current?.querySelector('[data-pdf-focus]')?.scrollIntoView({ block: 'center' })
-  }, [content, mode, focus])
+  }, [content, mode, focus, jump])
   const copy = useCopy()
   const close = () => setTool(undefined)
   const go = (n: number) => {
@@ -142,12 +183,24 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
     void loadAttachment(id, scope)
       .then(async (bytes) => {
         if (stop) return
+        if (locator?.pdfTarget?.fileStamp) {
+          const current = await stampOf(bytes).catch(() => '')
+          if (stop) return
+          fileStamp(current)
+        }
         task = openPdf(bytes, undefined, true)
         task.onPassword = (submit: (p: string) => void, reason: number) => {
           if (!stop) setUnlock({ submit, retry: reason === 2 })
         }
         const document = await task.promise
-        if (!stop) setDoc(document)
+        const copy = await document
+          .getPermissions()
+          .then((flags) => flags === null || flags.has(PermissionFlag.COPY))
+          .catch(() => false)
+        if (!stop) {
+          allow(copy)
+          setDoc(document)
+        }
       })
       .catch((e) => {
         if (!stop) setProblem(errorText(e))
@@ -156,22 +209,32 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
       stop = true
       void task?.destroy().catch(() => undefined)
     }
-  }, [id, scope])
+  }, [id, scope, locator?.pdfTarget?.fileStamp])
 
   useEffect(() => {
     let disposed = false
     if (doc)
-      void pageText(doc, page)
-        .then((text) => {
-          if (!disposed) setPageContent({ n: page, text })
+      void doc
+        .getPage(page)
+        .then((sheet) => sheet.getTextContent())
+        .then((data) => {
+          if (disposed) return
+          const enable = allowed && data.items.length <= 7500
+          const { text, offsets } = pageMapping(data, enable)
+          setPageContent({
+            n: page,
+            text,
+            offsets,
+            content: enable && text.length <= 120000 ? data : undefined,
+          })
         })
         .catch(() => {
-          if (!disposed) setPageContent({ n: page, text: '' })
+          if (!disposed) setPageContent({ n: page, text: '', offsets: [] })
         })
     return () => {
       disposed = true
     }
-  }, [doc, page])
+  }, [doc, page, allowed])
 
   if (unlock)
     return (
@@ -208,7 +271,10 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
       <Toolstrip>
         <Tabs<Mode>
           value={mode}
-          onChange={setMode}
+          onChange={(next) => {
+            if (selection) highlight(atLocation(selection))
+            setMode(next)
+          }}
           label="PDF 阅读模式"
           options={[
             ['page', '原文'],
@@ -224,34 +290,12 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           <Button
             icon={Highlighter}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() =>
-              setMark(
-                draftMark(
-                  page,
-                  selection.current,
-                  undefined,
-                  selection.current ? { layer, offset: selectionStart.current } : undefined,
-                ),
-              )
-            }
+            onClick={() => (selection ? capture(selection) : setMark(draftMark(page)))}
           >
             摘录
           </Button>
         )}
-        <Button
-          icon={Columns2}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() =>
-            read({
-              kind: 'pdf',
-              id,
-              page,
-              text: selection.current || undefined,
-              offset: selectionStart.current,
-              ocr: layer === 'ocr',
-            })
-          }
-        >
+        <Button icon={Columns2} onMouseDown={(e) => e.preventDefault()} onClick={() => study(selection)}>
           多篇研读
         </Button>
         {recognizeText && (
@@ -329,6 +373,11 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           page={page}
           zoom={zoom}
           turn={turn}
+          native={mapped}
+          focus={target?.layer === 'pdf' ? target : undefined}
+          select={select}
+          lost={missing}
+          jump={jump}
           marks={onPage}
           drawing={drawing}
           onEdit={setMark}
@@ -419,7 +468,7 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
               </div>
             )}
             {content ? (
-              <p ref={textNode}>
+              <p ref={textNode} data-lyrd-offset="0">
                 <HighlightedText
                   text={content}
                   layer={layer}
@@ -441,6 +490,31 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
             )}
           </section>
         </div>
+      )}
+      {!drawing && (
+        <ProofBar
+          result={locate}
+          page={page}
+          current={current}
+          mode={mode}
+          layer={layer}
+          fallback={nativeFailed}
+          selected={!!selection}
+          blocked={!allowed}
+          body={request?.pdfTarget?.layer === 'ocr' ? (recognized ?? '') : original}
+          choose={locateQuote}
+          go={() => {
+            if (current) locateQuote(current)
+          }}
+          quote={() => {
+            if (allowed && current && (mode === 'page' || current.layer === layer)) quote(current)
+          }}
+          clear={() => {
+            highlight(undefined)
+            pick(undefined)
+            document.getSelection()?.removeAllRanges()
+          }}
+        />
       )}
       <div className="lyx-pdf-foot">
         <Button label="上一页" icon={ArrowLeft} disabled={page <= 1} onClick={() => go(page - 1)} />
@@ -468,6 +542,20 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           onClick={() => setMode('notes')}
         />
       </div>
+      {intent && allowed && intent.page === page && (
+        <Suspense fallback={null}>
+          <QuoteDialog
+            id={id}
+            title={title}
+            quote={intent}
+            back={locator?.pdfTarget?.back}
+            body={intent.layer === 'pdf' ? original : (recognized ?? '')}
+            close={() => quote(undefined)}
+            mark={capture}
+            read={study}
+          />
+        </Suspense>
+      )}
       {overlap && (
         <Dialog title="此处的批注" onClose={() => chooseMark(undefined)}>
           <div className="lyx-mark-list">
@@ -511,7 +599,7 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           page={page}
           referenceText={content}
           close={close}
-          note={libraryNote(selection.current, layer, note, onPage)}
+          note={libraryNote(selection?.text ?? '', layer, note, onPage)}
         />
       )}
       {tool === 'find' && (
@@ -523,9 +611,10 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
           go={(n, hit) => {
             close()
             go(n)
-            highlight(hit)
+            pick(undefined)
+            highlight(atLocation({ page: n, at: hit.at, text: hit.text, layer: hit.ocr ? 'ocr' : 'pdf' }))
             preferNative(!hit.ocr)
-            setMode('text')
+            setMode(hit.ocr || mode !== 'page' ? 'text' : 'page')
           }}
         />
       )}
@@ -558,17 +647,19 @@ export default function PdfReader({ value, id, title, change }: EditorProps<PdfN
                   onClick={() => {
                     close()
                     go(m.page)
+                    pick(undefined)
                     if (m.textAnchor && m.quote) {
                       preferNative(m.textAnchor.layer === 'pdf')
-                      highlight({
-                        page: m.page,
-                        at: m.textAnchor.offset,
-                        text: m.quote,
-                        excerpt: m.quote,
-                        ocr: m.textAnchor.layer === 'ocr',
-                      })
+                      highlight(
+                        atLocation({
+                          page: m.page,
+                          at: m.textAnchor.offset,
+                          text: m.quote,
+                          layer: m.textAnchor.layer,
+                        }),
+                      )
                     } else highlight(undefined)
-                    setMode(m.rect ? 'page' : 'notes')
+                    setMode(m.rect || m.textAnchor?.layer === 'pdf' ? 'page' : 'notes')
                   }}
                 >
                   <strong>第 {m.page} 页</strong>
@@ -619,6 +710,11 @@ function PagePanel({
   page,
   zoom,
   turn,
+  native,
+  focus,
+  select,
+  lost,
+  jump,
   marks,
   drawing,
   onEdit,
@@ -628,6 +724,11 @@ function PagePanel({
   page: number
   zoom: number
   turn: number
+  native?: NativePage
+  focus?: Quote
+  select: (q: Quote | undefined) => void
+  lost: (value: boolean) => void
+  jump: number
   marks: PdfMark[]
   drawing: boolean
   onEdit: (mark: PdfMark) => void
@@ -636,6 +737,7 @@ function PagePanel({
   const frame = useRef<HTMLDivElement>(null)
   const holder = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
+  const [surface, drawn] = useState<{ page: number; view: View }>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -655,7 +757,8 @@ function PagePanel({
         if (abandoned) return
         const rotation = (sheet.rotate + turn) % 360
         const normal = sheet.getViewport({ scale: 1, rotation })
-        const cssWidth = Math.min(width - 8, 940) * zoom
+        const cssWidth = Math.max(64, Math.min(width - 8, 940) * zoom)
+        const view = sheet.getViewport({ scale: cssWidth / normal.width, rotation })
         const resolution = Math.min(
           2.5,
           window.devicePixelRatio || 1,
@@ -668,14 +771,15 @@ function PagePanel({
         const canvas = document.createElement('canvas')
         canvas.width = Math.ceil(viewport.width)
         canvas.height = Math.ceil(viewport.height)
-        canvas.style.width = Math.max(64, cssWidth) + 'px'
-        canvas.style.height = 'auto'
+        canvas.style.width = view.width + 'px'
+        canvas.style.height = view.height + 'px'
         canvas.setAttribute('aria-label', 'PDF 第 ' + page + ' 页')
         render = sheet.render({ canvas, viewport })
         await render.promise
         if (!abandoned) {
           holder.current?.replaceChildren(canvas)
           frame.current?.scrollTo({ top: 0, left: 0 })
+          drawn({ page, view })
           setLoading(false)
         }
       })
@@ -701,6 +805,18 @@ function PagePanel({
       {error && <p className="lyx-error">{error}</p>}
       <div className="lyx-pdf-page" hidden={!!error || loading}>
         <div ref={holder} className="lyx-pdf-canvas" />
+        {!error && !loading && surface?.page === page && native?.content && native.text && (
+          <NativeLayer
+            page={native}
+            view={surface.view}
+            frame={frame}
+            active={focus}
+            drawing={drawing}
+            select={select}
+            lost={lost}
+            jump={jump}
+          />
+        )}
         <AnnotationLayer
           marks={marks}
           turn={turn}

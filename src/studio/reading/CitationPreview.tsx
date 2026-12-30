@@ -134,7 +134,28 @@ export default function CitationPreview({ item, text }: { item: LinkedPage; text
             </>
           )}
           <div>
-            <Button icon={ExternalLink} tone="outline" onClick={() => open(documentId, { page: number })}>
+            <Button
+              icon={ExternalLink}
+              tone="outline"
+              onClick={() =>
+                open(
+                  documentId,
+                  focus && anchor
+                    ? {
+                        page: number,
+                        offset: focus.at,
+                        length: focus.text.length,
+                        pdfTarget: {
+                          quote: focus.text,
+                          layer: anchor.layer,
+                          pageStamp: anchor.pageStamp,
+                          fileStamp: anchor.fileStamp,
+                        },
+                      }
+                    : { page: number },
+                )
+              }
+            >
               打开 PDF 原件
             </Button>
           </div>
