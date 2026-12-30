@@ -155,7 +155,12 @@ export function projectHTML(text: string): Projection {
       if (out.styles.length >= 96) throw tooMuch()
       const media = map.get('media')
       if (tag === 'link') out.styles.push({ href: map.get('href') ?? '', media })
-      else out.styles.push({ text: text.slice(open.to, node.getChild('CloseTag')?.from ?? node.to), media })
+      else
+        out.styles.push({
+          text: text.slice(open.to, node.getChild('CloseTag')?.from ?? node.to),
+          media,
+          from: open.to,
+        })
       return
     }
     const children = (target: (Block | string)[], head: boolean) => {
@@ -183,6 +188,22 @@ export function projectHTML(text: string): Projection {
     const display = tags.has(tag) ? tag : 'span'
     if (display !== tag) out.partial = true
     const index = out.positions.push(location(token.from, tag === display ? tag : 'element')) - 1
+    if (map.has('style')) {
+      for (const item of open.getChildren('Attribute')) {
+        const name = item.getChild('AttributeName')
+        if (!name || text.slice(name.from, name.to).toLowerCase() !== 'style') continue
+        const value = item.getChild('AttributeValue') ?? item.getChild('UnquotedAttributeValue')
+        if (value) {
+          const quoted = /["']/.test(text[value.from])
+          const from = value.from + Number(quoted),
+            to = value.to - Number(quoted)
+          // Entity expansion can change offsets. Only literal ranges are safe
+          // to highlight in the original HTML source.
+          if (text.slice(from, to) === map.get('style')) out.positions[index].inline = [from, to]
+        }
+        break
+      }
+    }
     const entry: Block = { tag: display, index, attrs: [...map], children: [] }
     if (tag === 'input') entry.attrs.sort((a, b) => Number(b[0] === 'type') - Number(a[0] === 'type'))
     parent.push(entry)

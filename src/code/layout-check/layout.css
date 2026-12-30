@@ -101,6 +101,16 @@
 .ly-layout-points > button small {
   display: block;
 }
+.ly-layout-points > button.ly-layout-related {
+  border-top: none;
+  padding-top: 1px;
+  padding-inline-start: 25px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-layout-related bdi {
+  overflow-wrap: anywhere;
+}
 .ly-layout-points code {
   color: var(--accent);
   font-size: 12px;

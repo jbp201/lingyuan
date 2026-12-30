@@ -44,6 +44,7 @@ export async function loadSaved(path: string, session: Session, expected?: strin
   const projection = await markup(page.text, signal)
   check()
   const files = new Map<string, FileSnapshot | null>([[path, page]])
+  const origins: { path: string; start: number }[] = []
   const layout: LayoutInput = {
     html: projection.html,
     body: projection.body,
@@ -55,6 +56,7 @@ export async function loadSaved(path: string, session: Session, expected?: strin
     missing = 0
   for (const entry of projection.styles) {
     let text = entry.text
+    let origin = path
     if (entry.href !== undefined) {
       const source = stylesheetPath(path, entry.href)
       if (!source) {
@@ -68,6 +70,7 @@ export async function loadSaved(path: string, session: Session, expected?: strin
         if (css) links++
       }
       text = files.get(source)?.text
+      origin = source
     }
     if (text === undefined) {
       missing++
@@ -76,6 +79,7 @@ export async function loadSaved(path: string, session: Session, expected?: strin
     bytes += utf8.encode(text).length
     if (bytes > maxCSS) throw Error('页面样式超过 480 KiB，请精简样式表。')
     layout.styles.push({ text, media: entry.media })
+    origins.push({ path: origin, start: entry.from ?? 0 })
   }
   const versions = [...files].map(([name, file]) => [name, file?.version ?? null] as const)
   const stamp = await crypto.subtle.digest('SHA-256', utf8.encode(JSON.stringify(versions)))
@@ -85,6 +89,8 @@ export async function loadSaved(path: string, session: Session, expected?: strin
     path,
     version: page.version,
     signature,
+    origins,
+    file: (name: string) => files.get(name),
     layout,
     projection,
     links,

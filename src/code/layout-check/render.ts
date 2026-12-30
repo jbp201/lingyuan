@@ -2,13 +2,20 @@ import startup from './inert.js?raw'
 import scan from '../preview-scan.js?raw'
 import { mountFrame, type Page } from '../preview'
 import { readObservation, type Findings } from '../preview-protocol'
-import type { LayoutInput, Projection, View } from './contract'
+import {
+  properties,
+  type LayoutInput,
+  type Projection,
+  type View,
+  type Hint,
+  type StyleRequest,
+} from './contract'
 
 const unavailable = (stage: string) =>
   Error('本机静态布局检查' + stage + '。请缩小范围，或重新打开项目再试。')
-export function markup(text: string, signal: AbortSignal) {
+function parse<T>(text: string | StyleRequest, signal: AbortSignal) {
   signal.throwIfAborted()
-  return new Promise<Projection>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     const worker = new Worker(new URL('./markup.worker.ts', import.meta.url), {
       type: 'module',
       name: 'Lingyuan static layout',
@@ -28,7 +35,7 @@ export function markup(text: string, signal: AbortSignal) {
     worker.onmessage = (event) => {
       finish()
       if (!event.data?.ok) reject(Error('HTML 结构过多或无法解析，请选择更小的页面。'))
-      else resolve(event.data.page)
+      else resolve(event.data.value)
     }
     signal.addEventListener('abort', cancel, { once: true })
     try {
@@ -40,7 +47,28 @@ export function markup(text: string, signal: AbortSignal) {
   })
 }
 
-export type Measurement = { report: Findings; partial: boolean }
+export const markup = (text: string, signal: AbortSignal) => parse<Projection>(text, signal)
+export const spans = (input: StyleRequest, signal: AbortSignal) => parse<(number | null)[]>(input, signal)
+export type Measurement = { report: Findings; partial: boolean; hints: Hint[] }
+
+function readHints(raw: unknown): Hint[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .slice(0, 16)
+    .filter(
+      (v) =>
+        v &&
+        Number.isSafeInteger(v.node) &&
+        v.node > 0 &&
+        v.node <= 80 &&
+        Number.isSafeInteger(v.owner) &&
+        v.owner >= -1 &&
+        v.owner < 96 &&
+        typeof v.selector === 'string' &&
+        /^[\p{L}\p{N}_*.:,>~+# -]{1,180}$/u.test(v.selector) &&
+        properties.includes(v.property),
+    )
+}
 
 // No user markup, resource path, CSS or label is ever interpolated into
 // executable code. The pre-existing bootstrap runs only this app-owned
@@ -63,7 +91,7 @@ export function measure(input: LayoutInput, size: View, signal: AbortSignal) {
     Object.assign(frame.style, {
       position: 'fixed',
       top: '0',
-      left: '-18000px',
+      left: '0',
       border: '0',
       padding: '0',
       margin: '0',
@@ -71,7 +99,7 @@ export function measure(input: LayoutInput, size: View, signal: AbortSignal) {
       maxHeight: 'none',
       pointerEvents: 'none',
       opacity: '0',
-      visibility: 'hidden',
+      zIndex: '-1',
       width: size.width + 'px',
       height: size.height + 'px',
     })
@@ -115,6 +143,8 @@ export function measure(input: LayoutInput, size: View, signal: AbortSignal) {
       port.onmessageerror = () => failed('无法读取测量结果')
       port.onmessage = ({ data }) => {
         if (ended) return
+        if (data?.kind === 'viewport')
+          return failed('未等到 ' + size.width + ' × ' + size.height + ' 视口就绪')
         const message = readObservation(data)
         if (message?.kind !== 'findings')
           return failed(data?.kind === 'failed' ? '未能生成静态视图' : '收到的测量数据不完整')
@@ -133,10 +163,10 @@ export function measure(input: LayoutInput, size: View, signal: AbortSignal) {
               report.layout,
           )
         close()
-        resolve({ report, partial: data.partial === true })
+        resolve({ report, partial: data.partial === true, hints: readHints(data.hints) })
       }
       try {
-        port.postMessage(input)
+        port.postMessage({ page: input, width: size.width, height: size.height })
       } catch {
         failed('未能向本机视图提交页面结构')
       }

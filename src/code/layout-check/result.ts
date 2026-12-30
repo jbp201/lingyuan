@@ -1,6 +1,7 @@
 import type { AuditEntry, ToolResult } from '../../engine/contracts'
 import { checks, type CheckKind } from '../preview-protocol'
-import { maxChars, maxRows, maxHTML, maxElements, pagePath, sizes } from './contract'
+import { maxChars, maxRows, maxHTML, maxElements, maxCSS, pagePath, sizes, properties } from './contract'
+import { relativeName } from '../files'
 
 export const names: Record<CheckKind, string> = {
   overflow: '横向溢出',
@@ -8,6 +9,7 @@ export const names: Record<CheckKind, string> = {
   button: '按钮缺少名称',
   field: '表单控件缺少标签',
 }
+export type Related = { path: string; line: number; column: number; property: string; at: number[] }
 export type Issue = {
   code: CheckKind
   tag: string
@@ -16,6 +18,7 @@ export type Issue = {
   at: number[]
   box?: number[]
   textOverflow?: boolean
+  related?: Related[]
 }
 export type ViewResult = {
   width: number
@@ -41,9 +44,9 @@ const prefix = (project: string) => 'layout-1:' + project + ':'
 export const scopeNote = (report: Report) =>
   [
     '仅保存版静态布局，未运行脚本或加载图片、字体。',
-    report.skippedCSS ? '部分样式表不可用。' : '',
-    report.limited ? '仅覆盖部分结构或样式，结果可能不完整。' : '',
+    report.limited ? '部分结构或样式未覆盖。' : report.skippedCSS ? '部分样式表不可用。' : '',
     report.empty ? '未见可检查的静态正文，无法判断运行后的页面。' : '',
+    report.issues.some((i) => i.related?.length) ? '相关样式是匹配线索，仍需核对成因。' : '',
   ].join('')
 
 export function feedback(
@@ -65,6 +68,7 @@ export function feedback(
     })
   for (const item of issues.slice(offset, offset + maxRows)) {
     rows.push({ ...item, problem: names[item.code] })
+    if (rows.length === 1 && pack().length > maxChars) delete rows[0].related
     if (pack().length > maxChars) {
       rows.pop()
       break
@@ -92,6 +96,26 @@ function validIssue(v: Issue) {
     !v.at.length ||
     v.at.length > sizes.length ||
     v.at.some((n) => !sizes.some((size) => size.width === n))
+  )
+    return false
+  if (
+    v.related !== undefined &&
+    (v.code !== 'overflow' ||
+      !Array.isArray(v.related) ||
+      v.related.length > 2 ||
+      v.related.some(
+        (h) =>
+          !h ||
+          relativeName(h.path) !== h.path ||
+          !/\.(?:css|html?)$/i.test(h.path) ||
+          !int(h.line, maxCSS, 1) ||
+          !int(h.column, maxCSS, 1) ||
+          !properties.includes(h.property) ||
+          !Array.isArray(h.at) ||
+          !h.at.length ||
+          h.at.length > 2 ||
+          h.at.some((n) => !v.at.includes(n)),
+      ))
   )
     return false
   if (v.code === 'overflow')

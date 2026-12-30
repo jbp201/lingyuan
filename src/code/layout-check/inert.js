@@ -64,7 +64,8 @@ function inertLayout(token, scanPreview) {
   }
   // Parse into detached, never-adopted sheets (constructable stylesheets do
   // not load @import). Only accepted geometric declarations reach the page.
-  function styles(list, out, depth) {
+  const candidates = []
+  function styles(list, out, depth, owner) {
     if (depth > 10) {
       partial = true
       return
@@ -72,9 +73,9 @@ function inertLayout(token, scanPreview) {
     for (const rule of list) {
       if (++rules > 1600) throw Error()
       if (rule instanceof CSSMediaRule) {
-        if (media(rule.conditionText)) styles(rule.cssRules, out, depth + 1)
+        if (media(rule.conditionText)) styles(rule.cssRules, out, depth + 1, owner)
       } else if (rule instanceof CSSSupportsRule) {
-        if (CSS.supports(rule.conditionText)) styles(rule.cssRules, out, depth + 1)
+        if (CSS.supports(rule.conditionText)) styles(rule.cssRules, out, depth + 1, owner)
       } else if (rule instanceof CSSStyleRule) {
         const name = rule.selectorText
         if (rule.cssRules?.length) partial = true
@@ -91,9 +92,10 @@ function inertLayout(token, scanPreview) {
           continue
         }
         style(rule.style, target)
+        candidates.push({ owner, selector: name, style: target })
       } else if (rule.constructor.name === 'CSSLayerBlockRule') {
         partial = true
-        styles(rule.cssRules, out, depth + 1)
+        styles(rule.cssRules, out, depth + 1, owner)
       } else if (!(rule instanceof CSSKeyframesRule)) partial = true
     }
   }
@@ -145,15 +147,50 @@ function inertLayout(token, scanPreview) {
       Node.prototype.appendChild.call(parent, node)
     }
   }
+  // Only consider direct matches in active media rules. Hints never prove
+  // causality. Omit overrides, variables and non-unique candidates.
+  function related(report, nodes) {
+    const hints = []
+    let budget = 6000
+    for (const hit of report.items) {
+      if (hit.code !== 'overflow' || hints.length === 16) continue
+      const el = nodes[hit.node - 1]
+      if (!el?.style || !el.matches) continue
+      const computed = getComputedStyle(el)
+      const matching = [{ owner: -1, selector: '.x', style: el.style }]
+      for (const rule of candidates) {
+        if (--budget < 0) return hints
+        try {
+          if (el.matches(rule.selector)) matching.push(rule)
+        } catch {}
+      }
+      for (const property of ['white-space', 'min-width', 'min-inline-size', 'width', 'inline-size']) {
+        const value = computed.getPropertyValue(property)
+        if (
+          property === 'white-space'
+            ? !hit.textOverflow || !['nowrap', 'pre'].includes(value)
+            : !(/^\d{1,7}(?:\.\d+)?px$/.test(value) && parseFloat(value) > 0)
+        )
+          continue
+        const matches = matching.filter((item) => item.style.getPropertyValue(property) === value)
+        if (matches.length !== 1) continue
+        const { owner, selector } = matches[0]
+        if (!/^[\p{L}\p{N}_*.:,>~+# -]{1,180}$/u.test(selector)) continue
+        hints.push({ node: hit.node, owner, selector, property })
+        break
+      }
+    }
+    return hints
+  }
   function measure(page) {
     const sheet = new CSSStyleSheet()
     if (typeof sheet.replaceSync !== 'function' || !('adoptedStyleSheets' in document)) throw Error()
-    for (const entry of page.styles) {
+    for (const [owner, entry] of page.styles.entries()) {
       if (!media(entry.media)) continue
       if (/@import\b/i.test(entry.text)) partial = true
       const raw = new CSSStyleSheet()
       raw.replaceSync(entry.text)
-      styles(raw.cssRules, sheet, 0)
+      styles(raw.cssRules, sheet, 0, owner)
     }
     document.adoptedStyleSheets = [sheet]
     props(document.documentElement, page.html)
@@ -164,24 +201,44 @@ function inertLayout(token, scanPreview) {
     const content = document.createDocumentFragment()
     append(content, page.children)
     document.body.append(content)
-    let sequence = 0
+    const nodes = []
     const report = scanPreview((element) => ({
       tag: element.localName,
-      node: ++sequence,
+      node: nodes.push(element),
       id: ids.get(element),
       classes: [],
     }))
-    return { kind: 'findings', report, partial }
+    return { kind: 'findings', report, partial, hints: related(report, nodes) }
   }
   port.onmessage = ({ data }) => {
     port.onmessage = null
-    try {
-      port.postMessage(measure(data))
-    } catch {
-      port.postMessage({ kind: 'failed' })
-    } finally {
-      port.close()
+    const { page, width, height } = data
+    // Loading srcdoc and applying its viewport to the child renderer are
+    // independent events. Inspect only after this document has the real size.
+    let observer, deadline
+    const ready = () =>
+      innerWidth === width && innerHeight === height && document.documentElement.clientWidth > 0
+    function finish() {
+      clearTimeout(deadline)
+      observer?.disconnect()
+      removeEventListener('resize', changed)
+      try {
+        if (ready()) port.postMessage(measure(page))
+        else port.postMessage({ kind: 'viewport', width: innerWidth, height: innerHeight })
+      } catch {
+        port.postMessage({ kind: 'failed' })
+      } finally {
+        port.close()
+      }
     }
+    function changed() {
+      if (ready()) finish()
+    }
+    if (ready()) return finish()
+    addEventListener('resize', changed)
+    observer = new ResizeObserver(changed)
+    observer.observe(document.documentElement)
+    deadline = setTimeout(finish, 1600)
   }
   parent.postMessage({ kind: 'lingyuan:layout-ready', token }, '*', [channel.port2])
 }

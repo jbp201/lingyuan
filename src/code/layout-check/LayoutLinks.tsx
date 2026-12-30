@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   ChevronDown,
@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { safeError } from '../../core/app'
 import type { ChatEntry, Thread } from '../../core/types'
-import { names, receipt, scopeNote, type Receipt, type Issue } from './result'
+import { names, receipt, scopeNote, type Receipt, type Issue, type Related } from './result'
 import './layout.css'
 
 type Props = { entry: ChatEntry; thread: Thread }
@@ -23,7 +23,7 @@ function Card({ entry, thread, original }: { original: Receipt } & Props) {
   const current = fresh ?? original
   const { report } = current
   useEffect(() => () => job.current?.abort(), [])
-  async function run(issue?: Issue | 'page') {
+  async function run(issue?: Issue | Related | 'page') {
     if (job.current) return
     const controller = (job.current = new AbortController())
     wait(true)
@@ -90,24 +90,56 @@ function Card({ entry, thread, original }: { original: Receipt } & Props) {
             const title = names[v.code] + (v.textOverflow ? ' · 文本' : '')
             const point = v.line ? v.tag + ' · ' + v.line + ':' + v.column : '页面'
             return (
-              <button
-                type="button"
-                key={i}
-                disabled={busy}
-                onClick={() => void run(v)}
-                aria-label={'在编程台打开' + title + ' · ' + point}
-              >
-                <span>
-                  {title}
-                  <small>
-                    {v.at
-                      .map((width, j) => width + 'px' + (v.box ? ' 下宽 ' + v.box[j] + 'px' : ''))
-                      .join('、')}
-                  </small>
-                </span>
-                <code>{point}</code>
-                <ArrowUpRight size={14} />
-              </button>
+              <Fragment key={i}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(v)}
+                  aria-label={'在编程台打开' + title + ' · ' + point}
+                >
+                  <span>
+                    {title}
+                    <small>
+                      {v.at
+                        .map((width, j) => width + 'px' + (v.box ? ' 下宽 ' + v.box[j] + 'px' : ''))
+                        .join('、')}
+                    </small>
+                  </span>
+                  <code>{point}</code>
+                  <ArrowUpRight size={14} />
+                </button>
+                {v.related?.map((item, n) => (
+                  <button
+                    type="button"
+                    className="ly-layout-related"
+                    key={n}
+                    disabled={busy}
+                    onClick={() => void run(item)}
+                    title={item.path + ' · ' + item.line + ':' + item.column}
+                    aria-label={
+                      '打开相关样式 ' +
+                      item.property +
+                      ' · ' +
+                      item.path +
+                      ' · ' +
+                      item.line +
+                      ':' +
+                      item.column
+                    }
+                  >
+                    <span>
+                      相关样式 · {item.property}
+                      <small>
+                        <bdi dir="ltr">{item.path}</bdi> · {item.at.join('、')}px
+                      </small>
+                    </span>
+                    <code>
+                      {item.line}:{item.column}
+                    </code>
+                    <ArrowUpRight size={14} />
+                  </button>
+                ))}
+              </Fragment>
             )
           })}
           {report.issues.length > limit && (

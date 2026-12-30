@@ -3,7 +3,8 @@ import type { CodeWorkspace } from '../workspace'
 import { sizes, type Location } from './contract'
 import { measure, type Measurement } from './render'
 import { loadSaved, type Saved } from './saved'
-import type { Issue, Report, Receipt } from './result'
+import type { Issue, Report, Receipt, Related } from './result'
+import { includeStyles } from './styles'
 
 export type Target = { workspace: CodeWorkspace; lease: string; active: () => boolean; signal: AbortSignal }
 const moved = '对话或授权项目已变化，请重新检查。'
@@ -129,13 +130,34 @@ export function checkPage(target: Target, path: string): Promise<Receipt> {
       scans.push(await measure(saved.layout, size, signal))
     }
     check()
+    const report = merge(saved, scans)
+    try {
+      await includeStyles(saved, scans, report, signal)
+    } catch {
+      check()
+      // An unavailable optional source hint must not discard measurements.
+    }
+    check()
     await saved.verify()
-    return { report: merge(saved, scans), version: saved.version, signature: saved.signature }
+    return { report, version: saved.version, signature: saved.signature }
   })
 }
-export function verifyReceipt(target: Target, prior: Receipt) {
+export function verifyReceipt(target: Target, prior: Receipt, hint?: Related) {
   return inspect(target, prior.report.path, prior.version, async (saved) => {
     if (saved.signature !== prior.signature) throw Error('页面或样式已变化，请重新检查保存版。')
-    return true
+    if (!hint) return saved.version
+    // Resolve only against the original page and its own loaded dependency
+    // set. Never turn a receipt field into a new path request.
+    const file = saved.file(hint.path)
+    const at = hint.column - 1
+    if (
+      !file ||
+      file.text
+        .split('\n')
+        [hint.line - 1]?.slice(at, at + hint.property.length)
+        .toLowerCase() !== hint.property
+    )
+      throw Error('页面或样式已变化，请重新检查保存版。')
+    return file.version
   })
 }

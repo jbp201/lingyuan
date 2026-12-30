@@ -25,10 +25,22 @@ export const maxElements = 4000
 export const maxRows = 12
 export const maxChars = 3300
 export type View = (typeof sizes)[number]
-export type Location = { tag: string; line: number; column: number; length: number }
+export type Location = {
+  tag: string
+  line: number
+  column: number
+  length: number
+  inline?: [number, number]
+}
+export type Hint = { node: number; owner: number; property: string; selector: string }
+export type StyleRequest = {
+  texts: string[]
+  queries: { sheet: number; property: string; selector: string }[]
+}
+export const properties = ['min-width', 'min-inline-size', 'width', 'inline-size', 'white-space']
 type Attributes = [string, string][]
 export type Block = { tag: string; index: number; attrs: Attributes; children: (Block | string)[] }
-export type Sheet = { href?: string; text?: string; media?: string }
+export type Sheet = { href?: string; text?: string; media?: string; from?: number }
 export type Projection = {
   html: Attributes
   body: Attributes
