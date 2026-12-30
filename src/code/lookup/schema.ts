@@ -2,6 +2,7 @@ import type { ChatEntry, Thread } from '../../core/types'
 import type { Tool, ToolArgs } from '../../engine/contracts'
 import { supported } from '../compiler/protocol'
 import { relativeName } from '../files'
+import { maySearch } from '../find/glob'
 
 export const actions = ['definition', 'references', 'symbols', 'diagnostics'] as const
 export type LookupAction = (typeof actions)[number]
@@ -17,7 +18,7 @@ export const lookupSchema: Omit<Tool, 'execute'> = {
   name: 'code_lookup',
   risk: 'read',
   description:
-    '只读已保存 JS/TS。definition、references 优先用 path 和 symbol（同名加 line），不猜 column。已知准确位置也可用 path、line、column（从1起，UTF-16）。symbols 用 symbol 查项目声明，仅 path 列大纲。diagnostics 检查项目。续查用 offset=nextOffset。编辑前仍须 read_file。',
+    '只读保存版。JS/TS 支持四项，diagnostics 检查项目。Python 函数/类静态查询请带 .py 路径，不支持 diagnostics。definition、references 优先用 path 和 symbol（同名加 line），不猜 column。也可用准确 path、line、column（从1起，UTF-16）。symbols 用 symbol 查项目声明，仅 path 列大纲。续查用 offset=nextOffset。编辑前仍须 read_file。',
   parameters: {
     type: 'object',
     properties: {
@@ -57,10 +58,20 @@ export type Request = {
   column?: number
   offset: number
 }
-const invalid = () => Error('请为查询提供项目中已保存的 JS/TS 路径、准确名称或从 1 开始的行列。')
+const invalid = () => Error('请为查询提供项目中已保存的 JS/TS 或 Python 路径、准确名称或从 1 开始的行列。')
+export const pythonFile = (name: string) => /\.py$/i.test(name)
+const environment =
+  /(?:^|\/)(?:site-packages|dist-packages|\.nox|\.eggs|\.ruff_cache|\.pyenv|\.conda)(?:\/|$)/i
 export function pathOf(value: unknown) {
-  if (typeof value !== 'string' || !supported(value) || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)) throw invalid()
-  return relativeName(value.replace(/^\.[\\/]/, ''))
+  if (
+    typeof value !== 'string' ||
+    (!supported(value) && !pythonFile(value)) ||
+    /[\p{Cc}\p{Cf}\p{Cs}]/u.test(value)
+  )
+    throw invalid()
+  const path = relativeName(value.replace(/^\.[\\/]/, ''))
+  if (pythonFile(path) && (!maySearch(path) || environment.test(path))) throw invalid()
+  return path
 }
 const validPosition = (n: unknown): n is number | undefined =>
   n === undefined || (typeof n === 'number' && Number.isSafeInteger(n) && n > 0 && n <= 2_097_153)
@@ -96,5 +107,11 @@ export function parseLookup(raw: ToolArgs): Request {
   }
   if (action === 'symbols' && !symbol && !path)
     throw Error('查找项目声明需提供 symbol，查看单文件大纲需提供 path。')
-  return { action, path: path === undefined ? undefined : pathOf(path), symbol, line, column, offset }
+  const selected = path === undefined ? undefined : pathOf(path)
+  if (selected && pythonFile(selected)) {
+    if (action === 'diagnostics')
+      throw Error('diagnostics 仅检查 JS/TS。Python 可查函数、类和显式导入的位置。')
+    if (symbol?.match(/[$#]/)) throw invalid()
+  }
+  return { action, path: selected, symbol, line, column, offset }
 }

@@ -14,6 +14,9 @@ const parent = (path: string) => path.split('/').slice(0, -1).join('/')
 const join = (dir: string, name: string) => (dir ? dir + '/' + name : name)
 const moduleName = /^[_\p{ID_Start}][_\p{ID_Continue}]*$/u
 
+/** The static lookup must not silently resolve an ambiguous built-in name. */
+export const isBundledModule = (name: string) => bundled.has(name)
+
 // Use the editor's syntax tree so comments, docstrings and code samples
 // never cause another project file to be selected or opened.
 export function importsOf(source: string) {

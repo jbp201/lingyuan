@@ -4,6 +4,7 @@ import { suspectedSecret } from '../../folder-guides/model'
 import type { ProjectSources } from '../compiler/project'
 import type { Findings, Symbols, SymbolSpot } from '../compiler/protocol'
 import type { Issue } from '../syntax'
+import { completeJSON, responseBudget } from '../find/pages'
 import { localReference, maxChars, maxLocations, maxPaths } from './locations'
 import { pathOf, type Request } from './schema'
 
@@ -72,7 +73,9 @@ export function report(
   input: Snapshot,
   finding: Findings | Symbols,
   dirty: boolean,
+  outputChars?: number,
 ) {
+  const limit = Math.min(maxChars, responseBudget(outputChars))
   const files = new Map(input.sources.map((file) => [file.path, file.text]))
   const versions = new Map<string, string>()
   const raw = 'issues' in finding ? finding.issues : finding.rows
@@ -105,7 +108,8 @@ export function report(
     const safe = safeText(note, 82)
     if (safe && notes.length < 8 && !notes.includes(safe)) notes.push(safe)
   }
-  const rows: ReturnType<typeof detail>[] = []
+  type Point = { path: string; line: number; column: number; role?: string; code?: number; length?: number }
+  const rows: (ReturnType<typeof detail> | Point)[] = []
   const pack = () =>
     JSON.stringify({
       action,
@@ -123,14 +127,41 @@ export function report(
   for (const hit of matches.slice(offset, offset + maxLocations)) {
     const { path } = hit
     if (!versions.has(path) && versions.size >= maxPaths) break
-    rows.push(detail(hit, files.get(path)!, ambiguous))
-    if (pack().length > maxChars) {
+    const row = detail(hit, files.get(path)!, ambiguous)
+    rows.push(row)
+    if (rows.length === 1 && pack().length > limit) {
+      // Preserve a useful, clickable first location even when only a small
+      // part of the model's context is available for this call.
+      row.excerpt = undefined
+      if (pack().length > limit)
+        rows[0] = {
+          path,
+          line: row.line,
+          column: row.column,
+          role: row.role,
+          code: row.code,
+          length: row.length,
+        }
+      while (notes.length > 1 && pack().length > limit) notes.pop()
+    }
+    if (pack().length > limit) {
       rows.pop()
       break
     }
     versions.set(path, input.versions.get(path)!)
   }
-  if (matches.length && !rows.length) throw Error('此位置过长，请缩小查询范围。')
-  const result: ToolResult = { text: pack(), reference: localReference(project, versions) }
+  if (!matches.length) while (notes.length > 1 && pack().length > limit) notes.pop()
+  const text = pack()
+  if ((matches.length && !rows.length) || text.length > limit) {
+    const fallback = {
+      action,
+      source: 'saved',
+      partial: true,
+      notes: ['回执空间不足，请单独调用并缩小范围。'],
+      rows: [],
+    }
+    return { result: { text: completeJSON(fallback, limit) } as ToolResult, versions }
+  }
+  const result: ToolResult = { text, reference: localReference(project, versions) }
   return { result, versions }
 }

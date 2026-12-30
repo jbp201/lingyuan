@@ -1,15 +1,16 @@
 import type { CodeWorkspace } from '../workspace'
 import type { FileSnapshot } from '../contracts'
 import { CompilerSession } from '../compiler/client'
-import { supported } from '../compiler/protocol'
-import { pathOf, type Request } from './schema'
+import { supported, type Findings, type Symbols } from '../compiler/protocol'
+import { pathOf, pythonFile, type Request } from './schema'
 import { report, type Snapshot } from './report'
 
-type Session = {
+export type Session = {
   workspace: CodeWorkspace
   lease: string
   project: string
   signal: AbortSignal
+  outputChars?: number
   check: () => void
 }
 
@@ -17,8 +18,8 @@ const changed = () => Error('查询时文件已变化，请重新查询已保存
 async function anchor(
   path: string | undefined,
   { workspace, lease, check }: Session,
+  stored?: FileSnapshot[],
 ): Promise<FileSnapshot> {
-  const stored = path ? undefined : await workspace.searchSnapshot(lease)
   check()
   // Prefer a normal module to an ambient declaration. Do not let one
   // unreadable first file prevent a bounded project search.
@@ -81,30 +82,69 @@ async function inspect(query: Request, session: Session, file: FileSnapshot, com
   return { input, finding }
 }
 
-export async function runLookup(request: Request, session: Session) {
-  const { workspace, lease, project, check } = session
+type Analysis = { input: Snapshot; finding: Findings | Symbols; proof?: Map<string, string[]> }
+async function deliver(
+  request: Request,
+  { workspace, lease, project, check, outputChars }: Session,
+  { input, finding, proof }: Analysis,
+  anchorPath?: string,
+) {
+  const dirty = workspace
+    .getState()
+    .tabs.some((tab) => input.versions.has(tab.path) && workspace.isDirty(tab.path))
+  const { result, versions } = report(request, project, input, finding, dirty, outputChars)
+  // No edit authorization is created. Recheck the anchor and each
+  // displayed path, plus explicit Python re-exports used for this page.
+  const selected = new Set(versions.keys())
+  if (anchorPath) selected.add(anchorPath)
+  if (proof) {
+    for (const path of [...selected]) {
+      for (const dependency of proof.get(path) ?? []) selected.add(dependency)
+    }
+  }
+  // A sandbox stores the project as one local record. Re-open it once
+  // instead of decoding every module for each hop in an import chain.
+  const saved =
+    proof && selected.size > 1 && workspace.project?.kind === 'sandbox'
+      ? await workspace.searchSnapshot(lease)
+      : undefined
+  const memory = saved && new Map(saved.map((file) => [file.path, file]))
+  for (const path of selected) {
+    check()
+    const version = input.versions.get(path)
+    if (!version) throw changed()
+    const live = memory ? memory.get(path) : await workspace.read(path, lease).catch(() => null)
+    if (live?.version !== version || live.path !== path) throw changed()
+  }
   check()
-  const file = await anchor(request.path, session)
+  return result
+}
+
+export async function runLookup(request: Request, session: Session) {
+  const { workspace, lease, check } = session
+  check()
+  const stored = request.path ? undefined : await workspace.searchSnapshot(lease)
+  check()
+  const files = stored ?? workspace.getState().files
+  const hasPython = !request.path && files.some((item) => pythonFile(item.path))
+  if (request.path ? pythonFile(request.path) : hasPython && !files.some((item) => supported(item.path))) {
+    if (request.action === 'diagnostics')
+      throw Error('当前项目没有已保存的 JS/TS 文件。Python 仅支持静态定位，不做类型诊断。')
+    const { pythonLookup } = await import('./python/run')
+    check()
+    const analysis = await pythonLookup(request, session, stored)
+    check()
+    return deliver(request, session, analysis, request.path)
+  }
+  const file = await anchor(request.path, session, stored)
   check()
   const compiler = new CompilerSession()
   try {
     const { input, finding } = await inspect(request, session, file, compiler)
     check()
-    const dirty = workspace
-      .getState()
-      .tabs.some((tab) => input.versions.has(tab.path) && workspace.isDirty(tab.path))
-    const { result, versions } = report(request, project, input, finding, dirty)
-    // Do not register any read with edit_files. A subsequent edit still needs
-    // its own read_file and the ordinary write review. Recheck the anchor and
-    // each returned path, never implying this is a transaction across the tree.
-    versions.set(file.path, file.version)
-    for (const [path, version] of versions) {
-      check()
-      const live = await workspace.read(path, lease).catch(() => null)
-      if (live?.version !== version || live.path !== path) throw changed()
-    }
-    check()
-    return result
+    if (hasPython && request.action === 'symbols')
+      finding.notes.unshift('本次查 JS/TS。查 Python 项目声明请带任一 .py 文件的 path。')
+    return await deliver(request, session, { input, finding }, file.path)
   } finally {
     compiler.dispose()
   }

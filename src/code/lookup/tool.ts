@@ -30,6 +30,7 @@ export function lookupTool(workspace: CodeWorkspace, lease: string, active: () =
           lease,
           project,
           signal: ctx.signal,
+          outputChars: ctx.outputChars,
           check: () => check(ctx),
         })
         check(ctx)
