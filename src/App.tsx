@@ -50,6 +50,7 @@ import { askFromEditor, prepareProjectChat, showCodeThread, useProjectChat } fro
 import { flushStorage } from './core/storage'
 import type { PageId, Theme } from './core/types'
 import { initLocal, useLocal } from './sync/local'
+import { SlidePhone } from './slide-remote/Phone'
 import { initHub, useHub } from './sync/coordinator'
 import { useTeamStatus } from './team/status'
 import { restoreReceipts } from './core/receipts'
@@ -1044,6 +1045,7 @@ export function App() {
           </div>
         </Modal>
       )}
+      {isAndroid && <SlidePhone />}
       <Toast />
     </div>
   )

@@ -17,6 +17,7 @@ import { Button, Dialog, useStudio } from '../shared'
 import { delimited } from '../sheets/delimited'
 
 import { Canvas } from './Canvas'
+import { useSlideHost } from '../../slide-remote/Host'
 import { slideLayout } from './layout'
 import { revealCount } from './typography'
 export { Canvas } from './Canvas'
@@ -167,6 +168,18 @@ export function Presenter({
     setTimes({ total: 0, now: 0 })
     setRunning(true)
   }
+  const showId = useMemo(() => Symbol(), [deck, goalSeconds])
+  const remote = useSlideHost(
+    ref,
+    showId,
+    { page: page + 1, pages: last + 1, step, steps, black, picking: overview },
+    projection,
+    (move) => {
+      if (move === 'blank' || move === 'restore') blank(move === 'blank')
+      else advance(move === 'next' ? 1 : -1)
+    },
+    () => deck.slides[page].notes || '',
+  )
   const remaining = goalSeconds - times.total / 1000
   const over = rehearsal && remaining < 0
   return (
@@ -294,6 +307,7 @@ export function Presenter({
               />
             </div>
             <div className="lyx-inline">
+              {remote.button}
               <Button
                 icon={Monitor}
                 label="投影预览"
@@ -312,6 +326,7 @@ export function Presenter({
             </div>
           </div>
         )}
+        {remote.panel}
         {overview && (
           <section className="lyx-slide-overview">
             <div className="lyx-line">

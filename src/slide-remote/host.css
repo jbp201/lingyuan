@@ -1,0 +1,146 @@
+.lyx-present .ly-slide-trigger,
+.lyx-present .ly-slide-revoke,
+.ly-slide-panel button,
+.ly-slide-panel header,
+.ly-slide-peer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  line-height: 1.4;
+  font-size: 14px;
+}
+.lyx-present .ly-slide-trigger {
+  min-width: 34px;
+  height: 36px;
+  justify-content: center;
+  color: #fff;
+  border: 1px solid #ffffff2b;
+  border-radius: 10px;
+  padding: 0 9px;
+}
+.lyx-present .ly-slide-trigger:is(:hover, [aria-expanded='true']) {
+  background: #ffffff17;
+}
+.lyx-present .ly-slide-trigger[data-linked='true'] {
+  color: #91edd3;
+  border-color: #91edd383;
+}
+.lyx-present .ly-slide-revoke {
+  position: absolute;
+  z-index: 4;
+  right: 68px;
+  top: 16px;
+  min-width: 40px;
+  min-height: 40px;
+  opacity: 0;
+  background: #151c23;
+  color: #fff;
+  justify-content: center;
+  border-radius: 12px;
+}
+.lyx-present .ly-slide-revoke:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.ly-slide-panel {
+  position: absolute;
+  z-index: 5;
+  right: clamp(8px, 2vw, 26px);
+  bottom: 64px;
+  width: min(330px, calc(100% - 16px));
+  max-height: calc(100% - 78px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: #1c242b;
+  color: #f8fafb;
+  border: 1px solid #ffffff26;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #0006;
+  outline: none;
+}
+.ly-slide-panel header {
+  justify-content: space-between;
+  font-size: 16px;
+}
+.ly-slide-panel p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #c1c9d0;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.ly-slide-panel button {
+  width: 100%;
+  padding: 8px;
+  min-height: 42px;
+  border-radius: 10px;
+  color: inherit;
+  text-align: left;
+}
+.ly-slide-panel button:focus-visible,
+.lyx-present .ly-slide-trigger:focus-visible {
+  outline: 2px solid #9aeed7;
+  outline-offset: -2px;
+}
+.ly-slide-panel button:hover {
+  background: #ffffff10;
+}
+.ly-slide-panel header button {
+  width: 32px;
+  min-height: 32px;
+}
+.ly-slide-panel .ly-slide-pick,
+.ly-slide-peer {
+  margin-top: 9px;
+  background: #ffffff08;
+}
+.ly-slide-pick span,
+.ly-slide-peer span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-slide-panel b {
+  color: #a2ecd8;
+  font-size: 13px;
+  font-weight: 550;
+}
+.ly-slide-peer {
+  padding: 9px;
+  border-radius: 9px;
+}
+.ly-slide-grants {
+  padding-top: 7px;
+}
+.ly-slide-grants button {
+  justify-content: space-between;
+}
+.ly-slide-grants i {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid #ffffff66;
+}
+.ly-slide-grants [aria-pressed='true'] i {
+  color: #132624;
+  background: #98e3ce;
+  border-color: #98e3ce;
+}
+.ly-slide-panel .ly-slide-disconnect {
+  border: 1px solid #ffffff25;
+  margin-top: 12px;
+  color: #ffc3c2;
+  justify-content: center;
+}
+@media (max-width: 740px) {
+  .lyx-present .ly-slide-trigger {
+    padding: 0;
+    background: transparent;
+    border: none;
+  }
+  .ly-slide-trigger span {
+    display: none;
+  }
+}

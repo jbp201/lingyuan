@@ -1,3 +1,4 @@
+import { controlSlot, pulseSlot, inviteMs, staleMs, readSlide } from '../../src/slide-remote/protocol'
 import {
   MAX_TEXT,
   MAX_TRANSFER,
@@ -7,6 +8,7 @@ import {
   type PacketBody,
 } from '../../src/shared/lan'
 
+const slideFrame = (p: Envelope) => p.kind === 'chat' && (p.ref === controlSlot || p.ref === pulseSlot)
 const transferLimit = MAX_TRANSFER * 5
 const mobileKinds = ['task', 'text', 'file', 'answer', 'stop', 'artifact', 'chat']
 const desktopKinds = ['text', 'file', 'review', 'progress', 'result', 'artifact', 'chat']
@@ -43,10 +45,24 @@ export class Exchange {
     this.cursors.set(deviceId, (this.cursors.get(deviceId) ?? 0) + 1)
   }
   private used = 0
+  private pruneSlides() {
+    const now = Date.now()
+    this.packets = this.packets.filter((p) => {
+      if (!slideFrame(p) || now - p.at < staleMs) return true
+      if (p.from !== 'desktop' || now - p.at >= inviteMs) return false
+      try {
+        return readSlide(JSON.parse(p.text)?.body)?.op === 'invite'
+      } catch {
+        return false
+      }
+    })
+  }
   list() {
+    this.pruneSlides()
     return this.packets.slice()
   }
   publicFor(id: string): Packet[] {
+    this.pruneSlides()
     return this.packets.filter((v) => v.deviceId === id).map(({ deviceId: _, ...p }) => p)
   }
   body(deviceId: string, id: string) {
@@ -116,7 +132,11 @@ export class Exchange {
         (p) => p.deviceId !== deviceId || p.kind !== kind || p.from !== side || p.ref !== ref,
       )
     this.packets.push(packet)
-    if (side === 'desktop' && ['chat', 'review', 'progress', 'result', 'text', 'file'].includes(kind))
+    if (
+      side === 'desktop' &&
+      !slideFrame(packet) &&
+      ['chat', 'review', 'progress', 'result', 'text', 'file'].includes(kind)
+    )
       this.signal(deviceId)
     let total = 0
     for (let i = this.packets.length - 1; i >= 0; i--) {

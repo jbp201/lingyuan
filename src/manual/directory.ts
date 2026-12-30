@@ -54,6 +54,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ],
   ['deck-finish', '可编辑的演示图表', '折线、横条、柱状图、原生表格和数据精度', 'studio', '打开科研办公'],
   ['presentation-designs', '为演示更换风格', '对话换风格、编辑、预览和另存 PPTX', 'studio', '打开科研办公'],
+  ['slide-remote', '手机翻页和提词', '局域网邀请、单场放映、演讲备注和黑屏', 'link', '打开设备接力'],
   ['slide-composition', '用大纲制作演示', '页数、版式、备注和可编辑图表', 'studio', '打开科研办公'],
   ['writing', '并排写作', '选段改写、逐处核对、回复入稿与 Word', 'studio', '打开科研办公'],
   ['return-review', '跨设备返修', '选一章发给手机、回稿、逐处比较和合并', 'studio', '打开科研办公'],

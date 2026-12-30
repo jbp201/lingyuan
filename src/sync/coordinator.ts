@@ -1,3 +1,4 @@
+import { receiveSlide, slidePeers } from '../slide-remote/runtime'
 import { create } from 'zustand'
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
@@ -394,6 +395,7 @@ function refreshPeers() {
   const fresh = peers.filter((p) => !hub().known.includes(peerKey(p)))
   const reconnected = peers.filter((p) => p.online && !addr(p)?.online)
   set({ peers })
+  slidePeers(peers)
   conversationAccess.recover(peers)
   if (local().host?.active || local().phoneLoaded) reconcilePairings('lan', peers)
   if (data().sync && hub().cloud && hub().online) reconcilePairings('account', peers)
@@ -1713,7 +1715,11 @@ async function deliver(peer: Peer, wire: Wire) {
   if (serial !== generation) return
   await patch({ noticed: [wire.id, ...hub().noticed].slice(0, 4096) })
 }
-function dispatch(peer: Peer, wire: Wire) {
+function dispatch(peer: Peer, wire: Wire, slot?: string) {
+  if (wire.body.type === 'slide-live') {
+    receiveSlide(peer, wire.body, wire.id, wire.time, slot)
+    return Promise.resolve()
+  }
   const serial = generation
   const op = delivery.then(async () => {
     if (serial === generation) await deliver(peer, wire)
@@ -1754,7 +1760,7 @@ async function onLocal() {
       if (m.kind !== 'chat' || m.from !== 'phone' || hub().noticed.includes(m.id)) continue
       const p = hub().peers.find((p) => p.channel === 'lan' && p.device === m.deviceId)
       const wire = parseWire(m.text)
-      if (p && wire?.id === m.id) await dispatch(p, wire)
+      if (p && wire?.id === m.id) await dispatch(p, wire, m.ref)
     }
   } else if (pc && room) {
     const p = hub().peers.find((p) => p.channel === 'lan' && p.device === pc.id)
@@ -1764,7 +1770,7 @@ async function onLocal() {
         if (m.kind !== 'chat' || m.from !== 'desktop' || hub().noticed.includes(m.id)) continue
         const wire = parseWire(m.text)
         if (wire && inBackground() && foregroundOnly(wire.body)) continue
-        if (wire?.id === m.id) await dispatch(p, wire)
+        if (wire?.id === m.id) await dispatch(p, wire, m.ref)
       }
   }
   if (pc && room?.cursor && local().pc?.id === pc.id) didReceive('lan', room.cursor)

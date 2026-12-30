@@ -1,3 +1,4 @@
+import { readSlide, type SlidePacket } from '../slide-remote/protocol'
 import type { Artifact, ChatEntry, SourceLink, Thread, SharedResult } from '../core/types'
 import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
@@ -59,6 +60,7 @@ export type Message =
   | { type: 'space-label'; thread: string; space?: string; previous: number; updated: number }
   | { type: 'space-task'; space: string; mode: Mode; text: string; skill?: string }
   | PlanPacket
+  | SlidePacket
   | { type: 'check-link' }
   | { type: 'link-result'; ref: string; access: Permissions }
   | { type: 'command'; thread: string; command: RemoteInput }
@@ -426,6 +428,11 @@ export function parseWire(text: string): Wire | undefined {
   if (!v || v.v !== 1 || !validId(v.id) || !Number.isSafeInteger(v.time) || !v.body) return
   const body = v.body
   switch (body.type) {
+    case 'slide-live': {
+      const packet = readSlide(body)
+      if (packet) return { v: 1, time: v.time, id: v.id, body: packet }
+      return
+    }
     case 'check-link':
       return { v: 1, id: v.id, time: v.time, body: { type: 'check-link' } }
     case 'link-result': {
