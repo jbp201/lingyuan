@@ -50,6 +50,7 @@ export default function TurnProblem({
   const retry = issue.retryAt
   const diagnosticsText = diagnostics(issue)
   const info = issue.detail && issue.detail !== entry.error ? issue.detail : undefined
+  const groupDenied = issue.kind === 'providerGroup'
   const preparing = !attempted && !entry.rounds?.length
   const canReview = !!entry.rounds?.length
   return (
@@ -70,7 +71,9 @@ export default function TurnProblem({
         )}
         {action === 'login' && <button onClick={() => show({ activeDialog: 'login' })}>重新登录</button>}
         {action === 'model' && <button onClick={() => requestModel(thread.id, code)}>切换模型</button>}
-        {action === 'usage' && canReview && <button onClick={() => view(true)}>查看本轮用量</button>}
+        {(action === 'usage' || groupDenied) && canReview && (
+          <button onClick={() => view(true)}>查看本轮用量</button>
+        )}
         {restore && <button onClick={restore}>将原问题放回草稿</button>}
         {!restore && children}
       </div>
@@ -98,7 +101,9 @@ export default function TurnProblem({
                 复制诊断信息
               </button>
             )}
-            {action !== 'usage' && canReview && <button onClick={() => view(true)}>查看本轮用量</button>}
+            {action !== 'usage' && !groupDenied && canReview && (
+              <button onClick={() => view(true)}>查看本轮用量</button>
+            )}
             {restore && children}
           </div>
         </div>

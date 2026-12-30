@@ -12,6 +12,11 @@ export const failureGuide = {
     action: 'model',
   },
   quota: { title: '可用额度不足', help: '核对余额和令牌限额，或选用其他可用方案。', action: 'model' },
+  providerGroup: {
+    title: '模型服务的分组授权已变化',
+    help: '服务拒绝了当前密钥所属的专属分组。可切换其他已授权的分组或模型。若通过中转站使用，请让站点管理员核对上游渠道和分组。',
+    action: 'model',
+  },
   denied: { title: '当前方案无权调用', help: '请检查分组、模型和令牌的访问范围。', action: 'model' },
   model: {
     title: '模型或接口不可用',
@@ -74,6 +79,13 @@ function label(error: EngineError, sent: boolean): FailureKind | undefined {
   if (code !== 'provider' && code !== 'provider_stream' && code !== 'format') return
   // Only consider service codes for this response. A model's ordinary text
   // or a tool result must never become an action, a login or a new request.
+  if (
+    sent &&
+    status === 403 &&
+    code === 'provider' &&
+    /(?:所属|绑定的?)专属分组(?:已)?不再允许当前用户使用/u.test(error.message)
+  )
+    return 'providerGroup'
   const reason = error.serviceCode
   if (
     reason &&
@@ -177,7 +189,9 @@ export function explainFailure(
         : undefined,
     request: request && redact(request, secrets) === request ? request : undefined,
     detail:
-      kind === 'tokenRate' || (kind === 'rate' && error.retryAt) ? undefined : excerpt(error, secrets),
+      kind === 'tokenRate' || kind === 'providerGroup' || (kind === 'rate' && error.retryAt)
+        ? undefined
+        : excerpt(error, secrets),
   }
 }
 
