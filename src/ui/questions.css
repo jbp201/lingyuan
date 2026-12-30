@@ -2,11 +2,7 @@
   border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
   border-radius: 18px;
   padding: clamp(14px, 3.6vw, 22px);
-  background: linear-gradient(
-    150deg,
-    color-mix(in srgb, var(--accent-soft) 63%, var(--surface)),
-    var(--surface) 54%
-  );
+  background: var(--surface);
   max-width: 650px;
   margin: 13px 0;
   min-width: 0;
@@ -142,5 +138,150 @@
       opacity: 1;
       transform: translateY(0);
     }
+  }
+}
+.ly-answered strong > span {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ly-q-batch {
+  padding: clamp(14px, 2.4vw, 20px);
+}
+.ly-q-batch .ly-question-title {
+  justify-content: flex-start;
+}
+.ly-q-batch .ly-question-title small {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 480;
+}
+.ly-q-batch .ly-question-title + p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  white-space: pre-line;
+}
+.ly-q-batch .ly-q-item {
+  padding-block: 11px;
+}
+.ly-q-batch .ly-q-item + .ly-q-item {
+  border-top: 1px solid var(--line);
+}
+.ly-q-item h4 {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 2px;
+  font-weight: 600;
+}
+.ly-q-item h4 > span {
+  color: var(--muted);
+  font-weight: 480;
+}
+.ly-q-item > small {
+  font-size: 12px;
+}
+.ly-q-batch .ly-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 7px 0 0;
+}
+.ly-q-batch .ly-answers button {
+  padding: 7px 12px;
+  min-height: 36px;
+  gap: 7px;
+  line-height: 1.45;
+  font-size: 13px;
+  max-width: 100%;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ly-q-batch .ly-answers span {
+  display: none;
+}
+.ly-q-batch .ly-answers button[aria-pressed='true'] span {
+  display: grid;
+  height: auto;
+  width: auto;
+  background: none;
+  color: inherit;
+}
+.ly-q-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ly-q-head > h4 {
+  min-width: 0;
+  margin: 0;
+}
+.ly-q-head > h4 small {
+  font-size: 12px;
+  font-weight: 420;
+  white-space: nowrap;
+  margin-inline-start: 6px;
+}
+.ly-q-head .ly-q-enter {
+  color: var(--accent);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  min-height: 30px;
+  padding-inline: 4px;
+  border-radius: 6px;
+}
+.ly-q-head .ly-q-enter:hover {
+  background: var(--hover);
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-q-head .ly-q-enter {
+    min-height: 40px;
+  }
+  .ly-q-batch .ly-q-item {
+    padding-block: 7px;
+  }
+  .ly-q-batch .ly-answers {
+    margin-top: 2px;
+  }
+}
+.ly-q-batch textarea.input {
+  margin-top: 8px;
+  min-height: 42px;
+}
+.ly-q-batch .ly-question-hint {
+  margin: 2px 0 8px;
+}
+.ly-question .ly-q-item {
+  min-width: 0;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-q-batch .ly-answers button {
+    padding: 8px 11px;
+    min-height: 42px;
+    font-size: 14px;
+  }
+  .ly-question textarea.input,
+  .ly-q-batch textarea.input {
+    font-size: 16px;
+  }
+  .ly-question-actions button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 350px) {
+  .ly-question {
+    padding: 12px;
+  }
+  .ly-question-actions {
+    gap: 5px;
+  }
+  .ly-question .btn {
+    font-size: 13px;
+    padding-inline: 9px;
   }
 }

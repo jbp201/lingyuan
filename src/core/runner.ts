@@ -97,6 +97,7 @@ import { codeProduct } from '../plans/state'
 import { forStep, planTool, toolsForStep, planInstruction } from '../plans/tools'
 import {
   pendingQuestion,
+  titlesOf,
   questionInstruction,
   questionTool,
   answerLimit,
@@ -208,8 +209,17 @@ export async function answerQuestion(t: Thread, run: string, key: string, reply:
 }
 function waitForInput(tid: string, runId: string, q: TaskQuestion, signal: AbortSignal) {
   const previous = busy(threadById(tid))?.questions || []
-  if (previous.length >= 5) throw new Error('本轮已经提出五个问题，请在已有信息范围内继续。')
-  if (previous.some((item) => item.title === q.title))
+  const asked = previous.flatMap(titlesOf)
+  const next = titlesOf(q)
+  if (asked.length + next.length > 5) throw new Error('每轮最多五个问题，请用已有信息继续。')
+  const key = (s: string) =>
+    s
+      .normalize('NFKC')
+      .replace(/[\s?？]+$/gu, '')
+      .trim()
+      .toLowerCase()
+  const keys = new Set(asked.map(key))
+  if (new Set(next.map(key)).size !== next.length || next.some((title) => keys.has(key(title))))
     throw new Error('这个问题已回答或跳过，请使用已有信息。')
   return new Promise<string | null>((resolve, reject) => {
     signal.throwIfAborted()

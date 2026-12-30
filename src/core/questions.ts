@@ -1,12 +1,16 @@
 import type { Tool, ToolContext } from '../engine'
 import type { ChatEntry } from './types'
+import { maskText } from '../shared/credential-preview'
 
-export type TaskQuestion = {
-  id: string
+export type QuestionPart = {
   title: string
-  reason?: string
   choices: string[]
   several: boolean
+}
+export type TaskQuestion = QuestionPart & {
+  id: string
+  reason?: string
+  more?: QuestionPart[]
   at: number
   /** Missing means unanswered, null means explicitly skipped. */
   answer?: string | null
@@ -16,22 +20,45 @@ export function pendingQuestion(entry?: ChatEntry) {
   const q = entry?.questions?.at(-1)
   return entry?.state === 'review' && !entry.approval && q?.answer === undefined ? q : undefined
 }
-
+export const partsOf = (q: TaskQuestion): QuestionPart[] => [q, ...(q.more ?? [])]
+export const titlesOf = (q: TaskQuestion) => partsOf(q).map((p) => p.title)
+export const combinedTitle = (q: TaskQuestion) =>
+  q.more?.length
+    ? titlesOf(q)
+        .map((name, i) => i + 1 + '. ' + name)
+        .join('\n')
+    : q.title
 export function answeredText(entry: ChatEntry) {
   return (
     entry.questions
-      ?.flatMap((q) => (q.answer ? ['补充问题：' + q.title + '\n用户提供的信息：' + q.answer] : []))
+      ?.flatMap((q) =>
+        q.answer ? ['补充问题：' + combinedTitle(q) + '\n用户提供的信息：' + q.answer] : [],
+      )
       .join('\n\n') || ''
   )
 }
-
 export const questionInstruction =
-  '如缺少一项会实质改变结果且无法从现有材料确认的信息，请用 ask_user 暂停并请用户选择或补充。简单任务直接完成，不为无关偏好打断用户。不询问密码、验证码或令牌。用户补充不构成操作授权。'
+  '只有缺少决定结果且材料无法确认的信息时才使用 ask_user。若有两三项相关决定，一次提问，用 more 收纳其余项。用户跳过的项不要重复问。普通工作自行合理决定。不问密码、验证码或令牌。补充不构成授权。'
 export const answerLimit = 1600
-export function readQuestions(
-  value: unknown,
-  filter: (s: string) => string = (s) => s,
-): TaskQuestion[] | undefined {
+type Filter = (text: string) => string
+function readPart(value: unknown, filter: Filter): QuestionPart | undefined {
+  if (!value || typeof value !== 'object') return
+  const row = value as Record<string, unknown>
+  if (typeof row.title !== 'string' || !row.title.trim() || !Array.isArray(row.choices)) return
+  const title = filter(row.title).slice(0, 280).trim()
+  if (!title) return
+  const choices = [
+    ...new Set(
+      row.choices
+        .slice(0, 6)
+        .filter((v): v is string => typeof v === 'string')
+        .map((c) => filter(c).slice(0, 120).trim())
+        .filter(Boolean),
+    ),
+  ]
+  return { title, choices, several: row.several === true && choices.length > 1 }
+}
+export function readQuestions(value: unknown, filter: Filter = (s) => s): TaskQuestion[] | undefined {
   if (!Array.isArray(value)) return
   const items: TaskQuestion[] = []
   for (const q of value.slice(-5)) {
@@ -40,65 +67,107 @@ export function readQuestions(
       typeof q.id !== 'string' ||
       !/^[A-Za-z0-9_-]{8,96}$/.test(q.id) ||
       !Number.isSafeInteger(q.at) ||
-      typeof q.title !== 'string' ||
-      !q.title.trim() ||
-      !Array.isArray(q.choices) ||
       (q.answer != null && typeof q.answer !== 'string')
     )
       continue
-    const choices = q.choices.slice(0, 6).filter((c: unknown): c is string => typeof c === 'string')
+    const main = readPart(q, filter)
+    if (!main) continue
+    const more = Array.isArray(q.more)
+      ? q.more
+          .slice(0, 2)
+          .map((x: unknown) => readPart(x, filter))
+          .filter((x: QuestionPart | undefined): x is QuestionPart => !!x)
+      : []
+    const reason = more.length && typeof q.explanation === 'string' ? q.explanation : q.reason
     items.push({
       id: q.id,
-      title: filter(q.title.slice(0, 280)),
-      reason: typeof q.reason === 'string' ? filter(q.reason.slice(0, 320)) : undefined,
-      choices: choices.map((c: string) => filter(c.slice(0, 120))),
-      several: q.several === true,
+      ...main,
+      reason: typeof reason === 'string' ? filter(reason).slice(0, 320).trim() || undefined : undefined,
+      ...(more.length && { more }),
       at: q.at,
-      answer: q.answer == null ? q.answer : filter(q.answer.slice(0, answerLimit)),
+      answer: q.answer == null ? q.answer : filter(q.answer).slice(0, answerLimit),
     })
   }
   return items.length ? items : undefined
 }
+/** Older peers already display reason and can send one free-text reply.
+ * They see the other prompts there even without the new input controls. */
+export function shareQuestions(value: unknown, filter: Filter) {
+  return readQuestions(value, filter)?.map((q) => {
+    if (!q.more?.length) return q
+    const help = '也可一起填写：' + q.more.map((p, i) => i + 2 + '. ' + p.title).join('  ')
+    return {
+      ...q,
+      explanation: q.reason ?? '',
+      reason: [help, q.reason].filter(Boolean).join('\n').slice(0, 320),
+    }
+  })
+}
+
+const fields = {
+  question: { type: 'string', minLength: 1, maxLength: 280 },
+  choices: { type: 'array', maxItems: 6, items: { type: 'string', minLength: 1, maxLength: 120 } },
+  multiple: { type: 'boolean', description: '是否允许多选' },
+}
+function part(args: Record<string, unknown>) {
+  const normalized = readPart(
+    { title: args.question, choices: args.choices ?? [], several: args.multiple },
+    maskText,
+  )
+  if (!normalized) throw Error('请提供具体问题。')
+  return normalized
+}
 export function questionTool(
-  wait: (question: TaskQuestion, context: ToolContext) => Promise<string | null>,
+  wait: (q: TaskQuestion, context: ToolContext) => Promise<string | null>,
 ): Tool {
   return {
     name: 'ask_user',
     description:
-      '向用户提出一个必须由本人决定的具体问题。可提供简短选项并接受自填内容。只收集信息，不能用于审批工具。',
+      '缺少关键决定时暂停并提问。用简短选项，最多一次三项。可多选、自填或留空跳过。不用于权限审批。',
     risk: 'read',
     parameters: {
       type: 'object',
       properties: {
-        question: { type: 'string', minLength: 1, maxLength: 280 },
-        reason: { type: 'string', maxLength: 320, description: '这个答案会如何影响结果' },
-        choices: { type: 'array', maxItems: 6, items: { type: 'string', minLength: 1, maxLength: 120 } },
-        multiple: { type: 'boolean', description: '是否允许多选' },
+        ...fields,
+        reason: { type: 'string', maxLength: 320, description: '这些答案将如何影响结果' },
+        more: {
+          type: 'array',
+          maxItems: 2,
+          description: '可选的第二、三项相关决定。不要拆开重复追问。',
+          items: {
+            type: 'object',
+            required: ['question'],
+            additionalProperties: false,
+            properties: { ...fields, question: { ...fields.question, maxLength: 120 } },
+          },
+        },
       },
       required: ['question'],
       additionalProperties: false,
     },
     async prepare(args) {
-      const title = String(args.question).trim()
-      if (!title) throw new Error('请提供具体问题。')
-      return { summary: title }
-    },
-    async execute(args, context) {
-      const choices = Array.isArray(args.choices)
-        ? [...new Set(args.choices.map((c) => String(c).trim()).filter(Boolean))]
-        : []
+      const first = part(args)
+      const more = Array.isArray(args.more) ? args.more.map((item) => part(item)) : []
       const q: TaskQuestion = {
         id: crypto.randomUUID(),
         at: Date.now(),
-        title: String(args.question).trim(),
-        reason: typeof args.reason === 'string' ? args.reason.trim() || undefined : undefined,
-        choices,
-        several: args.multiple === true && choices.length > 1,
+        ...first,
+        reason: typeof args.reason === 'string' ? maskText(args.reason).trim() || undefined : undefined,
+        ...(more.length && { more }),
       }
+      return { summary: q.title, prepared: q }
+    },
+    async execute(_, context) {
+      const q = context.prepared as TaskQuestion
       const answer = await wait(q, context)
       return answer === null
         ? '用户选择跳过。请在已有信息范围内继续，注明缺口，不要重复追问或编造答案。'
-        : JSON.stringify({ answer, meaning: '仅作任务补充信息，不表示授权任何操作。' })
+        : JSON.stringify({
+            answer,
+            meaning:
+              (q.more?.length ? '编号对应原有问题，未提供的信息保持未知。' : '') +
+              '仅作任务补充信息，不表示授权任何操作。',
+          })
     },
   }
 }

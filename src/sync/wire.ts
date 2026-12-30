@@ -16,7 +16,7 @@ import {
   type SharedPlan,
   type StepRequest,
 } from '../plans/transfer'
-import { answerLimit, readQuestions, pendingQuestion } from '../core/questions'
+import { answerLimit, readQuestions, shareQuestions, pendingQuestion } from '../core/questions'
 import { readPlanPacket, type PlanPacket } from './plan-wire'
 import {
   isClaim,
@@ -306,7 +306,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
       .slice(-12)
       .map((a) => ({ id: a.id, kind: a.kind, title: redactShare(a.title.slice(0, 110)) }))
   if (m.role === 'assistant') {
-    item.questions = readQuestions(m.questions, redactShare)
+    item.questions = shareQuestions(m.questions, redactShare)
     if (pendingQuestion(m)) item.info = '原设备正在等待回答，请在支持任务补答的版本中回复。'
     const sources = m.rounds?.flatMap((r) => r.web?.sources || []) || m.sharedSources || []
     if (sources.length)
