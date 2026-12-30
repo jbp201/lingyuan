@@ -117,3 +117,11 @@ DeepSeek Harness 的 [0.4.1 测试版](https://github.com/deepseek-ai/deepseek-h
 - [本机附件](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/attachment/attachment-local/README.zh.md)和 [ChatGPT 对话中的文件与截图](https://help.openai.com/en/articles/9295234-using-the-chat-bar-files-and-screenshots-in-chatgpt-classic-for-mac)都把图片当作当前任务的材料。灵元在原有草稿附件上增加临时裁切、遮挡和选段识字。替换时核对账号、草稿及附件身份，处理过程不会向模型提交图片。
 - 借鉴[团队](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/team/agent-team/README.zh.md)的成员和任务分离方式。常用配置只保留成员、已保存模型方案的本地引用和思考选择，不纳入历史任务或聊天内容。
 - 参考[文档工具](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/document/office-kit/README.zh.md)中的导出核对思路，灵元在现有 Word 编号方案上把正文引用、题注和正文附近的表格或插图放到一起核对。不会在打包时自动改写有歧义的文字。
+
+## 灵元 4.8 的补答、定位与核对
+
+- [DeepSeek Harness 的用户提问](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-user-questions/README.zh.md)和[工具协议](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/interaction/tool-ask-user/README.zh.md)把问题、选项和继续执行分开。灵元的补答卡一次支持至多三项，答复草稿只在当前设备上保留到问题结束或应用退出。没有超时自动选择。任务需要交付时，在原条件下继续文件工具，单独核对完成记录。
+- [交付引用](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/deliverables/deliverable-file-references/README.zh.md)和[交付界面](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-deliverables/README.zh.md)展示了如何把回复里的文件名称对应到实际动作。灵元从本轮读取、查找或代码分析的成功记录取得行列信息，点击时复核工作目录、当前对话、授权和保存版，避免把模型写出的任意路径当作读取依据。
+- [任务活动记录](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-trajectory/README.zh.md)按轮组织事件。灵元从已有的当前回复和工具记录计算时间分布，把准备与确认拆开显示，使用时间区间的并集避免重复计数。统计不附原文和路径，不新增遥测。
+- 对照[消息凭据遮挡](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-secret-mask/README.zh.md)，把处理机会提前到粘贴时。只有识别到疑似凭据才提供预览，用户可以决定是否替换文本。原文发出后，显示层遮挡与真正删除是两种操作。
+- [文档审阅](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-sidebar-documentpreview/README.zh.md)采用分格式的本地预览。灵元研究文稿的检查复用现有题录、原页和导出器，在生成的 Word 中独立核对引文文字及书目条目。无法确认的匹配要交由作者决定。

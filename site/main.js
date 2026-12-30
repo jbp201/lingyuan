@@ -7,6 +7,11 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  answerSet:{"title":"对象、内容和地点，\n一次说清。","text":"需要你决定的相关信息可以放进同一张卡。先选或写下一部分，回来再补充。点击回答后任务才会继续。","type":"单选　多选　补充","alt":"一次补充读书会通知对象、通知内容和集合地点","article":"getting-started","asset":"questions-in-one.png"},
+  openAtLine:{"title":"从回答点进源码，\n看完回到原处。","text":"点击核对过的路径就能看到对应行。项目或版本变化时会停下来，未保存的草稿留在原处。","type":"源码　定位　返回","alt":"打开平均数函数的定义，右侧保留项目助手和同一次回答","article":"reply-links","asset":"reply-go-to-line.png"},
+  checkRefs:{"title":"这句话的来源，\n和文后书目对得上吗？","text":"从正文、表格或脚注追到对应的题录，按需核对 PDF 原页。检查 Word 中的标记与书目顺序。图中使用合成题录。","type":"题录　正文　导出","alt":"检查模拟论文中的三条参考文献，逐处核实正文和脚注","article":"refproof","asset":"cited-sources.png"},
+  timeDetail:{"title":"时间花在了哪一步，\n点开就知道。","text":"点回复旁的用时，分开查看模型请求、准备与确认、实际操作。展开一条工具记录，还能回到任务原处。","type":"时间　回执　用量","alt":"合成测试中，读书会清单有三次模型请求和三次工具调用，最长的是第二次请求","article":"task-time","asset":"reply-activity.png"},
+  pasteCheck:{"title":"粘贴前，\n先遮住敏感值。","text":"识别到部分常见的密钥格式时，可以只粘贴遮挡后的文字。检查在本机完成，剪贴板仍保留原内容。","type":"剪贴板　凭据　核对","alt":"在输入框核对一段含有模拟令牌的配置信息，令牌已被遮挡","article":"accounts","asset":"review-paste.png"},
   assembleFiles:{"title":"几轮对话的文件，\n合成一份能用的网页。","text":"从同一段对话选入口、脚本和样式。核对静态路径提示，选定要保留的版本，再下载 ZIP 或审阅写入项目。","type":"文件整理　网页引用","alt":"开放日网页整理副本中的样式文件路径与网页引用不一致，可手动改名","article":"arrange-files","asset":"combine-deliveries.png"},
   sourcePicture:{"title":"图片先遮好，\n再发给模型。","text":"点草稿里的图片，裁切、旋转、遮挡或识字。确认图片或文字后，只替换当前附件，原图还在。","type":"裁切　遮挡　识字","alt":"在对话草稿中遮住读书会物资登记表的内部编号","article":"materials","asset":"draft-picture-check.png"},
   reviewCaption:{"title":"两张表都叫表 1，\n先看内容再改。","text":"从正文原句展开候选，在这里查看图片或表格。多处引用可以一起核对、预览再修改，也能一次撤销。","type":"论文　题注　引用","alt":"两条表题均为表 1，展开第二组照度表核对正文所指","article":"crossrefs","asset":"caption-proof.png"},
@@ -115,7 +120,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','assembleFiles','sourcePicture','setOutput','reviewCaption','teamReview','auditExport'])
+const highlights=new Set(['askSide','answerSet','openAtLine','checkRefs','setOutput','assembleFiles','timeDetail'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
@@ -286,6 +291,8 @@ copyPrompt.addEventListener('click',async()=>{
 })
 
 const phoneCaptions={
+  mobileWaiting:'手机首页直达办公电脑正在等待回答的任务',
+  mobileAnswer:'读书会的一张补答卡，同时核对对象、书目和集合地点',
   mobileCrop:'裁切练习图，用不透明遮挡去掉不需要的部分，选择一张准备提问',
   mobilePack:'核对准备交付的实际文件名、文件大小和网页目录',
   mobilePdf:'手机核对两份活动 PDF 材料的原始页码与新顺序',
@@ -306,7 +313,7 @@ for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('cli
   const mode=b.dataset.phone
   if(!Object.hasOwn(phoneCaptions,mode))return
   const image=$('#relay-screen')
-  const photos={mobileList:'phone-tasks.png',mobilePeer:'phone-inbox.png',mobileDevices:'phone-connections.png',mobileOcr:'multi-page-ocr.png',mobilePdf:'phone-pdf.png',mobileQuote:'phone-quote.png',mobilePack:'pack-phone.png',mobileCrop:'crop-phone.png',mobileDay:'mobileDay.png',mobileAdd:'mobileAdd.png'}
+  const photos={mobileWaiting:'phone-waiting.png',mobileAnswer:'phone-questions.png',mobileList:'phone-tasks.png',mobilePeer:'phone-inbox.png',mobileDevices:'phone-connections.png',mobileOcr:'multi-page-ocr.png',mobilePdf:'phone-pdf.png',mobileQuote:'phone-quote.png',mobilePack:'pack-phone.png',mobileCrop:'crop-phone.png',mobileDay:'mobileDay.png',mobileAdd:'mobileAdd.png'}
   image.src='./media/'+(photos[mode]||mode+'.webp')
   image.alt=phoneCaptions[mode]
   document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))

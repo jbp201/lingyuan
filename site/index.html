@@ -47,6 +47,11 @@
       </div>
       <div class="switches" role="group" aria-label="切换功能预览">
         <button type="button" aria-pressed="true" data-mode="askSide" data-series="office">选段侧聊</button>
+        <button type="button" aria-pressed="false" data-mode="answerSet" data-series="office">一次补答</button>
+        <button type="button" aria-pressed="false" data-mode="openAtLine" data-series="create">正文跳转</button>
+        <button type="button" aria-pressed="false" data-mode="checkRefs" data-series="research">核对引文</button>
+        <button type="button" aria-pressed="false" data-mode="timeDetail" data-series="account">任务用时</button>
+        <button type="button" aria-pressed="false" data-mode="pasteCheck" data-series="account">粘贴检查</button>
         <button type="button" aria-pressed="false" data-mode="assembleFiles" data-series="create">整理文件</button>
         <button type="button" aria-pressed="false" data-mode="sourcePicture" data-series="office">处理图片</button>
         <button type="button" aria-pressed="false" data-mode="reviewCaption" data-series="research">图表引用</button>
@@ -196,6 +201,8 @@
           <p class="eyebrow">02　设备接力</p><h2>下一步，在手机上决定</h2>
           <p class="lede">手机上的对话可以回到电脑，电脑上的任务也能在手机上回复、补充要求或停止。原设备保持运行，才能继续执行任务。</p>
           <div class="device-shot-choice" role="group" aria-label="切换手机画面">
+            <button type="button" data-phone="mobileWaiting" aria-pressed="false">待处理</button>
+            <button type="button" data-phone="mobileAnswer" aria-pressed="false">一次补答</button>
             <button type="button" data-phone="mobileDevices" aria-pressed="false">设备连接</button>
             <button type="button" data-phone="mobilePeer" aria-pressed="false">按设备看任务</button>
             <button type="button" data-phone="mobileDay" aria-pressed="false">拍照与录音</button>
