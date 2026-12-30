@@ -1,3 +1,4 @@
+import { effortNames } from '../engine/effort'
 import { useState } from 'react'
 import { AlertCircle, ArrowRight, ChevronDown, Send } from 'lucide-react'
 import { account, getBinding } from '../core/models'
@@ -136,7 +137,7 @@ export function ConfirmRequests({
                   {doc.mode !== 'models' || synthesis ? ' · ' + attempt.model : ''}
                 </strong>
                 <span>
-                  {attempt.channel} · {request.route.protocol}
+                  {attempt.channel} · {request.route.protocol} · {effortNames[request.thinking ?? 'auto']}
                   {attempt.previous ? ' · 含该成员上一版' : ''}
                 </span>
                 <span>

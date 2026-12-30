@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import type { Attachment } from '../core/types'
+import { effortNames } from '../engine/effort'
 import { Markdown } from '../ui/Markdown'
 import { IconButton, Modal, Spinner } from '../ui/primitives'
 import type { Attempt, TeamMember, TeamRecord } from './contracts'
@@ -132,6 +133,7 @@ function Lane({ doc, seat, index, active, topic, source, desk, adopt, read, mark
           <strong title={row.role}>{row.role}</strong>
           <small title={row.channel + ' · ' + row.model}>
             {doc.mode === 'roles' ? row.model : row.channel}
+            {row.effort && row.effort !== 'auto' ? ' · ' + effortNames[row.effort] : ''}
           </small>
         </div>
         <IconButton

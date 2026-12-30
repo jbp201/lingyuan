@@ -1,0 +1,65 @@
+.ly-member-effort {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.ly-member-effort select {
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 22px 5px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel);
+}
+.ly-member-effort svg {
+  position: absolute;
+  inset-inline-end: 7px;
+  pointer-events: none;
+  color: var(--muted);
+}
+.ly-member-effort select:is(:hover, :focus-visible) {
+  border-color: var(--muted);
+}
+.ly-consult-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7em;
+  gap: 6px;
+  min-width: 0;
+}
+.ly-consult-route .ly-member-effort {
+  width: 100%;
+}
+.lyt-pick .ly-member-effort {
+  margin-top: 5px;
+  width: 100%;
+}
+.lyt-pick .ly-member-effort select {
+  font-size: 12px;
+  min-height: 30px;
+  padding-block: 3px;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .ly-consult-route {
+    grid-row: 2;
+    grid-column: 1/-1;
+    grid-template-columns: minmax(0, 1fr) 6.2rem;
+  }
+  .ly-member-effort select,
+  .lyt-pick .ly-member-effort select {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .ly-consult-route .ly-member-effort select {
+    padding-inline-start: 6px;
+  }
+}

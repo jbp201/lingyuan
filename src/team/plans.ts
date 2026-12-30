@@ -1,3 +1,4 @@
+import { effectiveThinking } from '../engine/effort'
 import { data, id } from '../core/app'
 import { account, getBinding } from '../core/models'
 import { skillById } from '../core/skills'
@@ -249,6 +250,8 @@ function formPlan(doc: TeamRecord, work: Work): Plan {
     } else question += '\n\n追加要求\n' + work.instruction
   }
   messages.push({ role: 'user', content: question, ...(images.length ? { images } : {}) })
+  const custom = member && member.binding === binding.id ? member.effort : undefined
+  const effort = effectiveThinking(binding.route, custom ?? doc.thinking)
   const attempt: Attempt = {
     ...work,
     id: id(),
@@ -257,6 +260,7 @@ function formPlan(doc: TeamRecord, work: Work): Plan {
     binding: binding.id,
     channel: destination(binding.route),
     model: binding.route.model,
+    effort,
     state: 'running',
     started: 0,
     text: '',
@@ -265,7 +269,7 @@ function formPlan(doc: TeamRecord, work: Work): Plan {
     id: attempt.id,
     route: { ...binding.route },
     mode: 'chat',
-    thinking: doc.thinking,
+    thinking: effort,
     maxOutputTokens: doc.maxTokens,
     maxRounds: 1,
     stream: true,

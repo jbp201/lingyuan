@@ -17,6 +17,7 @@ import {
 import { id, show, useData } from '../core/app'
 import { skillById } from '../core/skills'
 import type { Attachment, Binding } from '../core/types'
+import MemberEffort from './MemberEffort'
 import type { Thinking } from '../engine'
 import { IconButton, Modal } from '../ui/primitives'
 import { Badge, BindingPicker, Materials, SkillPicker } from './inputs'
@@ -321,9 +322,18 @@ export function Setup({ doc, desk, view, review }: Props) {
                   <BindingPicker
                     label={letters[index] + ' 的模型方案'}
                     value={member.binding}
-                    change={(value) => edit({ ...member, binding: value })}
+                    change={(value) => edit({ ...member, binding: value, effort: undefined })}
                     omit={models ? used.filter((_, i) => i !== index) : []}
                   />
+                  {selected && (
+                    <MemberEffort
+                      label={letters[index]}
+                      route={selected.route}
+                      value={member.effort}
+                      base={doc.thinking}
+                      change={(effort) => edit({ ...member, effort })}
+                    />
+                  )}
                   {!models && selected && <Channel binding={selected} />}
                 </div>
                 <IconButton

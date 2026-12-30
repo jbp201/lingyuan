@@ -25,6 +25,7 @@ export type TeamMember = {
   id: string
   name: string
   focus: string
+  effort?: Thinking
   skill: string
   binding: string
 }
@@ -40,6 +41,7 @@ export type Attempt = {
   role: string
   skill: string
   state: CallStatus
+  effort?: Thinking
   text: string
   started: number
   ended?: number

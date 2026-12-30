@@ -6,6 +6,8 @@ import type { ChatEntry, Thread } from '../../core/types'
 import { selected } from '../../core/material'
 import { asQuote, maxQuoted } from '../../materials/mentions/quoteDraft'
 import { copyText } from '../../core/clipboard'
+import { effortNames } from '../../engine/effort'
+import MemberEffort from '../MemberEffort'
 import { Markdown } from '../../ui/Markdown'
 import type { Attempt, TeamPreset } from '../contracts'
 import { presets } from '../presets'
@@ -112,6 +114,11 @@ export function Prepare({
       <div className="ly-consult-list">
         {members.map((m) => {
           const active = selected.has(m.id)
+          const route = bindings.find((b) => b.id === m.binding)?.route
+          const token =
+            route?.kind === 'station'
+              ? snapshot?.tokens.find((t) => t.id === route.tokenId && t.group === route.group)
+              : undefined
           const item = tasks.plan?.items.find((row) => row.attempt.member === m.id)
           return (
             <div key={m.id} className="ly-consult-role" data-active={active}>
@@ -131,33 +138,46 @@ export function Prepare({
                 <b>{m.name}</b>
               </label>
               {active && (
-                <div className="ly-consult-options">
-                  <select
-                    aria-label={m.name + '的模型方案'}
-                    value={m.binding}
-                    onChange={(e) => {
-                      update({
-                        members: members.map((row) =>
-                          row.id === m.id ? { ...row, binding: e.target.value } : row,
-                        ),
-                      })
-                      explain('')
-                    }}
-                  >
-                    {!bindings.some((b) => b.id === m.binding) && (
-                      <option disabled value={m.binding}>
-                        方案已移除
-                      </option>
-                    )}
-                    {bindings.map((b) => (
-                      <option key={b.id} value={b.id} disabled={!!bindingProblem(b, snapshot)}>
-                        {b.route.kind === 'station' && b.name.includes(b.route.group)
-                          ? routeTitle(b)
-                          : routeTitle(b) + ' · ' + destination(b.route)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={13} />
+                <div className="ly-consult-route">
+                  <div className="ly-consult-options">
+                    <select
+                      aria-label={m.name + '的模型方案'}
+                      value={m.binding}
+                      onChange={(e) => {
+                        update({
+                          members: members.map((row) =>
+                            row.id === m.id ? { ...row, binding: e.target.value, effort: undefined } : row,
+                          ),
+                        })
+                        explain('')
+                      }}
+                    >
+                      {!bindings.some((b) => b.id === m.binding) && (
+                        <option disabled value={m.binding}>
+                          方案已移除
+                        </option>
+                      )}
+                      {bindings.map((b) => (
+                        <option key={b.id} value={b.id} disabled={!!bindingProblem(b, snapshot)}>
+                          {b.route.kind === 'station' && b.name.includes(b.route.group)
+                            ? routeTitle(b)
+                            : routeTitle(b) + ' · ' + destination(b.route)}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={13} />
+                  </div>
+                  {route && (
+                    <MemberEffort
+                      label={m.name}
+                      route={route}
+                      value={m.effort}
+                      change={(effort) => {
+                        update({ members: members.map((r) => (r.id === m.id ? { ...r, effort } : r)) })
+                        explain('')
+                      }}
+                    />
+                  )}
                 </div>
               )}
               {active && (
@@ -170,6 +190,11 @@ export function Prepare({
                           {destination(item.request.route)} · {item.attempt.model}
                         </b>
                         <small>{item.billing}</small>
+                        <small>
+                          {token ? '令牌 ' + token.name + ' · ' : ''}
+                          {effortNames[item.request.thinking ?? 'auto']} · 最多{' '}
+                          {item.request.maxOutputTokens} 输出 Token
+                        </small>
                         <p>{m.focus}</p>
                         <pre>{item.preview.system}</pre>
                         <pre>{item.preview.messages[0].content}</pre>
@@ -427,6 +452,7 @@ function ConsultRecord({
                 {[
                   row.channel,
                   row.model,
+                  ...(row.effort && row.effort !== 'auto' ? [effortNames[row.effort]] : []),
                   row.usage?.total ? row.usage.total.toLocaleString() + ' Token' : '用量未知',
                 ].join(' · ')}
               </summary>
