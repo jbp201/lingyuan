@@ -1,0 +1,46 @@
+.ly-read-aloud {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 7px;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ly-read-aloud button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+}
+.ly-read-aloud button:active {
+  background: var(--hover);
+}
+.ly-read-aloud .ly-read-toggle {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-read-caption {
+  flex: none;
+  font-weight: 600;
+  margin-left: 3px;
+}
+.ly-read-aloud small {
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-right: auto;
+}
+.ly-read-aloud .ly-read-rate {
+  min-width: 52px;
+  font-weight: 600;
+}

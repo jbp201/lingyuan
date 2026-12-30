@@ -124,6 +124,7 @@ import { useThreadPrivacy } from './ThreadPrivacy'
 import { TaskFiles } from './TaskFiles'
 import { Questions } from './Questions'
 import { entryText } from '../core/history'
+import { ReadAloudAction, ReadAloudBar } from '../mobile/read-aloud'
 import { PlanCard, PlanBar, StepTag, AnswerToPlan, StepFollowUp } from '../plans/PlanCard'
 import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
@@ -322,6 +323,9 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
                 }}
               />
             </div>
+            {!edit && !thread.sourceUnavailable && entry.state === 'done' && !entry.windowTask && (
+              <ReadAloudAction thread={thread.id} entry={entry.id} close={() => menu(false)} />
+            )}
             <AnswerToPlan entry={entry} thread={thread} />
             {!edit && <ReviewButton thread={thread} entry={entry} />}
             {!edit && canReviewAnswer(thread, entry) && (
@@ -1484,6 +1488,7 @@ export default function ThreadView() {
               />
             </Suspense>
           )}
+          <ReadAloudBar thread={thread.id} />
           <DispatchHistory thread={thread.id} compact />
           {below && !focus && (
             <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />

@@ -2,6 +2,7 @@
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 -keep class com.lingyuan.workbench.LingyuanPlugin { *; }
 -keep class com.lingyuan.workbench.RecordingPlugin { *; }
+-keep class com.lingyuan.workbench.ReadAloudPlugin { *; }
 
 # MlKitComponentDiscoveryService discovers these classes through manifest
 # metadata and invokes the no-argument constructors by reflection.
