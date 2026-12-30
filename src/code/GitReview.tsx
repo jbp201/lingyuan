@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -13,6 +13,8 @@ import { IconButton, Modal, Spinner } from '../ui/primitives'
 import type { GitIntent, GitMessage, GitPlan, GitReceipt, GitReviewFile } from './contracts'
 import type { CodeWorkspace } from './workspace'
 import { gitMessage } from './git-input'
+import { describeIndex, proposedText, trackText } from './commit-note'
+import { CommitNote } from './CommitNote'
 import { fileDiff } from './patch'
 import { DiffView } from './DiffView'
 import { lineCount } from './timeline'
@@ -123,12 +125,14 @@ function FileViewer({ file, kind, dirty }: { file: GitReviewFile; kind: GitPlan[
 function CommitForm({
   value,
   edit,
+  note,
   plan,
   unseen,
   inspect,
 }: {
   value: GitMessage
   edit: (value: GitMessage) => void
+  note: ReactNode
   plan: GitPlan
   unseen: number
   inspect: () => void
@@ -146,6 +150,7 @@ function CommitForm({
         <span>将全部 {plan.files.length} 个暂存文件提交到</span>
         <strong title={plan.branch}>{plan.branch}</strong>
       </header>
+      {note}
       {unseen > 0 && (
         <div className="lyc-git-unseen">
           <span>还有 {unseen} 个文件未打开。</span>
@@ -158,6 +163,8 @@ function CommitForm({
         <span>提交标题</span>
         <input
           autoFocus
+          className="lygn-subject"
+          title={value.subject || undefined}
           value={value.subject}
           aria-label="提交标题"
           maxLength={160}
@@ -221,6 +228,7 @@ export function GitReview({ initial, intent, workspace, draft, dismiss, applied 
       },
   )
   const [index, move] = useState(0)
+  const [origin, track] = useState(() => trackText({}, undefined, draft, ''))
   const [opened, mark] = useState(() => new Set([0]))
   const [filter, find] = useState('')
   const [compose, write] = useState(false)
@@ -238,6 +246,39 @@ export function GitReview({ initial, intent, workspace, draft, dismiss, applied 
   const unseen = plan.files.length - opened.size
   const needsAck = compose || (!commit && !!(dirty || mixed))
   const stale = expired || !!error
+  const note = useMemo(
+    () =>
+      compose && plan.kind === 'commit'
+        ? describeIndex(
+            plan.files.map((file) => ({
+              path: file.path,
+              change: flag(file),
+              from: file.from,
+              to: file.to,
+            })),
+          )
+        : undefined,
+    [compose, plan],
+  )
+  function change(next: GitMessage, automatic = false) {
+    track(trackText(origin, value, next, plan.id, automatic))
+    edit(next)
+    acknowledge(false)
+  }
+  function fill(undo: boolean) {
+    if (!note || pending.current || stale) return
+    if (Date.now() >= plan.expires) {
+      acknowledge(false)
+      expire(true)
+      return
+    }
+    if (workspace.project?.lease !== plan.lease || workspace.getState().opening) {
+      acknowledge(false)
+      warn('项目已变化，请重新打开仓库变更。')
+      return
+    }
+    change({ ...value, ...proposedText(value, origin, note, undo) }, true)
+  }
   let valid = true
   if (compose)
     try {
@@ -376,10 +417,12 @@ export function GitReview({ initial, intent, workspace, draft, dismiss, applied 
         <fieldset disabled={!!busy} className="lyc-git-compose">
           <CommitForm
             value={value}
-            edit={(next) => {
-              edit(next)
-              acknowledge(false)
-            }}
+            edit={change}
+            note={
+              note && (
+                <CommitNote note={note} origin={origin} review={plan.id} stale={stale} change={fill} />
+              )
+            }
             plan={plan}
             unseen={unseen}
             inspect={reviewNext}
