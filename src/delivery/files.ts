@@ -3,7 +3,7 @@ import { taskHint } from '../core/task-mode'
 import type { Tool } from '../engine'
 
 export type Source = { path: string; text: string }
-export type FileSet = { id: string; title: string; files: Source[] }
+export type FileSet = { id: string; title: string; files: Source[]; localCopy?: true; extracted?: true }
 
 const names: Record<string, string> = {
   html: 'index.html',

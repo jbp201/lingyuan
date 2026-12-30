@@ -7,7 +7,13 @@ export default function Files({ set, thread }: { set: FileSet; thread: Thread })
   const verified = useMemo(() => {
     try {
       const files = checkedFiles(set.files)
-      return { id: set.id, files, title: set.title?.trim() || '对话文件' }
+      return {
+        id: set.id,
+        localCopy: set.localCopy,
+        extracted: set.extracted,
+        files,
+        title: set.title?.trim() || '对话文件',
+      }
     } catch {
       return null
     }

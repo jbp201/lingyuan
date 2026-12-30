@@ -87,6 +87,7 @@ function candidates(thread: Thread, entry: ChatEntry) {
   const sets = sourceSets(thread, entry)
   return sets.filter(
     (set, i) =>
+      !set.localCopy &&
       validId(set.id) &&
       sets.findIndex((s) => s.id === set.id) === i &&
       (!steps?.length ||

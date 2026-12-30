@@ -1,5 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Code2, FileArchive, FileCode2, Files, FolderInput, ScanEye, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Code2,
+  FileArchive,
+  FileCode2,
+  Files,
+  FolderInput,
+  FolderTree,
+  ScanEye,
+  X,
+} from 'lucide-react'
 import { go, scope, warn, ui } from '../core/app'
 import { FilePenLine, AppWindow } from 'lucide-react'
 import { getWorkspace } from '../core/workspace'
@@ -9,12 +19,14 @@ import { relativeName } from '../code/files'
 import { Modal, Spinner } from '../ui/primitives'
 import { FileActions } from './FileActions'
 import { checkedFiles, type FileSet, type Source, titleOf } from './files'
+import { permitted } from './arrange/catalog'
 import './files.css'
 
 const InspectChanges = lazy(() => import('./WriteToProject'))
 const OutputPreview = lazy(() => import('./OutputPreview'))
 const PagePreview = lazy(() => import('./page/Preview'))
 const ChooseSources = lazy(() => import('./ChooseSources'))
+const Arrange = lazy(() => import('./arrange/Arrange'))
 const Install = lazy(() => import('../personal-tools/Install'))
 
 export const typeOf = (path: string) => (path.includes('.') ? path.split('.').at(-1)!.toLowerCase() : 'txt')
@@ -76,6 +88,7 @@ export function FileSetCard({
   const [revising, revise] = useState(false)
   const [pageRequests, storeRequest] = useState<ReadonlyMap<string, string>>(new Map())
   const [generation, reopen] = useState(0)
+  const [arranging, organize] = useState(false)
   const [installing, install] = useState(false)
   const alive = useRef(true)
   useEffect(() => {
@@ -91,6 +104,8 @@ export function FileSetCard({
   const format = multi ? 'zip' : typeOf(main.path)
   const Icon = multi ? FileArchive : FileCode2
   const folder = thread.workspace
+  const origin = runId ? thread.entries.find((m) => m.id === runId) : undefined
+  const canArrange = origin && permitted(thread, origin)
   function describePage(path: string, text: string) {
     storeRequest((previous) => {
       const next = new Map(previous)
@@ -130,7 +145,8 @@ export function FileSetCard({
           <small>
             {multi ? files.length + ' 个文件 · ' : ''}
             {format.toUpperCase()}
-            {fromText ? ' · 从回复整理' : ''} · {viewable(main) ? '查看效果' : '查看内容'}
+            {set.localCopy ? ' · 本机整理' : fromText || set.extracted ? ' · 从回复整理' : ''} ·{' '}
+            {viewable(main) ? '查看效果' : '查看内容'}
           </small>
         </span>
         <ArrowRight size={16} />
@@ -174,6 +190,12 @@ export function FileSetCard({
           }
           extra={
             <>
+              {canArrange && (
+                <button type="button" className="ly-out-link" onClick={() => organize(true)}>
+                  <FolderTree size={15} />
+                  整理文件
+                </button>
+              )}
               {!thread.origin && files.some((f) => /\.html?$/iu.test(f.path)) && (
                 <button type="button" className="ly-out-link" onClick={() => install(true)}>
                   <AppWindow size={15} />
@@ -199,6 +221,11 @@ export function FileSetCard({
           }
         />
       </div>
+      {arranging && runId && (
+        <Suspense fallback={<Spinner />}>
+          <Arrange thread={thread} set={set} run={runId} close={() => organize(false)} />
+        </Suspense>
+      )}
       {revising && runId && (
         <Suspense fallback={<Spinner />}>
           <ChooseSources thread={thread} choices={[{ entry: runId, set }]} close={() => revise(false)} />
