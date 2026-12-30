@@ -25,6 +25,7 @@ import { explainFailure } from './failures'
 import { frames } from './stream'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
+import { watchRepetition } from './repetition'
 import { declareTools, exchange, payload, type Feedback } from './wire'
 
 type Notify = (event: RunEvent) => void
@@ -164,6 +165,7 @@ export async function runAgent(
   }
   const history: Exchange[] = []
   const seen = new Set<string>()
+  const advise = watchRepetition()
   let reported = 0
   let detach: (() => void) | undefined
   let secret = ''
@@ -371,7 +373,7 @@ export async function runAgent(
           secret,
           approve: options.approve ?? host.approve,
         })
-        feedback.push(reply)
+        feedback.push(advise(call, reply))
       }
       history.push(exchange(request.route, turn, feedback))
     }
