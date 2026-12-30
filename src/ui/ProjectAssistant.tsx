@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import {
   ArrowUp,
   ArrowUpRight,
+  Blocks,
   Check,
   ChevronDown,
   ChevronsDown,
@@ -42,7 +43,8 @@ import { ContextPanel, inspectContext } from './ContextPanel'
 import { pending, hasQueue } from '../core/prompt-queue'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
-import type { ChatEntry, ComposerMode, FileAccess } from '../core/types'
+import { builtin, commandSkill } from '../core/skills'
+import type { ChatEntry, ComposerMode, FileAccess, Skill } from '../core/types'
 import { isAndroid } from '../platform'
 import { IconButton, Mark, Spinner } from './primitives'
 import { Message } from './Thread'
@@ -50,6 +52,7 @@ import { useReplyChoice } from './Questions'
 import './project-assistant.css'
 
 const PromptQueue = lazy(() => import('./PromptQueue'))
+const ChooseSkill = lazy(() => import('./ChooseSkill'))
 const QuickModels = lazy(() => import('./QuickModels'))
 const starters = [
   ['熟悉项目', '从项目入口开始，说明主要模块和运行方式，列出关键文件和依赖。'],
@@ -85,10 +88,14 @@ export function ProjectAssistant({
   const [thinking, setThinking] = useState(false)
   const [modelMenu, openModels] = useState(false)
   const modelAnchor = useRef<HTMLButtonElement>(null)
-  const mode = modeForDraft(
-    { mode: draft.mode, draft: draft.text, attachments: [], skillId: 'full-stack' },
-    true,
-  )
+  const [choosing, showSkills] = useState(false)
+  const roleId = draft.role !== undefined ? draft.role : t ? t.skill : 'full-stack'
+  const installed = useData((s) => s.skills)
+  const role = roleId
+    ? (builtin.find((s) => s.id === roleId) ?? installed.find((s) => s.id === roleId))
+    : undefined
+  const skillId = role?.id
+  const mode = modeForDraft({ mode: draft.mode, draft: draft.text, attachments: [], skillId }, true)
   const route = binding && requestRoute(binding.route, mode, station)
   const hint = draft.mode === 'auto' ? '按需读取项目和处理文件' : modeHelp[draft.mode]
   const running = busy(t)
@@ -159,6 +166,13 @@ export function ProjectAssistant({
     if (t) chooseAccess(t.id, project.id, value)
     else if (!s?.active) editCodeDraft({ fileAccess: value })
   }
+  const chooseRole = (item?: Skill) => {
+    showSkills(false)
+    if (!project || !projectReady(project) || useProjectChat.getState().session?.active !== s?.active)
+      return
+    editCodeDraft({ role: item?.id ?? null }, true)
+  }
+  useEffect(() => showSkills(false), [s?.active, project?.id])
   const chooseModel = () => {
     if (!useData.getState().bindings.length && !station?.profile) show({ activeDialog: 'login' })
     else openModels(true)
@@ -169,11 +183,13 @@ export function ProjectAssistant({
     thread: t,
     folder: project?.id,
     draft: draft.text,
-    disabled: !s || !project || locked || menu || modelMenu || thinking,
+    disabled: !s || !project || locked || menu || modelMenu || thinking || choosing,
+    skill: chooseRole,
     edit: (text) => editCodeDraft({ text, location: undefined }),
     access: { value: access, pick: pickAccess },
     actions: {
       model: chooseModel,
+      skills: () => showSkills(true),
       effort: () => setThinking(true),
       files: onManageContext,
       git: project?.kind === 'desktop' ? () => workspace.showRepository() : undefined,
@@ -220,7 +236,7 @@ export function ProjectAssistant({
         composerMode: draft.mode,
         nextBinding: t ? undefined : draft.nextBinding,
         effort,
-        skill: 'full-stack',
+        skill: skillId,
         workspace: { id: project.id, name: project.name, access },
         binding: selected,
         quiet: true,
@@ -243,6 +259,7 @@ export function ProjectAssistant({
       {
         text: [draft.text, entry.text].filter(Boolean).join('\n\n'),
         mode: entry.composerMode ?? entry.mode ?? draft.mode,
+        role: draft.text ? draft.role : (entry.skill ?? null),
       },
       true,
     )
@@ -256,11 +273,21 @@ export function ProjectAssistant({
     <div className="ly-project-assistant">
       {reply.dialog}
       {privacy.prompt}
+      {choosing && (
+        <Suspense fallback={null}>
+          <ChooseSkill
+            term=""
+            pick={chooseRole}
+            close={() => showSkills(false)}
+            touch={isAndroid || window.innerWidth < 761}
+          />
+        </Suspense>
+      )}
       {t && (
         <ContextPanel
           key={t.id}
           thread={t}
-          draft={{ draft: draft.text, mode: draft.mode, attachments: [], skillId: 'full-stack' }}
+          draft={{ draft: draft.text, mode: draft.mode, attachments: [], skillId }}
         />
       )}
       {modelMenu && (
@@ -433,6 +460,29 @@ export function ProjectAssistant({
           </button>
         </div>
         <div className="ly-pa-box">
+          {role && (
+            <div className="ly-pa-role">
+              <button
+                type="button"
+                aria-label={'更换技能，当前为' + role.name}
+                aria-haspopup="dialog"
+                title={role.description}
+                onClick={() => showSkills(true)}
+              >
+                <Blocks size={14} />
+                <span>{role.name}</span>
+                <ChevronDown size={12} />
+              </button>
+              <button
+                type="button"
+                title="移除技能"
+                aria-label="移除项目助手技能"
+                onClick={() => chooseRole()}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
           {t?.localContext && (
             <button type="button" className="text-btn ly-pa-source" onClick={() => inspectContext(t)}>
               上下文摘录
@@ -461,7 +511,16 @@ export function ProjectAssistant({
             value={draft.text}
             onChange={(e) => {
               commands.changed()
-              editCodeDraft({ text: e.target.value, location: e.target.value ? draft.location : undefined })
+              const text = e.currentTarget.value
+              const named = !(e.nativeEvent as InputEvent).isComposing && text.match(/^\/(\S+)\s+([\s\S]*)/)
+              const chosen = named && commandSkill(named[1])
+              if (named && chosen)
+                editCodeDraft({
+                  text: named[2],
+                  role: chosen.id,
+                  location: named[2] ? draft.location : undefined,
+                })
+              else editCodeDraft({ text, location: text ? draft.location : undefined })
             }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
@@ -485,6 +544,15 @@ export function ProjectAssistant({
                 </option>
               ))}
             </select>
+            {!role && (
+              <IconButton
+                label="选择项目助手技能"
+                extra="ly-pa-choose-role"
+                icon={Blocks}
+                size={15}
+                onClick={() => showSkills(true)}
+              />
+            )}
             <button
               className="ly-pa-model"
               ref={modelAnchor}

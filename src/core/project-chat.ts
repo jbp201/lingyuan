@@ -12,6 +12,8 @@ type Draft = {
   location?: Location
   local?: boolean
   nextBinding?: string
+  /** Undefined follows the thread. Null explicitly clears the suggested role. */
+  role?: string | null
   fileAccess?: import('./types').FileAccess
   effort?: Thinking
 }
