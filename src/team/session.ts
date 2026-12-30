@@ -409,7 +409,7 @@ class TeamSession {
   }
 
   /** Start only the user-approved tasks; keep any open team draft intact. */
-  async consult(proposal: Proposal, signal: AbortSignal, progress: (doc: TeamRecord) => void) {
+  checkConsult(proposal: Proposal) {
     const { doc, items, intent } = proposal
     if (!this.#live() || !this.#indexed || this.#view.busy) throw Error('请等待本机协作记录载入。')
     if (
@@ -438,6 +438,12 @@ class TeamSession {
       )
     )
       throw Error('分工内容已变化，请重新核对。')
+    verify(proposal, doc)
+    if (this.#active.size + items.length > 4) throw Error('请等待其他并行请求完成，或减少本次成员。')
+  }
+  async consult(proposal: Proposal, signal: AbortSignal, progress: (doc: TeamRecord) => void) {
+    this.checkConsult(proposal)
+    const { doc, items } = proposal
     signal.throwIfAborted()
     const selected = new Set(items.map((row) => row.attempt.id))
     return new Promise<TeamRecord>((resolve, reject) => {

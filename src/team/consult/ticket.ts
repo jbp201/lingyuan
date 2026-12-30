@@ -1,3 +1,4 @@
+import { runBatch } from './batch'
 import { create } from 'zustand'
 import type { ToolArgs, ToolContext, ToolResult } from '../../engine'
 import { scope, threadById, useStoreStatus } from '../../core/app'
@@ -26,7 +27,7 @@ export type Choices = {
   selected: ReadonlySet<string>
   members: TeamRecord['members']
 }
-type Pending = { ticket: LocalProposal; draft: Choices; progress?: TeamRecord }
+type Pending = { ticket: LocalProposal; draft: Choices }
 export const useConsult = create<ReadonlyMap<string, Pending>>(() => new Map())
 
 // Do not put an unfinished review in the persisted conversation. Keep edits
@@ -34,7 +35,7 @@ export const useConsult = create<ReadonlyMap<string, Pending>>(() => new Map())
 export function changeConsult(ticket: LocalProposal, patch: Partial<Choices>) {
   const map = useConsult.getState()
   const pending = map.get(ticket.run)
-  if (pending?.ticket !== ticket || pending.progress) return
+  if (pending?.ticket !== ticket) return
   useConsult.setState(
     new Map(map).set(ticket.run, { ...pending, draft: { ...pending.draft, ...patch } }),
     true,
@@ -89,6 +90,53 @@ function limited(doc: TeamRecord, max: number) {
     ? '分工记录已保存在本机，当前可用空间不足以提供意见。请勿声称已看过成员的回答。'
     : body
 }
+export function createReview(preset: TeamPreset, binding: string, prompt: string, number = 2) {
+  const doc = fresh(preset, 'roles')
+  doc.prompt = prompt.trim()
+  doc.members = doc.members.map((m) => ({ ...m, binding }))
+  doc.maxTokens = 2048
+  doc.thinking = 'auto'
+  const rosters = new Map<TeamPreset, TeamRecord['members']>([[preset, doc.members]])
+  const membersFor = (name: TeamPreset) => {
+    const saved = rosters.get(name)
+    if (saved) return saved
+    if (!Object.hasOwn(presets, name)) throw Error('请重新选择分工。')
+    const next = roster(name, 'roles').map((m) => ({ ...m, binding }))
+    rosters.set(name, next)
+    return next
+  }
+  const count = Math.min(doc.members.length, Math.max(2, number))
+  const draft: Choices = {
+    preset,
+    prompt: doc.prompt,
+    members: doc.members,
+    selected: new Set(doc.members.slice(0, count).map((m) => m.id)),
+  }
+  const validate = (plan: Proposal) => {
+    if (
+      plan.doc.id !== doc.id ||
+      plan.doc.maxTokens !== doc.maxTokens ||
+      plan.doc.thinking !== doc.thinking ||
+      plan.items.length !== plan.doc.members.length ||
+      plan.doc.members.some(
+        (member) =>
+          !membersFor(plan.doc.preset).some(
+            (m) =>
+              m.id === member.id &&
+              m.skill === member.skill &&
+              m.focus === member.focus &&
+              m.name === member.name,
+          ),
+      )
+    )
+      throw Error('成员分工已变化，请重新核对。')
+    verify(plan, plan.doc)
+    if (detail(plan) !== detail(proposalFor(plan.doc)))
+      throw Error('模型、费率或成员设置已更新，请重新核对。')
+  }
+  return { doc, count, membersFor, draft, validate }
+}
+
 export async function prepare(
   owner: string,
   thread: string,
@@ -127,21 +175,12 @@ export async function prepare(
   const desk = team(owner)
   await desk.listReviews()
   ready()
-  const doc = fresh(preset, 'roles')
-  doc.prompt = raw.prompt.trim()
-  doc.members = doc.members.map((m) => ({ ...m, binding }))
-  doc.maxTokens = 2048
-  doc.thinking = 'auto'
-  const rosters = new Map<TeamPreset, TeamRecord['members']>([[preset, doc.members]])
-  const membersFor = (name: TeamPreset) => {
-    const saved = rosters.get(name)
-    if (saved) return saved
-    if (!Object.hasOwn(presets, name)) throw Error('请重新选择分工。')
-    const next = roster(name, 'roles').map((m) => ({ ...m, binding }))
-    rosters.set(name, next)
-    return next
-  }
-  const count = Math.min(doc.members.length, Math.max(2, Number(raw.count ?? 2)))
+  const { doc, count, membersFor, draft, validate } = createReview(
+    preset,
+    binding,
+    raw.prompt,
+    Number(raw.count ?? 2),
+  )
   let accepted: Proposal | undefined
   let launched = false
   const ticket: LocalProposal = {
@@ -164,26 +203,7 @@ export async function prepare(
         useConsult.getState().get(run)?.ticket !== ticket
       )
         throw Error('请求已变化。')
-      if (
-        plan.doc.id !== doc.id ||
-        plan.doc.maxTokens !== doc.maxTokens ||
-        plan.doc.thinking !== doc.thinking ||
-        plan.items.length !== plan.doc.members.length ||
-        plan.doc.members.some(
-          (member) =>
-            !membersFor(plan.doc.preset).some(
-              (m) =>
-                m.id === member.id &&
-                m.skill === member.skill &&
-                m.focus === member.focus &&
-                m.name === member.name,
-            ),
-        )
-      )
-        throw Error('成员分工已变化，请重新核对。')
-      verify(plan, plan.doc)
-      if (detail(plan) !== detail(proposalFor(plan.doc)))
-        throw Error('模型、费率或成员设置已更新，请重新核对。')
+      validate(plan)
       accepted = plan
     },
     async runTeam(context) {
@@ -191,24 +211,7 @@ export async function prepare(
       if (!accepted || launched || context.runId !== run || context.callId !== call)
         throw Error('尚未获得本机确认。')
       launched = true
-      let completed = -1
-      const result = await desk.consult(accepted, context.signal, (progress) => {
-        const map = useConsult.getState()
-        const pending = map.get(run)
-        if (pending?.ticket !== ticket || !active() || scope() !== owner || context.signal.aborted) return
-        const n = progress.calls.filter((c) => c.state === 'done').length
-        if (n !== completed) {
-          completed = n
-          link({
-            thread,
-            turn: run,
-            team: progress.id,
-            members: progress.calls.map((c) => ({ id: c.id, role: c.role })),
-            completed,
-          })
-        }
-        useConsult.setState(new Map(map).set(run, { ...pending, progress }), true)
-      })
+      const result = await runBatch(desk, accepted, thread, run, context.signal, link)
       ready()
       const ok = result.calls.filter((c) => c.state === 'done').length
       return {
@@ -225,12 +228,7 @@ export async function prepare(
     },
   }
   if (useConsult.getState().has(run)) throw Error('该轮已有一组分工。')
-  const draft: Choices = {
-    preset,
-    prompt: doc.prompt,
-    selected: new Set(doc.members.slice(0, count).map((m) => m.id)),
-    members: doc.members,
-  }
+
   useConsult.setState(new Map(useConsult.getState()).set(run, { ticket, draft }), true)
   return ticket
 }

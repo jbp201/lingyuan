@@ -892,7 +892,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         <ProjectResults entry={m} thread={t} />
       )}
       {!t.origin && <TaskFolderLink entry={m} thread={t} />}
-      {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
+      {!edit && !m.consultOnly && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (
         <button className="ly-writing-review-jump" onClick={() => showResult(t, m)}>
           <PenLine size={16} />
@@ -910,7 +910,9 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       )}
       {m.plan && <PlanCard entry={m} thread={t} />}
       {!!m.questions?.length && <Questions entry={m} thread={t} />}
-      {!t.sourceUnavailable && m.state === 'running' && <LiveRun entry={m} remote={!!t.origin} />}
+      {!t.sourceUnavailable && !m.consultOnly && m.state === 'running' && (
+        <LiveRun entry={m} remote={!!t.origin} />
+      )}
       {m.approval && !t.sourceUnavailable && <ApprovalBox key={m.approval.id} entry={m} thread={t} />}
       {failure ? (
         <Suspense fallback={<p className="footnote">{m.error}</p>}>
@@ -931,11 +933,15 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <RetryContent key={m.id} answer={m} thread={t} />
         </Suspense>
       )}
-      {!failure && !t.origin && !busy(t) && (m.state === 'failed' || m.state === 'stopped') && (
-        <Suspense fallback={null}>
-          <ContinueTask thread={t} answer={m} edit={edit} />
-        </Suspense>
-      )}
+      {!failure &&
+        !m.consultOnly &&
+        !t.origin &&
+        !busy(t) &&
+        (m.state === 'failed' || m.state === 'stopped') && (
+          <Suspense fallback={null}>
+            <ContinueTask thread={t} answer={m} edit={edit} />
+          </Suspense>
+        )}
       <Sources entry={m} thread={t} />
       {m.planStep && <StepFollowUp entry={m} thread={t} />}
       {m.steps
@@ -1127,7 +1133,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <RevisionSheet items={[target]} thread={t} close={() => reviseTarget(undefined)} />
         </Suspense>
       )}
-      {!isWaiting(m) && <MessageActions entry={m} thread={t} edit={edit} />}
+      {!isWaiting(m) && !m.consultOnly && <MessageActions entry={m} thread={t} edit={edit} />}
     </section>
   )
 }

@@ -27,7 +27,8 @@ import {
   useProjectChat,
 } from '../core/project-chat'
 import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
-import { busy, modeHelp, stopEntry, submit } from '../core/runner'
+import { teamCommand } from '../team/consult/contract'
+import { busy, modeHelp, stopEntry, submit, startDirectTeam } from '../core/runner'
 import { composerNames, composeModes, modeForDraft, requestRoute } from '../core/task-mode'
 import { fileAccess, chooseAccess } from '../core/file-access'
 import { FolderGuideButton } from '../folder-guides/Button'
@@ -54,6 +55,7 @@ import './project-assistant.css'
 
 const PromptQueue = lazy(() => import('./PromptQueue'))
 const ChooseSkill = lazy(() => import('./ChooseSkill'))
+const DirectTeam = lazy(() => import('../team/consult/Direct'))
 const ModelSets = lazy(() => import('./ModelSets'))
 const QuickModels = lazy(() => import('./QuickModels'))
 const starters = [
@@ -90,6 +92,8 @@ export function ProjectAssistant({
   const [thinking, setThinking] = useState(false)
   const [modelMenu, openModels] = useState(false)
   const [sets, showSets] = useState(false)
+  const [consult, openTeam] = useState(false)
+  useEffect(() => openTeam(false), [s?.active, project?.id])
   const openSets = () => {
     openModels(false)
     showSets(true)
@@ -189,19 +193,26 @@ export function ProjectAssistant({
     if (t) patchThread(t.id, () => ({ effort: setup.effort }))
     editCodeDraft({ mode: setup.mode, role: setup.skill ?? null, effort: setup.effort }, true)
   }
+  const teamReview = () => {
+    if (!binding) return chooseModel()
+    if (!s || !project || locked || running || hasQueue(t))
+      return toast('请等待本机项目的当前任务或队列结束。', 'alert')
+    openTeam(true)
+  }
   const commands = usePromptCommands({
     preset: { code: true, adopt },
     field: area,
     thread: t,
     folder: project?.id,
     draft: draft.text,
-    disabled: !s || !project || locked || menu || modelMenu || thinking || choosing || sets,
+    disabled: !s || !project || locked || menu || modelMenu || thinking || choosing || sets || consult,
     skill: chooseRole,
     edit: (text) => editCodeDraft({ text, location: undefined }),
     access: { value: access, pick: pickAccess },
     actions: {
       model: chooseModel,
       preset: openSets,
+      team: teamReview,
       skills: () => showSkills(true),
       effort: () => setThinking(true),
       files: onManageContext,
@@ -227,15 +238,17 @@ export function ProjectAssistant({
   const isPrivate = t ? !!t.private : !!draft.local
   const send = () =>
     commands.submit() ||
-    reply.choose(
-      draft.text,
-      () => void sendRequest(),
-      () => {
-        const current = useProjectChat.getState().session
-        if (current?.active === t?.id && activeDraft(current).text === draft.text)
-          editCodeDraft({ text: '', location: undefined })
-      },
-    )
+    (teamCommand.test(draft.text.trim())
+      ? teamReview()
+      : reply.choose(
+          draft.text,
+          () => void sendRequest(),
+          () => {
+            const current = useProjectChat.getState().session
+            if (current?.active === t?.id && activeDraft(current).text === draft.text)
+              editCodeDraft({ text: '', location: undefined })
+          },
+        ))
   const sendRequest = async () => {
     if (locked || !draft.text.trim()) return
     const selected = selectConversation(t, undefined, draft.nextBinding)
@@ -302,6 +315,42 @@ export function ProjectAssistant({
           thread={t}
           draft={{ draft: draft.text, mode: draft.mode, attachments: [], skillId }}
         />
+      )}
+      {consult && binding && (
+        <Suspense fallback={<Spinner />}>
+          <DirectTeam
+            code
+            binding={binding.id}
+            text={draft.text}
+            target={project.id}
+            thread={t?.id}
+            skill={skillId}
+            close={() => openTeam(false)}
+            start={async (batch) => {
+              const fresh = useProjectChat.getState().session
+              if (
+                !projectReady(project) ||
+                fresh?.active !== s.active ||
+                activeDraft(fresh).text !== draft.text ||
+                workspace.project?.lease !== project.lease
+              )
+                throw Error('项目或草稿已经变化。')
+              const tid = await startDirectTeam(batch, {
+                thread: t?.id,
+                composerMode: draft.mode,
+                nextBinding: t ? undefined : draft.nextBinding,
+                effort,
+                skill: skillId,
+                workspace: { id: project.id, name: project.name, access },
+                binding,
+                quiet: true,
+                private: isPrivate,
+              })
+              markCodeSent(project, s.active, draft, tid)
+              bottom()
+            }}
+          />
+        </Suspense>
       )}
       {sets && (
         <Suspense fallback={null}>
@@ -542,7 +591,7 @@ export function ProjectAssistant({
               commands.changed()
               const text = e.currentTarget.value
               const named = !(e.nativeEvent as InputEvent).isComposing && text.match(/^\/(\S+)\s+([\s\S]*)/)
-              const chosen = named && commandSkill(named[1])
+              const chosen = named && !teamCommand.test(text) && commandSkill(named[1])
               if (named && chosen)
                 editCodeDraft({
                   text: named[2],

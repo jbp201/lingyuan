@@ -3,6 +3,7 @@ import type { AuditEntry } from '../../engine'
 import type { ChatEntry, Thread } from '../../core/types'
 
 export const teamToolName = 'consult_team'
+export const teamCommand = /^\/team(?:\s+|$)/iu
 
 // Keep everyday chat declarations small. A single actor asking for a list,
 // an explanation of collaboration, or an explicit opt-out needs no delegation.

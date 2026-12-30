@@ -288,6 +288,13 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
   ) {
     return { id: m.id, role: m.role, at: m.at, text: '该条窗口操作仅在原电脑上可见。', state: m.state }
   }
+  if (m.consultOnly) {
+    item.consultOnly = true
+    if (m.role === 'assistant') {
+      item.info = m.state === 'running' ? '原设备正在分工。' : '本轮成员意见仅保存在原设备。'
+      item.error = undefined
+    }
+  }
   if (m.plan) item.plan = projectPlan(thread, m.id, m.plan, redactShare)
   if (m.planStep) item.planStep = readStepLink(m.planStep, redactShare)
   if (m.attachments?.length)
@@ -481,6 +488,7 @@ export function parseWire(text: string): Wire | undefined {
           role: m.role,
           at: m.at,
           text: m.text,
+          consultOnly: m.consultOnly === true ? true : undefined,
           state: ['done', 'stopped', 'running', 'failed', 'review', 'queued'].includes(m.state || '')
             ? m.state
             : undefined,

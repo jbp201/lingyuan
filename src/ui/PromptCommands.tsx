@@ -29,6 +29,7 @@ import {
   History,
   LockKeyhole,
   MessagesSquare,
+  UsersRound,
   NotebookPen,
   Paperclip,
   Search,
@@ -71,6 +72,7 @@ type Name =
   | 'files'
   | 'folder'
   | 'side'
+  | 'team'
   | 'write'
   | 'attach'
   | 'web'
@@ -83,6 +85,7 @@ const labels: [Name, string, LucideIcon, string?][] = [
   ['model', '切换模型', Cpu, '模型 分组 令牌 model'],
   ['effort', '思考强度', Gauge, '思考 推理 think reasoning'],
   ['side', '打开侧聊', MessagesSquare, '侧聊 sidechat'],
+  ['team', '团队分工', UsersRound, '团队 分工 并行 成员 多模型 review'],
   ['skills', '选择技能', Boxes, '技能 skill market'],
   ['git', 'Git 仓库', GitBranch, '版本管理 repository changes'],
   ['files', '项目文件', FolderTree, '目录 文件 引用'],

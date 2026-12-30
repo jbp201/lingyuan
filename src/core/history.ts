@@ -45,6 +45,7 @@ type EntryFile = { entry: string; file: Attachment }
 
 function eligible(m: ChatEntry) {
   return (
+    !m.consultOnly &&
     !!(m.text || answeredText(m)) &&
     (!m.state || m.state === 'done' || (m.role === 'assistant' && m.state === 'stopped'))
   )

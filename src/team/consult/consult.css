@@ -327,3 +327,36 @@
   background-color: var(--panel);
   color: var(--text);
 }
+.ly-direct-team .ly-consult {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  margin: 0;
+  max-width: none;
+}
+.ly-direct-team .ly-consult textarea.input {
+  min-height: 105px;
+}
+.ly-direct-team .ly-consult footer {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--bg);
+}
+.ly-consult-record .ly-consult-usage {
+  font-size: 13px;
+  padding: 7px 9px;
+  min-height: 38px;
+}
+.ly-consult-record:has(.ly-consult-usage) .ly-consult-link {
+  display: inline-flex;
+}
+.ly-consult-record:has(.ly-consult-usage) .ly-consult-link,
+.ly-consult-record .ly-consult-usage {
+  vertical-align: middle;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .ly-consult-record .ly-consult-usage {
+    min-height: 44px;
+  }
+}

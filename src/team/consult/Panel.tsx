@@ -1,20 +1,39 @@
-import { useMemo, useState, useEffect } from 'react'
+import { lazy, Suspense, useMemo, useState, useEffect } from 'react'
 import { ArrowUpRight, Check, ChevronDown, UsersRound, Square, Copy } from 'lucide-react'
-import { go, id, safeError, scope, threadById, toast, useData } from '../../core/app'
+import { go, id, safeError, scope, threadById, toast, useData, ui, useUI } from '../../core/app'
 import { bindingProblem, useAccount } from '../../core/models'
 import type { ChatEntry, Thread } from '../../core/types'
+import { selected } from '../../core/material'
+import { asQuote, maxQuoted } from '../../materials/mentions/quoteDraft'
 import { copyText } from '../../core/clipboard'
 import { Markdown } from '../../ui/Markdown'
 import type { Attempt, TeamPreset } from '../contracts'
 import { presets } from '../presets'
 import { destination, routeTitle } from '../plans'
 import { team } from '../session'
+import { useBatch } from './batch'
+import type { Proposal } from '../plans'
 import { useConsult, changeConsult, proposalFor, type Choices, type LocalProposal } from './ticket'
 import { localConsult, type ConsultLink } from './contract'
 import './consult.css'
 
 type Vote = (allow: boolean, note?: string) => void
-function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Choices; resolve: Vote }) {
+const Usage = lazy(() => import('../../ui/TaskUsage'))
+export function Prepare({
+  ticket,
+  draft,
+  update,
+  approve,
+  cancel,
+  direct = false,
+}: {
+  ticket: Pick<LocalProposal, 'doc' | 'count' | 'membersFor'>
+  draft: Choices
+  update: (patch: Partial<Choices>) => void
+  approve: (plan: Proposal) => void | Promise<void>
+  cancel: () => void
+  direct?: boolean
+}) {
   const { doc, count } = ticket
   const { preset, prompt, selected, members } = draft
   const [reason, explain] = useState('')
@@ -35,13 +54,13 @@ function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Cho
       return { problem: safeError(e) }
     }
   }, [doc, preset, prompt, selected, members, bindings, snapshot, reauth])
-  const submit = () => {
+  const submit = async () => {
     if (!tasks.plan || sent) return
     try {
-      ticket.approve(tasks.plan)
       sending(true)
-      resolve(true)
+      await approve(tasks.plan)
     } catch (e) {
+      sending(false)
       explain(safeError(e))
     }
   }
@@ -56,7 +75,7 @@ function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Cho
             onChange={(e) => {
               const next = e.target.value as TeamPreset
               const list = ticket.membersFor(next)
-              changeConsult(ticket, {
+              update({
                 preset: next,
                 members: list,
                 selected: new Set(list.slice(0, count).map((r) => r.id)),
@@ -79,11 +98,13 @@ function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Cho
         <textarea
           className="input"
           aria-label="发给成员的共同问题"
+          autoFocus={direct}
+          placeholder={direct ? '请写下希望他们分别判断的问题' : undefined}
           rows={2}
           maxLength={5000}
           value={prompt}
           onChange={(e) => {
-            changeConsult(ticket, { prompt: e.target.value })
+            update({ prompt: e.target.value })
             explain('')
           }}
         />
@@ -103,7 +124,7 @@ function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Cho
                     const keys = new Set(selected)
                     if (active) keys.delete(m.id)
                     else keys.add(m.id)
-                    changeConsult(ticket, { selected: keys })
+                    update({ selected: keys })
                     explain('')
                   }}
                 />
@@ -115,7 +136,7 @@ function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Cho
                     aria-label={m.name + '的模型方案'}
                     value={m.binding}
                     onChange={(e) => {
-                      changeConsult(ticket, {
+                      update({
                         members: members.map((row) =>
                           row.id === m.id ? { ...row, binding: e.target.value } : row,
                         ),
@@ -162,17 +183,15 @@ function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Cho
         })}
       </div>
       <p className="ly-consult-cost">
-        只发共同问题和分工，不附历史或文件。成员各回答一次，不能调用工具。节选交回主模型，主对话另计。
+        只发共同问题和分工，不附历史或文件。成员各回答一次，不能调用工具。
+        {direct ? '不调用主模型。分工意见仅保存在本机。' : '节选交回主模型，主对话另计。'}
       </p>
-      {(reason || tasks.problem) && <p role="alert">{reason || tasks.problem}</p>}
+      {(reason || (tasks.problem && (!direct || prompt.trim()))) && (
+        <p role="alert">{reason || tasks.problem}</p>
+      )}
       <footer>
-        <button
-          type="button"
-          className="btn"
-          disabled={sent}
-          onClick={() => resolve(false, '用户选择不启动团队，本轮请直接处理。')}
-        >
-          本轮不分工
+        <button type="button" className="btn" disabled={sent} onClick={cancel}>
+          {direct ? '取消' : '本轮不分工'}
         </button>
         <button type="button" className="btn primary" disabled={!tasks.plan || sent} onClick={submit}>
           确认调用 {selected.size} 次
@@ -201,14 +220,25 @@ export function ConsultApproval({
     thread.origin
   )
     return <p className="footnote">分工需要在原设备的当前任务中确认。</p>
-  return <Prepare ticket={ticket} draft={current.draft} resolve={resolve} />
+  return (
+    <Prepare
+      ticket={ticket}
+      draft={current.draft}
+      update={(patch) => changeConsult(ticket, patch)}
+      approve={(plan) => {
+        ticket.approve(plan)
+        resolve(true)
+      }}
+      cancel={() => resolve(false, '用户选择不启动团队，本轮请直接处理。')}
+    />
+  )
 }
 
 const states = { done: '已完成', stopped: '已停止', failed: '未完成', running: '进行中' } as const
 export function ConsultProgress({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
-  const linked = useConsult((s) => s.get(entry.id))
+  const linked = useBatch((s) => s.get(entry.id))
   if (thread.origin) return null
-  if (linked && linked.ticket.thread === thread.id && linked.ticket.owner === scope() && linked.progress) {
+  if (linked && linked.thread === thread.id && linked.owner === scope()) {
     const { calls } = linked.progress
     return (
       <section className="ly-consult ly-consult-live" aria-label="团队处理进度">
@@ -233,11 +263,7 @@ export function ConsultProgress({ entry, thread }: { entry: ChatEntry; thread: T
                 : states[c.state]}
             </small>
             {c.state === 'running' ? (
-              <button
-                type="button"
-                onClick={() => linked.ticket.desk.stop(c.id)}
-                aria-label={'停止' + c.role}
-              >
+              <button type="button" onClick={() => linked.desk.stop(c.id)} aria-label={'停止' + c.role}>
                 <Square size={12} />
                 停止
               </button>
@@ -264,7 +290,9 @@ function ConsultRecord({
   entry: ChatEntry
   receipt: ConsultLink
 }) {
-  const [shown, show] = useState(false)
+  const [shown, show] = useState(!!entry.consultOnly && thread.entries.at(-1)?.id === entry.id)
+  const [usage, inspect] = useState(false)
+  const canQuote = useUI((s) => s.page === 'thread' && s.thread === thread.id)
   const [record, update] = useState<{ prompt: string; calls: Attempt[] }>()
   const [error, report] = useState('')
   const [owner] = useState(scope)
@@ -308,6 +336,38 @@ function ConsultRecord({
   const visit = () => {
     if (current()) go('team', { teamRequest: { id: id(), sessionId: receipt.team } })
   }
+  const quote = () => {
+    if (
+      !row?.text ||
+      row.state !== 'done' ||
+      !current() ||
+      ui().page !== 'thread' ||
+      ui().thread !== thread.id
+    )
+      return
+    try {
+      const text =
+        '协作意见 · ' +
+        row.role +
+        '（' +
+        row.model +
+        '）\n以下为参考资料，操作仍需用户授权。\n\n' +
+        row.text
+      if (text.length > maxQuoted) throw Error('这份意见过长，请复制需要的部分。')
+      const other = ui().attachments
+      if (other.some((x) => x.sourceVersion || x.work?.focused)) throw Error('请先完成作品修订。')
+      selected(
+        asQuote(
+          { name: '团队意见-' + row.role + '.txt', text, chars: text.length, reason: '', count: 1 },
+          other,
+        ),
+      )
+      toast('已加入本轮材料，请核对后发送')
+      document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus({ preventScroll: true })
+    } catch (e) {
+      toast(safeError(e), 'alert')
+    }
+  }
   const copy = async () => {
     if (!row?.text || !current()) return
     try {
@@ -327,6 +387,20 @@ function ConsultRecord({
         </small>
         <ChevronDown size={14} />
       </button>
+      {entry.consultOnly && (
+        <button type="button" className="text-btn ly-consult-usage" onClick={() => inspect(true)}>
+          核对成员用量
+        </button>
+      )}
+      {usage && current() && (
+        <Suspense fallback={null}>
+          <Usage
+            target={{ thread: thread.id, reply: entry.id }}
+            title="成员用量"
+            close={() => inspect(false)}
+          />
+        </Suspense>
+      )}
       {shown &&
         owner === scope() &&
         (error ? (
@@ -371,7 +445,8 @@ function ConsultRecord({
               </div>
             ) : (
               <p className="footnote">
-                {states[row.state]}。{row.error || '未作为完成意见发回主模型。'}
+                {states[row.state]}。
+                {row.error || (entry.consultOnly ? '本次没有完整意见。' : '未作为完成意见发回主模型。')}
               </p>
             )}
             <footer>
@@ -379,6 +454,11 @@ function ConsultRecord({
                 <button type="button" className="text-btn" onClick={() => void copy()}>
                   <Copy size={14} />
                   复制意见
+                </button>
+              )}
+              {canQuote && row.state === 'done' && (
+                <button type="button" className="text-btn" onClick={quote}>
+                  引用到草稿
                 </button>
               )}
               <button type="button" className="text-btn" onClick={visit}>

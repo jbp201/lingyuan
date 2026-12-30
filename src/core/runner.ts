@@ -53,6 +53,7 @@ import { remind } from './notifications'
 import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
 import { autoPalette, modeForDraft, requestRoute } from './task-mode'
 import { enableTeam, wantsTeam, consultReceipt } from '../team/consult/contract'
+import type { DirectConsult } from '../team/consult/batch'
 import { teamTool } from '../team/consult/tool'
 import { progressTools } from '../task-progress/model'
 import { selectConversation } from './conversation-model'
@@ -341,7 +342,9 @@ function localDecision(
 
 const userKeyboard = Symbol('local-composer')
 const replyOnly = Symbol('reply-file')
+const manualBatch = Symbol('local-consult')
 export type Submission = {
+  [manualBatch]?: DirectConsult
   [replyOnly]?: ReplyKind
   [userKeyboard]?: boolean
   composerMode?: ChatEntry['composerMode']
@@ -415,9 +418,55 @@ export async function requestReplyFile(
   })
 }
 
+// A locally reviewed /team request is never reconstructed from queued text,
+// a remote message, a task template, or an assistant's response.
+export async function startDirectTeam(
+  batch: DirectConsult,
+  target: Pick<
+    Submission,
+    | 'thread'
+    | 'project'
+    | 'workspace'
+    | 'nextBinding'
+    | 'private'
+    | 'quiet'
+    | 'composerMode'
+    | 'knowledgeIds'
+    | 'binding'
+    | 'skill'
+    | 'effort'
+  >,
+) {
+  const tid = await submit({
+    ...target,
+    [manualBatch]: batch,
+    mode: 'chat',
+    text: batch.question,
+    carryFiles: false,
+  })
+  if (!tid) throw Error('请选择可用的模型方案。')
+  return tid
+}
 export async function submit(input: Submission): Promise<string | undefined> {
   const existing = threadById(input.thread)
   const onlyReply = input[replyOnly]
+  const direct = input[manualBatch]
+  if (
+    direct &&
+    (direct.owner !== scope() ||
+      (input.thread && !existing) ||
+      existing?.origin ||
+      busy(existing) ||
+      hasQueue(existing) ||
+      input.origin ||
+      input.sentBy ||
+      input.mode !== 'chat' ||
+      input.files?.length ||
+      input.writing ||
+      input.planStep ||
+      onlyReply)
+  )
+    throw Error('请在空闲的本机对话核对分工。')
   if (input.writing) {
     if (
       !existing ||
@@ -510,6 +559,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const user: ChatEntry = {
     id: input.refId || id(),
     onlyReply,
+    consultOnly: direct ? true : undefined,
     writing: input.writing,
     planStep: input.planStep,
     role: 'user',
@@ -556,7 +606,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
       }
   if (!input.planStep && !input.writing && !onlyReply) {
     thread.skill = input.skill
-    thread.mode = input.mode
+    if (!direct) thread.mode = input.mode
     if (!input.sentBy) thread.composerMode = user.composerMode
     if (!input.sentBy && input.effort !== undefined) thread.effort = input.effort
   }
@@ -592,7 +642,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   // Keep the receiver free to process peer approvals while a remote step is running.
   if (input.planStep && !input.sentBy) await run(thread.id, user, route)
-  else void run(thread.id, user, route, windowTask).catch(warn)
+  else void run(thread.id, user, route, windowTask, direct).catch(warn)
   return thread.id
 }
 export async function sendDraft() {
@@ -827,7 +877,13 @@ export function ordinaryPromptLength(thread: Thread, user: ChatEntry) {
   if (user.mode !== 'chat') context.push(questionInstruction)
   return context.filter(Boolean).join('\n\n').length
 }
-async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = false) {
+async function run(
+  tid: string,
+  user: ChatEntry,
+  binding: Binding,
+  windowTask = false,
+  direct?: DirectConsult,
+) {
   const thread = threadById(tid)
   if (!thread) return
   const account = scope()
@@ -851,16 +907,17 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     role: 'assistant',
     at,
     state: 'running',
-    model: binding.route.model,
-    routeName: binding.name,
-    skillName: user.writing ? '灵元文稿编辑' : skillById(user.skill)?.name,
+    consultOnly: direct ? true : undefined,
+    model: direct ? undefined : binding.route.model,
+    routeName: direct ? undefined : binding.name,
+    skillName: direct ? '协作团队' : user.writing ? '灵元文稿编辑' : skillById(user.skill)?.name,
     web: user.web,
-    skill: user.skill,
+    skill: direct ? undefined : user.skill,
     mode: user.mode,
     onlyReply: user.onlyReply,
     composerMode: user.composerMode,
-    requestProtocol: user.requestProtocol,
-    effort: user.effort,
+    requestProtocol: direct ? undefined : user.requestProtocol,
+    effort: direct ? undefined : user.effort,
     rounds: [],
     steps: [],
   }
@@ -875,21 +932,22 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     ],
   }))
   notifyThread(tid)
-  const { messages, materials, references, evidence, contextSources, contextNote } = user.writing
-    ? {
-        messages: writingInput(user),
-        materials: [],
-        references: [],
-        evidence: [],
-        contextSources: undefined,
-        contextNote: undefined,
-      }
-    : inputForTurn(
-        user.onlyReply ? [] : thread,
-        user,
-        binding.route.model,
-        thread.usePriorMaterials !== false,
-      )
+  const { messages, materials, references, evidence, contextSources, contextNote } =
+    user.writing || direct
+      ? {
+          messages: direct ? [] : writingInput(user),
+          materials: [],
+          references: [],
+          evidence: [],
+          contextSources: undefined,
+          contextNote: undefined,
+        }
+      : inputForTurn(
+          user.onlyReply ? [] : thread,
+          user,
+          binding.route.model,
+          thread.usePriorMaterials !== false,
+        )
   let materialRefs: ChatEntry['materialRefs']
   const versionFile = user.attachments?.find((f) => f.sourceVersion)
   const focusedRevision = !!versionFile || !!user.attachments?.some((f) => f.work?.focused)
@@ -970,6 +1028,37 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     else if (!frame) frame = setTimeout(flush, 55)
   }
   try {
+    if (direct) {
+      try {
+        const result = await direct.run(tid, runId, control.signal, (value) => {
+          if (current() && !control.signal.aborted) revise(tid, runId, { consult: value })
+        })
+        if (!current()) return
+        const done = result.calls.filter((c) => c.state === 'done').length
+        const stopped = control.signal.aborted || result.calls.every((c) => c.state === 'stopped')
+        revise(tid, runId, {
+          state: stopped ? 'stopped' : done ? 'done' : 'failed',
+          info: stopped
+            ? '已停止分工。'
+            : done
+              ? undefined
+              : '没有成员返回完整意见，可以在协作团队查看各自的请求。',
+          duration: Date.now() - at,
+        })
+        if (document.hidden || !document.hasFocus())
+          remind('灵元 · 分工已结束', '在原对话查看成员意见。', 'thread', tid)
+      } catch (e) {
+        if (current())
+          revise(tid, runId, {
+            state: control.signal.aborted ? 'stopped' : 'failed',
+            info: control.signal.aborted ? '已停止分工。' : undefined,
+            error: control.signal.aborted ? undefined : safeError(e),
+            duration: Date.now() - at,
+          })
+      }
+      if (current() && binding.route.kind === 'station') void refreshAccount(true)
+      return
+    }
     if (
       !user.onlyReply &&
       !focusedRevision &&
@@ -1397,6 +1486,7 @@ export function forkThread(thread: Thread, entry?: string) {
       paperHits: undefined,
       paperChecks: undefined,
       consult: undefined,
+      ...(m.consultOnly && m.role === 'assistant' ? { info: '成员意见可在原对话中查看。' } : {}),
       plan: copyPlan(m.plan, ids),
       materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),
       state: isWaiting(m) ? 'stopped' : m.state,

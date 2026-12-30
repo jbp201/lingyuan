@@ -56,7 +56,7 @@ export function privateReason(m: ChatEntry): Exclusion | undefined {
     m.sharedWorks?.length
   )
     return 'remote'
-  if (m.writing || m.writingResult || m.onlyReply) return 'independent'
+  if (m.consultOnly || m.writing || m.writingResult || m.onlyReply) return 'independent'
 }
 export function protectedTurn(m: ChatEntry) {
   return !!privateReason(m)
