@@ -38,6 +38,16 @@ Android 签名、SDK 和构建见 [Android 文档](android.md)。发布新版时
 
 默认版本名与 Android 的版本号从根目录的 `package.json` 读取。发布时请同步锁文件最上方的主包版本。使用环境变量覆盖版本构建时，应用、Android 和站点手册应指向同一个发行版本。请在打包前重新生成站点手册，离线版会随 Windows 免安装包自动生成。
 
+### Windows 的 Git 运行时
+
+Windows x64 包内含上游 [Git for Windows MinGit 2.56.1.2](https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2)。工作台优先使用系统已有的 Git。没有安装时会查找 `resources/git/cmd/git.exe`，无需写入系统 PATH。这个独立运行时不在 Android 客户端中提供。
+
+构建脚本按完整 SHA-256 核对上游归档。在离线构建环境中，把 `LINGYUAN_MINGIT_ARCHIVE` 指向原始的 `MinGit-2.56.1.2-64-bit.zip`。签出源码后若没有本机缓存，打包 Windows 版本时会直接获取对应上游文件。免安装包会继续核对每个运行时文件，额外或有变化的 Git 文件不会被打入。
+
+- 上游归档 SHA-256 为 `e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28`。
+- Git 许可在安装目录 `resources/git/LICENSE.txt`。包清单在 `resources/git/etc/package-versions.txt`，各组件的许可文件及原说明一并保留。
+- 分发前，应保留同版本[源码归档与构建配方](https://tonkenbyg.com/lingyuan/sources/mingit/2.56.1.2/)，核对 `SOURCES.txt`、归档清单、包名、版本和摘要。切换依赖版本时需一并更新。构建某些组件仍可能需要使用其上游工具链取得额外依赖。
+
 ## 发布端准备清单
 
 将验签通过的正式 APK 命名为 `Lingyuan-3.3.0-Android.apk`，与另外三个交付文件放在同一版本目录。清单脚本使用仓库外的发行私钥，公钥需与 `src/catalog/signers.json` 匹配。已有版本的清单和安装包应按原版本号保留，以便核对旧文件。

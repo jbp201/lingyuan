@@ -3,6 +3,7 @@ import { readFile, readdir, rename, rm, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Zip, ZipDeflate } from 'fflate'
+import { verifyGitRuntime } from './windows-git.mjs'
 
 const version = process.env.LINGYUAN_VERSION || JSON.parse(await readFile('package.json', 'utf8')).version
 if (!/^\d+\.\d+\.\d+(?:-(?:beta|preview|rc)\.\d+)?$/.test(version)) throw Error('Invalid release version')
@@ -12,15 +13,17 @@ const prefix = 'Lingyuan-' + version
 const output = join(dir, prefix + '-Windows-x64.zip')
 const tmp = output + '.' + process.pid + '.tmp'
 const files = new Map()
+const verifiedGit = await verifyGitRuntime(root)
 for (const entry of await readdir(root, { withFileTypes: true, recursive: true })) {
   if (entry.isDirectory()) continue
   const path = join(entry.parentPath, entry.name)
   const name = relative(root, path).split(sep).join('/')
   if (
     !entry.isFile() ||
-    !/^(?:Lingyuan\.exe|resources\/(?:app\.asar|elevate\.exe|lingyuan-window\.exe)|locales\/[\w-]+\.pak|[\w.-]+\.(?:pak|dll|dat|bin)|version|vk_swiftshader_icd\.json|LICENSE\.electron\.txt|LICENSES\.chromium\.html)$/.test(
-      name,
-    )
+    (!verifiedGit.has(name) &&
+      !/^(?:Lingyuan\.exe|resources\/(?:app\.asar|elevate\.exe|lingyuan-window\.exe)|locales\/[\w-]+\.pak|[\w.-]+\.(?:pak|dll|dat|bin)|version|vk_swiftshader_icd\.json|LICENSE\.electron\.txt|LICENSES\.chromium\.html)$/.test(
+        name,
+      ))
   )
     throw Error('Unexpected file in Windows build: ' + name)
   files.set(name, path)

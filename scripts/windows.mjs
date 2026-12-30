@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir, cp, mkdtemp, stat, unlink } from 'node:fs/p
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import builder from 'electron-builder'
+import { addGitRuntime } from './windows-git.mjs'
 
 const { Platform, Arch, build } = builder
 const root = resolve('.')
@@ -74,6 +75,7 @@ const files = await build({
     afterPack: async ({ appOutDir }) => {
       const helper = await stat(join(appOutDir, 'resources', 'lingyuan-window.exe'))
       if (!helper.isFile() || helper.size < 4096) throw Error('Missing Windows UI Automation helper')
+      await addGitRuntime(appOutDir)
       const handoff = join(appOutDir, 'resources', 'default_app.asar')
       await unlink(handoff).catch((e) => {
         if (e.code !== 'ENOENT') throw e
