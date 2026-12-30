@@ -68,12 +68,18 @@ export default function TurnTable(props: ReviewProps) {
   const all = data.files
   const available = all.filter((f) => !f.returned)
   const returned = all.filter((f) => f.returned)
+  const requested = all.find((file) => file.path === props.initialPath)
   const startMode =
-    !available.length || (notice?.prefer === 'recover' && returned.length) ? 'recover' : 'revert'
+    requested?.returned || !available.length || (notice?.prefer === 'recover' && returned.length)
+      ? 'recover'
+      : 'revert'
   const [mode, selectMode] = useState<TurnMode>(startMode)
   const [filter, search] = useState('')
-  const [limit, more] = useState(batchSize)
-  const [focused, focus] = useState('')
+  const initialIndex = (startMode === 'recover' ? returned : available).findIndex(
+    (f) => f.path === requested?.path,
+  )
+  const [limit, more] = useState(Math.max(batchSize, initialIndex + 1))
+  const [focused, focus] = useState(requested?.path ?? '')
   const [selection, choose] = useState(new Set<string>())
   const [plan, preview] = useState<TurnPlan>()
   const [confirmation, confirm] = useState(false)
@@ -84,6 +90,12 @@ export default function TurnTable(props: ReviewProps) {
   const active = useRef(true)
   const executing = useRef(false)
   const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!props.initialPath) return
+    const box = list.current
+    const item = box?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+    if (box && item) box.scrollTop += item.getBoundingClientRect().top - box.getBoundingClientRect().top
+  }, [props.initialPath])
   useEffect(() => {
     active.current = true
     return () => {

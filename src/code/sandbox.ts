@@ -1,3 +1,4 @@
+import { changedLines } from './turns/summary'
 import { readData, writeData } from '../core/storage'
 import {
   inspectTurn,
@@ -96,6 +97,7 @@ function apply(project: Project, plan: ChangePlan, paths?: string[]): WriteResul
       plan.runId,
     ),
     paths: selected.map((f) => f.path),
+    stats: plan.runId ? changedLines(selected) : undefined,
   }
   const revision: Revision = { info, files: [] }
   const files = new Map(project.files.map((file) => [file.path, file]))

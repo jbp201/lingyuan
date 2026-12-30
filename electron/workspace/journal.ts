@@ -1,3 +1,4 @@
+import { changedLines } from '../../src/code/turns/summary'
 import { randomUUID } from 'node:crypto'
 import type {
   BackupView,
@@ -239,6 +240,7 @@ export class Journal {
       at: Date.now(),
       runId: plan.runId,
       paths: selected.map((f) => f.path),
+      stats: plan.runId ? changedLines(selected) : undefined,
     }
     const rows = await this.load()
     info.priorInRun = priorInRun(

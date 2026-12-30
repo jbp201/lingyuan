@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from 'react'
-import { ChevronRight, FileDiff } from 'lucide-react'
+import type { Checkpoint, WriteStats } from '../contracts'
+import { ChevronRight, FileDiff, FilePlus2, FilePenLine } from 'lucide-react'
 import { scope } from '../../core/app'
 import type { ChatEntry, Thread } from '../../core/types'
 import { useCode } from '../../core/workspace'
@@ -33,8 +34,96 @@ export function TurnEntry({ entry, thread }: Props) {
   return <Receipt entry={entry} thread={thread} count={edits.length} />
 }
 
+function FileRows({
+  rows,
+  open,
+  complete,
+}: {
+  rows: Checkpoint[]
+  open: (path: string) => void
+  complete: boolean
+}) {
+  const [expanded, expand] = useState(false)
+  const files = new Map<
+    string,
+    { batches: number; returned: number; stats?: WriteStats; pending: boolean }
+  >()
+  for (const row of rows) {
+    for (const [i, path] of row.paths.entries()) {
+      const prior = files.get(path)
+      const returned = !!row.undone || !!row.undonePaths?.includes(path)
+      files.set(path, {
+        batches: (prior?.batches ?? 0) + 1,
+        returned: (prior?.returned ?? 0) + Number(returned),
+        stats: row.stats?.[i],
+        pending: !!(prior?.pending || row.pending),
+      })
+    }
+  }
+  if (!files.size) return null
+  return (
+    <div className="lyc-change-files">
+      {[...files.entries()].slice(0, expanded ? files.size : 4).map(([path, row]) => {
+        const { batches, returned, stats, pending } = row
+        const measured = complete && batches === 1 && !returned && !pending
+        const added = measured ? stats?.added : undefined
+        const removed = measured ? stats?.removed : undefined
+        const created = measured && stats?.created
+        const Icon = created ? FilePlus2 : FilePenLine
+        const info = pending
+          ? '待核对'
+          : returned === batches
+            ? '已退回'
+            : returned
+              ? '部分退回'
+              : batches > 1
+                ? batches + ' 批修改'
+                : created
+                  ? '新增'
+                  : added === undefined
+                    ? '查看'
+                    : ''
+        return (
+          <button
+            type="button"
+            key={path}
+            aria-label={'查看文件差异 ' + path}
+            title={path}
+            onClick={() => open(path)}
+            aria-haspopup="dialog"
+          >
+            <Icon size={15} />
+            <bdi dir="ltr">{path}</bdi>
+            {info && <small>{info}</small>}
+            {added !== undefined && removed !== undefined && (
+              <span
+                className="lyc-change-tally"
+                aria-label={'增加 ' + added + ' 行，删除 ' + removed + ' 行'}
+              >
+                <span>+{added}</span>
+                <span>−{removed}</span>
+              </span>
+            )}
+            <ChevronRight size={14} />
+          </button>
+        )
+      })}
+      {files.size > 4 && (
+        <button
+          type="button"
+          className="lyc-change-all"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          {expanded ? '收起' : '其余 ' + (files.size - 4) + ' 个文件'}
+        </button>
+      )}
+    </div>
+  )
+}
 function Receipt({ thread, entry, count }: Props & { count: number }) {
   const [open, show] = useState(false)
+  const [initialPath, focus] = useState<string>()
   const folder = thread.workspace
   const active = useCode((s) => s.workspace)
   const history = useSyncExternalStore(active?.subscribe ?? none, () => {
@@ -61,7 +150,12 @@ function Receipt({ thread, entry, count }: Props & { count: number }) {
       paths.add(path)
       if (!row.undone && !row.undonePaths?.includes(path)) remaining.add(path)
     }
-  const prefix = paths.size ? '本轮项目变更 · ' + paths.size + ' 个文件' : '查看本轮项目记录'
+  const complete =
+    references.every((id) => rows.some((row) => row.id === id)) &&
+    rows.every((row) => !row.priorInRun || rows.some((prev) => prev.id === row.priorInRun))
+  const prefix = paths.size
+    ? (complete ? '本轮项目变更 · ' : '保留的变更 · ') + paths.size + ' 个文件'
+    : '查看本轮项目记录'
   const partial = rows.some((r) => r.pending)
   const done = paths.size - remaining.size
   const hint = partial
@@ -82,19 +176,34 @@ function Receipt({ thread, entry, count }: Props & { count: number }) {
           核对本机项目记录
         </button>
       ) : (
-        <button type="button" className="lyc-turn-entry" aria-haspopup="dialog" onClick={() => show(true)}>
-          <FileDiff size={19} />
-          <span>
-            <strong>{prefix}</strong>
-            <small>
-              {folder?.name || '请先关联原项目'} · {hint}
-            </small>
-          </span>
-          <span>
-            {paths.size ? '查看差异' : '查记录'}
-            <ChevronRight size={15} />
-          </span>
-        </button>
+        <div className="lyc-change-card">
+          <button
+            type="button"
+            className="lyc-turn-entry"
+            aria-haspopup="dialog"
+            onClick={() => show(true)}
+          >
+            <FileDiff size={19} />
+            <span>
+              <strong>{prefix}</strong>
+              <small>
+                {folder?.name || '请先关联原项目'} · {hint}
+              </small>
+            </span>
+            <span>
+              {paths.size ? '查看差异' : '查记录'}
+              <ChevronRight size={15} />
+            </span>
+          </button>
+          <FileRows
+            rows={rows}
+            complete={complete}
+            open={(path) => {
+              focus(path)
+              show(true)
+            }}
+          />
+        </div>
       )}
       {open && (
         <Suspense fallback={<Spinner />}>
@@ -105,7 +214,11 @@ function Receipt({ thread, entry, count }: Props & { count: number }) {
             threadId={thread.id}
             folder={folder}
             references={references}
-            close={() => show(false)}
+            initialPath={initialPath}
+            close={() => {
+              show(false)
+              focus(undefined)
+            }}
           />
         </Suspense>
       )}

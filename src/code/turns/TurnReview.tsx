@@ -11,6 +11,7 @@ import '../code.css'
 import './turn.css'
 
 type Props = {
+  initialPath?: string
   owner: string
   threadId: string
   folder?: FolderRef
@@ -25,11 +26,20 @@ export type ReviewProps = Omit<Loaded, 'key'> & {
   title: string
   close: () => void
   valid: () => boolean
+  initialPath?: string
   notice?: Notice
   reload: (message?: Notice) => void
 }
 
-export default function TurnReview({ owner, threadId, runId, folder, references, close }: Props) {
+export default function TurnReview({
+  owner,
+  threadId,
+  runId,
+  folder,
+  references,
+  close,
+  initialPath,
+}: Props) {
   const [request, retry] = useState(0)
   const [notice, tell] = useState<Notice>()
   const [loaded, load] = useState<Loaded>()
@@ -108,6 +118,7 @@ export default function TurnReview({ owner, threadId, runId, folder, references,
         data={loaded.data}
         title={workspace.project?.location || folder?.name || '项目'}
         notice={notice}
+        initialPath={request === 0 ? initialPath : undefined}
         close={close}
         reload={refresh}
         valid={() =>

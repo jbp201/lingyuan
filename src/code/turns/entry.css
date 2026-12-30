@@ -61,3 +61,90 @@
     gap: 1px;
   }
 }
+.lyc-change-card {
+  width: 100%;
+  max-width: 650px;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.lyc-change-card .lyc-turn-entry {
+  border: 0;
+  margin: 0;
+  border-radius: 0;
+  max-width: 100%;
+  padding: 11px 14px;
+}
+.lyc-change-files {
+  margin: 0 13px;
+  border-top: 1px solid var(--line);
+  padding: 5px 0;
+}
+.lyc-change-files > button {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  min-height: 35px;
+  line-height: 1.4;
+  padding: 6px;
+  border-radius: 7px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+}
+.lyc-change-files > button:hover {
+  background: var(--hover);
+}
+.lyc-change-files svg,
+.lyc-change-files small,
+.lyc-change-files .lyc-change-all {
+  color: var(--muted);
+  flex: none;
+}
+.lyc-change-files small {
+  font-size: 12px;
+}
+.lyc-change-files .lyc-change-all {
+  justify-content: center;
+  font-size: 12px;
+}
+.lyc-change-files bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  direction: ltr;
+  text-align: left;
+}
+.lyc-change-tally {
+  font:
+    12px/1.4 ui-monospace,
+    Consolas,
+    monospace;
+  display: inline-flex;
+  gap: 7px;
+  flex: none;
+}
+.lyc-change-tally span:first-child {
+  color: var(--success);
+}
+.lyc-change-tally span + span {
+  color: var(--danger, #b94d46);
+}
+@media (max-width: 540px), (pointer: coarse) {
+  .lyc-change-files {
+    margin-inline: 8px;
+  }
+  .lyc-change-files > button {
+    min-height: 43px;
+    gap: 6px;
+  }
+  .lyc-change-card .lyc-turn-entry {
+    padding-inline: 10px;
+  }
+}

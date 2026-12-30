@@ -73,12 +73,15 @@ export interface ChangePlan {
   runId?: string
   files: FilePatch[]
 }
+export type WriteStats = { created: boolean; added?: number; removed?: number }
 export interface Checkpoint {
   id: string
   title: string
   runId?: string
   at: number
   paths: string[]
+  /** Corresponds to paths, in order. Absent on historical journals. */
+  stats?: WriteStats[]
   /** The preceding retained write from this conversation turn, when known. */
   priorInRun?: string
   /** Present only when a subset of this batch has been returned. */
