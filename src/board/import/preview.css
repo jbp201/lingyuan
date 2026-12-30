@@ -1,0 +1,495 @@
+.sheet-modal.lyflow-modal.wide {
+  width: min(840px, calc(100vw - 30px));
+  max-height: min(94dvh, 970px);
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font: 14px/1.58 var(--sans);
+}
+.lyflow-modal > .modal-title {
+  padding: 17px 21px 10px;
+}
+.lyflow-modal > .modal-title h2 {
+  font-size: 18px;
+  font-weight: 630;
+}
+.lyflow-modal > .modal-scroll {
+  padding: 4px 21px 17px;
+  scrollbar-width: thin;
+}
+.lyflow-modal > .modal-foot {
+  padding: 12px 21px;
+  gap: 9px;
+}
+.lyflow-modal > .modal-foot .btn {
+  font-size: 13px;
+  gap: 6px;
+  min-height: 39px;
+  padding-inline: 13px;
+}
+.lyflow-modal > .modal-foot .lyflow-export {
+  margin-right: auto;
+  font-size: 13px;
+  min-height: 38px;
+}
+.lyflow-modal > .modal-foot .lyflow-error {
+  flex: 1 1 100%;
+}
+.lyflow-modal :is(div, button, nav, section, label, input, select, textarea, span, b, small) {
+  min-width: 0;
+}
+.lyflow-modal svg {
+  flex: none;
+}
+.lyflow-modal :is(button, summary, select):focus-visible,
+.lyflow-viewport:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lyflow-content {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.lyflow-content :is(p, h3, details) {
+  margin: 0;
+}
+.lyflow-content nav {
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.lyflow-content
+  :is(
+    nav button,
+    .lyflow-zoom,
+    .lyflow-zoom button,
+    .lyflow-code-bar,
+    .lyflow-picked,
+    .lyflow-count,
+    .lyflow-row,
+    .lyflow-see
+  ),
+.lyflow-modal .lyflow-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lyflow-content nav button {
+  padding: 6px;
+  min-height: 36px;
+  border-radius: 11px;
+  font: 540 13.5px/1.5 var(--sans);
+  color: var(--muted);
+  justify-content: center;
+}
+.lyflow-content nav button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+  font-weight: 630;
+}
+.lyflow-content nav button:disabled {
+  opacity: 0.5;
+}
+.lyflow-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 177px 118px;
+  gap: 10px;
+}
+.lyflow-settings label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 12px;
+  color: var(--muted);
+  gap: 4px;
+}
+.lyflow-settings .input {
+  width: 100%;
+  max-width: 100%;
+  height: 38px;
+  display: block;
+  padding: 6px 9px;
+  font: 13.5px/1.4 var(--sans);
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+.lyflow-content .lyflow-count,
+.lyflow-content .lyflow-code-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+.lyflow-count b,
+.lyflow-content .lyflow-list h3 {
+  font-weight: 610;
+  font-size: 13.5px;
+}
+.lyflow-count span,
+.lyflow-content small,
+.lyflow-guide {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.lyflow-scene {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
+.lyflow-viewport {
+  width: 100%;
+  height: clamp(292px, 51dvh, 530px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  outline: none;
+  touch-action: pan-x pan-y;
+  overflow-anchor: none;
+}
+.lyflow-viewport > div {
+  display: grid;
+  place-items: center;
+}
+.lyflow-viewport svg {
+  display: block;
+  max-width: none;
+  max-height: none;
+}
+.lyflow-viewport :is([data-node], [data-edge], [data-group]) {
+  cursor: pointer;
+}
+.lyflow-viewport[data-large='true'] {
+  cursor: grab;
+}
+.lyflow-viewport[data-large='true']:active {
+  cursor: grabbing;
+}
+.lyflow-scene .lyflow-zoom {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lyflow-scene .lyflow-zoom button {
+  color: var(--muted);
+  min-height: 33px;
+  min-width: 34px;
+  padding: 5px 9px;
+  font-size: 13px;
+  font-weight: 530;
+  border-radius: 10px;
+  justify-content: center;
+}
+.lyflow-zoom button:is([aria-pressed='true'], :hover:not(:disabled)) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyflow-zoom output {
+  font-size: 12.5px;
+  color: var(--muted);
+  min-width: 45px;
+}
+.lyflow-scene .lyflow-picked {
+  justify-content: center;
+  max-width: 100%;
+  margin: auto;
+  font-size: 13px;
+  color: var(--accent);
+  min-height: 30px;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.lyflow-picked span {
+  max-width: 560px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyflow-guide summary {
+  display: list-item;
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.6;
+  padding-block: 5px;
+}
+.lyflow-guide code {
+  font: 12.5px var(--mono);
+}
+.lyflow-guide p {
+  margin-block: 6px;
+  user-select: text;
+}
+.lyflow-error,
+.lyflow-notice {
+  padding: 10px 13px;
+  font-size: 13px;
+  border-radius: 11px;
+  line-height: 1.65;
+}
+.lyflow-modal .lyflow-error {
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  color: var(--danger);
+  gap: 10px;
+}
+.lyflow-error span {
+  flex: 1;
+}
+.lyflow-error b {
+  display: block;
+  font-size: 12.5px;
+}
+.lyflow-error .text-btn {
+  color: var(--danger);
+  flex: none;
+  font-size: 13px;
+  min-height: 33px;
+}
+.lyflow-notice {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+}
+.lyflow-content textarea.input {
+  width: 100%;
+  resize: vertical;
+  min-height: 158px;
+  max-height: 49dvh;
+  margin: 0;
+  padding: 13px;
+  font: 13.5px/1.7 var(--mono);
+  tab-size: 2;
+  overflow: auto;
+  white-space: pre;
+  border-radius: 12px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.lyflow-content .text-btn {
+  font-size: 12.5px;
+  min-height: 32px;
+}
+.lyflow-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.lyflow-list section {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.lyflow-list h3 {
+  padding: 9px 13px;
+  background: var(--panel);
+}
+.lyflow-list .lyflow-row {
+  padding: 4px 11px;
+  gap: 12px;
+}
+.lyflow-row + .lyflow-row {
+  border-top: 1px solid var(--line);
+}
+.lyflow-row .text-btn {
+  flex: none;
+  min-height: 37px;
+}
+.lyflow-row .lyflow-see {
+  flex: 1;
+  gap: 11px;
+  text-align: left;
+  padding: 7px 2px;
+  overflow-wrap: anywhere;
+}
+.lyflow-see b {
+  flex: 0 0 27%;
+  font: 560 13px/1.58 var(--mono);
+}
+.lyflow-see span {
+  flex: 1;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.lyflow-see small {
+  display: block;
+  font-size: 12px;
+}
+.lyflow-see svg {
+  color: var(--muted);
+}
+.lyflow-see:hover,
+.lyflow-see:hover svg {
+  color: var(--accent);
+}
+.lyflow-fast {
+  display: none;
+}
+@media (min-width: 621px) {
+  .lyflow-scene[data-wide='true'] .lyflow-viewport {
+    height: clamp(218px, 34dvh, 390px);
+  }
+}
+@media (min-width: 770px) and (min-height: 600px) {
+  .lyflow-content[data-tall='true'] {
+    grid-template-columns: minmax(0, 1fr) 244px;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 18px;
+  }
+  .lyflow-content[data-tall='true'] > * {
+    grid-column: 1/-1;
+  }
+  .lyflow-content[data-tall='true'] .lyflow-scene {
+    grid-row: 2/5;
+    grid-column: 1;
+    align-content: start;
+  }
+  .lyflow-content[data-tall='true'] .lyflow-viewport {
+    height: clamp(360px, 61dvh, 638px);
+  }
+  .lyflow-content[data-tall='true'] .lyflow-settings {
+    grid-row: 2;
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1.66fr) minmax(0, 1fr);
+  }
+  .lyflow-content[data-tall='true'] .lyflow-settings label:first-child {
+    grid-column: 1/-1;
+  }
+  .lyflow-content[data-tall='true'] .lyflow-count {
+    grid-row: 3;
+    grid-column: 2;
+    line-height: 1.55;
+  }
+  .lyflow-content[data-tall='true'] .lyflow-fast {
+    display: grid;
+    align-content: start;
+    grid-row: 4;
+    grid-column: 2;
+    gap: 7px;
+  }
+  .lyflow-fast h3 {
+    font-size: 14px;
+    font-weight: 610;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .lyflow-fast button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    text-align: left;
+    padding: 9px 12px;
+    color: var(--accent);
+    background: var(--panel);
+    border-radius: 10px;
+  }
+  .lyflow-fast button:hover {
+    background: var(--accent-soft);
+  }
+  .lyflow-fast button b,
+  .lyflow-fast button small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .lyflow-fast button small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 620px) {
+  .sheet-modal.lyflow-modal.wide {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - var(--top, 0px) - 9px);
+  }
+  .lyflow-modal > .modal-title {
+    padding: 12px 15px 6px;
+  }
+  .lyflow-modal > .modal-scroll {
+    padding: 3px 13px 13px;
+  }
+  .lyflow-modal > .modal-foot {
+    padding: 9px 12px calc(9px + var(--bottom, 0px));
+    gap: 6px;
+  }
+  .lyflow-content {
+    gap: 9px;
+  }
+  .lyflow-modal > .modal-foot .btn {
+    min-height: 39px;
+    padding-inline: 9px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .lyflow-modal > .modal-foot .lyflow-export {
+    padding-inline: 3px;
+  }
+  .lyflow-content nav {
+    gap: 3px;
+  }
+  .lyflow-content nav button {
+    font-size: 13px;
+    min-height: 37px;
+    padding: 5px 2px;
+    gap: 4px;
+  }
+  .lyflow-settings {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 6px 8px;
+  }
+  .lyflow-settings label:first-child {
+    grid-column: 1/-1;
+  }
+  .lyflow-settings .input {
+    height: 37px;
+    font-size: 14px;
+  }
+  .lyflow-viewport {
+    height: clamp(216px, min(42dvh, calc(100dvh - 435px)), 465px);
+  }
+  .lyflow-count b,
+  .lyflow-count span {
+    font-size: 12.5px;
+  }
+  .lyflow-content textarea.input {
+    font-size: 14px;
+    padding: 9px;
+  }
+  .lyflow-scene .lyflow-zoom {
+    gap: 3px;
+  }
+  .lyflow-scene .lyflow-zoom button {
+    min-height: 36px;
+    min-width: 36px;
+    font-size: 12.5px;
+  }
+  .lyflow-list .lyflow-row {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .lyflow-row .lyflow-see {
+    gap: 6px;
+  }
+  .lyflow-row .text-btn {
+    padding-inline: 2px;
+  }
+}
+@media (max-height: 510px) {
+  .lyflow-modal > .modal-title,
+  .lyflow-modal > .modal-foot {
+    padding-block: 6px;
+  }
+  .lyflow-content textarea.input {
+    min-height: 120px;
+    max-height: 39dvh;
+  }
+}

@@ -28,6 +28,7 @@ import { getWorkspace } from '../core/workspace'
 
 import { copyText } from '../core/clipboard'
 import { ReplyTable } from './ReplyTable'
+import { BoardAction, diagramFence, type Origin as DiagramOrigin } from '../board/import'
 const SnippetWrite = lazy(() => import('../delivery/SnippetWrite'))
 
 // Read the parsed code node. This keeps literal fence characters and
@@ -42,12 +43,14 @@ function Code({
   children,
   trial,
   target,
+  diagram,
 }: {
   language: string
   text: string
   children: ReactNode
   trial?: (text: string) => void
   target?: CodeTarget
+  diagram?: DiagramOrigin
 }) {
   const [copied, set] = useState(false)
   const [write, openWrite] = useState(false)
@@ -93,6 +96,7 @@ function Code({
             试运行
           </button>
         )}
+        {diagram && <BoardAction target={diagram} text={text} />}
         {target && !!text.trim() && (
           <button
             type="button"
@@ -263,6 +267,11 @@ export const Markdown = memo(
               return (
                 <Code
                   language={language}
+                  diagram={
+                    localThread && prose && diagramFence(language, fence)
+                      ? { thread: localThread, entry: prose }
+                      : undefined
+                  }
                   trial={kind && onTrial ? (content) => onTrial({ kind, text: content }) : undefined}
                   target={
                     localThread && prose && folder

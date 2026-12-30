@@ -1,0 +1,16 @@
+.markdown .code-example .lyflow-trigger {
+  color: var(--accent);
+  font-weight: 575;
+  white-space: nowrap;
+}
+@container replycode (max-width:435px) {
+  .ly-code-bar:has(.lyflow-trigger)::after {
+    order: -1;
+    content: '';
+    flex-basis: 100%;
+  }
+  .ly-code-bar .lyflow-trigger {
+    flex: 1;
+    min-height: 36px;
+  }
+}

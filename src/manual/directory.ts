@@ -91,6 +91,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['terminal', 'Windows 本机终端', '多标签、复制粘贴、断开和权限范围', 'code', '进入编程工作台'],
   ['coding', '编程助手', '项目文件、选区与差异', 'code', '进入编程工作台'],
   ['preview', '响应式调试预览', '点页面找源码、设备宽度、无障碍与布局', 'code', '打开编程工作台'],
+  ['flowchart', '流程图转白板', 'Mermaid、流程图、可编辑节点、箭头和分组', 'board', '打开图解白板'],
   ['creative', '三维创作', '部件、材料与动作', 'creative', '进入创作工坊'],
   ['explode', '三维拆解与复装', '联动移动组件、演示步骤、编号图与逐步 PDF', 'creative', '打开创作工坊'],
   ['planner', '日程待办', '提醒、重复、日历与联动', 'planner', '管理日程'],
