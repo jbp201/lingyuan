@@ -79,6 +79,8 @@ function walk(text: string, visit: (value: string, line: number, at: number) => 
   }
 }
 
+export { walk as walkPaperLines }
+
 export function pageBreaksOf(text: string) {
   const result = new Set<number>()
   if (text.includes('<!-- page -->'))

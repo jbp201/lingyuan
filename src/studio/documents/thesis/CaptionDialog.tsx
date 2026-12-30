@@ -8,8 +8,9 @@ interface Props {
   cursor: number
   close: () => void
   replace: (start: number, end: number, value: string) => void
+  references: () => void
 }
-export default function CaptionDialog({ paper, cursor, close, replace }: Props) {
+export default function CaptionDialog({ paper, cursor, close, replace, references }: Props) {
   const targets = useMemo(() => captionTargets(paper.text), [paper.text])
   const [index, choose] = useState(() =>
     Math.max(
@@ -109,6 +110,11 @@ export default function CaptionDialog({ paper, cursor, close, replace }: Props) 
         </div>
       ) : (
         <p>先插入本机图片或 Markdown 表格。图片和表格均需独占一行或一个段落。</p>
+      )}
+      {!dirty && (
+        <Button tone="outline" onClick={references} style={{ marginTop: 10 }}>
+          核对图表引用
+        </Button>
       )}
     </Dialog>
   )

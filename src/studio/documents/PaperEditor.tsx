@@ -38,12 +38,14 @@ const PosterEditor = lazy(() => import('../poster'))
 const ReviewDesk = lazy(() => import('./review/ReviewDesk'))
 const ThesisDialog = lazy(() => import('./thesis'))
 const CaptionDialog = lazy(() => import('./thesis/CaptionDialog'))
+const CrossReferences = lazy(() => import('./crossrefs'))
 
 type Pane = 'source' | 'both' | 'view'
 type Tool =
   | 'format'
   | 'thesis'
   | 'caption'
+  | 'crossrefs'
   | 'outline'
   | 'search'
   | 'cite'
@@ -124,6 +126,13 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
   function splice(start: number, end: number, insert: string, extra: Partial<Paper> = {}) {
     patch({ text: text.slice(0, start) + insert + text.slice(end), ...extra })
     focus(start + insert.length)
+  }
+  function revealReference(body: string, at: number, end: number) {
+    close()
+    // A textarea exposes LF positions even if an older manuscript contains CRLF.
+    const offset = (n: number) =>
+      body.includes('\r\n') ? body.slice(0, n).replace(/\r\n/g, '\n').length : n
+    focus(offset(at), offset(end), true)
   }
   function wrap(prefix: string, suffix: string, fallback: string) {
     const [a, b] = selection()
@@ -391,7 +400,34 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
           />
         </Suspense>
       )}
-      {tool === 'check' && <PaperCheck paper={value} close={close} focus={focus} />}
+      {tool === 'check' && (
+        <PaperCheck paper={value} close={close} focus={focus} references={() => setTool('crossrefs')} />
+      )}
+      {tool === 'crossrefs' && (
+        <Suspense
+          fallback={
+            <div className="lyx-busy" role="status">
+              正在核对图表引用…
+            </div>
+          }
+        >
+          <CrossReferences
+            paper={value}
+            close={close}
+            locate={(at, end) => revealReference(text, at, end)}
+            caption={(at) => {
+              setRange([at, at])
+              setTool('caption')
+            }}
+            format={() => setTool('thesis')}
+            apply={(next, at, end, count) => {
+              change(next)
+              revealReference(next.text, at, end)
+              notify('已修改 ' + count + ' 处图表编号，可一次撤销。')
+            }}
+          />
+        </Suspense>
+      )}
       {tool === 'format' && (
         <PaperFormat value={value} patch={patch} close={close} thesis={() => setTool('thesis')} />
       )}
@@ -414,7 +450,13 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
       )}
       {tool === 'caption' && (
         <Suspense fallback={null}>
-          <CaptionDialog paper={value} cursor={range[0]} close={close} replace={splice} />
+          <CaptionDialog
+            paper={value}
+            cursor={range[0]}
+            close={close}
+            replace={splice}
+            references={() => setTool('crossrefs')}
+          />
         </Suspense>
       )}
       {tool === 'outline' && (

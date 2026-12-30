@@ -1,5 +1,5 @@
 import { StylePick } from './CitationDialog'
-import { CheckCircle2, Copy, PanelsTopLeft } from 'lucide-react'
+import { Captions, CheckCircle2, Copy, PanelsTopLeft } from 'lucide-react'
 import type { Paper, PaperLayout, PaperStyle } from '../model'
 import { Button, Dialog, Empty, useCopy, Tabs } from '../shared'
 import { coverOf, inspectPaper, layoutOf } from './layout'
@@ -129,10 +129,12 @@ export function PaperCheck({
   paper,
   close,
   focus,
+  references,
 }: {
   paper: Paper
   close: () => void
   focus: (at: number, end: number, scroll: boolean) => void
+  references: () => void
 }) {
   const copy = useCopy()
   const issues = inspectPaper(paper)
@@ -160,10 +162,15 @@ export function PaperCheck({
     >
       <div className="lyx-stack">
         <p className="lyx-muted">
-          本机检查标题层级、重复段落、占位文字、标点和引用来源。结果供人工复核，不涉及查重或学术真实性鉴定。
+          常规自查包括标题层级、重复段落、占位文字、标点和引文来源。图号和表号可单独核对。结果供人工复核，不涉及查重或学术真实性鉴定。
         </p>
+        <div>
+          <Button tone="outline" icon={Captions} onClick={references}>
+            核对图表引用
+          </Button>
+        </div>
         {!issues.length ? (
-          <Empty icon={CheckCircle2} title="未发现上述格式问题" />
+          <Empty icon={CheckCircle2} title="常规自查未发现异常" />
         ) : (
           <>
             <strong>共 {issues.length} 项需要核对 · 点击跳转</strong>
