@@ -1,0 +1,62 @@
+.ly-private-paste pre {
+  display: block;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font:
+    13px/1.7 ui-monospace,
+    Consolas,
+    monospace;
+  color: var(--text);
+  background: var(--panel);
+  padding: 14px 16px;
+  border-radius: 10px;
+  max-block-size: 32dvh;
+  margin: 0 0 10px;
+}
+.ly-private-paste p.footnote {
+  white-space: normal;
+  margin: 0;
+}
+.ly-private-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 3px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ly-private-note > svg {
+  flex: none;
+  color: var(--accent);
+}
+.ly-private-note .text-btn {
+  margin-inline-start: auto;
+  min-height: 30px;
+  padding-inline: 5px;
+  font-size: 13px;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-private-paste button.btn {
+    min-height: 44px;
+    padding-inline: 11px;
+  }
+  .ly-private-note {
+    padding: 0 5px;
+  }
+  .ly-private-note .text-btn {
+    min-height: 42px;
+  }
+}
+@media (max-width: 370px) {
+  .ly-private-paste button.btn {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .ly-private-paste button.btn svg {
+    display: none;
+  }
+}

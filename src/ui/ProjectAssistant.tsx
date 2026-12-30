@@ -1,3 +1,4 @@
+import { usePrivatePaste } from '../private-paste/usePrivatePaste'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowUp,
@@ -250,6 +251,27 @@ export function ProjectAssistant({
             chooseSide(t.id)
           }
         : undefined,
+    },
+  })
+  const guarded = usePrivatePaste({
+    area,
+    text: draft.text,
+    destination: JSON.stringify([project?.id, project?.lease, s?.active]),
+    active: () => {
+      const current = useProjectChat.getState().session
+      return (
+        !!project &&
+        !!s &&
+        !!current &&
+        projectReady(project) &&
+        workspace.project?.lease === project.lease &&
+        current.active === s.active &&
+        activeDraft(current).text === draft.text
+      )
+    },
+    write: (text) => {
+      commands.changed()
+      editCodeDraft({ text, location: text ? draft.location : undefined })
     },
   })
   if (!s || !project)
@@ -623,7 +645,9 @@ export function ProjectAssistant({
               {draft.location.dirty ? ' · 未保存' : ''}
             </span>
           )}
+          {guarded.notice}
           <textarea
+            onPaste={guarded.pasted}
             ref={area}
             rows={2}
             aria-label="项目助手输入"

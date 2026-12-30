@@ -1,3 +1,4 @@
+import { maskText } from '../shared/credential-preview'
 import { useState } from 'react'
 import { ArrowUpRight, ClipboardList, RotateCcw } from 'lucide-react'
 import { priorRequest, resumeText } from '../core/recovery'
@@ -194,7 +195,7 @@ export default function ContinueTask({
           <div className="ly-resume-task">
             <div className="ly-original-request">
               <ClipboardList size={17} />
-              <span>{short(source.text, 235)}</span>
+              <span>{short(maskText(source.text), 235)}</span>
             </div>
             {(progress || produced > 0 || requests.length > 0) && (
               <div className="ly-resume-facts">

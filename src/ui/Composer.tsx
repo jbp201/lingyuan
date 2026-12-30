@@ -1,3 +1,4 @@
+import { usePrivatePaste } from '../private-paste/usePrivatePaste'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
@@ -603,6 +604,17 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     },
     skill: (skill) => show({ skillId: skill.id }),
   })
+  const guarded = usePrivatePaste({
+    area,
+    text: draft,
+    destination: JSON.stringify([thread?.id, activeCode?.id, project]),
+    active: () => ui().draft === draft && ui().thread === thread?.id,
+    write: (text) => {
+      mention.close()
+      commands.changed()
+      show({ draft: text })
+    },
+  })
   const ModeIcon = mode === 'execute' ? Zap : mode === 'plan' ? ClipboardList : MessagesSquare
   const plainTask =
     mode === 'chat' && !isRemote && !analysis && (!web || web === 'off') ? taskHint(draft) : undefined
@@ -1191,6 +1203,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
             : '表格只提供列名、行数和权限标记。分析前需确认，按所选权限返回汇总。'}
         </div>
       )}
+      {guarded.notice}
       <textarea
         data-composer
         {...commands.attrs}
@@ -1238,7 +1251,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
           if (e.clipboardData.files.length) {
             e.preventDefault()
             void upload(e.clipboardData.files)
-          }
+          } else guarded.pasted(e)
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return

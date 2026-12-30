@@ -1,3 +1,4 @@
+import { useSentText } from '../private-paste/useSentText'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReadingScroll } from './useReadingScroll'
 import {
@@ -776,6 +777,7 @@ function DeliveryText({ entry, thread }: { entry: ChatEntry; thread: ChatThread 
 
 export function Message({ entry: m, thread: t, edit }: MessageProps) {
   const [target, reviseTarget] = useState<Editable>()
+  const sent = useSentText(m)
   if (m.role === 'user' && m.plan)
     return (
       <div data-ly-turn-id={m.id}>
@@ -790,10 +792,12 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         <div
           className="bubble"
           data-ly-prose={
-            !t.origin && !m.windowTask && !m.sentBy && !m.origin && m.state !== 'queued' ? m.id : undefined
+            !sent.hidden && !t.origin && !m.windowTask && !m.sentBy && !m.origin && m.state !== 'queued'
+              ? m.id
+              : undefined
           }
         >
-          {m.text}
+          {sent.text}
         </div>
         {t.origin && m.info && m.state !== 'stopped' && <small className="footnote">{m.info}</small>}
         {m.state === 'stopped' && <p className="footnote">{m.info || '排队已停止，本条未发送给模型。'}</p>}
@@ -803,12 +807,13 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           ) : (
             <>
               {m.origin && <span>{m.origin}</span>}
+              {sent.button}
               <IconButton
                 icon={Copy}
                 size={14}
-                label="复制消息"
+                label={sent.hidden ? '复制遮挡后的消息' : '复制消息'}
                 onClick={() =>
-                  void copyText(m.text)
+                  void copyText(sent.text)
                     .then(() => toast('已复制'))
                     .catch(warn)
                 }

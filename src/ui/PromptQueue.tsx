@@ -1,3 +1,4 @@
+import { maskText } from '../shared/credential-preview'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -152,7 +153,7 @@ export default function PromptQueue({ thread, edit }: Props) {
           <strong>
             {held ? '待继续' : supplement ? '待补充' : '排队中'} · {rows.length}
           </strong>
-          <span>{held && held !== 'manual' ? reason : top.text}</span>
+          <span>{held && held !== 'manual' ? reason : maskText(top.text)}</span>
           <ChevronRight size={14} />
         </button>
         {(supplement || (rows.length === 1 && supplementTarget(thread, top))) && (
@@ -232,7 +233,7 @@ export default function PromptQueue({ thread, edit }: Props) {
                     <small>{active.value.trim().length.toLocaleString()} / 60,000</small>
                   </>
                 ) : (
-                  <p>{active.item.text}</p>
+                  <p>{maskText(active.item.text)}</p>
                 )}
                 {active.automatic && thread.queueHold === 'editing' && (
                   <p className="footnote">操作期间暂缓发送，关闭后继续。</p>
@@ -258,7 +259,7 @@ export default function PromptQueue({ thread, edit }: Props) {
                             .join(' · ')}
                         </span>
                       </div>
-                      <p>{item.text}</p>
+                      <p>{maskText(item.text)}</p>
                       {!!files.length && <small>{files.map((f) => f.name).join('、')}</small>}
                       {(item.supplementFor || (!supplement && supplementTarget(thread, item))) && (
                         <div className="ly-queue-join" data-selected={!!item.supplementFor}>

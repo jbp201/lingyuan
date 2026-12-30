@@ -1,3 +1,4 @@
+import { maskText } from '../shared/credential-preview'
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
 import { summaryOf } from '../engine/failures'
 import {
@@ -635,7 +636,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         workspace: input.workspace,
         knowledgeIds: input.knowledgeIds,
         chatBinding: input.nextBinding,
-        title: short(prompt || input.files?.[0]?.name || '新对话', 34),
+        title: short(maskText(prompt || input.files?.[0]?.name || '新对话'), 34),
         created: now,
         updated: now,
         entries: [user],

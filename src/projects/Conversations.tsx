@@ -1,3 +1,4 @@
+import { maskText } from '../shared/credential-preview'
 import { lazy, Suspense, useState } from 'react'
 import {
   ArrowRight,
@@ -42,7 +43,7 @@ export function ThreadLine({ thread, remove }: { thread: Thread; remove?: () => 
   const last = thread.entries.findLast((m) => m.text && !m.plan)
   const summary = active
     ? active.summary.finished + ' / ' + active.summary.total + ' 步 · ' + active.summary.next?.step.title
-    : short(last?.text || thread.title, 94)
+    : short(maskText(last?.text || thread.title), 94)
   return (
     <div className="ly-project-thread">
       <button

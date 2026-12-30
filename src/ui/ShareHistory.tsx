@@ -1,3 +1,4 @@
+import { maskText } from '../shared/credential-preview'
 import { useState } from 'react'
 import { Check, MonitorSmartphone, Search } from 'lucide-react'
 import { data, newest, scope, short, toast, useData, safeError, when } from '../core/app'
@@ -203,7 +204,7 @@ export function ShareHistory({
             <span className="row-data">
               <strong>{t.title}</strong>
               <small>
-                {when(t.updated)} · {short(t.entries.at(-1)?.text || '处理中', 48)}
+                {when(t.updated)} · {short(maskText(t.entries.at(-1)?.text || '处理中'), 48)}
               </small>
             </span>
             {picked.has(t.id) && <Check size={15} />}

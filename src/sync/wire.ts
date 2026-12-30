@@ -1,3 +1,4 @@
+import { maskText } from '../shared/credential-preview'
 import { readSlide, type SlidePacket } from '../slide-remote/protocol'
 import type { Artifact, ChatEntry, SourceLink, Thread, SharedResult } from '../core/types'
 import type { Mode, WebSource } from '../engine'
@@ -182,9 +183,7 @@ export const linkFor = (peer: PeerRef, thread: string): SourceLink => ({
 export const remoteId = (peer: PeerRef, thread: string) => 'paired:' + peerKey(peer) + ':' + thread
 export const allowDefault = (): Permissions => ({ share: true, autoStart: false, review: false })
 export function redactShare(text: string) {
-  return text
-    .replace(/\b(?:sk-|nap_|ghp_|gho_|github_pat_)[a-zA-Z0-9_-]{14,}/g, '[已隐藏令牌]')
-    .replace(/Bearer\s+[a-z0-9._~+=/-]{16,}/gi, '[已隐藏授权]')
+  return maskText(text)
 }
 function references(values: WebSource[], length: number) {
   const result: WebSource[] = []
