@@ -7,6 +7,11 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  tableExport:{"title":"两张表，\n一个工作簿。","text":"复制一张表，直接存成 Excel，或把同一回复中的多张表放入一个工作簿。另存的原表和后续编辑相互独立。","type":"Excel　复制　合并","alt":"读书会出勤和补录清单，每张表都可以单独保存或编辑","article":"chat-files","asset":"reply-tables.png"},
+  directory:{"title":"回到第几轮，\n由你决定。","text":"从开题讨论跳到文献检索，再回到刚才读到的段落。可以按问题、交付和未完成任务筛选。","type":"问答定位　阅读位置","alt":"开题报告长对话的目录和当前阅读位置","article":"turn-outline","asset":"chat-directory.png"},
+  queue:{"title":"补充了几件事，\n先后顺序可以改。","text":"一条任务进行中时，可以把后面的要求放进队列。写错了就编辑，想提前就上移，也可以暂停或取回。","type":"调整顺序　暂停　取回","alt":"按顺序查看待发送的课程周报和邮件要求","article":"chat-files","asset":"prompt-queue.png"},
+  folderGuide:{"title":"同一个项目，\n共用一份约定。","text":"把常用格式和工作习惯保存在本机，或选择项目里的 AGENTS.md。启用前检查内容，来源改变后会提醒复核。","type":"本机资料　适用目录","alt":"当前文件夹里的一条手写约定和一份项目约定文件","article":"folder-guides","asset":"folder-guides.png"},
+  codeChange:{"title":"从回答到代码，\n点开差异再写入。","text":"在回复的代码块选择写入项目，填写路径，确认整个文件会改成什么样。原文件已被其他程序修改时，需重新核对。","type":"Python　项目文件夹","alt":"按差异核对读书活动到场人次汇总脚本，再写入项目","article":"chat-files","asset":"write-snippet.png"},
   projectRead:{"title":"打开刚改好的文件，\n接着问这几行。","text":"从回复进入实际项目文件，定位行号或搜索一段文字。选中的内容可以附在草稿里，发出前还能核对。","type":"文件预览　选行引用","alt":"阅读计划项目旁打开汇总脚本，选中第 16 至 17 行的计算式","article":"project-preview","asset":"files-panel.png"},
   askSide:{"title":"一个细节，\n单独问清。","text":"选中回复里的一段话，点「侧聊」继续追问。主草稿保持原样，想用哪句结论再引用回来。","type":"临时话题　自选范围","alt":"在骑行周报旁追问行程时间的中位数怎么算","article":"side-chat","asset":"side-question.png"},
   modelChoice:{"title":"一条对话，\n一个合适的模型。","text":"从输入框直接选灵元分组、令牌和模型，按任务调整思考强度。切换不丢草稿，也不改其他对话的默认值。","type":"模型分组　思考强度","alt":"在输入框旁切换当前分组中的模型和思考强度","article":"accounts","asset":"chat-models.png"},
@@ -84,7 +89,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['projectRead','askSide','office','reading','wordLayout','gitBlocks','modelChoice'])
+const highlights=new Set(['projectRead','askSide','tableExport','reading','directory','gitBlocks','modelChoice'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

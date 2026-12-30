@@ -1,7 +1,7 @@
 {
   "name": "lingyuan-workbench",
-  "version": "4.0.0",
-  "androidVersionCode": 40000,
+  "version": "4.1.0",
+  "androidVersionCode": 41000,
   "private": true,
   "description": "灵元 · 为研究、创作与开发而生的个人智能工作台",
   "author": "Lingyuan",

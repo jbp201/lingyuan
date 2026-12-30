@@ -64,3 +64,10 @@ DeepSeek Harness 的 [0.4.1 测试版](https://github.com/deepseek-ai/deepseek-h
 - [会话状态](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-session-status/README.zh.md)和[错误类型](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/util/error/README.zh.md)把失败阶段和可操作的提示联系起来。灵元分别识别读取令牌、发出模型请求和处理返回内容时的问题。当前方案失效时，可以就在原问题处切换。
 - [终端侧栏](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-sidebar-terminal/README.md)和 [VS Code 集成终端](https://code.visualstudio.com/docs/terminal/basics)提供了任务目录与本机会话的交互参考。灵元使用独立的 Windows 伪控制台、隔离的 Electron 子视图和按项目管理的进程组。模型的命令请求保留原有审核流程。
 - [Git 的部分暂存](https://git-scm.com/docs/git-add#Documentation/git-add.txt---patch)允许只记录本次想提交的修改。灵元按前后版本的固定位置选择改动块，写入前核对来源。历史评审用明确选择的行和对应提交编号，避免把仓库其他历史放入草稿。
+
+## 灵元 4.1 的输入与阅读
+
+- [待发队列](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-conversation/src/client/queue/QueueDock.tsx)和[会话输入](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-conversation/README.zh.md)说明了如何区分已发送内容与等待处理的要求。灵元把待发要求放在编辑框上方，保留提交时的模型与项目。任务停止或失败后，下一条需由使用者主动继续。旧请求不会在应用重启时自动运行。
+- [轮次目录](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/session/session-turn-outline/README.zh.md)以一轮提问作为导航单位。灵元按问题定位，并增加真实交付文件与未完成请求的筛选。阅读位置只在该对话打开期间保留。新回复产生时不打断正在翻阅的用户。
+- [目录指引](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/context/agent-instructions/README.zh.md)和 [Codex 项目说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)启发了分层的文件夹约定。灵元只从授权目录内由用户选择和核对的文件导入，附加到当前请求前检查版本与适用目录。
+- [测试版的阅读调整](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.1)启发了更紧凑的标题、段落和列表。代码保存采用解析后的内容，带入项目前先比对文件。普通回答里的每张表格都可以导出 Excel，也能合并为本机工作簿。
