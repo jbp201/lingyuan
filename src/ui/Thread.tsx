@@ -104,6 +104,7 @@ import { gitLocalOnly } from '../code/repository/agent/names'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const HistoryReview = lazy(() => import('../project-recall/Review'))
 const ConsultApproval = lazy(() =>
   import('../team/consult/Panel').then((m) => ({ default: m.ConsultApproval })),
 )
@@ -558,6 +559,19 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
   )
   if (!a) return null
+  if (a.name === 'search_project_chats')
+    return thread.origin ? (
+      <p className="footnote">请在原设备选择项目对话。</p>
+    ) : (
+      <Suspense fallback={<Spinner />}>
+        <HistoryReview
+          key={a.id}
+          entry={entry}
+          thread={thread}
+          resolve={(allow) => decide(thread, entry.id, a.id, allow)}
+        />
+      </Suspense>
+    )
   if (a.name === 'consult_team')
     return thread.origin ? (
       <p className="footnote">请在原设备核对团队分工。</p>

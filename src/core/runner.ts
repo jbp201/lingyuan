@@ -54,6 +54,8 @@ import { remind } from './notifications'
 import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
 import { autoPalette, modeForDraft, requestRoute } from './task-mode'
 import { enableTeam, wantsTeam, consultReceipt } from '../team/consult/contract'
+import { enableRecall, recallInstruction, discreet } from '../project-recall/policy'
+import { recallTool } from '../project-recall/ticket'
 import type { DirectConsult } from '../team/consult/batch'
 import { forGoal, validGoal, objective, correction, unmet, type Goal } from '../delivery-goal/model'
 import { teamTool } from '../team/consult/tool'
@@ -886,6 +888,7 @@ function system(thread: Thread, user: ChatEntry) {
     .join('\n\n')
 }
 function taskHints(thread: Thread, user: ChatEntry, context: string[]) {
+  if (enableRecall(thread, user)) context.push(recallInstruction)
   if (offerCheck(thread, user) && asksForChecks(user.text))
     context.push(
       '对于本轮新建的 Word、工作簿或演示，用户要求核对时，先完成 create_work，再用其核查编号调用 check_office 一次。只根据已返回的诊断说明结果和需要人工核对的位置。没有完成检查不能声称已验证。不要把核查编号写进给用户的回复。',
@@ -1084,7 +1087,7 @@ async function run(
     if (event.type === 'reasoning') reasoning += event.delta
     if (event.type === 'usage') rounds.push(event.receipt)
     if (event.type === 'tool') {
-      const step = consultReceipt(event.entry)
+      const step = discreet(consultReceipt(event.entry))
       const found = steps.findIndex((s) => s.id === step.id)
       if (found >= 0) steps[found] = step
       else steps.push(step)
@@ -1206,6 +1209,9 @@ async function run(
       !!wanted && current() && !control.signal.aborted && completeAnswers(answers())
     const tools: Tool[] = [
       arithmeticTool,
+      ...(enableRecall(thread, user, windowTask)
+        ? [recallTool(thread, () => current() && !control.signal.aborted)]
+        : []),
       questionTool(
         (q, ctx) => waitForInput(tid, runId, q, ctx.signal),
         () => (allowedAfterAnswer() ? wanted : undefined),
@@ -1547,7 +1553,7 @@ async function run(
       usage: r.usage,
       rounds: r.rounds,
       contextSources: r.rounds.length ? contextSources : undefined,
-      steps: settleSteps(r.steps.map(consultReceipt)),
+      steps: settleSteps(r.steps.map((x) => discreet(consultReceipt(x)))),
       paperHits: papers.completed(r.steps),
       error: missing ?? (r.failure ? summaryOf(r.failure) : r.error),
       failure: r.failure,

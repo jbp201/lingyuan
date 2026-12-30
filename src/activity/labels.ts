@@ -39,6 +39,7 @@ export const names: Record<string, string> = {
   present_files: '核对项目成果',
   ask_user: '确认需求',
   load_skill: '读取补充技能',
+  search_project_chats: '查找项目对话',
   update_progress: '更新进度',
   draft_plan: '拟定计划',
 }

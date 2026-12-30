@@ -1507,6 +1507,7 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
       pythonLocalOnly(running.approval?.name) ||
       running.approval?.name === 'query_tasks' ||
       running.approval?.name === 'consult_team' ||
+      running.approval?.name === 'search_project_chats' ||
       deliveryTool(running.approval?.name ?? '') ||
       running.approval?.name.startsWith('computer_') ||
       running.approval?.id !== cmd.id

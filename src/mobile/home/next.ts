@@ -70,6 +70,7 @@ function localOnly(name: string) {
     deliveryTool(name) ||
     name === 'analyze_table' ||
     name === 'query_tasks' ||
+    name === 'search_project_chats' ||
     name === 'consult_team'
   )
 }

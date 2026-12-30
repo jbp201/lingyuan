@@ -1,0 +1,225 @@
+.approval.ly-history-card {
+  display: grid;
+  gap: 13px;
+  align-items: stretch;
+  justify-items: stretch;
+  width: 100%;
+  max-width: 650px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.ly-history-card > * {
+  min-width: 0;
+}
+.ly-history-head,
+.ly-history-field,
+.ly-history-actions,
+.ly-history-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ly-history-head,
+.ly-history-actions,
+.ly-history-links {
+  flex-wrap: wrap;
+}
+.ly-history-head > svg {
+  color: var(--accent);
+}
+.ly-history-head > strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ly-history-head > button {
+  margin-inline-start: auto;
+}
+.ly-history-field {
+  padding: 4px 10px;
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+.ly-history-field:focus-within {
+  border-color: var(--accent);
+}
+.ly-history-field > svg {
+  color: var(--muted);
+  flex: none;
+}
+.ly-history-field > input {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.6;
+  background: none;
+  padding: 5px 0;
+  font-size: 14px;
+  color: var(--text);
+  border: 0;
+}
+.ly-history-field > input:focus {
+  outline: 0;
+}
+.ly-history-field > button {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  min-width: 32px;
+  height: 32px;
+}
+.ly-history-results {
+  max-height: min(330px, 43dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ly-history-results small,
+.ly-history-card .footnote {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-history-card p {
+  margin: 0;
+}
+.ly-history-results .ly-history-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  padding: 11px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--text);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ly-history-results .ly-history-item:not(:disabled):hover {
+  background: var(--hover);
+}
+.ly-history-results .ly-history-item[aria-checked='true'] {
+  background: var(--accent-soft);
+}
+.ly-history-item small {
+  display: block;
+  margin-bottom: 4px;
+  white-space: normal;
+}
+.ly-history-check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid var(--muted);
+  margin-top: 2px;
+}
+.ly-history-item[aria-checked='true'] .ly-history-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+.ly-history-note {
+  font-size: 13px;
+  color: var(--danger);
+}
+.ly-history-actions {
+  justify-content: flex-end;
+}
+.ly-history-links .text-btn {
+  padding: 5px 8px;
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .approval.ly-history-card {
+    padding: 12px;
+    gap: 9px;
+  }
+  .ly-history-head > button,
+  .ly-history-field button,
+  .ly-history-links .text-btn {
+    min-height: 42px;
+  }
+  .ly-history-field > input {
+    font-size: 16px;
+  }
+  .ly-history-results .ly-history-item {
+    padding-inline: 5px;
+  }
+  .ly-history-results {
+    max-height: min(380px, 45dvh);
+  }
+  .ly-history-actions .btn {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}
+.ly-history-item > span:last-child {
+  min-width: 0;
+}
+.ly-history-results .ly-history-item small {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.ly-history-item small bdi {
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ly-history-item small span {
+  flex: none;
+}
+.ly-clip-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px 8px 38px;
+  font-size: 13px;
+}
+.ly-recall-range textarea.input {
+  display: block;
+  width: 100%;
+  min-height: 116px;
+  max-height: 34dvh;
+  font-size: 15px;
+  line-height: 1.6;
+  user-select: text;
+}
+.ly-recall-selection {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 12px 0 4px;
+}
+.ly-recall-range .modal-scroll p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.62;
+  max-height: 24dvh;
+  overflow: auto;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-recall-range textarea.input {
+    font-size: 16px;
+  }
+  .ly-clip-tools button {
+    min-height: 42px;
+  }
+  .ly-history-item small {
+    font-size: 11px;
+  }
+}

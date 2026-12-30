@@ -58,16 +58,21 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
   for (const m of packet.items) {
     if (m.role !== 'assistant') continue
     m.text = sharedAnswer({ ...m, outputs: entries.get(m.id)?.outputs }, thread)
-    if (m.approval && (deliveryTool(m.approval.name) || m.approval.name === 'consult_team')) {
+    if (
+      m.approval &&
+      (deliveryTool(m.approval.name) ||
+        m.approval.name === 'consult_team' ||
+        m.approval.name === 'search_project_chats')
+    ) {
       m.approval = undefined
       m.info = '需要在原设备上查看并确认操作。'
     }
     for (const step of m.steps || []) {
-      if (step.name === 'consult_team') {
+      if (step.name === 'consult_team' || step.name === 'search_project_chats') {
         step.args = {}
         step.result = undefined
         step.reference = undefined
-        step.summary = '原设备团队分工'
+        step.summary = step.name === 'consult_team' ? '原设备团队分工' : '原设备核对项目对话'
       }
       if (deliveryTool(step.name)) step.summary = '交付文件 · 清单仅在原设备核对'
     }

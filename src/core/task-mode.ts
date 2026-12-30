@@ -1,3 +1,4 @@
+import { wantsRecall, recallName } from '../project-recall/policy'
 import { teamToolName, wantsTeam } from '../team/consult/contract'
 import { repositoryActions, repositoryReads } from '../code/repository/agent/names'
 import { availableModels } from '../engine/catalog'
@@ -182,7 +183,7 @@ export function modeForDraft(
   if (input.attachments.some((a) => a.analysis || a.work || a.sourceVersion) || computer || workspace)
     return 'execute'
   const prompt = input.draft.trim()
-  if (wantsTeam(prompt)) return 'execute'
+  if (wantsTeam(prompt) || wantsRecall(prompt)) return 'execute'
   if (
     !input.attachments.length &&
     !input.skillId &&
@@ -211,6 +212,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
   const names = new Set([
     'ask_user',
     'load_skill',
+    recallName,
     'update_progress',
     'calculate',
     'create_work',

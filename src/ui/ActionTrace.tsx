@@ -3,6 +3,7 @@ import { Check, ChevronDown, CircleAlert, Clock3, ListChecks, Pause, TimerReset 
 import type { AuditEntry } from '../engine'
 import type { ChatEntry, Thread } from '../core/types'
 import { Spinner } from './primitives'
+const HistoryLinks = lazy(() => import('../project-recall/Links'))
 const FileRecord = lazy(() => import('../code/read-records/FileRecord'))
 const PythonRecord = lazy(() =>
   import('../code/python-project/agent/Output').then((m) => ({ default: m.RecordButton })),
@@ -59,6 +60,14 @@ function Step({
           ) : (
             <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
           )}
+          {!remote &&
+            step.name === 'search_project_chats' &&
+            step.status === 'success' &&
+            step.reference && (
+              <Suspense fallback={null}>
+                <HistoryLinks thread={thread} value={step.reference} />
+              </Suspense>
+            )}
           {!remote &&
             step.name === 'run_python_project' &&
             step.reference?.startsWith('project-python:') && (

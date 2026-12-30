@@ -18,6 +18,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ],
   ['delivery-goal', '按交付目标做任务', '文件格式、目标文件名、项目写入回执与请求上限', 'home', '回到对话'],
   ['arrange-files', '从多轮对话整理文件', '选择版本、调整路径和核对网页引用', 'home', '打开对话'],
+  ['project-recall', '参考项目旧对话', '按关键词找旧问答、调整引用范围和回查来源', 'home', '打开对话'],
   ['chat-quotes', '引用旧对话', '搜历史问答、跨轮选段、只附本轮', 'home', '打开对话'],
   ['conversation-context', '对话上下文', '下次提问、请求回查和本机整理', 'home', '打开对话'],
   ['turn-outline', '对话目录', '按轮定位问题、交付和未完成任务，返回原阅读位置', 'home', '打开对话'],
