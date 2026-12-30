@@ -189,6 +189,7 @@ export function useScanJobs(props: ScanProps, archive: Archive, onAdded: (crop: 
       let skipped = 0
       async function add(file: File, pdf = false) {
         const page = await importPage(props.scope, file, signal, pdf)
+        if (input === 'sample') page.practice = true
         archive.add(page, imported === 0)
         if (imported === 0) onAdded(!pdf)
         imported++

@@ -519,7 +519,7 @@ export function AskDialog({
   )
 }
 
-export function HelpDialog({ close }: Close) {
+export function HelpDialog({ close, practice }: Close & { practice?: () => void }) {
   return (
     <Modal
       title="离线运行指南"
@@ -528,6 +528,14 @@ export function HelpDialog({ close }: Close) {
       close={close}
     >
       <div className="lyp-help">
+        <details>
+          <summary>练习模板 · 比较两组观测趋势</summary>
+          <p>使用 24 条合成记录练习分组汇总、绘图和导出。将新建一个独立脚本，点「运行」才会执行。</p>
+          <button className="btn" disabled={!practice} onClick={practice}>
+            <FilePlus2 size={15} />
+            新建练习副本
+          </button>
+        </details>
         <h3>执行范围</h3>
         <p>
           按 Ctrl + Enter 运行选中片段或全部代码。Shift + Enter 运行当前 <code># %%</code>{' '}

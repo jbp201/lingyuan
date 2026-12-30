@@ -210,6 +210,11 @@ function ScanSession(props: ScanProps) {
     ) : (
       <Loading label="正在读取扫描件" />
     )
+  const status = !page
+    ? '添加页面后自动保存在本机'
+    : book.pages.some((item) => item.practice)
+      ? '含练习页'
+      : '本机草稿'
   return (
     <div
       ref={root}
@@ -264,8 +269,8 @@ function ScanSession(props: ScanProps) {
             onChange={(event) => archive.rename(event.currentTarget.value)}
           />
           <small>
-            {book.pages.length} 页 ·{' '}
-            {view.status === 'saving' ? '正在保存' : view.status === 'failed' ? '保存失败' : '本机草稿'}
+            {book.pages.length > 0 && `${book.pages.length} 页 · `}
+            {view.status === 'saving' ? '正在保存' : view.status === 'failed' ? '保存失败' : status}
           </small>
         </div>
         {page && (

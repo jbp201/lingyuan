@@ -1,11 +1,11 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { basicSetup } from 'codemirror'
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state'
-import { Decoration, EditorView, keymap } from '@codemirror/view'
+import { Decoration, EditorView, keymap, placeholder } from '@codemirror/view'
 import { indentWithTab, redo, undo } from '@codemirror/commands'
 import { python, pythonLanguage } from '@codemirror/lang-python'
 import { oneDark } from '@codemirror/theme-one-dark'
-import { Braces, FileCode2, Redo2, Undo2 } from 'lucide-react'
+import { Braces, FileCode2, FileUp, Redo2, Table2, Undo2 } from 'lucide-react'
 import { IconButton } from '../ui/primitives'
 
 type Selected = { text: string; fromLine: number }
@@ -23,6 +23,8 @@ interface Props {
   save: () => void
   error?: number
   settings: () => void
+  importScript?: () => void
+  importTable: () => void
 }
 
 const dark = () => (document.documentElement.dataset.theme === 'dark' ? oneDark : [])
@@ -182,6 +184,7 @@ export function CodePanel(props: Props) {
           ]),
         ),
         basicSetup,
+        placeholder('输入或粘贴 Python 代码'),
         python(),
         studioCompletions,
         errorLine,
@@ -239,7 +242,21 @@ export function CodePanel(props: Props) {
           参数
         </button>
       </div>
-      <div ref={host} className="lyp-editor" data-python-code="" />
+      <div className="lyp-editor-wrap">
+        <div ref={host} className="lyp-editor" data-python-code="" />
+        {props.importScript && !props.code && (
+          <div className="lyp-editor-import">
+            <button className="text-btn" type="button" onClick={props.importScript}>
+              <FileUp size={16} />
+              导入脚本
+            </button>
+            <button className="text-btn" type="button" onClick={props.importTable}>
+              <Table2 size={16} />
+              导入表格
+            </button>
+          </div>
+        )}
+      </div>
       <div className="lyp-shortcuts" aria-label="快捷符号">
         {['    ', '(', ')', '[', ']', ':', '=', '"', '_', '#', ',', '.'].map((symbol) => (
           <button

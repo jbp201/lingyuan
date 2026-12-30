@@ -283,11 +283,67 @@
   font-size: 12px;
   border-top: 1px solid var(--line);
 }
-.lyp-editor {
+.lyp-editor-wrap {
   min-height: 0;
   min-width: 0;
   flex: 1;
+  position: relative;
+}
+.lyp-editor {
+  height: 100%;
   overflow: hidden;
+}
+.lyp-editor .cm-placeholder {
+  color: var(--muted);
+  font-family: var(--sans);
+}
+.lyp-editor-import {
+  position: absolute;
+  top: 52px;
+  left: 3.5em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  pointer-events: none;
+}
+.lyp-editor-import .text-btn {
+  font-size: 13px;
+  min-height: 36px;
+  pointer-events: auto;
+}
+.lyp-intake {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.lyp-intake .btn {
+  min-height: 42px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lyp-intake p:not([role='alert']),
+.lyp-help details p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 0;
+}
+.lyp-intake details {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.lyp-intake details .btn,
+.lyp-help details .btn {
+  margin-top: 10px;
+}
+.lyp-modal :is(.lyp-intake, .lyp-help) summary {
+  padding-block: 8px;
+}
+@media (pointer: coarse) {
+  .lyp-editor-import .text-btn,
+  .lyp-intake .btn {
+    min-height: 44px;
+  }
 }
 .lyp-root .lyp-status,
 .lyp-root .lyp-foot {
@@ -846,7 +902,17 @@
     padding-block: 10px 64px;
   }
 }
+@container python (max-width: 370px) {
+  .lyp-head .lyp-projects svg:last-child,
+  .lyp-head [data-python-run] svg {
+    display: none;
+  }
+  .lyp-head .lyp-title {
+    padding-inline: 3px;
+  }
+}
 @container python (max-height:400px) {
+  .lyp-editor-import,
   .lyp-root .lyp-status,
   .lyp-root .lyp-foot,
   .lyp-shortcuts {

@@ -72,7 +72,7 @@ export function LibraryDialog({
                 <span>
                   <b>{titleOf(item)}</b>
                   <small>
-                    {item.pages.length} 页 ·{' '}
+                    {item.pages.length} 页 · {item.pages.some((page) => page.practice) && '含练习页 · '}
                     {new Date(item.updated).toLocaleString('zh-CN', {
                       month: 'numeric',
                       day: 'numeric',
@@ -139,6 +139,7 @@ export function ExportDialog({
   const searchHint = useId()
   const pages = book.pages
   const count = pages.filter((p) => pageText(p).trim()).length
+  const practice = pages.flatMap((page, index) => (page.practice ? [index + 1] : []))
   const protectedPages = pages.flatMap((page, index) => (masked(page) ? [index + 1] : []))
   const eligible = pages.length - protectedPages.length
   const stale = pages.filter(outdated).length
@@ -146,7 +147,7 @@ export function ExportDialog({
   return (
     <Modal
       title="导出与使用"
-      hint={`${outputTitle(book)} · ${pages.length} 页`}
+      hint={`${outputTitle(book)} · ${pages.length} 页${practice.length ? ` · 第 ${asRanges(practice)} 页为练习材料` : ''}`}
       extra="lys-dialog"
       close={close}
       foot={

@@ -115,7 +115,17 @@
 }
 .lyasm-local .text-btn {
   margin-left: 10px;
-  min-height: 38px;
+  min-height: 44px;
+}
+.lyasm-practice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.lyasm-practice .btn {
+  flex: none;
+  min-height: 44px;
 }
 .lyasm-drop {
   position: absolute;

@@ -18,15 +18,23 @@ import {
 } from 'lucide-react'
 import { Confirm, IconButton, Spinner } from '../ui/primitives'
 import type { PythonStudioProps, RunInput } from './contracts'
-import { ScriptLibrary, blank, inputFor, projectAccept, type Project, type SaveState } from './projects'
-import { accept, combine, errorText, readTables, type Dataset } from './data'
+import {
+  ScriptLibrary,
+  blank,
+  example,
+  inputFor,
+  projectAccept,
+  type Project,
+  type SaveState,
+} from './projects'
+import { accept, combine, errorText, exampleData, filesFrom, readTables, type Dataset } from './data'
 import { demoScript, script as recipeSource, type Recipe } from './recipes'
 import { runPython } from './runner'
 import { CodePanel, type CodeActions } from './CodePanel'
 import { Output, type Running } from './Output'
 import { Sidebar } from './Sidebar'
-import { Builder, type Launch } from './research/Builder'
-import { SurveyBuilder } from './survey/SurveyBuilder'
+import type { Launch } from './research/Builder'
+import { AnalysisDialog } from './AnalysisDialog'
 import { reportFor } from './research/analysis'
 import { ReportDialog } from './research/ReportDialog'
 import './research/research.css'
@@ -72,14 +80,6 @@ const panels = [
 const saved = { new: '未保存', saved: '已存本机', dirty: '有修改', saving: '保存中…', error: '未能保存' }
 type Closing = CustomEvent<{ waitUntil: (work: Promise<unknown>) => void }>
 
-async function filesFrom(picked: File[]) {
-  if (picked.reduce((size, file) => size + file.size, 0) > 20 * 1024 * 1024)
-    throw new Error('一次导入的文件不能超过 20 MiB。')
-  return Promise.all(
-    picked.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })),
-  )
-}
-
 function Workbench({
   library,
   project,
@@ -117,11 +117,6 @@ function Workbench({
     choose(data)
     show('preview')
   }
-  const survey = (data?: Dataset) => {
-    if (disabled || running) return
-    choose(data)
-    show('survey')
-  }
   const launch: Launch = (next, run) => {
     close()
     createAnalysis(next, run)
@@ -146,11 +141,13 @@ function Workbench({
       else {
         const incoming = await readTables(files)
         if (library.get().project?.id !== project.id) return
-        if (
+        const isFirstTable = status === 'new' && !project.code && !project.tables.length
+        const isObservationExample =
           project.code === demoScript &&
           project.tables.length === 1 &&
-          project.tables[0].name === '示例 · 观测记录.csv'
-        ) {
+          project.tables[0].name === '示例 · 观测记录.csv' &&
+          project.tables[0].csv === exampleData().csv
+        if (library.get().project === project && (isFirstTable || isObservationExample)) {
           const fresh = blank(incoming[0].name.slice(0, -4), recipeSource('summary', '', '', ''), incoming)
           await library.create(fresh)
           return
@@ -356,7 +353,7 @@ function Workbench({
               if (running) operation.current?.abort()
               else void run()
             }}
-            disabled={!running && disabled}
+            disabled={!running && (disabled || !project.code.trim())}
           >
             {running ? (
               <>
@@ -386,8 +383,8 @@ function Workbench({
           guide={() => show('help')}
           attach={() => table.current?.click()}
           recipe={openRecipe}
-          analyze={() => show('analysis')}
-          survey={running ? undefined : () => survey(chosen)}
+          analyze={running ? undefined : () => show('analysis')}
+          survey={running ? undefined : () => show('survey')}
           newScript={() => void library.create(blank())}
           library={() => show('scripts')}
         />
@@ -400,6 +397,8 @@ function Workbench({
           save={save}
           settings={() => show('settings')}
           error={stale ? undefined : state?.result?.error?.line}
+          importScript={status === 'new' && !disabled ? () => script.current?.click() : undefined}
+          importTable={() => table.current?.click()}
         />
         <Output
           {...exports}
@@ -438,11 +437,8 @@ function Workbench({
         ))}
       </nav>
       {dialog === 'scripts' && <Scripts {...shared} choose={() => script.current?.click()} />}
-      {dialog === 'analysis' && (
-        <Builder project={project} close={close} start={launch} survey={running ? undefined : survey} />
-      )}
-      {dialog === 'survey' && (
-        <SurveyBuilder project={project} source={selected} close={close} start={launch} />
+      {(dialog === 'analysis' || dialog === 'survey') && (
+        <AnalysisDialog mode={dialog} project={project} close={close} start={launch} />
       )}
       {dialog === 'report' && state?.research && state.result && (
         <ReportDialog
@@ -459,7 +455,19 @@ function Workbench({
       {dialog === 'export' && <ExportDialog project={project} close={close} saveFile={saveFile} />}
       {dialog === 'recipe' && chosen && <RecipeDialog {...shared} data={chosen} kind={kind} />}
       {dialog === 'ask' && <AskDialog project={project} data={chosen} close={close} ask={ask} />}
-      {dialog === 'help' && <HelpDialog close={close} />}
+      {dialog === 'help' && (
+        <HelpDialog
+          close={close}
+          practice={
+            disabled || running
+              ? undefined
+              : () => {
+                  close()
+                  void library.create(example())
+                }
+          }
+        />
+      )}
       {dialog === 'remove' && selected && (
         <Confirm title="移除数据表" danger action="移除" close={close} confirm={() => remove(selected)}>
           只移除当前脚本里的《{selected.name}》副本。脚本中引用该表的代码需要同步调整。

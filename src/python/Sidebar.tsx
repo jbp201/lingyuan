@@ -36,7 +36,7 @@ interface Props {
   guide: () => void
   attach: () => void
   recipe: (kind: Recipe) => void
-  analyze: () => void
+  analyze?: () => void
   survey?: () => void
   newScript: () => void
   library: () => void
@@ -103,7 +103,11 @@ export function Sidebar(props: Props) {
         <div className="lyp-side-head">
           <strong>分析模板</strong>
         </div>
-        <button className="lyp-example lyp-science-side" disabled={props.disabled} onClick={props.analyze}>
+        <button
+          className="lyp-example lyp-science-side"
+          disabled={props.disabled || !props.analyze}
+          onClick={props.analyze}
+        >
           <FlaskConical size={16} />
           科研分析
         </button>
@@ -116,23 +120,24 @@ export function Sidebar(props: Props) {
           <ClipboardList size={16} />
           问卷分析
         </button>
-        {(Object.keys(samples) as Recipe[]).map((kind) => {
-          const Icon = glyphs[kind]
-          return (
-            <button
-              key={kind}
-              className="lyp-example"
-              data-python-recipe={kind}
-              onClick={() => props.recipe(kind)}
-              title={samples[kind].note}
-              disabled={!tables.length}
-            >
-              <Icon size={16} />
-              {samples[kind].name}
-            </button>
-          )
-        })}
-        {!tables.length && <p className="footnote">添加主表后，可自选字段生成分析脚本。</p>}
+        {tables.length > 0 &&
+          (Object.keys(samples) as Recipe[]).map((kind) => {
+            const Icon = glyphs[kind]
+            return (
+              <button
+                key={kind}
+                className="lyp-example"
+                data-python-recipe={kind}
+                onClick={() => props.recipe(kind)}
+                title={samples[kind].note}
+                disabled={props.disabled}
+              >
+                <Icon size={16} />
+                {samples[kind].name}
+              </button>
+            )
+          })}
+        {!tables.length && <p className="footnote">导入表格后，还可生成数据体检、趋势和清洗脚本。</p>}
       </div>
       <button className="lyp-side-help" onClick={props.guide}>
         <BookOpen size={15} />

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
-  ArrowRight,
   BookMarked,
   BookOpen,
   BookOpenText,
@@ -97,19 +96,17 @@ function Welcome({ open, pick, demo }: { open: (seed: Seed) => void; pick: () =>
           </button>
         </div>
         <p className="lybi-hint">可导入 TXT、Markdown、DOCX 和 PDF 文字层</p>
-        <button className="lybi-example" onClick={demo}>
-          <strong>
-            <BookOpenText size={17} />
+        <details className="lybi-first-guide">
+          <summary>精读与校对提示</summary>
+          <p>
+            先检查原文分段，再逐段填写或校改译文。用自编短文练习时，前两段已有译文，其余三段可自行试译。
+          </p>
+          <button type="button" className="text-btn" onClick={demo}>
+            <BookOpenText size={16} />
             试读示例
-            <ArrowRight size={16} />
-          </strong>
-          <span lang="en">
-            A longer <mark>sampling interval</mark> may hide short peaks.
-          </span>
-          <span>
-            较长的<mark>采样间隔</mark>可能掩盖短时峰值。
-          </span>
-        </button>
+          </button>
+          <small>练习会单独保存在本机，不会自动翻译。</small>
+        </details>
       </div>
     </div>
   )

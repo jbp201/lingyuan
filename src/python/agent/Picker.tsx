@@ -340,14 +340,6 @@ export function AnalysisPicker(props: AnalysisPickerProps) {
                 }
               />
               <Row
-                icon={FlaskConical}
-                title="合成课堂示例"
-                note="14 行模拟前后测，可练习配对分析或线性回归"
-                onClick={() =>
-                  set({ tables: [classroom()], example: true, title: '课堂示例 · 模拟阅读训练' })
-                }
-              />
-              <Row
                 icon={History}
                 title="本机分析项目"
                 note="查看已保存的结果、代码和复跑副本"
@@ -358,6 +350,19 @@ export function AnalysisPicker(props: AnalysisPickerProps) {
               <LockKeyhole size={15} />
               原始行不发给模型。下一步先选列，执行前再审批。XLSX 只读可见工作表，含公式时需已保存计算结果。
             </div>
+            <details className="lya-practice">
+              <summary>练习</summary>
+              <div className="group-list">
+                <Row
+                  icon={FlaskConical}
+                  title="合成课堂示例"
+                  note="14 行模拟前后测，可练习配对分析或线性回归"
+                  onClick={() =>
+                    set({ tables: [classroom()], example: true, title: '课堂示例 · 模拟阅读训练' })
+                  }
+                />
+              </div>
+            </details>
           </>
         )}
         {error && (

@@ -95,6 +95,14 @@ function textValue(value: unknown): string {
   return String(value)
 }
 
+export async function filesFrom(picked: File[]) {
+  if (picked.reduce((size, file) => size + file.size, 0) > 20 * 1024 * 1024)
+    throw new Error('一次导入的文件不能超过 20 MiB。')
+  return Promise.all(
+    picked.map(async (file) => ({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })),
+  )
+}
+
 export async function readTables(files: PythonFile[]): Promise<Dataset[]> {
   const result: Dataset[] = []
   if (files.length > 12 || files.reduce((sum, item) => sum + item.bytes.byteLength, 0) > 12 * 1024 * 1024)

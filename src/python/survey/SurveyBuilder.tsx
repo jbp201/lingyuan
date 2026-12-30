@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { ClipboardList, FileCode2, Play, Table2 } from 'lucide-react'
 import { Modal } from '../../ui/primitives'
-import { exampleData, readRows, type Dataset } from '../data'
+import { readRows, type Dataset } from '../data'
 import { blank, parseParams, type Project } from '../projects'
-import { classroom, codeFor, surveyDefaults } from '../research/analysis'
+import { codeFor, surveyDefaults } from '../research/analysis'
 import type { Launch } from '../research/Builder'
 import {
   defaults,
@@ -22,15 +22,12 @@ import { Items } from './Items'
 import { Preview } from './Preview'
 import './survey.css'
 
-type Props = { project: Project; source?: Dataset; start: Launch; close: () => void }
+type Props = { project: Project; source: Dataset; start: Launch; close: () => void }
 
-function setup(project: Project, source?: Dataset) {
+function setup(project: Project, source: Dataset) {
   const example = schoolSurvey()
   const tables = project.tables.filter((t) => !schoolExample(t))
-  const first = source ?? project.tables.find((t) => t.name === project.primary)
-  const selected =
-    first && first.csv !== classroom().csv && first.csv !== exampleData().csv ? tables.indexOf(first) : -1
-  const index = selected === -1 ? tables.length : selected
+  const index = schoolExample(source) ? tables.length : tables.indexOf(source)
   const data = tables[index] ?? example
   let previous: { index: number; values: Survey; name: string } | undefined
   for (const table of project.tables) {
@@ -193,16 +190,11 @@ export function SurveyBuilder({ project, source, start, close }: Props) {
             {likert ? '可更改计分方向并对照排除明细。' : '按来访时段与常用区域演练。'}
           </small>
         ) : (
-          <div className="lyq-between">
-            <small>
-              {preset?.index === index && preset.values.kind === v.kind
-                ? '沿用上次模板设置，可在新副本中调整。'
-                : '请选择本次分析需要的字段。'}
-            </small>
-            <button type="button" className="text-btn" onClick={() => choose(tables.length - 1)}>
-              试用合成问卷
-            </button>
-          </div>
+          <small>
+            {preset?.index === index && preset.values.kind === v.kind
+              ? '沿用上次模板设置，可在新副本中调整。'
+              : '请选择本次分析需要的字段。'}
+          </small>
         )}
         {repeat && (
           <details className="lyq-reuse">

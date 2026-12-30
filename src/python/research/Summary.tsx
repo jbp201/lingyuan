@@ -1,12 +1,14 @@
 import { ArrowUpRight, FileText } from 'lucide-react'
 import type { RunInput } from '../contracts'
 import type { Project } from '../projects'
-import { classroom, type ResearchReport } from './analysis'
+import { isMeasurementExample, type ResearchReport } from './analysis'
 import { schoolExample } from '../survey/model'
 
 export type Snapshot = { project: Project; input: RunInput; report: ResearchReport; at: number }
-export const teaching = (snapshot: Snapshot) =>
-  snapshot.input.datasets[0].csv === classroom().csv || schoolExample(snapshot.input.datasets[0])
+export function teaching(snapshot: Snapshot) {
+  const table = snapshot.input.datasets[0]
+  return !!table && (isMeasurementExample(table) || schoolExample(table))
+}
 function number(n: number) {
   return Number(n.toPrecision(5)).toString()
 }

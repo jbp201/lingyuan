@@ -5,6 +5,17 @@
 .lya-modal .modal-scroll {
   overscroll-behavior: contain;
 }
+.lya-practice summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 11px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.lya-practice summary:hover {
+  color: var(--accent);
+}
 .lya-info,
 .lya-share {
   border-radius: 12px;

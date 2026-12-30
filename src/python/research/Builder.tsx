@@ -13,11 +13,13 @@ import {
 import { Modal } from '../../ui/primitives'
 import { blank, type Project } from '../projects'
 import type { Dataset } from '../data'
+import { schoolExample } from '../survey/model'
 import {
   classroom,
   codeFor,
   columns,
   inspect,
+  isMeasurementExample,
   methods,
   settings,
   type Fields,
@@ -34,11 +36,10 @@ export function Builder({ project, close, start, survey }: Props) {
     ? project.tables
     : [...project.tables, example]
   const defaultTable = project.tables.findIndex((item) => item.name === project.primary)
-  const [tableIndex, selectTable] = useState(() =>
-    defaultTable < 0 || project.primary === '示例 · 观测记录.csv' ? tables.length - 1 : defaultTable,
-  )
+  const [tableIndex, selectTable] = useState(Math.max(0, defaultTable))
   const [kind, select] = useState<Method>('welch')
   const data = tables[tableIndex]
+  const isDemo = useMemo(() => isMeasurementExample(data) || schoolExample(data), [data])
   const info = useMemo(() => columns(data), [data])
   const [values, set] = useState<Fields>(() => info.defaults(kind))
   const { rows, fields, numericColumns } = info
@@ -132,10 +133,10 @@ export function Builder({ project, close, start, survey }: Props) {
             ))}
           </select>
         </label>
-        {data.csv === example.csv && (
+        {isDemo && (
           <p className="lyp-method-note">
             <FlaskConical size={15} />
-            14 行合成课堂数据，仅供学习操作。正式分析请选择自己的表格。
+            {data.rows} 行合成数据，仅供练习。正式分析请选择自己的表格。
           </p>
         )}
         {survey && (

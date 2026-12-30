@@ -26,17 +26,7 @@ export type { AssembleProps, AssembleRequest } from './contract'
 type WorkspaceProps = AssembleProps & { desk?: AssembleDesk }
 type Dialog = 'sources' | 'range' | 'move' | 'export' | 'guide' | 'clear' | 'errors'
 
-function Start({
-  pick,
-  example,
-  guide,
-  busy,
-}: {
-  pick: () => void
-  example: () => void
-  guide: () => void
-  busy: boolean
-}) {
+function Start({ pick, guide, busy }: { pick: () => void; guide: () => void; busy: boolean }) {
   return (
     <div className="lyasm-start">
       <div>
@@ -66,9 +56,6 @@ function Start({
           <button className="btn primary big" onClick={pick}>
             <FilePlus2 size={18} />
             {busy ? '继续添加' : '选择 PDF'}
-          </button>
-          <button className="btn big" disabled={busy} onClick={example}>
-            试排示例
           </button>
         </div>
         <p className="lyasm-desktop-tip">可一次选择多份，也可拖放文件到这里</p>
@@ -307,7 +294,7 @@ function Workspace(props: WorkspaceProps) {
       )}
       {!pages.length ? (
         <div className="lyasm-blank">
-          <Start pick={pick} example={desk.example} guide={guide} busy={!!progress} />
+          <Start pick={pick} guide={guide} busy={!!progress} />
         </div>
       ) : (
         <div className="lyasm-work" inert={!!progress}>
@@ -363,7 +350,13 @@ function Workspace(props: WorkspaceProps) {
       {dialog === 'range' && <RangeDialog deck={deck} apply={apply} close={close} />}
       {dialog === 'move' && <MoveDialog deck={deck} apply={apply} close={close} />}
       {dialog === 'export' && <ExportDialog desk={desk} props={props} close={close} />}
-      {dialog === 'guide' && <Guide capacity={desk.capacity} close={close} />}
+      {dialog === 'guide' && (
+        <Guide
+          capacity={desk.capacity}
+          close={close}
+          example={pages.length || progress ? undefined : desk.example}
+        />
+      )}
       {dialog === 'errors' && (
         <Modal title="文件添加提示" extra="lyasm-modal" close={close}>
           <div className="stack">

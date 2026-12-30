@@ -33,6 +33,8 @@ export interface Adjustment {
 }
 export interface ScanPage extends Adjustment {
   id: string
+  /** Only set when the user explicitly adds a bundled practice page. */
+  practice?: true
   name: string
   type: string
   parts: number

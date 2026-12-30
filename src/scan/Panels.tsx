@@ -9,7 +9,6 @@ import {
   CheckCheck,
   Copy,
   Crop,
-  FileImage,
   Focus,
   ImagePlus,
   Layers,
@@ -65,46 +64,31 @@ export function InputButtons({ pick, shoot, disabled }: AddProps) {
 export function EmptyScan({ sample, ...input }: AddProps & { sample: () => void }) {
   return (
     <section className="lys-empty" aria-label="添加扫描页">
-      <div className="lys-illustration" aria-hidden>
-        <div className="lys-paper-back" />
-        <div className="lys-paper-face">
-          <span>
-            <FileImage size={22} />
-          </span>
-          <b />
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
-        <span className="lys-beam" />
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <h2>把纸上的内容带进工作台</h2>
+      <ScanLine size={40} strokeWidth={1.6} aria-hidden className="lys-empty-icon" />
+      <h2>添加扫描页</h2>
       <p>
         {platform.kind === 'android'
           ? '拍照、选择多张图片，或从 PDF 中选页。'
           : '拖入图片或 PDF，也可以直接粘贴图片。'}
-        <br />
-        校正边界、遮挡隐私、手写标记，整理成 PDF。
       </p>
       <div className="lys-empty-actions">
         <InputButtons {...input} />
       </div>
-      <button
-        type="button"
-        className="text-btn"
-        onClick={sample}
-        disabled={input.disabled}
-        data-scan-action="sample"
-      >
-        <Layers size={15} />
-        试用两页示例
-      </button>
-      <p className="lys-local">扫描件保存在当前设备，图像校正在本机完成</p>
+      <details className="lys-scan-tips">
+        <summary>扫描与导出提示</summary>
+        <p>先校正边界和方向，再遮挡隐私、手写标记。可逐页核对后导出 PDF。本机草稿保留原图。</p>
+        <button
+          type="button"
+          className="text-btn"
+          onClick={sample}
+          disabled={input.disabled}
+          data-scan-action="sample"
+        >
+          <Layers size={15} />
+          试用两页示例
+        </button>
+        <small>两页练习材料将加入当前扫描件。</small>
+      </details>
     </section>
   )
 }
@@ -142,7 +126,7 @@ export function Pages({ book, page, archive, mobile, pick, remove }: PagesProps)
             aria-current={item === page ? 'page' : undefined}
             data-over={target === i}
             title={masked(item) ? '已遮挡扫描页' : item.name}
-            aria-label={`第 ${i + 1} 页，${masked(item) ? '已遮挡扫描页' : item.name}`}
+            aria-label={`第 ${i + 1} 页，${item.practice ? '练习页，' : ''}${masked(item) ? '已遮挡扫描页' : item.name}`}
             onClick={() => archive.select(item.id)}
             draggable={!mobile}
             onDragStart={(event) => {
@@ -183,7 +167,10 @@ export function Pages({ book, page, archive, mobile, pick, remove }: PagesProps)
                     }
               }
             />
-            <span>{i + 1}</span>
+            <span>
+              {i + 1}
+              {item.practice && ' 练习'}
+            </span>
             {pageText(item).trim() && (
               <i title={outdated(item) ? '图像有更新' : '已录入文字'} data-outdated={outdated(item)}>
                 <CheckCheck size={12} />

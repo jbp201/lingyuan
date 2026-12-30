@@ -9,7 +9,7 @@ import likert from '../survey/likert.py?raw'
 import crosstab from '../survey/crosstab.py?raw'
 import { isSurvey, surveyMethods, type SurveyMethod } from '../survey/model'
 import type { RunInput, RunSummary } from '../contracts'
-import { dataset, readRows, type Dataset } from '../data'
+import { dataset, exampleData, readRows, type Dataset } from '../data'
 
 export const methods = {
   welch: { name: '独立两组', summary: '比较两群不同对象的均值，允许两组方差不同。' },
@@ -51,6 +51,11 @@ export function classroom(): Dataset {
     ['B06', '乙', '', '70', '76'],
     ['B07', '乙', '7', '74', ''],
   ])
+}
+
+// A user file can have the same name as one of the built-in exercises.
+export function isMeasurementExample({ csv }: Pick<Dataset, 'csv'>) {
+  return csv === classroom().csv || csv === exampleData().csv
 }
 
 const numericText = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i

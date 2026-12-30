@@ -190,7 +190,15 @@ export function MoveDialog({ deck, apply, close }: ChangeProps) {
   )
 }
 
-export function Guide({ capacity, close }: { capacity: Limits; close: () => void }) {
+export function Guide({
+  capacity,
+  close,
+  example,
+}: {
+  capacity: Limits
+  close: () => void
+  example?: () => void
+}) {
   return (
     <Modal title="组卷说明" extra="lyasm-modal" close={close}>
       <div className="stack lyasm-guide">
@@ -200,6 +208,21 @@ export function Guide({ capacity, close }: { capacity: Limits; close: () => void
             添加 PDF，或从科研办公的 PDF
             阅读页转入。可继续追加，顺序与传入时一致。点文件名选中该文件在卷内的全部页面。
           </p>
+          {example && (
+            <div className="lyasm-practice">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  close()
+                  example()
+                }}
+              >
+                试排示例
+              </button>
+              <p>在本机生成两份练习材料，试着选页和排序。</p>
+            </div>
+          )}
         </section>
         <section>
           <h3>检查页码与顺序</h3>

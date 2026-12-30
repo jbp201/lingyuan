@@ -28,6 +28,7 @@ interface Stored extends Omit<Project, 'tables'> {
   data?: string
 }
 type Data = { name: string; csv: string }[]
+type Opening = { project: Project; data?: string; action?: 'draft' | 'save'; warning?: string }
 
 const maxCode = 500_000
 export const projectAccept = '.py,.ipynb,.lypy,.json'
@@ -43,7 +44,7 @@ export function blank(title = '未命名脚本', code = '', tables: Dataset[] = 
     primary: tables[0]?.name,
   }
 }
-function example() {
+export function example() {
   return blank('实验观察 · 示例', demoScript, [exampleData()])
 }
 function compact(tables: Dataset[]) {
@@ -267,7 +268,11 @@ export class ScriptLibrary {
     if (!rows) throw new Error('项目未找到原始数据。')
     return { project: { ...doc, tables: readDataRows(rows) }, data }
   }
-  #change(load: () => Promise<{ project: Project; data?: string; fresh?: boolean }>) {
+  async #resume(): Promise<Opening> {
+    const prior = await this.#read<string>('current', '')
+    return prior ? this.#load(prior) : { project: blank(), action: 'draft' }
+  }
+  #change(load: () => Promise<Opening>) {
     const ticket = ++this.#ticket
     this.#show({ busy: true, warning: undefined })
     const run = async () => {
@@ -275,17 +280,18 @@ export class ScriptLibrary {
         if (this.#snapshot.status !== 'new') await this.save()
         await saving.get(this.#prefix)?.catch(() => undefined)
         if (ticket !== this.#ticket) return
-        const { project, data, fresh } = await load()
+        const { project, data, action, warning } = await load()
         if (ticket !== this.#ticket) return
         this.#data = data
-        this.#tables = fresh ? undefined : project.tables
-        this.#show({ project, status: fresh ? 'new' : 'saved' })
-        if (fresh) await this.save()
-        else await this.#write('current', project.id)
+        this.#tables = action ? undefined : project.tables
+        this.#show({ project, status: action ? 'new' : 'saved', warning })
+        // The initial editor stays in memory until the first change or an explicit save.
+        if (action === 'save') await this.save()
+        else if (!action) await this.#write('current', project.id)
       } catch (error) {
         if (ticket === this.#ticket) {
           this.warn(error)
-          if (!this.#snapshot.project) this.#show({ project: example(), status: 'new' })
+          if (!this.#snapshot.project) this.#show({ project: blank(), status: 'new' })
         }
       } finally {
         if (ticket === this.#ticket) {
@@ -299,13 +305,17 @@ export class ScriptLibrary {
   }
   start = (request?: PythonRequest) =>
     this.#change(async () => {
-      if (request) return { project: await fromRequest(request), fresh: true }
-      const prior = await this.#read<string>('current', '')
-      if (prior) return this.#load(prior)
-      return { project: example(), fresh: true }
+      if (!request) return this.#resume()
+      try {
+        return { project: await fromRequest(request), action: 'save' }
+      } catch (error) {
+        if (this.#snapshot.project) throw error
+        // A bad external file should not displace the last saved script on a cold start.
+        return { ...(await this.#resume()), warning: errorText(error) }
+      }
     })
   open = (id: string) => this.#change(() => this.#load(id))
-  create = (project: Project) => this.#change(async () => ({ project, fresh: true }))
+  create = (project: Project) => this.#change(async () => ({ project, action: 'save' }))
   remove = (id: string) =>
     enqueue(this.#prefix, async () => {
       if (this.#snapshot.project?.id === id) throw new Error('请先切换到其他脚本。')

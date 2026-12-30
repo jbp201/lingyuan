@@ -36,6 +36,8 @@ function Recipe({
   const form = forms[which]
   const [values, write] = useState(form.inputs.map(() => ''))
   const [unit, describe] = useState(form.unit)
+  const filledExample = values === form.sample
+  const canFill = !values.some((value) => value.trim()) && unit === form.unit
   const [issue, fail] = useState('')
   let line: Line | undefined
   let notice = ''
@@ -59,7 +61,7 @@ function Recipe({
             className="btn primary"
             onClick={() => {
               if (line && check?.result) {
-                choose(line)
+                choose(filledExample ? { ...line, label: line.label + ' · 示例' } : line)
                 close()
               } else fail(notice || check?.error || '请检查填写内容。')
             }}
@@ -78,7 +80,7 @@ function Recipe({
                 value={values[i]}
                 inputMode="decimal"
                 maxLength={22}
-                placeholder={'如 ' + form.sample[i]}
+                placeholder="输入数字"
                 onChange={(e) => {
                   fail('')
                   write(values.map((old, n) => (i === n ? e.target.value : old)))
@@ -95,24 +97,35 @@ function Recipe({
             />
           </Field>
         </div>
-        <div className="row spread">
-          <button
-            className="text-btn"
-            onClick={() => {
-              write(form.sample)
-              fail('')
-            }}
-          >
-            填入示例
-          </button>
-          {form.unit === '%' && <small>将比率换算成百分数</small>}
-        </div>
+        {form.unit === '%' && <small>将比率换算成百分数</small>}
         {check?.result && (
           <div className="ly-math-formula">
+            {filledExample && '示例 · '}
             {line?.expression} <b>{outputText(check.result, unit)}</b>
           </div>
         )}
         {errorCaption(issue || check?.error)}
+        <details className="ly-math-practice">
+          <summary>
+            查看计算示例
+            <ChevronDown size={14} />
+          </summary>
+          <p>{form.expression(form.sample)}</p>
+          {canFill || filledExample ? (
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => {
+                write(filledExample ? form.inputs.map(() => '') : form.sample)
+                fail('')
+              }}
+            >
+              {filledExample ? '清空示例数字' : '填入示例'}
+            </button>
+          ) : (
+            <small>保留你已填的数字和单位。</small>
+          )}
+        </details>
       </div>
     </Modal>
   )
@@ -133,7 +146,18 @@ export default function Desk({ initial = [], close, composer = false }: Props) {
   }
   const append = (line?: Line) => {
     const next = line ? item(line) : blank()
-    replace((old) => (old.length === 1 && !old[0].expression.trim() && line ? [next] : [...old, next]))
+    replace((old) => {
+      const first = old[0]
+      const untouched =
+        old.length === 1 &&
+        !first.expression.trim() &&
+        first.label === '计算' &&
+        !first.original?.expression &&
+        !first.unit &&
+        !first.claim &&
+        !first.source
+      return line && untouched ? [next] : [...old, next]
+    })
     fail('')
   }
   const transfer = async (mode: 'copy' | 'book' | 'draft') => {
