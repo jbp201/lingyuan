@@ -17,7 +17,7 @@ export const lookupSchema: Omit<Tool, 'execute'> = {
   name: 'code_lookup',
   risk: 'read',
   description:
-    '只读已保存 JS/TS。definition、references 用 path 加 symbol（同名可加 line）或 line+column（从1起，UTF-16）。symbols 用 symbol 查项目声明，仅 path 列大纲。diagnostics 检查项目。续查用 offset=nextOffset。编辑前仍须 read_file。',
+    '只读已保存 JS/TS。definition、references 优先用 path 和 symbol（同名加 line），不猜 column。已知准确位置也可用 path、line、column（从1起，UTF-16）。symbols 用 symbol 查项目声明，仅 path 列大纲。diagnostics 检查项目。续查用 offset=nextOffset。编辑前仍须 read_file。',
   parameters: {
     type: 'object',
     properties: {

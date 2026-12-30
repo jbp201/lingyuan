@@ -359,6 +359,7 @@ export function lookup(env: Environment, query: SymbolQuery): Symbols {
       )
       return answer
     }
+    if (resolution.byName) notes.push('列号未命中，已按指定行和标识符名定位。')
     position = resolution.position
   } else position = locate(file, query.line, query.column)
   const token = getTouchingPropertyName(file, position)

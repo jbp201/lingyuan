@@ -89,7 +89,12 @@ export function report(
   if (offset && offset >= matches.length) throw Error('本次结果没有这一页，请从 offset 0 重新查询。')
   const notes: string[] = []
   const ambiguous = 'ambiguous' in finding && !!finding.ambiguous
-  if (ambiguous) notes.push('仅为同名候选，请指定 line 和 column 重查。')
+  if (ambiguous)
+    notes.push(
+      request.symbol
+        ? '仅为同名候选，请指定 line 和 column 重查。'
+        : '该列未命中标识符。以下是本行候选，请用 symbol 或准确的行列重查。',
+    )
   if (dirty) notes.push('查询仅使用已保存内容，未保存的修改不在内。')
   if (matches.length !== raw.length) notes.push('已略去无法核验或不适合展示的位置。')
   if (finding.truncated) notes.push('已达到分析上限，结果不完整。')
