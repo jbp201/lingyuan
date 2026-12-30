@@ -72,6 +72,7 @@ import { openPdfExport } from '../core/pdf'
 import { markSeen } from '../core/activity'
 import { chooseAccess, fileAccess } from '../core/file-access'
 import { priorRequest } from '../core/recovery'
+import { canRewrite } from '../conversation-branches/model'
 import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
 import { isEditable, type Editable } from '../office/follow'
@@ -387,6 +388,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             <Row
               icon={GitBranch}
               title="在本机新建分支"
+              note={thread.localContext ? '只带可用问答文字，整理摘录留在原对话' : undefined}
               onClick={() => {
                 menu(false)
                 forkThread(thread, entry.id)
@@ -784,6 +786,14 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
                     .catch(warn)
                 }
               />
+              {!edit && canRewrite(t, m) && (
+                <IconButton
+                  icon={GitBranch}
+                  size={14}
+                  label="从这里改写"
+                  onClick={() => forkThread(t, m.id)}
+                />
+              )}
               <IconButton
                 icon={PenLine}
                 size={14}

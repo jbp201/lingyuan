@@ -1,0 +1,119 @@
+.topbar .title-label.ly-branch-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  padding-inline: 5px;
+  border-radius: 8px;
+  color: var(--text);
+}
+.ly-branch-switch:hover,
+.ly-branch-link:hover {
+  background: var(--hover);
+}
+.topbar .ly-branch-switch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar .ly-branch-switch svg {
+  flex: none;
+  margin: 0;
+}
+.topbar .ly-branch-switch small {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-branch-tree {
+  display: grid;
+  gap: 4px;
+}
+.ly-branch-link {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 9px;
+}
+.ly-branch-link[data-here='true'] {
+  background: var(--hover);
+}
+.ly-branch-name {
+  display: grid;
+  align-items: center;
+  text-align: start;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px;
+}
+.ly-branch-name b,
+.ly-branch-name small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-branch-name b {
+  font-weight: 550;
+  font-size: 14px;
+}
+.ly-branch-name small {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-branch-name svg {
+  color: var(--muted);
+}
+.ly-branch-link[data-here='true'] .ly-branch-name svg {
+  color: var(--accent);
+}
+.ly-branch-locate {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.ly-branch-locate:hover {
+  color: var(--accent);
+}
+.ly-branch-query {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 6px;
+  color: var(--muted);
+}
+.ly-branch-query input {
+  background: none;
+  border: 0;
+  min-width: 0;
+  flex: 1;
+  min-height: 34px;
+  color: var(--text);
+  font: inherit;
+}
+@media (max-width: 720px) {
+  .workspace .topbar .ly-branch-switch svg:last-child {
+    display: block !important;
+  }
+  .topbar .title-label.ly-branch-switch {
+    min-height: 44px;
+    gap: 3px;
+  }
+  .topbar .ly-branch-switch small {
+    display: none;
+  }
+  .ly-branch-name {
+    gap: 7px;
+    padding-inline: 6px;
+  }
+}

@@ -11,6 +11,7 @@ import {
 } from './prompt-queue'
 import { folderGuideRule, folderGuideForTurn, withFolderGuide } from '../folder-guides/request'
 import { inputForTurn } from './history'
+import { canRewrite, historyAt, nextPoint } from '../conversation-branches/model'
 import { activityFor } from './activity'
 import { priorRequest, settleSteps } from './recovery'
 import { offerDelivery, replyDirection, replyStyles, type ReplyKind } from '../delivery/compatibility'
@@ -1323,13 +1324,28 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
   }
 }
 export function forkThread(thread: Thread, entry?: string) {
-  const at = Date.now(),
-    end = entry ? thread.entries.findIndex((m) => m.id === entry) + 1 : thread.entries.length
-  const parts = thread.entries.slice(0, end)
+  const at = Date.now()
+  const index = entry ? thread.entries.findIndex((m) => m.id === entry) : -1
+  const picked = thread.entries[index]
+  if (entry && (!picked || !threadById(thread.id)?.entries.some((m) => m.id === entry))) {
+    toast('原消息已变化，请返回对话重新选择。', 'alert')
+    return
+  }
+  const rewrite = picked?.role === 'user'
+  if (rewrite && !canRewrite(thread, picked)) return
+  const localBranch = picked && !thread.origin ? nextPoint(data().threads, thread, picked) : undefined
+  const parts = localBranch
+    ? historyAt(thread, index, rewrite)
+    : thread.entries.slice(0, entry ? index + 1 : thread.entries.length)
   const ids = new Map(parts.map((m) => [m.id, id()]))
   const copy: Thread = {
     id: id(),
-    title: short(thread.title, 40) + ' · 副本',
+    title: localBranch
+      ? short(thread.title.replace(/ · 分支 \d+$/u, '').replace(/[。！？?!]+$/u, '') || '对话', 40) +
+        ' · 分支 ' +
+        localBranch.number
+      : short(thread.title, 40) + ' · 副本',
+    localBranch,
     created: at,
     updated: at,
     project: thread.project,
@@ -1368,5 +1384,25 @@ export function forkThread(thread: Thread, entry?: string) {
   }
   replaceThread(copy)
   openThread(copy.id)
+  if (rewrite) {
+    show({
+      draft: picked.text,
+      mode: picked.composerMode ?? picked.mode ?? 'auto',
+      effort: picked.effort ?? copy.effort,
+      skillId: picked.skill,
+      attachments: [],
+      web: 'off',
+    })
+    requestAnimationFrame(() => {
+      if (ui().page === 'thread' && ui().thread === copy.id)
+        document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus()
+    })
+  }
+  if (localBranch) {
+    const notes = ['已新建分支，原对话保留。']
+    if (thread.localContext) notes.push('未带入整理摘录或更早的历史。')
+    if (rewrite && picked.attachments?.length) notes.push('请按需重新附上材料。')
+    toast(notes.join(''))
+  }
   return copy
 }

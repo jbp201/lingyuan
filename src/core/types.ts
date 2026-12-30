@@ -205,6 +205,8 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  /** Local navigation only. Never expose linked conversations to model or paired device. */
+  localBranch?: import('../conversation-branches/model').BranchPoint
   /** Device-local history boundary. Never include in a fork, backup or paired thread. */
   localContext?: import('../conversation-context/policy').LocalContext
   queueHold?: import('./prompt-queue').QueueHold

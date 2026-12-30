@@ -66,6 +66,7 @@ import { useJobs } from './core/workflow'
 import { beginSend, SendDialog } from './ui/Reach'
 import { Home } from './ui/Home'
 import Thread, { ThreadMenu } from './ui/Thread'
+import BranchTitle from './conversation-branches/BranchTitle'
 import { WritingToggle } from './writing/Frame'
 import { ExchangeHost } from './exchange/host'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
@@ -353,6 +354,13 @@ function Top({ settingUp }: { settingUp: boolean }) {
           {preset !== 'daily' && <> · {deskModes[preset].name}</>}
           <ChevronDown size={14} />
         </button>
+      ) : t && page === 'thread' ? (
+        <BranchTitle thread={t} key={t.id}>
+          <div className="title-label">
+            <Icon size={16} />
+            {t.title || name}
+          </div>
+        </BranchTitle>
       ) : (
         <div className="title-label">
           <Icon size={16} />
