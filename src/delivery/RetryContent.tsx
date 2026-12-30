@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { FileOutput, ArrowRight, Send } from 'lucide-react'
 import { safeError, show } from '../core/app'
+import { answeredText } from '../core/questions'
+import { maskText } from '../shared/credential-preview'
 import { priorRequest } from '../core/recovery'
 import { useConversationModel } from '../core/conversation-model'
 import { requestReplyFile } from '../core/runner'
@@ -16,7 +18,16 @@ export default function RetryContent({ thread, answer }: { thread: Thread; answe
   const source = priorRequest(thread, answer)
   const offer = answer.deliveryOffer
   const [kind, select] = useState<ReplyKind>(offer?.kind || 'answer')
-  const [text, edit] = useState(source?.text || '')
+  const clarified = offer?.reason === 'after-answer'
+  const [text, edit] = useState(() =>
+    clarified
+      ? maskText(
+          [source?.text, answeredText(answer), '请使用上面已确认的信息，直接给出完整正文。']
+            .filter(Boolean)
+            .join('\n\n'),
+        )
+      : source?.text || '',
+  )
   const [files, include] = useState<string[]>([])
   const [opened, open] = useState(false)
   const [error, fail] = useState('')
@@ -78,7 +89,7 @@ export default function RetryContent({ thread, answer }: { thread: Thread; answe
               </button>
               <button
                 className="btn primary"
-                disabled={!text.trim() || !binding || busy}
+                disabled={!text.trim() || text.length > 64000 || !binding || busy}
                 onClick={() => void retry()}
               >
                 {busy ? <Spinner /> : <Send size={16} />}确认发送
@@ -96,6 +107,14 @@ export default function RetryContent({ thread, answer }: { thread: Thread; answe
                 ))}
               </select>
             </Field>
+            {clarified && (
+              <p className="footnote">已带入原问题和补答。请核对要再次发送的文字，移除不需要的内容。</p>
+            )}
+            {text.length > 64000 && (
+              <p className="footnote" role="alert">
+                请先缩短至 64,000 字以内。
+              </p>
+            )}
             <Field label="这次的要求">
               <textarea
                 rows={4}

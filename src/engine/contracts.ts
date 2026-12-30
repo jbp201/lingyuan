@@ -377,6 +377,8 @@ export interface RunOptions {
   /** Build a new local file from one text response. Never advertise or accept tool calls. */
   onlyReply?: boolean
   draftFromText?: (text: string) => ReplyDraft | undefined
+  /** Opt in only for an explicit independent file request with complete answers. */
+  answeredDraft?: () => boolean
   signal?: AbortSignal
   onEvent?: (event: RunEvent) => void
   /** One opt-in check after a text-only turn. The correction is part of the original request cap. */

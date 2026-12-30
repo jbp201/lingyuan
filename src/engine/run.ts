@@ -328,9 +328,8 @@ export async function runAgent(
           request.mode === 'execute' &&
           options.draftFromText &&
           seen.size < maxCalls &&
-          !result.steps.some(
-            (step) => step.risk !== 'read' || step.status !== 'success' || step.name === 'ask_user',
-          )
+          !result.steps.some((step) => step.risk !== 'read' || step.status !== 'success') &&
+          (!result.steps.some((s) => s.name === 'ask_user') || options.answeredDraft?.() === true)
         ) {
           const draft = options.draftFromText(redact(turn.text, [secret]))
           if (

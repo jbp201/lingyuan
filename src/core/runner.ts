@@ -72,6 +72,7 @@ import { workTools } from './tools'
 import { paperRecorder } from '../paper-cards/results'
 import { newFileTool, type FileSet } from '../delivery/files'
 import { originalFiles } from '../delivery/source-review'
+import { completeAnswers, requestedAfterQuestion } from '../delivery/after-question'
 import {
   deliverableTurn,
   deliveryInstruction,
@@ -1196,9 +1197,16 @@ async function run(
         ),
       )
     }
+    const wanted = windowTask ? undefined : requestedAfterQuestion(user, !!work)
+    const answers = () => threadById(tid)?.entries.find((m) => m.id === runId)?.questions
+    const allowedAfterAnswer = () =>
+      !!wanted && current() && !control.signal.aborted && completeAnswers(answers())
     const tools: Tool[] = [
       arithmeticTool,
-      questionTool((q, ctx) => waitForInput(tid, runId, q, ctx.signal)),
+      questionTool(
+        (q, ctx) => waitForInput(tid, runId, q, ctx.signal),
+        () => (allowedAfterAnswer() ? wanted : undefined),
+      ),
       ...progressTools(user),
       ...(enableTeam(thread, user) && !windowTask
         ? [
@@ -1423,6 +1431,7 @@ async function run(
         measureContext: !!contextSources,
         supplement: (round) => (current() ? supplementFor(tid, runId, round) : undefined),
         onlyReply: !!user.onlyReply,
+        answeredDraft: () => allowedAfterAnswer() && !hasQueue(threadById(tid)),
         draftFromText:
           canDeliver && goal?.target !== 'project'
             ? (answer) =>
@@ -1449,7 +1458,13 @@ async function run(
             const grant = files && valid() ? () => openTurnEdits(tid, runId, signal, valid) : undefined
             return localDecision(tid, request, signal, () => access.current() === 'read', grant)
           }
-          if (!signal.aborted && current() && !thread.origin && directDraft(user, request.name)) {
+          if (
+            !signal.aborted &&
+            current() &&
+            !thread.origin &&
+            (!answers()?.length || completeAnswers(answers())) &&
+            directDraft(user, request.name)
+          ) {
             return Promise.resolve({
               allow: true,
               note: '已按本次要求生成新文件。未覆盖原件，未运行代码。',
@@ -1501,7 +1516,7 @@ async function run(
       paperHits: papers.completed(r.steps),
       error: missing ?? (r.failure ? summaryOf(r.failure) : r.error),
       failure: r.failure,
-      deliveryOffer: offerDelivery(user, r, !!(artifacts.length || outputs.length)),
+      deliveryOffer: offerDelivery(user, r, !!(artifacts.length || outputs.length), allowedAfterAnswer()),
       info:
         [
           missingRevision && '本轮没有生成修订副本，原件保持不变。',

@@ -221,6 +221,34 @@ export function replyFiles(value: string, request: string): Source[] {
   return items
 }
 
+/** A named Markdown deliverable may arrive as a standalone document with
+ * no outer fence. Accept a single titled body, never promises or links to
+ * a nonexistent file. This only prepares a new local attachment. */
+export function markdownDelivery(request: string, answer: string) {
+  const name = safeFileName(explicitName.exec(request)?.[1] ?? fileMention.exec(request)?.[1])
+  if (!name || !/\.(?:md|markdown)$/iu.test(name)) return
+  const body = answer.trim()
+  if (!/^#(?!#)[ \t]+\S[^\n]{0,159}\r?\n/u.test(body) || body.length < 32 || body.length > 128000) return
+  if (
+    !body
+      .split('\n')
+      .slice(1)
+      .some((line) => /^[^#\s]/.test(line) && line.trim().length >= 5)
+  )
+    return
+  if (
+    /^(?:\x60{3}|~{3})|^#(?!#)\s+(?:说明|操作方法|制作步骤|如何|建议|方案说明)|(?:无法(?:为你|为您)?(?:直接)?(?:创建|保存|生成)|请(?:手动|自行|复制|另存)|(?:点击|点此|链接)下载|已为.{0,5}(?:生成|创建).{0,8}文件|sandbox:\/|file:\/\/|另存为|需要我.{0,10}[?？]\s*$)/imu.test(
+      body,
+    )
+  )
+    return
+  try {
+    return checkedFiles([{ path: name, text: body }])
+  } catch {
+    return
+  }
+}
+
 export const fileInstruction = (hasWorkspace: boolean) =>
   '用户要文件时交付真实内容。网页、SVG、源码、Markdown、CSV、JSON 和字幕使用 create_files，一次给出所需文件的相对路径和完整正文。单独的 SVG 文件包含完整 svg 根元素，网页入口推荐 index.html。不要把代码当成办公文件。生成后告诉用户文件名和可用操作，不要求手工复制粘贴。' +
   (hasWorkspace

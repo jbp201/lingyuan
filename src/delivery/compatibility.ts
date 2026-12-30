@@ -9,15 +9,16 @@ export const replyStyles: Record<ReplyKind, string> = {
   document: 'Word 文稿',
   sheet: 'Excel 表格',
   pdf: 'PDF 文档',
-  files: '代码或网页',
+  files: '源文件、网页或文字文件',
   answer: '文字回答',
 }
-export type DeliveryOffer = { kind: ReplyKind; reason: 'unsupported' | 'no-file' }
+export type DeliveryOffer = { kind: ReplyKind; reason: 'unsupported' | 'no-file' | 'after-answer' }
 
 export function offerDelivery(
   user: ChatEntry,
   result: RunResult,
   saved: boolean,
+  clarified = false,
 ): DeliveryOffer | undefined {
   if (
     !deliverableTurn(user) ||
@@ -25,8 +26,10 @@ export function offerDelivery(
     user.goal?.target === 'project' ||
     user.windowTask ||
     saved ||
-    result.steps.length ||
-    result.rounds.length !== 1 ||
+    (!clarified && (result.steps.length || result.rounds.length !== 1)) ||
+    (clarified &&
+      (!result.steps.some((s) => s.name === 'ask_user') ||
+        result.steps.some((s) => s.risk !== 'read' || s.status !== 'success'))) ||
     (user.web && user.web !== 'off')
   )
     return
@@ -41,7 +44,7 @@ export function offerDelivery(
     !/[?？]\s*$/u.test(result.text) &&
     !/(请|需要)(?:你|您)?(?:先)?(?:补充|确定|确认|提供|选择|描述|上传|说明)/.test(result.text.slice(-220))
   )
-    return { reason: 'no-file', kind }
+    return { reason: clarified ? 'after-answer' : 'no-file', kind }
 }
 
 export const formats: Record<WorkFormat, string> = {

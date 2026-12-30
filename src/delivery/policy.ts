@@ -1,7 +1,7 @@
 import type { Tool, ReplyDraft } from '../engine'
 import type { ChatEntry } from '../core/types'
 import { taskHint, type WorkFormat } from '../core/task-mode'
-import { fileInstruction, replyFiles, titleOf } from './files'
+import { fileInstruction, markdownDelivery, replyFiles, titleOf } from './files'
 import { recoverSheetSource } from '../studio/sheets/generated/input'
 import { wordReply } from './word/source'
 
@@ -35,7 +35,7 @@ export function deliveryInstruction(
     '交付优先。以用户这次要拿到的结果决定工具，即使已选择角色，也要遵循用户最新的格式要求。问题说明或只看示例才直接回答。涉及原文件的修改先读取，永远不要假称已运行、下载或发送。',
     target === 'files'
       ? '本次只交付独立文件。'
-      : '用 create_work 创建完整的 Word、Excel、PPT、PDF。题目、文件与要求足够明确时直接调用，缺少关键内容时用 ask_user 只问最关键的问题。',
+      : '用 create_work 创建完整的 Word、Excel、PPT、PDF。题目、文件与要求足够明确时直接调用，缺少关键内容时用 ask_user 一次问清必要信息，收到补充后继续实际制作。',
     target && target !== 'files' ? '' : fileInstruction(target ? false : project),
   ]
   if (kind)
@@ -148,7 +148,7 @@ export function recoverDraft(request: string, text: string, target?: WorkFormat)
     return
   }
   if (!target && hint.format && hint.format !== 'files') return
-  const files = replyFiles(text, request)
+  const files = markdownDelivery(request, text) ?? replyFiles(text, request)
   if (!files.length) return
   return {
     name: 'create_files',

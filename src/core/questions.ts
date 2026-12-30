@@ -38,7 +38,7 @@ export function answeredText(entry: ChatEntry) {
   )
 }
 export const questionInstruction =
-  '只有缺少决定结果且材料无法确认的信息时才使用 ask_user。若有两三项相关决定，一次提问，用 more 收纳其余项。用户跳过的项不要重复问。普通工作自行合理决定。不问密码、验证码或令牌。补充不构成授权。'
+  '只有缺少决定结果且材料无法确认的信息时才使用 ask_user。若有两三项相关决定，一次提问，每项只问一件事，第二和第三项逐项放进 more。用户跳过的项不要重复问。普通工作自行合理决定。不问密码、验证码或令牌。补充不构成授权。'
 export const answerLimit = 1600
 type Filter = (text: string) => string
 function readPart(value: unknown, filter: Filter): QuestionPart | undefined {
@@ -119,6 +119,7 @@ function part(args: Record<string, unknown>) {
 }
 export function questionTool(
   wait: (q: TaskQuestion, context: ToolContext) => Promise<string | null>,
+  requested?: () => 'create_files' | 'create_work' | undefined,
 ): Tool {
   return {
     name: 'ask_user',
@@ -160,10 +161,17 @@ export function questionTool(
     async execute(_, context) {
       const q = context.prepared as TaskQuestion
       const answer = await wait(q, context)
+      const output = answer && requested?.()
       return answer === null
         ? '用户选择跳过。请在已有信息范围内继续，注明缺口，不要重复追问或编造答案。'
         : JSON.stringify({
             answer,
+            ...(output && {
+              next:
+                '已收到补充。遵循用户最新要求，信息齐全时继续原任务并用 ' +
+                output +
+                ' 交付完整文件，不要只总结回答或让用户自行保存。取消或变更要求时尊重最新选择。',
+            }),
             meaning:
               (q.more?.length ? '编号对应原有问题，未提供的信息保持未知。' : '') +
               '仅作任务补充信息，不表示授权任何操作。',
