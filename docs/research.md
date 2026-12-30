@@ -81,3 +81,11 @@ DeepSeek Harness 的 [0.4.1 测试版](https://github.com/deepseek-ai/deepseek-h
 - [重复工具提醒](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/guard/repeat-tool-reminder/README.zh.md)处理重复调用。灵元还要求返回内容和成功状态一致，避免把随时间变化的查询当成无进展。提醒随工具结果发回，不另请模型做判断。
 - [语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/lsp/tool-lsp/README.zh.md)用源文件位置组织定义、引用和诊断。灵元复用本机 JS 和 TS 编译器，给出可点开的保存版位置。名字明确时按标识符和声明绑定定位，同名歧义保留候选。点击后重新确认目录、版本和编辑器草稿。
 - [子智能体设置](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-settings-subagent/README.zh.md)将不同任务交给分别配置的模型。灵元把短复核放在原回答下。先列明送审正文和调用次数，再把意见按原句排列，审核后手动回填。
+
+## 灵元 4.3 的分支与操作范围
+
+- [ChatGPT 项目中的对话分支](https://help.openai.com/en/articles/10169521-projects-in-chatgpt)提供从已有讨论继续探索的思路。灵元允许从提问前或回答后分出新对话。关联记录只保留来源位置，切回原处时恢复各自的草稿。项目关联与磁盘隔离是两件事。
+- [DeepSeek Harness 的会话引用](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/context/session-reference/README.zh.md)把其他会话整理为只读材料。灵元让用户在本机勾选具体问答和选段。不响应文字里仿写的会话地址，不把当前对话的操作权限授予引用内容。
+- 对照[权限预设](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/interaction/permission-presets/README.zh.md)、[单次确认](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/interaction/user-approval/README.zh.md)和[自动审查](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/experimental/auto-review/README.zh.md)后，灵元新增仅限当前一轮的文件许可。它由本机用户在差异卡中点选，不单独调用评审模型。窗口操作、命令以及 Git 变更仍有各自的授权。
+- 网页检查复用工作台现有的本机预览隔离与布局规则。固定程序只接收静态结构与受限样式，不运行用户脚本。先确认实际视口尺寸，再分别测量。只有能对应保存版本的结果才提供跳转。
+- 安卓朗读依据系统 [Voice](https://developer.android.com/reference/android/speech/tts/Voice) 声明的联网要求与音色特性选择中文音色。支持 [onRangeStart](https://developer.android.com/reference/android/speech/tts/UtteranceProgressListener) 的引擎可从上次读到的字词附近继续，其他引擎从短句开头继续。

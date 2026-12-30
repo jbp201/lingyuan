@@ -7,6 +7,11 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  branchFork:{"title":"换个问法，\n也能回到原来的回答。","text":"从某一轮改写提问，或接着那一轮的回答继续。点对话标题切换分支，点定位按钮回到起点。","type":"本机分支　独立草稿","alt":"年度预算对话的两个版本，以及定位回原问题的入口","article":"chat-files","asset":"chat-branches.png"},
+  priorQuote:{"title":"旧对话里，\n只挑想引用的几句。","text":"在输入框键入 @，搜索旧问题和回答。跨轮选择正文，检查摘录后再带入当前草稿。","type":"选段　跨轮引用","alt":"从文献初筛对话中选出两段回答，保留问答来源","article":"chat-quotes","asset":"chat-quotes.png"},
+  editTurn:{"title":"这次任务，\n只确认一次文件修改。","text":"在本机核对文件差异后，选择本轮直接改。许可随这次任务结束，也可以随时撤回。运行命令和 Git 变更仍单独确认。","type":"权限范围　差异预览","alt":"在项目文件修改前选择只允许一次、本轮或本对话直接改","article":"coding","asset":"reply-write.png"},
+  flowDiagram:{"title":"把筛选步骤，\n做成能改的流程图。","text":"从回答里的 Mermaid 流程图创建白板。检查分支和箭头，直接改节点，或导出图片插入文稿。","type":"可编辑白板　SVG　PNG","alt":"导入、去重、双人复核到获取全文的文献筛选流程","article":"flowchart","asset":"flow-to-board.png"},
+  layoutScan:{"title":"手机页面太宽，\n从哪里改起？","text":"在对话中对照手机和电脑的静态测量结果。定位 HTML 标签和对应样式，保存修改后直接在本机复查。","type":"HTML　CSS　双宽度","alt":"定位报名页手机宽度下的横向溢出与相关 CSS 声明","article":"layout-check","asset":"check-layout.png"},
   reviewQuote:{"title":"签到率算对了吗？\n对照原句核算。","text":"选取要复核的问答片段，再选模型检查统计口径、推理或措辞。把需要的修改意见加进草稿，保留原回答。","type":"原文定位　复核意见","alt":"读书会有 40 人报名、27 人签到，复核意见建议将签到率改为 67.5%","article":"answer-review","asset":"answer-review.png"},
   namedSet:{"title":"存好一组设置，\n下次用名字切换。","text":"模型方案、技能、思考强度和工作模式一起保存。输入斜杠和组合名就能切换。原有草稿和文件权限保持不变。","type":"方案　技能　思考强度","alt":"科研团队常用组合，使用研究分组的模型和深入思考","article":"accounts","asset":"saved-sets.png"},
   taskSteps:{"title":"还有几件事，\n下次接着做。","text":"多步任务可以分项显示进度。需要补资料时，把没做完的部分放回草稿，补齐信息后再继续。","type":"进度　接续","alt":"核对两次读书会签到记录并查看缺席名单的进度和受阻项","article":"task-progress","asset":"progress-list.png"},
@@ -94,7 +99,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['projectRead','askSide','tableExport','reading','reviewQuote','codeJump','taskSteps'])
+const highlights=new Set(['projectRead','askSide','tableExport','priorQuote','flowDiagram','layoutScan','branchFork'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
