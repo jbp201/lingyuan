@@ -27,6 +27,7 @@ import {
 } from 'virtual:lingyuan-compiler'
 import type { Issue } from '../syntax'
 import { nameProblem, offsetMap, renameFiles, type RenameFile } from './rename'
+import { identify } from '../lookup/identify'
 import {
   spotKey,
   supported,
@@ -339,7 +340,27 @@ export function lookup(env: Environment, query: SymbolQuery): Symbols {
     if (result.truncated) notes.push('匹配较多，显示前 ' + MAX_SYMBOLS + ' 项。请继续输入名称。')
     return { ...answer, ...result, name: query.search }
   }
-  const position = locate(file, query.line, query.column)
+  let position: number
+  if ('lookup' in query) {
+    const resolution = identify(file, program, query.lookup, (line, column) => locate(file, line, column))
+    if ('matches' in resolution) {
+      answer.name = query.lookup.symbol ?? ''
+      answer.ambiguous = resolution.matches.length > 0
+      answer.truncated = resolution.truncated
+      answer.unbound = resolution.unbound
+      for (const node of resolution.matches)
+        rows.push(
+          spot(file, pathOf(file.fileName), { start: node.getStart(file), length: node.getWidth(file) }),
+        )
+      notes.push(
+        answer.ambiguous
+          ? '存在同名或未能唯一解析的标识符。下列仅为候选位置，请指定 line 和 column 重查。'
+          : '指定文件或行内没有此标识符。',
+      )
+      return answer
+    }
+    position = resolution.position
+  } else position = locate(file, query.line, query.column)
   const token = getTouchingPropertyName(file, position)
   const raw = token.getText(file)
   answer.name = raw.slice(0, 180)

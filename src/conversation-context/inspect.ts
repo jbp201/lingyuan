@@ -4,7 +4,7 @@ import { inputForTurn } from '../core/history'
 import { modeForDraft, requestRoute } from '../core/task-mode'
 import { buildPrompt, clip } from '../engine/context'
 import { webCapability } from '../engine/web-sources'
-import { ordinaryOverhead } from './estimate'
+import { lookupOverhead, ordinaryOverhead } from './estimate'
 import {
   boundary,
   cleaned,
@@ -226,7 +226,11 @@ export function forecast(thread: Thread, { draft, binding, snapshot, windowOpen 
     ordinary === undefined
       ? recentFixed(thread, mode, binding, route.protocol, draft.skillId, web)
       : undefined
-  const extra = last ? Math.max(0, last - base.measure.fixed) : 0
+  const extra = last
+    ? Math.max(0, last - base.measure.fixed)
+    : ordinary === undefined
+      ? lookupOverhead(thread, entry, route.protocol)
+      : 0
   const projected = extra ? buildPrompt(request, [], 2 + extra, mode === 'chat') : base
   return {
     ...report(

@@ -40,6 +40,8 @@ import {
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { watchGitCard } from '../code/repository/agent/gate'
 import { repositoryTools } from '../code/repository/agent/tools'
+import { canLookup } from '../code/lookup/schema'
+import { lookupTool } from '../code/lookup/tool'
 import { projectAccess } from './file-access'
 import { remind } from './notifications'
 import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
@@ -949,6 +951,23 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     }
     const access = work?.project ? projectAccess(account, thread, user, work.project.id) : undefined
     const workspaceTools = work && access ? access.tools(work.tools()) : []
+    if (work?.project && access && canLookup(thread, user, windowTask)) {
+      const { id, lease } = work.project
+      workspaceTools.push(
+        ...access.tools([
+          lookupTool(work, lease, () => {
+            const bound = threadById(tid)
+            return (
+              current() &&
+              useCode.getState().workspace === work &&
+              work.project?.lease === lease &&
+              bound?.workspace?.id === id &&
+              !bound.origin
+            )
+          }),
+        ]),
+      )
+    }
     const gitAvailable =
       access &&
       work?.project?.kind === 'desktop' &&

@@ -63,6 +63,7 @@ import { PaperCard } from '../paper-cards/Entry'
 import { FileSetCard } from '../delivery/FileSetCard'
 import { TaskFolderLink } from '../code/worktrees/TaskFolderLink'
 import { CommitLink } from '../code/repository/agent/Entry'
+import { LookupLinks } from '../code/lookup/LookupLinks'
 import { TurnEntry } from '../code/turns/TurnEntry'
 import { replyFiles } from '../delivery/files'
 import { openPdfExport } from '../core/pdf'
@@ -815,6 +816,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       {!edit && !t.origin && !m.writingResult && <PaperCard threadId={t.id} entry={m} />}
       {!t.origin && <TurnEntry entry={m} thread={t} />}
       {!t.origin && <CommitLink entry={m} thread={t} />}
+      {!t.origin && <LookupLinks entry={m} thread={t} />}
       {!t.origin && <TaskFolderLink entry={m} thread={t} />}
       {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (

@@ -13,6 +13,7 @@ const names: Record<string, string> = {
   search_files: '在项目中查找',
   read_file: '阅读文件',
   check_syntax: '检查代码',
+  code_lookup: '查询项目代码',
   edit_files: '修改项目文件',
   git_status: '查看仓库状态',
   git_history: '读取提交历史',

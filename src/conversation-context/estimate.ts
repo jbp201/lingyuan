@@ -14,9 +14,17 @@ import { focusOutput, deliverableTurn } from '../delivery/policy'
 import { planTool } from '../plans/tools'
 import { permittedTools } from '../engine/tools'
 import { declareTools } from '../engine/wire'
+import { canLookup, lookupSchema } from '../code/lookup/schema'
 
 function inert(): never {
   throw Error('仅核对上下文，不执行任务。')
+}
+
+/** For uncalibrated project turns, add this schema to the dynamic estimate.
+ * A recent fixed-size receipt already includes its tool declarations. */
+export function lookupOverhead(t: Thread, u: ChatEntry, protocol: Protocol) {
+  if (!canLookup(t, u)) return 0
+  return JSON.stringify(declareTools([{ ...lookupSchema, execute: inert }], protocol)).length - 2
 }
 
 /** Construct ordinary schemas locally, then discard them. No invocation,

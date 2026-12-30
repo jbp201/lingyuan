@@ -1,0 +1,91 @@
+.ly-code-positions {
+  margin: 10px 0;
+  width: fit-content;
+  min-width: min(100%, 330px);
+  max-width: min(100%, 520px);
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.ly-code-positions summary,
+.ly-code-positions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 37px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.ly-code-positions summary::-webkit-details-marker {
+  display: none;
+}
+.ly-code-positions summary span {
+  margin-inline-start: auto;
+  font-size: 12px;
+}
+.ly-code-positions details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.ly-code-positions details > div {
+  border-top: 1px solid var(--line);
+  max-height: min(42vh, 340px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ly-code-positions button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  text-align: start;
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--text);
+  font-size: 13px;
+}
+.ly-code-positions button + button {
+  border-top: 1px solid var(--line);
+}
+.ly-code-positions summary:hover,
+.ly-code-positions button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.ly-code-positions button span,
+.ly-code-positions button svg {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-code-positions bdi {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+.ly-code-positions button strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ly-code-positions button strong + bdi {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-code-positions button code {
+  font-size: 12px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ly-code-positions :is(button, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .ly-code-positions summary,
+  .ly-code-positions button {
+    min-height: 44px;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}

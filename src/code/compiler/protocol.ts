@@ -13,9 +13,11 @@ export interface Findings {
 }
 export type SymbolMode = 'outline' | 'project' | 'definition' | 'references' | 'rename'
 export type SymbolPoint = { line: number; column: number }
+export type LookupPoint = { symbol?: string; line?: number; column?: number }
 export type SymbolQuery =
   | { mode: 'project'; search: string }
   | ({ mode: 'definition' | 'references' } & SymbolPoint)
+  | { mode: 'definition' | 'references'; lookup: LookupPoint }
   | ({ mode: 'rename'; keepAliases: boolean; verify?: { name: string; selected: string[] } } & SymbolPoint)
 
 export interface SymbolSpot extends SymbolPoint {
@@ -54,6 +56,7 @@ export interface Symbols {
   limitedConfig?: boolean
   alternate?: boolean
   localOnly?: boolean
+  ambiguous?: boolean
   checked?: RenameCheck
 }
 export type AliasTable = { root: string; rules: [string, string[]][] }

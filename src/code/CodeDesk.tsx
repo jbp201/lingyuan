@@ -40,6 +40,7 @@ import { forPython, pythonDraft, scriptKind, scriptNames } from './isolated'
 import { CompilerSession } from './compiler/client'
 import { supported, type Scope } from './compiler/protocol'
 import { AssistantDock, useAssistantDock, type RenderAssistant } from './AssistantDock'
+import { useLookupReveal } from './lookup/reveal'
 import { EditorActions, QuickOpen, Requirements } from './EditorActions'
 import { contextFor, type AskContext, type Target } from './context'
 import { ContextPicker } from './ContextPicker'
@@ -133,6 +134,12 @@ function ProjectView({
   const center = useRef<HTMLDivElement>(null)
   const layout = useRef<HTMLDivElement>(null)
   const dock = useAssistantDock(main, !!renderAssistant, assistantOpenKey)
+  useLookupReveal(workspace, () => {
+    if ((main.current?.clientWidth ?? 0) < 860) dock.close()
+    drawer(false)
+    if ((center.current?.clientWidth ?? 0) < 680) hidePreview()
+    else expandPreview(false)
+  })
   const localShell = useLocalTerminal(
     workspace,
     main,
