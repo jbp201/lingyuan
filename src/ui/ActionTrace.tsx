@@ -42,6 +42,7 @@ const names: Record<string, string> = {
   create_study_cards: '制作学习卡片',
   create_scene: '创建三维场景',
   ask_user: '确认需求',
+  update_progress: '更新进度',
   draft_plan: '拟定计划',
 }
 const states: Record<AuditEntry['status'], string> = {
@@ -109,7 +110,7 @@ function Step({
 
 export default function ActionTrace({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
   const visible = entry.steps?.filter(
-    (s) => !['ask_user', 'draft_plan'].includes(s.name) || s.status === 'error',
+    (s) => !['ask_user', 'draft_plan', 'update_progress'].includes(s.name) || s.status === 'error',
   )
   if (!visible?.length) return null
   if (visible.length === 1)

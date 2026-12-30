@@ -206,7 +206,14 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
     return tools
   const h = taskHint(turn.text)
   const role = turn.skill ?? ''
-  const names = new Set(['ask_user', 'calculate', 'create_work', 'create_files', 'local_time'])
+  const names = new Set([
+    'ask_user',
+    'update_progress',
+    'calculate',
+    'create_work',
+    'create_files',
+    'local_time',
+  ])
   if (h.research || /research|thesis|evidence|review|librarian/.test(role)) names.add('find_papers')
   if (h.notes) {
     names.add('save_note')

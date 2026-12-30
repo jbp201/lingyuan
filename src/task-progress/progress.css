@@ -1,0 +1,113 @@
+.ly-turn-progress,
+.ly-progress-remote {
+  min-width: 0;
+  max-width: min(100%, 36rem);
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ly-progress-remote,
+.ly-turn-progress summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 5px;
+}
+.ly-turn-progress summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  min-height: 34px;
+  border-radius: 5px;
+}
+.ly-turn-progress summary::-webkit-details-marker {
+  display: none;
+}
+.ly-turn-progress summary:hover {
+  color: var(--accent);
+}
+.ly-turn-progress summary svg,
+.ly-turn-progress li svg {
+  flex: none;
+}
+.ly-turn-progress[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.ly-progress-headline {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-progress-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.ly-turn-progress[data-live='true'] summary svg:first-child,
+.ly-turn-progress[data-live='true'] li[data-state='in_progress'],
+.ly-turn-progress li[data-state='completed'] svg {
+  color: var(--accent);
+}
+.ly-turn-progress ol {
+  margin: 4px 0;
+  padding: 3px 0 3px 14px;
+  margin-inline-start: 7px;
+  list-style: none;
+  border-inline-start: 1px solid var(--line);
+}
+.ly-turn-progress li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 9px;
+  padding: 5px 0;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.ly-turn-progress li small {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.ly-turn-progress li svg {
+  margin-block-start: 3px;
+}
+.ly-turn-progress li[data-state='blocked'] svg {
+  color: var(--danger, var(--accent));
+}
+.ly-turn-progress li[data-state='blocked'] small {
+  font-weight: 600;
+}
+.ly-progress-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding-block: 3px;
+  margin-inline-start: 22px;
+}
+.ly-progress-foot small {
+  font-size: 12px;
+}
+.ly-progress-foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  padding: 6px 0;
+  margin-inline-start: auto;
+  color: var(--accent);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ly-progress-foot button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (pointer: coarse), (max-width: 620px) {
+  .ly-turn-progress summary,
+  .ly-progress-foot button {
+    min-height: 44px;
+  }
+}

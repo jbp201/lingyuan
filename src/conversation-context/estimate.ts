@@ -3,6 +3,7 @@ import type { Protocol, Tool } from '../engine/contracts'
 import { ordinaryPromptLength } from '../core/runner'
 import { autoPalette } from '../core/task-mode'
 import { questionTool } from '../core/questions'
+import { progressTools } from '../task-progress/model'
 import { workTools } from '../core/tools'
 import { arithmeticTool } from '../calculation/tool'
 import { plannerTools } from '../planner/tools'
@@ -20,11 +21,12 @@ function inert(): never {
   throw Error('仅核对上下文，不执行任务。')
 }
 
-/** For uncalibrated project turns, add this schema to the dynamic estimate.
+/** For uncalibrated special turns, add these schemas to the dynamic estimate.
  * A recent fixed-size receipt already includes its tool declarations. */
-export function lookupOverhead(t: Thread, u: ChatEntry, protocol: Protocol) {
-  if (!canLookup(t, u)) return 0
-  return JSON.stringify(declareTools([{ ...lookupSchema, execute: inert }], protocol)).length - 2
+export function dynamicOverhead(t: Thread, u: ChatEntry, protocol: Protocol) {
+  const tools = progressTools(u)
+  if (canLookup(t, u)) tools.push({ ...lookupSchema, execute: inert })
+  return JSON.stringify(declareTools(tools, protocol)).length - 2
 }
 
 /** Construct ordinary schemas locally, then discard them. No invocation,
@@ -38,6 +40,7 @@ export function ordinaryOverhead(t: Thread, u: ChatEntry, protocol: Protocol, te
     const tools: Tool[] = [
       arithmeticTool,
       questionTool(inert),
+      ...progressTools(u),
       ...workTools(t.project, inert, true, u.text),
       ...plannerTools(''),
       createSceneTool(''),

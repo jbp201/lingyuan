@@ -127,6 +127,7 @@ import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coord
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 import ActionTrace from './ActionTrace'
+import TurnProgress from '../task-progress/TurnProgress'
 import './reply.css'
 const SlideCover = lazy(() => import('../delivery/SlideCover'))
 const RevisionSheet = lazy(() => import('../office/RevisionSheet'))
@@ -811,6 +812,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <div>{m.thinking}</div>
         </details>
       )}
+      <TurnProgress entry={m} thread={t} code={!!edit} />
       <ActionTrace entry={m} thread={t} />
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
       {!edit && !t.origin && !m.writingResult && <PaperCard threadId={t.id} entry={m} />}

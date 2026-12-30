@@ -46,6 +46,7 @@ import { projectAccess } from './file-access'
 import { remind } from './notifications'
 import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
 import { autoPalette, modeForDraft, requestRoute } from './task-mode'
+import { progressTools } from '../task-progress/model'
 import { selectConversation } from './conversation-model'
 import { effectiveThinking } from '../engine/effort'
 import { skillById } from './skills'
@@ -999,6 +1000,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     const tools: Tool[] = [
       arithmeticTool,
       questionTool((q, ctx) => waitForInput(tid, runId, q, ctx.signal)),
+      ...progressTools(user),
       ...workTools(
         thread.project,
         addArtifact,
