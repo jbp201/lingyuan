@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  teamReview:{"title":"同一个问题，\n请几位成员独立看。","text":"输入 /team 直接邀请成员，或在对话里让主模型先拟分工。可以改共同问题、选角色，给每位成员单独选分组、模型方案和思考强度。","type":"选择成员　核对费用","alt":"分别为证据审阅与方法审查选择模型和思考档位","article":"team-consult","asset":"consult-members.png"},
+  teamResults:{"title":"看到结论，\n也能核对不同意见。","text":"在原对话点成员名字切换回答。需要其中一份就引用到草稿，需要逐位追问或综合成稿就点「继续协作」。","type":"成员意见　回执","alt":"在同一条研究讨论中对照证据、方法和汇总结论","article":"team-consult","asset":"consult-opinions.png"},
+  readSegments:{"title":"从长文里，\n挑出要用的几段。","text":"按关键词或行号找到需要的文字。把分散的段落合到一起，选择是否附出处，复制或放进下一次提问。","type":"查找　摘录　引用","alt":"在会场交接文档中选择设备准备与散场交接两个段落","article":"text-reader","asset":"pick-paragraphs.png"},
+  pdfQuote:{"title":"从研究笔记，\n翻回原文那一句。","text":"从材料、研究矩阵或引文点开出处，在 PDF 原页看上下文。同一句出现多次又缺少确切位置时，先核对候选。","type":"原文　核对　引用","alt":"回到模拟课堂签到记录原页，核对重复签到的统计口径","article":"pdf-evidence","asset":"verify-page-quote.png"},
   readyFiles:{"title":"成果就在回复里，\n一份或整组带走。","text":"助手可列出项目中已经保存的文件。单独另存，或者按目录结构打包为 ZIP。文件内容不随交付回执发给模型。","type":"版本核对　另存　打包","alt":"从只读项目中另存课程文稿、签到 CSV 和说明文件","article":"coding","asset":"verified-outputs.png"},
   joinTurn:{"title":"补充一句，\n接着当前任务做。","text":"点「补充本轮」，在下一次模型请求前带入文字。若这一轮已经结束，队列会保留内容并暂停。","type":"任务队列　插话","alt":"在生成课堂记录时补充保留原表的要求","article":"chat-files","asset":"turn-supplement.png"},
   traceSearch:{"title":"哪个文件，哪一行，\n点开就能定位。","text":"限定搜索范围，继续查看下一页。回复里的位置按文件分组，已保存的内容有变化时提醒你重新查找。","type":"精确匹配　版本核对","alt":"到场率在两份 TypeScript 文件中的四处引用","article":"coding","asset":"source-matches.png"},
@@ -103,7 +107,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['readyFiles','askSide','deckCharts','priorQuote','flowDiagram','layoutScan','joinTurn'])
+const highlights=new Set(['readyFiles','askSide','deckCharts','pdfQuote','teamReview','readSegments','joinTurn'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
