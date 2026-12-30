@@ -5,6 +5,7 @@ import { useUI } from '../core/app'
 import { chooseAccess, fileAccess } from '../core/file-access'
 import { openFolders, useFolderState } from '../folders/state'
 import { isDesktop } from '../platform'
+import { FolderGuideButton } from '../folder-guides/Button'
 import { RepositoryButton } from '../code/repository/agent/Entry'
 import FileAccessSwitch from './FileAccessSwitch'
 import './code-scope.css'
@@ -13,10 +14,12 @@ export function CodeScope({
   thread,
   open,
   setOpen,
+  windowTask = false,
 }: {
   thread?: Thread
   open: boolean
   setOpen: (visible: boolean) => void
+  windowTask?: boolean
 }) {
   const { selected, active, status, pending } = useFolderState(thread)
   const mode = useUI((s) => s.mode)
@@ -65,6 +68,11 @@ export function CodeScope({
           <ChevronDown size={14} />
         </button>
         <RepositoryButton id={thread?.id} folder={selected} />
+        <FolderGuideButton
+          folder={selected}
+          disabled={pending}
+          paused={materials || mode === 'chat' || (online && mode === 'auto') || windowTask}
+        />
       </div>
       {notice ? (
         <span className="ly-folder-notice">{notice}</span>

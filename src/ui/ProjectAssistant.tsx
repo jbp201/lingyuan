@@ -29,6 +29,7 @@ import { newest, openThread, patchThread, show, toast, useData, warn } from '../
 import { busy, modeHelp, stopEntry, submit } from '../core/runner'
 import { composerNames, composeModes, modeForDraft, requestRoute } from '../core/task-mode'
 import { fileAccess, chooseAccess } from '../core/file-access'
+import { FolderGuideButton } from '../folder-guides/Button'
 import FileAccessSwitch from './FileAccessSwitch'
 import { useAccount } from '../core/models'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
@@ -411,6 +412,7 @@ export function ProjectAssistant({
               项目片段{contextCount ? ' ' + contextCount : ''}
             </button>
           )}
+          <FolderGuideButton folder={project} paused={mode === 'chat'} compact />
           {path && (
             <button onClick={() => void include().catch(warn)} title="添加当前文件片段到输入框">
               <Plus size={13} />

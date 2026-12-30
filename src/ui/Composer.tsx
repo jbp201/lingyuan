@@ -933,7 +933,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         </div>
       )}
       {(codePanel || activeCode) && !isRemote && (
-        <CodeScope thread={thread} open={codePanel} setOpen={inspectCode} />
+        <CodeScope thread={thread} open={codePanel} setOpen={inspectCode} windowTask={ownsWindow} />
       )}
       {plainTask?.direct && plainTask.format && (
         <button type="button" className="ly-deliver-mode" onClick={() => quick('auto')}>

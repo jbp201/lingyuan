@@ -1,0 +1,445 @@
+.sheet-modal.lyfg-panel[open] {
+  width: min(795px, calc(100vw - 28px));
+  max-height: min(89dvh, 870px);
+}
+.lyfg-panel .modal-title p {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  max-height: 4.8em;
+  overflow: auto;
+}
+.lyfg-panel > .modal-scroll {
+  padding-top: 4px;
+  padding-bottom: 13px;
+  min-height: 126px;
+  font-size: 14px;
+  line-height: 1.65;
+  overscroll-behavior: contain;
+}
+.lyfg-content {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.lyfg-content > div:empty {
+  display: none;
+}
+.lyfg-content p,
+.lyfg-content h3 {
+  margin: 0;
+}
+.lyfg-content h3 {
+  font-size: 13px;
+  font-weight: 570;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.lyfg-content bdi {
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+.lyfg-content small,
+.lyfg-content .lyfg-small,
+.lyfg-panel .modal-foot > small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyfg-content input:not([type='checkbox']),
+.lyfg-content textarea,
+.lyfg-content select {
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  height: 40px;
+  width: 100%;
+  min-width: 0;
+  padding-inline: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.lyfg-content input:focus-visible,
+.lyfg-content select:focus-visible,
+.lyfg-content textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.lyfg-content textarea {
+  display: block;
+  resize: vertical;
+  min-height: 180px;
+  height: 29dvh;
+  line-height: 1.65;
+  padding-block: 9px;
+  font-family: var(--mono, monospace);
+}
+.lyfg-content pre {
+  margin: 0;
+  border-radius: 9px;
+  padding: 12px 14px;
+  background: var(--panel);
+  font: 13px/1.7 var(--mono, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.lyfg-content input[type='checkbox'] {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.lyfg-row,
+.lyfg-actions,
+.lyfg-mark,
+.lyfg-check,
+.lyfg-source,
+.lyfg-status,
+.lyfg-check span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lyfg-row > strong,
+.lyfg-mark,
+.lyfg-spacer,
+.lyfg-source bdi {
+  flex: 1;
+  min-width: 0;
+}
+.lyfg-row button,
+.lyfg-row small,
+.lyfg-source small,
+.lyfg-content svg {
+  flex: none;
+}
+.lyfg-row button,
+.lyfg-actions .text-btn,
+.lyfg-content > .text-btn {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lyfg-content .text-btn {
+  color: var(--accent);
+}
+.lyfg-intro,
+.lyfg-target,
+.lyfg-log {
+  display: grid;
+  gap: 6px;
+}
+.lyfg-intro p,
+.lyfg-target p,
+.lyfg-log p,
+.lyfg-note p,
+.lyfg-sources p,
+.lyfg-source-view p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lyfg-target,
+.lyfg-log {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px;
+  background: var(--panel);
+}
+.lyfg-target-fields {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.lyfg-target-fields > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 570;
+}
+.lyfg-target-fields > label select {
+  width: auto;
+  min-width: 130px;
+  font-weight: 400;
+}
+.lyfg-target-fields > bdi {
+  font-weight: 550;
+  color: var(--accent);
+  font-size: 13px;
+}
+.lyfg-directories {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.lyfg-actions {
+  flex-wrap: wrap;
+}
+.lyfg-actions .btn {
+  font-size: 13px;
+}
+.lyfg-actions .text-btn {
+  margin-left: auto;
+}
+.lyfg-status,
+.lyfg-warning,
+.lyfg-content .lyfg-warning {
+  text-align: left;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.lyfg-status {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyfg-empty {
+  min-height: 145px;
+  padding: 22px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+.lyfg-empty svg {
+  color: var(--accent);
+}
+.lyfg-empty p {
+  max-width: 400px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lyfg-entries,
+.lyfg-review,
+.lyfg-note,
+.lyfg-sources,
+.lyfg-manual,
+.lyfg-source-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+.lyfg-entries article,
+.lyfg-review article {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 12px 14px 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.lyfg-entries article[data-on='true'] > .lyfg-row:first-child small {
+  color: var(--accent);
+}
+.lyfg-entries article[data-issue='true'] > .lyfg-row:first-child small {
+  color: var(--warning);
+}
+.lyfg-entries article .lyfg-row:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+  gap: 5px;
+}
+.lyfg-summary {
+  line-height: 1.65;
+  max-height: 3.3em;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lyfg-mark,
+.lyfg-check {
+  cursor: pointer;
+  min-height: 35px;
+  font-size: 14px;
+}
+.lyfg-mark {
+  font-weight: 570;
+}
+.lyfg-mark svg,
+.lyfg-source svg {
+  color: var(--muted);
+}
+.lyfg-source {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 6px;
+  text-align: left;
+  font-size: 13px;
+}
+.lyfg-source:hover {
+  color: var(--accent);
+}
+.lyfg-manual {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.lyfg-manual .btn {
+  justify-self: start;
+}
+.lyfg-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+.lyfg-note label,
+.lyfg-columns > div {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  min-width: 0;
+}
+.lyfg-source-view > pre {
+  max-height: 44dvh;
+  overflow: auto;
+}
+.lyfg-source-view .switch-tabs {
+  width: fit-content;
+  max-width: 100%;
+}
+.lyfg-diff {
+  display: flex;
+  height: 36dvh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lyfg-review > p,
+.lyfg-review .lyfg-check {
+  font-size: 13px;
+}
+.lyfg-review article[data-ready='true'] {
+  border-color: var(--accent);
+}
+.lyfg-check {
+  min-height: 39px;
+}
+.lyfg-check svg {
+  color: var(--accent);
+}
+.lyfg-review summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 7px 0;
+}
+.lyfg-review details pre {
+  max-height: 36dvh;
+  overflow: auto;
+}
+.lyfg-panel > .modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lyfg-panel > .modal-foot > small {
+  margin-right: auto;
+}
+.lyfg-panel > .modal-foot > .lyfg-warning {
+  width: 100%;
+  flex: 1 0 100%;
+  margin: 0;
+  max-height: 5em;
+  overflow: auto;
+}
+@media (max-width: 600px) {
+  .sheet-modal.lyfg-panel[open] {
+    width: 100%;
+    max-height: 94dvh;
+  }
+  .lyfg-panel > :is(.modal-title, .modal-scroll, .modal-foot) {
+    padding-inline: 14px;
+  }
+  .lyfg-content {
+    gap: 12px;
+  }
+  .lyfg-target-fields {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .lyfg-target-fields > label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .lyfg-target-fields > .lyfg-directories {
+    min-width: 100%;
+  }
+  .lyfg-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyfg-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .lyfg-actions .btn,
+  .lyfg-panel > .modal-foot .btn {
+    font-size: 13px;
+    padding-inline: 9px;
+    min-height: 42px;
+    white-space: nowrap;
+  }
+  .lyfg-actions .text-btn {
+    grid-column: 1/-1;
+    margin: 0;
+    justify-self: start;
+  }
+  .lyfg-entries article,
+  .lyfg-review article {
+    padding-inline: 10px;
+  }
+  .lyfg-entries article .lyfg-row:last-child small {
+    display: none;
+  }
+  .lyfg-content .icon-btn,
+  .lyfg-content .text-btn,
+  .lyfg-mark,
+  .lyfg-check {
+    min-height: 40px;
+  }
+  .lyfg-content .icon-btn {
+    min-width: 36px;
+  }
+  .lyfg-content input[type='checkbox'] {
+    width: 19px;
+    height: 19px;
+  }
+  .lyfg-panel > .modal-foot {
+    gap: 6px;
+  }
+  .lyfg-content pre {
+    font-size: 12px;
+    padding: 9px;
+  }
+}
+@media (max-width: 368px) {
+  .lyfg-actions .btn svg {
+    display: none;
+  }
+  .lyfg-panel > .modal-foot .btn {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .lyfg-actions .btn {
+    font-size: 12px;
+  }
+  .lyfg-panel > .modal-foot > small {
+    font-size: 11px;
+  }
+}

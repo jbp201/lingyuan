@@ -1,0 +1,158 @@
+.lyfg-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 1.4;
+  background: none;
+  white-space: nowrap;
+  min-height: 33px;
+  padding: 5px 6px;
+}
+.lyfg-button > svg {
+  flex: none;
+}
+.lyfg-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.lyfg-button[data-active='true'] {
+  color: var(--accent);
+}
+.lyfg-button[data-condition='复核'] {
+  color: var(--warning);
+}
+.lyfg-button small {
+  font-size: 11px;
+  color: inherit;
+}
+.lyfg-button > bdi {
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 450;
+}
+.lyfg-button > bdi:before {
+  content: '· ';
+  color: var(--muted);
+}
+.lyfg-button[data-compact='true'] {
+  padding: 4px;
+  gap: 3px;
+}
+.lyfg-button[data-compact='true'] > svg {
+  display: none;
+}
+.lyfg-button[data-compact='true'] > bdi {
+  max-width: 48px;
+}
+.lyfg-button[data-compact='true'] > bdi > span {
+  display: none;
+}
+@media (max-width: 760px) {
+  .lyfg-button {
+    min-height: 39px;
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  .lyfg-button > bdi {
+    max-width: 48px;
+  }
+}
+@media (max-width: 445px) {
+  .lyfg-button > svg {
+    display: none;
+  }
+  .lyfg-button > bdi {
+    max-width: 54px;
+  }
+  .lyfg-button > bdi > span {
+    display: none;
+  }
+  .lyfg-button[data-condition]:not([data-condition='']) > bdi {
+    display: none;
+  }
+}
+/* Make space only when the guide control is present. The permissions and
+ * handoff buttons keep their original hit targets on small screens. */
+@container compose (max-width: 490px) {
+  .ly-folder-context:has(.lyfg-button):has(.ly-file-access) {
+    --lyfg-line: 100%;
+    --lyfg-wrap: wrap;
+  }
+}
+@media (max-width: 490px) {
+  .ly-folder-context:has(.lyfg-button):has(.ly-file-access) {
+    --lyfg-line: 100%;
+    --lyfg-wrap: wrap;
+  }
+  .ly-chat-project-path:has(.lyfg-button) .ly-chat-repo bdi {
+    display: none;
+  }
+}
+.ly-folder-context:has(.lyfg-button):has(.ly-file-access) {
+  flex-wrap: var(--lyfg-wrap, nowrap);
+  row-gap: 2px;
+}
+.ly-folder-context:has(.lyfg-button) > .ly-chat-project-path,
+.ly-folder-context:has(.lyfg-button) > .ly-file-access {
+  width: var(--lyfg-line, auto);
+}
+.ly-chat-project-path:has(.lyfg-button) .ly-code-scope {
+  flex-shrink: 1;
+}
+.ly-chat-project-path:has(.lyfg-button) .ly-chat-repo {
+  flex-shrink: 0;
+}
+.ly-chat-project-path .lyfg-button {
+  margin-left: auto;
+}
+.ly-pa-relate:has(.lyfg-button) {
+  column-gap: 5px;
+}
+.ly-pa-relate .lyfg-button {
+  flex-shrink: 0;
+}
+.ly-pa-relate .lyfg-button > small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ly-pa-relate .lyfg-button[data-compact='true'] {
+  gap: 3px;
+  min-height: 31px;
+}
+@container ly-assistant (max-width:397px) {
+  .ly-pa-relate:has(.lyfg-button) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    justify-content: flex-start;
+  }
+  .ly-pa-relate:has(.lyfg-button) > button:not(.ly-pa-context, .lyfg-button, .ly-pa-access) {
+    order: 1;
+    flex: 1 0 100%;
+    min-height: 31px;
+  }
+  .ly-pa-relate:has(.lyfg-button) .ly-pa-access {
+    white-space: nowrap;
+  }
+}
+@container ly-assistant (max-width:303px) {
+  .ly-pa-relate:has(.lyfg-button) .ly-pa-context > svg {
+    display: none;
+  }
+  .ly-pa-relate .lyfg-button[data-compact='true'] > bdi {
+    max-width: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .ly-pa-relate:has(.lyfg-button) button {
+    min-height: 39px;
+  }
+}

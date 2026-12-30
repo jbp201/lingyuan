@@ -312,6 +312,15 @@ export function Review({
         ) : (
           <p className="ly-cctx-warning">空间不足，未带入整理摘录，也未恢复原历史。</p>
         ))}
+      {real && source.guide && (
+        <small>
+          本轮问题含 {source.guide.count} 条文件夹约定，共 {number(source.guide.chars)}{' '}
+          字符。回查只记录数量，不保留约定正文。
+        </small>
+      )}
+      {!real && thread.workspace && report.mode !== 'chat' && (
+        <small>文件夹约定在发送时核对，预估不含约定正文。</small>
+      )}
       {!!m.priorReasoning && (
         <p className="ly-cctx-warning">
           此请求还带入了 {m.priorReasoning} 条过往回答的思考字段，正文在此隐藏。整理后不会沿用历史思考字段。

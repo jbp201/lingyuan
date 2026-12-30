@@ -9,6 +9,7 @@ import {
   needsWorkspace,
   type QueueHold,
 } from './prompt-queue'
+import { folderGuideRule, folderGuideForTurn, withFolderGuide } from '../folder-guides/request'
 import { inputForTurn } from './history'
 import { activityFor } from './activity'
 import { priorRequest, settleSteps } from './recovery'
@@ -1118,6 +1119,23 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       context.push(analysisContext(user.attachments))
     }
     control.signal.throwIfAborted()
+    const guide = await folderGuideForTurn({
+      owner: account,
+      workspace: work,
+      thread,
+      user,
+      windowTask,
+      signal: control.signal,
+      active: () => current() && threadById(tid)?.workspace?.id === thread.workspace?.id,
+    })
+    control.signal.throwIfAborted()
+    if (!current()) return
+    const outbound = withFolderGuide<(typeof messages)[number]>(messages, guide)
+    if (outbound !== messages) {
+      context.push(folderGuideRule)
+      if (contextSources) contextSources.guide = { count: guide.used, chars: guide.text.length }
+    }
+    if (guide.notice && (ui().thread === tid || ui().page === 'code')) toast(guide.notice, 'alert')
     const r = await engine.run(
       {
         id: runId,
@@ -1125,7 +1143,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         web: user.web,
         mode: user.mode || 'chat',
         thinking: user.effort ?? effectiveThinking(binding.route, thread.effort ?? data().thinking),
-        messages,
+        messages: outbound,
         materials,
         contextNote,
         instructions: user.onlyReply

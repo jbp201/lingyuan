@@ -499,7 +499,8 @@ export class CodeWorkspace {
   }
   async removeLocal(id: string) {
     await this.#sandbox.remove(id)
-    await writeData(this.#layoutKey(id), null)
+    const { removeFolderGuides } = await import('../folder-guides/store')
+    await Promise.all([writeData(this.#layoutKey(id), null), removeFolderGuides(this.#scope, id)])
     await this.refreshRecent()
   }
   async close() {

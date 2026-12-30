@@ -23,6 +23,7 @@ export type ContextSources = {
   cut: number
   noteId?: string
   noteChars?: number
+  guide?: { count: number; chars: number }
   stale?: boolean
 }
 export const noteLimit = 8000
