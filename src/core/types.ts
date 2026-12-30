@@ -301,6 +301,7 @@ export type Data = {
   activeBinding: string
   bindings: Binding[]
   modelSets?: ModelSet[]
+  teamRecipes?: import('../team/consult/recipes').TeamRecipe[]
   flows: Flow[]
   taskForms: Pattern[]
   homePins?: string[]

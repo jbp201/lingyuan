@@ -356,3 +356,118 @@
     min-height: 44px;
   }
 }
+.ly-consult .ly-teams-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-size: 13px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.ly-consult .ly-teams-toggle:hover,
+.ly-consult .ly-teams-toggle[aria-expanded='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.ly-consult .ly-team-recipes {
+  padding: 9px 12px;
+  margin: 1px 0 10px;
+  background: var(--panel);
+  border-radius: 10px;
+  font-size: 13px;
+  max-width: 100%;
+}
+.ly-team-title {
+  display: block;
+  font-weight: 550;
+}
+.ly-team-title .input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 5px 0;
+  font-size: 14px;
+  background: var(--bg);
+}
+.ly-team-recipes p {
+  font-size: 12px;
+  margin: 5px 0;
+  color: var(--muted);
+}
+.ly-team-recipes .ly-team-edit,
+.ly-team-option,
+.ly-team-apply,
+.ly-team-edit .text-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ly-team-edit {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.ly-team-edit .text-btn {
+  min-height: 32px;
+  font-size: 13px;
+}
+.ly-team-options {
+  overflow: auto;
+  max-height: min(31dvh, 18rem);
+}
+.ly-team-option {
+  border-top: 1px solid var(--line);
+  padding-block: 4px;
+}
+.ly-team-option:first-child {
+  margin-top: 3px;
+}
+.ly-team-apply {
+  min-width: 0;
+  text-align: left;
+  flex: 1;
+  justify-content: space-between;
+  padding: 5px;
+  border-radius: 7px;
+}
+.ly-team-apply > span {
+  min-width: 0;
+}
+.ly-team-apply:hover {
+  background: var(--hover);
+}
+.ly-team-apply b {
+  font-weight: 560;
+}
+.ly-team-apply small {
+  display: block;
+  line-height: 1.5;
+}
+.ly-team-apply svg {
+  flex: none;
+  color: var(--muted);
+}
+.ly-consult .ly-team-missing {
+  color: var(--danger, var(--text));
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .ly-team-option {
+    gap: 2px;
+  }
+  .ly-team-recipes :is(.icon-btn, .text-btn),
+  .ly-consult .ly-teams-toggle {
+    min-height: 44px;
+    min-width: 42px;
+  }
+  .ly-team-recipes .ly-team-title .input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .ly-consult .ly-team-recipes {
+    padding: 8px;
+  }
+  .ly-consult header {
+    flex-wrap: wrap;
+  }
+}

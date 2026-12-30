@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState, useEffect } from 'react'
-import { ArrowUpRight, Check, ChevronDown, UsersRound, Square, Copy } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Check, ChevronDown, UsersRound, Square, Copy } from 'lucide-react'
 import { go, id, safeError, scope, threadById, toast, useData, ui, useUI } from '../../core/app'
 import { bindingProblem, useAccount } from '../../core/models'
 import type { ChatEntry, Thread } from '../../core/types'
@@ -8,6 +8,7 @@ import { asQuote, maxQuoted } from '../../materials/mentions/quoteDraft'
 import { copyText } from '../../core/clipboard'
 import { effortNames } from '../../engine/effort'
 import MemberEffort from '../MemberEffort'
+import { Spinner } from '../../ui/primitives'
 import { Markdown } from '../../ui/Markdown'
 import type { Attempt, TeamPreset } from '../contracts'
 import { presets } from '../presets'
@@ -20,6 +21,7 @@ import { localConsult, type ConsultLink } from './contract'
 import './consult.css'
 
 type Vote = (allow: boolean, note?: string) => void
+const SavedTeams = lazy(() => import('./SavedTeams'))
 const Usage = lazy(() => import('../../ui/TaskUsage'))
 export function Prepare({
   ticket,
@@ -40,6 +42,7 @@ export function Prepare({
   const { preset, prompt, selected, members } = draft
   const [reason, explain] = useState('')
   const [sent, sending] = useState(false)
+  const [picker, showPicker] = useState(false)
   const bindings = useData((s) => s.bindings)
   const snapshot = useAccount((s) => s.snapshot)
   const reauth = useAccount((s) => s.reauth)
@@ -94,7 +97,32 @@ export function Prepare({
           <ChevronDown size={14} />
         </div>
         <small>{selected.size} 人</small>
+        <button
+          type="button"
+          aria-expanded={picker}
+          className="ly-teams-toggle"
+          aria-label="常用分工"
+          title="常用分工"
+          disabled={sent}
+          onClick={() => showPicker(!picker)}
+        >
+          <Bookmark size={14} />
+          常用
+        </button>
       </header>
+      {picker && (
+        <Suspense fallback={<Spinner />}>
+          <SavedTeams
+            ticket={ticket}
+            draft={draft}
+            close={() => showPicker(false)}
+            apply={(patch) => {
+              explain('')
+              update(patch)
+            }}
+          />
+        </Suspense>
+      )}
       <label className="ly-consult-question">
         共同问题
         <textarea
@@ -154,7 +182,7 @@ export function Prepare({
                     >
                       {!bindings.some((b) => b.id === m.binding) && (
                         <option disabled value={m.binding}>
-                          方案已移除
+                          请重选模型
                         </option>
                       )}
                       {bindings.map((b) => (
@@ -218,7 +246,12 @@ export function Prepare({
         <button type="button" className="btn" disabled={sent} onClick={cancel}>
           {direct ? '取消' : '本轮不分工'}
         </button>
-        <button type="button" className="btn primary" disabled={!tasks.plan || sent} onClick={submit}>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!tasks.plan || sent || picker}
+          onClick={submit}
+        >
           确认调用 {selected.size} 次
         </button>
       </footer>
