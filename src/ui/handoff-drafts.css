@@ -1,0 +1,73 @@
+.ly-handoff-drafts .switch-tabs {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+}
+.ly-handoff-drafts .switch-tabs button {
+  padding-inline: 5px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.ly-handoff-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(88px, 34%);
+  gap: 12px;
+}
+.ly-handoff-settings :is(.field, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ly-handoff-settings select {
+  text-overflow: ellipsis;
+}
+.ly-handoff-body {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.ly-handoff-body textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.ly-handoff-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ly-handoff-tip small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ly-handoff-tip button {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 580;
+  padding: 5px 9px;
+  min-height: 36px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+}
+.ly-handoff-tip button:enabled:is(:hover, :active) {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-handoff-drafts .form-stack {
+    gap: 10px;
+  }
+  .ly-handoff-drafts .switch-tabs button,
+  .ly-handoff-tip button,
+  .ly-handoff-drafts .modal-foot .btn {
+    min-height: 44px;
+  }
+  .ly-handoff-body textarea {
+    font-size: 16px;
+  }
+}

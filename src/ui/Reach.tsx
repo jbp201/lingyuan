@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Cloud,
   CloudOff,
@@ -70,6 +70,7 @@ import LinkCheck from './LinkCheck'
 import ReceiptList from './ReceiptList'
 import { openDelivered, intake } from './Intake'
 import { QuickTarget } from './QuickSend'
+import './handoff-drafts.css'
 
 interface ShareRequest {
   file?: File
@@ -79,24 +80,36 @@ interface ShareRequest {
   peer?: string
   task?: { text?: string; mode?: Mode; skill?: string; fromHome?: boolean }
 }
-const useSend = create<{ request?: ShareRequest }>(() => ({}))
-export const beginSend = (request: ShareRequest = {}) => useSend.setState({ request })
-const closeSend = () => useSend.setState({ request: undefined })
+type SendMode = 'text' | 'task' | 'file'
+const textLimit = 60_000
+let instance = 0
+const useSend = create<{ request?: ShareRequest & { instance: number }; busy: boolean }>(() => ({
+  busy: false,
+}))
+export const beginSend = (request: ShareRequest = {}) => {
+  if (useSend.getState().busy) return toast('正在投递，请稍后再试。', 'alert')
+  useSend.setState({ request: { ...request, instance: ++instance } })
+}
+const closeSend = () => useSend.setState({ request: undefined, busy: false })
 window.addEventListener('lingyuan:scope-leave', closeSend)
 export function SendDialog() {
   const request = useSend((s) => s.request)
-  return request ? <SendContent request={request} /> : null
+  return request ? <SendContent key={request.instance} request={request} /> : null
 }
 function SendContent({ request }: { request: ShareRequest }) {
+  const [owner] = useState(scope)
+  const current = () => scope() === owner && useSend.getState().request === request
   const peers = useHub((s) => s.peers)
-  const [key, setKey] = useState(request.peer || '')
+  const [key, setKey] = useState(() => request.peer || (peers[0] ? peerKey(peers[0]) : ''))
   const peer = peers.find((p) => peerKey(p) === key) || (!key ? peers[0] : undefined)
-  const [busy, setBusy] = useState(false)
+  const busy = useSend((s) => s.busy)
   const [error, setError] = useState('')
   const [progress, showProgress] = useState('')
-  const [text, setText] = useState(request.task?.text || request.note?.text || '')
+  // The same words can be harmless in a note but trigger a model when sent as a task.
+  const [message, writeMessage] = useState(request.note?.text || '')
+  const [task, writeTask] = useState(request.task?.text || '')
   const [file, setFile] = useState<File | undefined>(request.file)
-  const [tab, setTab] = useState<'text' | 'task' | 'file'>(
+  const [tab, setTab] = useState<SendMode>(
     request.task ? 'task' : request.file || request.remoteTask ? 'file' : 'text',
   )
   const linked = useData((s) =>
@@ -105,64 +118,110 @@ function SendContent({ request }: { request: ShareRequest }) {
   const [mode, setMode] = useState<Mode>(request.task?.mode || 'chat')
   const [skill, selectSkill] = useState(request.task?.skill || '')
   const picker = useRef<HTMLInputElement>(null)
+  const fileButton = useRef<HTMLButtonElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const description = useId()
+  const moveFocus = useRef(false)
   const { item } = request
+  const isTask = tab === 'task'
+  const text = isTask ? task : message
+  const put = isTask ? writeTask : writeMessage
+  const other = isTask ? message : task
+  const source = isTask ? '文字' : '任务要求'
+  const included = text === other || text.endsWith('\n\n' + other)
+  const tooLong = tab !== 'file' && !item && text.length > textLimit
+  const action = item ? '发送作品' : tab === 'file' ? '发送文件' : isTask ? '确认交办任务' : '发送文字'
+  const blocked =
+    busy ||
+    tooLong ||
+    (!!request.remoteTask && (!linked?.origin || linked.sourceUnavailable)) ||
+    (!item && (tab === 'file' ? !file : !text.trim()))
+
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    if (tab === 'file') fileButton.current?.focus()
+    else {
+      const editor = field.current
+      editor?.focus()
+      if (editor) editor.setSelectionRange(editor.value.length, editor.value.length)
+    }
+  }, [tab, text])
+  const changeTab = (next: SendMode) => {
+    if (useSend.getState().busy || next === tab) return
+    setError('')
+    moveFocus.current = true
+    setTab(next)
+  }
+  const bring = () => {
+    if (useSend.getState().busy || included || !other.trim()) return
+    if (text.length + (text ? 2 : 0) + other.length > textLimit) {
+      setError('合并后会超过 60,000 字符，请先缩短草稿。两边的内容都已保留。')
+      return
+    }
+    setError('')
+    moveFocus.current = true
+    put(text ? text + '\n\n' + other : other)
+  }
   const send = async () => {
-    if (!peer) return
-    setBusy(true)
+    if (!peer || blocked || useSend.getState().busy || !current()) return
+    useSend.setState({ busy: true })
     setError('')
     try {
       const progress = (sent: number, n: number) => showProgress('正在传输 ' + sent + ' / ' + n)
       if (item) {
         showProgress('正在打包作品')
         const { exportStudioItem } = await import('../studio/transfer')
-        const bytes = await exportStudioItem(item.id, scope())
+        if (!current()) return
+        const bytes = await exportStudioItem(item.id, owner)
+        if (!current()) return
         await sendFile(peer, item.title + '.lywork', 'application/zip', bytes, progress)
-      } else if (tab === 'file' && file) {
-        if (!file.size || file.size > MAX_TRANSFER) throw new Error('请选择 1 字节至 16 MB 的文件。')
+      } else if (tab === 'file') {
+        if (!file || !file.size || file.size > MAX_TRANSFER)
+          throw new Error('请选择 1 字节至 16 MB 的文件。')
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        if (!current()) return
         await sendFile(
           peer,
           file.name,
           file.type || 'application/octet-stream',
-          new Uint8Array(await file.arrayBuffer()),
+          bytes,
           progress,
           request.remoteTask,
         )
       } else if (tab === 'task') {
-        await newRemoteTask(peer, text, mode, skill)
+        await newRemoteTask(peer, task, mode, skill)
+        if (!current()) return
         if (request.task?.fromHome && ui().page === 'home' && ui().draft === request.task.text)
           show({ draft: '' })
-      } else await sendText(peer, text, request.note?.title)
+      } else await sendText(peer, message, request.note?.title)
+      if (!current()) return
       toast(item || tab === 'file' ? '已发送给 ' + peer.name : '已加入发送队列 · ' + peer.name)
       closeSend()
     } catch (e) {
       setError(safeError(e))
     } finally {
-      setBusy(false)
+      if (current()) useSend.setState({ busy: false })
       showProgress('')
     }
   }
   return (
     <Modal
       title={request.remoteTask ? '发文件给原设备' : item ? '发送作品' : '发送到其他设备'}
-      hint={
-        request.remoteTask
-          ? '单独发送文件，不会提交给模型或自动执行任务。'
-          : '可在同一局域网或已配对的账号设备间传递。'
-      }
+      hint={request.remoteTask ? '单独发送文件，不会提交给模型或自动执行任务。' : undefined}
       close={closeSend}
+      extra="ly-handoff-drafts"
       foot={
         peer ? (
           <button
             className="btn primary"
-            disabled={
-              busy ||
-              (!!request.remoteTask && (!linked?.origin || linked.sourceUnavailable)) ||
-              (!item && (tab === 'file' ? !file : !text.trim()))
-            }
+            type="button"
+            disabled={blocked}
+            aria-busy={busy}
             onClick={() => void send()}
           >
             {busy ? <Spinner /> : <Send size={16} />}
-            {progress || '发送'}
+            {progress || (busy ? '正在发送…' : action)}
           </button>
         ) : undefined
       }
@@ -172,6 +231,7 @@ function SendContent({ request }: { request: ShareRequest }) {
           <p>请先在两端打开「设备接力」并完成配对。</p>
           <button
             className="btn primary"
+            disabled={busy}
             onClick={() => {
               closeSend()
               go('link')
@@ -210,9 +270,16 @@ function SendContent({ request }: { request: ShareRequest }) {
                   <p>将发送完整文件，请检查其中的个人资料。对方可在原对话或「设备接力」中接收。</p>
                 </div>
               ) : (
-                <div className="switch-tabs">
+                <div className="switch-tabs" role="group" aria-label="发送方式">
                   {(['text', 'task', 'file'] as const).map((t, i) => (
-                    <button key={t} data-active={t === tab} onClick={() => setTab(t)}>
+                    <button
+                      key={t}
+                      type="button"
+                      data-active={t === tab}
+                      aria-pressed={t === tab}
+                      disabled={busy}
+                      onClick={() => changeTab(t)}
+                    >
                       {['发文字', '交办任务', '发文件'][i]}
                     </button>
                   ))}
@@ -220,8 +287,20 @@ function SendContent({ request }: { request: ShareRequest }) {
               )}
               {tab === 'file' ? (
                 <>
-                  <input type="file" hidden ref={picker} onChange={(e) => setFile(e.target.files?.[0])} />
-                  <button className="btn" disabled={busy} onClick={() => picker.current?.click()}>
+                  <input
+                    type="file"
+                    hidden
+                    disabled={busy}
+                    ref={picker}
+                    onChange={(e) => setFile(e.target.files?.[0])}
+                  />
+                  <button
+                    ref={fileButton}
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => picker.current?.click()}
+                  >
                     <Paperclip size={15} />
                     {file ? short(file.name, 26) : '选择 16 MB 内的文件'}
                   </button>
@@ -232,38 +311,75 @@ function SendContent({ request }: { request: ShareRequest }) {
                   )}
                 </>
               ) : (
-                <textarea
-                  className="input"
-                  rows={6}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder={tab === 'task' ? '希望另一台设备完成什么？' : '输入要发送的内容'}
-                />
+                <div className="ly-handoff-body">
+                  <div className="ly-handoff-tip">
+                    <small id={description} role="status">
+                      {isTask ? '对方可能自动执行并计费。' : '仅发送文字，不会自动执行。'}
+                    </small>
+                    {!!other.trim() && (
+                      <button type="button" disabled={busy || included} onClick={bring}>
+                        {included ? '已包含' : text ? '追加' : '带入'}
+                        {source}
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    key={tab}
+                    ref={field}
+                    className="input"
+                    rows={isTask ? 4 : 5}
+                    aria-label={isTask ? '交办任务要求' : '要发送的文字'}
+                    aria-describedby={description}
+                    disabled={busy}
+                    value={text}
+                    onChange={(e) => {
+                      setError('')
+                      put(e.target.value)
+                    }}
+                    placeholder={isTask ? '希望另一台设备完成什么？' : '输入要发送的内容'}
+                  />
+                  {error && (
+                    <small className="danger" role="alert">
+                      {error}
+                    </small>
+                  )}
+                  {tooLong && (
+                    <small className="danger" role="alert">
+                      当前草稿超过 60,000 字符，请缩短后再发送。
+                    </small>
+                  )}
+                </div>
               )}
               {tab === 'task' && (
                 <>
-                  <Field label="使用原设备的内置技能">
-                    <select value={skill} onChange={(e) => selectSkill(e.target.value)}>
-                      <option value="">通用助手</option>
-                      {builtin.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.group} · {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field
-                    label="在对方设备上执行"
-                    hint="使用接收端选定的模型并计入其费用。只发送任务文字和技能名称，密钥标记会被隐藏。接收端需保持灵元运行。"
-                  >
-                    <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-                      {Object.entries(modeLabels).map(([k, v]) => (
-                        <option value={k} key={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
+                  <div className="ly-handoff-settings">
+                    <Field label="对方设备的技能">
+                      <select disabled={busy} value={skill} onChange={(e) => selectSkill(e.target.value)}>
+                        <option value="">通用助手</option>
+                        {builtin.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.group} · {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="执行模式">
+                      <select
+                        disabled={busy}
+                        value={mode}
+                        onChange={(e) => setMode(e.target.value as Mode)}
+                      >
+                        {Object.entries(modeLabels).map(([k, v]) => (
+                          <option value={k} key={k}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </div>
+                  <small className="footnote">
+                    使用对方模型，仅发送要求、模式和技能。密钥标记会被隐藏。
+                  </small>
                   {peer && !peer.online && (
                     <p className="footnote">该设备暂时离线，恢复连接后再投递。过期的指令不会自动执行。</p>
                   )}
@@ -271,7 +387,7 @@ function SendContent({ request }: { request: ShareRequest }) {
               )}
             </>
           )}
-          {errorCaption(error)}
+          {(item || tab === 'file') && errorCaption(error)}
         </div>
       )}
     </Modal>
