@@ -12,12 +12,13 @@ import {
   FileText,
   Filter,
   MessageCircle,
+  MessagesSquare,
   Pin,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react'
-import { safeError, short, when } from '../../core/app'
+import { safeError, short, threadById, useData, when } from '../../core/app'
 import { selected } from '../../core/material'
 import type { Attachment } from '../../core/types'
 import MaterialPreview from '../../ui/MaterialPreview'
@@ -26,6 +27,9 @@ import { fileMatches, fileQuery, type ProjectQuote } from './project'
 import { DocumentRange } from './DocumentRange'
 import { documentGroup } from '../../code/project-documents'
 import { useProjectFiles } from './useProjectFiles'
+import { localDestination, useHistory } from './useHistory'
+import { readReply, readTranscript, normal, sample, wordsFor } from './history'
+import ChatQuote, { chatTime, type ChatSelection } from './ChatQuote'
 import { CodeRange } from './CodeRange'
 import { Modal, Spinner, errorCaption } from '../../ui/primitives'
 import { kinds, records, suggestions, textOf, type Source, type Group } from './catalog'
@@ -40,7 +44,21 @@ type Props = {
   keys: RefObject<((key: string) => void) | undefined>
   finish: (result?: ReturnType<typeof placeAt>) => void
 }
-const icons = { 笔记: BookOpen, 作品: FileText, 回复: MessageCircle, 代码: Code2, 文字稿: AudioLines }
+const icons = {
+  笔记: BookOpen,
+  作品: FileText,
+  回复: MessageCircle,
+  对话: MessagesSquare,
+  代码: Code2,
+  文字稿: AudioLines,
+}
+
+function hitText(item: Source, term: string) {
+  if (item.group === '对话') return item.content
+  const hay = normal(item.content)
+  const key = wordsFor(term).find((word) => hay.includes(word))
+  return sample(item.content, key ? hay.indexOf(key) : 0)
+}
 
 function measure(area: HTMLTextAreaElement, panel: HTMLElement) {
   const space = window.visualViewport
@@ -86,6 +104,9 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   const [sourceIssue, alert] = useState('')
   const [focus, move] = useState(0)
   const [reading, read] = useState<{ item: Source; file: Attachment; code?: ProjectQuote }>()
+  const [chat, quote] = useState<ChatSelection>()
+  const originThread = reading?.item.origin?.thread
+  const original = useData((s) => (originThread ? s.threads.find((t) => t.id === originThread) : undefined))
   const placed = useRef<ReturnType<typeof placeAt> | undefined>(undefined)
   const alive = useRef(true)
   const panel = useRef<HTMLDivElement>(null)
@@ -93,14 +114,16 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   const term = wide ? search : session.query
   const editorOnly = wide && !specific && !!tabs && tabs === project.editor?.lease
   const codeOnly = (specific || editorOnly) && kind === '代码'
-  const pending = !codeOnly && (!base || waiting)
+  const history = useHistory(session, term, kind)
+  const historyOnly = kind === '对话' || kind === '回复'
+  const pending = history.pending || (!codeOnly && !historyOnly && (!base || waiting))
   const query = useMemo(() => fileQuery(term), [term])
   const choices = useMemo(
     () =>
       codeOnly
         ? fileMatches(project.files, query)
-        : suggestions([...(base?.rows ?? []), ...works, ...project.files], term, kind),
-    [base, works, term, kind, query, codeOnly, project.files],
+        : suggestions([...(base?.rows ?? []), ...history.rows, ...works, ...project.files], term, kind),
+    [base, works, term, kind, query, codeOnly, project.files, history.rows],
   )
   // Load the local summary index before enabling keyboard selection. A title match
   // from that index can rank above a recent message.
@@ -108,12 +131,18 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   const active = Math.min(focus, Math.max(0, shown.length - 1))
   const filters = [
     ...(specific ? ['代码' as const] : []),
-    ...kinds.filter((g) => g !== '代码' && (g !== '本项目' || !!session.project)),
+    ...kinds.filter(
+      (g) =>
+        g !== '代码' &&
+        (g !== '本项目' || !!session.project) &&
+        (g !== '对话' || history.available) &&
+        (g !== '回复' || history.local),
+    ),
   ]
   if (wide && project.editor) filters.splice(1, 0, '代码')
   function selectGroup(next: Group) {
     showTabs(next === '代码' ? project.editor?.lease : undefined)
-    if (next !== '代码' && !base) initialize(records(session.project))
+    if (next !== '代码' && next !== '对话' && next !== '回复' && !base) initialize(records(session.project))
     filter(next)
     fail('')
   }
@@ -156,7 +185,7 @@ export default function Chooser({ session, area, keys, finish }: Props) {
     }
   }, [base])
   useLayoutEffect(() => {
-    if (wide || reading) return
+    if (wide || reading || chat) return
     const node = panel.current,
       entry = area.current
     if (!node || !entry) return
@@ -176,17 +205,53 @@ export default function Chooser({ session, area, keys, finish }: Props) {
       screen?.removeEventListener('resize', update)
       screen?.removeEventListener('scroll', update)
     }
-  }, [area, wide, reading])
+  }, [area, wide, reading, chat])
   useLayoutEffect(() => {
     more(50)
     move(0)
     if (list.current) list.current.scrollTop = 0
   }, [term, kind, wide])
+  const replyText = (item: Source) => {
+    const origin = item.origin
+    if (!origin?.answer || !stillHere(session) || !localDestination(session)) return ''
+    return readReply(threadById(origin.thread), origin.answer, item.name)
+  }
+  const verifyReply = (item: Source, preview = false) => {
+    if (!item.origin) return item
+    const content = replyText(item)
+    if (!content || (!preview && content !== item.content))
+      throw Error('原回复或当前对话已变化，请重新选择。')
+    return { ...item, content }
+  }
+  useLayoutEffect(() => {
+    if (!reading?.item.origin) return
+    const { item } = reading
+    if (
+      !history.local ||
+      !original ||
+      !item.origin?.answer ||
+      readReply(original, item.origin.answer, item.name) !== item.content
+    ) {
+      read(undefined)
+      fail('原回复已变化或不再可用，请重新选择。')
+    }
+  }, [original, reading, history.local])
   const pick = async (item: Source) => {
     if (loading) return
     fail('')
     load(item.key)
     try {
+      if (item.group === '对话') {
+        if (!item.origin || !localDestination(session) || !stillHere(session)) return
+        const thread = item.origin.thread
+        quote({
+          thread,
+          query: item.origin.bodyQuery ?? term,
+          transcript: readTranscript(threadById(thread)),
+        })
+        return
+      }
+      item = verifyReply(item, true)
       const code = item.file ? await project.read(item.file, query) : undefined
       const file = code?.file ?? (await textOf(item))
       if (!alive.current || !stillHere(session)) return
@@ -208,6 +273,10 @@ export default function Chooser({ session, area, keys, finish }: Props) {
     if (all) selectGroup('全部')
     find(session.query)
     open(true)
+  }
+  const browseChats = () => {
+    selectGroup('对话')
+    browse()
   }
   async function refresh() {
     if (loading) return
@@ -231,10 +300,11 @@ export default function Chooser({ session, area, keys, finish }: Props) {
     openFolders({ intent: 'bind', threadId: session.thread, folderId: project.folder.id })
   }
   const keyPress = (key: string) => {
-    if (loading || reading || pending) return
+    if (loading || reading || pending || chat) return
     if (codeOnly && query.invalid) return
     if (key === 'Enter' || key === 'Tab') {
       if (shown[active]) void pick(shown[active])
+      else if (!wide && codeOnly && key === 'Tab' && history.available) browseChats()
       else if (!wide) browse()
       return
     }
@@ -261,6 +331,25 @@ export default function Chooser({ session, area, keys, finish }: Props) {
     placed.current = result
   }
   const code = reading?.code
+  if (chat)
+    return (
+      <ChatQuote
+        source={chat}
+        close={() => {
+          quote(undefined)
+          if (!wide)
+            requestAnimationFrame(() => {
+              if (stillHere(session)) area.current?.focus({ preventScroll: true })
+            })
+        }}
+        attach={(file) => {
+          if (!alive.current || !stillHere(session) || !localDestination(session))
+            throw Error('当前草稿已变化，请重新选择。')
+          insert(file, false)
+          finish(placed.current)
+        }}
+      />
+    )
   if (reading)
     return (
       <MaterialPreview
@@ -279,14 +368,24 @@ export default function Chooser({ session, area, keys, finish }: Props) {
                   <CodeRange source={code} control={control} />
                 )
             : undefined,
-          check: code ? (file, value, inline) => project.attach(code, file, value, inline) : undefined,
+          check: code
+            ? (file, value, inline) => project.attach(code, file, value, inline)
+            : reading.item.origin
+              ? async (_, value) => {
+                  verifyReply(reading.item)
+                  return value
+                }
+              : undefined,
         }}
         change={(file) => insert(file, false)}
         close={() => {
           if (placed.current) finish(placed.current)
           else {
             read(undefined)
-            if (!wide) requestAnimationFrame(() => area.current?.focus({ preventScroll: true }))
+            if (!wide)
+              requestAnimationFrame(() => {
+                if (stillHere(session)) area.current?.focus({ preventScroll: true })
+              })
           }
         }}
       />
@@ -339,8 +438,8 @@ export default function Chooser({ session, area, keys, finish }: Props) {
                     (query.lines.to === query.lines.from ? '' : '–' + query.lines.to) +
                     (item.file.kind === 'document' ? ' ' + documentGroup(item.file.path) : '')
                   : ''}
-                {item.project ? ' · 本项目' : ''}
-                {item.group !== '代码' && ' · ' + when(item.time)}
+                {item.project && !item.label.includes('同文件夹') ? ' · 本项目' : ''}
+                {item.group !== '代码' && ' · ' + (item.origin ? chatTime(item.time) : when(item.time))}
                 {wide && item.tags ? ' · ' + short(item.tags, 30) : ''}
               </small>
               {item.file && item.file.path !== item.file.basename && (
@@ -348,7 +447,11 @@ export default function Chooser({ session, area, keys, finish }: Props) {
                   {item.file.path}
                 </span>
               )}
-              {wide && item.content && <span>{short(item.content.replace(/\s+/g, ' '), 130)}</span>}
+              {item.origin ? (
+                <span className={wide ? '' : 'ly-at-chat-hit'}>{hitText(item, term)}</span>
+              ) : (
+                wide && item.content && <span>{short(item.content.replace(/\s+/g, ' '), 130)}</span>
+              )}
             </span>
             {item.key === loading ? (
               <Spinner />
@@ -375,7 +478,7 @@ export default function Chooser({ session, area, keys, finish }: Props) {
                 : '当前没有可用资料。可先保存笔记、文稿或回复。'}
         </p>
       )}
-      {!codeOnly && sourceIssue && errorCaption(sourceIssue)}
+      {!codeOnly && !historyOnly && sourceIssue && errorCaption(sourceIssue)}
       {codeOnly && project.truncated && (
         <p className="ly-at-empty">项目清单只包含部分文件，可在编程台检查其他路径。</p>
       )}
@@ -401,13 +504,23 @@ export default function Chooser({ session, area, keys, finish }: Props) {
   if (wide)
     return (
       <Modal
-        title={editorOnly ? '引用编程台内容' : codeOnly ? '引用项目文件' : '从本机选取文字'}
+        title={
+          editorOnly
+            ? '引用编程台内容'
+            : codeOnly
+              ? '引用项目文件'
+              : kind === '对话'
+                ? '查找本机对话'
+                : '从本机选取文字'
+        }
         hint={
           editorOnly
             ? '「' + project.editor!.name + '」 · 仅显示编程台已打开的标签和选段。不会关联文件夹。'
             : codeOnly
               ? '仅搜索「' + project.folder?.name + '」的文件名和相对路径。选中后才读取，预览只在本机显示。'
-              : '按名称或摘要查找，选中后可以核对原文。搜索和预览只在本机进行。'
+              : kind === '对话'
+                ? '按标题、提问或回答查找。选取问答或片段后再加入草稿。'
+                : '按名称或摘要查找，选中后可以核对原文。搜索和预览只在本机进行。'
         }
         extra="ly-at-library"
         close={() => finish()}
@@ -416,12 +529,17 @@ export default function Chooser({ session, area, keys, finish }: Props) {
           <Search size={16} />
           <input
             aria-label="查找可引用的资料"
+            maxLength={historyOnly ? 600 : undefined}
             placeholder={
               codeOnly
                 ? specific && project.project?.kind === 'desktop'
                   ? '文件名、路径、报告.pdf:2-5 或 app.ts:8-16'
                   : '文件名、路径或 app.ts:8-16'
-                : '查找笔记、作品和回复'
+                : kind === '对话'
+                  ? '查找标题、提问或回答'
+                  : history.available
+                    ? '查找对话、笔记、作品和回复'
+                    : '查找笔记、作品和回复'
             }
             autoFocus
             type="search"
@@ -457,10 +575,14 @@ export default function Chooser({ session, area, keys, finish }: Props) {
           <p className="footnote">
             可引用磁盘或内置项目中的已保存版本。文件有草稿时优先读取未保存内容。添加前可选取行号、编辑副本或遮去常见标识。
           </p>
+        ) : historyOnly ? (
+          <p className="footnote">
+            {kind === '回复' ? '单条回复按最近 700 条查找。' : ''}
+            跳过私密、归档、跨设备、窗口操作和未完成的问答。
+          </p>
         ) : (
           <p className="footnote">
-            回复取最近 700 条未归档的本机模型回答，跳过写作修订建议。作品按标题和摘要匹配。工作簿、PDF
-            和文献资料可能含私人内容，请先挑选需要的文字。
+            作品按标题和摘要匹配。工作簿、PDF 和文献资料可能含私人内容，请先挑选需要的文字。
           </p>
         )}
       </Modal>
@@ -489,6 +611,11 @@ export default function Chooser({ session, area, keys, finish }: Props) {
         </span>
         <div className="row">
           {refreshButton}
+          {history.available && (
+            <button type="button" className="text-btn" onClick={browseChats}>
+              对话
+            </button>
+          )}
           <button className="text-btn" onClick={() => browse(true)}>
             <Filter size={13} />
             全部资料

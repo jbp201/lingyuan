@@ -9,6 +9,7 @@ export const entries: [string, string, string, PageId, string][] = [
     'home',
     '打开工作台',
   ],
+  ['chat-quotes', '引用旧对话', '搜历史问答、跨轮选段、只附本轮', 'home', '打开对话'],
   ['conversation-context', '对话上下文', '下次提问、请求回查和本机整理', 'home', '打开对话'],
   ['turn-outline', '对话目录', '按轮定位问题、交付和未完成任务，返回原阅读位置', 'home', '打开对话'],
   ['answer-review', '交叉复核', '核对原句、选择模型和技能、把意见加到原草稿', 'home', '打开对话'],

@@ -1,0 +1,300 @@
+.ly-at-choice[data-kind='对话'] .ly-at-icon {
+  color: var(--accent);
+}
+.ly-at-picker .ly-at-label > .ly-at-chat-hit {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.ly-at-picker header > .row > .text-btn {
+  padding-inline: 5px;
+}
+.ly-chat-excerpts .modal-title {
+  padding-bottom: 10px;
+}
+.ly-chat-excerpts .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding-block: 4px 14px;
+}
+.ly-chat-excerpts .modal-foot {
+  justify-content: space-between;
+}
+.ly-chat-excerpts :is(.search-box, .ly-chat-range-bar, .ly-chat-caption, .ly-chat-count) {
+  flex-shrink: 0;
+}
+.ly-chat-excerpts .search-box input {
+  min-width: 0;
+  flex: 1;
+}
+.ly-chat-excerpts .search-box input::-webkit-search-cancel-button {
+  display: none;
+}
+.ly-chat-excerpts label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  min-width: 0;
+}
+.ly-chat-excerpts input[type='checkbox'] {
+  flex: none;
+  accent-color: var(--accent);
+  inline-size: 16px;
+  block-size: 16px;
+  cursor: pointer;
+  margin: 0;
+}
+.ly-chat-excerpts :is(button, textarea, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ly-chat-caption,
+.ly-chat-pieces,
+.ly-chat-range-text,
+.ly-chat-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ly-chat-caption strong,
+.ly-chat-review strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 590;
+}
+.ly-chat-caption strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ly-chat-excerpts small,
+.ly-chat-rounds time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-chat-count,
+.ly-chat-range-bar,
+.ly-chat-rounds header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 28px;
+  flex-wrap: wrap;
+}
+.ly-chat-count {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-chat-count .error-caption {
+  flex-basis: 100%;
+}
+.ly-chat-rounds,
+.ly-chat-paragraphs {
+  min-height: 90px;
+  max-height: min(48dvh, 500px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 4px;
+}
+.ly-chat-rounds article {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ly-chat-rounds article + article {
+  margin-top: 10px;
+}
+.ly-chat-rounds header {
+  background: var(--panel);
+  padding: 4px 12px;
+}
+.ly-chat-rounds header label {
+  min-height: 31px;
+  color: var(--muted);
+}
+.ly-chat-rounds article > section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding: 0 8px 0 12px;
+}
+.ly-chat-rounds article > section label,
+.ly-chat-paragraphs label {
+  align-items: flex-start;
+  flex: 1;
+  padding: 10px 0;
+  line-height: 1.56;
+}
+.ly-chat-rounds article > section input,
+.ly-chat-paragraphs input {
+  margin-top: 2px;
+}
+.ly-chat-rounds article > section label > span {
+  min-width: 0;
+}
+.ly-chat-rounds article > section b {
+  font-weight: 590;
+}
+.ly-chat-rounds article > section small {
+  margin-inline-start: 7px;
+  color: var(--accent);
+}
+.ly-chat-rounds article > section label > span > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 2px;
+  font-size: 14px;
+}
+.ly-chat-rounds .text-btn {
+  padding: 5px;
+  min-height: 37px;
+}
+.ly-chat-excerpts [data-picked='true'] {
+  background: color-mix(in srgb, var(--accent-soft) 65%, var(--surface));
+}
+.ly-chat-paragraphs label {
+  border-radius: 9px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.ly-chat-paragraphs label + label {
+  margin-top: 8px;
+}
+.ly-chat-range-text,
+.ly-chat-review {
+  flex: none;
+  gap: 10px;
+}
+.sheet-modal.ly-chat-excerpts .modal-scroll textarea {
+  width: 100%;
+  height: clamp(128px, 34dvh, 340px);
+  resize: vertical;
+  padding: 12px;
+  color: var(--text);
+  background: var(--panel);
+  border-radius: 12px;
+  font: 14px/1.72 var(--sans);
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+.sheet-modal.ly-chat-excerpts .modal-scroll .ly-chat-review textarea {
+  height: clamp(160px, 46dvh, 510px);
+}
+.ly-chat-pieces {
+  flex: none;
+  font-size: 13px;
+}
+.ly-chat-pieces button {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 8px;
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--panel);
+}
+.ly-chat-pieces button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.ly-chat-pieces button svg {
+  flex: none;
+}
+@media (hover: hover) {
+  .ly-chat-excerpts [data-picked='false']:hover,
+  .ly-chat-pieces button:hover {
+    background: var(--hover);
+  }
+}
+@media (max-width: 550px), (pointer: coarse) {
+  .ly-chat-excerpts .text-btn,
+  .ly-chat-rounds header label,
+  .ly-chat-pieces button {
+    min-height: 40px;
+  }
+  .ly-chat-excerpts .modal-foot .btn {
+    min-height: 42px;
+    padding-inline: 12px;
+  }
+  .ly-chat-rounds,
+  .ly-chat-paragraphs {
+    padding-right: 0;
+  }
+  .ly-chat-excerpts input[type='checkbox'] {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+}
+@media (max-width: 550px) {
+  .sheet-modal.ly-chat-excerpts {
+    width: calc(100vw - 18px);
+    max-height: 92dvh;
+  }
+  .ly-chat-excerpts .modal-scroll,
+  .ly-chat-excerpts .modal-title,
+  .ly-chat-excerpts .modal-foot {
+    padding-inline: 13px;
+  }
+  .ly-chat-excerpts .modal-title {
+    padding-block: 13px 6px;
+  }
+  .ly-chat-excerpts .modal-foot {
+    padding-block: 11px;
+  }
+  .ly-chat-excerpts .modal-scroll {
+    gap: 6px;
+  }
+  .ly-chat-rounds article > section {
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .ly-chat-excerpts .ly-chat-count {
+    font-size: 12px;
+  }
+  .ly-chat-caption small {
+    font-size: 11px;
+  }
+  .ly-chat-rounds .text-btn {
+    padding: 5px 3px;
+  }
+  .ly-at-picker header > .row > .text-btn {
+    padding-inline: 3px;
+  }
+}
+@media (max-height: 480px) {
+  .ly-chat-excerpts .modal-scroll {
+    display: block;
+  }
+  .ly-chat-excerpts .modal-scroll > * + * {
+    margin-top: 6px;
+  }
+  .ly-chat-rounds,
+  .ly-chat-paragraphs {
+    max-height: none;
+    overflow: visible;
+  }
+}

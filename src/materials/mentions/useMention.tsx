@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { Project, Thread } from '../../core/types'
-import { scope, show, ui, threadById } from '../../core/app'
+import { scope, show, ui, threadById, useStoreStatus } from '../../core/app'
 import { findSpan, type Span } from './find'
 const Chooser = lazy(() => import('./Chooser'))
 
@@ -29,13 +29,16 @@ function boundFolder(thread?: string) {
   return !target?.origin ? target?.workspace : undefined
 }
 export const stillHere = (session: Session) =>
+  useStoreStatus.getState().ready &&
   scope() === session.owner &&
   ui().page === session.page &&
   ui().thread === session.thread &&
+  (!session.project || ui().project === session.project.id) &&
   boundFolder(session.thread)?.id === session.folder?.id &&
   ui().draft === session.draft
 
 export function useMention({ draft, area, project, disabled, remote, thread, menu, folder }: Options) {
+  const owner = useStoreStatus((s) => (s.ready ? s.scope : undefined))
   const [target, set] = useState<Session>()
   const keys = useRef<((key: string) => void) | undefined>(undefined)
   const live =
@@ -44,7 +47,8 @@ export function useMention({ draft, area, project, disabled, remote, thread, men
     !menu &&
     target.thread === thread &&
     draft === target.draft &&
-    target.owner === scope() &&
+    target.owner === owner &&
+    target.page === ui().page &&
     target.folder?.id === folder?.id &&
     target.project?.id === project?.id &&
     target.remote === remote
@@ -82,6 +86,37 @@ export function useMention({ draft, area, project, disabled, remote, thread, men
     })
   }
   const pressed = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      owner &&
+      owner === scope() &&
+      !live &&
+      !disabled &&
+      !menu &&
+      remote === undefined &&
+      !draft &&
+      !e.currentTarget.value &&
+      e.key === 'Backspace' &&
+      !e.shiftKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.metaKey &&
+      !e.nativeEvent.isComposing &&
+      !e.repeat
+    ) {
+      const current = ui()
+      const last = current.attachments.at(-1)
+      if (
+        current.thread === thread &&
+        !current.draft &&
+        last?.kind === 'file' &&
+        last.id.startsWith('lyquote_')
+      ) {
+        e.preventDefault()
+        e.stopPropagation()
+        show({ attachments: current.attachments.slice(0, -1) })
+        return true
+      }
+    }
     if (!live || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false
     const key = e.key
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) {
@@ -98,6 +133,10 @@ export function useMention({ draft, area, project, disabled, remote, thread, men
   useEffect(() => {
     if (target && !live) close()
   }, [target, live])
+  useEffect(() => {
+    window.addEventListener('lingyuan:scope-leave', close)
+    return () => window.removeEventListener('lingyuan:scope-leave', close)
+  }, [])
   useEffect(() => {
     if (!live) return
     const dismiss = (e: PointerEvent) => {

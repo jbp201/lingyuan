@@ -2,9 +2,10 @@ import { data, scope } from '../../core/app'
 import type { Attachment, Project } from '../../core/types'
 import type { StudioSummary } from '../../studio/contract'
 import type { FileChoice } from './project'
+import { localThread, turns, type Origin } from './history'
 import { snapshotText, textLimit } from '../text'
 
-export const kinds = ['全部', '本项目', '笔记', '作品', '回复', '代码', '文字稿'] as const
+export const kinds = ['全部', '本项目', '对话', '笔记', '作品', '回复', '代码', '文字稿'] as const
 export type Group = (typeof kinds)[number]
 export type Source = {
   key: string
@@ -18,6 +19,7 @@ export type Source = {
   pinned?: boolean
   load?: () => Promise<string>
   file?: FileChoice
+  origin?: Origin
 }
 const workNames = { document: '文稿', sheet: '工作簿', slides: '演示', research: '题录', pdf: 'PDF' }
 export function records(project?: Project) {
@@ -44,35 +46,12 @@ export function records(project?: Project) {
       pinned: (!gone.has(key) && pin.has(key)) || n.pinned,
     })
   }
-  const recent = threads.filter((t) => !t.origin && !t.archived).sort((a, b) => b.updated - a.updated)
-  let replies = 0
-  for (const t of recent) {
-    const inside = !!project && t.project === project.id
-    if (replies >= 700 && !inside) continue
-    for (let i = t.entries.length - 1; i >= 0; i--) {
-      const entry = t.entries[i]
-      if (inside)
-        for (const artifact of entry.artifacts || []) linked.add(artifact.kind + ':' + artifact.id)
-      if (
-        entry.role !== 'assistant' ||
-        entry.state !== 'done' ||
-        !entry.text?.trim() ||
-        entry.writingResult
-      )
-        continue
-      if (replies >= 700) continue
-      replies++
-      rows.push({
-        key: 'answer:' + entry.id,
-        name: t.title || '灵元回复',
-        label: '回复',
-        group: '回复',
-        time: entry.at,
-        content: entry.text,
-        project: inside,
-      })
+  if (project)
+    for (const t of threads) {
+      if (t.project !== project.id || !localThread(t)) continue
+      for (const { a } of turns(t))
+        for (const artifact of a.artifacts || []) linked.add(artifact.kind + ':' + artifact.id)
     }
-  }
   const extend = (works: StudioSummary[]) =>
     works.map<Source>((it) => {
       const key = it.kind + ':' + it.id
@@ -101,7 +80,8 @@ export function suggestions(all: Source[], terms: string, group: Group) {
   for (const item of all) {
     if (group === '本项目' ? !item.project : group !== '全部' && group !== item.group) continue
     let weight = Number(!!item.project) * 14 + Number(!!item.pinned) * 10
-    if (keys.length) {
+    if (item.origin?.score !== undefined) weight += item.origin.score
+    else if (keys.length) {
       const name = normal(item.name)
       let tags: string | undefined, body: string | undefined
       for (const word of keys) {
@@ -121,6 +101,7 @@ export function suggestions(all: Source[], terms: string, group: Group) {
   return ranked.sort((a, b) => b.weight - a.weight || b.item.time - a.item.time).map((r) => r.item)
 }
 export async function textOf(item: Source): Promise<Attachment> {
+  if (item.group === '对话') throw Error('请先选择所需的问答或段落。')
   if (item.file) throw Error('请在原项目中选择代码范围。')
   const raw = item.load ? await item.load() : item.content
   const text = raw.replace(/\r\n?/g, '\n')
