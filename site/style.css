@@ -269,3 +269,13 @@ footer>div a{font-size:13px}
  #example-download{width:100%;min-width:0;padding:14px;min-height:86px}
  #example-note{margin-top:12px}
 }
+/* The sample library remains available at its original links. */
+details.examples{padding:20px 0 28px;scroll-margin-top:24px}
+details.examples>summary{display:flex;align-items:center;gap:14px;font-size:17px;line-height:1.45;font-weight:650;cursor:pointer;min-height:50px;list-style:none}
+details.examples>summary::-webkit-details-marker{display:none}
+details.examples>summary span{font-size:14px;font-weight:400;color:var(--muted)}
+details.examples>summary:after{content:"＋";margin-left:auto;font-size:22px;font-weight:450}
+details.examples[open]>summary:after{content:"−"}
+details.examples[open]>summary{margin-bottom:26px}
+details.examples .keep-tools{scroll-margin-top:24px}
+@media(max-width:620px){details.examples>summary span{display:none}}

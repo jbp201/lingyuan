@@ -44,3 +44,12 @@
 - [New API 用户日志导出](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/controller/log.go)在逐条传输后返回最终状态和总数。灵元核对这个数目后再生成用量分析，按[记录类型](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/model/log.go)分开消费、退款与错误。
 - [Open WebUI Notes](https://docs.openwebui.com/features/notes/)、[ChatGPT for Word](https://help.openai.com/zh-hans-cn/articles/20001526-chatgpt-for-word) 和 [Gemini Canvas](https://support.google.com/gemini/answer/16047321?co=GENIE.Platform%3DAndroid&hl=en-SC) 为对话与稿件之间的切换提供了参考。灵元从本机作品直接打开并排写作，按选段独立发送，保留旧稿与逐处取舍后的实际文字。
 - [WorkBuddy 的创建任务流程](https://www.codebuddy.ai/docs/zh/workbuddy/Create-Task)、[Open WebUI 的提示词变量](https://docs.openwebui.com/features/prompts/)与 [Dify 的用户输入](https://docs.dify.ai/en/cloud/use-dify/nodes/user-input)提供了复用输入和文件选择的参考。灵元把角色、固定要求和交付格式保存在本机模板中，各次运行重新选择项目和材料。
+
+## 2026 年 12 月 30 日的迭代
+
+本轮对照 [DeepSeek Harness v0.4.1-alpha.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.1) 的公开实现，按版本提交固定参考位置。
+
+- [会话权限控件](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx)与[新会话默认项](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-permission-presets/src/client/PermissionRow.tsx)处理不同作用域。灵元把项目文件权限放到对话和编程助手输入区，始终显示三档。只有当前项目写入可以设为直接执行，命令、仓库操作和外部窗口仍单独核对。
+- [变更与交付文件](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-deliverables/README.zh.md)把每轮实际产物和操作进度区分开。灵元从本机写入记录生成路径列表，对应文件可直接打开差异。独立作品、另存、项目写入与本地提交分别有回执。
+- [工作区会话导航](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-workspace/src/client/index.ts)和 [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) 都把持续任务及相关上下文组织在一起。灵元里，同目录的对话共用实际文件，各自保留模型、思考与权限。业务项目空间也可独立使用。
+- 文件夹的版本控制使用真实 Git。[MinGit](https://gitforwindows.org/mingit) 提供 Windows 应用可随包分发的命令行环境。[获取](https://git-scm.com/docs/git-fetch)和[快进](https://git-scm.com/docs/git-merge)分开核对，推送仅允许指定的单个分支。关于启用独立工作树配置的普通主仓，参见 [Git 工作树配置](https://git-scm.com/docs/git-worktree)。

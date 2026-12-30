@@ -7,6 +7,9 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  projectFiles:{title:'改了哪些文件，\n一眼看清。',text:'给同一项目开多条对话，分别选择只读、先确认或直接改。任务结束后点文件名，直接看这次修改的内容。',type:'项目文件夹　文件权限',alt:'灵元项目对话中三份已写入的文件以及可切换的文件权限',asset:'changes.png',article:'coding'},
+  repository:{title:'查看差异，\n再决定提交什么。',text:'Windows 客户端内置 Git，可克隆项目、管理分支、审阅变更和查看历史。让助手申请提交或推送时，先在原电脑核对要操作的内容。',type:'Windows　Git',alt:'在资料整理分支中查看一项提交和两份改动文件',asset:'git-history.png',article:'git'},
+  replyCost:{title:'这次回复，\n花了多少？',text:'展开回复下方的 Token 数，单独核对这次任务的请求。已匹配的站点消费、本机估算和模型报告用量各自显示。',type:'灵元账号　使用记录',alt:'单条回复中的两次模型请求与站点记录匹配',asset:'reply-cost.png',article:'accounts'},
   screening:{title:"查重后，\n两位读者分别筛选。",text:'从多份题录开始，分别记录初筛和全文判断。核对复核分歧、排除理由和每一步的数量，导出流程图与记录表。',type:'题录　筛选　复核',alt:'灵元校园空间观察演练的筛选流程、标准和计数',article:'screening'},
   voice:{title:"回到原句，\n核实时间和人名。",text:'在本机把普通话转成文字，回听不确定的片段。校对后导出字幕、访谈稿和纪要，也能把待办带进日程。',type:'离线转写　字幕　纪要',alt:'模拟组会录音的六段文字稿，已手工校对两段，时间轴标出当前发言',article:'listen'},
   study:{title:"先想一次，\n再翻过来看答案。",text:'从笔记、论文或课堂文字稿做填空和问答题。默写或选择后自己评分，按复习安排再练，换机可以带走进度。',type:'回忆　测验卷　复习',alt:'灵元研究方法小测的翻面回忆和四个自评选项',article:'study'},
@@ -103,6 +106,11 @@ function area(key,requested){
 }
 for(const button of areas)button.addEventListener('click',()=>area(button.dataset.area))
 function routeExample(){
+  if(['#examples','#local-tools','#coursework','#practice'].includes(location.hash)){
+    $('#examples').open=true
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'start'})
+    return
+  }
   const id=location.hash.startsWith('#view-')?location.hash.slice(6):''
   const button=allViews.find(b=>b.dataset.mode===id)
   if(!button)return

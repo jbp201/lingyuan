@@ -1,0 +1,14 @@
+.sources-page{max-width:960px;padding:44px 0 110px;color:var(--ink);line-height:1.7}
+.sources-page h1{font-size:clamp(30px,4vw,46px);line-height:1.3}
+.sources-page h2{font-size:24px;margin:36px 0 12px}
+.sources-page p{margin:16px 0;color:var(--muted)}
+.source-package{border-block:1px solid var(--line);padding:26px 0 8px;margin:29px 0}
+.source-package strong{margin-left:12px;font-size:14px;font-weight:500}
+.source-package .cta{padding:13px 18px}
+.source-package code{font-size:13px;overflow-wrap:anywhere;user-select:all}
+.source-list{width:100%;overflow:auto}
+.source-list table{min-width:720px;border-collapse:collapse;width:100%;font-size:14px}
+.source-list td,.source-list th{padding:11px 9px;text-align:left;border-bottom:1px solid var(--line)}
+.source-list small{color:var(--muted)}
+.source-list th{color:var(--muted);font-size:13px}
+.sources-page a:not(.cta):hover{text-decoration:underline}

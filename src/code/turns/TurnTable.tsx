@@ -256,7 +256,7 @@ export default function TurnTable(props: ReviewProps) {
       : '将恢复本轮最后写入的版本。原路径被占用或内容已变化时不会覆盖。'
     : data.incomplete
       ? '部分早期记录已移出保留范围，只能查看已有差异。'
-      : '勾选文件后预览。只处理这轮经审阅的项目写入，不包括命令、Git 操作或另存的文件。'
+      : '勾选后预览这轮的项目文件改动，包含直接写入的文件。命令、Git 操作与另存文件不随之退回。'
   const action = plan ? '确认' + op : '预览' + op
   return (
     <Modal

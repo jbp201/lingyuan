@@ -24,19 +24,88 @@
     <section class="hero wrap">
       <div class="intro">
         <p class="eyebrow"><i></i> WINDOWS & ANDROID</p>
-        <h1>发一句话，<br>拿到<span>文件。</span></h1>
-        <p class="lede">在灵元的对话里做演示、整理表格、修改项目代码。离开电脑，用手机拍下资料，回复问题，接着做同一件事。</p>
-        <div class="actions"><a href="#download" class="cta">下载灵元 <span>↓</span></a><a href="#examples" class="cta outline">看看成品 <span>↓</span></a></div>
+        <h1>灵元<br><span>智能工作台</span></h1>
+        <p class="lede">打开项目，用对话修改代码、核对表格或写一篇论文。离开电脑后，可以从手机查看进度、补充要求、接着做。</p>
+        <div class="actions"><a href="#download" class="cta">下载灵元 <span>↓</span></a><a href="#showcase" class="cta outline">查看功能 <span>↓</span></a></div>
         <p class="hint">电脑和手机都可独立使用。<a href="./guide.html">快速上手 ↗</a>　<a href="./manual.html">使用手册 ↗</a></p>
       </div>
       <div class="dual">
-        <button type="button" class="desktop-frame" aria-label="放大 Windows 首页"><img src="./media/desk-start.png" width="1440" height="927" alt="灵元 Windows 首页可直接选择文件夹、模型、思考强度和电脑操作"></button>
-        <button type="button" class="phone-frame" aria-label="放大 Android 首页"><img fetchpriority="high" src="./media/mobile-start.png" width="864" height="1920" alt="灵元 Android 首页的拍照、相册、文件和录音快捷入口"></button>
+        <button type="button" class="desktop-frame" aria-label="放大 Windows 首页"><img src="./media/clean-home.png" width="1625" height="1028" alt="灵元 Windows 首页可直接选择文件夹、模型、思考强度和电脑操作"></button>
+        <button type="button" class="phone-frame" aria-label="放大手机首页"><img fetchpriority="high" src="./media/clean-phone.png" width="488" height="1055" alt="灵元 Android 首页的拍照、相册、文件和录音快捷入口"></button>
       </div>
     </section>
-    <section class="examples wrap" id="examples" aria-labelledby="example-title">
+    <section class="showcase wrap" id="showcase">
+      <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>在对话里完成工作</h2></div><p>查看客户端实际界面。图中的账号、材料和用量均为演示数据。</p></div>
+      <div class="view-groups" role="group" aria-label="选择工作场景">
+        <button type="button" aria-pressed="true" data-area="all">全部</button>
+        <button type="button" aria-pressed="false" data-area="research">科研与数据</button>
+        <button type="button" aria-pressed="false" data-area="office">写作办公</button>
+        <button type="button" aria-pressed="false" data-area="learn">课堂学习</button>
+        <button type="button" aria-pressed="false" data-area="create">开发与创作</button>
+        <button type="button" aria-pressed="false" data-area="account">项目与用量</button>
+      </div>
+      <div class="switches" role="group" aria-label="切换功能预览">
+        <button type="button" aria-pressed="true" data-mode="projectFiles" data-series="create">项目改动</button>
+        <button type="button" aria-pressed="false" data-mode="repository" data-series="create">Git 仓库</button>
+        <button type="button" aria-pressed="false" data-mode="office" data-series="office">科研办公</button>
+        <button type="button" aria-pressed="false" data-mode="sideReview" data-series="office">只改选区</button>
+        <button type="button" aria-pressed="false" data-mode="pyFiles" data-series="create">运行 Python 项目</button>
+        <button type="button" aria-pressed="false" data-mode="figures" data-series="research">表格制图</button>
+        <button type="button" aria-pressed="false" data-mode="deliverPack" data-series="office">批量打包</button>
+        <button type="button" aria-pressed="false" data-mode="replyCost" data-series="account">单条回复用量</button>
+        <button type="button" aria-pressed="false" data-mode="selectedFields" data-series="office">按列引用</button>
+        <button type="button" aria-pressed="false" data-mode="pageEdit" data-series="create">点选修改</button>
+        <button type="button" aria-pressed="false" data-mode="pagePlans" data-series="office">本机排页</button>
+        <button type="button" aria-pressed="false" data-mode="sourceCheck" data-series="research">来源核对</button>
+        <button type="button" aria-pressed="false" data-mode="localTool" data-series="create">我的小工具</button>
+        <button type="button" aria-pressed="false" data-mode="slideThemes" data-series="office">演示风格</button>
+        <button type="button" aria-pressed="false" data-mode="revisionCompare" data-series="office">逐页修订</button>
+        <button type="button" aria-pressed="false" data-mode="wordLayout" data-series="office">Word 版式</button>
+        <button type="button" aria-pressed="false" data-mode="reading" data-series="research">多篇研读</button>
+        <button type="button" aria-pressed="false" data-mode="voice" data-series="learn">录音整理</button>
+        <button type="button" aria-pressed="false" data-mode="study" data-series="learn">学习卡片</button>
+        <button type="button" aria-pressed="false" data-mode="screening" data-series="research">文献筛选</button>
+        <button type="button" aria-pressed="false" data-mode="survey" data-series="research">问卷分析</button>
+        <button type="button" aria-pressed="false" data-mode="match" data-series="office">双表核对</button>
+        <button type="button" aria-pressed="false" data-mode="writing" data-series="office">并排写作</button>
+        <button type="button" aria-pressed="false" data-mode="returnReview" data-series="office">跨端返修</button>
+        <button type="button" aria-pressed="false" data-mode="changes" data-series="office">文字对照</button>
+        <button type="button" aria-pressed="false" data-mode="pivot" data-series="office">透视报表</button>
+        <button type="button" aria-pressed="false" data-mode="poster" data-series="research">学术海报</button>
+        <button type="button" aria-pressed="false" data-mode="projects" data-series="account">项目空间</button>
+        <button type="button" aria-pressed="false" data-mode="evidence" data-series="research">证据检索</button>
+        <button type="button" aria-pressed="false" data-mode="bilingual" data-series="learn">双语精读</button>
+        <button type="button" aria-pressed="false" data-mode="notes" data-series="office">资料笔记</button>
+        <button type="button" aria-pressed="false" data-mode="code" data-series="create">编写代码</button>
+        <button type="button" aria-pressed="false" data-mode="modules" data-series="create">运行模块</button>
+        <button type="button" aria-pressed="false" data-mode="python" data-series="research">Python 分析</button>
+        <button type="button" aria-pressed="false" data-mode="creative" data-series="create">3D 创作</button>
+        <button type="button" aria-pressed="false" data-mode="parts" data-series="create">部件拆装</button>
+        <button type="button" aria-pressed="false" data-mode="skillsBrief" data-series="account">任务模板</button>
+        <button type="button" aria-pressed="false" data-mode="accountAnalysis" data-series="account">用量分析</button>
+        <button type="button" aria-pressed="false" data-mode="routeReview" data-series="account">方案复盘</button>
+        <button type="button" aria-pressed="false" data-mode="toolbox" data-series="account">工具箱</button>
+      </div>
+      <div class="feature">
+        <figure><button class="zoom" aria-label="放大截图"><img id="screen" src="./media/changes.png" width="1625" height="1057" loading="lazy" alt="灵元项目对话中三份已写入的文件以及可切换的文件权限"></button></figure>
+        <div class="describe" aria-live="polite" aria-atomic="true"><span class="feature-type" id="type">项目文件夹　文件权限</span>
+          <h3 id="heading">改了哪些文件，<br>一眼看清。</h3>
+          <p id="description">给同一项目开多条对话，分别选择只读、先确认或直接改。任务结束后点文件名，直接看这次修改的内容。</p>
+          <a href="./manual.html#chapter-coding" id="guide">查看操作方法 ↗</a>
+          <a id="try-workshop" href="./workshop.html" hidden>试转模型与下载动作 ↗</a>
+          <a id="scene-link" href="#view-projectFiles">本页直达链接 ↗</a>
+        </div>
+      </div>
+      <div class="feature-steer" role="group" aria-label="浏览工作台截图">
+        <button type="button" data-shift="-1" aria-label="上一个工具">←</button>
+        <span id="feature-number">01 / 40</span>
+        <button type="button" data-shift="1" aria-label="下一个工具">→</button>
+      </div>
+    </section>
+    <details class="examples wrap" id="examples">
+      <summary>练习材料与示例文件 <span>文档、表格、演示和源码</span></summary>
       <div class="example-tabs" role="group" aria-label="切换交付示例">
-        <h2 id="example-title">试试这样说</h2>
+        <h2 id="example-title">选择文件</h2>
         <button type="button" data-result="slides" aria-pressed="true">做演示</button>
         <button type="button" data-result="code" aria-pressed="false">写网页</button>
         <button type="button" data-result="sheet" aria-pressed="false">整理报表</button>
@@ -82,72 +151,7 @@
         <a href="./samples/python-study.zip" download><b>阅读统计</b><span>Python 项目和数据 ↓</span></a>
         <a href="./samples/print-cards.zip" download><b>活动制卡</b><span>五种版式与校准页 ↓</span></a>
       </div>
-    </section>
-    <section class="showcase wrap" id="showcase">
-      <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>从原始资料，到可以交付的文件</h2></div><p>切换下方工具，查看灵元实际界面。截图中的账号、材料和用量均为演示数据。</p></div>
-      <div class="view-groups" role="group" aria-label="选择工作场景">
-        <button type="button" aria-pressed="true" data-area="all">全部</button>
-        <button type="button" aria-pressed="false" data-area="research">科研与数据</button>
-        <button type="button" aria-pressed="false" data-area="office">写作办公</button>
-        <button type="button" aria-pressed="false" data-area="learn">课堂学习</button>
-        <button type="button" aria-pressed="false" data-area="create">开发与创作</button>
-        <button type="button" aria-pressed="false" data-area="account">项目与用量</button>
-      </div>
-      <div class="switches" role="group" aria-label="切换功能预览">
-        <button type="button" aria-pressed="true" data-mode="office" data-series="office">科研办公</button>
-        <button type="button" aria-pressed="false" data-mode="sideReview" data-series="office">只改选区</button>
-        <button type="button" aria-pressed="false" data-mode="pyFiles" data-series="create">运行 Python 项目</button>
-        <button type="button" aria-pressed="false" data-mode="figures" data-series="research">表格制图</button>
-        <button type="button" aria-pressed="false" data-mode="deliverPack" data-series="office">批量打包</button>
-        <button type="button" aria-pressed="false" data-mode="selectedFields" data-series="office">按列引用</button>
-        <button type="button" aria-pressed="false" data-mode="pageEdit" data-series="create">点选修改</button>
-        <button type="button" aria-pressed="false" data-mode="pagePlans" data-series="office">本机排页</button>
-        <button type="button" aria-pressed="false" data-mode="sourceCheck" data-series="research">来源核对</button>
-        <button type="button" aria-pressed="false" data-mode="localTool" data-series="create">我的小工具</button>
-        <button type="button" aria-pressed="false" data-mode="slideThemes" data-series="office">演示风格</button>
-        <button type="button" aria-pressed="false" data-mode="revisionCompare" data-series="office">逐页修订</button>
-        <button type="button" aria-pressed="false" data-mode="wordLayout" data-series="office">Word 版式</button>
-        <button type="button" aria-pressed="false" data-mode="reading" data-series="research">多篇研读</button>
-        <button type="button" aria-pressed="false" data-mode="voice" data-series="learn">录音整理</button>
-        <button type="button" aria-pressed="false" data-mode="study" data-series="learn">学习卡片</button>
-        <button type="button" aria-pressed="false" data-mode="screening" data-series="research">文献筛选</button>
-        <button type="button" aria-pressed="false" data-mode="survey" data-series="research">问卷分析</button>
-        <button type="button" aria-pressed="false" data-mode="match" data-series="office">双表核对</button>
-        <button type="button" aria-pressed="false" data-mode="writing" data-series="office">并排写作</button>
-        <button type="button" aria-pressed="false" data-mode="returnReview" data-series="office">跨端返修</button>
-        <button type="button" aria-pressed="false" data-mode="changes" data-series="office">文字对照</button>
-        <button type="button" aria-pressed="false" data-mode="pivot" data-series="office">透视报表</button>
-        <button type="button" aria-pressed="false" data-mode="poster" data-series="research">学术海报</button>
-        <button type="button" aria-pressed="false" data-mode="projects" data-series="account">项目空间</button>
-        <button type="button" aria-pressed="false" data-mode="evidence" data-series="research">证据检索</button>
-        <button type="button" aria-pressed="false" data-mode="bilingual" data-series="learn">双语精读</button>
-        <button type="button" aria-pressed="false" data-mode="notes" data-series="office">资料笔记</button>
-        <button type="button" aria-pressed="false" data-mode="code" data-series="create">编写代码</button>
-        <button type="button" aria-pressed="false" data-mode="modules" data-series="create">运行模块</button>
-        <button type="button" aria-pressed="false" data-mode="python" data-series="research">Python 分析</button>
-        <button type="button" aria-pressed="false" data-mode="creative" data-series="create">3D 创作</button>
-        <button type="button" aria-pressed="false" data-mode="parts" data-series="create">部件拆装</button>
-        <button type="button" aria-pressed="false" data-mode="skillsBrief" data-series="account">任务模板</button>
-        <button type="button" aria-pressed="false" data-mode="accountAnalysis" data-series="account">用量分析</button>
-        <button type="button" aria-pressed="false" data-mode="routeReview" data-series="account">方案复盘</button>
-        <button type="button" aria-pressed="false" data-mode="toolbox" data-series="account">工具箱</button>
-      </div>
-      <div class="feature">
-        <figure><button class="zoom" aria-label="放大截图"><img id="screen" src="./media/office.webp" width="1440" height="926" loading="lazy" alt="从灵元办公模板创建文档、表格、演示稿或研究资料"></button></figure>
-        <div class="describe" aria-live="polite" aria-atomic="true"><span class="feature-type" id="type">DOCX　XLSX　PPTX</span>
-          <h3 id="heading">同一份课题，<br>从开题写到答辩。</h3>
-          <p id="description">从学院 Word 样稿提取可复用的版式。分开设置摘要与正文页码，整理题注和三线表。导出后更新域，核对最终分页。</p>
-          <a href="./guide.html#office" id="guide">查看操作方法 ↗</a>
-          <a id="try-workshop" href="./workshop.html" hidden>试转模型与下载动作 ↗</a>
-          <a id="scene-link" href="#view-office">本页直达链接 ↗</a>
-        </div>
-      </div>
-      <div class="feature-steer" role="group" aria-label="浏览工作台截图">
-        <button type="button" data-shift="-1" aria-label="上一个工具">←</button>
-        <span id="feature-number">01 / 37</span>
-        <button type="button" data-shift="1" aria-label="下一个工具">→</button>
-      </div>
-    </section>
+    </details>
     <section class="join" id="link">
       <div class="wrap join-inner">
         <div class="relay-phone"><button type="button" aria-label="放大手机画面" class="phone-frame"><img id="relay-screen" loading="lazy" src="./media/mobileList.webp" width="864" height="1920" alt="在安卓任务中心查看电脑发来的对话和任务进度"></button></div>
@@ -229,7 +233,7 @@
       </div>
       <div id="packages" class="packages">
         <article><div class="device-label"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 5h26v18H3zM16 23v5m-6 0h12"/></svg>Windows</div>
-          <h3>桌面工作台</h3><p>适用于 Windows 10 / 11 x64。可选择常规安装，或解压后直接运行。</p>
+          <h3>桌面工作台</h3><p>适用于 Windows 10 / 11 x64，内置 Git。可安装或解压后直接运行。</p>
           <div id="windows"><a class="cta" href="https://github.com/jbp201/lingyuan/releases">查看 GitHub 发布页 ↗</a></div>
         </article>
         <article><div class="device-label"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="3"/><path d="M14 26h4"/></svg>Android</div>
@@ -264,7 +268,7 @@
   </main>
   <footer class="wrap">
     <a class="logo" href="./"><img width="30" height="30" src="./media/mark.svg" alt=""><strong>灵元</strong></a>
-    <div><a href="./guide.html">使用指南</a><a href="./privacy.html">数据与隐私</a><a href="https://github.com/jbp201/lingyuan/issues">反馈</a><a href="/">灵元站点 ↗</a></div>
+    <div><a href="./guide.html">使用指南</a><a href="./privacy.html">数据与隐私</a><a href="./sources/mingit/2.56.1.2/">Git 组件源码</a><a href="#examples">练习材料</a><a href="https://github.com/jbp201/lingyuan/issues">反馈</a><a href="/">灵元站点 ↗</a></div>
   </footer>
   <dialog id="zoom"><button type="button" aria-label="关闭放大图">×</button><img alt="工作台界面"></dialog>
   <dialog id="skill-detail" aria-labelledby="detail-name" aria-describedby="detail-description">
