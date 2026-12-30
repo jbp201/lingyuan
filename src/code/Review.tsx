@@ -32,11 +32,15 @@ export function ReviewChanges({
   workspace,
   locate,
   dismiss,
+  check,
+  saved,
 }: {
   review: Review
   workspace: CodeWorkspace
   locate: Locate
   dismiss: () => void
+  check?: () => boolean
+  saved?: () => void
 }) {
   const [plan, setPlan] = useState(review.plan)
   const [selected, setSelected] = useState(new Set(plan.files.map((file) => file.path)))
@@ -62,7 +66,9 @@ export function ReviewChanges({
     setBusy(true)
     issue('')
     try {
+      if (check && !check()) throw Error('项目或文件权限已变化，请重新审阅。')
       await workspace.apply(plan, [...selected], review.editor)
+      saved?.()
       count((n) => n + selected.size)
       const remaining = plan.files.filter((file) => !selected.has(file.path))
       if (!remaining.length) {

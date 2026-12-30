@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Code2, FileArchive, FileCode2, Files, FolderInput, ScanEye, X } from 'lucide-react'
-import { go, scope, toast, warn, threadById, ui } from '../core/app'
+import { go, scope, warn, ui } from '../core/app'
 import { FilePenLine, AppWindow } from 'lucide-react'
-import { ensureFolderReady, getWorkspace } from '../core/workspace'
+import { getWorkspace } from '../core/workspace'
+import { prepareOutput, type ProjectReview } from './prepare-output'
 import type { Thread } from '../core/types'
-import type { CodeWorkspace } from '../code/workspace'
-import type { ChangePlan } from '../code/contracts'
 import { relativeName } from '../code/files'
 import { Modal, Spinner } from '../ui/primitives'
 import { FileActions } from './FileActions'
@@ -59,7 +58,6 @@ export async function bundle(set: FileSet) {
 const viewable = (f: Source) => /\.(?:html?|svg)$/i.test(f.path)
 const preferred = (files: Source[]) =>
   files.find((f) => /(?:^|\/)index\.html?$/i.test(f.path)) ?? files.find(viewable) ?? files[0]
-type Review = { workspace: CodeWorkspace; plan: ChangePlan }
 
 export function FileSetCard({
   set,
@@ -74,7 +72,7 @@ export function FileSetCard({
 }) {
   const [preview, show] = useState<Source>()
   const [active, wait] = useState(false)
-  const [changes, review] = useState<Review>()
+  const [changes, review] = useState<ProjectReview>()
   const [revising, revise] = useState(false)
   const [pageRequests, storeRequest] = useState<ReadonlyMap<string, string>>(new Map())
   const [generation, reopen] = useState(0)
@@ -106,47 +104,17 @@ export function FileSetCard({
     const owner = scope()
     wait(true)
     try {
+      if (toFolder) {
+        const result = await prepareOutput(thread, files, runId, () => alive.current)
+        if (result && scope() === owner && alive.current) review(result)
+        return
+      }
       const sources = checkedFiles(files)
-      if (toFolder) await ensureFolderReady(folder)
-      if (scope() !== owner || !alive.current) return
       const workspace = await getWorkspace()
       if (scope() !== owner || !alive.current) return
-      if (!toFolder) {
-        if (workspace.getContext().dirty) throw Error('编程台里还有未保存的修改，请先保存后再打开新项目。')
-        await workspace.fromFiles(set.title.slice(0, 96), sources, main.path)
-        if (scope() === owner && alive.current) go('code')
-        return
-      }
-      const valid = () =>
-        scope() === owner &&
-        alive.current &&
-        !!folder &&
-        threadById(thread.id)?.workspace?.id === folder.id &&
-        workspace.project?.id === folder.id
-      if (!valid() || !workspace.project) throw Error('文件夹关联已改变，请重新选择。')
-      const lease = workspace.project.lease
-      await workspace.refresh()
-      workspace.assertCurrent(lease)
-      const { files: listed, tabs } = workspace.getState()
-      const next = []
-      for (const f of sources) {
-        const old = listed.find((item) => item.path.toLowerCase() === f.path.toLowerCase())
-        const tab = tabs.find((t) => t.path.toLowerCase() === f.path.toLowerCase())
-        if (tab && (!tab.base || tab.base.text !== tab.text))
-          throw Error(f.path + ' 有未保存的修改。请先在编程台处理。')
-        if (old && old.path !== f.path)
-          throw Error('与项目现有文件仅大小写不同，请在编程台核对 ' + old.path)
-        const prior = old ? await workspace.read(old.path, lease) : null
-        if (prior?.text !== f.text) next.push({ ...f, previous: prior?.version ?? null })
-      }
-      if (!valid()) return
-      if (!next.length) return toast('内容已与项目文件一致。')
-      const plan = await workspace.prepare('写入「' + folder!.name + '」', next, runId, lease)
-      if (!valid()) {
-        await workspace.discard(plan)
-        return
-      }
-      review({ workspace, plan })
+      if (workspace.getContext().dirty) throw Error('编程台里还有未保存的修改，请先保存后再打开新项目。')
+      await workspace.fromFiles(set.title.slice(0, 96), sources, main.path)
+      if (scope() === owner && alive.current) go('code')
     } catch (err) {
       if (scope() === owner) warn(err)
     } finally {

@@ -171,7 +171,8 @@ export function AnswerText({ entry, thread }: { entry: ChatEntry; thread: Thread
       <Suspense fallback={<div className="markdown">{entry.text}</div>}>
         <Markdown
           prose={canRun ? entry.id : undefined}
-          tableThread={canRun ? thread.id : undefined}
+          localThread={canRun ? thread.id : undefined}
+          folder={canRun ? thread.workspace?.id : undefined}
           text={entry.text}
           sources={canOpen}
           openSource={choose}

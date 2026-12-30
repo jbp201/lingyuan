@@ -476,6 +476,25 @@
   border-radius: 50%;
   box-shadow: var(--shadow);
 }
+
+/* Reserve one line only while the reader is away from the latest reply.
+   Navigation then stays clear of code actions, file cards and approvals. */
+.thread-view .compose-dock:has(> .jump)::before {
+  content: '';
+  display: block;
+  height: 37px;
+}
+.thread-view .compose-dock > .jump {
+  top: 3px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  border-radius: 18px;
+}
+.thread-view .compose-dock:has(> .jump) > .lyto-tray {
+  top: 43px;
+}
+
 .hero-banner {
   border-radius: 24px;
   position: relative;
