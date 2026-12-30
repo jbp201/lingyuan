@@ -24,6 +24,7 @@ import { openLogin } from './login'
 import { presence, reveal } from './presence'
 import { installMicrophone } from './microphone'
 import { installComputer } from './computer'
+import { installTerminal } from './terminal'
 import { Incoming, documentArguments } from './incoming'
 import { LinkHost } from './link/host'
 import { createWorkspaceService } from './workspace'
@@ -148,6 +149,7 @@ function mount(win: BrowserWindow) {
   let link = makeHost('guest')
   let profileName = 'guest'
   const computer = installComputer(win, startPage, !hidden, () => profileName)
+  let terminal: ReturnType<typeof installTerminal> | undefined
   let closing = ''
   let timer: ReturnType<typeof setTimeout> | undefined
   const finish = () => {
@@ -159,6 +161,7 @@ function mount(win: BrowserWindow) {
     e.preventDefault()
     if (closing) return
     if (tray.hideOnClose()) return
+    terminal?.stop()
     discardRecording()
     closing = randomUUID()
     timer = setTimeout(finish, process.platform === 'win32' && process.uptime() < 16 ? 22000 : 5500)
@@ -167,6 +170,7 @@ function mount(win: BrowserWindow) {
   const workspace = createWorkspaceService({
     vault,
     activeScope: () => profileName,
+    onProjectClosed: () => terminal?.stop(),
     emit: (data) => emit('workspace.event', data),
     chooseDelivery: async (defaultPath) => {
       const result = await dialog.showSaveDialog(win, {
@@ -189,6 +193,7 @@ function mount(win: BrowserWindow) {
       return result.canceled ? null : (result.filePaths[0] ?? null)
     },
   })
+  terminal = installTerminal(win, startPage, !hidden, workspace.terminalProject)
   const expose = (name: string) => {
     if (!/^[A-Za-z0-9._~-]{1,196}$/.test(name)) throw new Error('密钥名称无效')
     return 'client/' + name
@@ -263,8 +268,10 @@ function mount(win: BrowserWindow) {
       if (profileName !== name) {
         discardRecording()
         computer.stop()
+        terminal?.stop()
         await link.action({ op: 'stop' })
         profileName = name
+        terminal?.stop()
         link = makeHost(name)
       }
     },
@@ -303,6 +310,7 @@ function mount(win: BrowserWindow) {
   win.on('closed', () => {
     clearTimeout(timer)
     computer.dispose()
+    terminal?.dispose()
     requests.stop()
     releases.stop()
     link.stop()

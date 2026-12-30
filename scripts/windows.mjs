@@ -17,10 +17,15 @@ const runtime = dirname(executable)
 await stat(join(runtime, 'electron.exe'))
 const runtimeVersion = (await readFile(join(runtime, 'version'), 'utf8')).replace(/^v/, '').trim()
 if (runtimeVersion !== electronVersion) throw Error('Check the installed Electron version')
+const terminalAssets = ['terminal.html', 'surface.cjs', 'surface.css', 'THIRD-PARTY.txt'].map(
+  (name) => 'build/terminal/view/' + name,
+)
 for (const path of [
   'build/app.cjs',
   'build/preload.cjs',
   'build/computer/lingyuan-window.exe',
+  'build/terminal/lingyuan-terminal.exe',
+  ...terminalAssets,
   'dist/index.html',
   'dist/licenses/components.txt',
   'resources/lingyuan.ico',
@@ -34,6 +39,7 @@ for (const file of [
   'build/app.cjs',
   'build/preload.cjs',
   'build/ocr',
+  ...terminalAssets,
   'dist',
   'resources/lingyuan.png',
   'resources/lingyuan.ico',
@@ -62,6 +68,7 @@ const files = await build({
     directories: { output, buildResources: join(stage, 'resources') },
     extraResources: [
       { from: resolve(root, 'build/computer/lingyuan-window.exe'), to: 'lingyuan-window.exe' },
+      { from: resolve(root, 'build/terminal/lingyuan-terminal.exe'), to: 'lingyuan-terminal.exe' },
     ],
     files: [
       'build/**',
@@ -75,6 +82,8 @@ const files = await build({
     afterPack: async ({ appOutDir }) => {
       const helper = await stat(join(appOutDir, 'resources', 'lingyuan-window.exe'))
       if (!helper.isFile() || helper.size < 4096) throw Error('Missing Windows UI Automation helper')
+      const terminal = await stat(join(appOutDir, 'resources', 'lingyuan-terminal.exe'))
+      if (!terminal.isFile() || terminal.size < 4096) throw Error('Missing Windows terminal helper')
       await addGitRuntime(appOutDir)
       const handoff = join(appOutDir, 'resources', 'default_app.asar')
       await unlink(handoff).catch((e) => {

@@ -29,6 +29,7 @@ import { MonitorSmartphone } from 'lucide-react'
 import type { CodeWorkspace, CodeState, LocalCommand } from './workspace'
 import { dirty } from './workspace'
 import { CodeHome } from './CodeHome'
+import { useLocalTerminal } from './terminal/Dock'
 import { FileMark, FileRail, type Section } from './FileRail'
 import { NewFile, ReviewChanges, type Review } from './Review'
 import type { Preview } from './ProjectPreview'
@@ -132,6 +133,11 @@ function ProjectView({
   const center = useRef<HTMLDivElement>(null)
   const layout = useRef<HTMLDivElement>(null)
   const dock = useAssistantDock(main, !!renderAssistant, assistantOpenKey)
+  const localShell = useLocalTerminal(
+    workspace,
+    main,
+    mobile || fullPreview || (dock.visible && dock.narrow),
+  )
   const activeTab = useRef<HTMLDivElement>(null)
   const active = workspace.active
   const html =
@@ -209,6 +215,7 @@ function ProjectView({
       if (dock.visible && dock.narrow) dock.close()
       else if (mobile) drawer(false)
       else if (showing) hidePreview()
+      else if (localShell.visible) localShell.hide()
       else if (terminal) {
         stopInspection()
         display(false)
@@ -222,6 +229,8 @@ function ProjectView({
     mobile,
     showing,
     hidePreview,
+    localShell.visible,
+    localShell.hide,
     terminal,
     creating,
     review,
@@ -381,6 +390,7 @@ function ProjectView({
   }
   function check(scope: Scope = 'file') {
     if (!active) return
+    localShell.hide()
     stopInspection()
     const controller = new AbortController()
     pending.current = controller
@@ -444,6 +454,7 @@ function ProjectView({
     })
   }
   function run(action: LocalCommand) {
+    localShell.hide()
     stopInspection()
     checker.current?.dispose()
     approve(undefined)
@@ -707,6 +718,7 @@ function ProjectView({
                 </Suspense>
               )}
             </div>
+            {localShell.view}
             {terminal && (
               <RunOutput
                 key={lastRun}
@@ -731,16 +743,24 @@ function ProjectView({
               />
             )}
             <div className="lyc-foot">
+              {localShell.button}
               <button
                 className="lyc-button"
                 onClick={() => {
+                  if (localShell.visible) {
+                    localShell.hide()
+                    if (!analysis) {
+                      display(true)
+                      return
+                    }
+                  }
                   if (analysis) {
                     stopInspection()
                     inspect(undefined)
                     display(true)
                   } else display(!terminal)
                 }}
-                aria-pressed={terminal && !analysis}
+                aria-pressed={terminal && !analysis && !localShell.visible}
               >
                 <SquareTerminal />
                 输出{state.running && <i className="lyc-dot" />}
@@ -991,6 +1011,7 @@ function ProjectView({
             close={() => preparePython(undefined)}
             run={(snapshot) => {
               preparePython(undefined)
+              localShell.hide()
               stopInspection()
               checker.current?.dispose()
               inspect(undefined)

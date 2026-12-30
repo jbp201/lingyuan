@@ -1,0 +1,259 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --ink: #1b1e1e;
+  --soft: #606566;
+  --line: #e4e7e7;
+  --muted: #f6f7f7;
+  --accent: #09675e;
+  --hover: #eceeed;
+  --alive: #158061;
+}
+:root[data-dark='true'] {
+  color-scheme: dark;
+  --paper: #202324;
+  --ink: #eff1f0;
+  --soft: #aeb4b2;
+  --line: #343839;
+  --muted: #141617;
+  --accent: #8de1cd;
+  --hover: #2d3031;
+  --alive: #5fd2ae;
+}
+body {
+  margin: 0;
+  display: grid;
+  grid-template-rows: 36px minmax(0, 1fr) 23px;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    12px/1.5 system-ui,
+    'Microsoft YaHei UI',
+    sans-serif;
+}
+header,
+footer,
+#tabs,
+.tab,
+button,
+dialog > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+header,
+footer,
+#tabs,
+button {
+  user-select: none;
+}
+header {
+  background: var(--muted);
+  padding-inline: 5px;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+}
+#tabs {
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#tabs::-webkit-scrollbar {
+  display: none;
+}
+.tab {
+  border-radius: 6px;
+  flex: none;
+  gap: 0;
+  padding-right: 3px;
+  border: 1px solid transparent;
+}
+.tab.current {
+  background: var(--paper);
+  border-color: var(--line);
+}
+button {
+  flex: none;
+  cursor: pointer;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  gap: 4px;
+  padding: 0 6px;
+  font: inherit;
+  height: 27px;
+  color: var(--soft);
+  background: none;
+  white-space: nowrap;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tab [role='tab']:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--soft);
+  margin-right: 2px;
+}
+.tab.live [role='tab']:before {
+  background: var(--alive);
+}
+.tab.current [role='tab'] {
+  color: var(--ink);
+  font-weight: 570;
+}
+.tab [role='tab'] {
+  padding-inline: 8px 6px;
+}
+.tab .close {
+  font: 16px/1 system-ui;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+}
+.space {
+  flex: 1;
+}
+main {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+.screen {
+  position: absolute;
+  inset: 6px 4px 4px 9px;
+  overflow: hidden;
+}
+.screen:not(.current) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.xterm {
+  height: 100%;
+}
+.screen .xterm .xterm-viewport {
+  background-color: var(--paper);
+  scrollbar-width: thin;
+}
+footer {
+  padding-inline: 10px;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+}
+footer span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#state {
+  flex: 1;
+}
+dialog {
+  background: var(--paper);
+  color: var(--ink);
+  width: min(405px, calc(100vw - 20px));
+  max-height: calc(100vh - 10px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: auto;
+  box-shadow: 0 6px 24px #0002;
+}
+dialog::backdrop {
+  background: #1519184d;
+}
+dialog strong {
+  font-size: 14px;
+}
+dialog p {
+  color: var(--soft);
+  margin: 5px 0 9px;
+}
+dialog pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(80px, 25vh);
+  overflow: auto;
+  background: var(--muted);
+  padding: 7px;
+  border-radius: 6px;
+  margin: 6px 0;
+  font:
+    12px/1.45 Consolas,
+    monospace;
+}
+dialog > div {
+  justify-content: flex-end;
+  gap: 8px;
+}
+dialog button {
+  border: 1px solid var(--line);
+  height: 31px;
+  padding-inline: 10px;
+  color: var(--ink);
+}
+#accept {
+  background: var(--accent);
+  color: var(--paper);
+}
+@media (max-width: 490px) {
+  header button > span,
+  #scope {
+    display: none;
+  }
+  button {
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 165px) {
+  body {
+    grid-template-rows: 32px minmax(0, 1fr);
+  }
+  footer {
+    display: none;
+  }
+  dialog {
+    padding: 6px 9px;
+  }
+  dialog p {
+    margin-block: 2px;
+    line-height: 1.35;
+  }
+  dialog strong {
+    font-size: 13px;
+  }
+  dialog > div {
+    position: sticky;
+    bottom: -6px;
+    background: var(--paper);
+    padding-block: 4px;
+  }
+}

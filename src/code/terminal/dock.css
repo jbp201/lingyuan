@@ -1,0 +1,46 @@
+.lyt-dock {
+  display: flex;
+  flex-direction: column;
+  min-height: 115px;
+  height: clamp(175px, 38%, 362px);
+  max-height: 72%;
+  flex: 0 1 auto;
+  overflow: hidden;
+  width: 100%;
+  background: var(--surface);
+}
+.lyt-splitter {
+  flex: none;
+  height: 7px;
+  cursor: row-resize;
+  touch-action: none;
+  background: linear-gradient(transparent 3px, var(--line) 3px 4px, transparent 4px);
+}
+.lyt-dock[data-dragging='true'] .lyt-splitter,
+.lyt-splitter:focus-visible,
+.lyt-splitter:hover {
+  background: linear-gradient(transparent 2px, var(--accent) 2px 5px, transparent 5px);
+}
+.lyt-anchor {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyc-work > .lyt-dock + .lyc-output {
+  display: none;
+}
+.lyt-toggle span {
+  font: 11px var(--mono, monospace);
+  color: var(--accent);
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: var(--hover);
+}
+.lyc-root .lyc-foot .lyt-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--hover);
+}

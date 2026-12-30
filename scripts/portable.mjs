@@ -21,7 +21,7 @@ for (const entry of await readdir(root, { withFileTypes: true, recursive: true }
   if (
     !entry.isFile() ||
     (!verifiedGit.has(name) &&
-      !/^(?:Lingyuan\.exe|resources\/(?:app\.asar|elevate\.exe|lingyuan-window\.exe)|locales\/[\w-]+\.pak|[\w.-]+\.(?:pak|dll|dat|bin)|version|vk_swiftshader_icd\.json|LICENSE\.electron\.txt|LICENSES\.chromium\.html)$/.test(
+      !/^(?:Lingyuan\.exe|resources\/(?:app\.asar|elevate\.exe|lingyuan-(?:window|terminal)\.exe)|locales\/[\w-]+\.pak|[\w.-]+\.(?:pak|dll|dat|bin)|version|vk_swiftshader_icd\.json|LICENSE\.electron\.txt|LICENSES\.chromium\.html)$/.test(
         name,
       ))
   )
@@ -32,6 +32,7 @@ for (const name of [
   'Lingyuan.exe',
   'resources/app.asar',
   'resources/lingyuan-window.exe',
+  'resources/lingyuan-terminal.exe',
   'locales/zh-CN.pak',
   'LICENSE.electron.txt',
   'LICENSES.chromium.html',

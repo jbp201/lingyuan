@@ -28,13 +28,16 @@ export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src
 export interface WorkspaceOptions {
   chooseDirectory: (purpose?: 'clone' | 'worktree') => Promise<string | null>
   activeScope?: () => string
+  onProjectClosed?: () => void
   chooseDelivery?: (defaultPath: string) => Promise<string | null>
   emit: (event: WorkspaceOutput) => void
   vault: WorkspaceVault
   storageRoot?: string
 }
 
-export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort {
+export function createWorkspaceService(
+  options: WorkspaceOptions,
+): WorkspacePort & { terminalProject: (lease: string) => Root } {
   let current:
     | {
         root: Root
@@ -60,6 +63,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
     () => current?.root,
   )
   function clear() {
+    if (current) options.onProjectClosed?.()
     for (const control of executions.values()) control.abort()
     current?.git.dispose()
     current?.branches.clear()
@@ -372,6 +376,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
     if (action.type === 'close' && current?.root.project.lease === action.lease) {
       // The native picker may still be awaiting a decision when the renderer leaves its scope.
       closing = action.lease
+      options.onProjectClosed?.()
       current?.remote.clear()
       clones.clear()
       for (const control of executions.values()) control.abort()
@@ -396,6 +401,8 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
   }
   return {
     dispatch,
+    // This is a main-process capability, never a dispatcher command.
+    terminalProject: (lease) => validate(lease).root,
     dispose() {
       closed = true
       clear()
