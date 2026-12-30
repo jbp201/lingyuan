@@ -17,6 +17,7 @@ import {
   TableProperties,
   ListFilter,
   GitCompareArrows,
+  Rows3,
   RefreshCw,
   Unlink,
   X,
@@ -74,6 +75,7 @@ const CreateDeck = lazy(() => import('../slides/CreateDeck'))
 const Figures = lazy(() => import('./figures'))
 const PivotReport = lazy(() => import('./PivotReport'))
 const MatchTables = lazy(() => import('./MatchTables'))
+const StackSheets = lazy(() => import('./stack'))
 const Review = lazy(() => import('./generated/Review'))
 
 type Tool =
@@ -82,6 +84,7 @@ type Tool =
   | 'presentation'
   | 'analysis'
   | 'match'
+  | 'stack'
   | 'pivot'
   | 'pivot-refresh'
   | 'pivot-detail'
@@ -512,6 +515,9 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
         {pendingMatch?.id === id && (
           <Button label="清除暂存核对" icon={X} onClick={() => rememberMatch(undefined)} />
         )}
+        <Button icon={Rows3} onClick={() => open('stack')}>
+          多表汇总
+        </Button>
         <Button icon={Presentation} onClick={() => open('presentation')}>
           生成汇报
         </Button>
@@ -862,6 +868,17 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
             move(0, 0, false)
           }}
         />
+      )}
+      {tool === 'stack' && (
+        <Suspense fallback={null}>
+          <StackSheets
+            book={book}
+            id={id}
+            title={title}
+            selection={end ? range : undefined}
+            close={close}
+          />
+        </Suspense>
       )}
       {tool === 'match' && (
         <Suspense fallback={null}>

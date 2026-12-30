@@ -1,0 +1,527 @@
+.lyss {
+  container: lyss / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.lyss .lyss-body,
+.lyss-selection,
+.lyss-detail {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.lyss :is(input, select, button) {
+  min-width: 0;
+  max-width: 100%;
+}
+.lyss :is(input:not([type='checkbox']), select) {
+  font-size: 13px;
+}
+.lyss .lyss-error,
+.lyss .lyss-issue {
+  color: color-mix(in srgb, var(--x-error) 75%, var(--x-ink));
+  font-size: 12.5px;
+}
+.lyss > div > .lyss-body > .lyss-error {
+  background: color-mix(in srgb, var(--x-error) 7%, transparent);
+  padding: 8px 11px;
+  border-radius: 9px;
+  order: -1;
+}
+.lyss :is(strong, b) {
+  font-weight: 590;
+}
+.lyss small {
+  display: block;
+  font-size: 12px;
+  color: var(--x-muted);
+  line-height: 1.6;
+}
+.lyss :is(.lyss-section, .lyss-line, .lyss-reviewbar, .lyss-bulk, .lyss-actions, .lyss-option),
+.lyss-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.lyss .lyss-section,
+.lyss .lyss-reviewbar {
+  justify-content: space-between;
+}
+.lyss .lyss-actions {
+  gap: 2px;
+  flex: none;
+}
+.lyss .lyss-line > .lyx-btn,
+.lyss .lyss-bulk > .lyx-btn {
+  font-size: 12.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lyss .lyss-actions .lyx-btn {
+  width: 31px;
+  height: 33px;
+  min-height: 32px;
+}
+.lyss .lyss-option {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+.lyss input[type='checkbox'] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+}
+.lyss-status {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--x-muted);
+}
+.lyss .lyss-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0 0 3px;
+  gap: 4px;
+  color: var(--x-muted);
+  font-size: 13px;
+}
+.lyss-steps li {
+  border-bottom: 2px solid var(--x-line);
+  padding: 0 0 7px;
+  line-height: 1.6;
+}
+.lyss-steps li[aria-current] {
+  color: var(--x-accent);
+  font-weight: 600;
+  border-color: currentColor;
+}
+.lyss-tabs {
+  width: fit-content;
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--x-panel);
+  border-radius: 10px;
+  padding: 3px;
+}
+.lyss .lyss-tabs button {
+  border-radius: 8px;
+  flex: auto;
+  padding: 6px 12px;
+  color: var(--x-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lyss .lyss-tabs button[aria-pressed='true'] {
+  color: var(--x-ink);
+  font-weight: 600;
+  background: var(--x-base);
+  box-shadow: 0 1px 4px #15342918;
+}
+.lyss .lyss-tabs small {
+  display: inline;
+  font-size: 12px;
+}
+.lyss-picker {
+  min-width: 0;
+  overflow: auto;
+  max-height: 185px;
+  border-block: 1px solid var(--x-line);
+}
+.lyss-picker label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 8px 3px;
+  border-bottom: 1px solid var(--x-line);
+}
+.lyss-picker label:last-child {
+  border: 0;
+}
+.lyss .lyss-items {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--x-line);
+}
+.lyss-items li {
+  border-bottom: 1px solid var(--x-line);
+}
+.lyss-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.lyss .lyss-open {
+  flex: 1;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 4px;
+  overflow-wrap: anywhere;
+}
+.lyss-open > svg {
+  flex: none;
+  color: var(--x-muted);
+}
+.lyss-open[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.lyss-selection {
+  padding: 12px;
+  background: var(--x-panel);
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+.lyss-bounds,
+.lyss-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 95px 95px;
+  gap: 10px;
+}
+.lyss-name {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.lyss .lyss-note,
+.lyss .lyss-checkline {
+  border-left: 2px solid var(--x-accent);
+  padding: 2px 10px;
+  font-size: 13px;
+}
+.lyss .lyss-checkline {
+  padding: 0;
+  border-left: 0;
+}
+.lyss .lyss-checkline summary {
+  color: var(--x-ink);
+  font-weight: 550;
+}
+.lyss .lyss-map-head,
+.lyss-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 15px;
+  border-bottom: 1px solid var(--x-line);
+  padding: 10px 0;
+}
+.lyss .lyss-map-head {
+  color: var(--x-muted);
+  font-size: 12px;
+  padding: 4px 0;
+}
+.lyss-map[data-ignored='true'] > div:first-child {
+  color: var(--x-muted);
+  text-decoration: line-through;
+}
+.lyss .lyss-map-value {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lyss .lyss-reuse {
+  color: var(--x-accent);
+  text-align: left;
+  font-size: 12.5px;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+}
+.lyss .lyss-types,
+.lyss .lyss-counts {
+  font-size: 13px;
+  min-width: 0;
+}
+.lyss summary {
+  width: fit-content;
+  color: var(--x-accent);
+  cursor: pointer;
+}
+.lyss details[open] summary {
+  margin-bottom: 8px;
+}
+.lyss .lyss-types > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 173px), 1fr));
+  gap: 6px 12px;
+  margin-top: 7px;
+}
+.lyss .lyss-types label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 32px;
+}
+.lyss-counts > div {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 5px 0;
+}
+.lyss-counts strong {
+  flex: none;
+}
+.lyss .lyss-reviewbar input {
+  width: 195px;
+}
+.lyss .lyss-table {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: min(42dvh, 330px);
+  border: 1px solid var(--x-line);
+  border-radius: 9px;
+  background: var(--x-base);
+}
+.lyss table {
+  width: max-content;
+  min-width: 100%;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  border-spacing: 0;
+  border-collapse: separate;
+  text-align: left;
+}
+.lyss :is(th, td) {
+  padding: 7px 10px;
+  max-width: 215px;
+  min-width: 80px;
+  border-bottom: 1px solid var(--x-line);
+  vertical-align: middle;
+  white-space: pre-wrap;
+}
+.lyss th {
+  font-weight: 560;
+  background: var(--x-panel);
+}
+.lyss thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--x-muted);
+}
+.lyss th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 46px;
+  border-right: 1px solid var(--x-line);
+}
+.lyss thead th:first-child {
+  z-index: 3;
+}
+.lyss tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.lyss tr[data-header='true'] td {
+  color: var(--x-accent);
+  font-weight: 590;
+}
+.lyss .lyss-records th:first-child {
+  width: 142px;
+  min-width: 142px;
+  max-width: 142px;
+}
+.lyss .lyss-records th > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lyss .lyss-records th small {
+  font-weight: 400;
+}
+.lyss .lyss-origin {
+  color: var(--x-accent);
+  text-align: left;
+  font-weight: 580;
+  min-height: 27px;
+}
+.lyss [data-diff='true'] {
+  background: var(--x-tint);
+  color: var(--x-ink);
+}
+.lyss tr[data-skip='true'] td {
+  color: var(--x-muted);
+  text-decoration: line-through;
+}
+.lyss .lyss-detail {
+  background: var(--x-panel);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.lyss .lyss-detail dl {
+  font-size: 13px;
+}
+.lyss .lyss-detail dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 10px;
+  padding: 7px;
+  border-top: 1px solid var(--x-line);
+}
+.lyss .lyss-detail dd {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.lyss .lyss-done {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 9px;
+  padding: 25px 8px;
+}
+.lyss-done > svg {
+  color: var(--x-accent);
+}
+.lyss-done strong {
+  font-size: 17px;
+}
+@media (hover: hover) {
+  .lyss .lyss-picker label:hover,
+  .lyss .lyss-open:hover {
+    background: var(--x-hover);
+  }
+  .lyss .lyss-origin:hover,
+  .lyss .lyss-reuse:hover {
+    text-decoration: underline;
+  }
+}
+@container lyss (max-width:570px) {
+  .lyss .lyss-body {
+    gap: 8px;
+  }
+  .lyss .lyss-steps {
+    font-size: 12px;
+  }
+  .lyss .lyss-actions .lyx-btn {
+    width: 33px;
+    min-width: 33px;
+    min-height: 40px;
+  }
+  .lyss .lyss-item {
+    align-items: start;
+  }
+  .lyss-item[data-open='false'] .lyss-actions .lyx-btn:not(:last-child) {
+    display: none;
+  }
+  .lyss .lyss-item[data-open='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .lyss .lyss-item[data-open='true'] .lyss-actions {
+    justify-content: flex-end;
+    margin-top: -5px;
+  }
+  .lyss .lyss-open {
+    padding: 9px 0;
+    gap: 3px;
+  }
+  .lyss .lyss-open > svg {
+    width: 12px;
+  }
+  .lyss-selection {
+    padding: 9px;
+  }
+  .lyss-bounds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+  .lyss-bounds label:first-child {
+    grid-column: 1/-1;
+  }
+  .lyss-name {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 7px;
+  }
+  .lyss-name .lyx-field {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .lyss-name :is(input, select) {
+    padding: 6px;
+    min-height: 37px;
+  }
+  .lyss .lyss-tabs,
+  .lyss .lyss-reviewbar input {
+    width: 100%;
+  }
+  .lyss .lyss-tabs button {
+    padding: 5px 4px;
+    min-height: 38px;
+    flex: 1;
+    font-size: 12.5px;
+  }
+  .lyss .lyss-tabs small {
+    font-size: 11px;
+  }
+  .lyss .lyss-map-head,
+  .lyss .lyss-map {
+    grid-template-columns: minmax(0, 0.87fr) minmax(138px, 1.13fr);
+    gap: 8px;
+  }
+  .lyss .lyss-map {
+    padding: 8px 0;
+  }
+  .lyss .lyss-map b {
+    font-size: 13px;
+  }
+  .lyss .lyss-map-value :is(input, select) {
+    padding-inline: 6px;
+  }
+  .lyss .lyss-map-value select {
+    min-height: 40px;
+  }
+  .lyss :is(.lyss-bulk, .lyss-line) .lyx-btn {
+    min-height: 39px;
+  }
+  .lyss .lyss-counts > div {
+    align-items: baseline;
+  }
+  .lyss .lyss-origin {
+    min-height: 35px;
+  }
+  .lyss .lyss-records th:first-child {
+    width: 115px;
+    min-width: 115px;
+    max-width: 115px;
+  }
+  .lyss :is(th, td) {
+    padding: 6px 7px;
+    max-width: 145px;
+  }
+  .lyss .lyss-detail dl > div {
+    grid-template-columns: minmax(82px, 0.9fr) minmax(0, 1.2fr);
+    gap: 7px;
+    padding-inline: 1px;
+  }
+  .lyss .lyss-detail .lyss-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 34px;
+  }
+}
+@container lyss (max-width:355px) {
+  .lyss .lyss-reviewbar .lyss-tabs button {
+    display: grid;
+    gap: 1px;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .lyx-dialog-frame:has(.lyss) > footer {
+    gap: 6px;
+  }
+  .lyx-dialog-frame:has(.lyss) > footer .lyx-btn {
+    min-height: 40px;
+  }
+}

@@ -47,11 +47,24 @@ async function openWorkbook(bytes: Uint8Array) {
   return excel
 }
 
+/** Temporary append imports only. Keep the original physical indices so a
+ * hidden row cannot shift the provenance of the next visible record. */
+export interface StackSheetHints {
+  hiddenRows: Set<number>
+  hiddenColumns: Set<number>
+  longNumbers: Set<string>
+}
+export interface StackImport {
+  hiddenSheets: number
+  sheets: Map<number, StackSheetHints>
+}
+
 /** A temporary comparison may request simple fixed-width number labels.
  * Keep those outside Workbook so normal imports and arithmetic stay numeric. */
 export async function readWorkbook(
   bytes: Uint8Array,
   integerWidths?: Map<number, Record<string, number>>,
+  stack?: StackImport,
 ): Promise<Workbook> {
   const input = preservePercentEscapes(bytes)
   const excel = await openWorkbook(input).catch(async (error: unknown) => {
@@ -64,21 +77,54 @@ export async function readWorkbook(
   const own = excel.creator === '灵元' && excel.subject === sheetSubject
   let total = 0
   for (const source of excel.worksheets) {
-    if (source.state === 'veryHidden' || source.state === 'hidden') continue
+    if (source.state === 'veryHidden' || source.state === 'hidden') {
+      if (stack) stack.hiddenSheets++
+      continue
+    }
     checkDimensions(source.rowCount, source.columnCount, total)
     const sheet: Worksheet = { name: sheetName(source.name, sheets), rows: [] }
     const widths: Record<string, number> | undefined = integerWidths ? {} : undefined
+    const hints: StackSheetHints | undefined = stack
+      ? {
+          hiddenRows: new Set(),
+          hiddenColumns: new Set(
+            (source.columns ?? []).flatMap((c, x) => (c?.hidden || c?.width === 0 ? [x] : [])),
+          ),
+          longNumbers: new Set(),
+        }
+      : undefined
     const { rows } = sheet
     source.eachRow((row, at) => {
       while (rows.length < at) rows.push([])
+      if (hints && (row.hidden || row.height === 0)) {
+        hints.hiddenRows.add(at - 1)
+        return
+      }
       const line = rows[at - 1]
       row.eachCell((cell, column) => {
+        if (hints?.hiddenColumns.has(column - 1)) return
         checkDimensions(at, column, total + column)
         while (line.length < column - 1) line.push('')
         const format = cell.numFmt
         const percent = isPercentFormat(format)
         const original = importedValue(cell, percent, own)
-        line[column - 1] = own && cell.formula ? excelNames(original, false) : original
+        line[column - 1] = !stack && own && cell.formula ? excelNames(original, false) : original
+        if ((hints || (format === '@' && !own)) && !cell.formula) {
+          const value = cell.value
+          // In ordinary imports only trust an explicit Excel text format
+          // on an actual string, never on a number, cached value or formula.
+          // Generated sheets retain their separate typed-column contract.
+          if (
+            original &&
+            !original.startsWith("'") &&
+            (typeof value === 'string' ||
+              (value && typeof value === 'object' && ('richText' in value || 'text' in value))) &&
+            rawAtom(original) !== original
+          )
+            line[column - 1] = "'" + original
+          if (typeof value === 'number' && Number.isInteger(value) && Math.abs(value) >= 1e15)
+            hints?.longNumbers.add(address(at - 1, column - 1))
+        }
         if (
           widths &&
           typeof format === 'string' &&
@@ -94,6 +140,7 @@ export async function readWorkbook(
       total += line.length
     })
     if (widths && Object.keys(widths).length) integerWidths?.set(sheets.length, widths)
+    if (stack && hints) stack.sheets.set(sheets.length, hints)
     if (own && rows[0]?.length) formatGenerated(sheet)
     sheets.push(sheet)
   }
@@ -175,6 +222,8 @@ async function workbookBytes(book: Workbook, single?: ReportStyle) {
         widths[column] = Math.max(widths[column], Math.min(header && report ? 26 : 54, width))
         const format = input.percentFormats?.[address(rowIndex, column)]
         if (format) cell.numFmt = format
+        else if (typeof cell.value === 'string' && (raw.startsWith("'") || /^(?:0\d+|\d{16,})$/.test(raw)))
+          cell.numFmt = '@'
         else if (!raw.startsWith('=') && raw.trim().endsWith('%') && typeof result.value === 'number')
           cell.numFmt = '0.00%'
         else if (
