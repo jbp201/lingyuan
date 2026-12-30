@@ -1019,6 +1019,7 @@ export class CodeWorkspace {
     reload = false,
     length = 0,
     expected?: string,
+    acceptLoaded?: (file: FileSnapshot) => boolean,
   ): Promise<void> {
     const path = relativeName(input)
     const focus = ++this.#focus
@@ -1028,7 +1029,8 @@ export class CodeWorkspace {
       throw new Error('符号位置已过期，请重新查找。')
     if (!tab || reload) {
       const loaded = await this.read(path, lease)
-      if (focus !== this.#focus) return
+      // Navigation from a reply can expire while the unopened tab is loading.
+      if (focus !== this.#focus || (acceptLoaded && !acceptLoaded(loaded))) return
       if (expected !== undefined && loaded.text !== expected)
         throw new Error('文件在分析后已有更改，请重新查找。')
       if (tab && this.#state.tabs.find((t) => t.path === path) !== tab)

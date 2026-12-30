@@ -14,6 +14,7 @@ import {
 import { Modal } from '../ui/primitives'
 import type { CodeWorkspace, CodeState } from './workspace'
 import type { Target } from './context'
+import { ReplyReturn } from './reply-links/Return'
 
 type Props = {
   workspace: CodeWorkspace
@@ -30,6 +31,7 @@ export function EditorActions({ workspace, ask, find, requirements, manageContex
   const staged = workspace.getState().contextParts.length
   return (
     <div className="lyc-commands">
+      <ReplyReturn workspace={workspace} />
       <button
         className="lyc-where"
         onClick={find}

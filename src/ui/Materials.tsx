@@ -5,6 +5,7 @@ import type { Snippet } from './snippet'
 import { patchThread, short, show } from '../core/app'
 import type { Attachment, ChatEntry, Thread } from '../core/types'
 import { formatBytes } from '../shared/lan'
+import { localAnswer } from '../code/reply-links/eligible'
 import { Loading, Modal, Row, Toggle } from './primitives'
 import './materials.css'
 
@@ -186,6 +187,7 @@ export function AnswerText({ entry, thread }: { entry: ChatEntry; thread: Thread
           prose={canRun ? entry.id : undefined}
           localThread={canRun ? thread.id : undefined}
           folder={canRun ? thread.workspace?.id : undefined}
+          projectSteps={canRun && localAnswer(thread, entry) ? entry.steps : undefined}
           text={entry.text}
           sources={canOpen}
           openSource={choose}

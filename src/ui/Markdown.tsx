@@ -1,5 +1,7 @@
 import { Children, lazy, memo, Suspense, useRef, useState, type ReactNode } from 'react'
 import type { ElementContent } from 'hast'
+import type { AuditEntry } from '../engine/contracts'
+import { inlinePositions } from '../code/reply-links/inline'
 import type { CodeTarget } from '../delivery/SnippetWrite'
 import './answer-reading.css'
 import ReactMarkdown from 'react-markdown'
@@ -176,13 +178,27 @@ type MarkdownProps = {
   prose?: string
   localThread?: string
   folder?: string
+  projectSteps?: AuditEntry[]
   text: string
   sources?: number[]
   openSource?: (index: number) => void
   onTrial?: (source: Snippet) => void
 }
 export const Markdown = memo(
-  function Markdown({ text, sources, openSource, onTrial, prose, localThread, folder }: MarkdownProps) {
+  function Markdown({
+    text,
+    sources,
+    openSource,
+    onTrial,
+    prose,
+    localThread,
+    folder,
+    projectSteps,
+  }: MarkdownProps) {
+    const positions =
+      localThread && prose && folder && projectSteps && /(?::|#L)[1-9]/.test(text)
+        ? inlinePositions(localThread, prose, folder, text, projectSteps)
+        : undefined
     const marks = (children: ReactNode) => {
       if (!openSource || !sources?.length) return children
       // Only decorate plain text in prose. Code examples, links and formulae are untouched.
@@ -214,6 +230,7 @@ export const Markdown = memo(
           rehypePlugins={[
             [rehypeKatex, { throwOnError: false, trust: false, strict: false, maxExpand: 400 }],
             [rehypeHighlight, { detect: false, ignoreMissing: true }],
+            ...(positions ? [positions.annotate] : []),
           ]}
           components={{
             p: ({ children }) => <p>{marks(children)}</p>,
@@ -221,7 +238,11 @@ export const Markdown = memo(
             td: ({ children, style }) => <td style={style}>{marks(children)}</td>,
             strong: ({ children }) => <strong>{marks(children)}</strong>,
             em: ({ children }) => <em>{marks(children)}</em>,
-            a: ({ href, children }) =>
+            code: ({ node, children, ...props }) => {
+              const code = <code {...props}>{children}</code>
+              return positions?.render(node, code) ?? code
+            },
+            a: ({ node, href, children }) =>
               href && /^https?:\/\//i.test(href) ? (
                 <a
                   href={href}
@@ -233,7 +254,7 @@ export const Markdown = memo(
                   {children}
                 </a>
               ) : (
-                <span>{children}</span>
+                (positions?.render(node, children) ?? <span>{children}</span>)
               ),
             img: ({ alt }) => <em>{alt || '外部图片'}</em>,
             table: ({ children }) =>
@@ -300,6 +321,7 @@ export const Markdown = memo(
     before.prose === after.prose &&
     before.localThread === after.localThread &&
     before.folder === after.folder &&
+    before.projectSteps === after.projectSteps &&
     before.openSource === after.openSource &&
     before.onTrial === after.onTrial &&
     before.sources?.join(',') === after.sources?.join(','),
