@@ -1,4 +1,5 @@
 import type { LogRow, StationSnapshot, UsagePage } from '../engine'
+import { localConsult } from '../team/consult/contract'
 import type { Receipt } from './receipts'
 import type { Thread } from './types'
 
@@ -9,6 +10,7 @@ export type TurnCost = {
   title: string
   eligible: boolean
   duplicate: boolean
+  member?: { reply: string; role: string }
   planSection?: { id: string; title: string }
 }
 export type CheckedCharge =
@@ -20,6 +22,7 @@ export type CheckedCharge =
 
 export function taskCharges(receipts: Receipt[], threads: Thread[], target: ScopeKey): TurnCost[] {
   const mine = new Map<string, Thread>()
+  const members = new Map<string, NonNullable<TurnCost['member']>>()
   const parts = new Map<string, NonNullable<TurnCost['planSection']>>()
   const plan = 'thread' in target ? target.plan : undefined
   for (const t of threads) {
@@ -29,6 +32,10 @@ export function taskCharges(receipts: Receipt[], threads: Thread[], target: Scop
       if ('reply' in target && m.id !== target.reply) continue
       if (plan && m.id !== plan && m.planStep?.origin !== plan) continue
       mine.set(m.id, t)
+      for (const c of localConsult(t, m)?.members || []) {
+        mine.set(c.id, t)
+        members.set(c.id, { reply: m.id, role: c.role })
+      }
       if (m.planStep)
         parts.set(m.id, {
           id: m.planStep.id,
@@ -46,7 +53,15 @@ export function taskCharges(receipts: Receipt[], threads: Thread[], target: Scop
     if (!t) continue
     const duplicate = !!(r.request && r.provider === 'station' && (ids.get(r.request) || 0) > 1)
     const eligible = !!(r.provider === 'station' && r.request?.trim() && !duplicate)
-    list.push({ r, thread: t.id, title: t.title, eligible, duplicate, planSection: parts.get(r.runId) })
+    list.push({
+      r,
+      thread: t.id,
+      title: t.title,
+      eligible,
+      duplicate,
+      member: members.get(r.runId),
+      planSection: parts.get(r.runId),
+    })
   }
   return list
 }
@@ -151,12 +166,14 @@ export function chargeTable(
   detail = false,
 ) {
   const unit = snapshot?.currency || '未换算'
+  const hasTeam = rows.some((r) => r.member)
   const hasParts = detail && rows.some((r) => r.planSection)
   return [
     [
       '时间（本机）',
       ...(detail ? ['任务标题', '令牌名称', '请求编号'] : []),
       ...(hasParts ? ['计划步骤'] : []),
+      ...(hasTeam ? ['调用来源'] : []),
       '本机方案来源',
       '分组',
       '模型',
@@ -184,6 +201,7 @@ export function chargeTable(
         new Date(r.at).toLocaleString('zh-CN', { hour12: false }),
         ...(detail ? [line.title, r.token || '', r.request || ''] : []),
         ...(hasParts ? [line.planSection?.title || ''] : []),
+        ...(hasTeam ? [line.member ? '协作 · ' + line.member.role : '主对话'] : []),
         source,
         r.group || '',
         r.model,

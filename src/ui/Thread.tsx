@@ -98,10 +98,17 @@ import { pending } from '../core/prompt-queue'
 import { copyText } from '../core/clipboard'
 import { inspectContext } from './ContextPanel'
 import { lazy, Suspense } from 'react'
+import { localConsult } from '../team/consult/contract'
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const ConsultApproval = lazy(() =>
+  import('../team/consult/Panel').then((m) => ({ default: m.ConsultApproval })),
+)
+const ConsultProgress = lazy(() =>
+  import('../team/consult/Panel').then((m) => ({ default: m.ConsultProgress })),
+)
 const RepositoryApproval = lazy(() => import('../code/repository/agent/Review'))
 const PythonApproval = lazy(() => import('../code/python-project/agent/Approval'))
 const SharedFiles = lazy(() => import('../sync/files/SharedFiles'))
@@ -436,6 +443,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
       {(entry.usage || !!entry.rounds?.length) && (
         <details className="run-meta">
           <summary>
+            {localConsult(thread, entry) ? '主对话 ' : ''}
             {!entry.usage || coverage === 'unknown'
               ? '用量未知'
               : (coverage === 'partial' ? '已知合计 ' : '') +
@@ -460,7 +468,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
                   </button>
                 )}
                 <button className="text-btn" onClick={() => showUsage(true)}>
-                  核对本次回复用量
+                  {localConsult(thread, entry) ? '核对主对话与成员用量' : '核对本次回复用量'}
                 </button>
               </div>
             )}
@@ -544,6 +552,18 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
   )
   if (!a) return null
+  if (a.name === 'consult_team')
+    return thread.origin ? (
+      <p className="footnote">请在原设备核对团队分工。</p>
+    ) : (
+      <Suspense fallback={<Spinner />}>
+        <ConsultApproval
+          thread={thread}
+          entry={entry}
+          resolve={(allow, note) => decide(thread, entry.id, a.id, allow, note)}
+        />
+      </Suspense>
+    )
   if (gitLocalOnly(a.name))
     return thread.origin ? (
       <p className="footnote">请在运行仓库的电脑上确认。</p>
@@ -856,6 +876,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </details>
       )}
       <TurnProgress entry={m} thread={t} code={!!edit} />
+      {!!localConsult(t, m) && (
+        <Suspense fallback={null}>
+          <ConsultProgress entry={m} thread={t} />
+        </Suspense>
+      )}
       <ActionTrace entry={m} thread={t} />
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
       {!edit && !t.origin && !m.writingResult && <PaperCard threadId={t.id} entry={m} />}

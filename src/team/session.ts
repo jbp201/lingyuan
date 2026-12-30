@@ -22,6 +22,7 @@ interface View {
 }
 type Document = Omit<TeamRecord, 'attachments'>
 type Flight = {
+  isolated?: boolean
   doc: string
   controller: AbortController
   attempt: Attempt
@@ -151,6 +152,25 @@ class TeamSession {
     const doc = await this.#load(key)
     if (!exists() || doc.answerReview?.version !== 1) throw Error('本机复核记录已变化。')
     return doc
+  }
+  async consultResults(link: import('./consult/contract').ConsultLink) {
+    await this.listReviews()
+    const exists = () => this.#live() && this.#view.cards.some((c) => c.id === link.team)
+    if (!exists()) throw Error('该协作记录已移除。')
+    const doc = await this.#load(link.team)
+    const calls = doc.calls.slice(0, link.members.length)
+    if (
+      !exists() ||
+      doc.mode !== 'roles' ||
+      doc.answerReview ||
+      calls.length !== link.members.length ||
+      calls.some(
+        (call, i) =>
+          call.id !== link.members[i].id || call.action !== 'initial' || call.role !== link.members[i].role,
+      )
+    )
+      throw Error('本机已找不到这轮分工。')
+    return { prompt: doc.prompt, calls }
   }
   async #restore() {
     await this.listReviews()
@@ -301,7 +321,7 @@ class TeamSession {
         }, 65)
     }
     try {
-      const onlyReply = !!this.#cache.get(flight.doc)?.answerReview
+      const onlyReply = flight.isolated || !!this.#cache.get(flight.doc)?.answerReview
       const result = await engine.run(request, {
         signal: flight.controller.signal,
         tools: [],
@@ -387,14 +407,85 @@ class TeamSession {
       throw Error('本次复核已提交，或这条回答仍在复核中。')
     this.#launch(proposal, doc)
   }
-  #launch(proposal: Proposal, doc: TeamRecord) {
+
+  /** Start only the user-approved tasks; keep any open team draft intact. */
+  async consult(proposal: Proposal, signal: AbortSignal, progress: (doc: TeamRecord) => void) {
+    const { doc, items, intent } = proposal
+    if (!this.#live() || !this.#indexed || this.#view.busy) throw Error('请等待本机协作记录载入。')
+    if (
+      intent.type !== 'initial' ||
+      doc.mode !== 'roles' ||
+      doc.calls.length ||
+      doc.attachments.length ||
+      doc.answerReview ||
+      items.length < 2 ||
+      items.length > 4 ||
+      items.length !== doc.members.length ||
+      this.#view.cards.some((c) => c.id === doc.id) ||
+      items.some(
+        ({ request, attempt }) =>
+          attempt.action !== 'initial' ||
+          request.mode !== 'chat' ||
+          (request.web && request.web !== 'off') ||
+          request.maxRounds !== 1 ||
+          request.materials?.length ||
+          request.contextNote ||
+          request.messages.length !== 1 ||
+          request.messages[0].role !== 'user' ||
+          request.messages[0].images?.length ||
+          request.messages[0].content !== doc.prompt ||
+          request.messages[0].reasoning,
+      )
+    )
+      throw Error('分工内容已变化，请重新核对。')
+    signal.throwIfAborted()
+    const selected = new Set(items.map((row) => row.attempt.id))
+    return new Promise<TeamRecord>((resolve, reject) => {
+      let done = false
+      const release = () => {
+        done = true
+        stopWatching()
+        signal.removeEventListener('abort', cancel)
+      }
+      const cancel = () => {
+        if (done) return
+        release()
+        for (const key of selected) this.stop(key)
+        reject(signal.reason ?? new Error('本次分工已停止。'))
+      }
+      const updated = () => {
+        if (done) return
+        const latest = this.#cache.get(doc.id)
+        if (!latest) return
+        const calls = latest.calls.filter((c) => selected.has(c.id))
+        if (calls.length !== selected.size) return
+        const view = { ...latest, calls }
+        progress(view)
+        if (calls.every((call) => call.state !== 'running')) {
+          release()
+          resolve(view)
+        }
+      }
+      const stopWatching = this.listen(updated)
+      signal.addEventListener('abort', cancel, { once: true })
+      try {
+        this.#launch(proposal, doc, true)
+        updated()
+      } catch (error) {
+        if (!done) release()
+        reject(error)
+      }
+    })
+  }
+
+  #launch(proposal: Proposal, doc: TeamRecord, isolated = false) {
     verify(proposal, doc)
     if (this.#active.size + proposal.items.length > 4)
       throw new Error('当前还有其他并行请求。请等待完成或先停止部分成员。')
     const calls = [...doc.calls]
     const pending = proposal.items.map((plan) => {
       const attempt = { ...plan.attempt, started: Date.now() }
-      const flight = { doc: doc.id, attempt, controller: new AbortController() }
+      const flight: Flight = { doc: doc.id, attempt, isolated, controller: new AbortController() }
       this.#active.set(attempt.id, flight)
       calls.push(attempt)
       return { plan, flight }

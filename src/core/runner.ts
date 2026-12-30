@@ -52,6 +52,8 @@ import { openTurnEdits, endTurnEdits, turnMayEdit } from './turn-edits'
 import { remind } from './notifications'
 import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
 import { autoPalette, modeForDraft, requestRoute } from './task-mode'
+import { enableTeam, wantsTeam, consultReceipt } from '../team/consult/contract'
+import { teamTool } from '../team/consult/tool'
 import { progressTools } from '../task-progress/model'
 import { selectConversation } from './conversation-model'
 import { effectiveThinking } from '../engine/effort'
@@ -779,7 +781,11 @@ function system(thread: Thread, user: ChatEntry) {
     .filter(Boolean)
     .join('\n\n')
 }
-function taskHints(user: ChatEntry, context: string[]) {
+function taskHints(thread: Thread, user: ChatEntry, context: string[]) {
+  if (enableTeam(thread, user) && wantsTeam(user.text))
+    context.push(
+      '用户希望分工处理。优先调用 consult_team 拟定共同问题，按用户要求拟选人数，由本机用户先核对。不得把工具使用权、隐私、账号或凭据交给成员。拒绝后请直接处理，不重复申请。只使用工具实际返回的独立意见，按用户原始要求完成交付。',
+    )
   if (
     user.mode === 'execute' &&
     !user.writing &&
@@ -816,7 +822,7 @@ export function ordinaryPromptLength(thread: Thread, user: ChatEntry) {
   const web = webWorkFor(user)
   if (web) context.push(webWorkPrompt(web))
   if (deliverableTurn(user)) context.push(deliveryInstruction(user.text, false))
-  taskHints(user, context)
+  taskHints(thread, user, context)
   if (user.mode === 'plan') context.push(planInstruction)
   if (user.mode !== 'chat') context.push(questionInstruction)
   return context.filter(Boolean).join('\n\n').length
@@ -943,9 +949,10 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     if (event.type === 'reasoning') reasoning += event.delta
     if (event.type === 'usage') rounds.push(event.receipt)
     if (event.type === 'tool') {
-      const found = steps.findIndex((s) => s.id === event.entry.id)
-      if (found >= 0) steps[found] = event.entry
-      else steps.push(event.entry)
+      const step = consultReceipt(event.entry)
+      const found = steps.findIndex((s) => s.id === step.id)
+      if (found >= 0) steps[found] = step
+      else steps.push(step)
     }
     if (event.type === 'context')
       info =
@@ -1031,6 +1038,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       arithmeticTool,
       questionTool((q, ctx) => waitForInput(tid, runId, q, ctx.signal)),
       ...progressTools(user),
+      ...(enableTeam(thread, user) && !windowTask
+        ? [
+            teamTool(account, tid, binding.id, current, (consult) => {
+              if (current() && !control.signal.aborted) revise(tid, runId, { consult })
+            }),
+          ]
+        : []),
       ...workTools(
         thread.project,
         addArtifact,
@@ -1104,7 +1118,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       )
       context.push(deliveryInstruction(user.text, !!work))
     }
-    taskHints(user, context)
+    taskHints(thread, user, context)
     if (user.planStep) context.push(forStep(user.planStep))
     else if (user.mode === 'plan') {
       context.push(planInstruction)
@@ -1276,7 +1290,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       usage: r.usage,
       rounds: r.rounds,
       contextSources: r.rounds.length ? contextSources : undefined,
-      steps: settleSteps(r.steps),
+      steps: settleSteps(r.steps.map(consultReceipt)),
       paperHits: papers.completed(r.steps),
       error: r.failure ? summaryOf(r.failure) : r.error,
       failure: r.failure,
@@ -1382,6 +1396,7 @@ export function forkThread(thread: Thread, entry?: string) {
       writingResult: undefined,
       paperHits: undefined,
       paperChecks: undefined,
+      consult: undefined,
       plan: copyPlan(m.plan, ids),
       materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),
       state: isWaiting(m) ? 'stopped' : m.state,

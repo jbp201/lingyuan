@@ -1,3 +1,4 @@
+import { teamToolName, wantsTeam } from '../team/consult/contract'
 import { repositoryActions, repositoryReads } from '../code/repository/agent/names'
 import { availableModels } from '../engine/catalog'
 import type { Mode, Model, Protocol, Route, StationSnapshot, Tool, WebMode } from '../engine'
@@ -181,6 +182,7 @@ export function modeForDraft(
   if (input.attachments.some((a) => a.analysis || a.work || a.sourceVersion) || computer || workspace)
     return 'execute'
   const prompt = input.draft.trim()
+  if (wantsTeam(prompt)) return 'execute'
   if (
     !input.attachments.length &&
     !input.skillId &&
@@ -214,6 +216,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
     'create_files',
     'local_time',
   ])
+  if (wantsTeam(turn.text) || role === 'research-team') names.add(teamToolName)
   if (h.research || /research|thesis|evidence|review|librarian/.test(role)) names.add('find_papers')
   if (h.notes) {
     names.add('save_note')

@@ -12,6 +12,13 @@ export const entries: [string, string, string, PageId, string][] = [
   ['chat-quotes', '引用旧对话', '搜历史问答、跨轮选段、只附本轮', 'home', '打开对话'],
   ['conversation-context', '对话上下文', '下次提问、请求回查和本机整理', 'home', '打开对话'],
   ['turn-outline', '对话目录', '按轮定位问题、交付和未完成任务，返回原阅读位置', 'home', '打开对话'],
+  [
+    'team-consult',
+    '在对话中并行分工',
+    '确认问题与角色、逐人选择模型、停止或回看意见',
+    'team',
+    '打开协作团队',
+  ],
   ['answer-review', '交叉复核', '核对原句、选择模型和技能、把意见加到原草稿', 'home', '打开对话'],
   ['side-chat', '选段和侧聊', '单独追问、核对发送范围、暂停、引用与另存', 'home', '打开对话'],
   ['share-pictures', '把回复做成分享图', '筛选问答、遮盖敏感内容、保存长图和分页 PNG', 'home', '打开对话'],

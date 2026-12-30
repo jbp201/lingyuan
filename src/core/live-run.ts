@@ -33,6 +33,7 @@ const labels: Record<string, string> = {
   create_study_cards: '准备学习卡片',
   find_papers: '准备文献检索',
   ask_user: '整理待确认的问题',
+  consult_team: '准备团队分工',
   update_progress: '整理任务清单',
 }
 

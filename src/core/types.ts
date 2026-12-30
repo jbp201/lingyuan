@@ -137,6 +137,8 @@ export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | '
 export type ComposerMode = Mode | 'auto'
 export type ChatEntry = {
   id: string
+  /** Local pointers to the originating team. No member output in chat snapshots. */
+  consult?: import('../team/consult/contract').ConsultLink
   /** Local source positions for the per-round context counts. No message text. */
   contextSources?: import('../conversation-context/policy').ContextSources
   /** A copied device message must not become eligible for local auto-extraction. */

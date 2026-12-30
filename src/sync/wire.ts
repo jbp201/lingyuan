@@ -322,9 +322,11 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
           ? '交付文件 · 清单仅在原设备核对'
           : name === 'analyze_table'
             ? '原设备本机数据分析'
-            : name === 'query_tasks'
-              ? '原设备本机日程查询'
-              : redactShare(summary.slice(0, 280)),
+            : name === 'consult_team'
+              ? '原设备团队分工'
+              : name === 'query_tasks'
+                ? '原设备本机日程查询'
+                : redactShare(summary.slice(0, 280)),
         args: {},
         startedAt,
         endedAt,
@@ -336,6 +338,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
       !gitLocalOnly(m.approval.name) &&
       !pythonLocalOnly(m.approval.name) &&
       m.approval.name !== 'query_tasks' &&
+      m.approval.name !== 'consult_team' &&
       !deliveryTool(m.approval.name) &&
       peer.permission.review &&
       detail.length <= 32000 &&
@@ -531,7 +534,8 @@ export function parseWire(text: string): Wire | undefined {
           if (pendingQuestion(item)) item.info = undefined
         }
         const a = m.approval
-        if (a && deliveryTool(a.name)) item.info = '需要在原设备上查看并确认操作。'
+        if (a && (deliveryTool(a.name) || a.name === 'consult_team'))
+          item.info = '需要在原设备上查看并确认操作。'
         if (
           item.state === 'review' &&
           a &&
@@ -539,6 +543,7 @@ export function parseWire(text: string): Wire | undefined {
           !gitLocalOnly(a.name) &&
           !pythonLocalOnly(a.name) &&
           !deliveryTool(a.name) &&
+          a.name !== 'consult_team' &&
           !readText(a.name).startsWith('computer_') &&
           typeof a.id === 'string' &&
           typeof a.summary === 'string' &&

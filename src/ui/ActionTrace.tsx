@@ -37,6 +37,7 @@ const names: Record<string, string> = {
   save_note: '保存笔记',
   project_notes: '查找项目笔记',
   plan_tasks: '安排待办',
+  consult_team: '团队分工',
   query_tasks: '查看日程',
   computer_observe: '查看授权窗口',
   computer_act: '操作授权窗口',
@@ -119,8 +120,14 @@ function Step({
 }
 
 export default function ActionTrace({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
-  const visible = entry.steps?.filter(
-    (s) => !['ask_user', 'draft_plan', 'update_progress'].includes(s.name) || s.status === 'error',
+  const visible = entry.steps?.filter((s) =>
+    s.name === 'consult_team'
+      ? !!thread.origin ||
+        s.status === 'denied' ||
+        s.status === 'error' ||
+        s.status === 'cancelled' ||
+        (s.status === 'success' && !s.reference)
+      : !['ask_user', 'draft_plan', 'update_progress'].includes(s.name) || s.status === 'error',
   )
   if (!visible?.length) return null
   if (visible.length === 1)

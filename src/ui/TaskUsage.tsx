@@ -122,6 +122,9 @@ export default function TaskUsage({ target, title, close }: Props) {
         </div>
       ) : (
         <>
+          {list.some((line) => line.member) && (
+            <p className="footnote">含本轮分工产生的成员回执。后来在协作团队单独追问的用量另计。</p>
+          )}
           {byPlan && (
             <p className="footnote">
               统计生成这份计划的回复及各步的调用，包括重试。可按步骤核对，未调用模型的手动标记不产生记录。
@@ -246,6 +249,7 @@ export default function TaskUsage({ target, title, close }: Props) {
                   <summary>
                     <span>
                       <b>{r.model}</b>
+                      {line.member && <small>协作 · {line.member.role}</small>}
                       {line.planSection && <small>{line.planSection.title}</small>}
                       <small>
                         {new Date(r.at).toLocaleString('zh-CN', { hour12: false })} · 第 {r.round} 轮
@@ -259,7 +263,7 @@ export default function TaskUsage({ target, title, close }: Props) {
                         className="text-btn"
                         onClick={() => {
                           close()
-                          openThread(line.thread, r.runId)
+                          openThread(line.thread, line.member?.reply ?? r.runId)
                         }}
                       >
                         {line.title}

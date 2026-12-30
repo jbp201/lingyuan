@@ -1,0 +1,397 @@
+import { useMemo, useState, useEffect } from 'react'
+import { ArrowUpRight, Check, ChevronDown, UsersRound, Square, Copy } from 'lucide-react'
+import { go, id, safeError, scope, threadById, toast, useData } from '../../core/app'
+import { bindingProblem, useAccount } from '../../core/models'
+import type { ChatEntry, Thread } from '../../core/types'
+import { copyText } from '../../core/clipboard'
+import { Markdown } from '../../ui/Markdown'
+import type { Attempt, TeamPreset } from '../contracts'
+import { presets } from '../presets'
+import { destination, routeTitle } from '../plans'
+import { team } from '../session'
+import { useConsult, changeConsult, proposalFor, type Choices, type LocalProposal } from './ticket'
+import { localConsult, type ConsultLink } from './contract'
+import './consult.css'
+
+type Vote = (allow: boolean, note?: string) => void
+function Prepare({ ticket, draft, resolve }: { ticket: LocalProposal; draft: Choices; resolve: Vote }) {
+  const { doc, count } = ticket
+  const { preset, prompt, selected, members } = draft
+  const [reason, explain] = useState('')
+  const [sent, sending] = useState(false)
+  const bindings = useData((s) => s.bindings)
+  const snapshot = useAccount((s) => s.snapshot)
+  const reauth = useAccount((s) => s.reauth)
+  const tasks = useMemo(() => {
+    try {
+      const plan = proposalFor({
+        ...doc,
+        preset,
+        prompt: prompt.trim(),
+        members: members.filter((r) => selected.has(r.id)),
+      })
+      return { plan }
+    } catch (e) {
+      return { problem: safeError(e) }
+    }
+  }, [doc, preset, prompt, selected, members, bindings, snapshot, reauth])
+  const submit = () => {
+    if (!tasks.plan || sent) return
+    try {
+      ticket.approve(tasks.plan)
+      sending(true)
+      resolve(true)
+    } catch (e) {
+      explain(safeError(e))
+    }
+  }
+  return (
+    <section className="ly-consult" aria-label="核对团队分工">
+      <header>
+        <UsersRound size={17} />
+        <div className="ly-consult-options ly-consult-roster">
+          <select
+            aria-label="选择团队"
+            value={preset}
+            onChange={(e) => {
+              const next = e.target.value as TeamPreset
+              const list = ticket.membersFor(next)
+              changeConsult(ticket, {
+                preset: next,
+                members: list,
+                selected: new Set(list.slice(0, count).map((r) => r.id)),
+              })
+              explain('')
+            }}
+          >
+            {Object.entries(presets).map(([key, p]) => (
+              <option key={key} value={key}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} />
+        </div>
+        <small>{selected.size} 人</small>
+      </header>
+      <label className="ly-consult-question">
+        共同问题
+        <textarea
+          className="input"
+          aria-label="发给成员的共同问题"
+          rows={2}
+          maxLength={5000}
+          value={prompt}
+          onChange={(e) => {
+            changeConsult(ticket, { prompt: e.target.value })
+            explain('')
+          }}
+        />
+      </label>
+      <div className="ly-consult-list">
+        {members.map((m) => {
+          const active = selected.has(m.id)
+          const item = tasks.plan?.items.find((row) => row.attempt.member === m.id)
+          return (
+            <div key={m.id} className="ly-consult-role" data-active={active}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={active}
+                  aria-label={'邀请' + m.name}
+                  onChange={() => {
+                    const keys = new Set(selected)
+                    if (active) keys.delete(m.id)
+                    else keys.add(m.id)
+                    changeConsult(ticket, { selected: keys })
+                    explain('')
+                  }}
+                />
+                <b>{m.name}</b>
+              </label>
+              {active && (
+                <div className="ly-consult-options">
+                  <select
+                    aria-label={m.name + '的模型方案'}
+                    value={m.binding}
+                    onChange={(e) => {
+                      changeConsult(ticket, {
+                        members: members.map((row) =>
+                          row.id === m.id ? { ...row, binding: e.target.value } : row,
+                        ),
+                      })
+                      explain('')
+                    }}
+                  >
+                    {!bindings.some((b) => b.id === m.binding) && (
+                      <option disabled value={m.binding}>
+                        方案已移除
+                      </option>
+                    )}
+                    {bindings.map((b) => (
+                      <option key={b.id} value={b.id} disabled={!!bindingProblem(b, snapshot)}>
+                        {b.route.kind === 'station' && b.name.includes(b.route.group)
+                          ? routeTitle(b)
+                          : routeTitle(b) + ' · ' + destination(b.route)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={13} />
+                </div>
+              )}
+              {active && (
+                <div className="ly-consult-detail">
+                  {item && (
+                    <details>
+                      <summary aria-label={'核对' + m.name + '的发送内容与计价'}>分工与计价</summary>
+                      <div>
+                        <b>
+                          {destination(item.request.route)} · {item.attempt.model}
+                        </b>
+                        <small>{item.billing}</small>
+                        <p>{m.focus}</p>
+                        <pre>{item.preview.system}</pre>
+                        <pre>{item.preview.messages[0].content}</pre>
+                      </div>
+                    </details>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <p className="ly-consult-cost">
+        只发共同问题和分工，不附历史或文件。成员各回答一次，不能调用工具。节选交回主模型，主对话另计。
+      </p>
+      {(reason || tasks.problem) && <p role="alert">{reason || tasks.problem}</p>}
+      <footer>
+        <button
+          type="button"
+          className="btn"
+          disabled={sent}
+          onClick={() => resolve(false, '用户选择不启动团队，本轮请直接处理。')}
+        >
+          本轮不分工
+        </button>
+        <button type="button" className="btn primary" disabled={!tasks.plan || sent} onClick={submit}>
+          确认调用 {selected.size} 次
+        </button>
+      </footer>
+    </section>
+  )
+}
+
+export function ConsultApproval({
+  entry,
+  thread,
+  resolve,
+}: {
+  entry: ChatEntry
+  thread: Thread
+  resolve: Vote
+}) {
+  const current = useConsult((s) => s.get(entry.id))
+  const ticket = current?.ticket
+  if (
+    !ticket ||
+    ticket.call !== entry.approval?.id ||
+    ticket.thread !== thread.id ||
+    ticket.owner !== scope() ||
+    thread.origin
+  )
+    return <p className="footnote">分工需要在原设备的当前任务中确认。</p>
+  return <Prepare ticket={ticket} draft={current.draft} resolve={resolve} />
+}
+
+const states = { done: '已完成', stopped: '已停止', failed: '未完成', running: '进行中' } as const
+export function ConsultProgress({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
+  const linked = useConsult((s) => s.get(entry.id))
+  if (thread.origin) return null
+  if (linked && linked.ticket.thread === thread.id && linked.ticket.owner === scope() && linked.progress) {
+    const { calls } = linked.progress
+    return (
+      <section className="ly-consult ly-consult-live" aria-label="团队处理进度">
+        <header>
+          <UsersRound size={16} />
+          <strong>并行处理</strong>
+          <small>
+            {calls.filter((c) => c.state !== 'running').length} / {calls.length}
+          </small>
+        </header>
+        {calls.map((c) => (
+          <div className="ly-consult-line" key={c.id}>
+            <b>{c.role}</b>
+            <span>{c.model}</span>
+            <small>
+              {c.state === 'running'
+                ? c.text.length
+                  ? c.text.length + ' 字符'
+                  : c.thinking
+                    ? '正在思考'
+                    : '等待回复'
+                : states[c.state]}
+            </small>
+            {c.state === 'running' ? (
+              <button
+                type="button"
+                onClick={() => linked.ticket.desk.stop(c.id)}
+                aria-label={'停止' + c.role}
+              >
+                <Square size={12} />
+                停止
+              </button>
+            ) : c.state === 'done' ? (
+              <Check size={15} />
+            ) : null}
+          </div>
+        ))}
+      </section>
+    )
+  }
+  const receipt = localConsult(thread, entry)
+  return receipt ? (
+    <ConsultRecord key={receipt.team} thread={thread} entry={entry} receipt={receipt} />
+  ) : null
+}
+
+function ConsultRecord({
+  thread,
+  entry,
+  receipt,
+}: {
+  thread: Thread
+  entry: ChatEntry
+  receipt: ConsultLink
+}) {
+  const [shown, show] = useState(false)
+  const [record, update] = useState<{ prompt: string; calls: Attempt[] }>()
+  const [error, report] = useState('')
+  const [owner] = useState(scope)
+  const [focus, select] = useState('')
+  const current = () =>
+    owner === scope() &&
+    threadById(thread.id)?.entries.some((m) => m.id === entry.id && m.consult?.team === receipt.team)
+  useEffect(() => {
+    if (!shown || owner !== scope()) return
+    let active = true
+    const desk = team(owner)
+    const remove = () => {
+      if (active && owner === scope() && !desk.get().cards.some((c) => c.id === receipt.team)) {
+        report('本机协作记录已移除。')
+        update(undefined)
+      }
+    }
+    report('')
+    update(undefined)
+    let stop: (() => void) | undefined
+    void desk
+      .consultResults(receipt)
+      .then((result) => {
+        if (!active || !current()) return
+        stop = desk.listen(remove)
+        update(result)
+        remove()
+      })
+      .catch((e) => {
+        if (active && owner === scope()) report(safeError(e))
+      })
+    return () => {
+      active = false
+      stop?.()
+    }
+  }, [shown, owner, receipt])
+  const row =
+    record?.calls.find((c) => c.id === focus) ??
+    record?.calls.find((c) => c.state === 'done') ??
+    record?.calls[0]
+  const visit = () => {
+    if (current()) go('team', { teamRequest: { id: id(), sessionId: receipt.team } })
+  }
+  const copy = async () => {
+    if (!row?.text || !current()) return
+    try {
+      await copyText(row.text)
+      if (current()) toast('已复制这份意见')
+    } catch (e) {
+      if (current()) toast(safeError(e), 'alert')
+    }
+  }
+  return (
+    <div className="ly-consult-record">
+      <button type="button" className="ly-consult-link" aria-expanded={shown} onClick={() => show(!shown)}>
+        <UsersRound size={16} />
+        <span>{shown ? '收起团队意见' : '查看团队意见'}</span>
+        <small>
+          {receipt.completed} / {receipt.members.length} 已完成
+        </small>
+        <ChevronDown size={14} />
+      </button>
+      {shown &&
+        owner === scope() &&
+        (error ? (
+          <p className="footnote" role="status">
+            {error}
+          </p>
+        ) : row && record ? (
+          <section className="ly-consult ly-consult-notes" aria-label="本次团队意见">
+            <div role="group" aria-label="切换成员" className="ly-consult-tabs">
+              {record.calls.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={row.id === c.id}
+                  onClick={() => select(c.id)}
+                >
+                  {c.role}
+                  {c.state === 'done' ? null : <small>{states[c.state]}</small>}
+                </button>
+              ))}
+            </div>
+            <details className="ly-consult-meta">
+              <summary>
+                {[
+                  row.channel,
+                  row.model,
+                  row.usage?.total ? row.usage.total.toLocaleString() + ' Token' : '用量未知',
+                ].join(' · ')}
+              </summary>
+              <p>{record.prompt}</p>
+            </details>
+            {row.warning && <p className="footnote">{row.warning}</p>}
+            {row.state === 'done' ? (
+              <div
+                key={row.id}
+                className="ly-consult-answer"
+                tabIndex={0}
+                role="region"
+                aria-label={row.role + '的意见'}
+              >
+                <Markdown text={row.text} />
+              </div>
+            ) : (
+              <p className="footnote">
+                {states[row.state]}。{row.error || '未作为完成意见发回主模型。'}
+              </p>
+            )}
+            <footer>
+              {row.state === 'done' && (
+                <button type="button" className="text-btn" onClick={() => void copy()}>
+                  <Copy size={14} />
+                  复制意见
+                </button>
+              )}
+              <button type="button" className="text-btn" onClick={visit}>
+                继续协作
+                <ArrowUpRight size={14} />
+              </button>
+            </footer>
+          </section>
+        ) : (
+          <p role="status" className="footnote">
+            正在读取本机记录…
+          </p>
+        ))}
+    </div>
+  )
+}
