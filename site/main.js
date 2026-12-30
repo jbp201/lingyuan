@@ -7,6 +7,11 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  projectRead:{"title":"打开刚改好的文件，\n接着问这几行。","text":"从回复进入实际项目文件，定位行号或搜索一段文字。选中的内容可以附在草稿里，发出前还能核对。","type":"文件预览　选行引用","alt":"阅读计划项目旁打开汇总脚本，选中第 16 至 17 行的计算式","article":"project-preview","asset":"files-panel.png"},
+  askSide:{"title":"一个细节，\n单独问清。","text":"选中回复里的一段话，点「侧聊」继续追问。主草稿保持原样，想用哪句结论再引用回来。","type":"临时话题　自选范围","alt":"在骑行周报旁追问行程时间的中位数怎么算","article":"side-chat","asset":"side-question.png"},
+  modelChoice:{"title":"一条对话，\n一个合适的模型。","text":"从输入框直接选灵元分组、令牌和模型，按任务调整思考强度。切换不丢草稿，也不改其他对话的默认值。","type":"模型分组　思考强度","alt":"在输入框旁切换当前分组中的模型和思考强度","article":"accounts","asset":"chat-models.png"},
+  contextNote:{"title":"缩短上文，\n保留原对话。","text":"在本机选出值得保留的问答，校正摘录后再继续。可逐次核对实际带入的历史消息，随时恢复原来的范围。","type":"对话上下文　本机整理","alt":"在图书馆调研项目中，把两轮问答整理成一段可编辑的统计口径","article":"conversation-context","asset":"conversation-note.png"},
+  gitBlocks:{"title":"三处改动，\n这次先交一处。","text":"对照暂存区和磁盘文件，勾选要纳入下次提交的部分。也可以只撤下某一处，保留其他暂存内容。","type":"Windows　Git","alt":"活动说明中只选报到时间这一处变更加入暂存区","article":"git-index","asset":"git-hunks.png"},
   projectFiles:{title:'改了哪些文件，\n一眼看清。',text:'给同一项目开多条对话，分别选择只读、先确认或直接改。任务结束后点文件名，直接看这次修改的内容。',type:'项目文件夹　文件权限',alt:'灵元项目对话中三份已写入的文件以及可切换的文件权限',asset:'changes.png',article:'coding'},
   repository:{title:'查看差异，\n再决定提交什么。',text:'Windows 客户端内置 Git，可克隆项目、管理分支、审阅变更和查看历史。让助手申请提交或推送时，先在原电脑核对要操作的内容。',type:'Windows　Git',alt:'在资料整理分支中查看一项提交和两份改动文件',asset:'git-history.png',article:'git'},
   replyCost:{title:'这次回复，\n花了多少？',text:'展开回复下方的 Token 数，单独核对这次任务的请求。已匹配的站点消费、本机估算和模型报告用量各自显示。',type:'灵元账号　使用记录',alt:'单条回复中的两次模型请求与站点记录匹配',asset:'reply-cost.png',article:'accounts'},
@@ -79,6 +84,59 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
+const highlights=new Set(['projectRead','askSide','office','reading','wordLayout','gitBlocks','modelChoice'])
+const picker=$('#scene-picker')
+const query=picker.querySelector('input')
+const options=$('#scene-options')
+function searchScenes(){
+  const tokens=query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  const rows=allViews.filter(b=>{
+    const scene=examples[b.dataset.mode]
+    if(!scene)return false
+    const search=[b.textContent,scene.type,scene.title,scene.text,scene.alt,scene.article].join(' ').toLocaleLowerCase()
+    return tokens.every(token=>search.includes(token))
+  })
+  $('#scene-count').textContent=rows.length?(tokens.length?'找到 '+rows.length+' 项':'全部 '+rows.length+' 项'):'换个关键词试试'
+  const content=document.createDocumentFragment()
+  for(const row of rows){
+    const item=document.createElement('button')
+    item.type='button'
+    const label=document.createElement('strong')
+    const kind=document.createElement('small')
+    label.textContent=row.textContent
+    kind.textContent=examples[row.dataset.mode].type
+    item.append(label,kind)
+    item.addEventListener('click',()=>{
+      picker.close()
+      area(row.dataset.series,row.dataset.mode)
+      row.focus({preventScroll:true})
+      $('.showcase .switches').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
+    })
+    content.append(item)
+  }
+  options.replaceChildren(content)
+  options.scrollTop=0
+}
+$('.scene-find').addEventListener('click',()=>{
+  query.value=''
+  searchScenes()
+  picker.showModal()
+  query.focus({preventScroll:true})
+})
+query.addEventListener('input',searchScenes)
+picker.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return
+  if(e.key==='Enter'&& e.target===query){
+    e.preventDefault()
+    options.querySelector('button')?.click()
+  }
+  if(!['ArrowDown','ArrowUp'].includes(e.key))return
+  e.preventDefault()
+  const buttons=[query,...options.querySelectorAll('button')]
+  const current=buttons.indexOf(e.target)
+  buttons[(current+buttons.length+(e.key==='ArrowDown'?1:-1))%buttons.length].focus()
+})
+picker.addEventListener('click',e=>{if(e.target===picker)picker.close()})
 const areas=[...document.querySelectorAll('[data-area]')]
 const featureCounter=$('#feature-number')
 if(featureCounter)featureCounter.textContent='01 / '+views.length
@@ -98,7 +156,8 @@ for(const b of allViews){
 }
 for(const b of document.querySelectorAll('[data-shift]'))b.addEventListener('click',()=>shiftView(Number(b.dataset.shift)))
 function area(key,requested){
-  views=allViews.filter(b=>key==='all'||b.dataset.series===key)
+  views=allViews.filter(b=>key==='featured'?highlights.has(b.dataset.mode):key==='all'||b.dataset.series===key)
+  if(!views.length)return
   for(const button of areas)button.setAttribute('aria-pressed',String(button.dataset.area===key))
   for(const button of allViews)button.hidden=!views.includes(button)
   const fromHash=views.find(b=>b.dataset.mode===requested)
@@ -129,6 +188,7 @@ $('#scene-link').addEventListener('click',async event=>{
   }catch{location.hash=link.hash}
 })
 addEventListener('hashchange',routeExample)
+area('featured')
 routeExample()
 const workSamples={
   word:{
@@ -203,6 +263,8 @@ const phoneCaptions={
   mobileDay:'灵元手机端可直接拍照、选图、导入文件或录音',
   mobileAdd:'对话里添加照片和文档、选技能或查找知识库证据',
   mobileTable:'安卓端离线识表，核对模拟表格中的汉字、负金额与空白单元格',
+  mobileDevices:'手机上查看本机连接、权限和待确认的任务',
+  mobilePeer:'已配对的办公室电脑有四条共享任务，其中一项等待确认',
   mobileList:'在安卓任务中心查看电脑发来的对话和任务进度',
   mobileHandoff:'将读书会对话中的两条消息交给工作室电脑继续',
   mobileTask:'在安卓端核对电脑准备创建的文稿',
@@ -213,7 +275,7 @@ for(const b of document.querySelectorAll('[data-phone]'))b.addEventListener('cli
   const mode=b.dataset.phone
   if(!Object.hasOwn(phoneCaptions,mode))return
   const image=$('#relay-screen')
-  const photos={mobileOcr:'multi-page-ocr.png',mobilePdf:'phone-pdf.png',mobileQuote:'phone-quote.png',mobilePack:'pack-phone.png',mobileCrop:'crop-phone.png',mobileDay:'mobileDay.png',mobileAdd:'mobileAdd.png'}
+  const photos={mobileList:'phone-tasks.png',mobilePeer:'phone-inbox.png',mobileDevices:'phone-connections.png',mobileOcr:'multi-page-ocr.png',mobilePdf:'phone-pdf.png',mobileQuote:'phone-quote.png',mobilePack:'pack-phone.png',mobileCrop:'crop-phone.png',mobileDay:'mobileDay.png',mobileAdd:'mobileAdd.png'}
   image.src='./media/'+(photos[mode]||mode+'.webp')
   image.alt=phoneCaptions[mode]
   document.querySelectorAll('[data-phone]').forEach(item=>item.setAttribute('aria-pressed',String(item===b)))

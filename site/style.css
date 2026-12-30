@@ -279,3 +279,29 @@ details.examples[open]>summary:after{content:"−"}
 details.examples[open]>summary{margin-bottom:26px}
 details.examples .keep-tools{scroll-margin-top:24px}
 @media(max-width:620px){details.examples>summary span{display:none}}
+.showcase .switches{scroll-margin-top:82px}
+.scene-find{appearance:none;display:inline-flex;align-items:center;gap:8px;align-self:flex-end;white-space:nowrap;background:#fff;color:var(--ink);border:1px solid var(--line);padding:10px 15px;font-size:14px;font-weight:620;border-radius:13px}
+.scene-find:hover{background:#f4f8f7}
+.scene-find svg,.scene-tools svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:1.9;flex:none}
+.showcase .headline .scene-find{align-self:center}
+.showcase .scene-note{color:var(--muted);font-size:14px;margin:10px 0 0}
+#scene-picker{background:#fff;color:var(--ink);border:none;border-radius:20px;width:min(540px,calc(100vw - 24px));margin:min(10dvh,92px) auto auto;padding:0;box-shadow:0 24px 100px #111a1740;max-height:calc(88dvh - 12px)}
+#scene-picker[open]{display:flex;flex-direction:column}
+#scene-picker::backdrop{background:#18221e69;backdrop-filter:blur(6px)}
+.scene-tools{display:flex;align-items:center;gap:12px;padding:13px 12px 13px 20px;border-bottom:1px solid var(--line)}
+.scene-tools input{border:0;min-width:0;flex:1;background:transparent;font:inherit;color:var(--ink);font-size:16px;outline:none}
+.scene-tools:focus-within{border-color:var(--accent)}
+.scene-tools button{border:0;min-width:50px;height:36px;border-radius:10px;font-size:13px;color:var(--muted);background:#f3f5f4}
+#scene-count{padding:12px 20px 4px;font-size:13px;color:var(--muted)}
+#scene-options{overflow:auto;overscroll-behavior:contain;padding:6px 10px 12px;scrollbar-width:thin;min-height:72px;max-height:min(62dvh,480px)}
+#scene-options button{display:flex;gap:16px;align-items:center;justify-content:space-between;width:100%;font:inherit;font-size:15px;font-weight:620;padding:13px 10px;border:0;border-radius:10px;text-align:left;background:none;color:var(--ink)}
+#scene-options button:hover,#scene-options button:focus-visible{background:var(--soft);color:var(--accent)}
+#scene-options small{text-align:right;color:var(--muted);font-size:12px;font-weight:500}
+#scene-options strong{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+@media(max-width:760px){
+  .showcase .headline .scene-find{align-self:flex-start;padding:9px 13px}
+  #scene-options button{min-height:46px}
+  .showcase .scene-note{font-size:13px}
+  .showcase .view-groups{margin-top:14px}
+  .scene-tools{gap:8px;padding:9px 9px 9px 15px}
+}

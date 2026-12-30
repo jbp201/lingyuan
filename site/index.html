@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f7f9f8">
   <title>灵元 · Windows 和 Android 上的智能工作台</title>
-  <meta name="description" content="电脑端写代码、看论文和做表格。手机端可独立使用，或用局域网和灵元账号接续桌面任务。下载灵元 Windows 客户端和安卓 App。">
+  <meta name="description" content="从一句话开始，写代码、读论文和做表格。手机端可独立使用，或用局域网和灵元账号接续桌面任务。下载灵元 Windows 客户端和安卓 App。">
   <link rel="icon" href="./media/mark.svg">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./market.css">
@@ -25,19 +25,20 @@
       <div class="intro">
         <p class="eyebrow"><i></i> WINDOWS & ANDROID</p>
         <h1>灵元<br><span>智能工作台</span></h1>
-        <p class="lede">打开项目，用对话修改代码、核对表格或写一篇论文。离开电脑后，可以从手机查看进度、补充要求、接着做。</p>
+        <p class="lede">从一句话开始，修改项目文件、核对表格或整理研究材料。离开电脑后，用手机继续对话、看进度、确认下一步。</p>
         <div class="actions"><a href="#download" class="cta">下载灵元 <span>↓</span></a><a href="#showcase" class="cta outline">查看功能 <span>↓</span></a></div>
         <p class="hint">电脑和手机都可独立使用。<a href="./guide.html">快速上手 ↗</a>　<a href="./manual.html">使用手册 ↗</a></p>
       </div>
       <div class="dual">
-        <button type="button" class="desktop-frame" aria-label="放大 Windows 首页"><img src="./media/clean-home.png" width="1625" height="1028" alt="灵元 Windows 首页可直接选择文件夹、模型、思考强度和电脑操作"></button>
+        <button type="button" class="desktop-frame" aria-label="放大 Windows 项目对话"><img src="./media/files-panel.png" width="1678" height="1072" alt="灵元从对话写入三个项目文件，可在右侧查看脚本并引用选中的行"></button>
         <button type="button" class="phone-frame" aria-label="放大手机首页"><img fetchpriority="high" src="./media/clean-phone.png" width="488" height="1055" alt="灵元 Android 首页的拍照、相册、文件和录音快捷入口"></button>
       </div>
     </section>
     <section class="showcase wrap" id="showcase">
-      <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>在对话里完成工作</h2></div><p>查看客户端实际界面。图中的账号、材料和用量均为演示数据。</p></div>
+      <div class="headline"><div><p class="eyebrow">01　工作台</p><h2>在对话里完成工作</h2></div><button type="button" class="scene-find" aria-haspopup="dialog" aria-controls="scene-picker"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>查找全部功能</button></div>
+      <p class="scene-note">界面截自灵元客户端。账号、模型回复和项目资料使用演示数据。</p>
       <div class="view-groups" role="group" aria-label="选择工作场景">
-        <button type="button" aria-pressed="true" data-area="all">全部</button>
+        <button type="button" aria-pressed="true" data-area="featured">精选</button>
         <button type="button" aria-pressed="false" data-area="research">科研与数据</button>
         <button type="button" aria-pressed="false" data-area="office">写作办公</button>
         <button type="button" aria-pressed="false" data-area="learn">课堂学习</button>
@@ -45,7 +46,12 @@
         <button type="button" aria-pressed="false" data-area="account">项目与用量</button>
       </div>
       <div class="switches" role="group" aria-label="切换功能预览">
-        <button type="button" aria-pressed="true" data-mode="projectFiles" data-series="create">项目改动</button>
+        <button type="button" aria-pressed="true" data-mode="askSide" data-series="office">选段侧聊</button>
+        <button type="button" aria-pressed="false" data-mode="projectRead" data-series="create">项目文件</button>
+        <button type="button" aria-pressed="false" data-mode="modelChoice" data-series="account">切换模型</button>
+        <button type="button" aria-pressed="false" data-mode="contextNote" data-series="account">整理上下文</button>
+        <button type="button" aria-pressed="false" data-mode="gitBlocks" data-series="create">按块暂存</button>
+        <button type="button" aria-pressed="false" data-mode="projectFiles" data-series="create">项目改动</button>
         <button type="button" aria-pressed="false" data-mode="repository" data-series="create">Git 仓库</button>
         <button type="button" aria-pressed="false" data-mode="office" data-series="office">科研办公</button>
         <button type="button" aria-pressed="false" data-mode="sideReview" data-series="office">只改选区</button>
@@ -87,18 +93,18 @@
         <button type="button" aria-pressed="false" data-mode="toolbox" data-series="account">工具箱</button>
       </div>
       <div class="feature">
-        <figure><button class="zoom" aria-label="放大截图"><img id="screen" src="./media/changes.png" width="1625" height="1057" loading="lazy" alt="灵元项目对话中三份已写入的文件以及可切换的文件权限"></button></figure>
-        <div class="describe" aria-live="polite" aria-atomic="true"><span class="feature-type" id="type">项目文件夹　文件权限</span>
-          <h3 id="heading">改了哪些文件，<br>一眼看清。</h3>
-          <p id="description">给同一项目开多条对话，分别选择只读、先确认或直接改。任务结束后点文件名，直接看这次修改的内容。</p>
-          <a href="./manual.html#chapter-coding" id="guide">查看操作方法 ↗</a>
+        <figure><button class="zoom" aria-label="放大截图"><img id="screen" src="./media/side-question.png" width="1732" height="1079" loading="lazy" alt="在骑行周报旁追问行程时间的中位数怎么算"></button></figure>
+        <div class="describe" aria-live="polite" aria-atomic="true"><span class="feature-type" id="type">临时话题　自选范围</span>
+          <h3 id="heading">一个细节，<br>单独问清。</h3>
+          <p id="description">选中回复里的一段话，点「侧聊」继续追问。主草稿保持原样，想用哪句结论再引用回来。</p>
+          <a href="./manual.html#chapter-side-chat" id="guide">查看操作方法 ↗</a>
           <a id="try-workshop" href="./workshop.html" hidden>试转模型与下载动作 ↗</a>
-          <a id="scene-link" href="#view-projectFiles">本页直达链接 ↗</a>
+          <a id="scene-link" href="#view-askSide">本页直达链接 ↗</a>
         </div>
       </div>
       <div class="feature-steer" role="group" aria-label="浏览工作台截图">
         <button type="button" data-shift="-1" aria-label="上一个工具">←</button>
-        <span id="feature-number">01 / 40</span>
+        <span id="feature-number">01 / 07</span>
         <button type="button" data-shift="1" aria-label="下一个工具">→</button>
       </div>
     </section>
@@ -154,11 +160,13 @@
     </details>
     <section class="join" id="link">
       <div class="wrap join-inner">
-        <div class="relay-phone"><button type="button" aria-label="放大手机画面" class="phone-frame"><img id="relay-screen" loading="lazy" src="./media/mobileList.webp" width="864" height="1920" alt="在安卓任务中心查看电脑发来的对话和任务进度"></button></div>
+        <div class="relay-phone"><button type="button" aria-label="放大手机画面" class="phone-frame"><img id="relay-screen" loading="lazy" src="./media/phone-tasks.png" width="320" height="620" alt="在安卓任务中心查看电脑发来的对话和任务进度"></button></div>
         <div>
           <p class="eyebrow">02　设备接力</p><h2>下一步，在手机上决定</h2>
           <p class="lede">手机上的对话可以回到电脑，电脑上的任务也能在手机上回复、补充要求或停止。原设备保持运行，才能继续执行任务。</p>
           <div class="device-shot-choice" role="group" aria-label="切换手机画面">
+            <button type="button" data-phone="mobileDevices" aria-pressed="false">设备连接</button>
+            <button type="button" data-phone="mobilePeer" aria-pressed="false">按设备看任务</button>
             <button type="button" data-phone="mobileDay" aria-pressed="false">拍照与录音</button>
             <button type="button" data-phone="mobileAdd" aria-pressed="false">添加材料</button>
             <button type="button" data-phone="mobileCrop" aria-pressed="false">局部提问</button>
@@ -233,7 +241,7 @@
       </div>
       <div id="packages" class="packages">
         <article><div class="device-label"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 5h26v18H3zM16 23v5m-6 0h12"/></svg>Windows</div>
-          <h3>桌面工作台</h3><p>适用于 Windows 10 / 11 x64，内置 Git。可安装或解压后直接运行。</p>
+          <h3>桌面工作台</h3><p>适用于 Windows 10 / 11 x64，内置 Git 和本机终端。可安装或解压后直接运行。</p>
           <div id="windows"><a class="cta" href="https://github.com/jbp201/lingyuan/releases">查看 GitHub 发布页 ↗</a></div>
         </article>
         <article><div class="device-label"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="3"/><path d="M14 26h4"/></svg>Android</div>
@@ -270,6 +278,15 @@
     <a class="logo" href="./"><img width="30" height="30" src="./media/mark.svg" alt=""><strong>灵元</strong></a>
     <div><a href="./guide.html">使用指南</a><a href="./privacy.html">数据与隐私</a><a href="./sources/mingit/2.56.1.2/">Git 组件源码</a><a href="#examples">练习材料</a><a href="https://github.com/jbp201/lingyuan/issues">反馈</a><a href="/">灵元站点 ↗</a></div>
   </footer>
+  <dialog id="scene-picker" aria-label="查找工作台功能">
+    <form method="dialog" class="scene-tools">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+      <input type="search" placeholder="搜索功能或工作场景" aria-label="搜索功能或工作场景" maxlength="90" autocomplete="off">
+      <button type="submit" aria-label="关闭功能搜索">关闭</button>
+    </form>
+    <div id="scene-count" role="status"></div>
+    <div id="scene-options"></div>
+  </dialog>
   <dialog id="zoom"><button type="button" aria-label="关闭放大图">×</button><img alt="工作台界面"></dialog>
   <dialog id="skill-detail" aria-labelledby="detail-name" aria-describedby="detail-description">
     <header class="detail-head">

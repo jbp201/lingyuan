@@ -53,3 +53,14 @@
 - [变更与交付文件](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-deliverables/README.zh.md)把每轮实际产物和操作进度区分开。灵元从本机写入记录生成路径列表，对应文件可直接打开差异。独立作品、另存、项目写入与本地提交分别有回执。
 - [工作区会话导航](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-workspace/src/client/index.ts)和 [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) 都把持续任务及相关上下文组织在一起。灵元里，同目录的对话共用实际文件，各自保留模型、思考与权限。业务项目空间也可独立使用。
 - 文件夹的版本控制使用真实 Git。[MinGit](https://gitforwindows.org/mingit) 提供 Windows 应用可随包分发的命令行环境。[获取](https://git-scm.com/docs/git-fetch)和[快进](https://git-scm.com/docs/git-merge)分开核对，推送仅允许指定的单个分支。关于启用独立工作树配置的普通主仓，参见 [Git 工作树配置](https://git-scm.com/docs/git-worktree)。
+
+## 灵元 4.0 的对话和项目工作区
+
+DeepSeek Harness 的 [0.4.1 测试版](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.1) 是这轮交互调研的主要参考。记录下面的版本链接，便于之后核对设计决策。灵元的客户端和模型调用链独立运行，安装包无需其他智能体客户端。
+
+- [输入触发器](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/input-trigger/README.zh.md)和[命令菜单](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-commands/README.zh.md)将输入、选项和执行分开。灵元用同一套快捷操作服务普通对话和项目助手，按当前项目筛选入口。独立搜索保留草稿，选模型和改权限只更新本机状态。用户主动发送才提交问题。
+- [侧聊](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/experimental/client-ui-sidechat/README.zh.md)启发了选段问答。灵元复用并排文稿和文件预览的侧栏，在小屏上改用标签切换。选段只接受当前本机对话中同一条消息的正文，附加资料和窗口观察不会自动跟过去。侧聊与主任务分别记录用量，另存时独立决定要保留的问答。
+- [整理命令](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/compaction/command-compact/README.zh.md)和[上下文整理](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/compaction/compaction-basic/README.zh.md)对应长任务中的材料取舍。灵元在本机选择候选原句，用户校正后应用。请求记录会保留取舍位置和容量数字，支持按轮核对。没有后台摘要请求或额外费用。
+- [会话状态](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-session-status/README.zh.md)和[错误类型](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/util/error/README.zh.md)把失败阶段和可操作的提示联系起来。灵元分别识别读取令牌、发出模型请求和处理返回内容时的问题。当前方案失效时，可以就在原问题处切换。
+- [终端侧栏](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-sidebar-terminal/README.md)和 [VS Code 集成终端](https://code.visualstudio.com/docs/terminal/basics)提供了任务目录与本机会话的交互参考。灵元使用独立的 Windows 伪控制台、隔离的 Electron 子视图和按项目管理的进程组。模型的命令请求保留原有审核流程。
+- [Git 的部分暂存](https://git-scm.com/docs/git-add#Documentation/git-add.txt---patch)允许只记录本次想提交的修改。灵元按前后版本的固定位置选择改动块，写入前核对来源。历史评审用明确选择的行和对应提交编号，避免把仓库其他历史放入草稿。
