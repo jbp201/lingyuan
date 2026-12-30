@@ -60,6 +60,7 @@ import { effortNames } from '../engine/effort'
 import { WorkActions } from '../delivery/FileActions'
 import { PaperCard } from '../paper-cards/Entry'
 import { FileSetCard } from '../delivery/FileSetCard'
+import { CommitLink } from '../code/repository/agent/Entry'
 import { TurnEntry } from '../code/turns/TurnEntry'
 import { replyFiles } from '../delivery/files'
 import { openPdfExport } from '../core/pdf'
@@ -79,9 +80,11 @@ import type { StudioKind } from '../studio/contract'
 import { Composer } from './Composer'
 import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
+import { gitLocalOnly } from '../code/repository/agent/names'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const RepositoryApproval = lazy(() => import('../code/repository/agent/Review'))
 const PythonApproval = lazy(() => import('../code/python-project/agent/Approval'))
 const SharedFiles = lazy(() => import('../sync/files/SharedFiles'))
 const RenewCopy = lazy(() => import('../sync/renewal/Actions').then((m) => ({ default: m.RenewCopy })))
@@ -489,6 +492,18 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
   )
   if (!a) return null
+  if (gitLocalOnly(a.name))
+    return thread.origin ? (
+      <p className="footnote">请在运行仓库的电脑上确认。</p>
+    ) : (
+      <Suspense fallback={<Spinner />}>
+        <RepositoryApproval
+          thread={thread.id}
+          request={a}
+          resolve={(allow, note) => decide(thread, entry.id, a.id, allow, note)}
+        />
+      </Suspense>
+    )
   if (pythonLocalOnly(a.name))
     return thread.origin ? (
       <p className="footnote">Python 项目和结果只在原设备核对。</p>
@@ -746,6 +761,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
       {!edit && !t.origin && !m.writingResult && <PaperCard threadId={t.id} entry={m} />}
       {!t.origin && <TurnEntry entry={m} thread={t} />}
+      {!t.origin && <CommitLink entry={m} thread={t} />}
       {!edit && m.state === 'done' && <ReplyCheck entry={m} thread={t} />}
       {!edit && !t.origin && m.writingResult && m.state === 'done' && (
         <button className="ly-writing-review-jump" onClick={() => showResult(t, m)}>

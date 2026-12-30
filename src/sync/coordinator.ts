@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { gitLocalOnly } from '../code/repository/agent/names'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { CloudClient, CloudError, type CloudState } from './cloud'
 import {
@@ -1500,6 +1501,7 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
     if (
       !peer.permission.review ||
       running.approval?.name === 'analyze_table' ||
+      gitLocalOnly(running.approval?.name) ||
       pythonLocalOnly(running.approval?.name) ||
       running.approval?.name === 'query_tasks' ||
       deliveryTool(running.approval?.name ?? '') ||

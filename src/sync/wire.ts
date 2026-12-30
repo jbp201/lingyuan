@@ -1,6 +1,7 @@
 import type { Artifact, ChatEntry, SourceLink, Thread, SharedResult } from '../core/types'
 import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
+import { gitLocalOnly } from '../code/repository/agent/names'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import type { RemoteInput } from '../core/runner'
 import {
@@ -330,6 +331,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     const detail = m.approval.detail || ''
     if (
       m.approval.name !== 'analyze_table' &&
+      !gitLocalOnly(m.approval.name) &&
       !pythonLocalOnly(m.approval.name) &&
       m.approval.name !== 'query_tasks' &&
       !deliveryTool(m.approval.name) &&
@@ -527,6 +529,7 @@ export function parseWire(text: string): Wire | undefined {
           item.state === 'review' &&
           a &&
           a.runId === m.id &&
+          !gitLocalOnly(a.name) &&
           !pythonLocalOnly(a.name) &&
           !deliveryTool(a.name) &&
           !readText(a.name).startsWith('computer_') &&

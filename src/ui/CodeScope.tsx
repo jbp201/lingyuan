@@ -5,6 +5,7 @@ import { useUI } from '../core/app'
 import { chooseAccess, fileAccess } from '../core/file-access'
 import { openFolders, useFolderState } from '../folders/state'
 import { isDesktop } from '../platform'
+import { RepositoryButton } from '../code/repository/agent/Entry'
 import FileAccessSwitch from './FileAccessSwitch'
 import './code-scope.css'
 
@@ -47,21 +48,24 @@ export function CodeScope({
         : '需导入'
   return (
     <div className="ly-folder-context">
-      <button
-        className="ly-code-scope"
-        type="button"
-        disabled={pending}
-        data-ready={active && !notice}
-        aria-haspopup="dialog"
-        title={selected.name}
-        aria-label={'查看项目文件夹 ' + selected.name}
-        onClick={() => setOpen(true)}
-      >
-        {active ? <FolderOpen size={15} /> : <Folder size={15} />}
-        <strong>{selected.name}</strong>
-        {hint && <span>{hint}</span>}
-        <ChevronDown size={14} />
-      </button>
+      <div className="ly-chat-project-path">
+        <button
+          className="ly-code-scope"
+          type="button"
+          disabled={pending}
+          data-ready={active && !notice}
+          aria-haspopup="dialog"
+          title={selected.name}
+          aria-label={'查看项目文件夹 ' + selected.name}
+          onClick={() => setOpen(true)}
+        >
+          {active ? <FolderOpen size={15} /> : <Folder size={15} />}
+          <strong>{selected.name}</strong>
+          {hint && <span>{hint}</span>}
+          <ChevronDown size={14} />
+        </button>
+        <RepositoryButton id={thread?.id} folder={selected} />
+      </div>
       {notice ? (
         <span className="ly-folder-notice">{notice}</span>
       ) : (

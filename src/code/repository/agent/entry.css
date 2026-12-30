@@ -1,0 +1,84 @@
+.ly-chat-project-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ly-chat-repo {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 32px;
+  border-radius: 7px;
+  min-width: 36px;
+  max-width: min(195px, 30cqi);
+  padding: 5px 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-chat-repo bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ly-chat-repo svg {
+  flex: none;
+}
+.ly-chat-repo:hover,
+.ly-commit-receipts button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.ly-commit-receipts {
+  margin: 10px 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ly-commit-receipts > div {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  max-width: 100%;
+}
+.ly-commit-receipts button {
+  border-radius: 9px;
+  min-height: 37px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-commit-receipts .ly-commit-open {
+  color: var(--text);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.ly-commit-open code {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--accent);
+}
+.ly-commit-copy {
+  flex: none;
+}
+@container compose (max-width:520px) {
+  .ly-chat-repo {
+    padding: 5px;
+    min-width: 30px;
+    justify-content: center;
+  }
+  .ly-chat-repo bdi {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .ly-chat-repo,
+  .ly-commit-receipts button {
+    min-height: 42px;
+  }
+}

@@ -1,3 +1,4 @@
+import { repositoryActions, repositoryReads } from '../code/repository/agent/names'
 import { availableModels } from '../engine/catalog'
 import type { Mode, Model, Protocol, Route, StationSnapshot, Tool, WebMode } from '../engine'
 import type { Attachment, ChatEntry, ComposerMode } from './types'
@@ -227,6 +228,8 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
       'check_syntax',
       'run_project',
       'run_python_project',
+      ...repositoryActions,
+      ...repositoryReads,
     ])
       names.add(name)
   return tools.filter((tool) => names.has(tool.name) || tool.name.startsWith('computer_'))
