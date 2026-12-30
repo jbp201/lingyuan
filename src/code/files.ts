@@ -20,11 +20,23 @@ const binary =
   /\.(?:jpe?g|png|webp|gif|ico|bmp|avif|mp[34]|wav|ogg|mov|wmv|pdf|docx?|pptx?|xlsx?|eot|woff2?|[to]tf|zip|rar|tar|gz|bz2|7z|xz|apk|aab|ipa|exe|dylib|dll|so|a|o|class|jar|wasm|bin|db|sqlite3?|lockb|pyc|pyd|pem|key|pfx|p12|crt|jks|keystore|der|kdbx)$/i
 const reserved = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu
 
+/** Ordinary notes and exports sometimes sit inside a selected project.
+ * Match explicit credential lists, not source names like password-form.tsx. */
+function privateEntry(segment: string) {
+  if (privateNames.test(segment)) return true
+  const normal = segment.normalize('NFKC')
+  if (!/\.(?:txt|md|csv|tsv|json|log|ya?ml|ini|bak|docx|xlsx|pdf|pptx)$/i.test(normal)) return false
+  const stem = normal.slice(0, normal.lastIndexOf('.')).replace(/[\s_().－-]/gu, '')
+  return /(?:[账帐帳賬][号號户戶](?:和|与|及|的)?(?:密[码碼]|口令)|(?:服[务務]器|伺服器|数据[库庫]|登[录錄]|邮箱|后台|远程连接)(?:密[码碼]|口令)|(?:API|接口|访问|存取)密[钥鑰]|(?:密码本|密码清单|密钥清单|令牌清单|登录凭据|恢复代码|助记词)|^(?:passwords?|passwds?|privatekeys?|accesskeys?|apikeys?|tokens?|私钥|密码|恢复码))(?:表|副本|备份|backup|copy|列表|清单|记录|汇总)?\d{0,12}$/iu.test(
+    stem,
+  )
+}
+
 /** A Git checkout may contain ordinary assets that the text editor skips.
  * Keep private file names, device aliases and key containers out. */
 export function protectedGitName(segment: string): boolean {
   return (
-    privateNames.test(segment) ||
+    privateEntry(segment) ||
     reserved.test(segment) ||
     /\.(?:pem|key|pfx|p12|crt|jks|keystore|der|kdbx)$/i.test(segment)
   )
@@ -35,7 +47,7 @@ export function safeSegment(segment: string): boolean {
     segment.length <= 240 &&
     !/[ .]$|[\p{Cc}:*?<>|"\\/]/u.test(segment) &&
     !reserved.test(segment) &&
-    !privateNames.test(segment) &&
+    !privateEntry(segment) &&
     !ignored.test(segment) &&
     !binary.test(segment)
   )
