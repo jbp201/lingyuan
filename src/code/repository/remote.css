@@ -234,3 +234,38 @@
     display: none;
   }
 }
+.ly-agent-sync {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 100%;
+}
+.ly-agent-sync .lyr-confirm-body {
+  max-height: min(410px, 55vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ly-agent-sync .lyr-ack {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.ly-agent-sync .lyr-ack input {
+  flex: none;
+  min-width: auto;
+  width: 18px;
+  height: 18px;
+  min-height: auto;
+  margin: 1px 3px 0;
+}
+.ly-agent-sync code {
+  word-break: break-all;
+}
+@media (max-width: 480px) {
+  .ly-agent-sync .lyr-direction {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ly-agent-sync .lyr-confirm-body {
+    max-height: 50vh;
+  }
+}

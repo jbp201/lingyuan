@@ -12,6 +12,7 @@ import { safeError } from '../../../core/app'
 import type { Approval } from '../../../core/types'
 import { Spinner, errorCaption } from '../../../ui/primitives'
 import ProjectPatch from '../../../ui/ProjectPatch'
+import RemoteReview from '../RemoteReview'
 import { fileDiff } from '../../patch'
 import type { GitMessage } from '../../contracts'
 import { currentGitCard, gitConsent, type GitCard } from './gate'
@@ -40,6 +41,24 @@ function Review({ card, resolve }: { card: GitCard; resolve: Props['resolve'] })
   const [details, view] = useState<Details>()
   const [issue, report] = useState('')
   const [more, extend] = useState(false)
+  if (op.tag === 'remote')
+    return (
+      <RemoteReview
+        inline
+        workspace={workspace}
+        plan={op.plan}
+        issue={issue}
+        cancel={() => resolve(false)}
+        approve={() => {
+          try {
+            gitConsent(card)
+            resolve(true)
+          } catch (e) {
+            report(safeError(e))
+          }
+        }}
+      />
+    )
   const { plan } = op
   const transfer = op.tag === 'branch'
   const commit = op.tag === 'commit'
@@ -76,7 +95,7 @@ function Review({ card, resolve }: { card: GitCard; resolve: Props['resolve'] })
       if (op.tag === 'branch') text = await workspace.repositoryTransition(op.plan, path)
       else {
         const file = op.plan.files.find((f) => f.path === path)
-        if (!file) throw Error('文件不在本次申请中。')
+        if (!file || !('before' in file)) throw Error('文件不在本次申请中。')
         text = fileDiff({ path, previous: null, before: file.before, text: file.after ?? '' })
         if (file.after === null) text = text.replace(/^\+\+\+ .+$/m, '+++ /dev/null')
       }

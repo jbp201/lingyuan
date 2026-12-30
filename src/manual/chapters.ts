@@ -2,7 +2,7 @@ import type { PageId } from '../core/types'
 import { entries } from './directory'
 
 const sources = import.meta.glob<string>(
-  '../../docs/{accounts,backup,bilingual,captions,card-files,chat-files,coding,creative,defense,devices,explode,figures,getting-started,knowledge,listen,match,materials,organize,paper-cards,pdf-assemble,pdf-compare,pdf-export,pdf-plans,pivot,planner,poster,presentation-designs,preview,print-cards,projects,python,reading,return-review,route-review,scan,screening,share-pictures,sheet-delivery,skills,slide-composition,studio,study,submission,survey,task-plans,toolbox,word-delivery,writing}.md',
+  '../../docs/{accounts,backup,bilingual,captions,card-files,chat-files,coding,creative,defense,devices,explode,figures,getting-started,git,knowledge,listen,match,materials,organize,paper-cards,pdf-assemble,pdf-compare,pdf-export,pdf-plans,pivot,planner,poster,presentation-designs,preview,print-cards,projects,python,reading,return-review,route-review,scan,screening,share-pictures,sheet-delivery,skills,slide-composition,studio,study,submission,survey,task-plans,toolbox,word-delivery,writing}.md',
   { query: '?raw', import: 'default', eager: true },
 )
 

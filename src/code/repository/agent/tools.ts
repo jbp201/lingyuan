@@ -1,4 +1,5 @@
 import type { Tool, ToolArgs, ToolContext } from '../../../engine'
+import { toast, safeError } from '../../../core/app'
 import { relativeName } from '../../files'
 import type { GitLayer, RepositoryHistory, RepositoryIntent } from '../../contracts'
 import { applyGitCard, messageDraft, requestGit, type GitRegistration } from './gate'
@@ -43,6 +44,25 @@ export function repositoryTools(options: GitRegistration): Tool[] {
     if (page.cursor) cursors.add(page.cursor)
   }
   const inspect: Tool[] = [
+    {
+      name: 'git_remotes',
+      risk: 'read',
+      description:
+        '只读查看当前本机仓库的可用远程别名、当前分支和本地跟踪记录，不联网。不会返回仓库地址、主机或凭据。如果还没添加地址，请提示用户在仓库的「远程」页添加。',
+      parameters: schema({}),
+      async execute(_a, ctx) {
+        live(ctx)
+        const info = await workspace.repositoryRemotes(lease)
+        live(ctx)
+        return JSON.stringify({
+          branch: info.branch,
+          head: info.head,
+          entries: info.entries.map(({ name, branch, head, tracked }) => ({ name, branch, head, tracked })),
+          skipped: info.skipped,
+          canAdd: info.canAdd,
+        })
+      },
+    },
     {
       name: 'git_status',
       risk: 'read',
@@ -131,6 +151,34 @@ export function repositoryTools(options: GitRegistration): Tool[] {
     },
   ]
   const mutate: Tool[] = [
+    {
+      name: 'git_remote',
+      risk: 'external',
+      description:
+        '仅按用户明确要求发起远程复核。先用 git_remotes 确认远程别名和目标分支。fetch 获取某分支，不合并；advance 根据已获取的本地跟踪记录快进当前分支；push 申请普通单分支推送。仅接受已配置的远程别名，不接受网址或密钥。每次均需用户在原电脑核对，拒绝或失败后不能自动重试。',
+      parameters: schema({
+        action: choice('fetch', 'advance', 'push'),
+        remote: text(96),
+        branch: text(200),
+      }),
+      async prepare(a, ctx) {
+        live(ctx)
+        const kind = a.action === 'advance' ? 'advance' : a.action === 'push' ? 'push' : 'fetch'
+        const remote = String(a.remote)
+        const branch = String(a.branch)
+        if (!/^[a-zA-Z0-9_.-]+$/.test(remote)) throw Error('请使用 git_remotes 返回的别名。')
+        const plan = await workspace.prepareRemote({ kind, remote, branch }, lease).catch((error) => {
+          if (options.active()) toast(safeError(error), 'alert')
+          throw Error('无法准备这次远程操作。请核对所选远程、分支与本机状态。')
+        })
+        const name = kind === 'push' ? '向远程推送分支' : kind === 'fetch' ? '获取远程分支' : '快进当前分支'
+        return requestGit(options, ctx, 'git_remote', name, { tag: 'remote', plan })
+      },
+      async execute(_, ctx) {
+        live(ctx)
+        return applyGitCard(ctx)
+      },
+    },
     {
       name: 'git_branch',
       risk: 'write',

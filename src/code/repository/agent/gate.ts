@@ -1,6 +1,7 @@
 import type { ApprovalRequest, ToolContext, ToolPreview } from '../../../engine'
 import type { CodeWorkspace } from '../../workspace'
-import type { GitIdentity, GitMessage, GitPlan, RepositoryPlan } from '../../contracts'
+import type { GitIdentity, GitMessage, GitPlan, RepositoryPlan, RemotePlan } from '../../contracts'
+import { safeError, toast } from '../../../core/app'
 import { gitMessage } from '../../git-input'
 
 export type GitRegistration = {
@@ -11,6 +12,7 @@ export type GitRegistration = {
   canChange: () => boolean
 }
 export type GitAction =
+  | { tag: 'remote'; plan: RemotePlan }
   | { tag: 'branch'; plan: RepositoryPlan }
   | { tag: 'index'; plan: GitPlan }
   | { tag: 'commit'; plan: GitPlan; draft: GitMessage; combined: boolean }
@@ -141,6 +143,23 @@ export async function applyGitCard(ctx: ToolContext) {
     throw stale()
   card.allowed = false
   const { operation, workspace } = card
+  if (operation.tag === 'remote') {
+    const { plan } = operation
+    const cancel = () => void workspace.stopRemote(plan).catch(() => {})
+    ctx.signal.throwIfAborted()
+    ctx.signal.addEventListener('abort', cancel, { once: true })
+    try {
+      const result = await workspace.applyRemote(plan)
+      return {
+        text: JSON.stringify({ action: result.kind, message: result.message, notice: result.notice }),
+      }
+    } catch (error) {
+      if (card.valid()) toast(safeError(error), 'alert')
+      throw Error('未确认远程操作完成。请先在本机检查仓库与远程分支，不要自动重发。')
+    } finally {
+      ctx.signal.removeEventListener('abort', cancel)
+    }
+  }
   if (operation.tag === 'branch') {
     const receipt = await workspace.applyRepository(operation.plan)
     return {

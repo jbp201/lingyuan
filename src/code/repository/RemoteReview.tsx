@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { Check, Download, GitPullRequest, Link2, Upload } from 'lucide-react'
 import { Modal, Spinner } from '../../ui/primitives'
 import { CompareModal, type Comparison } from '../DiffView'
@@ -17,6 +17,23 @@ interface Props {
   busy?: boolean
   issue?: string
   stop?: () => void
+  inline?: boolean
+}
+
+function Surface({ inline, ...props }: ComponentProps<typeof Modal> & { inline?: boolean }) {
+  if (!inline) return <Modal {...props} />
+  return (
+    <section
+      aria-label="核对 Git 远程操作"
+      className="approval ly-agent-sync lyr-confirm lyr-remote-review"
+    >
+      <header>
+        <strong>{props.title}</strong>
+      </header>
+      {props.children}
+      <div className="row end wrap">{props.foot}</div>
+    </section>
+  )
 }
 
 const actions = {
@@ -42,7 +59,7 @@ export function AccessNote({ auth }: { auth: RemotePlan['auth'] }) {
 export default function RemoteReview(props: Props) {
   return <Review key={props.plan.id} {...props} />
 }
-function Review({ workspace, plan, approve, cancel, busy = false, issue = '', stop }: Props) {
+function Review({ workspace, plan, approve, cancel, busy = false, issue = '', stop, inline }: Props) {
   const [error, warn] = useState('')
   const [preview, view] = useState<Comparison>()
   const [reading, wait] = useState(false)
@@ -75,7 +92,8 @@ function Review({ workspace, plan, approve, cancel, busy = false, issue = '', st
   }
   const disabled = busy || reading || !!issue || !!error || (outgoing && !reviewed)
   return (
-    <Modal
+    <Surface
+      inline={inline}
       title={'确认' + label}
       hint={workspace.project?.location || workspace.project?.name}
       extra="lyc-modal lyr-confirm lyr-remote-review"
@@ -236,6 +254,6 @@ function Review({ workspace, plan, approve, cancel, busy = false, issue = '', st
         )}
       </div>
       {preview && <CompareModal value={preview} close={() => view(undefined)} open={() => {}} />}
-    </Modal>
+    </Surface>
   )
 }
