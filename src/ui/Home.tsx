@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import {
   ArrowUpRight,
   BookOpenText,
@@ -69,6 +69,34 @@ function StartActions({ role }: { role: ReturnType<typeof skillById> }) {
   )
 }
 
+// Wide and narrow layouts put the composer in different positions. Defer
+// moving it across the breakpoint while a dialog owns its local draft.
+function useDockedInput() {
+  const narrow = useMedia('(max-width:760px)')
+  const [docked, move] = useState(narrow)
+  useLayoutEffect(() => {
+    if (isAndroid || narrow === docked) return
+    const open = () => document.querySelector('dialog[open]')
+    if (!open()) {
+      move(narrow)
+      return
+    }
+    const watch = new MutationObserver(() => {
+      if (open()) return
+      watch.disconnect()
+      move(narrow)
+    })
+    watch.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['open'],
+    })
+    return () => watch.disconnect()
+  }, [docked, narrow])
+  return isAndroid || docked
+}
+
 export function Home() {
   const role = skillById(useUI((s) => s.skillId))
   const folder = useUI((s) => s.nextWorkspace)
@@ -79,8 +107,7 @@ export function Home() {
   const [managing, manage] = useState(false)
   const index = useHomeLibrary(managing || layout.showRecent || fixed.length > 0)
   const due = usePlannerStatus((s) => s.overdue + s.today)
-  const narrow = useMedia('(max-width:760px)')
-  const mobile = isAndroid || narrow
+  const mobile = useDockedInput()
   const [expanded, expand] = useState(false)
   const empty = useData((s) => !s.threads.some((t) => !t.archived))
   const label = role?.name || space?.title || '新对话'

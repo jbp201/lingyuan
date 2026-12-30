@@ -1,0 +1,151 @@
+.ly-goal-setup {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ly-goal-setup .row-data > * {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.ly-goal-setup .row-data small {
+  line-height: 1.6;
+}
+.ly-goal-setup .field {
+  margin: 0;
+  min-width: 0;
+  gap: 6px;
+}
+.ly-goal-setup .field > span:first-child {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-goal-setup .input {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.ly-goal-setup textarea.input {
+  line-height: 1.65;
+  min-height: 106px;
+  max-height: 37dvh;
+  resize: vertical;
+}
+.ly-goal-setup [role='alert'] {
+  color: var(--danger, var(--text));
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ly-goal-setup .footnote,
+.ly-goal-setup p {
+  margin: 0;
+}
+.ly-goal-dialog .modal-scroll {
+  min-width: 0;
+}
+.ly-goal-bind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: -8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-goal-bind span {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-goal-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.ly-goal-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ly-goal-select select.input {
+  padding-inline-end: 30px;
+  appearance: none;
+  text-overflow: ellipsis;
+  min-height: 40px;
+}
+.ly-goal-select svg {
+  position: absolute;
+  pointer-events: none;
+  inset-inline-end: 10px;
+  color: var(--muted);
+}
+.ly-goal-summary {
+  margin: 8px 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  max-width: 100%;
+  color: var(--muted);
+}
+.ly-goal-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  align-items: center;
+}
+.ly-goal-summary[data-has-result='true'] :is(svg, span) {
+  color: var(--accent);
+}
+.ly-goal-summary strong {
+  color: var(--text);
+  font-weight: 560;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ly-goal-summary small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-goal-summary details {
+  margin-top: 5px;
+}
+.ly-goal-summary summary {
+  cursor: pointer;
+  min-height: 26px;
+}
+.ly-goal-summary pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font: inherit;
+  padding: 12px;
+  overflow: auto;
+  max-height: 28dvh;
+  border-radius: 9px;
+  background: var(--panel);
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .ly-goal-setup .input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .ly-goal-select select.input {
+    min-height: 44px;
+  }
+  .ly-goal-setup {
+    gap: 12px;
+  }
+  .ly-goal-columns {
+    gap: 10px;
+  }
+  .ly-goal-summary summary {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
+}
+@media (max-width: 390px) {
+  .ly-goal-columns {
+    grid-template-columns: 1fr;
+  }
+}

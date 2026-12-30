@@ -138,6 +138,9 @@ export type ComposerMode = Mode | 'auto'
 export type ChatEntry = {
   id: string
   /** Local pointers to the originating team. No member output in chat snapshots. */
+  /** A local, user-confirmed deliverable and the final receipt for this run. */
+  goal?: import('../delivery-goal/model').Goal
+  aim?: import('../delivery-goal/model').AimState
   consultOnly?: true
   consult?: import('../team/consult/contract').ConsultLink
   /** Local source positions for the per-round context counts. No message text. */

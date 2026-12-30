@@ -31,7 +31,7 @@ export default function ContinueTask({
   const [sending, setSending] = useState(false)
   const [attachments, include] = useState(false)
   const { binding } = useConversationModel(thread)
-  const steps = answer.steps || []
+  const steps = (answer.steps || []).filter((s) => s.name !== 'update_progress' || s.status !== 'success')
   const {
     finished: completed,
     checks: uncertain,
@@ -64,7 +64,7 @@ export default function ContinueTask({
           .map((item) => '• ' + item.title + (item.status === 'blocked' ? '（先核实受阻原因）' : ''))
           .join('\n')
       : ''
-    return redactShare([prior, resumeText(answer), remaining].filter(Boolean).join('\n\n'))
+    return redactShare([prior, remaining, resumeText(answer)].filter(Boolean).join('\n\n'))
   })
   const canAttach = !!source?.attachments?.length && !edit
   const table = !!source?.attachments?.some((m) => m.analysis)
@@ -204,7 +204,7 @@ export default function ContinueTask({
                   </span>
                 )}
                 {produced > 0 && <span>{produced} 份成果</span>}
-                {requests.length > 0 && <span>{requests.length} 项原审批已关闭</span>}
+                {requests.length > 0 && <span>{requests.length} 项审批已关闭</span>}
               </div>
             )}
             {answer.text.trim() && (

@@ -20,6 +20,7 @@ export function enableTeam(thread: Thread, user: ChatEntry) {
   return (
     !thread.origin &&
     !user.origin &&
+    !user.goal &&
     !user.contextForeign &&
     !user.sentBy &&
     !user.windowTask &&

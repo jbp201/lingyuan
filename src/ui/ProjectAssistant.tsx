@@ -27,6 +27,7 @@ import {
   useProjectChat,
 } from '../core/project-chat'
 import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
+import { goalCommand, type Goal } from '../delivery-goal/model'
 import { teamCommand } from '../team/consult/contract'
 import { busy, modeHelp, stopEntry, submit, startDirectTeam } from '../core/runner'
 import { composerNames, composeModes, modeForDraft, requestRoute } from '../core/task-mode'
@@ -55,6 +56,7 @@ import './project-assistant.css'
 
 const PromptQueue = lazy(() => import('./PromptQueue'))
 const ChooseSkill = lazy(() => import('./ChooseSkill'))
+const GoalDialog = lazy(() => import('../delivery-goal/Dialog'))
 const DirectTeam = lazy(() => import('../team/consult/Direct'))
 const ModelSets = lazy(() => import('./ModelSets'))
 const QuickModels = lazy(() => import('./QuickModels'))
@@ -92,6 +94,8 @@ export function ProjectAssistant({
   const [thinking, setThinking] = useState(false)
   const [modelMenu, openModels] = useState(false)
   const [sets, showSets] = useState(false)
+  const [choosingGoal, aim] = useState(false)
+  useEffect(() => aim(false), [s?.active, project?.id])
   const [consult, openTeam] = useState(false)
   useEffect(() => openTeam(false), [s?.active, project?.id])
   const openSets = () => {
@@ -193,6 +197,14 @@ export function ProjectAssistant({
     if (t) patchThread(t.id, () => ({ effort: setup.effort }))
     editCodeDraft({ mode: setup.mode, role: setup.skill ?? null, effort: setup.effort }, true)
   }
+  const goalReview = () => {
+    if (!binding) return chooseModel()
+    if (!s || !project || locked || running || hasQueue(t))
+      return toast('请等待本机当前任务或队列结束。', 'alert')
+    if (draft.mode !== 'auto' && draft.mode !== 'execute')
+      return toast('切换到智能或执行模式后可以设定交付目标。', 'alert')
+    aim(true)
+  }
   const teamReview = () => {
     if (!binding) return chooseModel()
     if (!s || !project || locked || running || hasQueue(t))
@@ -205,7 +217,17 @@ export function ProjectAssistant({
     thread: t,
     folder: project?.id,
     draft: draft.text,
-    disabled: !s || !project || locked || menu || modelMenu || thinking || choosing || sets || consult,
+    disabled:
+      !s ||
+      !project ||
+      locked ||
+      menu ||
+      modelMenu ||
+      thinking ||
+      choosing ||
+      sets ||
+      consult ||
+      choosingGoal,
     skill: chooseRole,
     edit: (text) => editCodeDraft({ text, location: undefined }),
     access: { value: access, pick: pickAccess },
@@ -213,6 +235,7 @@ export function ProjectAssistant({
       model: chooseModel,
       preset: openSets,
       team: teamReview,
+      goal: goalReview,
       skills: () => showSkills(true),
       effort: () => setThinking(true),
       files: onManageContext,
@@ -238,27 +261,38 @@ export function ProjectAssistant({
   const isPrivate = t ? !!t.private : !!draft.local
   const send = () =>
     commands.submit() ||
-    (teamCommand.test(draft.text.trim())
-      ? teamReview()
-      : reply.choose(
-          draft.text,
-          () => void sendRequest(),
-          () => {
-            const current = useProjectChat.getState().session
-            if (current?.active === t?.id && activeDraft(current).text === draft.text)
-              editCodeDraft({ text: '', location: undefined })
-          },
-        ))
-  const sendRequest = async () => {
-    if (locked || !draft.text.trim()) return
+    (goalCommand.test(draft.text.trim())
+      ? goalReview()
+      : teamCommand.test(draft.text.trim())
+        ? teamReview()
+        : reply.choose(
+            draft.text,
+            () => void sendRequest(),
+            () => {
+              const current = useProjectChat.getState().session
+              if (current?.active === t?.id && activeDraft(current).text === draft.text)
+                editCodeDraft({ text: '', location: undefined })
+            },
+          ))
+  const sendRequest = async (goal?: Goal, text = draft.text) => {
+    if (locked || !text.trim()) return false
     const selected = selectConversation(t, undefined, draft.nextBinding)
-    if (!selected) return
+    if (!selected) return false
+    if (
+      goal &&
+      (!projectReady(project) ||
+        useProjectChat.getState().session?.active !== s.active ||
+        activeDraft(useProjectChat.getState().session).text !== draft.text ||
+        workspace.project?.lease !== project.lease)
+    )
+      throw Error('当前项目或草稿已变化。')
     setLocked(true)
     try {
       const thread = await submit({
         thread: t?.id,
-        text: draft.text,
-        mode,
+        text,
+        goal,
+        mode: goal ? 'execute' : mode,
         composerMode: draft.mode,
         nextBinding: t ? undefined : draft.nextBinding,
         effort,
@@ -274,8 +308,11 @@ export function ProjectAssistant({
         if (t?.queueHold) toast('已加入暂停的队列。')
         else if (running) toast('已加入待发队列。')
       }
+      return !!thread
     } catch (error) {
+      if (goal) throw error
       warn(error)
+      return false
     } finally {
       setLocked(false)
     }
@@ -315,6 +352,20 @@ export function ProjectAssistant({
           thread={t}
           draft={{ draft: draft.text, mode: draft.mode, attachments: [], skillId }}
         />
+      )}
+      {choosingGoal && binding && (
+        <Suspense fallback={<Spinner />}>
+          <GoalDialog
+            code
+            draft={draft.text}
+            selected={binding.id}
+            model={binding.name}
+            destination={JSON.stringify([s.active, project.id, project.lease, draft.mode, skillId, effort])}
+            folder={{ id: project.id, name: project.name, access }}
+            start={sendRequest}
+            close={() => aim(false)}
+          />
+        </Suspense>
       )}
       {consult && binding && (
         <Suspense fallback={<Spinner />}>
@@ -591,7 +642,8 @@ export function ProjectAssistant({
               commands.changed()
               const text = e.currentTarget.value
               const named = !(e.nativeEvent as InputEvent).isComposing && text.match(/^\/(\S+)\s+([\s\S]*)/)
-              const chosen = named && !teamCommand.test(text) && commandSkill(named[1])
+              const chosen =
+                named && !teamCommand.test(text) && !goalCommand.test(text) && commandSkill(named[1])
               if (named && chosen)
                 editCodeDraft({
                   text: named[2],

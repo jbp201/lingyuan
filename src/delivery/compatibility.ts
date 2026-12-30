@@ -22,6 +22,7 @@ export function offerDelivery(
   if (
     !deliverableTurn(user) ||
     user.onlyReply ||
+    user.goal?.target === 'project' ||
     user.windowTask ||
     saved ||
     result.steps.length ||
@@ -30,7 +31,7 @@ export function offerDelivery(
   )
     return
   const hint = taskHint(user.text)
-  const kind = hint.direct ? hint.format : undefined
+  const kind = user.goal?.target ?? (hint.direct ? hint.format : undefined)
   if (result.status === 'error' && result.unsupportedTools)
     return { reason: 'unsupported', kind: kind || 'answer' }
   if (

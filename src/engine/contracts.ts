@@ -379,6 +379,8 @@ export interface RunOptions {
   draftFromText?: (text: string) => ReplyDraft | undefined
   signal?: AbortSignal
   onEvent?: (event: RunEvent) => void
+  /** One opt-in check after a text-only turn. The correction is part of the original request cap. */
+  checkDelivery?: (round: number, reply: string, steps: readonly AuditEntry[]) => string | undefined
   /** Persist the current local task at an action boundary without replaying it. */
   checkpoint?: () => Promise<void>
   tools?: readonly Tool[]

@@ -17,6 +17,7 @@ import { permittedTools } from '../engine/tools'
 import { declareTools } from '../engine/wire'
 import { canLookup, lookupSchema } from '../code/lookup/schema'
 import { schema as layoutSchema } from '../code/layout-check/contract'
+import { forGoal } from '../delivery-goal/model'
 import { enableTeam, consultSchema } from '../team/consult/contract'
 import { presentationSchema } from '../code/present/tool'
 
@@ -63,7 +64,7 @@ export function ordinaryOverhead(t: Thread, u: ChatEntry, protocol: Protocol, te
     ]
     if (deliverableTurn(u)) tools.push(newFileTool(inert))
     if (u.mode === 'plan') tools.push(planTool(false, inert))
-    const allowed = permittedTools(u.mode, focusOutput(autoPalette(tools, u, false), u))
+    const allowed = permittedTools(u.mode, forGoal(focusOutput(autoPalette(tools, u, false), u), u))
     size = JSON.stringify(declareTools([...allowed.values()], protocol)).length
   }
   // buildPrompt joins the additional instruction slot with two line breaks.

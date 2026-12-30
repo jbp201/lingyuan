@@ -20,13 +20,23 @@ function officeType(text: string): OfficeKind | undefined {
     ? h.format
     : undefined
 }
-export function deliveryInstruction(request: string, project: boolean) {
-  const kind = officeType(request)
+export function deliveryInstruction(
+  request: string,
+  project: boolean,
+  target?: NonNullable<ChatEntry['goal']>['target'],
+) {
+  const kind = target
+    ? target === 'project' || target === 'files'
+      ? undefined
+      : target
+    : officeType(request)
   const hint = taskHint(request)
   const toolGuide = [
     '交付优先。以用户这次要拿到的结果决定工具，即使已选择角色，也要遵循用户最新的格式要求。问题说明或只看示例才直接回答。涉及原文件的修改先读取，永远不要假称已运行、下载或发送。',
-    '用 create_work 创建完整的 Word、Excel、PPT、PDF。题目、文件与要求足够明确时直接调用，缺少关键内容时用 ask_user 只问最关键的问题。',
-    fileInstruction(project),
+    target === 'files'
+      ? '本次只交付独立文件。'
+      : '用 create_work 创建完整的 Word、Excel、PPT、PDF。题目、文件与要求足够明确时直接调用，缺少关键内容时用 ask_user 只问最关键的问题。',
+    target && target !== 'files' ? '' : fileInstruction(target ? false : project),
   ]
   if (kind)
     toolGuide.push(
@@ -48,9 +58,9 @@ export function deliveryInstruction(request: string, project: boolean) {
     toolGuide.push(
       '工作簿用 sheet。每张表可先写 ## 工作表名，下一行直接写表头和 TSV 数据，也支持 Markdown 表格或 CSV。标题不占行，首行列名在第 1 行，明细从第 2 行开始。先从 A 向右逐列核对列名和字母，再写公式。例如 A=编号、B=物品、C=数量、D=单价、E=小计时，E2 用 =C2*D2，合计在 E5 时用 =SUM(E2:E4)，不要引用自身。按实际列位置计算，不能照搬例子。要求公式时写可复算公式，不填静态结果。跨表可用 =SUM(明细!E2:E4)。百分比写 25%，日期写 2026-01-02，编号保留前导零，空值留空。表里不要放宏、外链和代码。若工具指出格址错误，核对原需求后修正再提交。',
     )
-  if (hint.direct && hint.format === 'files')
+  if (target === 'files' || (!target && hint.direct && hint.format === 'files'))
     toolGuide.push(
-      project
+      project && !target
         ? '请判断是修改已打开的项目，还是交付独立文件。项目内写入必须使用 edit_files。'
         : '已可在对话中创建独立文件。若为动画或网页，调用 create_files 给出完整可打开的入口和必要资源。',
     )
@@ -167,11 +177,12 @@ export function directDraft(turn: ChatEntry, tool: string) {
     turn.composerMode === 'auto' &&
     deliverableTurn(turn) &&
     (tool === 'create_files' || tool === 'create_work') &&
-    taskHint(turn.text).direct
+    (!!turn.goal || taskHint(turn.text).direct)
   )
 }
 
 export function focusOutput(tools: Tool[], turn: ChatEntry): Tool[] {
+  if (turn.goal) return tools
   const kind = officeType(turn.text)
   if (!kind || turn.composerMode !== 'auto' || !deliverableTurn(turn)) return tools
   // Keep ability to ask for missing inputs and to create multiple requested outputs.

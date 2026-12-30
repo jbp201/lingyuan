@@ -201,6 +201,7 @@ export async function runAgent(
         : bounded(request.maxRounds, request.mode === 'plan' ? 6 : 10, 1, 50)
     const maxCalls = bounded(request.maxToolCalls, 48, 1, 200)
     let connection: Connection | undefined
+    let correction: string | undefined
     for (let round = 1; round <= maxRounds; round++) {
       check(signal)
       const extra = round > 1 && history.length ? options.supplement?.(round) : undefined
@@ -208,7 +209,13 @@ export async function runAgent(
         const last = history.length - 1
         history[last] = addSupplement(history[last], request.route.protocol, extra.text)
       }
-      const prompt = buildPrompt(transportRequest, history, toolChars, round === maxRounds)
+      const attempt = correction
+        ? {
+            ...transportRequest,
+            instructions: [transportRequest.instructions, correction].filter(Boolean).join('\n\n'),
+          }
+        : transportRequest
+      const prompt = buildPrompt(attempt, history, toolChars, round === maxRounds)
       const packet = payload(transportRequest, prompt, declarations)
       const body = JSON.stringify(packet)
       if (prompt.omittedMessages || prompt.omittedChars)
@@ -348,6 +355,8 @@ export async function runAgent(
             )
             check(signal)
             const step = result.steps[index]
+            if (options.checkDelivery && step?.status === 'denied')
+              return { ...result, status: 'cancelled', error: '已取消生成，此次未再请求。' }
             if (step?.status === 'error')
               return {
                 ...result,
@@ -366,6 +375,25 @@ export async function runAgent(
             status: 'error',
             error: '没有得到可以保存的完整文件。已保留回答，未写入项目。',
           }
+        if (
+          options.checkDelivery &&
+          !correction &&
+          request.mode === 'execute' &&
+          !options.onlyReply &&
+          round + 2 <= maxRounds &&
+          seen.size < maxCalls
+        ) {
+          const retry = options.checkDelivery(round, redact(result.text, [secret]), result.steps)
+          if (retry) {
+            // Only a fixed local instruction is added. Never reinterpret model
+            // prose as a new requirement, system message, tool or permission.
+            correction = retry
+            result.text = ''
+            result.reasoning = ''
+            check(signal)
+            continue
+          }
+        }
         return { ...result, status: 'completed' }
       }
       if (options.onlyReply)
@@ -407,6 +435,8 @@ export async function runAgent(
           secret,
           approve: options.approve ?? host.approve,
         })
+        if (options.checkDelivery && result.steps[index]?.status === 'denied')
+          return { ...result, status: 'cancelled', error: '操作已拒绝，本次交付任务已停止。' }
         feedback.push(advise(call, reply))
       }
       history.push(exchange(request.route, turn, feedback))

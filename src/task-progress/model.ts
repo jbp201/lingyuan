@@ -97,7 +97,7 @@ export function progressTools(turn: ChatEntry): Tool[] {
   return [progressTool]
 }
 
-export function progressRecord(steps: AuditEntry[] | undefined) {
+export function progressRecord(steps: readonly AuditEntry[] | undefined) {
   if (!steps) return
   for (let i = steps.length - 1; i >= 0; i--) {
     const step = steps[i]

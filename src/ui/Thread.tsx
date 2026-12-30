@@ -106,6 +106,7 @@ const ProjectPatch = lazy(() => import('./ProjectPatch'))
 const ConsultApproval = lazy(() =>
   import('../team/consult/Panel').then((m) => ({ default: m.ConsultApproval })),
 )
+const GoalSummary = lazy(() => import('../delivery-goal/Summary'))
 const ConsultProgress = lazy(() =>
   import('../team/consult/Panel').then((m) => ({ default: m.ConsultProgress })),
 )
@@ -874,6 +875,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           </summary>
           <div>{m.thinking}</div>
         </details>
+      )}
+      {m.aim && !t.origin && (
+        <Suspense fallback={null}>
+          <GoalSummary entry={m} />
+        </Suspense>
       )}
       <TurnProgress entry={m} thread={t} code={!!edit} />
       {!!localConsult(t, m) && (

@@ -83,6 +83,8 @@ import { applyLabels, useConversationModel } from '../core/conversation-model'
 import { webCapability } from '../engine/web-sources'
 import { draftDocuments, pageInstruction } from '../pdf-plans/draft'
 import { webNames, webTarget } from '../web-work/intent'
+import { Target as GoalIcon } from 'lucide-react'
+import { goalCommand } from '../delivery-goal/model'
 import { teamCommand } from '../team/consult/contract'
 import { hasQueue } from '../core/prompt-queue'
 import { busy, modeHelp, sendDraft, stopEntry, startDirectTeam } from '../core/runner'
@@ -105,6 +107,7 @@ import { isAndroid, isDesktop, platform } from '../platform'
 import { icons } from './navigation'
 import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitives'
 
+const GoalDialog = lazy(() => import('../delivery-goal/Dialog'))
 const DirectTeam = lazy(() => import('../team/consult/Direct'))
 const ModelSets = lazy(() => import('./ModelSets'))
 const QuickModels = lazy(() => import('./QuickModels'))
@@ -257,6 +260,8 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   const privacy = useThreadPrivacy(thread)
   const [modelMenu, openModels] = useState(false)
   const [sets, showSets] = useState(false)
+  const [choosingGoal, aim] = useState(false)
+  useEffect(() => aim(false), [thread?.id, activeCode?.id, project])
   const [consult, openTeam] = useState(false)
   useEffect(() => openTeam(false), [thread?.id, activeCode?.id, project])
   const openSets = () => {
@@ -419,6 +424,17 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     close()
     show({ activeDialog: 'pdfFromDraft' })
   }
+  const goalReview = () => {
+    close()
+    if (!binding) return switchModel()
+    if (isRemote || loading || working || hasQueue(thread) || ownsWindow)
+      return toast('请先结束窗口操作，并在空闲的本机对话设定目标。', 'alert')
+    if ((mode !== 'auto' && mode !== 'execute') || (web && web !== 'off'))
+      return toast('交付目标在智能或执行模式使用，请先关闭联网查证。', 'alert')
+    if (attachments.some((f) => f.analysis || f.work || f.sourceVersion))
+      return toast('请先处理已选择的专用任务材料。', 'alert')
+    aim(true)
+  }
   const teamReview = () => {
     close()
     if (!binding) return switchModel()
@@ -429,6 +445,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   const send = () => {
     if (commands.submit()) return
+    if (!isRemote && goalCommand.test(draft.trim())) return goalReview()
     if (!isRemote && teamCommand.test(draft.trim())) return teamReview()
     if (usePages) return pagePanel()
     if (attachments.length) return queueOrSend()
@@ -471,7 +488,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   const edit = (value: string) => {
     const command = value.match(/^\/(\S+)\s+([\s\S]*)/)
-    if (command && !isRemote && !teamCommand.test(value)) {
+    if (command && !isRemote && !teamCommand.test(value) && !goalCommand.test(value)) {
       const found = commandSkill(command[1])
       if (found) {
         show({ draft: command[2], skillId: found.id })
@@ -539,7 +556,8 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     folder: activeCode?.id,
     draft,
     edit: (value) => show({ draft: value }),
-    disabled: isRemote || loading || !!menu || mention.shown || modelMenu || sets || consult,
+    disabled:
+      isRemote || loading || !!menu || mention.shown || modelMenu || sets || consult || choosingGoal,
     access: activeCode && {
       value: fileAccess(activeCode.access),
       pick: (access) => {
@@ -552,6 +570,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
       model: switchModel,
       preset: openSets,
       team: teamReview,
+      goal: goalReview,
       effort: () => setMenu('options'),
       mode: () => setMenu('mode'),
       skills: () => setMenu('skills'),
@@ -756,6 +775,12 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                   本机处理 PDF
                 </button>
               )}
+              {!analysis && !working && (
+                <button onClick={goalReview}>
+                  <GoalIcon size={17} />
+                  交付目标
+                </button>
+              )}
               <button onClick={() => setMenu('calculate')}>
                 <Calculator size={17} />
                 本机核算
@@ -921,6 +946,41 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
             thread={thread}
             close={() => reviewTargets(undefined)}
             send={queueOrSend}
+          />
+        </Suspense>
+      )}
+      {choosingGoal && binding && !isRemote && (
+        <Suspense fallback={<Spinner />}>
+          <GoalDialog
+            draft={draft}
+            selected={binding.id}
+            model={binding.name}
+            destination={JSON.stringify([
+              project,
+              activeCode?.id,
+              thread?.id,
+              mode,
+              skillId,
+              effort,
+              attachments.map((f) => f.id),
+            ])}
+            folder={activeCode}
+            files={attachments.length}
+            close={() => aim(false)}
+            start={async (goal, text) => {
+              const active = ui()
+              if (
+                active.thread !== thread?.id ||
+                active.draft !== draft ||
+                active.attachments !== attachments ||
+                active.project !== project ||
+                ownsComputer(scope(), thread?.id)
+              )
+                throw Error('对话或草稿已变化。')
+              const tid = await sendDraft({ goal, text })
+              if (tid && ui().thread === tid && tid === thread?.id) onSent?.()
+              return !!tid
+            }}
           />
         </Suspense>
       )}
