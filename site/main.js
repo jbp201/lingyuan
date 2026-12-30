@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  readyFiles:{"title":"成果就在回复里，\n一份或整组带走。","text":"助手可列出项目中已经保存的文件。单独另存，或者按目录结构打包为 ZIP。文件内容不随交付回执发给模型。","type":"版本核对　另存　打包","alt":"从只读项目中另存课程文稿、签到 CSV 和说明文件","article":"coding","asset":"verified-outputs.png"},
+  joinTurn:{"title":"补充一句，\n接着当前任务做。","text":"点「补充本轮」，在下一次模型请求前带入文字。若这一轮已经结束，队列会保留内容并暂停。","type":"任务队列　插话","alt":"在生成课堂记录时补充保留原表的要求","article":"chat-files","asset":"turn-supplement.png"},
+  traceSearch:{"title":"哪个文件，哪一行，\n点开就能定位。","text":"限定搜索范围，继续查看下一页。回复里的位置按文件分组，已保存的内容有变化时提醒你重新查找。","type":"精确匹配　版本核对","alt":"到场率在两份 TypeScript 文件中的四处引用","article":"coding","asset":"source-matches.png"},
+  deckCharts:{"title":"从一组数据，\n得到能修改的图。","text":"生成演示时写明图表类型。核对分类、单位和数值，打开数据表继续修改。数据无法直接比较时保留表格。","type":"折线　横条　演示文稿","alt":"四个月的自习室到场率折线图与可编辑源数据","article":"deck-finish","asset":"native-charts.png"},
   branchFork:{"title":"换个问法，\n也能回到原来的回答。","text":"从某一轮改写提问，或接着那一轮的回答继续。点对话标题切换分支，点定位按钮回到起点。","type":"本机分支　独立草稿","alt":"年度预算对话的两个版本，以及定位回原问题的入口","article":"chat-files","asset":"chat-branches.png"},
   priorQuote:{"title":"旧对话里，\n只挑想引用的几句。","text":"在输入框键入 @，搜索旧问题和回答。跨轮选择正文，检查摘录后再带入当前草稿。","type":"选段　跨轮引用","alt":"从文献初筛对话中选出两段回答，保留问答来源","article":"chat-quotes","asset":"chat-quotes.png"},
   editTurn:{"title":"这次任务，\n只确认一次文件修改。","text":"在本机核对文件差异后，选择本轮直接改。许可随这次任务结束，也可以随时撤回。运行命令和 Git 变更仍单独确认。","type":"权限范围　差异预览","alt":"在项目文件修改前选择只允许一次、本轮或本对话直接改","article":"coding","asset":"reply-write.png"},
@@ -99,7 +103,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['projectRead','askSide','tableExport','priorQuote','flowDiagram','layoutScan','branchFork'])
+const highlights=new Set(['readyFiles','askSide','deckCharts','priorQuote','flowDiagram','layoutScan','joinTurn'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
