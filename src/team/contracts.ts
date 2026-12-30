@@ -58,8 +58,12 @@ export type Attempt = {
 }
 export type MarkKind = 'evidence' | 'dispute' | 'idea'
 export type Mark = { id: string; kind: MarkKind; attempt: string; excerpt: string; note: string }
+/** Local pointers only. The shared prompt is the sole stored copy of the excerpts. */
+export type AnswerRef = { thread: string; question: string; answer: string }
+export type ReviewSpan = { tag: string; from: number; to: number }
 export type TeamRecord = {
   id: string
+  answerReview?: { version: 1; target: AnswerRef; spans: ReviewSpan[] }
   updated: number
   created: number
   mode: TeamMode
@@ -78,6 +82,7 @@ export type TeamRecord = {
 
 export type TeamCard = {
   id: string
+  forAnswer?: AnswerRef
   updated: number
   title: string
   mode: TeamMode

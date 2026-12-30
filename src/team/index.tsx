@@ -70,7 +70,12 @@ function HistoryDrawer({
               <div>
                 <strong>{row.title}</strong>
                 <small>
-                  {row.mode === 'models' ? '模型对比' : presets[row.preset].title} ·{' '}
+                  {row.forAnswer
+                    ? '交叉复核'
+                    : row.mode === 'models'
+                      ? '模型对比'
+                      : presets[row.preset].title}{' '}
+                  ·{' '}
                   {row.running
                     ? row.running + ' 路进行中'
                     : row.hasDelivery

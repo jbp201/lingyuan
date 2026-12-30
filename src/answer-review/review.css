@@ -1,0 +1,521 @@
+.sheet-modal.lyar,
+.sheet-modal.lyar-confirm {
+  font: 14px/1.62 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  max-height: min(93dvh, 940px);
+  overflow-wrap: anywhere;
+}
+.sheet-modal.wide.lyar {
+  width: min(740px, calc(100vw - 34px));
+}
+.sheet-modal.lyar-confirm {
+  width: min(640px, calc(100vw - 34px));
+}
+.lyar .modal-scroll,
+.lyar-confirm .modal-scroll {
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.lyar .modal-title,
+.lyar-confirm .modal-title {
+  padding-block: 19px 8px;
+  align-items: start;
+}
+.lyar .modal-title h2,
+.lyar-confirm .modal-title h2 {
+  font-size: 19px;
+  font-weight: 635;
+}
+.lyar .modal-foot,
+.lyar-confirm .modal-foot {
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 13px;
+}
+.lyar .modal-foot .btn,
+.lyar-confirm .modal-foot .btn {
+  gap: 6px;
+  min-height: 39px;
+  padding-inline: 14px;
+  font-size: 13.5px;
+}
+.lyar
+  :is(
+    h3,
+    p,
+    header,
+    details,
+    summary,
+    pre,
+    strong,
+    button,
+    span,
+    small,
+    section,
+    article,
+    label,
+    input,
+    textarea,
+    div,
+    select
+  ) {
+  min-width: 0;
+}
+.lyar :is(p, h3, pre, details) {
+  margin: 0;
+}
+.lyar
+  :is(
+    .lyar-stack,
+    .lyar-field,
+    .lyar-grid,
+    .lyar-grid > div,
+    .lyar-person,
+    .lyar-receipt,
+    .lyar-origin,
+    .lyar-opinion,
+    .lyar-history,
+    .lyar-open > span
+  ) {
+  display: grid;
+  gap: 8px;
+}
+.lyar .lyar-stack {
+  gap: 12px;
+}
+.lyar .lyar-field,
+.lyar .lyar-grid > div,
+.lyar .lyar-open > span {
+  gap: 4px;
+}
+.lyar .lyar-line,
+.lyar .lyar-check,
+.lyar .lyar-origin b,
+.lyar .lyar-history > div,
+.lyar .lyar-open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lyar .lyar-line {
+  flex-wrap: wrap;
+  gap: 3px 9px;
+}
+.lyar .lyar-end {
+  margin-left: auto;
+}
+.lyar :is(.lyar-context, .lyar-tools, .lyar-sent, .lyar-history) b,
+.lyar .lyar-context > svg {
+  color: var(--accent);
+}
+.lyar .lyar-stack :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+.lyar .lyar-stack :is(small, .lyar-note),
+.lyar-history small {
+  font: 12.5px/1.63 var(--sans);
+  color: var(--muted);
+}
+.lyar .lyar-stack :is(b, strong),
+.lyar .lyar-history b {
+  font-size: 13.5px;
+  font-weight: 610;
+}
+.lyar .lyar-stack h3 {
+  font-size: 15px;
+  font-weight: 630;
+}
+.lyar .lyar-stack .text-btn {
+  font-size: 12.5px;
+  min-height: 30px;
+  gap: 5px;
+  padding: 4px 0;
+  line-height: 1.5;
+}
+.lyar svg {
+  flex: none;
+}
+.lyar .lyar-line .icon-btn {
+  flex: none;
+}
+.lyar .lyar-check {
+  min-height: 32px;
+  font-weight: 585;
+  cursor: pointer;
+  font-size: 13px;
+}
+.lyar input[type='checkbox'] {
+  flex: none;
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+.lyar .lyar-field textarea.input,
+.lyar .lyar-stack > textarea.input {
+  width: 100%;
+  min-height: 69px;
+  resize: vertical;
+  padding: 10px 13px;
+  font: 14px/1.72 var(--sans);
+  white-space: pre-wrap;
+  max-height: 40dvh;
+  border-radius: 11px;
+  color: var(--text);
+}
+.lyar .lyar-note {
+  line-height: 1.75;
+}
+.lyar .lyar-field + .lyar-field {
+  margin-top: 1px;
+}
+.lyar .lyar-people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.lyar .lyar-person,
+.lyar .lyar-receipt {
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+.lyar .lyar-person .lyt-badge,
+.lyar .lyar-receipt .lyt-badge {
+  width: 23px;
+  height: 23px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 610;
+  border-radius: 7px;
+}
+.lyar .lyt-badge[data-letter='A'],
+.lyar-confirm .lyt-badge[data-letter='A'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.lyar .lyt-badge[data-letter='B'],
+.lyar-confirm .lyt-badge[data-letter='B'] {
+  background: color-mix(in srgb, var(--warning) 13%, var(--surface));
+  color: var(--warning);
+}
+.lyar .lyar-grid {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.86fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.lyar .lyar-grid > div > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyar .lyar-grid .lyt-select select,
+.lyar .lyar-opinion select {
+  display: block;
+  appearance: none;
+  max-width: 100%;
+  width: 100%;
+  font-size: 13px;
+  height: 39px;
+  padding: 6px 27px 6px 8px;
+  text-overflow: ellipsis;
+  color: var(--text);
+  border-radius: 9px;
+}
+.lyar .lyar-opinion select {
+  appearance: auto;
+  margin: 5px 0;
+  padding-right: 5px;
+}
+.lyar .lyar-grid > div {
+  align-content: start;
+}
+.lyar .lyar-stack .lyar-alert {
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.lyar .lyar-stack details > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  line-height: 1.56;
+  color: var(--accent);
+  padding-block: 4px;
+}
+.lyar .lyar-stack details[open] > summary {
+  font-weight: 570;
+}
+.lyar .lyar-stack details p {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 5px 0;
+}
+.lyar .lyar-stack pre {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  background: var(--panel);
+  padding: 10px 13px;
+  border-radius: 9px;
+  max-height: 280px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: 13px/1.74 var(--sans);
+  user-select: text;
+  scrollbar-width: thin;
+}
+.lyar .lyar-stack details pre {
+  margin-top: 7px;
+}
+.lyar .lyar-tools {
+  justify-content: space-between;
+  gap: 2px 11px;
+}
+.lyar .lyar-sent {
+  border-radius: 10px;
+  padding: 6px 12px;
+  background: var(--panel);
+}
+.lyar .lyar-sent[open] pre {
+  background: var(--surface);
+  margin-bottom: 5px;
+}
+.lyar .lyar-receipt {
+  gap: 5px;
+}
+.lyar .lyar-receipt .lyar-end {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyar .lyar-receipt[data-state='done'] .lyar-end {
+  color: var(--accent);
+}
+.lyar .lyar-receipt[data-state='failed'] .lyar-end {
+  color: var(--danger);
+}
+.lyar .lyar-stack .lyar-live {
+  max-height: 260px;
+  min-height: 85px;
+}
+.lyar .lyar-group {
+  border: 1px solid var(--line);
+  overflow: hidden;
+  border-radius: 14px;
+}
+.lyar .lyar-origin,
+.lyar .lyar-unlinked {
+  padding: 13px 15px;
+  background: color-mix(in srgb, var(--accent-soft) 65%, var(--surface));
+  gap: 6px;
+}
+.lyar .lyar-unlinked {
+  display: grid;
+  background: var(--panel);
+}
+.lyar .lyar-origin b {
+  color: var(--accent);
+}
+.lyar .lyar-origin p,
+.lyar .lyar-opinion p {
+  white-space: pre-wrap;
+  user-select: text;
+  font: 14px/1.78 var(--sans);
+}
+.lyar .lyar-origin details p {
+  background: var(--surface);
+  padding: 9px 12px;
+  border-radius: 9px;
+}
+.lyar .lyar-origin mark {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.lyar .lyar-origin > p mark {
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.lyar .lyar-opinion {
+  padding: 12px 15px;
+  gap: 6px;
+}
+.lyar .lyar-opinion + .lyar-opinion {
+  border-top: 1px solid var(--line);
+}
+.lyar .lyar-opinion[data-chosen='true'] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.lyar .lyar-opinion .lyar-check {
+  gap: 9px;
+  align-items: center;
+}
+.lyar .lyar-opinion .lyar-check > span {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 11px;
+}
+.lyar .lyar-opinion .lyar-quote {
+  border-left: 2px solid var(--line);
+  padding-inline-start: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lyar .lyar-opinion .lyar-body {
+  max-height: 315px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyar .lyar-history > div {
+  padding: 8px 10px 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lyar .lyar-history .icon-btn {
+  flex: none;
+}
+.lyar .lyar-open {
+  flex: 1;
+  text-align: left;
+  min-height: 45px;
+  justify-content: space-between;
+}
+.lyar .lyar-open:hover,
+.lyar .lyar-tools button:hover {
+  color: var(--accent);
+}
+.lyar .modal-scroll :is(button, summary, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lyar-confirm .lyt-billing > div {
+  gap: 12px;
+  align-items: start;
+}
+.lyar-confirm .lyt-billing > div > span {
+  white-space: nowrap;
+  flex: none;
+}
+.lyar-confirm .lyt-billing strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.lyar-confirm .lyt-payload pre {
+  font: 13px/1.76 var(--sans);
+  max-height: 24dvh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.lyar-confirm .lyt-review-lane summary > div {
+  font-size: 13px;
+}
+.lyar-confirm .lyt-review-lane summary > div span {
+  overflow-wrap: anywhere;
+}
+.lyar-confirm .lyt-review-lane .lyt-payload pre {
+  max-height: 31dvh;
+}
+@media (min-width: 730px) {
+  .lyar .lyar-people[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lyar .lyar-people[data-count='2'] .lyar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lyar .lyar-people[data-count='2'] .lyar-wide {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 729px) {
+  .lyar .lyar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lyar .lyar-wide {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 630px) {
+  .sheet-modal.lyar,
+  .sheet-modal.wide.lyar,
+  .sheet-modal.lyar-confirm {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - var(--top, 0px) - 8px);
+  }
+  .lyar .modal-scroll,
+  .lyar-confirm .modal-scroll {
+    padding: 5px 14px 18px;
+  }
+  .lyar .modal-title,
+  .lyar-confirm .modal-title {
+    padding: 15px 15px 8px;
+  }
+  .lyar .modal-title h2,
+  .lyar-confirm .modal-title h2 {
+    font-size: 18px;
+  }
+  .lyar .modal-foot,
+  .lyar-confirm .modal-foot {
+    padding: 10px 14px calc(10px + var(--bottom, 0px));
+    flex-wrap: nowrap;
+  }
+  .lyar .modal-foot .btn,
+  .lyar-confirm .modal-foot .btn {
+    font-size: 13px;
+    padding-inline: 10px;
+    gap: 4px;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+  .lyar .lyar-stack {
+    gap: 10px;
+  }
+  .lyar .lyar-field textarea.input,
+  .lyar .lyar-stack > textarea.input {
+    font-size: 15px;
+    padding-inline: 10px;
+  }
+  .lyar .lyar-stack .text-btn,
+  .lyar .lyar-check,
+  .lyar .lyar-stack details > summary {
+    min-height: 35px;
+  }
+  .lyar .lyar-opinion,
+  .lyar .lyar-origin,
+  .lyar .lyar-unlinked,
+  .lyar .lyar-receipt,
+  .lyar .lyar-person {
+    padding: 10px 11px;
+  }
+  .lyar .lyar-tools {
+    gap: 0 9px;
+  }
+  .lyar .lyar-tools .text-btn {
+    font-size: 12px;
+  }
+  .lyar .lyar-grid {
+    gap: 8px;
+  }
+  .lyar .lyar-person .lyar-grid .lyt-select select {
+    font-size: 13px;
+    height: 40px;
+  }
+}
+@media (max-height: 475px) {
+  .lyar .modal-title,
+  .lyar-confirm .modal-title {
+    padding-block: 8px 4px;
+  }
+  .lyar .modal-foot,
+  .lyar-confirm .modal-foot {
+    padding-block: 5px;
+  }
+  .lyar .lyar-field textarea.input,
+  .lyar .lyar-stack > textarea.input {
+    max-height: 32dvh;
+  }
+}

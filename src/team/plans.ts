@@ -202,7 +202,7 @@ function formPlan(doc: TeamRecord, work: Work): Plan {
         independent,
         skill?.system,
         doc.mode === 'roles' ? '本轮身份是' + role + '。' + member!.focus.trim() : '',
-        doc.mode === 'roles' ? format : '',
+        doc.mode === 'roles' && !doc.answerReview ? format : '',
       ]
         .filter(Boolean)
         .join('\n\n')
@@ -269,6 +269,7 @@ function formPlan(doc: TeamRecord, work: Work): Plan {
     maxOutputTokens: doc.maxTokens,
     maxRounds: 1,
     stream: true,
+    ...(doc.answerReview ? { web: 'off' as const } : {}),
     messages,
     instructions,
     materials,
@@ -280,7 +281,10 @@ function formPlan(doc: TeamRecord, work: Work): Plan {
 }
 export function propose(doc: TeamRecord, intent: Intent): Proposal {
   if (!doc.prompt.trim()) throw new Error('请先输入共同问题。')
-  if (doc.members.length < 2 || doc.members.length > 4) throw new Error('请安排 2 到 4 个成员。')
+  if (doc.answerReview) {
+    if (doc.mode !== 'roles' || doc.members.length < 1 || doc.members.length > 2 || doc.attachments.length)
+      throw new Error('交叉复核仅支持一到两名评审，且不含外部材料。')
+  } else if (doc.members.length < 2 || doc.members.length > 4) throw new Error('请安排 2 到 4 个成员。')
   const items = tasks(doc, intent).map((work) => formPlan(doc, work))
   if (!items.length) throw new Error('请选择至少一个成员。')
   const unique = new Set(items.map((row) => [row.attempt.binding, row.request.instructions].join('\n')))

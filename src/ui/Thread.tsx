@@ -73,6 +73,7 @@ import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
 import { isEditable, type Editable } from '../office/follow'
 import WritingFrame from '../writing/Frame'
+import { canReviewAnswer } from '../answer-review/source'
 import { ReplyCheck, ReviewButton } from '../calculation/Entry'
 import {
   choosePaper,
@@ -102,6 +103,7 @@ const RenewCopy = lazy(() => import('../sync/renewal/Actions').then((m) => ({ de
 const OfficeReview = lazy(() => import('../office/OfficeReview'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
+const AnswerReview = lazy(() => import('../answer-review'))
 const SharePictures = lazy(() => import('../share-pictures'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const TurnProblem = lazy(() => import('./TurnProblem'))
@@ -183,6 +185,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
   const [open, setOpen] = useState(false)
   const [more, menu] = useState(false)
   const [pictures, setPictures] = useState(false)
+  const [reviewing, review] = useState(false)
   const [replyUsage, showUsage] = useState(false)
   const [saving, setSaving] = useState(false)
   const create = async (kind: StudioKind, alongside = false) => {
@@ -317,6 +320,17 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             </div>
             <AnswerToPlan entry={entry} thread={thread} />
             {!edit && <ReviewButton thread={thread} entry={entry} />}
+            {!edit && canReviewAnswer(thread, entry) && (
+              <Row
+                icon={ShieldCheck}
+                title="交叉复核"
+                note="选择复核角度与模型，核对摘录后再发"
+                onClick={() => {
+                  menu(false)
+                  review(true)
+                }}
+              />
+            )}
             {!thread.origin && !edit && !entry.writingResult && entry.state === 'done' && !inPaper && (
               <Row
                 icon={PenLine}
@@ -372,6 +386,11 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             />
           </div>
         </Modal>
+      )}
+      {reviewing && !edit && (
+        <Suspense fallback={<Spinner />}>
+          <AnswerReview key={entry.id} entry={entry} thread={thread} close={() => review(false)} />
+        </Suspense>
       )}
       {pictures && (
         <Suspense fallback={<Spinner />}>

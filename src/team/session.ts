@@ -43,6 +43,9 @@ class TeamSession {
   #timer?: ReturnType<typeof setTimeout>
   #pending?: Promise<void>
   #indexDirty = false
+  #catalog?: Promise<void>
+  #indexed = false
+  #resume?: string
   #boot?: Promise<void>
   #receipt?: string
   #disposed = false
@@ -124,11 +127,37 @@ class TeamSession {
     )
     return { ...body, calls, attachments: files }
   }
-  async #restore() {
+  async #index() {
     const index = await readData<Index>(this.#prefix + 'index', { cards: [] })
     if (!this.#live()) return
+    this.#resume = index.current ?? index.cards[0]?.id
+    this.#indexed = true
     this.#show({ cards: index.cards.map((card) => ({ ...card, running: 0 })) })
-    const prior = index.current ?? index.cards[0]?.id
+  }
+  /** The reply menu needs only the local index, never the active team's
+   * draft or its files. Keep both callers on one serialized catalog load. */
+  async listReviews() {
+    if (!this.#live()) throw Error('账号已切换。')
+    this.#catalog ??= this.#index().catch((error) => {
+      this.#catalog = undefined
+      throw error
+    })
+    await this.#catalog
+    if (!this.#live() || !this.#indexed) throw Error('协作记录尚未载入。')
+  }
+  async review(key: string) {
+    const exists = () => this.#live() && this.#view.cards.some((c) => c.id === key && c.forAnswer)
+    if (!exists()) throw Error('本机复核记录已移除。')
+    const doc = await this.#load(key)
+    if (!exists() || doc.answerReview?.version !== 1) throw Error('本机复核记录已变化。')
+    return doc
+  }
+  async #restore() {
+    await this.listReviews()
+    if (!this.#live()) return
+    const prior = this.#view.cards.some((c) => c.id === this.#resume)
+      ? this.#resume
+      : this.#view.cards[0]?.id
     const doc = prior ? await this.#load(prior) : fresh()
     if (this.#live()) this.#select(doc)
   }
@@ -272,7 +301,13 @@ class TeamSession {
         }, 65)
     }
     try {
-      const result = await engine.run(request, { signal: flight.controller.signal, tools: [], onEvent })
+      const onlyReply = !!this.#cache.get(flight.doc)?.answerReview
+      const result = await engine.run(request, {
+        signal: flight.controller.signal,
+        tools: [],
+        onEvent,
+        onlyReply,
+      })
       if (!current()) return
       const text = result.text || flight.attempt.text
       const complete = result.status === 'completed' && !!text.trim()
@@ -308,7 +343,51 @@ class TeamSession {
   }
 
   launch(proposal: Proposal) {
-    const doc = this.#require()
+    this.#launch(proposal, this.#require())
+  }
+
+  /** Called only by the reviewed, explicit confirmation in the original
+   * conversation. Never select or overwrite the user's open team record. */
+  launchReview(proposal: Proposal) {
+    const { doc, items, intent } = proposal
+    const ref = doc.answerReview?.target
+    if (!this.#live() || !this.#indexed || this.#view.busy) throw Error('请等待本机协作记录载入。')
+    if (
+      !ref ||
+      doc.answerReview?.version !== 1 ||
+      doc.calls.length ||
+      doc.attachments.length ||
+      intent.type !== 'initial' ||
+      items.length !== doc.members.length ||
+      items.length < 1 ||
+      items.length > 2 ||
+      items.some(
+        ({ request, attempt }) =>
+          attempt.action !== 'initial' ||
+          request.mode !== 'chat' ||
+          request.web !== 'off' ||
+          request.maxRounds !== 1 ||
+          request.materials?.length ||
+          request.contextNote ||
+          request.messages.length !== 1 ||
+          request.messages[0].role !== 'user' ||
+          request.messages[0].images?.length ||
+          request.messages[0].content !== doc.prompt ||
+          request.messages[0].reasoning,
+      )
+    )
+      throw Error('复核的发送范围已变化，请重新核对。')
+    if (
+      this.#view.cards.some(
+        (c) =>
+          c.id === doc.id ||
+          (c.running && c.forAnswer?.thread === ref.thread && c.forAnswer.answer === ref.answer),
+      )
+    )
+      throw Error('本次复核已提交，或这条回答仍在复核中。')
+    this.#launch(proposal, doc)
+  }
+  #launch(proposal: Proposal, doc: TeamRecord) {
     verify(proposal, doc)
     if (this.#active.size + proposal.items.length > 4)
       throw new Error('当前还有其他并行请求。请等待完成或先停止部分成员。')
@@ -343,7 +422,7 @@ class TeamSession {
     }
     if (!this.#indexDirty && !this.#dirty.size) return
     const cards = this.#view.cards
-    const current = this.#view.current?.id
+    const current = this.#view.current?.id ?? this.#resume
     const dirty = [...this.#dirty.values()]
     const entries: Promise<void>[] = []
     for (const item of dirty) {
@@ -360,7 +439,8 @@ class TeamSession {
           this.#attachments.set(row.id, row.attachments)
           if (this.#dirty.get(row.id) === row) this.#dirty.delete(row.id)
         }
-        if (cards === this.#view.cards && current === this.#view.current?.id) this.#indexDirty = false
+        if (cards === this.#view.cards && current === (this.#view.current?.id ?? this.#resume))
+          this.#indexDirty = false
         this.#releaseUnused()
       })
       .finally(() => {

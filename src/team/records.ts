@@ -6,7 +6,7 @@ import { letters, mergeSeat, presets } from './presets'
 export const markNames: Record<MarkKind, string> = { evidence: '证据', dispute: '分歧', idea: '可采纳' }
 export const states = { running: '生成中', stopped: '已停止', failed: '未完成', done: '完成' }
 export const caption = (record: TeamRecord) =>
-  record.mode === 'models' ? '模型对比' : presets[record.preset].title
+  record.answerReview ? '交叉复核' : record.mode === 'models' ? '模型对比' : presets[record.preset].title
 export const title = (doc: TeamRecord) => short(doc.prompt, 46) || caption(doc)
 export const forSeat = (doc: TeamRecord, member: string) => doc.calls.filter((row) => row.member === member)
 export const latest = (doc: TeamRecord, member: string) =>
@@ -27,6 +27,7 @@ export const label = (doc: TeamRecord, call: Attempt) =>
 export function summary(doc: TeamRecord): TeamCard {
   return {
     id: doc.id,
+    ...(doc.answerReview ? { forAnswer: doc.answerReview.target } : {}),
     mode: doc.mode,
     preset: doc.preset,
     title: title(doc),

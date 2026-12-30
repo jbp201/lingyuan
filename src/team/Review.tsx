@@ -29,13 +29,15 @@ export function ConfirmRequests({
   const images = files.filter((row) => row.image).length
   const chars = files.reduce((sum, item) => sum + (item.text?.length ?? 0), 0)
   const duplicateNames =
-    doc.mode === 'models' && new Set(items.map((row) => row.attempt.model)).size < items.length
+    (doc.mode === 'models' || !!doc.answerReview) &&
+    new Set(items.map((row) => row.attempt.model)).size < items.length
+  const cross = !!doc.answerReview && proposal.intent.type === 'initial'
   return (
     <Modal
-      title={synthesis ? '核对合稿请求' : retry ? '核对重试请求' : '核对请求'}
+      title={cross ? '确认交叉复核' : synthesis ? '核对合稿请求' : retry ? '核对重试请求' : '核对请求'}
       hint={'确认后发起 ' + items.length + ' 次模型请求。每路只调用一次，不访问本机项目或执行工具。'}
       close={close}
-      extra="lyt-modal"
+      extra={cross ? 'lyt-modal lyar-confirm' : 'lyt-modal'}
       foot={
         <>
           <button className="btn" onClick={back ?? close}>
@@ -59,10 +61,20 @@ export function ConfirmRequests({
       }
     >
       <div className="lyt-billing">
+        {cross &&
+          items.map(({ attempt }, i) => (
+            <div key={attempt.id}>
+              <span>评审 {letters[i]}</span>
+              <strong>
+                {getBinding(attempt.binding)?.name || '原方案已移除'} · {attempt.channel} · {attempt.model}
+              </strong>
+            </div>
+          ))}
         <div>
           <span>本轮输入</span>
           <strong>
-            {doc.prompt.length.toLocaleString()} 字问题
+            {doc.prompt.length.toLocaleString()}
+            {cross ? ' 个字符摘录' : ' 字问题'}
             {files.length ? ' + ' + files.length + ' 份材料' : ''}
           </strong>
         </div>
@@ -87,6 +99,18 @@ export function ConfirmRequests({
           <strong>每路 {doc.maxTokens.toLocaleString()} Token</strong>
         </div>
       </div>
+      {cross && (
+        <>
+          <p className="footnote">
+            每名评审仅收到下方文字和相应的基础、角色提示。不会附带附件、其他对话或项目权限，不自动联网查证。确认后将摘录和意见独立保存在本机「协作团队
+            → 记录」，可单独删除。
+          </p>
+          <div className="lyt-payload">
+            <strong>共同发送的文字</strong>
+            <pre>{items[0].preview.messages[0].content}</pre>
+          </div>
+        </>
+      )}
       {files.length > 0 && <p className="lyt-file-list">{files.map((file) => file.name).join('、')}</p>}
       {duplicateNames && (
         <p className="lyt-caution">
@@ -156,7 +180,17 @@ export function ConfirmRequests({
         </p>
       )}
       {error && (
-        <p className="alert-panel" role="alert">
+        <p
+          className="alert-panel"
+          role="alert"
+          ref={
+            cross
+              ? (node) => {
+                  node?.scrollIntoView({ block: 'nearest' })
+                }
+              : undefined
+          }
+        >
           {error}
         </p>
       )}
