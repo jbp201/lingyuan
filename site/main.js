@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  setOutput:{"title":"先定要交的成果，\n再看实际回执。","text":"用 /goal 选择作品、可下载文件或项目改动。可指定文件名和模型请求上限。勾选补做时，如果只收到文字且条件允许，灵元会再尝试一次。","type":"选择格式　请求上限","alt":"在输入框选择可下载文件，指定名称为安排.md","article":"delivery-goal","asset":"delivery-target.png"},
+  auditExport:{"title":"合计漏了一行，\n从提醒回到原格。","text":"本机读取实际导出结果，核对公式和缓存。点击提醒旁的「定位」回到相应位置。Word 和演示也能核对导出内容。","type":"图表　公式　排版","alt":"读书会工作簿导出检查里提醒第 1 表 D5 的合计范围可能漏掉一行","article":"office-check","asset":"office-results.png"},
+  resumeWork:{"title":"回到中断处，\n先看做到了哪一步。","text":"重新打开灵元，在一处找回上次中断的工作。核对完成记录、失效审批和待发消息，再决定从哪一步继续。","type":"本机记录　接续任务","alt":"两条中断任务各自显示原来的进度和待确认事项","article":"resume-tasks","asset":"recover-thread.png"},
+  savedLocal:{"title":"文件保存好了，\n直接找到那一份。","text":"在 Windows 里点「显示位置」，选中刚保存的文件。修订、发给设备和编程台打开副本等操作收在「更多」。","type":"保存　查看　定位","alt":"课程材料打包保存后在交付卡片中显示位置","article":"chat-files","asset":"open-save-folder.png"},
   teamReview:{"title":"同一个问题，\n请几位成员独立看。","text":"输入 /team 直接邀请成员，或在对话里让主模型先拟分工。可以改共同问题、选角色，给每位成员单独选分组、模型方案和思考强度。","type":"选择成员　核对费用","alt":"分别为证据审阅与方法审查选择模型和思考档位","article":"team-consult","asset":"consult-members.png"},
   teamResults:{"title":"看到结论，\n也能核对不同意见。","text":"在原对话点成员名字切换回答。需要其中一份就引用到草稿，需要逐位追问或综合成稿就点「继续协作」。","type":"成员意见　回执","alt":"在同一条研究讨论中对照证据、方法和汇总结论","article":"team-consult","asset":"consult-opinions.png"},
   readSegments:{"title":"从长文里，\n挑出要用的几段。","text":"按关键词或行号找到需要的文字。把分散的段落合到一起，选择是否附出处，复制或放进下一次提问。","type":"查找　摘录　引用","alt":"在会场交接文档中选择设备准备与散场交接两个段落","article":"text-reader","asset":"pick-paragraphs.png"},
@@ -107,7 +111,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['readyFiles','askSide','deckCharts','pdfQuote','teamReview','readSegments','joinTurn'])
+const highlights=new Set(['setOutput','askSide','auditExport','pdfQuote','teamReview','savedLocal','resumeWork'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
