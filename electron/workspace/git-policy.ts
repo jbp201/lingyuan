@@ -52,7 +52,8 @@ async function verifyLayout(root: Root) {
     (await stat(join(base, 'commondir')))
   )
     throw unsupported()
-  for (const name of ['config', 'HEAD', 'index', 'packed-refs', 'shallow']) await ordinary(join(base, name))
+  for (const name of ['config', 'config.worktree', 'HEAD', 'index', 'packed-refs', 'shallow'])
+    await ordinary(join(base, name))
   for (const name of ['logs', 'objects/info', 'objects/pack', 'refs/heads'])
     await safeDirectory(root, join(base, name))
   if (await stat(join(base, 'objects/info/alternates'))) throw unsupported()
@@ -269,12 +270,19 @@ async function policies(root: Root, reader: Reader, kind: GitOperation) {
   if (
     !disabled(get('core.bare')) ||
     get('core.worktree') !== undefined ||
-    !disabled(get('extensions.worktreeconfig')) ||
     (get('extensions.refstorage') ?? 'files') !== 'files'
   )
     throw unsupported()
   if (!disabled(get('core.splitindex')) || !disabled(get('core.sparsecheckout')))
     throw new Error('当前仓库使用分拆索引或稀疏检出。请在原 Git 工具中操作，避免遗漏文件。')
+  // Sparse checkouts in a *different* linked tree can enable this flag on
+  // the common repository. It does not redirect a regular main checkout.
+  const perTree = get('extensions.worktreeconfig')
+  if (!disabled(perTree)) {
+    if (!/^(?:true|yes|on|1)$/i.test(perTree!)) throw unsupported()
+    if (await stat(join(metadata(root), 'config.worktree')))
+      throw new Error('当前工作目录使用独立的 Git 配置。请在原 Git 工具中核对配置后操作。')
+  }
   await verifyHooks(root, get('core.hookspath'), kind, events)
   for (const key of ['core.autocrlf', 'core.safecrlf', 'core.eol', 'core.filemode']) {
     const value = get(key)
