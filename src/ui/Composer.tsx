@@ -1056,21 +1056,23 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
               ? '回答当前问题，或补充下一条要求…'
               : isRemote
                 ? '回复 ' + thread?.origin?.name + ' 上的任务…'
-                : working
-                  ? ownsWindow
-                    ? '可以先写下一条，当前电脑任务结束后再发送'
-                    : '补充要求，将在当前任务结束后继续…'
-                  : role
-                    ? '交给' + role.name + '处理…'
-                    : linked
-                      ? '提问后先从已选资料里找证据…'
-                      : activeCode
-                        ? '描述任务，输入 @ 选择文件'
-                        : thread
-                          ? '继续提问…'
-                          : touch
-                            ? '发消息或交代任务'
-                            : '发消息或交代任务'
+                : thread?.queueHold
+                  ? '添加到待发队列…'
+                  : working
+                    ? ownsWindow
+                      ? '可以先写下一条，当前电脑任务结束后再发送'
+                      : '补充要求，将在当前任务结束后继续…'
+                    : role
+                      ? '交给' + role.name + '处理…'
+                      : linked
+                        ? '提问后先从已选资料里找证据…'
+                        : activeCode
+                          ? '描述任务，输入 @ 选择文件'
+                          : thread
+                            ? '继续提问…'
+                            : touch
+                              ? '发消息或交代任务'
+                              : '发消息或交代任务'
         }
         aria-label="输入任务"
         onChange={(e) => {
@@ -1260,7 +1262,15 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
             title={
               commands.opened ? '执行所选快捷操作' : usePages ? '先在本机核对 PDF 页序，不发送附件' : '发送'
             }
-            aria-label={commands.opened ? '执行所选快捷操作' : usePages ? '核对 PDF 页序' : '发送任务'}
+            aria-label={
+              commands.opened
+                ? '执行所选快捷操作'
+                : usePages
+                  ? '核对 PDF 页序'
+                  : thread?.queueHold
+                    ? '加入待发队列'
+                    : '发送任务'
+            }
             disabled={
               loading ||
               (analysis && mode !== 'execute' && mode !== 'auto') ||

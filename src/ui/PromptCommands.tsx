@@ -40,6 +40,7 @@ import { data, toast } from '../core/app'
 import { fileAccessName, fileAccessOptions } from '../core/file-access'
 import { allSkills, commandSkill, skillCommand, skillSearch } from '../core/skills'
 import type { FileAccess, Skill, Thread } from '../core/types'
+import { useStopKeys } from './useStopKeys'
 import './prompt-commands.css'
 
 type Item = {
@@ -215,6 +216,7 @@ export function usePromptCommands(props: Props) {
         }))
       : commands(props, query || '')
   const open = active && (rows.length > 0 || independent)
+  const stopHint = useStopKeys(thread, field, !!props.disabled || open)
   const marked = index < rows.length ? index : 0
   const reset = () => {
     filter(undefined)
@@ -508,7 +510,14 @@ export function usePromptCommands(props: Props) {
       document.body,
     )
   return {
-    layer,
+    layer: stopHint
+      ? createPortal(
+          <span className="ly-stop-hint" role="status">
+            再按一次 Esc 停止当前任务
+          </span>,
+          document.body,
+        )
+      : layer,
     submit,
     handle,
     opened: open,

@@ -38,6 +38,7 @@ import { markSeen } from '../core/activity'
 import type { CodeWorkspace } from '../code/workspace'
 import { chooseSide } from '../writing/state'
 import { ContextPanel, inspectContext } from './ContextPanel'
+import { pending, hasQueue } from '../core/prompt-queue'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import type { ChatEntry, ComposerMode, FileAccess } from '../core/types'
@@ -47,6 +48,7 @@ import { Message } from './Thread'
 import { useReplyChoice } from './Questions'
 import './project-assistant.css'
 
+const PromptQueue = lazy(() => import('./PromptQueue'))
 const QuickModels = lazy(() => import('./QuickModels'))
 const starters = [
   ['熟悉项目', '从项目入口开始，说明主要模块和运行方式，列出关键文件和依赖。'],
@@ -89,6 +91,8 @@ export function ProjectAssistant({
   const route = binding && requestRoute(binding.route, mode, station)
   const hint = draft.mode === 'auto' ? '按需读取项目和处理文件' : modeHelp[draft.mode]
   const running = busy(t)
+  const log = t?.entries.filter((item) => !pending(item)) ?? []
+  const queued = hasQueue(t)
   const reply = useReplyChoice(t)
   const privacy = useThreadPrivacy(t, () => editCodeDraft({ local: !t?.private }))
   const [menu, toggle] = useState(false)
@@ -224,7 +228,8 @@ export function ProjectAssistant({
       if (thread) {
         markCodeSent(project, s.active, draft, thread)
         bottom()
-        if (running) toast('已排队，当前任务结束后继续。')
+        if (t?.queueHold) toast('已加入暂停的队列。')
+        else if (running) toast('已排队，当前任务结束后继续。')
       }
     } catch (error) {
       warn(error)
@@ -373,12 +378,12 @@ export function ProjectAssistant({
           </div>
         ) : (
           <div className="ly-pa-log">
-            {t.entries.length > limit && (
+            {log.length > limit && (
               <button className="text-btn" onClick={() => page(limit + 30)}>
                 查看更早消息
               </button>
             )}
-            {t.entries.slice(-limit).map((entry) => (
+            {log.slice(-limit).map((entry) => (
               <Message key={entry.id} thread={t} entry={entry} edit={edit} />
             ))}
           </div>
@@ -386,6 +391,11 @@ export function ProjectAssistant({
       </div>
       <div className="ly-pa-compose">
         {commands.layer}
+        {t && queued && (
+          <Suspense fallback={null}>
+            <PromptQueue key={t.id} thread={t} edit={edit} />
+          </Suspense>
+        )}
         {below && (
           <IconButton icon={ChevronsDown} label="滚动到项目回复" onClick={bottom} extra="ly-pa-bottom" />
         )}
@@ -440,9 +450,11 @@ export function ProjectAssistant({
             placeholder={
               reply.question
                 ? '回答当前问题，或继续补充…'
-                : running
-                  ? '补充下一步要求…'
-                  : '询问项目或描述一项改动…'
+                : t?.queueHold
+                  ? '添加到待发队列…'
+                  : running
+                    ? '补充下一步要求…'
+                    : '询问项目或描述一项改动…'
             }
             value={draft.text}
             onChange={(e) => {
@@ -505,7 +517,9 @@ export function ProjectAssistant({
             {(!running || !!draft.text.trim()) && (
               <IconButton
                 icon={ArrowUp}
-                label={commands.opened ? '执行所选快捷操作' : '发送项目任务'}
+                label={
+                  commands.opened ? '执行所选快捷操作' : t?.queueHold ? '加入待发队列' : '发送项目任务'
+                }
                 extra="ly-pa-send"
                 disabled={locked || !draft.text.trim()}
                 onClick={() => void send()}

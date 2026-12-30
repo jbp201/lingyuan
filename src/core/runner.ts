@@ -1,5 +1,14 @@
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
 import { summaryOf } from '../engine/failures'
+import {
+  pending,
+  hasQueue,
+  queueTargetChanged,
+  localEditable,
+  shiftQueue,
+  needsWorkspace,
+  type QueueHold,
+} from './prompt-queue'
 import { inputForTurn } from './history'
 import { activityFor } from './activity'
 import { priorRequest, settleSteps } from './recovery'
@@ -99,8 +108,13 @@ export type RemoteInput =
   | { kind: 'decision'; run: string; id: string; allow: boolean; note?: string }
 type RemoteHandler = (origin: SourceLink, action: RemoteInput) => Promise<void>
 let remote: RemoteHandler | undefined
-export function registerRemoteHandler(handler: RemoteHandler) {
+let queuePeer: ((tid: string, sender: string) => boolean) | undefined
+export function registerRemoteHandler(
+  handler: RemoteHandler,
+  allowed?: (tid: string, sender: string) => boolean,
+) {
   remote = handler
+  queuePeer = allowed
 }
 export function stopEntry(thread: Thread, run: string) {
   if (thread.origin) {
@@ -398,7 +412,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     )
       throw Error('请在文稿中重新选择要修改的文字。')
   }
-  if (input.planStep && (!existing || existing.origin || busy(existing)))
+  if (input.planStep && (!existing || existing.origin || busy(existing) || hasQueue(existing)))
     throw new Error('需要在空闲的原对话里执行计划。')
   const prompt = input.text.trim()
   if (!prompt && !input.files?.length) throw new Error('先输入问题或添加资料。')
@@ -485,7 +499,11 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   if (existing?.entries.some((e) => e.id === user.id)) return existing.id
   const running = busy(existing)
-  if (running) user.state = 'queued'
+  const enqueue = !!running || hasQueue(existing)
+  if (enqueue) {
+    user.state = 'queued'
+    user.queueTarget = { folder: target?.id, project: existing?.project ?? input.project }
+  }
   const now = Date.now()
   const thread: Thread = existing
     ? {
@@ -514,7 +532,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   const windowTask =
     !!input[userKeyboard] &&
-    !running &&
+    !enqueue &&
     !input.sentBy &&
     !input.origin &&
     !thread.origin &&
@@ -537,9 +555,9 @@ export async function submit(input: Submission): Promise<string | undefined> {
     if (ui().thread !== thread.id) openThread(thread.id)
     show({ skillId: input.skill, mode: user.composerMode ?? input.mode, draft: '', attachments: [] })
   }
-  if (running) {
+  if (enqueue) {
     notifyThread(thread.id)
-    if (!input.quiet) toast('已加入队列，当前任务结束后继续')
+    if (!input.quiet) toast(thread.queueHold ? '已加入暂停的队列' : '已加入队列，当前任务结束后继续')
     return thread.id
   }
   // Keep the receiver free to process peer approvals while a remote step is running.
@@ -555,7 +573,7 @@ export async function sendDraft() {
   const granted =
     !thread?.origin && ownsComputer(owner, s.thread) && useComputer.getState().status === 'active'
   const mode = modeForDraft(s, !!folder, granted)
-  if (granted && mode !== 'chat' && busy(thread)) {
+  if (granted && mode !== 'chat' && (busy(thread) || hasQueue(thread))) {
     toast('电脑操作需在本机确认。请在当前任务结束后再发送，草稿已保留。', 'alert')
     return
   }
@@ -621,6 +639,7 @@ export function dequeue(tid: string, entry: string, notifySender = true) {
   patchThread(tid, (t) => ({
     updated: Math.max(t.updated + 1, Date.now()),
     entries: t.entries.filter((e) => e.id !== entry || e.state !== 'queued'),
+    queueHold: t.entries.some((e) => e.id !== entry && pending(e)) ? t.queueHold : undefined,
   }))
   notifyThread(tid, true)
   const sender = thread.entries.find((e) => e.id === entry)?.sentBy
@@ -628,6 +647,84 @@ export function dequeue(tid: string, entry: string, notifySender = true) {
     window.dispatchEvent(new CustomEvent('lingyuan:unqueue', { detail: { entry, sender } }))
   return true
 }
+// Pending entries stay on their thread, in display order. The selected binding
+// and workspace are checked again immediately before a queued request starts.
+export function holdQueue(tid: string, reason: QueueHold) {
+  const thread = threadById(tid)
+  if (!thread || thread.origin || !hasQueue(thread) || thread.queueHold === reason) return
+  patchThread(tid, (t) => ({ queueHold: reason, updated: Math.max(t.updated + 1, Date.now()) }))
+  notifyThread(tid, true)
+}
+
+export function resumeQueue(tid: string, manual = true) {
+  const thread = threadById(tid)
+  if (!thread || thread.origin) return false
+  const next = thread.entries.find(pending)
+  if (!next || (!manual && thread.queueHold)) return false
+  const block = (reason: QueueHold, message: string) => {
+    holdQueue(tid, reason)
+    if (manual) toast(message, 'alert')
+    return false
+  }
+  if (queueTargetChanged(thread, next))
+    return block('changed', '项目已经更换。请取回这条要求，核对项目后重新发送。')
+  if (next.sentBy && !queuePeer?.(tid, next.sentBy))
+    return block('peer', '原设备已经停止共享，请移除旧请求。')
+  const binding = next.bindingId ? getBinding(next.bindingId) : undefined
+  if (!binding) return block('model', '排队时选择的方案不可用。取回后可以重新选择模型。')
+  if (needsWorkspace(thread, next) && useCode.getState().workspace?.project?.id !== thread.workspace?.id)
+    return block('project', '重新打开原项目后，再继续队列。')
+  if (thread.queueHold)
+    patchThread(tid, (t) => ({ queueHold: undefined, updated: Math.max(t.updated + 1, Date.now()) }))
+  if (!busy(thread)) void run(tid, next, binding).catch(warn)
+  else notifyThread(tid, true)
+  return true
+}
+
+export function moveQueueItem(tid: string, key: string, at: number) {
+  const thread = threadById(tid)
+  if (!thread || thread.origin) return
+  const entries = shiftQueue(thread.entries, key, at)
+  if (entries === thread.entries) return
+  patchThread(tid, (t) => ({ entries, updated: Math.max(t.updated + 1, Date.now()) }))
+  notifyThread(tid, true)
+}
+
+export function editQueueItem(tid: string, id: string, before: string, body: string) {
+  const thread = threadById(tid),
+    current = thread?.entries.find((m) => m.id === id)
+  if (!thread || thread.origin || !current || !localEditable(current) || current.text !== before)
+    throw Error('这条要求已开始执行或已变动，请查看当前记录。')
+  const text = body.trim()
+  if (!text || text.length > 60000) throw Error('请输入 1 至 60,000 个字符。')
+  if (text === before) return
+  const mode = modeForDraft(
+    {
+      mode: current.composerMode || current.mode || 'chat',
+      draft: text,
+      attachments: current.attachments || [],
+      skillId: current.skill,
+      web: current.web,
+    },
+    !!thread.workspace,
+  )
+  const binding = current.bindingId ? getBinding(current.bindingId) : undefined
+  const endpoint = binding && requestRoute(binding.route, mode, currentAccount().snapshot)
+  const entry: ChatEntry = {
+    ...current,
+    text,
+    mode,
+    requestProtocol: endpoint?.protocol ?? current.requestProtocol,
+    effort: endpoint ? effectiveThinking(endpoint, current.effort ?? 'auto') : current.effort,
+    web: mode === 'chat' ? current.web : 'off',
+  }
+  patchThread(tid, (t) => ({
+    entries: t.entries.map((m) => (m.id === id ? entry : m)),
+    updated: Math.max(t.updated + 1, Date.now()),
+  }))
+  notifyThread(tid, true)
+}
+
 function system(thread: Thread, user: ChatEntry) {
   const project = data().projects.find((s) => s.id === thread.project)
   const role = skillById(user.skill)
@@ -738,7 +835,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     updated: Math.max(t.updated + 1, Date.now()),
     entries: [
       ...t.entries.filter((e) => e.state !== 'queued' && e.id !== user.id),
-      { ...user, state: undefined },
+      { ...user, state: undefined, queueTarget: undefined },
       assistant,
       ...t.entries.filter((e) => e.state === 'queued' && e.id !== user.id),
     ],
@@ -1152,22 +1249,13 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     if (live) {
       notifyThread(tid, true)
       void saveLocal().catch(() => {})
-      const next = threadById(tid)?.entries.find((entry) => entry.state === 'queued')
-      const queuedBinding = next?.bindingId ? getBinding(next.bindingId) : binding
-      if (next && queuedBinding && !control.signal.aborted) void run(tid, next, queuedBinding).catch(warn)
-      else if (next)
-        patchThread(tid, (t) => ({
-          updated: Math.max(t.updated + 1, Date.now()),
-          entries: t.entries.map((e) =>
-            e.state === 'queued'
-              ? {
-                  ...e,
-                  state: 'stopped',
-                  info: queuedBinding ? '队列已停止' : '排队时选择的模型方案已移除。',
-                }
-              : e,
-          ),
-        }))
+      const liveThread = threadById(tid)
+      const finished = liveThread?.entries.find((row) => row.id === runId)
+      if (hasQueue(liveThread)) {
+        if (control.signal.aborted || finished?.state === 'stopped') holdQueue(tid, 'stopped')
+        else if (finished?.state !== 'done') holdQueue(tid, 'failed')
+        else if (!liveThread?.queueHold) resumeQueue(tid, false)
+      }
     }
   }
 }
@@ -1192,6 +1280,7 @@ export function forkThread(thread: Thread, entry?: string) {
     entries: parts.map((m) => ({
       ...m,
       id: ids.get(m.id)!,
+      queueTarget: undefined,
       contextSources: undefined,
       contextForeign: thread.origin || m.sentBy || m.origin ? true : m.contextForeign,
       rounds: m.rounds?.map(({ context: _, ...round }) => round),

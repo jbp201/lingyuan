@@ -1,3 +1,19 @@
+.ly-stop-hint {
+  position: fixed;
+  bottom: 52px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 55;
+  padding: 7px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
 .ly-prompt-menu {
   position: fixed;
   z-index: 80;

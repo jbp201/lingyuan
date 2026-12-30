@@ -275,7 +275,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     skill: m.skill,
     state: m.state,
     error: m.error && redactShare(m.error),
-    info: m.info,
+    info: m.state === 'queued' && thread.queueHold ? '原设备已暂停队列' : m.info,
     origin: m.origin,
     canWithdraw: (m.state === 'queued' && m.sentBy === peerKey(peer)) || undefined,
   }

@@ -188,6 +188,8 @@ export type ChatEntry = {
   origin?: string
   /** Local record of the device that queued this entry, never forwarded. */
   sentBy?: string
+  /** Local target at enqueue time. A changed folder cannot receive a waiting request. */
+  queueTarget?: { folder?: string; project?: string }
   canWithdraw?: boolean
   mode?: Mode
   skill?: string
@@ -203,6 +205,7 @@ export type Thread = {
   id: string
   /** Device-local history boundary. Never include in a fork, backup or paired thread. */
   localContext?: import('../conversation-context/policy').LocalContext
+  queueHold?: import('./prompt-queue').QueueHold
   composerMode?: ComposerMode
   effort?: Thinking
   /** Existing local works opened alongside this thread; never sent to paired devices. */

@@ -37,6 +37,7 @@ export function stateOf(t: Thread) {
 
 export function taskStatus(t: Thread) {
   const state = stateOf(t)
+  if (!busy(t) && t.queueHold && t.entries.some((e) => e.state === 'queued')) return '等待继续'
   return state === 'review' && pendingQuestion(busy(t)) ? '待回答' : status[state]
 }
 

@@ -49,7 +49,6 @@ import {
   busy,
   changeTask,
   decide,
-  dequeue,
   forkThread,
   isWaiting,
   notifyThread,
@@ -88,6 +87,7 @@ import { usageCoverage } from '../core/receipts'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
 import { Composer } from './Composer'
+import { pending } from '../core/prompt-queue'
 import { copyText } from '../core/clipboard'
 import { inspectContext } from './ContextPanel'
 import { lazy, Suspense } from 'react'
@@ -105,6 +105,7 @@ const DialogueExport = lazy(() => import('../dialogue'))
 const SharePictures = lazy(() => import('../share-pictures'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const TurnProblem = lazy(() => import('./TurnProblem'))
+const PromptQueue = lazy(() => import('./PromptQueue'))
 const ContinueTask = lazy(() => import('./ContinueTask'))
 const RetryContent = lazy(() => import('../delivery/RetryContent'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
@@ -629,44 +630,20 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
     </section>
   )
 }
-function QueuedAction({ entry: m, thread: t, edit }: MessageProps) {
-  const waiting = useHub((s) => s.reports.some((r) => waitingFor(r, 'withdraw/' + m.id)))
-  const canReturn = useHub((s) =>
-    s.reports.some((r) => r.id === m.id && !!r.draft && (r.stage === 'sent' || r.stage === 'waiting')),
+function QueuedAction({ entry, thread }: MessageProps) {
+  const waiting = useHub((h) => h.reports.some((r) => waitingFor(r, 'withdraw/' + entry.id)))
+  const canReturn = useHub((h) =>
+    h.reports.some((r) => r.id === entry.id && !!r.draft && (r.stage === 'sent' || r.stage === 'waiting')),
   )
   return (
     <>
-      <span>{t.origin ? '已在原设备排队' : '已排队'}</span>
-      {(!t.origin || (m.canWithdraw && canReturn)) && (
+      <span>已在原设备排队</span>
+      {thread.origin && entry.canWithdraw && canReturn && (
         <button
           className="text-btn"
           disabled={waiting}
           onClick={() => {
-            if (t.origin) {
-              void withdrawRequest(t.origin, m.id).catch(warn)
-              return
-            }
-            const selected = ui().attachments
-            const returned = (m.attachments || []).filter((f) => !selected.some((item) => item.id === f.id))
-            const combined = [...selected, ...returned]
-            const tables = combined.filter((a) => a.analysis)
-            if (
-              !edit &&
-              ((tables.length && tables.length !== combined.length) ||
-                tables.length > 3 ||
-                combined.length > 10 ||
-                (m.attachments || []).some((f) => selected.some((i) => i.id === f.id && i !== f)))
-            ) {
-              toast('当前草稿的附件与这条消息冲突，请先移除或另存草稿。', 'alert')
-              return
-            }
-            if (!dequeue(t.id, m.id)) return
-            if (edit) return edit(m)
-            show((state) => ({
-              draft: [state.draft, m.text].filter(Boolean).join('\n'),
-              attachments: combined,
-              mode: tables.length ? 'execute' : state.mode,
-            }))
+            if (thread.origin) void withdrawRequest(thread.origin, entry.id).catch(warn)
           }}
         >
           {waiting ? '正在取回' : '取回'}
@@ -1294,7 +1271,11 @@ export default function ThreadView() {
   const tid = useUI((s) => s.thread)
   const thread = useData((s) => s.threads.find((t) => t.id === tid))
   const focus = useUI((s) => s.focusEntry)
-  const center = focus ? (thread?.entries.findIndex((m) => m.id === focus) ?? -1) : -1
+  const log = useMemo(
+    () => (thread?.origin ? thread.entries : (thread?.entries.filter((m) => !pending(m)) ?? [])),
+    [thread?.entries, thread?.origin],
+  )
+  const center = focus ? log.findIndex((m) => m.id === focus) : -1
   const target = useRef<HTMLDivElement>(null)
   const [followingCount, extend] = useState(14)
   const scroller = useRef<HTMLDivElement>(null)
@@ -1366,8 +1347,7 @@ export default function ThreadView() {
         </button>
       </div>
     )
-  const end =
-    center >= 0 ? Math.min(thread.entries.length, center + 1 + followingCount) : thread.entries.length
+  const end = center >= 0 ? Math.min(log.length, center + 1 + followingCount) : log.length
   const start = Math.max(0, (center >= 0 ? center + 15 : end) - limit)
   return (
     <WritingFrame thread={thread}>
@@ -1416,7 +1396,7 @@ export default function ThreadView() {
                 查看更早消息
               </button>
             )}
-            {thread.entries.slice(start, end).map((m) => (
+            {log.slice(start, end).map((m) => (
               <Fragment key={m.id}>
                 {!thread.sourceUnavailable && thread.historyGaps?.includes(m.id) && (
                   <Earlier thread={thread} before={m.id} />
@@ -1430,7 +1410,7 @@ export default function ThreadView() {
                 )}
               </Fragment>
             ))}
-            {end < thread.entries.length && (
+            {end < log.length && (
               <button className="btn" onClick={() => extend(followingCount + 32)}>
                 查看后续消息
               </button>
@@ -1450,6 +1430,11 @@ export default function ThreadView() {
             <p className="hint">共享已停止或配对已解除，当前显示最后一次同步的记录。</p>
           ) : (
             <>
+              {!thread.origin && log.length !== thread.entries.length && (
+                <Suspense fallback={null}>
+                  <PromptQueue key={thread.id} thread={thread} />
+                </Suspense>
+              )}
               <Composer thread={thread} onSent={goBottom} />
               <div className="hint">重要内容请对照原始材料核实</div>
             </>

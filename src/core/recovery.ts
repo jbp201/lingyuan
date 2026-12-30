@@ -1,3 +1,4 @@
+import { localEditable } from './prompt-queue'
 import type { AuditEntry } from '../engine'
 import type { ChatEntry, Thread } from './types'
 
@@ -24,7 +25,15 @@ export function restoreTask(t: Thread, at: number): Thread {
   if (t.origin) return t
   let changed = false
   let interrupted = false
+  let waiting = false
   const entries = t.entries.map((m) => {
+    // Only resume on the original device, after a local user action.
+    // Device requests and old queues without a known scope stay stopped.
+    if (localEditable(m) && m.queueTarget && m.bindingId) {
+      waiting = true
+      if (!t.queueHold) changed = interrupted = true
+      return m
+    }
     if (!wasPending(m)) {
       if (m.state !== 'stopped' && m.state !== 'failed') return m
       const steps = settleSteps(m.steps)
@@ -45,11 +54,17 @@ export function restoreTask(t: Thread, at: number): Thread {
           : '上次任务已中断，已保留本机收到的内容。',
     }
   })
-  if (!changed) return t
+  const queueHold = waiting
+    ? t.queueHold && t.queueHold !== 'editing'
+      ? t.queueHold
+      : 'restored'
+    : undefined
+  if (!changed && queueHold === t.queueHold) return t
   const updated = Math.max(at, t.updated + 1)
   return {
     ...t,
     entries,
+    queueHold,
     updated,
     activity: interrupted
       ? { id: 'interrupted/' + t.id + '/' + updated, at: updated, read: !!t.archived }

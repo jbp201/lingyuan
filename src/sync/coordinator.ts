@@ -1773,13 +1773,20 @@ async function onLocal() {
 window.addEventListener('lingyuan:local-update', () => {
   void onLocal().catch(warn)
 })
-registerRemoteHandler(async (origin, command) => {
-  const peer = addr(origin)
-  if (!peer) throw new Error('原设备未连接。请先恢复配对，或复制到本机继续。')
-  if (command.kind === 'reply' && command.text.length > 60000)
-    throw new Error('跨设备回复请控制在 6 万字以内。')
-  await forward(peer, { type: 'command', thread: origin.originalId, command })
-})
+registerRemoteHandler(
+  async (origin, command) => {
+    const peer = addr(origin)
+    if (!peer) throw new Error('原设备未连接。请先恢复配对，或复制到本机继续。')
+    if (command.kind === 'reply' && command.text.length > 60000)
+      throw new Error('跨设备回复请控制在 6 万字以内。')
+    await forward(peer, { type: 'command', thread: origin.originalId, command })
+  },
+  (tid, sender) =>
+    !!linkedTask(
+      hub().peers.find((peer) => peerKey(peer) === sender),
+      tid,
+    ),
+)
 export async function handOffText(peer: Peer, tid: string, text: string) {
   const t = threadById(tid)
   if (
