@@ -20,6 +20,8 @@ const names: Record<string, string> = {
   git_index: '更改暂存区',
   git_branch: '管理仓库分支',
   git_commit: '创建本地提交',
+  git_worktrees: '查看任务工作树',
+  git_worktree: '创建任务工作树',
   git_remotes: '查看本地跟踪记录',
   git_remote: '操作远程分支',
   run_project: '运行项目',

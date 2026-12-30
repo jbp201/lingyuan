@@ -11,6 +11,7 @@ import type {
 } from '../../src/code/contracts'
 import { relativeName } from '../../src/code/files'
 import { inside, readDisk, verifyRoot, type Root } from './disk'
+import { verifyGitRoot } from './worktrees/layout'
 
 const windows = process.platform === 'win32'
 const maxOutput = 128_000
@@ -114,6 +115,7 @@ export async function planCommand(root: Root, input: WorkspaceCommand, runId?: s
   let prepared: Prepared
   let detail = ''
   if (program === 'git') {
+    await verifyGitRoot(root)
     const binary = await executable('git', root)
     const [action, path] = args
     let command: string[]
@@ -124,19 +126,7 @@ export async function planCommand(root: Root, input: WorkspaceCommand, runId?: s
       command = ['diff', '--no-ext-diff', '--no-textconv', '--', relativeName(path)]
     else if (action === 'log' && args.length === 1) command = ['log', '-10', '--oneline', '--no-decorate']
     else throw new Error('仅支持 git status、git diff [文件] 和 git log。')
-    prepared = {
-      plan,
-      binary,
-      args: [
-        '--no-pager',
-        '--literal-pathspecs',
-        '-c',
-        'core.fsmonitor=false',
-        '-c',
-        'diff.autoRefreshIndex=false',
-        ...command,
-      ],
-    }
+    prepared = { plan, binary, args: command }
   } else if (program === 'node') {
     const check = args.length === 2 && args[0] === '--check'
     if (!check && args.length !== 1) throw new Error('请选择要运行或检查的单个 JavaScript 文件。')
@@ -220,7 +210,10 @@ export async function executeCommand(
   emit: (event: WorkspaceOutput) => void,
 ): Promise<CommandResult> {
   await verifyRoot(root)
-  const { observed, binary, args, plan } = prepared
+  const { observed, binary, plan } = prepared
+  const read = plan.command.program === 'git' ? await (await import('./git')).gitReader(root) : undefined
+  if (read && read.binary !== binary) throw Error('Git 组件已变化，请重新核对。')
+  const args = read ? [...read.flags, ...prepared.args] : prepared.args
   if (observed && (await readDisk(root, observed.path))?.document.version !== observed.version)
     throw new Error('命令对应的脚本已改变，请重新审阅。')
   signal.throwIfAborted()
@@ -228,7 +221,7 @@ export async function executeCommand(
   return new Promise((resolve, reject) => {
     const process = spawn(binary, args, {
       cwd: root.base,
-      env: childEnvironment(root),
+      env: read?.env ?? childEnvironment(root),
       shell: false,
       windowsHide: true,
       detached: !windows,

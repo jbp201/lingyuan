@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { open, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { digest, verifyRoot } from './disk'
-import { changed, metadata, stat, type Repository } from './git-policy'
+import { digest } from './disk'
+import { changed, stat, type Repository } from './git-policy'
+import { privateDirectory, verifyGitRoot } from './worktrees/layout'
 
 export interface GitState {
   location: string
@@ -43,8 +44,8 @@ async function readIndex(file: string) {
 }
 
 async function sameRoot(repo: Repository) {
-  await verifyRoot(repo.root)
-  const entry = await stat(metadata(repo.root))
+  await verifyGitRoot(repo.root)
+  const entry = await stat(privateDirectory(repo.root))
   if (
     !entry ||
     !entry.isDirectory() ||
@@ -56,7 +57,7 @@ async function sameRoot(repo: Repository) {
 
 export async function gitState(repo: Repository, live = false): Promise<GitState> {
   await sameRoot(repo)
-  const base = metadata(repo.root)
+  const base = privateDirectory(repo.root)
   const ref = live
     ? await repo.line(['symbolic-ref', '--quiet', '--no-recurse', 'HEAD'], { optional: true })
     : repo.ref
@@ -93,7 +94,7 @@ export async function withLockedIndex<T>(
   expected: GitState,
   action: (transaction: IndexTransaction) => Promise<T>,
 ): Promise<T> {
-  const base = metadata(repo.root)
+  const base = privateDirectory(repo.root)
   const index = join(base, 'index')
   const lock = join(base, 'index.lock')
   const file = join(base, '.ly-write-index-' + randomUUID())

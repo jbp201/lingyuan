@@ -1,4 +1,6 @@
 import type { TurnPlan, TurnQuery, TurnReport, TurnSelection } from './turns/contracts'
+import type { WorktreeIntent, WorktreePlan, WorktreeList, WorktreeReceipt } from './worktrees/contracts'
+export type * from './worktrees/contracts'
 import type {
   ClonePlan,
   CloneReceipt,
@@ -215,7 +217,7 @@ interface Calls {
   cloneApply: [{ scope: string; id: string }, CloneReceipt]
   cloneCancel: [{ scope: string; id: string }, void]
   recentFolders: [{ scope: string }, DesktopFolder[]]
-  reopenFolder: [{ scope: string; id: string }, WorkspaceProject]
+  reopenFolder: [{ scope: string; id: string; worktreeFrom?: string }, WorkspaceProject]
   forgetFolder: [{ scope: string; id: string }, void]
   checkFolder: [Bound, void]
   saveDelivery: [Bound & { name: string; bytes: Uint8Array }, { name: string } | null]
@@ -234,6 +236,9 @@ interface Calls {
   turnCommit: [Bound & { planId: string }, WriteResult]
   gitStatus: [Bound, GitSummary]
   repositoryOverview: [Bound, RepositoryOverview]
+  repositoryWorktrees: [Bound, WorktreeList]
+  worktreePrepare: [Bound & { intent: WorktreeIntent }, WorktreePlan | null]
+  worktreeApply: [Bound & { id: string }, WorktreeReceipt]
   repositoryHistory: [Bound & { cursor?: string }, RepositoryHistory]
   repositoryCommit: [Bound & { id: string; index: number }, RepositoryCommit]
   repositoryPatch: [Bound & { id: string; index: number; path: string }, string]

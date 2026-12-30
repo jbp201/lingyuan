@@ -1,6 +1,14 @@
 import type { ApprovalRequest, ToolContext, ToolPreview } from '../../../engine'
 import type { CodeWorkspace } from '../../workspace'
-import type { GitIdentity, GitMessage, GitPlan, RepositoryPlan, RemotePlan } from '../../contracts'
+import type {
+  GitIdentity,
+  GitMessage,
+  GitPlan,
+  RepositoryPlan,
+  RemotePlan,
+  WorktreePlan,
+  WorktreeIntent,
+} from '../../contracts'
 import { safeError, toast } from '../../../core/app'
 import { gitMessage } from '../../git-input'
 
@@ -12,6 +20,13 @@ export type GitRegistration = {
   canChange: () => boolean
 }
 export type GitAction =
+  | {
+      tag: 'worktree'
+      plan: { lease: string; expires: number }
+      intent: WorktreeIntent
+      start: string
+      target?: WorktreePlan
+    }
   | { tag: 'remote'; plan: RemotePlan }
   | { tag: 'branch'; plan: RepositoryPlan }
   | { tag: 'index'; plan: GitPlan }
@@ -62,6 +77,18 @@ export function watchGitCard(a: LiveRequest, thread: string, stop: () => void) {
 
 export function gitConsent(c: GitCard, draft?: GitMessage) {
   if (pending.get(c.runId) !== c || !c.valid() || c.allowed) throw stale()
+  if (c.operation.tag === 'worktree') {
+    const { target, intent, plan, start } = c.operation
+    if (
+      !target ||
+      target.lease !== plan.lease ||
+      target.expires <= Date.now() ||
+      target.start !== start ||
+      intent.branch !== target.branch ||
+      intent.base !== target.base
+    )
+      throw stale()
+  }
   if (c.operation.tag === 'commit') c.operation.draft = gitMessage(draft)
   c.allowed = true
 }
@@ -76,6 +103,10 @@ export async function requestGit(
 ): Promise<ToolPreview> {
   const { workspace, thread, lease } = session
   const { plan } = operation
+  const dispose = async () => {
+    const ticket = operation.tag === 'worktree' ? operation.target : operation.plan
+    if (ticket) await workspace.discard(ticket)
+  }
   const valid = () =>
     !ctx.signal.aborted &&
     session.canChange() &&
@@ -84,7 +115,7 @@ export async function requestGit(
     plan.lease === lease &&
     Date.now() < plan.expires
   if (!valid() || pending.has(ctx.runId)) {
-    await workspace.discard(plan)
+    await dispose()
     throw stale()
   }
   const card: GitCard = {
@@ -104,7 +135,7 @@ export async function requestGit(
     prepared: card,
     dispose: () => {
       if (pending.get(card.runId) === card) pending.delete(card.runId)
-      return workspace.discard(plan)
+      return dispose()
     },
   }
 }
@@ -143,6 +174,27 @@ export async function applyGitCard(ctx: ToolContext) {
     throw stale()
   card.allowed = false
   const { operation, workspace } = card
+  if (operation.tag === 'worktree') {
+    const target = operation.target
+    const primary = workspace.project?.id
+    if (!target || !primary || target.start !== operation.start || target.lease !== operation.plan.lease)
+      throw stale()
+    try {
+      const receipt = await workspace.applyWorktree(target)
+      return {
+        text: JSON.stringify({
+          created: true,
+          branch: receipt.branch,
+          start: receipt.start,
+          switched: false,
+        }),
+        reference: 'git:' + primary + ':worktree:' + receipt.folderId,
+      }
+    } catch (error) {
+      if (card.valid()) toast(safeError(error), 'alert')
+      throw Error('创建结果未确认。请在原电脑核对工作树列表和所选目录，不要重复申请。')
+    }
+  }
   if (operation.tag === 'remote') {
     const { plan } = operation
     const cancel = () => void workspace.stopRemote(plan).catch(() => {})

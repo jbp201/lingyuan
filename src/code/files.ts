@@ -21,6 +21,15 @@ const binary =
   /\.(?:jpe?g|png|webp|gif|ico|bmp|avif|mp[34]|wav|ogg|mov|wmv|pdf|docx?|pptx?|xlsx?|eot|woff2?|[to]tf|zip|rar|tar|gz|bz2|7z|xz|apk|aab|ipa|exe|dylib|dll|so|a|o|class|jar|wasm|bin|db|sqlite3?|lockb|pyc|pyd|pem|key|pfx|p12|crt|jks|keystore|der|kdbx)$/i
 const reserved = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu
 
+/** A Git checkout may contain ordinary assets that the text editor skips.
+ * Keep private file names, device aliases and key containers out. */
+export function protectedGitName(segment: string): boolean {
+  return (
+    privateNames.test(segment) ||
+    reserved.test(segment) ||
+    /\.(?:pem|key|pfx|p12|crt|jks|keystore|der|kdbx)$/i.test(segment)
+  )
+}
 export function safeSegment(segment: string): boolean {
   return (
     !!segment &&

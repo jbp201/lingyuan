@@ -18,6 +18,8 @@ import type {
   ClonePlan,
   RemoteIntent,
   RemotePlan,
+  WorktreeIntent,
+  WorktreePlan,
   RepositoryIntent,
   RepositoryPlan,
   RepositoryTab,
@@ -162,6 +164,7 @@ export class CodeWorkspace {
   #running?: AbortController
   #repositoryPlan?: string
   #remotePlan?: string
+  #worktreePlan?: string
   #clonePlan?: { id: string; proof: string }
   #turnPlans = new WeakMap<TurnPlan, { lease: string; id: string; paths: string[] }>()
   #redoing?: AbortController
@@ -557,6 +560,49 @@ export class CodeWorkspace {
   }
   closeRepository() {
     this.#set({ repositoryView: undefined })
+  }
+  repositoryWorktrees(lease = this.#lease()) {
+    return this.#call({ type: 'repositoryWorktrees', lease })
+  }
+  async prepareWorktree(intent: WorktreeIntent, lease = this.#lease()) {
+    this.#gitAvailable()
+    if (this.assertCurrent(lease).kind !== 'desktop') throw Error('请先在电脑上打开原仓库。')
+    this.#set({ writing: true })
+    try {
+      const plan = await this.#call({
+        type: 'worktreePrepare',
+        intent: { base: intent.base, branch: intent.branch },
+        lease,
+      })
+      this.#worktreePlan = plan ? JSON.stringify(plan) : undefined
+      return plan
+    } finally {
+      if (this.project?.lease === lease) this.#set({ writing: false })
+    }
+  }
+  async applyWorktree(plan: WorktreePlan) {
+    const { lease } = plan
+    this.#gitAvailable()
+    if (this.assertCurrent(lease).kind !== 'desktop' || this.#worktreePlan !== JSON.stringify(plan))
+      throw Error('请重新核对工作树位置与起点。')
+    this.#worktreePlan = undefined
+    this.#set({ writing: true })
+    try {
+      const result = await this.#call({ type: 'worktreeApply', id: plan.id, lease })
+      void this.refreshRecent().catch(() => {})
+      return result
+    } finally {
+      if (this.project?.lease === lease) this.#set({ writing: false })
+    }
+  }
+  async openWorktree(id: string, lease = this.#lease()) {
+    const path = this.active?.path
+    const opened = await this.#switch(async () => {
+      if (!this.desktop || this.assertCurrent(lease).kind !== 'desktop') throw Error('请重新打开本机仓库。')
+      return this.#host.workspace!({ type: 'reopenFolder', id, scope: this.#scope, worktreeFrom: lease })
+    }, path)
+    if (opened) void this.repositoryOverview(opened.lease).catch(() => {})
+    return opened
   }
   showRemoteRequest(intent: RemoteIntent, lease = this.#lease()) {
     if (this.assertCurrent(lease).kind !== 'desktop') throw Error('请先打开电脑上的项目文件夹。')

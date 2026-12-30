@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type {
   GitReviewFile,
@@ -17,6 +18,7 @@ import { canonical, reviewFiles, type IndexEdit } from '../git-files'
 import { changed, metadata, ordinaryRef, repository, stat, type Repository } from '../git-policy'
 import { ensureState, gitState } from '../git-index'
 import { currentHead, deltaArgs, deltaFiles } from './read'
+import { managed } from '../worktrees/layout'
 
 const run = promisify(execFile)
 const lifetime = 15 * 60_000
@@ -103,7 +105,7 @@ async function initialize(root: Root, name: string, expected: string, valid: () 
   }
 }
 
-async function localTarget(repo: Repository, name: string, creating: boolean) {
+export async function localTarget(repo: Repository, name: string, creating: boolean) {
   const ref = 'refs/heads/' + branchName(name)
   await repo.run(['check-ref-format', ref]).catch(() => {
     throw invalid()
@@ -226,6 +228,16 @@ async function branchReview(root: Root, intent: Exclude<RepositoryIntent, { kind
   if (!repo.head) throw Error('请先完成首次提交，再从该提交创建或切换分支。')
   const before = await gitState(repo)
   const target = await localTarget(repo, intent.branch, intent.kind === 'create')
+  if (
+    intent.kind === 'switch' &&
+    (await stat(join(metadata(root), 'worktrees'))) &&
+    (await repo.line([
+      'for-each-ref',
+      '--format=%(if)%(worktreepath)%(then)busy%(end)',
+      'refs/heads/' + intent.branch,
+    ]))
+  )
+    throw Error('该分支已在另一个工作树中打开。请从工作树列表进入任务目录。')
   const changes = await inspectCheckout(repo, target)
   ensureState(before, await gitState(repo, true))
   return { repo, target, checkout, before, changes }
@@ -251,6 +263,7 @@ export class BranchActions {
   }
   async prepare(value: RepositoryIntent) {
     this.clear()
+    if (managed(this.root)) throw Error('当前工作树固定在任务分支，请返回原仓库管理分支。')
     const intent = operation(value)
     const plan: RepositoryPlan = {
       kind: intent.kind,

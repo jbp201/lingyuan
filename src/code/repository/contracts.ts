@@ -1,10 +1,17 @@
 import type { GitSummary } from '../contracts'
 
-export type RepositoryTab = 'changes' | 'history' | 'branches' | 'remote'
+export type RepositoryTab = 'changes' | 'history' | 'branches' | 'remote' | 'worktrees'
 export type * from './remotes'
 export type GitDistribution = 'system' | 'bundled' | 'missing'
-export type RepositoryBranch = { name: string; head: string; active: boolean; upstream?: string }
+export type RepositoryBranch = {
+  name: string
+  head: string
+  active: boolean
+  occupied?: boolean
+  upstream?: string
+}
 export type RepositoryOverview = GitSummary & {
+  worktree?: { primaryName: string; primaryId: string }
   runtime: GitDistribution
   initialized: boolean
   head: string | null

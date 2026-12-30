@@ -2,7 +2,16 @@ import { spawn } from 'node:child_process'
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { childEnvironment } from './commands'
-import { inside, verifyRoot, type Root } from './disk'
+import { inside, type Root } from './disk'
+import {
+  boundEnvironment,
+  checkPool,
+  commonDirectory,
+  commonRoot,
+  linked,
+  privateDirectory,
+  verifyGitRoot,
+} from './worktrees/layout'
 import { gitReader, validOid } from './git'
 import type { GitIdentity, GitIntent } from '../../src/code/contracts'
 
@@ -20,8 +29,7 @@ export async function stat(path: string) {
   }
 }
 
-// Only the standard in-project Git layout is writable. In particular do not
-// follow a .git file, a linked common directory, a junction or an index link.
+// Walk only under the explicitly granted owner of each metadata directory.
 async function safeDirectory(root: Root, path: string) {
   if (!inside(root, path)) throw unsupported()
   let current = root.base
@@ -42,9 +50,11 @@ async function ordinary(path: string) {
   if (info && (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1n)) throw unsupported()
 }
 
-async function verifyLayout(root: Root) {
-  await verifyRoot(root)
+async function verifyLayout(tree: Root) {
+  await verifyGitRoot(tree)
+  const root = commonRoot(tree)
   const base = metadata(root)
+  const admin = privateDirectory(tree)
   if (
     !(await safeDirectory(root, base)) ||
     !(await safeDirectory(root, join(base, 'objects'))) ||
@@ -52,8 +62,10 @@ async function verifyLayout(root: Root) {
     (await stat(join(base, 'commondir')))
   )
     throw unsupported()
-  for (const name of ['config', 'config.worktree', 'HEAD', 'index', 'packed-refs', 'shallow'])
+  for (const name of ['config', 'config.worktree', 'packed-refs', 'shallow'])
     await ordinary(join(base, name))
+  for (const name of ['HEAD', 'index', 'config.worktree']) await ordinary(join(admin, name))
+  await safeDirectory(root, join(admin, 'logs'))
   for (const name of ['logs', 'objects/info', 'objects/pack', 'refs/heads'])
     await safeDirectory(root, join(base, name))
   if (await stat(join(base, 'objects/info/alternates'))) throw unsupported()
@@ -71,10 +83,10 @@ async function verifyLayout(root: Root) {
     'BISECT_START',
     'SQUASH_MSG',
   ]) {
-    if (await stat(join(base, marker)))
+    if (await stat(join(admin, marker)))
       throw new Error('检测到未完成的合并、变基或其他 Git 操作。请先在原工具中完成或取消。')
   }
-  const info = await stat(base)
+  const info = await stat(admin)
   if (!info) throw unsupported()
   return info.dev + ':' + info.ino
 }
@@ -111,7 +123,7 @@ function hasTemporaryPolicy() {
 /** All verbs and switches here come from the desktop service. Neither the
  * renderer nor a project tool can supply a command or environment. */
 async function execute(root: Root, reader: Reader, args: string[], options: GitInvocation = {}) {
-  await verifyRoot(root)
+  await verifyGitRoot(root)
   // Consult effective configuration solely for policy and identity. Commands
   // that can write use the isolated environment shared with the Git viewer.
   const effective = !!options.effective
@@ -123,6 +135,7 @@ async function execute(root: Root, reader: Reader, args: string[], options: GitI
   const env: NodeJS.ProcessEnv = effective
     ? {
         ...childEnvironment(root),
+        ...boundEnvironment(root),
         GIT_WORK_TREE: root.base,
         GIT_ALLOW_PROTOCOL: '',
         GIT_NO_LAZY_FETCH: '1',
@@ -193,7 +206,7 @@ async function execute(root: Root, reader: Reader, args: string[], options: GitI
     if (options.input === undefined) child.stdin?.end()
     else child.stdin?.end(options.input)
   })
-  await verifyRoot(root)
+  await verifyGitRoot(root)
   return result
 }
 
@@ -204,7 +217,7 @@ const commitHooks = [
   'post-commit',
   'reference-transaction',
 ]
-type GitOperation = GitIntent['kind'] | 'branch' | 'checkout' | 'remote' | 'push' | 'advance'
+type GitOperation = GitIntent['kind'] | 'branch' | 'checkout' | 'remote' | 'push' | 'advance' | 'populate'
 async function verifyHooks(root: Root, custom: string | undefined, kind: GitOperation, events: string[]) {
   const watched =
     kind === 'commit'
@@ -217,24 +230,27 @@ async function verifyHooks(root: Root, custom: string | undefined, kind: GitOper
             ? ['reference-transaction']
             : kind === 'branch'
               ? ['reference-transaction']
-              : kind === 'checkout'
+              : kind === 'checkout' || kind === 'populate'
                 ? ['post-index-change', 'reference-transaction', 'post-checkout']
                 : ['post-index-change']
   if (events.some((event) => watched.includes(event.toLowerCase())))
     throw new Error('Git 配置了相关钩子。为保留项目检查，请用原有 Git 工具执行。')
   if (custom === '/dev/null') return
+  if (linked(root) && custom !== undefined)
+    throw Error('此工作树使用自定义钩子目录，请在原 Git 工具中操作。')
+  const owner = commonRoot(root)
   if (custom !== undefined && (!custom || custom.startsWith('~') || custom.includes('%(')))
     throw new Error('Git 使用动态钩子目录，灵元无法核对相关钩子。请用原有 Git 工具完成操作。')
   const dir = custom
     ? isAbsolute(custom)
       ? custom
       : resolve(root.base, custom)
-    : join(metadata(root), 'hooks')
-  if (!inside(root, dir))
+    : join(metadata(owner), 'hooks')
+  if (!inside(owner, dir))
     throw new Error(
       '仓库使用项目外的 Git 钩子目录。灵元不会读取、执行或跳过这些钩子，请使用原有 Git 工具。',
     )
-  if (!(await safeDirectory(root, dir))) return
+  if (!(await safeDirectory(owner, dir))) return
   for (const hook of watched) {
     if (await stat(join(dir, hook)))
       throw new Error('检测到 ' + hook + ' 钩子。灵元不会自动执行或跳过它，请用原有 Git 工具完成操作。')
@@ -242,6 +258,12 @@ async function verifyHooks(root: Root, custom: string | undefined, kind: GitOper
 }
 
 const disabled = (value: string | undefined) => value === undefined || /^(?:no|false|off|0)$/i.test(value)
+async function scopedConfiguration(root: Root) {
+  const shared = commonDirectory(root)
+  if (await stat(join(shared, 'config.worktree'))) return true
+  const local = privateDirectory(root)
+  return local !== shared && !!(await stat(join(local, 'config.worktree')))
+}
 async function policies(root: Root, reader: Reader, kind: GitOperation) {
   const commit = kind === 'commit'
   const keys =
@@ -280,7 +302,7 @@ async function policies(root: Root, reader: Reader, kind: GitOperation) {
   const perTree = get('extensions.worktreeconfig')
   if (!disabled(perTree)) {
     if (!/^(?:true|yes|on|1)$/i.test(perTree!)) throw unsupported()
-    if (await stat(join(metadata(root), 'config.worktree')))
+    if (await scopedConfiguration(root))
       throw new Error('当前工作目录使用独立的 Git 配置。请在原 Git 工具中核对配置后操作。')
   }
   await verifyHooks(root, get('core.hookspath'), kind, events)
@@ -300,13 +322,15 @@ export async function ordinaryRef(root: Root, ref: string) {
   )
     throw unsupported()
   for (const name of [ref, 'logs/' + ref, 'logs/HEAD']) {
-    const target = join(metadata(root), name)
-    await safeDirectory(root, join(target, '..'))
+    const target = join(name === 'logs/HEAD' ? privateDirectory(root) : commonDirectory(root), name)
+    await safeDirectory(commonRoot(root), join(target, '..'))
     await ordinary(target)
   }
 }
 
 export async function repository(root: Root, kind: GitOperation) {
+  if (linked(root) && !['stage', 'unstage', 'commit', 'undoIndex', 'populate'].includes(kind))
+    throw Error('工作树固定在任务分支，仅支持查看和本地提交。分支和远程操作请返回原仓库。')
   const location = await verifyLayout(root)
   const reader = await gitReader(root)
   const identity = await policies(root, reader, kind)
@@ -327,6 +351,7 @@ export async function repository(root: Root, kind: GitOperation) {
     (await line(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], { optional: true })) || null
   if (head !== null && !validOid(head)) throw unsupported()
   const branch = detached ? '游离 · ' + head?.slice(0, 8) : ref.slice(11)
+  if (kind === 'commit' && linked(root)) await checkPool(root, branch)
   if ((await run(['ls-files', '--unmerged', '-z'], { limit: 1024 * 1024 })).length)
     throw new Error('暂存区中还有未解决的冲突，请先处理。')
   return { root, location, ref, branch, head, run, line, identity, reader }

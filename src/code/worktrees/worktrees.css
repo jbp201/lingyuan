@@ -1,0 +1,164 @@
+.lyw-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 6px 4px 16px;
+}
+.lyw-heading,
+.lyw-row,
+.lyw-row > strong {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+.lyw-heading {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.lyw-heading h3 {
+  font-size: 15px;
+  font-weight: 630;
+}
+.lyw-heading p,
+.lyw-project,
+.lyw-note,
+.lyw-row p {
+  color: var(--muted);
+}
+.lyw-heading button,
+.lyw-row button {
+  flex: none;
+}
+.lyw-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: end;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--panel);
+  border-radius: 12px;
+}
+.lyw-create label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 560;
+}
+.lyw-create .lyc-input {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 400;
+  background: var(--surface);
+  padding-inline: 10px;
+  border-radius: 9px;
+}
+.lyw-create button {
+  min-height: 40px;
+}
+.lyw-create small {
+  grid-column: 1/-1;
+}
+.lyw-group {
+  font-weight: 650;
+  padding-block: 12px 7px;
+}
+.lyw-row {
+  padding: 12px 7px;
+  border-top: 1px solid var(--line);
+}
+.lyw-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.lyw-row > svg,
+.lyw-row > strong,
+.lyw-row > div > span {
+  color: var(--accent);
+}
+.lyw-row > div > span {
+  margin-left: 9px;
+  font-size: 12px;
+}
+.lyw-row > strong {
+  gap: 5px;
+}
+.lyw-row[data-created='true'] {
+  background: var(--panel);
+  border-radius: 9px;
+  padding-inline: 10px;
+}
+.lyw-panel .lyc-error {
+  color: var(--danger);
+  margin-block: 10px;
+}
+.lyw-panel .lyw-note {
+  font-size: 12px;
+  line-height: 1.7;
+  margin-top: 14px;
+}
+.lyw-confirm dl {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  margin: 0;
+  background: var(--panel);
+  border-radius: 10px;
+}
+.lyw-confirm dl > div {
+  display: grid;
+  grid-template-columns: 4.3em minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.lyw-confirm dt,
+.lyw-confirm code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyw-confirm dd {
+  margin: 0;
+}
+.lyw-confirm code {
+  font-family: var(--mono, monospace);
+}
+@media (max-width: 730px) {
+  .lyw-create {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px;
+  }
+  .lyw-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .lyw-row {
+    gap: 7px;
+    padding-inline: 1px;
+  }
+  .lyw-panel .btn {
+    min-height: 40px;
+  }
+}
+@media (max-width: 455px) {
+  .lyr-desk .lyr-tabs.lyw-tabs button {
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+  .lyr-desk .lyr-tabs.lyw-tabs button > svg {
+    display: none;
+  }
+  .lyr-desk .lyr-tabs.lyw-tabs {
+    justify-content: space-between;
+  }
+  .lyw-row > svg {
+    display: none;
+  }
+  .lyw-row .btn {
+    padding-inline: 9px;
+  }
+}

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import type {
   CommitRow,
   RepositoryCommit,
@@ -12,6 +13,7 @@ import { verifyRoot, type Root } from '../disk'
 import { gitReader, gitSummary, validOid } from '../git'
 import type { IndexEdit } from '../git-files'
 import { changed, metadata, stat } from '../git-policy'
+import { linked, managed, verifyGitRoot } from '../worktrees/layout'
 
 type Reader = Awaited<ReturnType<typeof gitReader>>
 const pageSize = 40
@@ -34,6 +36,8 @@ export async function currentHead(read: Reader) {
 
 export async function overview(root: Root): Promise<RepositoryOverview> {
   await verifyRoot(root)
+  const task = linked(root)
+  if (managed(root)) await verifyGitRoot(root)
   const runtime = (await gitExecutable(root))?.runtime ?? 'missing'
   const info = await stat(metadata(root))
   if (!info || runtime === 'missing')
@@ -55,24 +59,29 @@ export async function overview(root: Root): Promise<RepositoryOverview> {
   const summary = await gitSummary(root, read)
   const head = await currentHead(read)
   const ref = (await read(['symbolic-ref', '--quiet', '--no-recurse', 'HEAD'], true)).trim()
+  const occupiedFormat =
+    task || (await stat(join(metadata(root), 'worktrees')))
+      ? '%00%(if)%(worktreepath)%(then)busy%(end)'
+      : ''
   const records = (
     await read([
       'for-each-ref',
       '--sort=refname',
       '--count=' + (branchLimit + 1),
-      '--format=%(refname)%00%(objectname)%00%(upstream:short)',
+      '--format=%(refname)%00%(objectname)%00%(upstream:short)' + occupiedFormat,
       'refs/heads/',
     ])
   )
     .split('\n')
     .filter(Boolean)
   const branches = records.slice(0, branchLimit).map((record) => {
-    const [full, commit, tracking] = record.split('\0')
+    const [full, commit, tracking, occupied] = record.split('\0')
     if (!full.startsWith('refs/heads/') || hidden.test(full) || !validOid(commit)) throw unsafeHistory()
     return {
       name: full.slice(11),
       head: commit,
       active: full === ref,
+      occupied: full !== ref && occupied === 'busy',
       upstream: tracking ? safeText(tracking, 180) : undefined,
     }
   })
@@ -82,6 +91,9 @@ export async function overview(root: Root): Promise<RepositoryOverview> {
     ...summary,
     runtime,
     initialized: true,
+    worktree: task
+      ? { primaryName: task.primary.project.name, primaryId: task.primary.project.id }
+      : undefined,
     head,
     detached: !ref,
     upstream: active?.upstream,

@@ -117,6 +117,8 @@ export function Branches({ overview, busy, prepare }: Actions & { overview: Repo
                 <Check size={15} />
                 当前
               </strong>
+            ) : b.occupied ? (
+              <small>其他工作树使用中</small>
             ) : (
               <button
                 type="button"

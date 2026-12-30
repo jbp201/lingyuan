@@ -127,6 +127,40 @@ function fresh(request: FolderRequest, folder: FolderRef) {
   refocus()
 }
 
+export async function newTaskChat(source: string, target: string, threadId: string) {
+  const owner = scope()
+  const request = requestFor({ intent: 'new', projectId: threadById(threadId)?.project })
+  await perform(request, async (valid) => {
+    const sourceThread = threadById(threadId)
+    if (
+      !sourceThread ||
+      sourceThread.origin ||
+      sourceThread.workspace?.id !== source ||
+      folderBusy(sourceThread)
+    )
+      throw Error('请等待原目录的任务结束。')
+    checkSpace(request.projectId)
+    const code = await getWorkspace()
+    valid()
+    if (code.project?.id !== source) throw Error('请先从当前对话打开原项目文件夹。')
+    const lease = code.project.lease
+    const trees = await code.repositoryWorktrees(lease)
+    valid()
+    if (trees.primary.id !== source || !trees.entries.some((t) => t.id === target && t.status === 'ready'))
+      throw Error('工作树已变化，请从仓库页重新选择。')
+    const project = await code.openWorktree(target, lease)
+    valid()
+    if (
+      owner !== scope() ||
+      !project ||
+      project.id !== target ||
+      threadById(threadId)?.workspace?.id !== source
+    )
+      throw Error('工作树状态已变化，请核对当前项目。')
+    fresh(request, project)
+  })
+}
+
 export function unbindFolder(request: FolderRequest) {
   ensureOwner(request.owner)
   if (!useLibrary.getState().pending) attached(request)

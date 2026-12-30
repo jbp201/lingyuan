@@ -19,11 +19,14 @@ import { remoteOverview } from './repository/remote-policy'
 import { CloneActions } from './repository/clone'
 import { DesktopFolders, presentFolder } from './folders'
 import { saveDelivery } from './delivery'
+import { WorktreeActions } from './worktrees'
+import { WorktreeStore } from './worktrees/store'
+import { denyLink, linked, verifyGitRoot } from './worktrees/layout'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
 export interface WorkspaceOptions {
-  chooseDirectory: (purpose?: 'clone') => Promise<string | null>
+  chooseDirectory: (purpose?: 'clone' | 'worktree') => Promise<string | null>
   activeScope?: () => string
   chooseDelivery?: (defaultPath: string) => Promise<string | null>
   emit: (event: WorkspaceOutput) => void
@@ -40,6 +43,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         log: RepositoryLog
         branches: BranchActions
         remote: RemoteActions
+        worktrees: WorktreeActions
         owner: string
       }
     | undefined
@@ -60,6 +64,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
     current?.git.dispose()
     current?.branches.clear()
     current?.remote.clear()
+    current?.worktrees.clear()
     clones.clear()
     current?.log.clear()
     current = undefined
@@ -100,7 +105,9 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       if (action.type === 'recentFolders') return (await folders.list()).map(presentFolder)
       if (action.type === 'forgetFolder') {
         if (current?.root.project.id === action.id) throw new Error('请先关闭正在使用的文件夹。')
-        return folders.forget(action.id)
+        await folders.forget(action.id)
+        if (current && linked(current.root)?.primary.project.id === action.id) denyLink(current.root)
+        return
       }
       let root: Root
       if (action.type === 'choose') {
@@ -111,7 +118,12 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         if (action.expectedId && action.expectedId !== root.project.id)
           throw new Error('所选文件夹与原记录不符。可返回选择原目录，或为对话更换文件夹。')
       } else if (action.type === 'reopenFolder') {
-        root = await folders.reopen(action.id)
+        if (action.worktreeFrom !== undefined && validate(action.worktreeFrom).owner !== owner)
+          throw Error('资料空间已变化，请重新选择文件夹。')
+        root =
+          action.worktreeFrom !== undefined
+            ? await validate(action.worktreeFrom).worktrees.open(action.id)
+            : await folders.reopen(action.id)
       } else throw new Error('未知项目操作。')
       requireScope(owner)
       try {
@@ -121,6 +133,12 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         root.project.sessionOnly = true
       }
       await verifyRoot(root)
+      const store = new WorktreeStore(options.vault, owner, () => requireScope(owner))
+      await store.attach(root)
+      if (action.type === 'reopenFolder' && action.worktreeFrom !== undefined) {
+        validate(action.worktreeFrom)
+        await verifyGitRoot(root)
+      }
       requireScope(owner)
       clear()
       current = {
@@ -131,11 +149,18 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         log: new RepositoryLog(root),
         branches: new BranchActions(root, () => validate(root.project.lease)),
         remote: new RemoteActions(root, () => validate(root.project.lease)),
+        worktrees: new WorktreeActions(
+          root,
+          store,
+          owner,
+          () => options.chooseDirectory('worktree'),
+          () => validate(root.project.lease),
+        ),
       }
       return presentFolder(root.project)
     }
     if (action.type === 'close' && current?.root.project.lease === action.lease) return clear()
-    const { root, journal, git, log, branches, remote } = validate(action.lease)
+    const { root, journal, git, log, branches, remote, worktrees } = validate(action.lease)
     await verifyRoot(root)
     validate(action.lease)
     const read = async (path: string) => (await readDisk(root, relativeName(path)))?.document ?? null
@@ -182,6 +207,18 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         return journal.turnCommit(action.planId)
       case 'gitStatus':
         return gitSummary(root)
+      case 'repositoryWorktrees': {
+        const result = await worktrees.list()
+        validate(action.lease)
+        return result
+      }
+      case 'worktreePrepare':
+        return worktrees.prepare(action.intent)
+      case 'worktreeApply': {
+        const result = await worktrees.apply(action.id)
+        validate(action.lease)
+        return result
+      }
       case 'repositoryOverview': {
         const result = await overview(root)
         validate(action.lease)
@@ -291,6 +328,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         git.discard(action.planId)
         branches.discard(action.planId)
         remote.discard(action.planId)
+        worktrees.discard(action.planId)
         return
       case 'undo':
         return journal.undo(action.id, action.reviewed)

@@ -7,6 +7,7 @@ import {
   FileClock,
   Files,
   GitBranch,
+  GitFork,
   GitCommitHorizontal,
   History as HistoryIcon,
   RefreshCw,
@@ -28,6 +29,7 @@ import type {
 import { Branches, ConfirmBranch, Initialize } from './Branches'
 import { History, problem } from './History'
 import { RemotePanel } from './RemotePanel'
+import { Worktrees } from '../worktrees/Worktrees'
 import './repository.css'
 
 interface Props {
@@ -43,6 +45,7 @@ const tabs = [
   ['history', '历史', HistoryIcon],
   ['branches', '分支', GitBranch],
   ['remote', '远程', Cloud],
+  ['worktrees', '工作树', GitFork],
 ] as const
 function summary(r: RepositoryReceipt) {
   if (r.kind === 'init') return '已创建本地仓库，初始分支为「' + r.branch + '」。'
@@ -82,6 +85,7 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
       const next = await workspace.repositoryOverview(lease)
       if (!alive.current || sequence.current !== id) return
       show(next)
+      if (next.worktree) choose((tab) => (tab === 'branches' || tab === 'remote' ? 'worktrees' : tab))
       select(undefined)
     } catch (error) {
       if (alive.current && sequence.current === id) issue(problem(error))
@@ -167,7 +171,7 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
   const ready = !!data?.initialized && data.runtime !== 'missing'
   return (
     <Modal
-      title="Git 仓库"
+      title={data?.worktree ? 'Git 任务工作树' : 'Git 仓库'}
       hint={project.name}
       wide
       extra="lyc-modal lyr-desk"
@@ -180,11 +184,11 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
           <button
             className="lyr-current"
             type="button"
-            title="查看本地分支"
+            title={data.worktree ? '查看任务工作树' : '查看本地分支'}
             disabled={busy}
             onClick={() => {
               forget(undefined)
-              choose('branches')
+              choose(data.worktree ? 'worktrees' : 'branches')
             }}
           >
             <GitBranch size={16} />
@@ -225,25 +229,27 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
         )}
       </div>
       {ready && (
-        <div className="lyr-tabs" role="group" aria-label="仓库视图">
-          {tabs.map(([id, title, Icon]) => (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={id === tab}
-              disabled={busy}
-              onClick={() => {
-                forget(undefined)
-                choose(id)
-                issue('')
-                notice('')
-              }}
-            >
-              <Icon size={15} />
-              {title}
-              {id === 'changes' && !!data?.files.length && <small>{data.files.length}</small>}
-            </button>
-          ))}
+        <div className="lyr-tabs lyw-tabs" role="group" aria-label="仓库视图">
+          {tabs
+            .filter(([id]) => !data?.worktree || !['branches', 'remote'].includes(id))
+            .map(([id, title, Icon]) => (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={id === tab}
+                disabled={busy}
+                onClick={() => {
+                  forget(undefined)
+                  choose(id)
+                  issue('')
+                  notice('')
+                }}
+              >
+                <Icon size={15} />
+                {title}
+                {id === 'changes' && !!data?.files.length && <small>{data.files.length}</small>}
+              </button>
+            ))}
         </div>
       )}
       {receipt && (
@@ -333,6 +339,16 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
           )}
           {tab === 'branches' && (
             <Branches overview={data} busy={busy} prepare={(intent) => void prepare(intent)} />
+          )}
+          {tab === 'worktrees' && (
+            <Worktrees
+              workspace={workspace}
+              lease={lease}
+              overview={data}
+              busy={busy}
+              drafts={drafts.length}
+              refresh={() => void load()}
+            />
           )}
           {tab === 'remote' && (
             <RemotePanel

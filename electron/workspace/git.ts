@@ -1,6 +1,4 @@
 import { execFile } from 'node:child_process'
-import { lstat } from 'node:fs/promises'
-import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type {
   GitFile,
@@ -13,7 +11,8 @@ import type {
 import { decodeFile, FILE_BYTES, relativeName } from '../../src/code/files'
 import { fileDiff } from '../../src/code/patch'
 import { childEnvironment, executable } from './commands'
-import { readDisk, verifyRoot, type Root } from './disk'
+import { inside, readDisk, type Root } from './disk'
+import { boundEnvironment, commonRoot, verifyGitRoot } from './worktrees/layout'
 
 const run = promisify(execFile)
 // Git for Windows recognizes the portable spelling, not Node's device namespace.
@@ -23,11 +22,9 @@ const devNull = '/dev/null'
 // caller's authenticated session. Approved index writes are isolated in
 // git-review.ts, which also checks the user's effective Git policies.
 export async function gitReader(root: Root) {
-  const meta = await lstat(join(root.base, '.git')).catch(() => null)
-  if (!meta || meta.isSymbolicLink() || !(meta.isDirectory() || meta.isFile())) {
-    throw new Error('请打开含 .git 的项目根目录。普通文件仍可编辑和撤销。')
-  }
+  await verifyGitRoot(root)
   const git = await executable('git', root)
+  if (inside(commonRoot(root), git)) throw Error('请使用原仓库与任务目录之外的 Git 程序。')
   const base = [
     '--no-pager',
     '--no-optional-locks',
@@ -51,6 +48,7 @@ export async function gitReader(root: Root) {
   ]
   const env = {
     ...childEnvironment(root),
+    ...boundEnvironment(root),
     GIT_WORK_TREE: root.base,
     GIT_ALLOW_PROTOCOL: '',
     GIT_NO_LAZY_FETCH: '1',
@@ -60,7 +58,7 @@ export async function gitReader(root: Root) {
     GIT_CONFIG_GLOBAL: devNull,
   }
   async function bytes(args: string[], optional = false) {
-    await verifyRoot(root)
+    await verifyGitRoot(root)
     try {
       const result = await run(git, [...base, ...args], {
         cwd: root.base,
@@ -71,7 +69,7 @@ export async function gitReader(root: Root) {
         encoding: 'buffer',
         timeout: 15000,
       })
-      await verifyRoot(root)
+      await verifyGitRoot(root)
       return result.stdout
     } catch (error) {
       const code = (error as { code?: number | string }).code

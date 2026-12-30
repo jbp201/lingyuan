@@ -45,6 +45,23 @@ export function repositoryTools(options: GitRegistration): Tool[] {
   }
   const inspect: Tool[] = [
     {
+      name: 'git_worktrees',
+      risk: 'read',
+      description: '查看本机管理的 Git 任务分支及授权状态。不显示磁盘路径或读取其他目录文件。',
+      parameters: schema({}),
+      async execute(_args, ctx) {
+        live(ctx)
+        const tree = await workspace.repositoryWorktrees(lease)
+        live(ctx)
+        return JSON.stringify({
+          total: tree.entries.length,
+          worktrees: tree.entries
+            .slice(0, 40)
+            .map(({ branch, base, start, status }) => ({ branch, base, start, status })),
+        })
+      },
+    },
+    {
       name: 'git_remotes',
       risk: 'read',
       description:
@@ -75,9 +92,10 @@ export function repositoryTools(options: GitRegistration): Tool[] {
         live(ctx)
         const from = Number(a.offset ?? 0),
           b = Number(a.branchOffset ?? 0)
-        const { files, branches, ...meta } = info
+        const { files, branches, worktree, ...meta } = info
         return JSON.stringify({
           ...meta,
+          worktree: !!worktree,
           files: files.slice(from, from + 48),
           listedFiles: files.length,
           next: from + 48 < files.length ? from + 48 : undefined,
@@ -151,6 +169,40 @@ export function repositoryTools(options: GitRegistration): Tool[] {
     },
   ]
   const mutate: Tool[] = [
+    {
+      name: 'git_worktree',
+      risk: 'write',
+      description:
+        '仅在用户要求单独工作树时使用。base 指起点本地分支，branch 指未使用的新分支名。用户在原电脑选择项目外的空目录并确认。只检出起点提交，不带未提交改动，不自动切换目录，后续工作须在新目录开始。',
+      parameters: schema({ base: text(170), branch: text(170) }),
+      async prepare(a, ctx) {
+        live(ctx)
+        const info = await workspace.repositoryOverview(lease)
+        live(ctx)
+        const intent = { base: String(a.base), branch: String(a.branch).trim() }
+        const base = info.branches.find((row) => row.name === intent.base)
+        if (info.worktree || !info.initialized || info.detached || !base?.head)
+          throw Error('请在原仓库中选取已有提交的本地起点分支。')
+        if (
+          !intent.branch ||
+          /[\s~^:?*\[\\\p{Cc}]/u.test(intent.branch) ||
+          intent.branch.includes('..') ||
+          intent.branch.startsWith('-') ||
+          info.branches.some((row) => row.name.toLowerCase() === intent.branch.toLowerCase())
+        )
+          throw Error('请为工作树选择有效且未使用的本地分支名。')
+        return requestGit(options, ctx, 'git_worktree', '新建工作树 · ' + intent.branch, {
+          tag: 'worktree',
+          plan: { lease, expires: Date.now() + 600000 },
+          intent,
+          start: base.head,
+        })
+      },
+      async execute(_args, ctx) {
+        live(ctx)
+        return applyGitCard(ctx)
+      },
+    },
     {
       name: 'git_remote',
       risk: 'external',

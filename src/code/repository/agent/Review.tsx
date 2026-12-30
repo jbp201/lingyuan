@@ -11,6 +11,7 @@ import {
 import { safeError } from '../../../core/app'
 import type { Approval } from '../../../core/types'
 import { Spinner, errorCaption } from '../../../ui/primitives'
+import { TaskFolder } from '../../worktrees/TaskFolder'
 import ProjectPatch from '../../../ui/ProjectPatch'
 import RemoteReview from '../RemoteReview'
 import { fileDiff } from '../../patch'
@@ -41,6 +42,7 @@ function Review({ card, resolve }: { card: GitCard; resolve: Props['resolve'] })
   const [details, view] = useState<Details>()
   const [issue, report] = useState('')
   const [more, extend] = useState(false)
+  if (op.tag === 'worktree') return <TaskFolder card={card} resolve={resolve} />
   if (op.tag === 'remote')
     return (
       <RemoteReview
@@ -92,6 +94,7 @@ function Review({ card, resolve }: { card: GitCard; resolve: Props['resolve'] })
     view(sample)
     try {
       let text = ''
+      if (op.tag === 'worktree') return
       if (op.tag === 'branch') text = await workspace.repositoryTransition(op.plan, path)
       else {
         const file = op.plan.files.find((f) => f.path === path)

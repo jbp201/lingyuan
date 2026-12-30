@@ -69,6 +69,7 @@ export const entries: [string, string, string, PageId, string][] = [
     'python',
     '打开 Python 实验室',
   ],
+  ['worktrees', 'Git 工作树', '任务分支、起点、独立目录与原项目草稿', 'code', '进入编程工作台'],
   ['git', 'Git 远程仓库', 'HTTPS、克隆、获取、快进、上游、推送与本机确认', 'code', '进入编程工作台'],
   ['coding', '编程助手', '项目文件、选区与差异', 'code', '进入编程工作台'],
   ['preview', '响应式调试预览', '点页面找源码、设备宽度、无障碍与布局', 'code', '打开编程工作台'],

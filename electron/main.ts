@@ -178,7 +178,12 @@ function mount(win: BrowserWindow) {
     },
     chooseDirectory: async (purpose) => {
       const result = await dialog.showOpenDialog(win, {
-        title: purpose === 'clone' ? '选择空文件夹存放克隆仓库' : '打开本机项目',
+        title:
+          purpose === 'clone'
+            ? '选择空文件夹存放克隆仓库'
+            : purpose === 'worktree'
+              ? '选择项目外的空文件夹存放新工作树'
+              : '打开本机项目',
         properties: ['openDirectory', 'createDirectory'],
       })
       return result.canceled ? null : (result.filePaths[0] ?? null)
