@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -6,6 +6,8 @@ import {
   Box,
   Check,
   CodeXml,
+  Maximize2,
+  Minimize2,
   Edit3,
   Ellipsis,
   History,
@@ -30,7 +32,13 @@ import { examples } from './examples'
 import './store.css'
 
 export type Shelf = { rows: SavedTool[]; owner: string; loading: boolean; error?: string }
-type View = { id: string; mode: 'play' | 'source' | 'versions'; number?: number }
+type View = {
+  id: string
+  mode: 'play' | 'source' | 'versions'
+  number?: number
+  scale?: number
+  expanded?: boolean
+}
 type FileView = { files: Source[]; version: string }
 type Action = Parameters<typeof changeLibrary>[1]
 const showDate = (at: number) =>
@@ -286,9 +294,36 @@ export default function Bench({
       extra={
         'ly-pocket' +
         (panel && !history ? ' ly-pocket-view' : '') +
-        (panel && view.mode === 'play' ? ' ly-pocket-live' : '')
+        (panel && view.mode === 'play'
+          ? ' ly-pocket-live' + (view.expanded ? ' ly-tool-expanded' : '')
+          : '')
       }
       title={titleText}
+      headerControls={
+        panel &&
+        view.mode === 'play' &&
+        files && (
+          <div className="ly-tool-viewport">
+            <select
+              aria-label="小工具显示比例"
+              title="小工具显示比例"
+              value={view.scale ?? 100}
+              onChange={(e) => set({ ...view, scale: Number(e.currentTarget.value) })}
+            >
+              {[60, 70, 80, 90, 100, 110, 125, 150].map((s) => (
+                <option key={s} value={s}>
+                  {s}%
+                </option>
+              ))}
+            </select>
+            <IconButton
+              icon={view.expanded ? Minimize2 : Maximize2}
+              label={view.expanded ? '退出展开' : '展开使用'}
+              onClick={() => set({ ...view, expanded: !view.expanded })}
+            />
+          </div>
+        )
+      }
       close={back}
       hint={
         !panel
@@ -456,7 +491,10 @@ export default function Bench({
         <SourcePanel files={files} entry={source.path} />
       )}
       {panel && files && source && view.mode === 'play' && (
-        <section className="ly-pocket-run">
+        <section
+          className="ly-pocket-run"
+          style={{ '--tool-scale': (view.scale ?? 100) / 100 } as CSSProperties}
+        >
           <IsolatedPage key={version!.id} file={source} all={files} />
         </section>
       )}

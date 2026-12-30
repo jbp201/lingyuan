@@ -74,6 +74,7 @@ export function Modal({
   hint,
   children,
   close,
+  headerControls,
   foot,
   wide = false,
   small = false,
@@ -83,6 +84,7 @@ export function Modal({
   hint?: string
   children: ReactNode
   close: () => void
+  headerControls?: ReactNode
   foot?: ReactNode
   wide?: boolean
   small?: boolean
@@ -131,6 +133,7 @@ export function Modal({
           <h2>{title}</h2>
           {hint && <p>{hint}</p>}
         </div>
+        {headerControls}
         <IconButton icon={X} label="关闭" onClick={close} />
       </div>
       <div className="modal-scroll">{children}</div>
