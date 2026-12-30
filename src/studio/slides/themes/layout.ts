@@ -1,7 +1,7 @@
 import type { Slide } from '../../model'
 import { bodyLines } from '../format'
 import { isData, parseData, type ChartData } from '../data'
-import { em, typography, wrapText, type Piece } from '../typography'
+import { em, typography, cellOverflow, tablePixels, type Piece } from '../typography'
 import { hasDesign } from './catalog'
 import { Scene, box } from './scene'
 import { opening } from './opening'
@@ -11,10 +11,13 @@ import { frame } from './frame'
 import { comparison, rows, sequence, statement } from './prose'
 import { metrics } from './metrics'
 import { signedAxis } from './readability'
+import { plotFrame } from '../chart-geometry'
 
 function shortSeries(c: ChartData) {
   if (c.series.length > 2 || c.labels.length > 6) return false
-  return c.series.every((s) => em(s.name) < 14) && c.labels.every((l) => em(l) < 4)
+  if (!c.series.every((s) => em(s.name) < 14) || !c.labels.every((l) => em(l) < 4)) return false
+  const plan = plotFrame(c, 754, 579, 'briefing')
+  return !plan.tooLong && !plan.busyValues && !plan.busyLegend
 }
 
 /** Preserve the original data objects, local pictures, equations and OOXML
@@ -35,23 +38,13 @@ export function themedPage(slide: Slide, theme: string, page: number): Piece[] |
         ...area,
         shape: 'chart',
         color: scene.c.ink,
-        chart: signedAxis(data.chart, area.w, area.h),
+        chart: signedAxis(data.chart, area.w, area.h, theme),
       })
     } else {
       const table = typography(data.grid, area.w, area.h)
       if (table.size < 18) return
-      const cells = [data.grid.header, ...data.grid.rows]
-      if (
-        cells.some((row) =>
-          row.some(
-            (v, i) =>
-              wrapText(v, (table.widths[i] - 28) / table.size).length * table.size * 1.3 >
-              table.rowHeight - 8,
-          ),
-        )
-      )
-        return
-      const h = cells.length * table.rowHeight
+      if (cellOverflow(table, 28, 1.3)) return
+      const h = tablePixels(table)
       const where = box(area.x, area.y + (area.h - h) * 0.38, area.w, h)
       scene.pieces.push({ ...where, shape: 'table', color: scene.c.ink, table })
     }

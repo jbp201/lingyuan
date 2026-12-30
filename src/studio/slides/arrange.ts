@@ -1,9 +1,10 @@
 import type { Deck, Slide, SlideLayout, SlideTheme } from '../model'
 import { gridText, isData, pageData, parseData, readGrid, safeRowCount, toChart, type Grid } from './data'
 import { slideLayout } from './layout'
+import { plotFrame } from './chart-geometry'
 import { paginate } from './paginate'
 import { barSeries, bodyLines } from './format'
-import { builds, em, metric, wrapText } from './typography'
+import { builds, cellOverflow, em, metric, wrapText } from './typography'
 
 export type Problem = { message: string; blocking?: boolean }
 const previous = new WeakMap<Slide, { theme: SlideTheme; issues: Problem[] }>()
@@ -38,11 +39,10 @@ function inspectPage(slide: Slide, theme: SlideTheme): Problem[] {
       else if (grid.rows.length > safeRowCount(slide.layout, grid.header.length) || grid.header.length > 6)
         warn('数据过于密集，建议拆成多页并保留列名。')
       if (chart) {
-        const limit = chart.kind === 'bars' ? 8.8 : Math.max(1, (965 / chart.labels.length - 24) / 21)
-        if (chart.labels.some((v) => em(v) > limit))
-          warn('类别标签较长，预览会缩写。请改用条形图或缩短名称。')
-        if (chart.series.some((s) => em(s.name) > (1134 / chart.series.length - 62) / 18))
-          warn('图例较长，投影时可能显示不全。')
+        const plot = plotFrame(chart, 1136, 440, slide.theme ?? theme)
+        if (plot.tooLong) warn('类别标签较长，预览会缩写。请改用条形图或缩短名称。')
+        if (plot.busyLegend) warn('图例较长，投影时可能显示不全。')
+        if (plot.busyValues) warn('数值标签较长，建议改用表格或在原数据中统一换算单位。')
       }
     }
   } else {
@@ -69,17 +69,7 @@ function inspectPage(slide: Slide, theme: SlideTheme): Problem[] {
   for (const { table } of parts) {
     if (!table) continue
     if (table.size < 18) warn('表格字号偏小。')
-    const rows = [table.grid.header, ...table.grid.rows]
-    if (
-      rows.some((row) =>
-        row.some(
-          (v, i) =>
-            wrapText(v, (table.widths[i] - 24) / table.size).length * table.size * 1.25 >
-            table.rowHeight - 8,
-        ),
-      )
-    )
-      warn('部分单元格过长，投影可能截断。请缩短内容或减少列。')
+    if (cellOverflow(table)) warn('部分单元格过长，投影可能截断。请缩短内容或减少列。')
   }
   return issues
 }

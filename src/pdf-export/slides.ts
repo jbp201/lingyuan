@@ -11,8 +11,10 @@ import {
 import type { SlideTheme } from '../studio/model'
 import { slideLayout } from '../studio/slides/layout'
 import { bodyLines, themes } from '../studio/slides/outline'
-import { isData, parseData, printNumber, type ChartData } from '../studio/slides/data'
-import { onBrand, seriesColors, type Piece } from '../studio/slides/typography'
+import { isData, parseData, type ChartData } from '../studio/slides/data'
+import { cluster, plotFrame } from '../studio/slides/chart-geometry'
+import { hasDesign } from '../studio/slides/themes/catalog'
+import { tableRow, seriesColors, type Piece } from '../studio/slides/typography'
 import { containsEquation } from '../studio/slides/math-text'
 import type { PdfInput } from './contracts'
 import type { Book, Surface } from './paper'
@@ -67,14 +69,15 @@ async function plot(sheet: Surface, piece: Piece, data: ChartData, theme: SlideT
     w = piece.w * scale,
     h = piece.h * scale
   const side = data.kind === 'bars'
-  const start = x + (side ? 142 : 75),
-    end = x + w - (side ? 61 : 26)
-  const top = y + 42,
-    bottom = y + h - 37
+  const plot = plotFrame(data, piece.w, piece.h, theme)
+  const modern = hasDesign(theme)
+  const start = x + (modern ? plot.left * scale : side ? 142 : 75),
+    end = x + (modern ? plot.right * scale : w - (side ? 61 : 26))
+  const top = y + (modern ? plot.top * scale : 42),
+    bottom = y + (modern ? plot.bottom * scale : h - 37)
   const length = data.labels.length
   const stride = (side ? bottom - top : end - start) / length
-  const band = stride * 0.68
-  const bar = band / data.series.length
+  const band = cluster(stride, data.series.length, modern)
   const span = data.max - data.min
   const sx = (n: number) => start + ((n - data.min) / span) * (end - start)
   const sy = (n: number) => bottom - ((n - data.min) / span) * (bottom - top)
@@ -95,10 +98,7 @@ async function plot(sheet: Surface, piece: Piece, data: ChartData, theme: SlideT
     })
     if (!fits) throw new Error('图表标签较长，请缩短名称或减少单页数据。')
   }
-  for (let i = 0; i <= Math.min(20, Math.round(span / data.step)); i++) {
-    const raw = data.min + i * data.step
-    const value = Math.abs(raw) < data.step * 0.00001 ? 0 : raw
-    const title = printNumber(value, data.percent)
+  for (const { value, text: title } of plot.ticks) {
     if (side) {
       sheet.line(sx(value), top, sx(value), bottom, value ? palette.soft : '#a0a9b8', value ? 0.9 : 1.3)
       await text(title, sx(value) - 37, bottom + 7, 74, 21)
@@ -108,45 +108,62 @@ async function plot(sheet: Surface, piece: Piece, data: ChartData, theme: SlideT
     }
   }
   for (const [i, value] of data.labels.entries()) {
-    if (side) await text(value, x, top + i * stride, start - x - 11, stride, 'right', 13)
-    else await text(value, start + i * stride, bottom + 4, stride, 31, 'center', 13)
+    const size = modern ? plot.catSize * scale : 13
+    if (side) await text(value, x, top + i * stride, start - x - 11, stride, 'right', size)
+    else await text(value, start + i * stride, bottom + 3, stride, 26, 'center', size)
   }
   for (const [j, series] of data.series.entries()) {
     const ink = colors[j % colors.length]
     const legend = w / data.series.length
-    sheet.rect(x + j * legend + 7, y + 10, 17, 9, ink)
-    await text(series.name, x + j * legend + 31, y, legend - 39, 29, 'left', 13)
+    const keyX = modern ? x + plot.legends[j].x * scale : x + j * legend + 7
+    if (data.kind === 'line' && modern) {
+      sheet.line(keyX, y + 14, keyX + 17, y + 14, ink, 2.7)
+      sheet.ellipse(keyX + 4.5, y + 10, 8, 8, ink)
+    } else sheet.rect(keyX, y + 10, 17, 9, ink)
+    await text(
+      series.name,
+      keyX + 24,
+      y,
+      modern ? (plot.legends[j].w - 28) * scale : legend - 39,
+      29,
+      'left',
+      13,
+    )
     for (const [i, value] of series.values.entries()) {
       const offset = stride * (i + 0.5)
-      const pos = offset - band / 2 + bar * (j + 0.06)
+      const center = offset + band.shift(j)
+      const pos = center - band.width / 2
       if (data.kind === 'line') {
         if (i)
           sheet.line(start + offset - stride, sy(series.values[i - 1]), start + offset, sy(value), ink, 2.7)
         sheet.ellipse(start + offset - 4, sy(value) - 4, 8, 8, ink)
       } else if (side)
-        sheet.rect(Math.min(sx(value), sx(0)), top + pos, Math.abs(sx(value) - sx(0)), bar * 0.88, ink)
-      else sheet.rect(start + pos, Math.min(sy(value), sy(0)), bar * 0.88, Math.abs(sy(value) - sy(0)), ink)
-      if (data.series.length === 1 && length <= 10) {
-        const valueText = printNumber(value, data.percent)
+        sheet.rect(Math.min(sx(value), sx(0)), top + pos, Math.abs(sx(value) - sx(0)), band.width, ink)
+      else sheet.rect(start + pos, Math.min(sy(value), sy(0)), band.width, Math.abs(sy(value) - sy(0)), ink)
+      if (plot.labels) {
+        const valueText = plot.values[j][i]
+        const width = data.series.length === 1 ? stride : band.width
+        const room = modern ? x + w - end - 6 : 55
+        const labelPx = modern ? plot.valueSize * scale : 11
         if (side)
           await text(
             valueText,
-            sx(value) + (value >= 0 ? 6 : -61),
-            top + offset - 9,
-            55,
+            sx(value) + (value >= 0 ? 6 : -room - 6),
+            top + center - 9,
+            room,
             18,
             value >= 0 ? 'left' : 'right',
-            11,
+            labelPx,
           )
         else
           await text(
             valueText,
-            start + i * stride,
-            sy(value) + (value >= 0 ? -24 : 4),
-            stride,
+            start + center - width / 2,
+            sy(value) + (data.kind === 'line' || value >= 0 ? -24 : 4),
+            width,
             19,
             'center',
-            11,
+            labelPx,
           )
       }
     }
@@ -210,14 +227,15 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
   if (piece.shape === 'ellipse') return sheet.ellipse(x, y, w, h, piece.color)
   if (piece.chart) return plot(sheet, piece, piece.chart, theme)
   if (piece.table) {
-    const { grid, rowHeight, widths, size } = piece.table
-    const height = rowHeight * scale
+    const { grid, widths, size } = piece.table
     for (const [i, row] of [grid.header, ...grid.rows].entries()) {
+      const paint = tableRow(piece.table, i, theme)
+      const height = paint.height * scale
+      const top = y + paint.y * scale
       let left = x
       for (const [j, widthPX] of widths.entries()) {
         const width = widthPX * scale
-        const top = y + height * i
-        sheet.rect(left, top, width, height, !i ? palette.brand : i % 2 ? palette.base : palette.soft)
+        sheet.rect(left, top, width, height, paint.fill)
         const shown = await textBox(
           sheet,
           row[j] ?? '',
@@ -229,7 +247,7 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
           {
             bold: !i || !j,
             align: piece.table.align[j],
-            color: i ? palette.ink : onBrand(theme),
+            color: paint.ink,
             minSize: 7,
             spacing: 1.15,
           },
@@ -237,6 +255,9 @@ async function draw(sheet: Surface, record: Page, piece: Piece) {
         if (!shown) throw new Error('表格单元格内容过长，请缩短或拆分表格。')
         left += width
       }
+      if (paint.top) sheet.rect(x, top, w, paint.top * scale, palette.brand)
+      if (paint.bottom)
+        sheet.rect(x, top + height - paint.bottom * scale, w, paint.bottom * scale, palette.brand)
     }
     return
   }

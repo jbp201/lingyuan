@@ -246,7 +246,7 @@ export function settlePages(
   }
   const notices: string[] = []
   if (groups.some((group) => group.gridFallback))
-    notices.push('部分图表的数据或标签不适合直接绘制，已保留为可编辑表格。')
+    notices.push('部分图表类型、单位、数据或标签不适合直接绘制，已保留为可编辑表格。')
   if (condensedPages.length)
     notices.push('第 ' + condensedPages.join('、') + ' 页已提炼要点，完整原文保留在对应页的演讲备注中。')
   if (advice.length) notices.push('设计说明已移入演讲备注。')

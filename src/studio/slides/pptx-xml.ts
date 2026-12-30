@@ -1,4 +1,4 @@
-import type { ChartData } from './data'
+import { chartDecimals, chartFormat, type ChartData } from './data'
 import { hasDesign } from './themes/catalog'
 import { officeTheme, darkSceneMapping } from './themes/native'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
@@ -74,6 +74,7 @@ function chartSheet(bytes: Uint8Array, chart: ChartSpec) {
     })
   const style = 'xl/styles.xml',
     sheet = 'xl/worksheets/sheet1.xml'
+  const incomplete = () => Error('图表和内嵌数据表无法逐格对应，请核对数据后再导出。')
   if (files[style] && files[sheet]) {
     let percent = 0
     files[style] = edit(files[style], (doc) => {
@@ -121,17 +122,57 @@ function chartSheet(bytes: Uint8Array, chart: ChartSpec) {
       }
       if (chart.percent) {
         percent = formats.childElementCount
-        formats.append(make('10'))
+        let code = '10'
+        if (chartDecimals(chart) > 2) {
+          let numberFormats = doc.getElementsByTagNameNS(ns, 'numFmts')[0]
+          if (!numberFormats) {
+            numberFormats = doc.createElementNS(ns, 'numFmts')
+            doc.documentElement.prepend(numberFormats)
+          }
+          const custom = doc.createElementNS(ns, 'numFmt')
+          code = String(
+            Math.max(
+              163,
+              ...direct(numberFormats, 'numFmt').map((f) => Number(f.getAttribute('numFmtId')) || 0),
+            ) + 1,
+          )
+          custom.setAttribute('numFmtId', code)
+          custom.setAttribute('formatCode', chartFormat(chart))
+          numberFormats.append(custom)
+          numberFormats.setAttribute('count', String(numberFormats.childElementCount))
+        }
+        formats.append(make(code))
       }
       for (const node of [bases, formats, styles])
         node.setAttribute('count', String(node.childElementCount))
     })
     files[sheet] = edit(files[sheet], (doc) => {
-      if (chart.percent)
-        for (const c of Array.from(doc.getElementsByTagNameNS(ns, 'c'))) {
-          if (!c.hasAttribute('t') && /^[B-E]\d+$/.test(c.getAttribute('r') || ''))
-            c.setAttribute('s', String(percent))
-        }
+      // PptxGenJS 4.0.1 can emit <v/> for zero in an embedded workbook
+      // even though the chart's own cache says 0. Restore only known zeros
+      // in generated value cells. A genuinely missing point stays missing.
+      const values = new Map<string, number>()
+      for (const [i, s] of chart.series.entries()) {
+        if (s.values.length !== chart.labels.length) throw incomplete()
+        for (const [j, v] of s.values.entries()) values.set(String.fromCharCode(66 + i) + (j + 2), v)
+      }
+      for (const c of doc.getElementsByTagNameNS(ns, 'c')) {
+        const ref = c.getAttribute('r') || ''
+        const expected = values.get(ref)
+        if (expected === undefined) continue
+        const node = direct(c, 'v')[0]
+        if (
+          !node ||
+          !Number.isFinite(expected) ||
+          direct(c, 'f').length ||
+          (c.hasAttribute('t') && c.getAttribute('t') !== 'n')
+        )
+          throw incomplete()
+        if (!node.textContent?.trim() && expected === 0) node.textContent = '0'
+        if (!node.textContent?.trim() || Number(node.textContent) !== expected) throw incomplete()
+        if (chart.percent) c.setAttribute('s', String(percent))
+        values.delete(ref)
+      }
+      if (values.size) throw incomplete()
       const data = doc.getElementsByTagNameNS(ns, 'sheetData')[0]
       if (!data) return
       const el = (name: string, attrs: Record<string, string | number> = {}) => {
@@ -175,7 +216,7 @@ function chartSheet(bytes: Uint8Array, chart: ChartSpec) {
         .getElementsByTagNameNS(ns, 'dimension')[0]
         ?.setAttribute('ref', 'A1:' + String.fromCharCode(65 + chart.series.length) + r)
     })
-  }
+  } else throw incomplete()
   return zipSync(files, { level: 3 })
 }
 
@@ -230,7 +271,9 @@ export async function officeOrder(
   const sheets = Object.keys(files)
     .filter((k) => /^ppt\/embeddings\/Microsoft_Excel_Worksheet\d+\.xlsx$/.test(k))
     .sort((a, b) => Number(a.match(/(\d+)\.xlsx$/)?.[1]) - Number(b.match(/(\d+)\.xlsx$/)?.[1]))
-  if (sheets.length === charts.length)
+  if (charts.length && sheets.length !== charts.length)
+    throw Error('演示中的图表与内嵌工作簿数量不符，未生成文件。')
+  if (charts.length)
     sheets.forEach((key, i) => {
       files[key] = chartSheet(files[key], charts[i])
     })

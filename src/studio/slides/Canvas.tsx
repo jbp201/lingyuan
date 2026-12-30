@@ -7,13 +7,13 @@ import { themes } from './outline'
 import { canvasFamily, hasDesign } from './themes/catalog'
 import { unitRun } from './themes/readability'
 import { printNumber, type ChartData } from './data'
+import { plotFrame } from './chart-geometry'
 import {
   abbreviate,
-  em,
-  onBrand,
+  tableRow,
   reveal,
   seriesColors,
-  wrapText,
+  cellLines,
   type CellStyle,
   type Piece,
 } from './typography'
@@ -33,48 +33,46 @@ function Plot({
     style = themes[theme]
   const horizontal = c.kind === 'bars',
     line = c.kind === 'line'
-  const left = horizontal ? 207 : 118
-  const right = w - (horizontal ? 82 : 47)
-  const top = 57,
-    bottom = h - 48
-  const one = c.series.length === 1
+  const {
+    left,
+    right,
+    top,
+    bottom,
+    ticks,
+    legends,
+    catSize: labelSize,
+    labels: chartLabels,
+    limit,
+    valueSize,
+    values,
+    band,
+  } = plotFrame(c, w, h, theme)
   const range = c.max - c.min
   const fraction = (value: number) => (value - c.min) / range
   const toX = (value: number) => left + (right - left) * fraction(value)
   const toY = (value: number) => bottom - (bottom - top) * fraction(value)
   const length = c.labels.length
   const spacing = (horizontal ? bottom - top : right - left) / length
-  const group = spacing * 0.68
-  const bar = group / c.series.length
-  const ticks = Array.from({ length: Math.round(range / c.step) + 1 }, (_, i) => c.min + c.step * i)
-  const labelSize = Math.min(21, Math.max(14, spacing * 0.55))
-  const chartLabels = one && length <= 10
-  const col = w / c.series.length
-  const names = c.series.map((series) => abbreviate(series.name, (col - 62) / 18))
-  const sizes = names.map((s) => 32 + em(s) * 18)
-  const total = sizes.reduce((a, b) => a + b, 0)
-  const gap = Math.max(0, Math.min(36, (w - total - 12) / Math.max(1, sizes.length - 1)))
-  let next = (w - total - gap * (sizes.length - 1)) * 0.5
-  const legends = sizes.map((size, i) => {
-    const x = hasDesign(theme) ? next : i * col + 10
-    next += size + gap
-    return x
-  })
   return (
     <g>
-      {names.map((name, i) => {
-        const x = legends[i]
+      {legends.map(({ text: name, x }, i) => {
         return (
           <g key={i}>
-            <rect x={x} y={8} width={22} height={12} fill={colors[i]} rx={2} />
+            {line && hasDesign(theme) ? (
+              <>
+                <line x1={x} x2={x + 23} y1={16} y2={16} stroke={colors[i]} strokeWidth={3.5} />
+                <circle cx={x + 11.5} cy={16} r={5} fill={colors[i]} />
+              </>
+            ) : (
+              <rect x={x} y={8} width={22} height={12} fill={colors[i]} rx={2} />
+            )}
             <text x={x + 32} y={22} fontWeight={600} fill={style.ink} fontSize={18}>
               {name}
             </text>
           </g>
         )
       })}
-      {ticks.map((v, i) => {
-        const value = Math.abs(v) < c.step * 0.00001 ? 0 : v
+      {ticks.map(({ value, text }, i) => {
         return (
           <g key={i}>
             <line
@@ -93,7 +91,7 @@ function Plot({
               fontSize={17}
               fill={style.ink}
             >
-              {printNumber(value, c.percent)}
+              {text}
             </text>
           </g>
         )
@@ -110,7 +108,7 @@ function Plot({
             fill={style.ink}
             fontSize={labelSize}
           >
-            {abbreviate(label, horizontal ? 8.8 : Math.max(1, (spacing - 24) / labelSize))}
+            {abbreviate(label, limit)}
           </text>
         )
       })}
@@ -129,14 +127,14 @@ function Plot({
               />
             )}
             {series.values.map((v, j) => {
-              const base = (horizontal ? top : left) + spacing * (j + 0.5) - group / 2 + i * bar
+              const center = (horizontal ? top : left) + spacing * (j + 0.5) + band.shift(i)
               const end = horizontal ? toX(v) : toY(v)
-              const label = printNumber(v, c.percent)
+              const label = values[i]?.[j]
               const positive = v >= 0
               return (
                 <g key={j}>
                   <title>
-                    {series.name} · {c.labels[j]}　{label}
+                    {series.name} · {c.labels[j]}　{label ?? printNumber(v, c.percent)}
                   </title>
                   {line ? (
                     <circle
@@ -150,16 +148,16 @@ function Plot({
                   ) : horizontal ? (
                     <rect
                       x={Math.min(toX(0), end)}
-                      y={base + bar * 0.06}
+                      y={center - band.width / 2}
                       width={Math.abs(end - toX(0))}
-                      height={bar * 0.88}
+                      height={band.width}
                       fill={colors[i]}
                     />
                   ) : (
                     <rect
-                      x={base + bar * 0.06}
+                      x={center - band.width / 2}
                       y={Math.min(toY(0), end)}
-                      width={bar * 0.88}
+                      width={band.width}
                       height={Math.abs(toY(0) - end)}
                       fill={colors[i]}
                     />
@@ -167,10 +165,10 @@ function Plot({
                   {chartLabels && (
                     <text
                       fill={style.ink}
-                      fontSize={18}
+                      fontSize={valueSize}
                       fontWeight={620}
-                      x={horizontal ? end + (positive ? 11 : -11) : points[j][0]}
-                      y={horizontal ? base + bar / 2 + 6 : positive ? end - 17 : end + 26}
+                      x={horizontal ? end + (positive ? 11 : -11) : center}
+                      y={horizontal ? center + 6 : line || positive ? end - 17 : end + 26}
                       textAnchor={horizontal ? (positive ? 'start' : 'end') : 'middle'}
                     >
                       {label}
@@ -187,52 +185,71 @@ function Plot({
 }
 
 function DataTable({ table, theme }: { table: CellStyle; theme: SlideTheme }) {
-  const { grid, widths, size, rowHeight } = table
+  const { grid, widths, size } = table
   const palette = themes[theme]
   return (
     <g>
-      {[grid.header, ...grid.rows].map((row, i) => (
-        <g key={i}>
-          {row.map((value, j) => {
-            const x = widths.slice(0, j).reduce((n, w) => n + w, 0)
-            const width = widths[j],
-              y = rowHeight * i
-            const lines = wrapText(value, (width - 24) / size)
-            const max = Math.max(1, Math.floor((rowHeight - 8) / (size * 1.25)))
-            const visible = lines.slice(0, max)
-            return (
-              <g key={j}>
-                <rect
-                  x={x}
-                  y={y}
-                  width={width}
-                  height={rowHeight}
-                  fill={!i ? palette.brand : i % 2 ? palette.base : palette.soft}
-                />
-                <path
-                  d={`M${x} ${y + rowHeight} h${width}`}
-                  stroke={palette.brand}
-                  strokeOpacity={0.16}
-                  fill="none"
-                />
-                {visible.map((str, n) => (
-                  <text
-                    key={n}
-                    x={table.align[j] === 'right' ? x + width - 14 : x + 14}
-                    y={y + rowHeight / 2 + size * 0.35 + (n - (visible.length - 1) / 2) * size * 1.25}
-                    fontSize={size}
-                    fontWeight={!i || !j ? 620 : 430}
-                    textAnchor={table.align[j] === 'right' ? 'end' : 'start'}
-                    fill={i ? palette.ink : onBrand(theme)}
-                  >
-                    {n === max - 1 && lines.length > max ? str.slice(0, -1) + '…' : str}
-                  </text>
-                ))}
-              </g>
-            )
-          })}
-        </g>
-      ))}
+      {[grid.header, ...grid.rows].map((row, i) => {
+        const { y, height: rowHeight, ink, fill, academic, top, bottom } = tableRow(table, i, theme)
+        const w = widths.reduce((n, v) => n + v, 0)
+        return (
+          <g key={i}>
+            {row.map((value, j) => {
+              const x = widths.slice(0, j).reduce((n, w) => n + w, 0)
+              const width = widths[j]
+              const lines = cellLines(table, value, j)
+              const max = Math.max(1, Math.floor((rowHeight - 8) / (size * 1.25)))
+              const visible = lines.slice(0, max)
+              return (
+                <g key={j}>
+                  <rect x={x} y={y} width={width} height={rowHeight} fill={fill} />
+                  {!academic && (
+                    <path
+                      d={`M${x} ${y + rowHeight} h${width}`}
+                      stroke={palette.brand}
+                      strokeOpacity={0.16}
+                      fill="none"
+                    />
+                  )}
+                  {visible.map((str, n) => (
+                    <text
+                      key={n}
+                      x={table.align[j] === 'right' ? x + width - 14 : x + 14}
+                      y={y + rowHeight / 2 + size * 0.35 + (n - (visible.length - 1) / 2) * size * 1.25}
+                      fontSize={size}
+                      fontWeight={!i || !j ? 620 : 430}
+                      textAnchor={table.align[j] === 'right' ? 'end' : 'start'}
+                      fill={ink}
+                    >
+                      {n === max - 1 && lines.length > max ? str.slice(0, -1) + '…' : str}
+                    </text>
+                  ))}
+                </g>
+              )
+            })}
+            {top > 0 && (
+              <line
+                x1={0}
+                x2={w}
+                y1={y + top / 2}
+                y2={y + top / 2}
+                stroke={palette.brand}
+                strokeWidth={top}
+              />
+            )}
+            {bottom > 0 && (
+              <line
+                x1={0}
+                x2={w}
+                y1={y + rowHeight - bottom / 2}
+                y2={y + rowHeight - bottom / 2}
+                stroke={palette.brand}
+                strokeWidth={bottom}
+              />
+            )}
+          </g>
+        )
+      })}
     </g>
   )
 }

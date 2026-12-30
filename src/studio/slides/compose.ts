@@ -10,6 +10,7 @@ import { structure, sourceText, joinProse, looksLikeCover } from './brief-struct
 import { settlePages, type SourcePage } from './page-count'
 import { recommendDesign } from './themes/recommend'
 import { organiseGenerated } from './themes/generated'
+import { chartPlan } from './requested-chart'
 
 const themeFor = (value: string): SlideTheme => {
   if (
@@ -248,13 +249,26 @@ export function composePresentation(
     groups.push({ original: cover, pages: [cover], raw: name, condensed: false, directions: false })
   }
   let planned = groups.length
+  const charts = options.generated ? chartPlan(options.styleHint ?? '') : undefined
+  // Page-count recovery can add the missing cover. A numbered request
+  // should then refer to the final page, not to the shorter input outline.
+  const addCover =
+    !groups.length &&
+    brief.cover !== false &&
+    !!name &&
+    !authoredCover &&
+    options.pageCount === brief.pages.length + 1
+  let offset = 0
   for (const [i, input] of brief.pages.entries()) {
     const first = !groups.length && brief.cover !== false
     const last = i === brief.pages.length - 1
     const { draft, condensed, directions } = structure(input, first, last)
-    if (options.generated) placeGenerated(draft, first, last)
     if (!draft.title) draft.title = i === 0 && name ? name : ''
+    if (first && addCover && (draft.grid || /[|\t]/.test(draft.body))) offset = 1
+    const chartFromRequest = charts?.apply(draft, groups.length + 1 + offset)
+    if (options.generated) placeGenerated(draft, first, last)
     const { slide, grid } = normalize(draft, first, last)
+    if (first && addCover) offset = Number(slide.layout !== 'cover')
     if (options.generated) organiseGenerated(slide)
     if (slide.image)
       budget(
@@ -264,7 +278,8 @@ export function composePresentation(
     const pages = paginate(slide, palette, grid)
     planned += pages.length
     if (planned > 300) throw new Error('排版后超过 300 页，请按章节分开制作。')
-    const chartRequested = draft.layout && isData(draft.layout) && draft.layout !== 'table'
+    const chartRequested =
+      chartFromRequest || (draft.layout && isData(draft.layout) && draft.layout !== 'table')
     const gridFallback = !!chartRequested && pages.some((page) => page.layout === 'table')
     groups.push({ original: slide, pages, raw: sourceText(input), condensed, directions, gridFallback })
   }
@@ -276,6 +291,8 @@ export function composePresentation(
     brief.cover !== false,
   )
   const deck: Deck = { kind: 'slides', slides, theme: palette, active: 0 }
+  const missing = charts?.notice(slides)
+  if (missing && !groups.some((g) => g.gridFallback)) notices.push(missing)
   if (options.pageCount !== undefined) assertDeck(deck)
   return { deck, notices, condensedPages }
 }

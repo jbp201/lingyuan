@@ -5,10 +5,11 @@ import { containsEquation } from './math-text'
 import type { Deck, SlideTheme } from '../model'
 import { slideLayout } from './layout'
 import { bodyLines, themes, layouts } from './format'
-import { isData, parseData, type ChartData } from './data'
-import { onBrand, reveal, revealCount, seriesColors, type CellStyle, type Piece } from './typography'
+import { chartFormat, isData, parseData, type ChartData } from './data'
+import { tableRow, reveal, revealCount, seriesColors, type CellStyle, type Piece } from './typography'
 
-import { fontFace } from './themes/catalog'
+import { fontFace, hasDesign } from './themes/catalog'
+import { columnGap, overlap, plotFrame } from './chart-geometry'
 import { unitRun } from './themes/readability'
 const hex = (color: string) => color.slice(1)
 const bounds = (piece: Piece) => ({ x: piece.x / 96, y: piece.y / 96, w: piece.w / 96, h: piece.h / 96 })
@@ -27,19 +28,20 @@ function chart(
     line = data.kind === 'line',
     horizontal = data.kind === 'bars'
   const colors = seriesColors[theme].slice(0, data.series.length).map(hex)
-  const decimal = data.series.some((series) =>
-    series.values.some((v) => !Number.isInteger(Number((v * (data.percent ? 100 : 1)).toPrecision(12)))),
-  )
-  const format = (decimal ? '0.0###' : '0') + (data.percent ? '%' : '')
-  const axisFormat = Number.isInteger(data.step * (data.percent ? 100 : 1))
-    ? data.percent
-      ? '0%'
-      : '0'
-    : data.percent
-      ? '0.0###%'
-      : '0.0###'
+  const format = chartFormat(data)
+  const axisFormat = chartFormat(data, true)
+  const plot = plotFrame(data, piece.w, piece.h, theme)
+  const modern = hasDesign(theme)
   const options: PptxGenJS.IChartOpts = {
     ...bounds(piece),
+    layout: modern
+      ? {
+          x: plot.left / piece.w,
+          y: plot.top / piece.h,
+          w: (plot.right - plot.left) / piece.w,
+          h: (plot.bottom - plot.top) / piece.h,
+        }
+      : undefined,
     objectName,
     lang: 'zh-CN',
     showTitle: false,
@@ -51,7 +53,7 @@ function chart(
     legendFontSize: 14,
     legendColor: ink,
     catAxisLabelFontFace: font,
-    catAxisLabelFontSize: 13,
+    catAxisLabelFontSize: modern ? plot.catSize * 0.75 : 13,
     catAxisLabelColor: ink,
     catAxisLabelPos: 'low',
     valAxisLabelFontFace: font,
@@ -70,11 +72,12 @@ function chart(
     valAxisMajorTickMark: 'none',
     catGridLine: { style: 'none' },
     valGridLine: { color: hex(style.soft), size: 0.9, style: 'solid' },
-    showValue: data.series.length === 1 && data.labels.length <= 10,
+    showValue: plot.labels,
     dataLabelFormatCode: format,
     dataLabelColor: ink,
     dataLabelFontFace: font,
-    dataLabelFontSize: 12,
+    dataLabelFontSize: modern ? plot.valueSize * 0.75 : 12,
+    dataLabelFontBold: modern,
     dataLabelPosition: line ? 't' : 'outEnd',
     showLabel: false,
     showCatAxisTitle: false,
@@ -86,8 +89,8 @@ function chart(
     plotArea: { fill: { color: hex(style.base) } },
     barGrouping: 'clustered',
     barDir: horizontal ? 'bar' : 'col',
-    barGapWidthPct: 56,
-    barOverlapPct: -8,
+    barGapWidthPct: columnGap,
+    barOverlapPct: overlap,
   }
   // Office defines maxMin for a top-to-bottom category axis. The upstream TS union only lists minMax.
   if (horizontal) Object.assign(options, { catAxisOrientation: 'maxMin' })
@@ -108,25 +111,32 @@ function table(
   const palette = themes[theme]
   const font = fontFace(theme)
   const { grid, size, rowHeight, widths } = style
-  const rows: PptxGenJS.TableRow[] = [grid.header, ...grid.rows].map((row, i) =>
-    row.map((text, j) => ({
+  const border = (px: number): PptxGenJS.BorderProps =>
+    px ? { type: 'solid', pt: px * 0.75, color: hex(palette.brand) } : { type: 'none' }
+  const rows: PptxGenJS.TableRow[] = [grid.header, ...grid.rows].map((row, i) => {
+    const paint = tableRow(style, i, theme)
+    const lines: PptxGenJS.TableCellProps['border'] = paint.academic
+      ? [border(paint.top), border(0), border(paint.bottom), border(0)]
+      : undefined
+    return row.map((text, j) => ({
       text,
       options: {
         align: style.align[j],
         valign: 'middle',
         bold: !i || !j,
-        color: hex(i ? palette.ink : onBrand(theme)),
-        fill: { color: hex(!i ? palette.brand : i % 2 ? palette.base : palette.soft) },
+        color: hex(paint.ink),
+        fill: { color: hex(paint.fill) },
+        border: lines,
       },
-    })),
-  )
+    }))
+  })
   page.addTable(rows, {
     ...bounds(piece),
     objectName,
     autoPage: false,
     margin: [0.015, 0.115, 0.015, 0.115],
     colW: widths.map((v) => v / 96),
-    rowH: rowHeight / 96,
+    rowH: style.rowHeights?.map((v) => v / 96) ?? rowHeight / 96,
     fontFace: font,
     fontSize: Math.round(size * 1.5) / 2,
     border: { type: 'none' },

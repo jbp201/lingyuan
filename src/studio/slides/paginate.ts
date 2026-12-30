@@ -1,7 +1,8 @@
 import type { Deck, Slide, SlideLayout, SlideTheme } from '../model'
 import { gridText, isData, pageData, toChart, type Grid } from './data'
 import { slideLayout } from './layout'
-import { builds, em, wrapText } from './typography'
+import { plotFrame } from './chart-geometry'
+import { builds, cellOverflow, em, wrapText } from './typography'
 import { bodyLines } from './format'
 
 const tooLong = () => new Error('排版后超过 300 页，请按章节分开制作。')
@@ -22,6 +23,10 @@ function fits(slide: Slide, theme: SlideTheme, comfortable = true) {
   const parts = slideLayout(slide, theme, 2, 2)
   for (const p of parts) {
     if (p.clipped) return false
+    if (comfortable && p.chart) {
+      const plan = plotFrame(p.chart, p.w, p.h, slide.theme ?? theme)
+      if (plan.tooLong || plan.busyLegend || plan.busyValues) return false
+    }
     if (
       comfortable &&
       p.size &&
@@ -31,18 +36,8 @@ function fits(slide: Slide, theme: SlideTheme, comfortable = true) {
     )
       return false
     if (p.table) {
-      const { grid, size, rowHeight, widths } = p.table
-      if (comfortable && size < 18) return false
-      const cells = [grid.header, ...grid.rows]
-      if (
-        cells.some((row) =>
-          row.some(
-            (v, i) =>
-              wrapText(v, Math.max(1, (widths[i] - 26) / size)).length * size * 1.28 > rowHeight - 8,
-          ),
-        )
-      )
-        return false
+      if (comfortable && p.table.size < 18) return false
+      if (cellOverflow(p.table, 26, 1.28)) return false
     }
   }
   return true
@@ -85,13 +80,8 @@ function tablePages(slide: Slide, theme: SlideTheme, grid: Grid): Slide[] {
     if (isData(layout) && layout !== 'table') {
       try {
         const chart = toChart(g, layout)
-        const labelLimit = layout === 'bars' ? 8.8 : Math.max(1, (965 / chart.labels.length - 24) / 21)
-        const legendLimit = (1134 / chart.series.length - 62) / 18
-        if (
-          chart.labels.some((s) => em(s) > labelLimit) ||
-          chart.series.some((s) => em(s.name) > legendLimit)
-        )
-          layout = 'table'
+        const plan = plotFrame(chart, 1136, 440, slide.theme ?? theme)
+        if (plan.tooLong || plan.busyLegend || plan.busyValues) layout = 'table'
       } catch {
         layout = 'table'
       }

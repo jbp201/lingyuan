@@ -85,7 +85,7 @@ export function frame(scene: Scene, rail = true) {
   const bottom = y + height
   let top = Math.max(144, bottom + 32)
   if (key === 'journal') {
-    if (!s.subtitle) scene.paint(box(72, bottom + 18, 1136, 2), c.brand)
+    if (!s.subtitle && s.layout !== 'table') scene.paint(box(72, bottom + 18, 1136, 2), c.brand)
     top = bottom + 46
   }
   if (key === 'briefing') scene.paint(box(64, y + 6, 8, Math.max(4, height - 8)), c.field)

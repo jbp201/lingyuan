@@ -11,6 +11,7 @@ import {
   onBrand,
   ordinal,
   splitPoint,
+  tablePixels,
   typography,
   typeSize,
   type Piece,
@@ -551,7 +552,7 @@ export function slideLayout(slide: Slide, theme: SlideTheme, page: number, _tota
       if (parsed.chart) result.push({ shape: 'chart', x, y, w, h, color: c.ink, chart: parsed.chart })
       else {
         const table = typography(parsed.grid, w, h)
-        const height = table.rowHeight * (parsed.grid.rows.length + 1)
+        const height = tablePixels(table)
         result.push({ shape: 'table', x, y: y + (h - height) * 0.31, w, h: height, color: c.ink, table })
       }
       return result

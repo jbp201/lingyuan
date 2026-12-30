@@ -1,12 +1,15 @@
 import type { Slide, SlideLayout, SlideTheme } from '../model'
 import { numeric, type ChartData, type Grid } from './data'
 import { designSeries } from './themes/catalog'
+import { themes } from './format'
 
 export type Role = 'subtitle' | 'title' | 'line' | 'metric' | 'value' | 'detail' | 'source' | 'kicker'
 export type CellStyle = {
   widths: number[]
   size: number
+  /** Average for a variable-height table; retained for uniform tables. */
   rowHeight: number
+  rowHeights?: number[]
   grid: Grid
   align: ('left' | 'right')[]
 }
@@ -222,6 +225,102 @@ export function fitText(value: string, w: number, h: number, requested: number) 
   return { rows, size, clipped }
 }
 
+export const rowPixels = (style: CellStyle, i: number) => style.rowHeights?.[i] ?? style.rowHeight
+/** A long academic comparison uses three horizontal rules. Native table
+ * cells, PDF and the canvas share the geometry and the colour treatment. */
+export function tableRow(style: CellStyle, row: number, theme: SlideTheme) {
+  const palette = themes[theme]
+  const academic = !!style.rowHeights && theme === 'journal'
+  return {
+    y: style.rowHeights ? style.rowHeights.slice(0, row).reduce((n, v) => n + v, 0) : style.rowHeight * row,
+    height: rowPixels(style, row),
+    ink: academic ? (!row ? palette.brand : palette.ink) : row ? palette.ink : onBrand(theme),
+    fill: academic ? palette.base : !row ? palette.brand : row % 2 ? palette.base : palette.soft,
+    top: academic && !row ? 8 / 3 : 0,
+    bottom: academic ? (row === style.grid.rows.length ? 8 / 3 : row === 0 ? 4 / 3 : 0) : 0,
+    academic,
+  }
+}
+export const tablePixels = (style: CellStyle) =>
+  style.rowHeights?.reduce((n, v) => n + v, 0) ?? style.rowHeight * (style.grid.rows.length + 1)
+export const cellLines = (table: CellStyle, value: string, col: number) =>
+  wrapText(value, (table.widths[col] - (table.rowHeights ? 32 : 24)) / table.size)
+export function cellOverflow(table: CellStyle, padding = 24, ratio = 1.25) {
+  return [table.grid.header, ...table.grid.rows].some((row, i) =>
+    row.some((v, j) => {
+      const lines = table.rowHeights
+        ? cellLines(table, v, j)
+        : wrapText(v, (table.widths[j] - padding) / table.size)
+      return lines.length * table.size * ratio > rowPixels(table, i) - 8
+    }),
+  )
+}
+
+/** The tallest cell sets only its own row's minimum. First reserve space
+ * for the row headers and intact numbers, then try several width splits.
+ * The search is bounded by the editable grid limits and half-point sizes. */
+function measuredTable(style: CellStyle, counts: number[], w: number, h: number): CellStyle | undefined {
+  const { grid, align } = style
+  const cells = [grid.header, ...grid.rows]
+  if (
+    cells.length < 3 ||
+    counts.length > 10 ||
+    cells.length > 25 ||
+    cells.some((row) => row.some((v) => v.length > 1200))
+  )
+    return
+  const upper = typeSize(Math.min(27, (h / cells.length - 13) / 1.35))
+  const lower = Math.max(16, style.size)
+  if (
+    upper < lower ||
+    (counts.every((n, i) => n * upper + 32 <= style.widths[i]) &&
+      !cells.some((row) => row.some((v) => v.includes('\n'))))
+  )
+    return
+  const measures = counts.map((n, i) =>
+    align[i] === 'right'
+      ? Math.max(...grid.rows.map((row) => em(row[i] || '')))
+      : Math.min(n, i === 0 ? 6 : 4),
+  )
+  for (let half = Math.round(upper * 1.5); half >= Math.round(lower * 1.5); half--) {
+    const size = half / 1.5
+    const minima = measures.map((n) => Math.max(n, 2.5) * size + 32)
+    const free = w - minima.reduce((n, v) => n + v, 0)
+    if (free < 0) continue
+    const candidates = [style.widths]
+    for (const power of [1, 0.58]) {
+      const weights = counts.map((c, i) => Math.max(0.1, Math.min(58, c) - measures[i]) ** power)
+      const total = weights.reduce((n, v) => n + v, 0)
+      candidates.push(minima.map((v, i) => v + (free * weights[i]) / total))
+    }
+    let best: { cost: number; heights: number[]; widths: number[] } | undefined
+    for (const widths of candidates) {
+      let cost = 0,
+        valid = true
+      const heights = cells.map((row, i) => {
+        let lines = 1
+        for (const [j, v] of row.entries()) {
+          const parts = wrapText(v, (widths[j] - 32) / size)
+          if (i && align[j] === 'right' && parts.length > 1) valid = false
+          if (parts.some((p) => em(p) * size > widths[j] - 22)) valid = false
+          lines = Math.max(lines, parts.length)
+          cost += (parts.length - 1) * (i && j ? 1 : 5)
+        }
+        cost += lines * 8
+        return Math.ceil(lines * size * 1.35 + 13)
+      })
+      const room = h - heights.reduce((n, v) => n + v, 0)
+      if (!valid || room < 0 || (best && best.cost <= cost)) continue
+      const padding = Math.min(23, room / heights.length)
+      best = { cost, heights: heights.map((v, i) => v + Math.min(v * (i ? 0.46 : 0.32), padding)), widths }
+    }
+    if (best) {
+      const rowHeight = best.heights.reduce((n, v) => n + v, 0) / cells.length
+      return { ...style, widths: best.widths, rowHeights: best.heights, size, rowHeight }
+    }
+  }
+}
+
 export function typography(grid: Grid, w: number, h: number): CellStyle {
   const matrix = [grid.header, ...grid.rows]
   const counts = grid.header.map((_, i) => Math.max(...matrix.map((row) => em(row[i] || ''))))
@@ -246,7 +345,8 @@ export function typography(grid: Grid, w: number, h: number): CellStyle {
     size = typeSize(size - 2 / 3)
   }
   const rowHeight = Math.min(available, Math.max(needed + 8, Math.min(87, available)))
-  return { grid, widths, rowHeight, size, align }
+  const style = { grid, widths, rowHeight, size, align }
+  return measuredTable(style, counts, w, h) ?? style
 }
 
 export const builds: SlideLayout[] = ['bullets', 'compare', 'steps', 'metrics', 'closing']

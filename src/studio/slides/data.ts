@@ -1,5 +1,6 @@
 import type { SlideLayout } from '../model'
 import { delimited, readDelimited, splitTableRow, widthOf } from '../sheets/delimited'
+import { percentNumber } from '../sheets/percent'
 
 export type DataLayout = 'bars' | 'columns' | 'line' | 'table'
 export type Grid = { header: string[]; rows: string[][] }
@@ -25,8 +26,14 @@ export function numeric(raw: string) {
   const percent = text.endsWith('%')
   const clean = percent ? text.slice(0, -1).trim() : text
   if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(clean)) return null
-  const value = Number(clean.replaceAll(',', '')) / (percent ? 100 : 1)
-  if (!Number.isFinite(value) || Math.abs(value) > 1e50) return null
+  const decimal = clean.replaceAll(',', '')
+  const value = percent ? percentNumber(decimal + '%') : Number(decimal)
+  if (
+    !Number.isFinite(value) ||
+    Math.abs(value) > 1e50 ||
+    (value === 0 && /[1-9]/.test(decimal.split(/e/i)[0]))
+  )
+    return null
   return { value, percent }
 }
 export function measureAxis(series: Series[]) {
@@ -138,7 +145,24 @@ export function parseData(body: string, kind: DataLayout): DataView {
   }
 }
 export function printNumber(value: number, percent: boolean) {
-  return String(Number((percent ? value * 100 : value).toPrecision(10))) + (percent ? '%' : '')
+  return String(Number((percent ? value * 100 : value).toPrecision(15))) + (percent ? '%' : '')
+}
+/** Match the value labels, data cache and embedded workbook. In particular
+ * Excel's built-in two-place percent format rounds 82.625% to 82.63%. */
+export function chartDecimals(chart: ChartData, axis = false) {
+  const decimals = (value: number) => {
+    const [mantissa, exponent = '0'] = printNumber(value, chart.percent).replace('%', '').split('e')
+    return Math.max(0, (mantissa.split('.')[1]?.length ?? 0) - Number(exponent))
+  }
+  return axis
+    ? decimals(chart.step)
+    : chart.series.reduce((highest, s) => s.values.reduce((n, v) => Math.max(n, decimals(v)), highest), 0)
+}
+export function chartFormat(chart: ChartData, axis = false) {
+  const places = chartDecimals(chart, axis)
+  const code =
+    places > 12 ? '0.0#############E+00' : places ? '0.0' + '#'.repeat(Math.max(3, places - 1)) : '0'
+  return code + (chart.percent ? '%' : '')
 }
 export const safeRowCount = (kind: DataLayout, columns: number) =>
   kind === 'table'

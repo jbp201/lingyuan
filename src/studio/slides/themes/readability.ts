@@ -1,4 +1,5 @@
-import { printNumber, type ChartData } from '../data'
+import type { ChartData } from '../data'
+import { plotFrame } from '../chart-geometry'
 import { em, fitText, typeSize, type Piece } from '../typography'
 import { hasDesign } from './catalog'
 
@@ -44,6 +45,20 @@ function score(lines: string[]) {
 export function titleFit(value: string, width: number, height: number, initial: Measure): Measure {
   if (initial.clipped || initial.rows.length < 2 || initial.rows.length > 5 || value.includes('\n'))
     return initial
+  // In a narrow title rail, a comparison reads as a subject and two
+  // complete observations. Keep the change verb with its destination.
+  if (initial.rows.length >= 3 && width < 470) {
+    const pair = value.match(
+      /^(.{2,15}?)((?:从|由)[^，。]{1,26}?)((?:上升|下降|下滑|提高|提升|增加|降低|减少|增长|缩短|延长|升|降|增|减|涨|跌)(?:到|至)[^，。]{1,26})$/u,
+    )
+    if (pair && /\d/.test(pair[2]) && /\d/.test(pair[3])) {
+      const rows = pair.slice(1).map((s) => s.trim())
+      const size = typeSize(
+        Math.min(initial.size, width / (Math.max(...rows.map(em)) + 0.45), height / (3 * 1.27)),
+      )
+      if (size >= Math.max(32, initial.size * 0.72)) return { ...initial, rows, size }
+    }
+  }
   let best = initial
   let penalty = score(best.rows)
   if (!penalty) return best
@@ -77,12 +92,17 @@ export function titleFit(value: string, width: number, height: number, initial: 
 
 /** Leave room between out-of-bar labels and category names. All three
  * renderers receive the same axis window; plotted values stay untouched. */
-export function signedAxis(chart: ChartData, width: number, height: number) {
-  if (chart.min >= 0 || chart.series.length !== 1 || chart.labels.length > 10) return chart
-  const values = chart.series[0].values.filter((n) => n < 0)
+export function signedAxis(chart: ChartData, width: number, height: number, theme = 'journal') {
+  if (chart.min >= 0 || chart.kind === 'line') return chart
+  const frame = plotFrame(chart, width, height, theme)
+  if (!frame.labels) return chart
+  const values = chart.series.flatMap((s) => s.values.filter((n) => n < 0))
   if (!values.length) return chart
-  const widest = Math.max(...values.map((v) => em(printNumber(v, chart.percent))))
-  const reserve = chart.kind === 'bars' ? (widest * 18 + 29) / (width - 289) : 42 / (height - 105)
+  const widest = Math.max(...frame.values.flat().map(em))
+  const reserve =
+    chart.kind === 'bars'
+      ? (widest * frame.valueSize + 29) / (frame.right - frame.left)
+      : 42 / (frame.bottom - frame.top)
   const ratio = Math.min(0.35, Math.max(0, reserve))
   const boundary = (Math.min(...values) - ratio * chart.max) / (1 - ratio)
   const min = Math.floor(boundary / chart.step) * chart.step
