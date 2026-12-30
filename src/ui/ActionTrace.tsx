@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Check, ChevronDown, CircleAlert, Clock3, ListChecks, Pause, TimerReset } from 'lucide-react'
 import type { AuditEntry } from '../engine'
 import type { ChatEntry, Thread } from '../core/types'
 import { Spinner } from './primitives'
+const PythonRecord = lazy(() =>
+  import('../code/python-project/agent/Output').then((m) => ({ default: m.RecordButton })),
+)
 
 const names: Record<string, string> = {
   local_time: '读取本地时间',
@@ -12,6 +15,7 @@ const names: Record<string, string> = {
   check_syntax: '检查代码',
   edit_files: '修改项目文件',
   run_project: '运行项目',
+  run_python_project: '运行本机 Python 项目',
   find_papers: '检索文献',
   calculate: '核算数据',
   create_files: '生成源文件',
@@ -44,7 +48,17 @@ function headline(s: AuditEntry) {
   return names[s.name] || title || '工具操作'
 }
 
-function Step({ step, remote, offline }: { step: AuditEntry; remote: boolean; offline: boolean }) {
+function Step({
+  step,
+  remote,
+  offline,
+  entry,
+}: {
+  step: AuditEntry
+  remote: boolean
+  offline: boolean
+  entry: string
+}) {
   const [open, toggle] = useState(false)
   const working = step.status === 'pending' || step.status === 'running'
   const Icon =
@@ -69,6 +83,13 @@ function Step({ step, remote, offline }: { step: AuditEntry; remote: boolean; of
           ) : (
             <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
           )}
+          {!remote &&
+            step.name === 'run_python_project' &&
+            step.reference?.startsWith('project-python:') && (
+              <Suspense fallback={<Spinner />}>
+                <PythonRecord entry={entry} reference={step.reference} />
+              </Suspense>
+            )}
         </>
       )}
     </details>
@@ -85,6 +106,7 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
       <div className="ly-action-trace ly-single-step">
         <Step
           step={visible[0]}
+          entry={entry.id}
           key={visible[0].id}
           remote={!!thread.origin}
           offline={!!thread.sourceUnavailable}
@@ -136,7 +158,13 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
       </summary>
       <div className="ly-action-history">
         {visible.map((step) => (
-          <Step step={step} key={step.id} remote={!!thread.origin} offline={!!thread.sourceUnavailable} />
+          <Step
+            step={step}
+            entry={entry.id}
+            key={step.id}
+            remote={!!thread.origin}
+            offline={!!thread.sourceUnavailable}
+          />
         ))}
       </div>
     </details>

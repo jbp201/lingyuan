@@ -17,10 +17,15 @@ import './project.css'
 
 type Props = {
   workspace: CodeWorkspace
-  entry: BufferTab
   close: () => void
   run: (snapshot: ReviewedPython) => void
-}
+} & (
+  | { entry: BufferTab; proposal?: never }
+  | {
+      entry: string
+      proposal: { args: string[]; stdin: string }
+    }
+)
 const message = (e: unknown) => (e instanceof Error ? e.message : '无法准备本次项目，请重新核对。')
 
 function Warnings({ items }: { items: string[] }) {
@@ -183,13 +188,14 @@ function Inspect({ review }: { review: Review }) {
   )
 }
 
-export default function ProjectDialog({ workspace, entry, close, run }: Props) {
+export default function ProjectDialog({ workspace, entry, proposal, close, run }: Props) {
+  const path = typeof entry === 'string' ? entry : entry.path
   const [step, section] = useState<'模块' | '数据' | '输入'>('模块')
   const [inventory, list] = useState<Inventory>()
   const [selected, choose] = useState(new Set<string>())
   const [review, inspect] = useState<Review>()
-  const [stdin, input] = useState('')
-  const [args, parameters] = useState('')
+  const [stdin, input] = useState(proposal?.stdin ?? '')
+  const [args, parameters] = useState(() => proposal?.args.join('\n') ?? '')
   const [attempt, repeat] = useState(0)
   const [busy, wait] = useState(true)
   const [error, issue] = useState('')
@@ -200,9 +206,10 @@ export default function ProjectDialog({ workspace, entry, close, run }: Props) {
     list(undefined)
     issue('')
     wait(true)
-    const active = workspace.active
+    const active = typeof entry === 'string' ? entry : workspace.active
     void (async () => {
-      if (!active || active.path !== entry.path) throw Error('入口已变化，请重新打开项目运行。')
+      if (!active || (typeof active !== 'string' && active.path !== path))
+        throw Error('入口已变化，请重新打开项目运行。')
       const prepared = await discover(workspace, active, controller.signal)
       if (controller.signal.aborted) return
       list(prepared)
@@ -221,7 +228,7 @@ export default function ProjectDialog({ workspace, entry, close, run }: Props) {
       pending.current?.abort()
       pending.current = null
     }
-  }, [workspace, entry, attempt])
+  }, [workspace, entry, path, attempt])
 
   const data = [...selected].filter((path) => inventory?.candidates.get(path)?.data).length
   const modules = selected.size - data
@@ -267,7 +274,11 @@ export default function ProjectDialog({ workspace, entry, close, run }: Props) {
       title={review ? '核对项目快照' : '运行 Python 项目'}
       wide
       extra="lyc-modal lyc-py-modal"
-      hint={'入口 · ' + entry.path + '　仅本机运行，不联网，不发给模型'}
+      hint={
+        '入口 · ' +
+        path +
+        (proposal ? '　仅在本机执行，输出文字需另行确认才能回传。' : '　仅本机运行，不联网，不发给模型')
+      }
       close={cancel}
       foot={
         <>
@@ -305,7 +316,7 @@ export default function ProjectDialog({ workspace, entry, close, run }: Props) {
             onClick={review ? execute : () => void capture()}
           >
             {busy ? <Spinner /> : review ? <Play size={15} /> : <Check size={15} />}
-            {review ? '执行一次' : '核对快照'}
+            {review ? (proposal ? '批准并运行一次' : '执行一次') : '核对快照'}
           </button>
         </>
       }
@@ -329,6 +340,9 @@ export default function ProjectDialog({ workspace, entry, close, run }: Props) {
                 </button>
               ))}
             </div>
+            {proposal && !!(stdin || args) && step !== '输入' && (
+              <p>本次带有程序参数或标准输入，可在「输入」中修改或清空。</p>
+            )}
             {inventory.warnings.length > 0 && <Warnings items={inventory.warnings} />}
             {step === '输入' ? (
               <>

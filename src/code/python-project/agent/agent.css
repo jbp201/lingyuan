@@ -1,0 +1,134 @@
+.lyc-python-card bdi {
+  display: block;
+  margin-block: 9px 6px;
+  font: 600 13px/1.5 var(--mono, monospace);
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.lyc-python-card > small {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-block: 5px;
+}
+.lyc-python-card small,
+.lyc-return-stack small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.lyc-python-card > .row.end {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.lyc-return-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  color: var(--text);
+  line-height: 1.6;
+  font-size: 14px;
+}
+.lyc-return-stack p {
+  margin: 0;
+}
+.lyc-return-stack [role='alert'] {
+  color: var(--danger);
+}
+.lyc-python-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.lyc-python-panes[data-sharing='true'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lyc-local-output {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.lyc-local-output > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 38px;
+}
+.lyc-local-output > div strong {
+  font-weight: 600;
+  margin-right: auto;
+}
+.lyc-local-output > div > button {
+  font-size: 13px;
+  min-height: 34px;
+}
+.lyc-local-output textarea {
+  display: block;
+  margin: 0;
+  width: 100%;
+  resize: vertical;
+  height: min(33dvh, 310px);
+  min-height: 105px;
+  max-height: 56dvh;
+  background: var(--surface);
+  color: var(--text);
+  font: 13px/1.65 var(--mono, monospace);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  padding: 11px 13px;
+  user-select: text;
+}
+.lyc-local-output textarea:read-only {
+  background: var(--panel);
+}
+.lyc-return-consent {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.lyc-return-consent input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.lyc-python-return .modal-title p {
+  max-height: 4.8em;
+  overflow: auto;
+}
+@media (max-width: 660px) {
+  .lyc-python-panes[data-sharing='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyc-python-panes[data-sharing='true'] textarea {
+    height: 17dvh;
+  }
+  .lyc-local-output > div {
+    min-height: 28px;
+  }
+  .lyc-local-output > div > button,
+  .lyc-python-return .modal-foot .btn {
+    min-height: 40px;
+  }
+  .lyc-return-consent {
+    line-height: 1.5;
+  }
+  .lyc-python-return .modal-scroll,
+  .lyc-python-return .modal-title,
+  .lyc-python-return .modal-foot {
+    padding-inline: 15px;
+  }
+  .lyc-python-card > .row.end > button,
+  .lyc-python-return .modal-foot .btn {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+}

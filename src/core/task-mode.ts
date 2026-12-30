@@ -226,6 +226,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
       'edit_files',
       'check_syntax',
       'run_project',
+      'run_python_project',
     ])
       names.add(name)
   return tools.filter((tool) => names.has(tool.name) || tool.name.startsWith('computer_'))

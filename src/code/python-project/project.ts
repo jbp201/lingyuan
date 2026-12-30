@@ -77,19 +77,21 @@ async function capture(
 
 export async function discover(
   workspace: CodeWorkspace,
-  active: BufferTab,
+  active: BufferTab | string,
   signal: AbortSignal,
 ): Promise<Inventory> {
   const lease = workspace.project?.lease
-  if (!lease || !legal(active.path) || !/\.py$/i.test(active.path))
+  const entry = typeof active === 'string' ? active : active.path
+  if (!lease || !legal(entry) || !/\.py$/i.test(entry))
     throw Error('请打开项目内的 Python 脚本作为入口。output 目录保留给本次输出。')
-  if (/(?:^|\/)__init__\.py$/i.test(active.path))
+  if (/(?:^|\/)__init__\.py$/i.test(entry))
     throw Error('请选择要运行的脚本或 __main__.py，包内的 __init__.py 会列在依赖中。')
   current(workspace, lease, signal)
   await workspace.refresh()
   current(workspace, lease, signal)
   const { tabs, files, truncated } = workspace.getState()
-  if (workspace.active !== active) throw Error('入口已变化，请重新打开运行项目。')
+  if (typeof active !== 'string' && workspace.active !== active)
+    throw Error('入口已变化，请重新打开运行项目。')
   const candidates = new Map<string, Candidate>()
   function offer(path: string, size: number) {
     if (legal(path)) candidates.set(path, { path, size, data: dataPath(path) })
@@ -97,7 +99,7 @@ export async function discover(
   for (const file of files) offer(file.path, file.size)
   for (const tab of tabs) offer(tab.path, tab.base?.size ?? 0)
   const names = new Set([...candidates.values()].filter((f) => !f.data).map((f) => f.path))
-  const entry = active.path
+  if (!names.has(entry)) throw Error('当前项目中找不到这份入口脚本。请核对文件名和大小写。')
   const layout = importLayout(entry, names)
   const required = new Set([entry, ...layout.initializers])
   const queue = new Map(Array.from(required, (path) => [path, path === entry ? '入口' : '入口包初始化']))

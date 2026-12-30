@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { CloudClient, CloudError, type CloudState } from './cloud'
 import {
   allowDefault,
@@ -1499,6 +1500,7 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
     if (
       !peer.permission.review ||
       running.approval?.name === 'analyze_table' ||
+      pythonLocalOnly(running.approval?.name) ||
       running.approval?.name === 'query_tasks' ||
       deliveryTool(running.approval?.name ?? '') ||
       running.approval?.name.startsWith('computer_') ||

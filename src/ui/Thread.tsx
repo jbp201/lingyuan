@@ -77,8 +77,10 @@ import type { StudioKind } from '../studio/contract'
 import { Composer } from './Composer'
 import { copyText } from '../core/clipboard'
 import { lazy, Suspense } from 'react'
+import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
+const PythonApproval = lazy(() => import('../code/python-project/agent/Approval'))
 const SharedFiles = lazy(() => import('../sync/files/SharedFiles'))
 const RenewCopy = lazy(() => import('../sync/renewal/Actions').then((m) => ({ default: m.RenewCopy })))
 const OfficeReview = lazy(() => import('../office/OfficeReview'))
@@ -465,6 +467,18 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
   )
   if (!a) return null
+  if (pythonLocalOnly(a.name))
+    return thread.origin ? (
+      <p className="footnote">Python 项目和结果只在原设备核对。</p>
+    ) : (
+      <Suspense fallback={<Spinner />}>
+        <PythonApproval
+          request={a}
+          thread={thread.id}
+          resolve={(allow) => decide(thread, entry.id, a.id, allow)}
+        />
+      </Suspense>
+    )
   const localWindow = a.name === 'computer_observe' || a.name === 'computer_act'
   if (localWindow && thread.origin) return <p className="footnote">窗口操作需在原电脑确认。</p>
   return (

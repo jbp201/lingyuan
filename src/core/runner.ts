@@ -45,6 +45,8 @@ import {
 } from '../delivery/policy'
 import type { Attachment, Binding, ChatEntry, SourceLink, Thread } from './types'
 import { useCode, ensureFolderReady } from './workspace'
+import { pythonProjectTool, pythonTurnTools, watchPythonGate } from '../code/python-project/agent/tool'
+import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { useComputer, bindComputer, currentGrant, ownsComputer, pauseComputer } from '../computer/session'
 import { computerTools } from '../computer/tools'
 import { createSceneTool } from '../creative/agent'
@@ -235,6 +237,10 @@ function localDecision(tid: string, request: ApprovalRequest, signal: AbortSigna
         notifyThread(tid)
       }
       resolve(value)
+    }
+    if (pythonLocalOnly(name)) {
+      unwatch = watchPythonGate(request, tid, cancel)
+      if (!unwatch) return finish({ allow: false })
     }
     if (localWindow) {
       const owner = scope()
@@ -783,6 +789,33 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       ...(work?.tools() ?? []),
     ]
     const context = [user.writing ? writingInstruction : system(thread, user)]
+    if (
+      work?.project &&
+      user.mode === 'execute' &&
+      !thread.origin &&
+      !user.sentBy &&
+      !user.origin &&
+      !user.planStep &&
+      !user.writing &&
+      !windowTask &&
+      !user.windowTask &&
+      !user.attachments?.some((a) => a.work || a.analysis || a.sourceVersion)
+    ) {
+      tools.push(
+        pythonProjectTool({
+          thread: tid,
+          workspace: work,
+          active: () =>
+            current() &&
+            useCode.getState().workspace === work &&
+            threadById(tid)?.workspace?.id === work.project?.id,
+          ask: (request, signal) => localDecision(tid, request, signal),
+        }),
+      )
+      context.push(
+        '多文件或带数据的本地 Python 请用 run_python_project。用户在本机选择资料和决定回传文字，请勿为此读取数据。申请后本轮只能直接答复或用 ask_user 提问。',
+      )
+    }
     if (webWork) context.push(webWorkPrompt(webWork))
     if (windowTask && thread.private && user.windowTask && !user.sentBy && !thread.origin) {
       const computer = computerTools(account, tid)
@@ -905,7 +938,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
           ? []
           : user.planStep
             ? toolsForStep(tools, user.planStep, materials.length > 0)
-            : focusOutput(autoPalette(tools, user, !!work), user),
+            : pythonTurnTools(focusOutput(autoPalette(tools, user, !!work), user)),
         onEvent,
         onlyReply: !!user.onlyReply,
         draftFromText: canDeliver

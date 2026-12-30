@@ -1031,19 +1031,25 @@ export class CodeWorkspace {
   run(action: LocalCommand, external?: AbortSignal) {
     return this.#execute(action, external)
   }
-  // Only the local selection dialog has this path. Keep LocalCommand and
-  // run_project's single-file approval contract independent of project data.
-  async runPythonProject(project: import('./python-project/project').ReviewedPython) {
-    await this.#execute(
+  // Both manual and assistant launches require this local dialog's snapshot.
+  // Return only a local lookup ID. LocalCommand remains single-file for Python.
+  async runPythonProject(
+    project: import('./python-project/project').ReviewedPython,
+    signal?: AbortSignal,
+    runId?: string,
+  ) {
+    const result = await this.#execute(
       {
         type: 'isolated',
         lease: project.lease,
         source: { path: project.entry, text: '' },
+        runId,
         preview: '',
       },
-      undefined,
+      signal,
       project,
     )
+    return result.requestId
   }
   async #execute(
     action: LocalCommand,
