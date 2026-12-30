@@ -1,6 +1,7 @@
 import type { GitSummary } from '../contracts'
 
-export type RepositoryTab = 'changes' | 'history' | 'branches'
+export type RepositoryTab = 'changes' | 'history' | 'branches' | 'remote'
+export type * from './remotes'
 export type GitDistribution = 'system' | 'bundled' | 'missing'
 export type RepositoryBranch = { name: string; head: string; active: boolean; upstream?: string }
 export type RepositoryOverview = GitSummary & {

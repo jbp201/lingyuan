@@ -80,6 +80,8 @@ async function verifyLayout(root: Root) {
 
 export type GitInvocation = {
   input?: string | Buffer
+  /** For configuration policy checks, expose only a match, never the value. */
+  presenceOnly?: boolean
   optional?: boolean
   index?: string
   identity?: GitIdentity
@@ -112,6 +114,7 @@ async function execute(root: Root, reader: Reader, args: string[], options: GitI
   // Consult effective configuration solely for policy and identity. Commands
   // that can write use the isolated environment shared with the Git viewer.
   const effective = !!options.effective
+  if (options.presenceOnly && args[0] !== 'config') throw unsupported()
   if (effective && args[0] !== 'config' && args[0] !== 'check-attr') throw unsupported()
   const flags = effective
     ? ['--no-pager', '--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonitor=false']
@@ -150,7 +153,7 @@ async function execute(root: Root, reader: Reader, args: string[], options: GitI
       env,
       windowsHide: true,
       shell: false,
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: ['pipe', options.presenceOnly ? 'ignore' : 'pipe', 'pipe'],
     })
     const chunks: Buffer[] = []
     let size = 0,
@@ -165,15 +168,15 @@ async function execute(root: Root, reader: Reader, args: string[], options: GitI
       20_000,
     )
     child.on('error', () => stop(new Error('无法启动本机 Git，请确认安装后重试。')))
-    child.stdout.on('data', (chunk: Buffer) => {
+    child.stdout?.on('data', (chunk: Buffer) => {
       if (failure) return
       size += chunk.length
       if (size > (options.limit ?? 2 * 1024 * 1024)) stop(new Error('Git 输出超过审阅容量，请分批操作。'))
       else chunks.push(chunk)
     })
     // Do not echo paths, local configuration or arbitrary Git output into UI.
-    child.stderr.resume()
-    child.stdin.on('error', (error: NodeJS.ErrnoException) => {
+    child.stderr?.resume()
+    child.stdin?.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code !== 'EPIPE') stop(new Error('无法向本机 Git 传递审阅内容。'))
     })
     child.on('close', (code) => {
@@ -182,12 +185,12 @@ async function execute(root: Root, reader: Reader, args: string[], options: GitI
         reject(failure)
         return
       }
-      if (code === 0) resolve(Buffer.concat(chunks))
+      if (code === 0) resolve(options.presenceOnly ? Buffer.from([1]) : Buffer.concat(chunks))
       else if (code === 1 && options.optional) resolve(Buffer.alloc(0))
       else reject(new Error('Git 未能完成本地操作，请核对仓库、行尾设置和文件权限后刷新。'))
     })
-    if (options.input === undefined) child.stdin.end()
-    else child.stdin.end(options.input)
+    if (options.input === undefined) child.stdin?.end()
+    else child.stdin?.end(options.input)
   })
   await verifyRoot(root)
   return result
@@ -200,16 +203,22 @@ const commitHooks = [
   'post-commit',
   'reference-transaction',
 ]
-type GitOperation = GitIntent['kind'] | 'branch' | 'checkout'
+type GitOperation = GitIntent['kind'] | 'branch' | 'checkout' | 'remote' | 'push' | 'advance'
 async function verifyHooks(root: Root, custom: string | undefined, kind: GitOperation, events: string[]) {
   const watched =
     kind === 'commit'
       ? [...commitHooks, 'post-index-change']
-      : kind === 'branch'
-        ? ['reference-transaction']
-        : kind === 'checkout'
-          ? ['post-index-change', 'reference-transaction', 'post-checkout']
-          : ['post-index-change']
+      : kind === 'push'
+        ? ['reference-transaction', 'pre-push']
+        : kind === 'advance'
+          ? ['post-index-change', 'reference-transaction', 'post-merge']
+          : kind === 'remote'
+            ? ['reference-transaction']
+            : kind === 'branch'
+              ? ['reference-transaction']
+              : kind === 'checkout'
+                ? ['post-index-change', 'reference-transaction', 'post-checkout']
+                : ['post-index-change']
   if (events.some((event) => watched.includes(event.toLowerCase())))
     throw new Error('Git 配置了相关钩子。为保留项目检查，请用原有 Git 工具执行。')
   if (custom === '/dev/null') return
@@ -278,7 +287,7 @@ async function policies(root: Root, reader: Reader, kind: GitOperation) {
 
 export async function ordinaryRef(root: Root, ref: string) {
   if (
-    !ref.startsWith('refs/heads/') ||
+    (!ref.startsWith('refs/heads/') && !ref.startsWith('refs/remotes/')) ||
     ref.split('/').some((part) => !part || part === '.' || part === '..')
   )
     throw unsupported()

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Archive,
@@ -6,7 +6,7 @@ import {
   FilePlus2,
   Folder,
   FolderOpen,
-  FolderUp,
+  GitFork,
   MessageSquare,
   Trophy,
   Trash2,
@@ -16,6 +16,8 @@ import { openFolders } from '../folders/state'
 import type { CodeState, CodeWorkspace } from './workspace'
 import type { LocalCard } from './sandbox'
 import { templates, type Template } from './templates'
+import './repository/home.css'
+const Clone = lazy(() => import('./repository/Clone'))
 
 interface HomeProps {
   state: CodeState
@@ -135,6 +137,9 @@ function CreateProject({
 export function CodeHome({ workspace, state, perform }: HomeProps) {
   const zip = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<Template>()
+  const [cloning, clone] = useState(false)
+  const [expanded, expand] = useState(false)
+  const busy = state.opening || state.writing
   const [removing, remove] = useState<LocalCard>()
   useEffect(() => {
     void workspace.refreshRecent().catch((error) => workspace.notice(error))
@@ -147,11 +152,11 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
             <h1>代码工作台</h1>
             <p>
               {workspace.desktop
-                ? '打开本机文件夹，或从独立沙盒开始。'
+                ? '打开本机文件夹，或在独立沙盒中新建项目。'
                 : '在本机沙盒编辑、预览和运行代码。'}
             </p>
           </div>
-          <div className="lyc-actions">
+          <div className="lyc-actions lyc-home-actions">
             <input
               ref={zip}
               type="file"
@@ -167,22 +172,40 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
                   })
               }}
             />
-            <button className="lyc-button" onClick={() => zip.current?.click()}>
-              <Archive />
-              导入 ZIP
-            </button>
-            {workspace.desktop ? (
-              <button className="lyc-button lyc-primary" onClick={() => perform(() => workspace.choose())}>
+            {workspace.desktop && (
+              <button
+                type="button"
+                className="lyc-button lyc-primary"
+                disabled={busy}
+                onClick={() => perform(() => workspace.choose())}
+              >
                 <FolderOpen />
                 打开文件夹
               </button>
-            ) : (
-              <button
-                className="lyc-button lyc-primary"
-                onClick={() => setPending(templates.find((t) => t.id === 'blank'))}
-              >
-                <FolderUp />
-                新建项目
+            )}
+            <button
+              type="button"
+              data-code-template="blank"
+              className={'lyc-button' + (workspace.desktop ? '' : ' lyc-primary')}
+              disabled={busy}
+              onClick={() => setPending(templates.find((t) => t.id === 'blank'))}
+            >
+              <FilePlus2 />
+              新建空白项目
+            </button>
+            <button
+              type="button"
+              className="lyc-button"
+              disabled={busy}
+              onClick={() => zip.current?.click()}
+            >
+              <Archive />
+              导入 ZIP
+            </button>
+            {workspace.desktop && (
+              <button type="button" className="lyc-button" disabled={busy} onClick={() => clone(true)}>
+                <GitFork />
+                克隆仓库
               </button>
             )}
           </div>
@@ -229,27 +252,6 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
           </section>
         )}
         <section>
-          <h2>从模板开始</h2>
-          <div className="lyc-samples">
-            {templates.map((template) => (
-              <button
-                type="button"
-                key={template.id}
-                data-code-template={template.id}
-                className="lyc-template"
-                onClick={() => setPending(template)}
-              >
-                <Example id={template.id} />
-                <span className="lyc-template-title">
-                  {template.name}
-                  <ArrowUpRight size={15} />
-                </span>
-                <small>{template.description}</small>
-              </button>
-            ))}
-          </div>
-        </section>
-        <section>
           <h2>
             本机沙盒 <span>{state.recent.length}</span>
           </h2>
@@ -279,11 +281,46 @@ export function CodeHome({ workspace, state, perform }: HomeProps) {
           ) : (
             <div className="lyc-empty-local">
               <Folder size={18} />
-              <span>新建或导入的项目会保存在这里。仅支持 UTF-8 源码，最多 600 个文件、16 MiB。</span>
+              <span>
+                新建和导入的项目保存在本机沙盒，可导出 ZIP。支持 UTF-8 源码，最多 600 个文件、16 MiB。
+              </span>
             </div>
           )}
         </section>
+        <details className="lyc-home-templates" onToggle={(event) => expand(event.currentTarget.open)}>
+          <summary>
+            <ChevronRight size={16} />
+            模板<small>{templates.length - 1}</small>
+          </summary>
+          {expanded && (
+            <div className="lyc-samples">
+              {templates
+                .filter((t) => t.id !== 'blank')
+                .map((template) => (
+                  <button
+                    type="button"
+                    key={template.id}
+                    data-code-template={template.id}
+                    className="lyc-template"
+                    onClick={() => setPending(template)}
+                  >
+                    <Example id={template.id} />
+                    <span className="lyc-template-title">
+                      {template.name}
+                      <ArrowUpRight size={15} />
+                    </span>
+                    <small>{template.description}</small>
+                  </button>
+                ))}
+            </div>
+          )}
+        </details>
       </div>
+      {cloning && (
+        <Suspense fallback={null}>
+          <Clone workspace={workspace} close={() => clone(false)} />
+        </Suspense>
+      )}
       {pending && (
         <CreateProject workspace={workspace} template={pending} close={() => setPending(undefined)} />
       )}

@@ -1,5 +1,11 @@
 import type { TurnPlan, TurnQuery, TurnReport, TurnSelection } from './turns/contracts'
 import type {
+  ClonePlan,
+  CloneReceipt,
+  RemoteIntent,
+  RemoteOverview,
+  RemotePlan,
+  RemoteReceipt,
   RepositoryCommit,
   RepositoryHistory,
   RepositoryIntent,
@@ -205,6 +211,9 @@ export interface CommandResult {
 type Bound = { lease: string }
 interface Calls {
   choose: [{ scope?: string; expectedId?: string }, WorkspaceProject | null]
+  clonePrepare: [{ scope: string; url: string }, ClonePlan | null]
+  cloneApply: [{ scope: string; id: string }, CloneReceipt]
+  cloneCancel: [{ scope: string; id: string }, void]
   recentFolders: [{ scope: string }, DesktopFolder[]]
   reopenFolder: [{ scope: string; id: string }, WorkspaceProject]
   forgetFolder: [{ scope: string; id: string }, void]
@@ -231,6 +240,11 @@ interface Calls {
   repositoryPrepare: [Bound & { intent: RepositoryIntent }, RepositoryPlan]
   repositoryTransition: [Bound & { id: string; path: string }, string]
   repositoryApply: [Bound & { id: string }, RepositoryReceipt]
+  repositoryRemotes: [Bound, RemoteOverview]
+  remotePrepare: [Bound & { intent: RemoteIntent }, RemotePlan]
+  remoteTransition: [Bound & { id: string; path: string }, string]
+  remoteApply: [Bound & { id: string }, RemoteReceipt]
+  remoteStop: [Bound & { id: string }, void]
   gitPatch: [Bound & { path: string; layer: GitLayer }, GitPatch]
   gitFileHistory: [Bound & { path: string }, GitFileHistory]
   gitFileSnapshot: [Bound & { path: string; id: string; index: number }, SourceFile]

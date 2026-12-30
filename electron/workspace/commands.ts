@@ -191,7 +191,7 @@ export async function planCommand(root: Root, input: WorkspaceCommand, runId?: s
   return prepared
 }
 
-function terminate(child: ChildProcess) {
+export function terminate(child: ChildProcess) {
   if (!child.pid || child.exitCode !== null) return
   if (windows && process.env.SystemRoot) {
     const taskkill = spawn(

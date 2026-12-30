@@ -15,6 +15,9 @@ import type {
   GitLayer,
   GitMessage,
   GitPlan,
+  ClonePlan,
+  RemoteIntent,
+  RemotePlan,
   RepositoryIntent,
   RepositoryPlan,
   RepositoryTab,
@@ -36,6 +39,7 @@ import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
 import { projectTools } from './tools'
 import { afterCheckout, checkDrafts } from './repository/editor'
+import { address, endpointURL, localRequest } from './repository/remotes'
 
 export type { WorkspaceContext } from './contracts'
 export interface BufferTab extends SourceFile {
@@ -87,7 +91,7 @@ export type LocalCommand =
     }
 export interface CodeState {
   project: WorkspaceProject | null
-  repositoryView?: { tab: RepositoryTab; key: string }
+  repositoryView?: { tab: RepositoryTab; key: string; request?: RemoteIntent }
   repositoryBranch?: string
   /** Selections stay in memory for this lease and are never included in editor layout or tool context. */
   contextParts: ContextPart[]
@@ -157,6 +161,8 @@ export class CodeWorkspace {
   #detach?: () => void
   #running?: AbortController
   #repositoryPlan?: string
+  #remotePlan?: string
+  #clonePlan?: { id: string; proof: string }
   #turnPlans = new WeakMap<TurnPlan, { lease: string; id: string; paths: string[] }>()
   #redoing?: AbortController
   #opening = false
@@ -551,6 +557,106 @@ export class CodeWorkspace {
   }
   closeRepository() {
     this.#set({ repositoryView: undefined })
+  }
+  showRemoteRequest(intent: RemoteIntent, lease = this.#lease()) {
+    if (this.assertCurrent(lease).kind !== 'desktop') throw Error('请先打开电脑上的项目文件夹。')
+    const request = localRequest(intent)
+    this.#set({ repositoryView: { tab: 'remote', key: crypto.randomUUID(), request } })
+  }
+  repositoryRemotes(lease = this.#lease()) {
+    return this.#call({ type: 'repositoryRemotes', lease })
+  }
+  #gitAvailable() {
+    if (this.#disposed || !this.desktop) throw Error('请在当前电脑端操作。')
+    if (this.#opening || this.#state.running || this.#state.writing) throw Error('请先等待当前操作结束。')
+  }
+  async prepareRemote(intent: RemoteIntent, lease = this.#lease()) {
+    this.#gitAvailable()
+    if (this.assertCurrent(lease).kind !== 'desktop') throw Error('请先打开电脑上的项目文件夹。')
+    const request = localRequest(intent)
+    const plan = await this.#call({ type: 'remotePrepare', intent: request, lease })
+    try {
+      checkDrafts(this.#state.tabs, plan.files)
+    } catch (error) {
+      await this.discard(plan)
+      throw error
+    }
+    this.#remotePlan = JSON.stringify(plan)
+    return plan
+  }
+  remoteTransition(plan: RemotePlan, path: string) {
+    return this.#call({
+      type: 'remoteTransition',
+      lease: plan.lease,
+      id: plan.id,
+      path: relativeName(path),
+    })
+  }
+  async stopRemote(plan: RemotePlan) {
+    if (this.project?.lease === plan.lease)
+      await this.#call({ type: 'remoteStop', id: plan.id, lease: plan.lease })
+  }
+  async applyRemote(plan: RemotePlan) {
+    const { lease } = plan
+    this.#gitAvailable()
+    if (this.assertCurrent(lease).kind !== 'desktop' || this.#remotePlan !== JSON.stringify(plan))
+      throw Error('请重新核对远程操作。')
+    const tabs = this.#state.tabs
+    checkDrafts(tabs, plan.files)
+    this.#remotePlan = undefined
+    this.#set({ writing: true, error: '' })
+    if (plan.kind === 'advance') this.#focus++
+    try {
+      const receipt = await this.#call({ type: 'remoteApply', id: plan.id, lease })
+      if (receipt.kind === 'advance') {
+        try {
+          const { update, notice } = await afterCheckout(this, lease, receipt.files, tabs)
+          this.#set(update)
+          if (notice) receipt.notice = notice
+          await this.refresh()
+        } catch {
+          receipt.notice = '快进已完成，请重新打开项目核对工作文件。'
+        }
+      }
+      return receipt
+    } finally {
+      if (this.project?.lease === lease) this.#set({ writing: false })
+    }
+  }
+  async prepareClone(url: string) {
+    this.#gitAvailable()
+    const checked = endpointURL(address(url))
+    this.#set({ writing: true })
+    try {
+      const plan = await this.#host.workspace!({ type: 'clonePrepare', scope: this.#scope, url: checked })
+      if (plan && this.#disposed) {
+        await this.cancelClone(plan)
+        throw Error('资料空间已切换。')
+      }
+      this.#clonePlan = plan ? { id: plan.id, proof: JSON.stringify(plan) } : undefined
+      return plan
+    } finally {
+      this.#set({ writing: false })
+    }
+  }
+  async cancelClone(plan: Pick<ClonePlan, 'id'>) {
+    if (this.#clonePlan?.id === plan.id) this.#clonePlan = undefined
+    await this.#host.workspace?.({ type: 'cloneCancel', scope: this.#scope, id: plan.id })
+  }
+  async applyClone(plan: ClonePlan) {
+    this.#gitAvailable()
+    if (!this.#clonePlan || this.#clonePlan.proof !== JSON.stringify(plan))
+      throw Error('请重新核对克隆目标。')
+    this.#set({ writing: true })
+    try {
+      const receipt = await this.#host.workspace!({ type: 'cloneApply', scope: this.#scope, id: plan.id })
+      if (this.#disposed) throw Error('资料空间已切换。')
+      void this.refreshRecent().catch(() => {})
+      return receipt
+    } finally {
+      this.#clonePlan = undefined
+      this.#set({ writing: false })
+    }
   }
   async repositoryOverview(lease = this.#lease()) {
     const value = await this.#call({ type: 'repositoryOverview', lease })
@@ -1206,6 +1312,7 @@ export class CodeWorkspace {
   }
   dispose() {
     this.#onHide()
+    if (this.#clonePlan) void this.cancelClone(this.#clonePlan).catch(() => {})
     this.#redoing?.abort()
     this.#disposed = true
     if (typeof window !== 'undefined') {

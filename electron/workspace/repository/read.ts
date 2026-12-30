@@ -19,7 +19,7 @@ const branchLimit = 500
 export const maxPaths = 1200
 const hidden = /[\p{Cc}\p{Cf}\p{Cs}]/u
 const unsafeHistory = () => Error('无法完整读取这段提交记录，请刷新或在原 Git 工具中查看。')
-function safeText(input: string, limit = 240) {
+export function safeText(input: string, limit = 240) {
   const clean = input
     .replace(/\r\n?/g, '\n')
     .replace(/[^\P{Cc}\n\t]|[\p{Cf}\p{Cs}]/gu, '')

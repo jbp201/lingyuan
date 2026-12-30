@@ -14,13 +14,16 @@ import { gitSummary, gitPatch, gitFileHistory, gitFileSnapshot } from './git'
 import { LocalGitReview } from './git-review'
 import { overview, RepositoryLog } from './repository/read'
 import { BranchActions } from './repository/write'
+import { RemoteActions } from './repository/remote'
+import { remoteOverview } from './repository/remote-policy'
+import { CloneActions } from './repository/clone'
 import { DesktopFolders, presentFolder } from './folders'
 import { saveDelivery } from './delivery'
 
 export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src/code/contracts'
 
 export interface WorkspaceOptions {
-  chooseDirectory: () => Promise<string | null>
+  chooseDirectory: (purpose?: 'clone') => Promise<string | null>
   activeScope?: () => string
   chooseDelivery?: (defaultPath: string) => Promise<string | null>
   emit: (event: WorkspaceOutput) => void
@@ -36,6 +39,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         git: LocalGitReview
         log: RepositoryLog
         branches: BranchActions
+        remote: RemoteActions
         owner: string
       }
     | undefined
@@ -46,10 +50,17 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
   const edits = new Map<string, ChangePlan>()
   const gitLists = new Map<string, { path: string; commits: string[] }>()
   const commands = new Map<string, Awaited<ReturnType<typeof planCommand>>>()
+  const clones = new CloneActions(
+    requireScope,
+    () => options.chooseDirectory('clone'),
+    () => current?.root,
+  )
   function clear() {
     for (const control of executions.values()) control.abort()
     current?.git.dispose()
     current?.branches.clear()
+    current?.remote.clear()
+    clones.clear()
     current?.log.clear()
     current = undefined
     closing = undefined
@@ -83,6 +94,9 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       const owner = action.scope ?? 'guest'
       requireScope(owner)
       const folders = new DesktopFolders(options.vault, owner, () => requireScope(owner))
+      if (action.type === 'clonePrepare') return clones.prepare(owner, action.url)
+      if (action.type === 'cloneApply') return clones.apply(owner, action.id, (root) => folders.store(root))
+      if (action.type === 'cloneCancel') return clones.cancel(owner, action.id)
       if (action.type === 'recentFolders') return (await folders.list()).map(presentFolder)
       if (action.type === 'forgetFolder') {
         if (current?.root.project.id === action.id) throw new Error('请先关闭正在使用的文件夹。')
@@ -116,11 +130,12 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         git: new LocalGitReview(root),
         log: new RepositoryLog(root),
         branches: new BranchActions(root, () => validate(root.project.lease)),
+        remote: new RemoteActions(root, () => validate(root.project.lease)),
       }
       return presentFolder(root.project)
     }
     if (action.type === 'close' && current?.root.project.lease === action.lease) return clear()
-    const { root, journal, git, log, branches } = validate(action.lease)
+    const { root, journal, git, log, branches, remote } = validate(action.lease)
     await verifyRoot(root)
     validate(action.lease)
     const read = async (path: string) => (await readDisk(root, relativeName(path)))?.document ?? null
@@ -189,6 +204,29 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       }
       case 'repositoryPrepare':
         return branches.prepare(action.intent)
+      case 'repositoryRemotes': {
+        const value = await remoteOverview(root)
+        validate(action.lease)
+        return value
+      }
+      case 'remotePrepare':
+        return remote.prepare(action.intent)
+      case 'remoteTransition':
+        return remote.preview(action.id, action.path)
+      case 'remoteApply': {
+        const result = await remote.apply(action.id)
+        const live = validate(action.lease)
+        if (result.kind === 'advance') {
+          log.clear()
+          branches.clear()
+          edits.clear()
+          commands.clear()
+          gitLists.clear()
+          git.dispose()
+          live.git = new LocalGitReview(root)
+        }
+        return result
+      }
       case 'repositoryTransition':
         return branches.preview(action.id, action.path)
       case 'repositoryApply': {
@@ -252,6 +290,7 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
         commands.delete(action.planId)
         git.discard(action.planId)
         branches.discard(action.planId)
+        remote.discard(action.planId)
         return
       case 'undo':
         return journal.undo(action.id, action.reviewed)
@@ -283,9 +322,20 @@ export function createWorkspaceService(options: WorkspaceOptions): WorkspacePort
       executions.get(action.requestId)?.abort()
       return undefined as WorkspaceReply<A>
     }
+    if (action.type === 'cloneCancel') {
+      requireScope(action.scope)
+      clones.cancel(action.scope, action.id)
+      return undefined as WorkspaceReply<A>
+    }
+    if (action.type === 'remoteStop') {
+      validate(action.lease).remote.stop(action.id)
+      return undefined as WorkspaceReply<A>
+    }
     if (action.type === 'close' && current?.root.project.lease === action.lease) {
       // The native picker may still be awaiting a decision when the renderer leaves its scope.
       closing = action.lease
+      current?.remote.clear()
+      clones.clear()
       for (const control of executions.values()) control.abort()
     }
     const request = structuredClone(action)

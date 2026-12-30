@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronRight,
+  Cloud,
   FileClock,
   Files,
   GitBranch,
@@ -26,6 +27,7 @@ import type {
 } from './contracts'
 import { Branches, ConfirmBranch, Initialize } from './Branches'
 import { History, problem } from './History'
+import { RemotePanel } from './RemotePanel'
 import './repository.css'
 
 interface Props {
@@ -40,6 +42,7 @@ const tabs = [
   ['changes', '变更', Files],
   ['history', '历史', HistoryIcon],
   ['branches', '分支', GitBranch],
+  ['remote', '远程', Cloud],
 ] as const
 function summary(r: RepositoryReceipt) {
   if (r.kind === 'init') return '已创建本地仓库，初始分支为「' + r.branch + '」。'
@@ -56,6 +59,7 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
   const project = state.project!
   const lease = project.lease
   const [tab, choose] = useState<RepositoryTab>(initial)
+  const [request, forget] = useState(state.repositoryView?.request)
   const [data, show] = useState<RepositoryOverview>()
   const [selected, select] = useState<Comparison>()
   const [comparison, view] = useState<Comparison>()
@@ -177,7 +181,11 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
             className="lyr-current"
             type="button"
             title="查看本地分支"
-            onClick={() => choose('branches')}
+            disabled={busy}
+            onClick={() => {
+              forget(undefined)
+              choose('branches')
+            }}
           >
             <GitBranch size={16} />
             <bdi>{data.branch}</bdi>
@@ -225,6 +233,7 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
               aria-pressed={id === tab}
               disabled={busy}
               onClick={() => {
+                forget(undefined)
                 choose(id)
                 issue('')
                 notice('')
@@ -324,6 +333,21 @@ export default function RepositoryDesk({ workspace, state, initial, open, timeli
           )}
           {tab === 'branches' && (
             <Branches overview={data} busy={busy} prepare={(intent) => void prepare(intent)} />
+          )}
+          {tab === 'remote' && (
+            <RemotePanel
+              workspace={workspace}
+              lease={lease}
+              busy={busy}
+              overview={data}
+              request={request}
+              refresh={() => void load()}
+              done={(result) => {
+                forget(undefined)
+                notice([result.message, result.notice].filter(Boolean).join(' '))
+                void load()
+              }}
+            />
           )}
         </>
       ) : (

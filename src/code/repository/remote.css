@@ -1,0 +1,236 @@
+.lyr-remotes {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 3px 16px;
+  overflow-wrap: anywhere;
+}
+.lyr-remote-head,
+.lyr-endpoint,
+.lyr-ack,
+.lyr-remote-actions button,
+.lyr-sync-count,
+.lyr-sync-count span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+}
+.lyr-remote-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.lyr-remote-head h3,
+.lyr-connect h3 {
+  font-size: 15px;
+  font-weight: 620;
+}
+.lyr-connect {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin: 3px 0 12px;
+}
+.lyr-connect section,
+.lyr-endpoint-field,
+.lyr-endpoint-field label,
+.lyr-connect label,
+.lyr-endpoint span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.lyr-connect section:first-child {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.lyr-connect section:only-child {
+  grid-column: 1/-1;
+  max-width: 630px;
+}
+.lyr-connect label,
+.lyr-endpoint-field label {
+  gap: 5px;
+  font-weight: 570;
+}
+.lyr-connect label .lyc-input,
+.lyr-endpoint-field .lyc-input {
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 400;
+  padding-inline: 10px;
+}
+.lyr-endpoint-field button,
+.lyr-connect .text-btn {
+  justify-self: start;
+}
+.lyr-endpoint {
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.lyr-endpoint svg,
+.lyr-remote-actions svg {
+  flex: none;
+  color: var(--accent);
+}
+.lyr-endpoint span {
+  gap: 1px;
+}
+.lyr-endpoint span > bdi {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lyr-endpoint strong bdi,
+.lyr-endpoint span > bdi {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+.lyr-direction {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.lyr-direction > div {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+.lyr-direction dt,
+.lyr-direction code,
+.lyr-access,
+.lyr-commits code,
+.lyr-remote-review small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lyr-direction dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.lyr-direction dd code {
+  font-family: var(--mono, monospace);
+}
+.lyr-sync-count {
+  color: var(--accent);
+  font-size: 12px;
+}
+.lyr-sync-count span {
+  gap: 4px;
+}
+.lyr-remote-actions button {
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 13px;
+  color: var(--text);
+}
+.lyr-remote-actions button span {
+  display: grid;
+  gap: 3px;
+}
+.lyr-remote-actions button:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+.lyr-remote-actions button:disabled {
+  opacity: 0.5;
+}
+.lyr-commits {
+  margin: 8px 0 2px;
+  padding: 7px 10px;
+  max-height: 24dvh;
+  overflow: auto;
+  background: var(--panel);
+  list-style: none;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.lyr-commits li {
+  display: flex;
+  gap: 10px;
+  padding-block: 4px;
+}
+.lyr-commits code {
+  flex: none;
+}
+.lyr-ack {
+  font-size: 13px;
+  cursor: pointer;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.lyr-ack input {
+  flex: none;
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.lyr-remote-review .lyc-error {
+  overflow-wrap: anywhere;
+}
+.lyr-remotes .lyc-error {
+  color: var(--danger);
+  padding-block: 7px;
+}
+@media (max-width: 730px) {
+  .lyr-connect {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  .lyr-connect section:first-child {
+    padding: 11px;
+  }
+  .lyr-remote-actions button {
+    padding: 9px 11px;
+  }
+  .lyr-remote-head {
+    align-items: flex-start;
+  }
+  .lyr-remote-head > div {
+    flex: 1;
+    min-width: 156px;
+  }
+  .lyr-remote-head .btn,
+  .lyr-remotes .btn,
+  .lyr-remote-review .btn {
+    min-height: 40px;
+  }
+  .lyr-remote-review .lyr-direction > div {
+    grid-template-columns: 4.6em minmax(0, 1fr);
+  }
+  .lyr-remotes {
+    padding-top: 1px;
+  }
+  .lyr-desk .lyr-tabs button {
+    padding-inline: 8px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 391px) {
+  .lyr-desk .lyr-tabs {
+    justify-content: space-between;
+    gap: 1px;
+  }
+  .lyr-desk .lyr-tabs button {
+    padding-inline: 6px;
+  }
+  .lyr-desk .lyr-tabs button > svg {
+    display: none;
+  }
+}
