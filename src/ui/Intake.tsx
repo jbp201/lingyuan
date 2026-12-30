@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { create } from 'zustand'
 import {
   BookOpen,
@@ -48,6 +48,8 @@ import { formatBytes } from '../shared/lan'
 import { IconButton, Modal, Row, Spinner, errorCaption, type Glyph } from './primitives'
 import { QuickEntry, QuickSend, useQuickRecipient } from './QuickSend'
 import { reviewFile } from '../exchange/host'
+import { isAndroid } from '../platform'
+import ShareDraft from '../mobile/share-draft'
 
 type Payload = {
   key: string
@@ -209,10 +211,11 @@ function SharedText({ text: initial, issue, selection, target, after, close }: I
           <small>点选后先生成草稿</small>
         </div>
       )}
+      {isAndroid && !!text.trim() && <ShareDraft text={text} close={close} />}
       {!!text.trim() && (
         <div className="group-list">
           <QuickEntry open={() => send('')} />
-          {existing && (
+          {!isAndroid && existing && (
             <Row
               icon={Plus}
               title="追加到当前输入框"
@@ -220,12 +223,14 @@ function SharedText({ text: initial, issue, selection, target, after, close }: I
               onClick={() => act(() => show({ draft: [ui().draft, text].filter(Boolean).join('\n\n') }))}
             />
           )}
-          <Row
-            icon={MessageCircle}
-            title="另起对话"
-            note="先存成草稿，确认后再发送"
-            onClick={() => act(() => newChat(text))}
-          />
+          {!isAndroid && (
+            <Row
+              icon={MessageCircle}
+              title="另起对话"
+              note="先存成草稿，确认后再发送"
+              onClick={() => act(() => newChat(text))}
+            />
+          )}
           <Row
             icon={FileText}
             title="保存为笔记"
@@ -278,7 +283,9 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
   const [name, setName] = useState('')
   const [indices, toggle] = useState(() => new Set(files.map((_, i) => i)))
   const [problem, error] = useState('')
-  const [busy, wait] = useState(false)
+  const [opening, wait] = useState(false)
+  const [draftBusy, lockDraft] = useState(false)
+  const busy = opening || draftBusy
   const owner = scope()
   const saveName = () => {
     const proposed = name.trim()
@@ -300,7 +307,7 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
     rename(undefined)
     error('')
   }
-  const active = files.filter((_, i) => indices.has(i))
+  const active = useMemo(() => files.filter((_, i) => indices.has(i)), [files, indices])
   if (route !== undefined)
     return (
       <QuickSend
@@ -503,10 +510,19 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
       )}
       {issue && errorCaption(issue)}
       {errorCaption(problem)}
-      {busy && (
+      {opening && (
         <p className="footnote">
           <Spinner /> 正在本机读取所选内容…
         </p>
+      )}
+      {isAndroid && first && (chat || active.length > 10) && (
+        <ShareDraft
+          files={active}
+          text={text}
+          disabled={busy || renaming !== undefined}
+          lock={lockDraft}
+          close={close}
+        />
       )}
       {first && (
         <div className="group-list">
@@ -621,7 +637,8 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
               checkScope()
               go('code')
             })}
-          {chat &&
+          {!isAndroid &&
+            chat &&
             entry(MessageCircle, '带入对话', '所选材料会填入草稿，发送前仍可修改', () => talk(false))}
           {chat && entry(UsersRound, '团队协作', '让多个模型或角色对照同一份材料', () => talk(true))}
           {match(/\.(txt|md|tex|docx|xlsx|pptx|csv|tsv|pdf)$/i) &&

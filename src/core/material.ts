@@ -1,4 +1,4 @@
-import { id, scope, show, toast, ui, newChat } from './app'
+import { id, scope, show, toast, ui, newChat, useStoreStatus } from './app'
 import type { Attachment, Note } from './types'
 import { base64Encode } from '../shared/lan'
 import { rememberOriginal } from '../pdf-plans/draft'
@@ -65,7 +65,29 @@ export async function reviseInChat(itemId: string, title: string) {
   newChat(prompt, { mode: 'execute', skillId })
   selected(file)
 }
-export async function asMaterial(file: File, keepPdf = false): Promise<Attachment> {
+export async function asMaterial(
+  file: File,
+  keepPdf = false,
+  onTruncated = () => toast(file.name + ' 已截取前 12 万字'),
+): Promise<Attachment> {
+  // Scope object identity also catches leaving an account and returning to it
+  // before a slow decoder resolves. Never show an old file name in a new session.
+  const session = useStoreStatus.getState()
+  try {
+    let truncated = false
+    const value = await readMaterial(file, keepPdf, () => {
+      truncated = true
+    })
+    if (useStoreStatus.getState() === session) {
+      if (truncated && session.ready) onTruncated()
+      return value
+    }
+  } catch (e) {
+    if (useStoreStatus.getState() === session) throw e
+  }
+  throw new Error('资料空间已变化，请重新选择材料。')
+}
+async function readMaterial(file: File, keepPdf: boolean, truncate: () => void): Promise<Attachment> {
   const owner = scope()
   const { name, size } = file
   if (size > 50 * 1024 * 1024) throw new Error(name + ' 超过 50 MB')
@@ -97,7 +119,7 @@ export async function asMaterial(file: File, keepPdf = false): Promise<Attachmen
   if (!text.trim()) throw new Error(name + ' 没有找到可读取的文字')
   if (text.length > 120000) {
     text = text.slice(0, 120000) + '\n[仅载入前 12 万字，余下部分未提交。]'
-    toast(name + ' 已截取前 12 万字')
+    truncate()
   }
   const material: Attachment = { id: id(), name, size, text, kind: 'file' }
   if (keepPdf) rememberOriginal(owner, material, bytes)
