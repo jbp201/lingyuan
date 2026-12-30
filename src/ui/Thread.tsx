@@ -49,6 +49,8 @@ import {
   busy,
   changeTask,
   decide,
+  hasTurnOffer,
+  permitTurnFiles,
   forkThread,
   isWaiting,
   notifyThread,
@@ -526,6 +528,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
 }
 export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
   const [note, setNote] = useState('')
+  const [feedback, showFeedback] = useState(false)
   const a = entry.approval
   const isSending = useHub(
     (s) =>
@@ -567,9 +570,10 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
     !request.planStep &&
     !request.windowTask &&
     fileAccess(thread.workspace.access) === 'ask'
+  const turnFiles = !!allowFuture && hasTurnOffer(thread.id, entry.id, a.id)
   if (localWindow && thread.origin) return <p className="footnote">窗口操作需在原电脑确认。</p>
   return (
-    <section className="approval">
+    <section className="approval" data-file-grant={turnFiles || undefined}>
       <div className="row">
         <ShieldCheck size={17} />
         <strong>
@@ -585,6 +589,11 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
                   ? '确认访问外部服务'
                   : '确认修改'}
         </strong>
+        {turnFiles && !feedback && (
+          <button type="button" className="ly-grant-note" onClick={() => showFeedback(true)}>
+            补充反馈
+          </button>
+        )}
       </div>
       <p>{a.summary}</p>
       {a.detail &&
@@ -600,13 +609,18 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
           <pre>{a.detail}</pre>
         ))}
       {thread.origin && <p>此操作将在 {thread.origin.name} 上执行。</p>}
-      <input
-        className="input"
-        placeholder="附加反馈（可选）"
-        maxLength={500}
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-      />
+      {(!turnFiles || feedback) && (
+        <input
+          className="input"
+          autoFocus={turnFiles && feedback}
+          aria-label="附加反馈（可选）"
+          placeholder="附加反馈（可选）"
+          maxLength={500}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      )}
+      {turnFiles && <small className="ly-grant-help">直接改仅限项目文件。命令和 Git 变更仍需确认。</small>}
       <div className="row wrap end">
         <button
           className="btn"
@@ -631,6 +645,16 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
             }}
           >
             本对话直接改
+          </button>
+        )}
+        {turnFiles && (
+          <button
+            type="button"
+            className="btn"
+            title="允许这次和本轮后续文件修改。下一条消息恢复确认。"
+            onClick={() => permitTurnFiles(thread.id, entry.id, a.id, note)}
+          >
+            本轮直接改
           </button>
         )}
         <button

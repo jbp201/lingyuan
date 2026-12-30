@@ -1,0 +1,66 @@
+.ly-edit-grant {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ly-edit-grant svg {
+  flex: none;
+}
+.ly-edit-grant span {
+  min-width: 0;
+}
+.ly-edit-grant button,
+.approval .ly-grant-note {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--accent);
+  padding: 5px 8px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 550;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+}
+.ly-edit-grant button:hover,
+.approval .ly-grant-note:hover {
+  background: var(--hover);
+}
+.approval .ly-grant-help {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 10px 0;
+}
+.approval[data-file-grant] {
+  container-type: inline-size;
+  container-name: approval-files;
+}
+.approval[data-file-grant] .row.wrap.end > .btn:first-child {
+  margin-inline-end: auto;
+}
+@container approval-files (max-width:482px) {
+  .approval[data-file-grant] .row.wrap.end {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .approval[data-file-grant] .row.wrap.end > .btn {
+    width: 100%;
+    padding-inline: 5px;
+    min-height: 40px;
+    font-size: 13px;
+    white-space: normal;
+  }
+}
+@media (pointer: coarse) {
+  .ly-edit-grant button,
+  .approval .ly-grant-note,
+  .approval[data-file-grant] .row.wrap.end > .btn {
+    min-height: 44px;
+  }
+}

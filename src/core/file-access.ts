@@ -1,5 +1,6 @@
 import type { ChatEntry, FileAccess, Thread } from './types'
 import type { Tool } from '../engine'
+import { clearThreadEdits } from './turn-edits'
 import { data, patchThread, scope, show, threadById, ui } from './app'
 
 export const fileAccessOptions = [
@@ -26,6 +27,7 @@ export function chooseAccess(threadId: string | undefined, folderId: string, acc
   const thread = threadById(threadId)
   if (threadId) {
     if (!thread || thread.origin || thread.workspace?.id !== folderId) return false
+    clearThreadEdits(threadId)
     patchThread(threadId, (current) =>
       current.workspace?.id === folderId ? { workspace: { ...current.workspace, access } } : {},
     )
@@ -60,6 +62,7 @@ export function projectAccess(owner: string, thread: Thread, turn: ChatEntry, fo
   }
   return {
     current,
+    mayGrant: () => !manual && current() === 'ask',
     tools(tools: Tool[]): Tool[] {
       // Remove mutations at declaration time. Check again at prepare and execute in case the user
       // changes permission between the request, its approval and the actual workspace operation.

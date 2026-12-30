@@ -88,6 +88,7 @@ import { composerNames as modeLabels, composeModes, requestRoute, taskHint } fro
 import { useAccount } from '../core/models'
 import { commandSkill, skillById } from '../core/skills'
 import { chooseAccess, fileAccess } from '../core/file-access'
+import TurnEditNotice from './TurnEditNotice'
 import { ContextPanel, inspectContext } from './ContextPanel'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
@@ -966,6 +967,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
       {(codePanel || activeCode) && !isRemote && (
         <CodeScope thread={thread} open={codePanel} setOpen={inspectCode} windowTask={ownsWindow} />
       )}
+      {working && !isRemote && <TurnEditNotice run={working.id} />}
       {plainTask?.direct && plainTask.format && (
         <button type="button" className="ly-deliver-mode" onClick={() => quick('auto')}>
           <FileOutput size={16} />

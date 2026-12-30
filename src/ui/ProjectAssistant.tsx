@@ -32,6 +32,7 @@ import { composerNames, composeModes, modeForDraft, requestRoute } from '../core
 import { fileAccess, chooseAccess } from '../core/file-access'
 import { FolderGuideButton } from '../folder-guides/Button'
 import FileAccessSwitch from './FileAccessSwitch'
+import TurnEditNotice from './TurnEditNotice'
 import { useAccount } from '../core/models'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import { useThreadPrivacy } from './ThreadPrivacy'
@@ -625,6 +626,7 @@ export function ProjectAssistant({
             )}
           </div>
         </div>
+        {running && <TurnEditNotice run={running.id} />}
         {mode === 'execute' ? (
           <div className="ly-pa-permission">
             <span>文件权限</span>
