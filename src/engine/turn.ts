@@ -62,6 +62,7 @@ export class TurnReader {
   readonly web = new WebSources()
   private readonly segments = new Map<string, string>()
   private readonly pending = new Map<number, FunctionCall>()
+  private liveSlot: number | undefined
   private readonly items = new Map<number, JsonObject>()
   private readonly tokens: JsonObject = {}
   private text = ''
@@ -72,6 +73,7 @@ export class TurnReader {
   constructor(
     private readonly protocol: Protocol,
     private readonly emit: Emit,
+    private readonly preparing?: (name: string, characters: number, total: number) => void,
   ) {}
 
   private push(field: StreamField, slot: string, value: string, complete = false) {
@@ -85,6 +87,7 @@ export class TurnReader {
     this.emit(field, delta)
   }
   private call(n: number): FunctionCall {
+    this.liveSlot = n
     let row = this.pending.get(n)
     if (!row) {
       row = { id: '', name: '', arguments: '' }
@@ -115,6 +118,7 @@ export class TurnReader {
       )
     }
     this.metadata(data)
+    this.liveSlot = undefined
     switch (this.protocol) {
       case 'chat':
         this.chat(data, event === 'json')
@@ -125,6 +129,10 @@ export class TurnReader {
       case 'anthropic':
         this.anthropic(type, data)
         break
+    }
+    if (this.liveSlot !== undefined && this.preparing) {
+      const call = this.pending.get(this.liveSlot)
+      if (call?.name) this.preparing(call.name, call.arguments.length, this.pending.size)
     }
   }
 

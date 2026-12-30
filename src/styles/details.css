@@ -409,6 +409,19 @@
 }
 .stream-pulse span {
   margin-left: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stream-pulse small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-left: 10px;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-pulse i {
+    animation: none !important;
+  }
 }
 .stream-pulse i {
   width: 6px;

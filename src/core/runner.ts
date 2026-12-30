@@ -11,6 +11,7 @@ import {
 } from './prompt-queue'
 import { folderGuideRule, folderGuideForTurn, withFolderGuide } from '../folder-guides/request'
 import { inputForTurn } from './history'
+import { clearLiveRun, liveEvent } from './live-run'
 import { releaseSupplement, supplementFor } from './supplement'
 import { canRewrite, historyAt, nextPoint } from '../conversation-branches/model'
 import { activityFor } from './activity'
@@ -928,6 +929,9 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     notifyThread(tid)
   }
   const onEvent = (event: RunEvent) => {
+    if (!current()) return
+    liveEvent(event)
+    if (event.type === 'drafting') return
     if (event.type === 'start' && references.length && event.materialChars) {
       const lengths = event.materialChars
       materialRefs = references.map((ref, i) => ({
@@ -1313,6 +1317,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     stopWatching?.()
     if (frame) clearTimeout(frame)
     const live = current()
+    clearLiveRun(runId)
     endTurnEdits(runId)
     active.delete(runId)
     gates.delete(runId)

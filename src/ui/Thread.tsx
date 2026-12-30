@@ -133,6 +133,7 @@ import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coord
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 import ActionTrace from './ActionTrace'
+import LiveRun from './LiveRun'
 import TurnProgress from '../task-progress/TurnProgress'
 import './reply.css'
 const SlideCover = lazy(() => import('../delivery/SlideCover'))
@@ -884,14 +885,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       )}
       {m.plan && <PlanCard entry={m} thread={t} />}
       {!!m.questions?.length && <Questions entry={m} thread={t} />}
-      {!t.sourceUnavailable && m.state === 'running' && !m.text && (
-        <div className="stream-pulse">
-          <i />
-          <i />
-          <i />
-          <span>{m.thinking ? '正在思考' : '正在处理'}</span>
-        </div>
-      )}
+      {!t.sourceUnavailable && m.state === 'running' && <LiveRun entry={m} remote={!!t.origin} />}
       {m.approval && !t.sourceUnavailable && <ApprovalBox key={m.approval.id} entry={m} thread={t} />}
       {failure ? (
         <Suspense fallback={<p className="footnote">{m.error}</p>}>

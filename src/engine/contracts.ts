@@ -363,6 +363,7 @@ export interface RunRequest {
 export type RunEvent = { runId: string; round: number } & (
   | { type: 'start'; model: string; protocol: Protocol; materialChars?: number[] }
   | { type: 'text' | 'reasoning'; delta: string }
+  | { type: 'drafting'; name: string; characters: number; total: number }
   | { type: 'tool'; entry: AuditEntry }
   | { type: 'usage'; receipt: Round }
   | { type: 'context'; omittedMessages: number; omittedChars: number }

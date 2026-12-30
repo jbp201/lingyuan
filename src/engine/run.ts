@@ -231,13 +231,28 @@ export async function runAgent(
         receipt.context = { ...prompt.measure, priorReasoning }
       }
       const fresh = new Set<string>()
-      const reader = new TurnReader(protocol, (type, fragment) => {
-        const separator = !fresh.has(type) && result[type] ? '\n\n' : ''
-        fresh.add(type)
-        const delta = separator + fragment
-        result[type] += delta
-        notify({ type, round, runId: id, delta })
-      })
+      let lastKind = '',
+        lastUpdate = 0,
+        lastCount = -1
+      const reader = new TurnReader(
+        protocol,
+        (type, fragment) => {
+          const separator = !fresh.has(type) && result[type] ? '\n\n' : ''
+          fresh.add(type)
+          const delta = separator + fragment
+          result[type] += delta
+          notify({ type, round, runId: id, delta })
+        },
+        (name, characters, total) => {
+          if (!tools.has(name)) return
+          const now = Date.now()
+          if (name === lastKind && total === lastCount && now - lastUpdate < 240) return
+          lastKind = name
+          lastCount = total
+          lastUpdate = now
+          notify({ type: 'drafting', runId: id, round, name, characters, total })
+        },
+      )
       let turn: Turn
       try {
         turn = await submit({ host, connection, request, signal, body, reader, receipt })
