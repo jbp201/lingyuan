@@ -117,14 +117,46 @@ function part(args: Record<string, unknown>) {
   if (!normalized) throw Error('请提供具体问题。')
   return normalized
 }
+/** Use an exact count only for an explicit one-card request. Counts of
+ * files, slides, audiences or days must not make normal tasks ask questions. */
+export function requestedQuestions(value: string): 2 | 3 | undefined {
+  const text = value
+    .slice(0, 4800)
+    .normalize('NFKC')
+    .replace(/\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|$)/g, ' ')
+    .replace(/[ \t]+/g, '')
+  const sizes = new Set<2 | 3>()
+  for (const part of text.split(/[。！!？?\n]/u)) {
+    if (
+      !/(?:一次(?:性)?|一并|同一张|同时|一起|一张(?:补答|问答)卡).{0,40}(?:问|确认|收集|选择|填写|补充)|(?:询问|提问|问我|请我选|补答).{0,24}(?:一张卡|一次性|放在一起|同一张)/u.test(
+        part,
+      )
+    )
+      continue
+    if (/(?:不(?:要|用|必|能|需)?|无需|别|避免|禁止).{0,9}(?:问|确认|一次|补答)|分开问|逐个问/u.test(part))
+      continue
+    for (const m of part.matchAll(
+      /(?:^|[^0-9一二三四五六七八九十百千万两])([二两三23])(?:个(?:问题|决定)|道题|项(?:问题|决定|需我|需要我|信息|由我|要我|要求我|请我|选择|请|待确认))/gu,
+    ))
+      sizes.add(m[1] === '三' || m[1] === '3' ? 3 : 2)
+  }
+  return sizes.size === 1 ? [...sizes][0] : undefined
+}
+
 export function questionTool(
   wait: (q: TaskQuestion, context: ToolContext) => Promise<string | null>,
   requested?: () => 'create_files' | 'create_work' | undefined,
+  count?: 2 | 3,
 ): Tool {
   return {
     name: 'ask_user',
-    description:
-      '缺少关键决定时暂停并提问。用简短选项，最多一次三项。可多选、自填或留空跳过。不用于权限审批。',
+    description: count
+      ? '用户要求一次问清 ' +
+        count +
+        ' 项。仅提交一张问答卡，question 只写第 1 项，more 中按顺序逐项填写剩下的 ' +
+        (count - 1) +
+        ' 项。收到答复后直接继续原任务。不用于审批。'
+      : '缺少关键决定时暂停并提问。用简短选项，最多一次三项。可多选、自填或留空跳过。不用于权限审批。',
     risk: 'read',
     parameters: {
       type: 'object',
@@ -133,8 +165,11 @@ export function questionTool(
         reason: { type: 'string', maxLength: 320, description: '这些答案将如何影响结果' },
         more: {
           type: 'array',
-          maxItems: 2,
-          description: '可选的第二、三项相关决定。不要拆开重复追问。',
+          maxItems: count ? count - 1 : 2,
+          ...(count && { minItems: count - 1 }),
+          description: count
+            ? '按用户要求依次写第 2 项' + (count === 3 ? '和第 3 项' : '') + '，每项单独一个问题。'
+            : '可选的第二、三项相关决定。不要拆开重复追问。',
           items: {
             type: 'object',
             required: ['question'],
@@ -143,7 +178,7 @@ export function questionTool(
           },
         },
       },
-      required: ['question'],
+      required: count ? ['question', 'more'] : ['question'],
       additionalProperties: false,
     },
     async prepare(args) {

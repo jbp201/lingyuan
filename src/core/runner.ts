@@ -99,6 +99,7 @@ import { forStep, planTool, toolsForStep, planInstruction } from '../plans/tools
 import {
   pendingQuestion,
   titlesOf,
+  requestedQuestions,
   questionInstruction,
   questionTool,
   answerLimit,
@@ -1206,6 +1207,7 @@ async function run(
       questionTool(
         (q, ctx) => waitForInput(tid, runId, q, ctx.signal),
         () => (allowedAfterAnswer() ? wanted : undefined),
+        requestedQuestions(user.text),
       ),
       ...progressTools(user),
       ...(enableTeam(thread, user) && !windowTask
