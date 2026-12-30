@@ -1,4 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -19,6 +30,7 @@ import { MAX_CONTEXT_CHARS } from '../code/context-parts'
 import type { Lines } from '../materials/mentions/project'
 import { numbered, parseLocation, searchText, type Area, type HitList, type Span } from './lines'
 import type { Chosen, Snapshot } from './source'
+import type { ReadingPlace } from './tabs'
 import TextSurface from './TextSurface'
 import { formatBytes } from '../shared/lan'
 const Markdown = lazy(() => import('./Markdown'))
@@ -28,6 +40,8 @@ type Panel = 'find' | 'goto' | 'cite'
 type Props = {
   source: Snapshot
   initial?: Lines
+  place: ReadingPlace
+  readerKey: Ref<(event: KeyboardEvent<HTMLElement>) => void>
   blocked: boolean
   stale: boolean
   narrow: boolean
@@ -52,28 +66,43 @@ function lineStatus(source: Snapshot, lines?: Lines) {
   }
 }
 
-export default function FileView({ source, initial, stale, blocked, quote, edit, copy, narrow }: Props) {
+export default function FileView({
+  source,
+  initial,
+  place,
+  readerKey,
+  stale,
+  blocked,
+  quote,
+  edit,
+  copy,
+  narrow,
+}: Props) {
   const { doc, path } = source
   const lang = languageName(path)
   const markdown = lang === 'Markdown' && doc.blocks.length === 1 && doc.text.length <= 64000
+  const [resume] = useState(() => (initial ? undefined : place.state))
   const [begin] = useState(() => lineStatus(source, initial))
-  const [reading, read] = useState(markdown && !initial)
-  const [manualWrap, setWrap] = useState<boolean>()
+  const [reading, read] = useState(markdown && !initial && (resume?.reading ?? true))
+  const [manualWrap, setWrap] = useState<boolean | undefined>(resume?.wrap)
   const wrap = manualWrap ?? (narrow || lang === '纯文本' || lang === 'Markdown')
-  const [panel, open] = useState<Panel>()
-  const [page, turn] = useState(() => doc.pageOf(begin.picked?.area.from ?? 0))
-  const [selection, pick] = useState<Picked | undefined>(begin.picked)
-  const [focus, setFocus] = useState<Span | undefined>(begin.picked?.area)
+  const [panel, open] = useState<Panel | undefined>(resume?.finding ? 'find' : undefined)
+  const [page, turn] = useState(() => resume?.page ?? doc.pageOf(begin.picked?.area.from ?? 0))
+  const [selection, pick] = useState<Picked | undefined>(resume?.picked ?? begin.picked)
+  const [focus, setFocus] = useState<Span | undefined>(
+    resume?.picked?.area ?? resume?.focus ?? begin.picked?.area,
+  )
   const [location, setLocation] = useState('')
   const [problem, alert] = useState(begin.issue ?? '')
-  const [term, find] = useState('')
-  const [exact, matchCase] = useState(false)
+  const [term, find] = useState(resume?.term ?? '')
+  const [exact, matchCase] = useState(resume?.exact ?? false)
   const [pending, wait] = useState(false)
   const [hits, setHits] = useState<HitList>()
-  const [i, move] = useState(0)
+  const [i, move] = useState(resume?.hit ?? 0)
+  const resuming = useRef(resume?.finding && resume.hit !== undefined)
   const area = selection?.area
-  const anchor = useRef<number | undefined>(undefined)
-  const near = useRef(area?.from ?? 0)
+  const anchor = useRef<number | undefined>(resume?.anchor)
+  const near = useRef(resume?.near ?? area?.from ?? 0)
   const input = useRef<HTMLInputElement>(null)
   const active = useRef<HTMLElement>(null)
   const base = doc.blocks[page]
@@ -99,7 +128,29 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
   const selected = !!area && area.to > area.from
   const range = area?.lines
   const tag = range ? numbered(range) : ''
+  useLayoutEffect(() => {
+    // Never save an extracted Markdown string, a modal, a search closure
+    // or any pending quote. Only plain source offsets can be replayed.
+    const picked =
+      selection && !selection.display && selection.kind !== 'rendered'
+        ? { area: selection.area, exact: selection.exact, kind: selection.kind }
+        : undefined
+    place.state = {
+      reading,
+      wrap: manualWrap,
+      page,
+      picked,
+      focus,
+      anchor: anchor.current,
+      near: near.current,
+      term,
+      exact,
+      finding: panel === 'find',
+      hit: hits?.count ? i : resuming.current ? resume?.hit : undefined,
+    }
+  })
   function aim(p: Picked) {
+    if (reading) place.raw = undefined
     pick(p)
     setFocus(p.area)
     turn(doc.pageOf(p.area.from))
@@ -165,6 +216,7 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
     anchor.current = undefined
   }
   function showPanel(next: Panel) {
+    resuming.current = false
     if (next !== 'find') setLocation(tag.replace(/^L/, ''))
     sourceView()
     alert('')
@@ -175,6 +227,7 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
     })
   }
   function closePanel() {
+    resuming.current = false
     open(undefined)
     alert('')
     active.current?.focus({ preventScroll: true })
@@ -191,6 +244,7 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
       closePanel()
     }
   }
+  useImperativeHandle(readerKey, () => hotkey)
   function useHit(list: HitList, index: number) {
     const hit = list.at(index)
     move(index)
@@ -210,7 +264,11 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
         .then((result) => {
           if (task.signal.aborted) return
           setHits(result)
-          if (result.count) applyHit.current(result, result.index)
+          // Rebuild marks only for the active file. A previous search
+          // must not pull a manually scrolled reader back to the hit.
+          if (resuming.current && resume?.hit !== undefined && resume.hit < result.count) move(resume.hit)
+          else if (result.count) applyHit.current(result, result.index)
+          resuming.current = false
         })
         .catch((e) => {
           if (!task.signal.aborted) alert(safeError(e))
@@ -244,6 +302,7 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
     if (hits?.count) useHit(hits, (i + delta + hits.count) % hits.count)
   }
   function resetHit() {
+    resuming.current = false
     alert('')
     setHits(undefined)
     move(0)
@@ -298,6 +357,7 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
               aria-pressed={reading}
               onClick={() => {
                 if (reading) return
+                resuming.current = false
                 open(undefined)
                 alert('')
                 read(true)
@@ -447,7 +507,7 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
             </div>
           }
         >
-          <Markdown text={doc.text} onSelect={chooseMarkdown} />
+          <Markdown text={doc.text} onSelect={chooseMarkdown} place={place} />
         </Suspense>
       ) : (
         <TextSurface
@@ -457,6 +517,7 @@ export default function FileView({ source, initial, stale, blocked, quote, edit,
           wrap={wrap}
           matches={highlights}
           focus={focus}
+          place={place}
           onSelect={position}
           onLine={numberedLine}
         />

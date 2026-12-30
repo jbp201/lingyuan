@@ -340,7 +340,8 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
                   thread={thread}
                   narrow={mobile}
                   initialPath={target.files.path}
-                  key={thread.id + '-' + target.files.folder + '-' + target.files.key}
+                  request={target.files}
+                  key={thread.id + '-' + target.files.folder}
                   close={closeWriter}
                   toChat={() => changeTarget({ mobile: 'chat' })}
                 />

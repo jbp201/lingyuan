@@ -1,7 +1,16 @@
-import { Component, createElement, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import {
+  Component,
+  createElement,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Lines } from '../materials/mentions/project'
+import type { ReadingPlace } from './tabs'
 
 type Positioned = {
   node?: { position?: { start: { line: number }; end: { line: number } } }
@@ -59,8 +68,10 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
 export default function Markdown({
   text,
   onSelect,
+  place,
 }: {
   text: string
+  place: ReadingPlace
   onSelect: (lines: Lines, visible: string) => void
 }) {
   const root = useRef<HTMLElement>(null)
@@ -74,6 +85,51 @@ export default function Markdown({
     ),
     [text],
   )
+  useLayoutEffect(() => {
+    const host = root.current!
+    const prior = place.article
+    const blocks = Array.from(host.querySelectorAll<HTMLElement>('[data-first]'))
+    const y = (block: HTMLElement) => block.getBoundingClientRect().top - host.getBoundingClientRect().top
+    let ready = false
+    function resume() {
+      if (ready || !host.clientHeight) return
+      ready = true
+      if (!prior) return
+      const block = blocks[prior.index]
+      host.scrollTop =
+        block && Number(block.dataset.first) === prior.line
+          ? host.scrollTop + y(block) - prior.offset
+          : prior.top
+    }
+    // Anchor to a rendered source block so reflowing between phone
+    // and split views keeps the same passage near the top.
+    function remember() {
+      if (!ready || !host.clientHeight) return
+      let lo = 0,
+        hi = blocks.length
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >>> 1
+        if (y(blocks[mid]) <= 16) lo = mid
+        else hi = mid
+      }
+      const block = blocks[lo]
+      place.article = {
+        index: lo,
+        line: Number(block?.dataset.first) || 0,
+        offset: block ? y(block) : 0,
+        top: host.scrollTop,
+      }
+    }
+    resume()
+    const watcher = new ResizeObserver(resume)
+    watcher.observe(host)
+    host.addEventListener('scroll', remember, { passive: true })
+    return () => {
+      host.removeEventListener('scroll', remember)
+      watcher.disconnect()
+      remember()
+    }
+  }, [place, text])
   useEffect(() => {
     const host = root.current!
     let frame = 0

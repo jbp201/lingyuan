@@ -59,6 +59,7 @@ export default function Navigator({
   const [expanded, setExpanded] = useState(new Set<string>())
   const [path, locate] = useState('')
   const region = useRef<HTMLDivElement>(null)
+  const previous = useRef(active)
   const search = useRef<HTMLInputElement>(null)
   const target = useMemo(() => fileQuery(term), [term])
   const nodes = useMemo(() => listing(tree, mode, expanded, target), [tree, mode, expanded, target])
@@ -94,6 +95,22 @@ export default function Navigator({
     setExpanded((before) => new Set([...before, ...branch]))
     locate(reveal.path)
   }, [reveal])
+  useLayoutEffect(() => {
+    if (previous.current === active) return
+    previous.current = active
+    if (!active) return
+    // Switching a preview should reveal it in the tree without erasing
+    // the user's current directory filter or navigation search.
+    if (flat) {
+      if (nodes.some((item) => item.path === active)) locate(active)
+      return
+    }
+    const folders = parents(active)
+    setExpanded((before) =>
+      folders.every((name) => before.has(name)) ? before : new Set([...before, ...folders]),
+    )
+    locate(active)
+  }, [active, flat, nodes])
   useLayoutEffect(() => {
     if (hidden) return
     const row = region.current?.querySelector<HTMLButtonElement>('[tabindex="0"]')

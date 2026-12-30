@@ -11,6 +11,7 @@ import { minimalSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { syntaxFor } from '../code/syntax'
 import type { Slice, Span } from './lines'
+import type { ReadingPlace } from './tabs'
 
 const syntax = new Compartment()
 const palette = new Compartment()
@@ -53,6 +54,7 @@ export default function TextSurface({
   matches,
   wrap,
   plain = false,
+  place,
   onSelect,
   onLine,
 }: {
@@ -63,6 +65,7 @@ export default function TextSurface({
   matches: Span[]
   wrap: boolean
   plain?: boolean
+  place?: ReadingPlace
   onSelect: (range: Span) => void
   onLine: (n: number, extend: boolean) => void
 }) {
@@ -71,6 +74,7 @@ export default function TextSurface({
   const user = useRef({ onSelect, onLine })
   user.current = { onSelect, onLine }
   const internal = useRef(false)
+  const restore = useRef<ReturnType<EditorView['scrollSnapshot']> | undefined>(undefined)
   useLayoutEffect(() => {
     const host = mount.current
     if (!host) return
@@ -118,6 +122,13 @@ export default function TextSurface({
     const state = EditorState.create({ doc: text.slice(slice.from, slice.to), extensions: components })
     const view = new EditorView({ state, parent: host })
     editor.current = view
+    const prior = place?.raw
+    restore.current = prior && prior.from === slice.from && prior.to === slice.to ? prior.scroll : undefined
+    function remember() {
+      if (!place || !view.scrollDOM.clientHeight) return
+      place.raw = { from: slice.from, to: slice.to, scroll: view.scrollSnapshot() }
+    }
+    if (place) view.scrollDOM.addEventListener('scroll', remember, { passive: true })
     let live = true
     const style = new MutationObserver(() => {
       if (live) view.dispatch({ effects: palette.reconfigure(appearance()) })
@@ -133,6 +144,10 @@ export default function TextSurface({
           /* Plain text remains usable if the optional grammar fails. */
         })
     return () => {
+      if (place) {
+        view.scrollDOM.removeEventListener('scroll', remember)
+        remember()
+      }
       live = false
       editor.current = null
       style.disconnect()
@@ -158,14 +173,16 @@ export default function TextSurface({
   }, [matches, slice, focus])
   useLayoutEffect(() => {
     const view = editor.current
-    if (!view || !focus) return
-    const anchor = Math.max(0, Math.min(view.state.doc.length, focus.from - slice.from))
-    const head = Math.min(view.state.doc.length, Math.max(anchor, focus.to - slice.from))
+    const resume = restore.current
+    restore.current = undefined
+    if (!view || (!focus && !resume)) return
+    const anchor = focus ? Math.max(0, Math.min(view.state.doc.length, focus.from - slice.from)) : 0
+    const head = focus ? Math.min(view.state.doc.length, Math.max(anchor, focus.to - slice.from)) : 0
     internal.current = true
     try {
       view.dispatch({
-        selection: { anchor, head },
-        effects: EditorView.scrollIntoView(anchor, { y: 'center', x: 'nearest' }),
+        selection: focus ? { anchor, head } : undefined,
+        effects: resume ?? EditorView.scrollIntoView(anchor, { y: 'center', x: 'nearest' }),
       })
     } finally {
       internal.current = false
