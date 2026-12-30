@@ -36,7 +36,9 @@ import { useThreadPrivacy } from './ThreadPrivacy'
 import { selectConversation, useConversationModel } from '../core/conversation-model'
 import { markSeen } from '../core/activity'
 import type { CodeWorkspace } from '../code/workspace'
-import type { ChatEntry, ComposerMode } from '../core/types'
+import { chooseSide } from '../writing/state'
+import { usePromptCommands } from './PromptCommands'
+import type { ChatEntry, ComposerMode, FileAccess } from '../core/types'
 import { isAndroid } from '../platform'
 import { IconButton, Mark, Spinner } from './primitives'
 import { Message } from './Thread'
@@ -144,6 +146,39 @@ export function ProjectAssistant({
     if (element.firstElementChild) changes.observe(element.firstElementChild)
     return () => changes.disconnect()
   }, [!!s, t?.id])
+  const pickAccess = (value: FileAccess) => {
+    if (!project || !projectReady(project) || useProjectChat.getState().session?.active !== s?.active)
+      return
+    if (t) chooseAccess(t.id, project.id, value)
+    else if (!s?.active) editCodeDraft({ fileAccess: value })
+  }
+  const chooseModel = () => {
+    if (!useData.getState().bindings.length && !station?.profile) show({ activeDialog: 'login' })
+    else openModels(true)
+  }
+  const commands = usePromptCommands({
+    field: area,
+    thread: t,
+    folder: project?.id,
+    draft: draft.text,
+    disabled: !s || !project || locked || menu || modelMenu || thinking,
+    edit: (text) => editCodeDraft({ text, location: undefined }),
+    access: { value: access, pick: pickAccess },
+    actions: {
+      model: chooseModel,
+      effort: () => setThinking(true),
+      files: onManageContext,
+      git: project?.kind === 'desktop' ? () => workspace.showRepository() : undefined,
+      worktree: project?.kind === 'desktop' ? () => workspace.showRepository('worktrees') : undefined,
+      history: () => toggle(true),
+      side: t
+        ? () => {
+            openThread(t.id)
+            chooseSide(t.id)
+          }
+        : undefined,
+    },
+  })
   if (!s || !project)
     return (
       <div className="loading">
@@ -152,6 +187,7 @@ export function ProjectAssistant({
     )
   const isPrivate = t ? !!t.private : !!draft.local
   const send = () =>
+    commands.submit() ||
     reply.choose(
       draft.text,
       () => void sendRequest(),
@@ -337,6 +373,7 @@ export function ProjectAssistant({
         )}
       </div>
       <div className="ly-pa-compose">
+        {commands.layer}
         {below && (
           <IconButton icon={ChevronsDown} label="滚动到项目回复" onClick={bottom} extra="ly-pa-bottom" />
         )}
@@ -382,6 +419,7 @@ export function ProjectAssistant({
             ref={area}
             rows={2}
             aria-label="项目助手输入"
+            {...commands.attrs}
             placeholder={
               reply.question
                 ? '回答当前问题，或继续补充…'
@@ -390,11 +428,13 @@ export function ProjectAssistant({
                   : '询问项目或描述一项改动…'
             }
             value={draft.text}
-            onChange={(e) =>
+            onChange={(e) => {
+              commands.changed()
               editCodeDraft({ text: e.target.value, location: e.target.value ? draft.location : undefined })
-            }
+            }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+              if (commands.handle(e)) return
               if (e.key === 'Enter' && !e.shiftKey && (!isAndroid || e.ctrlKey)) {
                 e.preventDefault()
                 void send()
@@ -419,11 +459,7 @@ export function ProjectAssistant({
               ref={modelAnchor}
               aria-haspopup="dialog"
               aria-expanded={modelMenu}
-              onClick={() => {
-                if (!useData.getState().bindings.length && !station?.profile)
-                  show({ activeDialog: 'login' })
-                else openModels(true)
-              }}
+              onClick={chooseModel}
               title={binding?.name || '选择模型'}
             >
               <span>
@@ -452,7 +488,7 @@ export function ProjectAssistant({
             {(!running || !!draft.text.trim()) && (
               <IconButton
                 icon={ArrowUp}
-                label="发送项目任务"
+                label={commands.opened ? '执行所选快捷操作' : '发送项目任务'}
                 extra="ly-pa-send"
                 disabled={locked || !draft.text.trim()}
                 onClick={() => void send()}
@@ -463,15 +499,7 @@ export function ProjectAssistant({
         {mode === 'execute' ? (
           <div className="ly-pa-permission">
             <span>文件权限</span>
-            <FileAccessSwitch
-              value={access}
-              label="编程助手文件权限"
-              pick={(value) => {
-                if (t) chooseAccess(t.id, project.id, value)
-                else if (projectReady(project) && !useProjectChat.getState().session?.active)
-                  editCodeDraft({ fileAccess: value })
-              }}
-            />
+            <FileAccessSwitch value={access} label="编程助手文件权限" pick={pickAccess} />
           </div>
         ) : (
           <small>{hint}</small>

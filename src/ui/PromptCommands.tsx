@@ -1,0 +1,506 @@
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react'
+import { createPortal } from 'react-dom'
+import {
+  BookOpen,
+  Boxes,
+  Check,
+  ChevronLeft,
+  CircleHelp,
+  ListFilter,
+  Cpu,
+  FolderOpen,
+  FolderTree,
+  Gauge,
+  GitBranch,
+  GitPullRequest,
+  Globe2,
+  History,
+  LockKeyhole,
+  MessagesSquare,
+  NotebookPen,
+  Paperclip,
+  Search,
+  Settings2,
+  ShieldCheck,
+  SquarePen,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { data } from '../core/app'
+import { fileAccessName, fileAccessOptions } from '../core/file-access'
+import { allSkills, commandSkill, skillCommand, skillSearch } from '../core/skills'
+import type { FileAccess, Skill, Thread } from '../core/types'
+import './prompt-commands.css'
+
+type Item = {
+  code: string
+  title: string
+  icon: LucideIcon
+  hint?: string
+  pick: () => void
+  skill?: boolean
+  selected?: boolean
+}
+type Name =
+  | 'model'
+  | 'effort'
+  | 'skills'
+  | 'mode'
+  | 'git'
+  | 'worktree'
+  | 'files'
+  | 'folder'
+  | 'side'
+  | 'write'
+  | 'attach'
+  | 'web'
+  | 'search'
+  | 'history'
+  | 'projects'
+  | 'help'
+type Actions = Partial<Record<Name, () => void>>
+const labels: [Name, string, LucideIcon, string?][] = [
+  ['model', '切换模型', Cpu, '模型 分组 令牌 model'],
+  ['effort', '思考强度', Gauge, '思考 推理 think reasoning'],
+  ['side', '打开侧聊', MessagesSquare, '侧聊 sidechat'],
+  ['skills', '选择技能', Boxes, '技能 skill market'],
+  ['git', 'Git 仓库', GitBranch, '版本管理 repository changes'],
+  ['files', '项目文件', FolderTree, '目录 文件 引用'],
+  ['folder', '选择项目文件夹', FolderOpen, '目录 文件夹 workspace'],
+  ['worktree', '任务工作树', GitPullRequest, '分支 独立目录 worktrees'],
+  ['write', '并排写作', NotebookPen, '文档 文稿 paper'],
+  ['mode', '切换模式', Settings2, '规划 执行 仅对话'],
+  ['attach', '添加附件', Paperclip, '上传 文件 upload'],
+  ['web', '联网查证', Globe2, '联网 搜寻 online'],
+  ['search', '搜对话', Search, '搜索 查找'],
+  ['history', '项目对话历史', History, '历史 记录'],
+  ['projects', '关联项目', BookOpen, '空间 项目'],
+  ['help', '使用手册', CircleHelp, '帮助 manual'],
+]
+type Props = {
+  field: RefObject<HTMLTextAreaElement | null>
+  disabled?: boolean
+  thread?: Thread
+  folder?: string
+  draft: string
+  edit: (value: string) => void
+  access?: { value: FileAccess; pick: (value: FileAccess) => void }
+  actions: Actions
+  skill?: (skill: Skill) => void
+}
+
+function commands({ actions, skill, access }: Props, query: string): Item[] {
+  const q = query.trim().toLowerCase()
+  const items: Item[] = []
+  for (const [code, title, icon, keywords] of labels) {
+    const pick = actions[code]
+    if (
+      pick &&
+      (code.startsWith(q) ||
+        title.toLowerCase().includes(q) ||
+        keywords?.split(' ').some((k) => k.startsWith(q)))
+    )
+      items.push({ code, title, icon, pick })
+  }
+  if (
+    access &&
+    ('permission'.startsWith(q) || 'permissions' === q || '文件权限'.includes(q) || q === 'access')
+  ) {
+    items.splice(1, 0, {
+      code: 'permission',
+      title: '文件权限',
+      hint: fileAccessName(access.value),
+      icon: ShieldCheck,
+      pick: () => {},
+    })
+  }
+  if (!access && actions.folder && ['permission', 'permissions', '文件权限', '权限', 'access'].includes(q))
+    items.unshift({ code: 'folder', title: '先选择项目文件夹', icon: FolderOpen, pick: actions.folder })
+  if (skill) {
+    const favorites = new Set(data().favorites)
+    const found = q ? skillSearch(allSkills(), query) : allSkills().filter((item) => favorites.has(item.id))
+    const exact = q ? commandSkill(q) : undefined
+
+    const visible = found.slice(0, q ? 9 : 3).map((s) => ({
+      code: skillCommand(s),
+      title: s.name,
+      icon: Boxes,
+      skill: true,
+      hint: s.group,
+      pick: () => skill(s),
+    }))
+    if (exact && visible.length && !items.some((row) => row.code === q)) return [...visible, ...items]
+    if (!q && items.length > 5) items.splice(5, 0, ...visible)
+    else items.push(...visible)
+  }
+  return items
+}
+
+type Recall = { scope: string; values: string[]; index: number }
+function sentText(thread?: Thread) {
+  const result: string[] = []
+  if (!thread || thread.origin) return result
+  for (let i = thread.entries.length - 1; i >= 0 && result.length < 40; i--) {
+    const entry = thread.entries[i]
+    if (
+      entry.role !== 'user' ||
+      entry.plan ||
+      entry.planStep ||
+      entry.origin ||
+      entry.sentBy ||
+      entry.windowTask ||
+      entry.state === 'queued' ||
+      entry.state === 'stopped' ||
+      !entry.text.trim()
+    )
+      continue
+    if (entry.text !== result.at(-1)) result.push(entry.text)
+  }
+  return result
+}
+
+/** The draft and file chips stay in their original store. Ctrl+/ searches
+ * independently. Only an explicit local choice can change a permission. */
+export function usePromptCommands(props: Props) {
+  const { field, thread, draft, edit, access } = props
+  const [search, filter] = useState<string>()
+  const [hidden, hide] = useState<string>()
+  const [submenu, showAccess] = useState(false)
+  const [index, move] = useState(0)
+  const history = useRef<Recall | undefined>(undefined)
+  const box = useRef<HTMLDivElement>(null)
+  const find = useRef<HTMLInputElement>(null)
+  const identifier = useId()
+  const identity = JSON.stringify([thread?.id, props.folder])
+  const independent = search !== undefined
+  const typed = hidden === draft ? undefined : draft.match(/^\/([^\s/\\]*)$/u)?.[1]
+  const query = search?.replace(/^\//, '') ?? typed
+  const options = !!access && submenu
+  const active = !props.disabled && !thread?.origin && (options || query !== undefined)
+  const rows: Item[] = !active
+    ? []
+    : options
+      ? fileAccessOptions.map((level) => ({
+          code: level.id,
+          title: level.name,
+          icon: level.id === 'read' ? LockKeyhole : level.id === 'ask' ? ShieldCheck : SquarePen,
+          selected: access?.value === level.id,
+          hint: level.tip,
+          pick: () => access?.pick(level.id),
+        }))
+      : commands(props, query || '')
+  const open = active && (rows.length > 0 || independent)
+  const marked = index < rows.length ? index : 0
+  const reset = () => {
+    filter(undefined)
+    showAccess(false)
+    move(0)
+    history.current = undefined
+  }
+  const focus = () => requestAnimationFrame(() => field.current?.focus({ preventScroll: true }))
+  const dismiss = () => {
+    reset()
+    hide(draft)
+  }
+  useEffect(() => {
+    reset()
+    hide(undefined)
+  }, [identity])
+  useEffect(() => {
+    if (hidden !== draft) hide(undefined)
+    if (history.current && history.current.values[history.current.index] !== draft)
+      history.current = undefined
+    if (!independent) showAccess(false)
+  }, [draft])
+  useEffect(() => {
+    if (props.disabled) reset()
+  }, [props.disabled])
+  useLayoutEffect(() => {
+    if (!open) return
+    const menu = box.current,
+      area = field.current
+    if (!menu || !area) return
+    const position = () => {
+      const input = area.getBoundingClientRect()
+      const bounds = area.closest('.compose-shell,.ly-pa-compose')?.getBoundingClientRect()
+      const viewport = window.visualViewport
+      const h = viewport?.height ?? window.innerHeight
+      const y = viewport?.offsetTop ?? 0
+      const w = window.innerWidth
+      const usable = bounds && Math.max(bounds.top - y, h + y - bounds.bottom) > 185
+      const anchor = usable ? bounds : input
+      const width = Math.min(448, w - 20, Math.max(300, input.width + 18))
+      const left = Math.max(10, Math.min(w - width - 10, usable ? bounds.left : input.left - 9))
+      const above = anchor.top - y - 12,
+        below = h + y - anchor.bottom - 12
+      const up = above >= below
+      const height = Math.min(h - 8, 324, Math.max(104, up ? above : below))
+      Object.assign(menu.style, {
+        width: width + 'px',
+        left: left + 'px',
+        maxHeight: height + 'px',
+        top: up ? 'auto' : Math.min(h + y - height, anchor.bottom + 4) + 'px',
+        bottom: up ? Math.max(0, window.innerHeight - anchor.top + 4) + 'px' : 'auto',
+      })
+    }
+    position()
+    const watch = new ResizeObserver(position)
+    watch.observe(area)
+    const shell = area.closest('.compose-shell,.ly-pa-compose')
+    if (shell) watch.observe(shell)
+    window.addEventListener('resize', position)
+    window.visualViewport?.addEventListener('resize', position)
+    if (independent && !options) find.current?.focus({ preventScroll: true })
+    return () => {
+      watch.disconnect()
+      window.removeEventListener('resize', position)
+      window.visualViewport?.removeEventListener('resize', position)
+    }
+  }, [open, independent, options, field])
+  useLayoutEffect(() => {
+    if (open) document.getElementById(identifier + '-' + marked)?.scrollIntoView({ block: 'nearest' })
+  }, [identifier, open, marked, query, options])
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: PointerEvent) => {
+      if (
+        !box.current?.contains(e.target as Node) &&
+        e.target !== field.current &&
+        !(e.target as Element)?.closest?.('button.send,.ly-pa-send')
+      )
+        dismiss()
+    }
+    const back = (e: Event) => {
+      dismiss()
+      e.preventDefault()
+    }
+    document.addEventListener('pointerdown', outside)
+    window.addEventListener('lingyuan:back', back)
+    window.addEventListener('lingyuan:scope-leave', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      window.removeEventListener('lingyuan:back', back)
+      window.removeEventListener('lingyuan:scope-leave', dismiss)
+    }
+  }, [open, draft, field])
+
+  const choose = (row: Item) => {
+    if (!open || props.disabled || !field.current?.isConnected || field.current.value !== draft) return
+    if (row.code === 'permission' && !row.skill && access) {
+      showAccess(true)
+      move(fileAccessOptions.findIndex((o) => o.id === access.value))
+      focus()
+      return
+    }
+    if (!independent) edit('')
+    else hide(draft)
+    reset()
+    row.pick()
+    if (options || row.skill) focus()
+  }
+  const submit = () => {
+    if (!open) return false
+    if (rows[marked]) choose(rows[marked])
+    return true
+  }
+  const recall = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    const el = e.currentTarget
+    if (
+      e.ctrlKey ||
+      e.altKey ||
+      e.shiftKey ||
+      e.metaKey ||
+      (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') ||
+      el.selectionStart !== draft.length ||
+      el.selectionEnd !== draft.length
+    )
+      return false
+    let current = history.current
+    if (!draft && e.key === 'ArrowUp') {
+      const values = sentText(thread)
+      if (!values.length) return false
+      current = history.current = { scope: identity, values, index: -1 }
+    }
+    if (!current || current.scope !== identity || draft !== (current.values[current.index] ?? ''))
+      return false
+    e.preventDefault()
+    current.index = Math.max(
+      -1,
+      Math.min(current.values.length - 1, current.index + (e.key === 'ArrowUp' ? 1 : -1)),
+    )
+    const text = current.values[current.index] ?? ''
+    if (current.index < 0) history.current = undefined
+    hide(text)
+    edit(text)
+    requestAnimationFrame(() => {
+      if (el.value === text) el.setSelectionRange(text.length, text.length)
+    })
+    return true
+  }
+  const handle = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || props.disabled || thread?.origin)
+      return false
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === '/' || e.code === 'Slash')) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (independent) {
+        dismiss()
+        focus()
+      } else {
+        reset()
+        filter('')
+      }
+      return true
+    }
+    if (!open) return e.currentTarget === field.current && recall(e as KeyboardEvent<HTMLTextAreaElement>)
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      if (options) {
+        showAccess(false)
+        move(0)
+      } else {
+        dismiss()
+        focus()
+      }
+      return true
+    }
+    if (e.shiftKey || e.altKey || ((e.ctrlKey || e.metaKey) && e.key !== 'Enter')) return false
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
+      e.preventDefault()
+      move((marked + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length)
+      return true
+    }
+    if ((e.key === 'Enter' || e.key === 'Tab') && rows[marked]) {
+      e.preventDefault()
+      e.stopPropagation()
+      choose(rows[marked])
+      return true
+    }
+    return false
+  }
+  const attrs = open
+    ? {
+        'aria-autocomplete': 'list' as const,
+        'aria-controls': identifier,
+        'aria-activedescendant': rows[marked] ? identifier + '-' + marked : undefined,
+      }
+    : {}
+  const layer =
+    open &&
+    createPortal(
+      <div className="ly-prompt-menu" role="group" aria-label="快捷操作" ref={box}>
+        <div className="ly-prompt-top">
+          {options ? (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                showAccess(false)
+                move(0)
+              }}
+            >
+              <ChevronLeft size={15} />
+              文件权限
+            </button>
+          ) : independent ? (
+            <>
+              <Search size={15} />
+              <input
+                ref={find}
+                aria-label="查找快捷操作"
+                {...attrs}
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="搜索操作或技能"
+                value={search}
+                onChange={(e) => {
+                  filter(e.target.value)
+                  move(0)
+                }}
+                onKeyDown={handle}
+              />
+            </>
+          ) : (
+            <>
+              <ListFilter size={14} />
+              <span>{props.skill ? '操作和技能' : '操作'}</span>
+              <kbd>Ctrl /</kbd>
+            </>
+          )}
+          <button
+            className="ly-prompt-close"
+            type="button"
+            aria-label="关闭快捷操作"
+            onClick={() => {
+              dismiss()
+              focus()
+            }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+        <div
+          className="ly-prompt-list"
+          data-permissions={options}
+          role="listbox"
+          aria-label={options ? '当前项目文件权限' : '快捷操作和技能'}
+          id={identifier}
+        >
+          {rows.map(({ code, icon: Icon, selected, skill, title, hint }, i) => (
+            <button
+              key={code + '-' + i}
+              type="button"
+              role="option"
+              id={identifier + '-' + i}
+              aria-selected={options ? selected : marked === i}
+              data-active={marked === i}
+              title={hint || title}
+              onMouseDown={(e) => e.preventDefault()}
+              onPointerMove={(e) => {
+                if (e.pointerType === 'mouse' && marked !== i) move(i)
+              }}
+              onClick={() => choose(rows[i])}
+            >
+              <Icon size={16} />
+              <span>
+                <b>{title}</b>
+                {hint && <small>{hint}</small>}
+              </span>
+              {options ? (
+                selected && <Check size={16} />
+              ) : (
+                <kbd>
+                  {skill && <em>技能</em>}/{code}
+                </kbd>
+              )}
+            </button>
+          ))}
+          {!rows.length && <p className="footnote">未找到匹配的操作</p>}
+        </div>
+      </div>,
+      document.body,
+    )
+  return {
+    layer,
+    submit,
+    handle,
+    opened: open,
+    attrs: !independent || options ? attrs : {},
+    changed: () => {
+      move(0)
+      history.current = undefined
+      hide(undefined)
+      showAccess(false)
+    },
+  }
+}

@@ -58,7 +58,7 @@ import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
 import { Blocks } from 'lucide-react'
-import { FolderButton } from '../folders'
+import { chooseFolder, FolderButton } from '../folders'
 import { AlbumInput, CameraAction } from '../mobile/CaptureShortcuts'
 import { takePhoto } from '../mobile/photo'
 import { useMedia } from './media'
@@ -85,13 +85,17 @@ import { webNames, webTarget } from '../web-work/intent'
 import { busy, modeHelp, sendDraft, stopEntry } from '../core/runner'
 import { composerNames as modeLabels, composeModes, requestRoute, taskHint } from '../core/task-mode'
 import { useAccount } from '../core/models'
-import { allSkills, commandSkill, skillCommand, skillById, skillSearch } from '../core/skills'
+import { commandSkill, skillById } from '../core/skills'
+import { chooseAccess, fileAccess } from '../core/file-access'
+import { usePromptCommands } from './PromptCommands'
+import { chooseFiles as chooseProjectFiles, choosePaper, chooseSide } from '../writing/state'
+import { openChatRepository } from '../code/repository/agent/Entry'
 import { profiles } from '../guides/specialists'
 import { stepMode } from '../plans/state'
 import type { Skill, Thread, ComposerMode } from '../core/types'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import type { StudioSummary } from '../studio/contract'
-import { isAndroid, platform } from '../platform'
+import { isAndroid, isDesktop, platform } from '../platform'
 import { icons } from './navigation'
 import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitives'
 
@@ -324,13 +328,6 @@ export function Composer({ thread }: { thread?: Thread }) {
     (s) => isRemote && !!working && s.reports.some((r) => waitingFor(r, 'stop/' + working.id)),
   )
   const submitting = useRef(false)
-  const matches = query !== undefined ? skillSearch(allSkills(), query || '') : []
-  if (!query && matches.length && data().favorites.length) {
-    const chosen = new Set(data().favorites)
-    matches.sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)))
-  }
-  const [highlight, move] = useState(0)
-  const visible = !menu && query !== undefined && matches.length > 0
   const close = () => setMenu(undefined)
   const switchModel = () => {
     close()
@@ -364,7 +361,6 @@ export function Composer({ thread }: { thread?: Thread }) {
       area.current.style.height = '1px'
       area.current.style.height = Math.min(area.current.scrollHeight, 164) + 'px'
     }
-    move(0)
   }, [draft])
   const submitNow = () => {
     if (submitting.current) return
@@ -401,6 +397,7 @@ export function Composer({ thread }: { thread?: Thread }) {
     show({ activeDialog: 'pdfFromDraft' })
   }
   const send = () => {
+    if (commands.submit()) return
     if (usePages) return pagePanel()
     if (attachments.length) return queueOrSend()
     reply.choose(
@@ -496,6 +493,53 @@ export function Composer({ thread }: { thread?: Thread }) {
     show({ mode: mode === 'auto' ? 'auto' : 'chat', web: action })
     close()
   }
+  const repository =
+    isDesktop && activeCode && /^[a-f0-9]{64}$/i.test(activeCode.id) ? activeCode : undefined
+  const commands = usePromptCommands({
+    thread,
+    field: area,
+    folder: activeCode?.id,
+    draft,
+    edit: (value) => show({ draft: value }),
+    disabled: isRemote || loading || !!menu || mention.shown || modelMenu,
+    access: activeCode && {
+      value: fileAccess(activeCode.access),
+      pick: (access) => {
+        if (!chooseAccess(thread?.id, activeCode.id, access))
+          return toast('当前项目已变化，请重新选择。', 'alert')
+        if (mode === 'chat' || mode === 'plan') toast('已保存文件权限，智能或执行模式下生效。')
+      },
+    },
+    actions: {
+      model: switchModel,
+      effort: () => setMenu('options'),
+      mode: () => setMenu('mode'),
+      skills: () => setMenu('skills'),
+      attach: !analysis ? chooseFiles : undefined,
+      folder: !analysis
+        ? isDesktop && !activeCode
+          ? () =>
+              void chooseFolder({
+                threadId: thread?.id,
+                projectId: thread?.project ?? project,
+                intent: 'bind',
+              })
+          : () => inspectCode(true)
+        : undefined,
+      files: thread && activeCode ? () => chooseProjectFiles(thread.id) : undefined,
+      projects: () => setMenu('projects'),
+      side: thread ? () => chooseSide(thread.id) : undefined,
+      write: thread ? () => choosePaper(thread.id, thread.openPapers?.[0]) : undefined,
+      search: () => show({ search: true, searchWithin: thread?.id }),
+      web: kind ? () => setMenu('web') : undefined,
+      help: () => show({ activeDialog: 'manual' }),
+      git: repository ? () => void openChatRepository(repository, thread?.id).catch(warn) : undefined,
+      worktree: repository
+        ? () => void openChatRepository(repository, thread?.id, 'worktrees').catch(warn)
+        : undefined,
+    },
+    skill: (skill) => show({ skillId: skill.id }),
+  })
   const ModeIcon = mode === 'execute' ? Zap : mode === 'plan' ? ClipboardList : MessagesSquare
   const plainTask =
     mode === 'chat' && !isRemote && !analysis && (!web || web === 'off') ? taskHint(draft) : undefined
@@ -529,27 +573,7 @@ export function Composer({ thread }: { thread?: Thread }) {
       />
       {mention.layer}
       {copies.banner}
-      {visible && !mention.shown && (
-        <div className="composer-menu skill-suggestions">
-          <div className="menu-label">
-            选择技能
-            <button className="text-btn" onClick={() => go('skills')}>
-              全部技能
-              <ChevronRight size={14} />
-            </button>
-          </div>
-          {matches.slice(0, 7).map((s, i) => (
-            <button key={s.id} data-active={i === highlight} onClick={() => select(s)}>
-              <SkillIcon skill={s} size={16} />
-              <span className="row-data">
-                <strong>{s.name}</strong>
-                <small>{s.description}</small>
-              </span>
-              <kbd>/{skillCommand(s)}</kbd>
-            </button>
-          ))}
-        </div>
-      )}
+      {commands.layer}
       {menu === 'mode' && (
         <div className="composer-menu mode-menu">
           {composeModes.map((m) => (
@@ -1001,6 +1025,7 @@ export function Composer({ thread }: { thread?: Thread }) {
       )}
       <textarea
         data-composer
+        {...commands.attrs}
         rows={1}
         ref={area}
         value={draft}
@@ -1029,6 +1054,7 @@ export function Composer({ thread }: { thread?: Thread }) {
         }
         aria-label="输入任务"
         onChange={(e) => {
+          commands.changed()
           edit(e.target.value)
           const input = e.nativeEvent as InputEvent
           if (input.inputType === 'insertFromPaste' || input.inputType === 'insertFromDrop') mention.close()
@@ -1045,21 +1071,8 @@ export function Composer({ thread }: { thread?: Thread }) {
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
           if (mention.pressed(e)) return
-          if (visible && matches.length > 0) {
-            const n = Math.min(matches.length, 7)
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault()
-              move((v) => (v + (e.key === 'ArrowDown' ? 1 : n - 1)) % n)
-              return
-            }
-            if ((e.key === 'Enter' || e.key === 'Tab') && matches[highlight]) {
-              e.preventDefault()
-              select(matches[highlight])
-              return
-            }
-          }
+          if (commands.handle(e)) return
           if (e.key === 'Escape') {
-            if (query !== undefined) show({ draft: '' })
             close()
             return
           }
@@ -1224,8 +1237,10 @@ export function Composer({ thread }: { thread?: Thread }) {
         {(!working || draft.trim() || attachments.length > 0) && (
           <button
             className="send"
-            title={usePages ? '先在本机核对 PDF 页序，不发送附件' : '发送'}
-            aria-label={usePages ? '核对 PDF 页序' : '发送任务'}
+            title={
+              commands.opened ? '执行所选快捷操作' : usePages ? '先在本机核对 PDF 页序，不发送附件' : '发送'
+            }
+            aria-label={commands.opened ? '执行所选快捷操作' : usePages ? '核对 PDF 页序' : '发送任务'}
             disabled={
               loading ||
               (analysis && mode !== 'execute' && mode !== 'auto') ||
