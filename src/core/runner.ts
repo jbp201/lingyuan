@@ -43,6 +43,7 @@ import { watchGitCard } from '../code/repository/agent/gate'
 import { repositoryTools } from '../code/repository/agent/tools'
 import { canLookup } from '../code/lookup/schema'
 import { lookupTool } from '../code/lookup/tool'
+import { layoutTool } from '../code/layout-check/tool'
 import { projectAccess } from './file-access'
 import { openTurnEdits, endTurnEdits, turnMayEdit } from './turn-edits'
 import { remind } from './notifications'
@@ -974,19 +975,18 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     const workspaceTools = work && access ? access.tools(work.tools()) : []
     if (work?.project && access && canLookup(thread, user, windowTask)) {
       const { id, lease } = work.project
+      const attached = () => {
+        const bound = threadById(tid)
+        return (
+          current() &&
+          useCode.getState().workspace === work &&
+          work.project?.lease === lease &&
+          bound?.workspace?.id === id &&
+          !bound.origin
+        )
+      }
       workspaceTools.push(
-        ...access.tools([
-          lookupTool(work, lease, () => {
-            const bound = threadById(tid)
-            return (
-              current() &&
-              useCode.getState().workspace === work &&
-              work.project?.lease === lease &&
-              bound?.workspace?.id === id &&
-              !bound.origin
-            )
-          }),
-        ]),
+        ...access.tools([lookupTool(work, lease, attached), layoutTool(work, lease, attached)]),
       )
     }
     const gitAvailable =

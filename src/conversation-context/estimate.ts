@@ -16,6 +16,7 @@ import { planTool } from '../plans/tools'
 import { permittedTools } from '../engine/tools'
 import { declareTools } from '../engine/wire'
 import { canLookup, lookupSchema } from '../code/lookup/schema'
+import { schema as layoutSchema } from '../code/layout-check/contract'
 
 function inert(): never {
   throw Error('仅核对上下文，不执行任务。')
@@ -25,7 +26,7 @@ function inert(): never {
  * A recent fixed-size receipt already includes its tool declarations. */
 export function dynamicOverhead(t: Thread, u: ChatEntry, protocol: Protocol) {
   const tools = progressTools(u)
-  if (canLookup(t, u)) tools.push({ ...lookupSchema, execute: inert })
+  if (canLookup(t, u)) tools.push({ ...lookupSchema, execute: inert }, { ...layoutSchema, execute: inert })
   return JSON.stringify(declareTools(tools, protocol)).length - 2
 }
 

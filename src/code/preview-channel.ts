@@ -1,4 +1,5 @@
 import agent from './preview-agent.js?raw'
+import scan from './preview-scan.js?raw'
 import { mountFrame, type Page } from './preview'
 import {
   logText,
@@ -23,7 +24,10 @@ export function debugPage(
   const token = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
   const key = 'lingyuan-preview-' + token + '.js'
   const files = new Map(page.files)
-  files.set(key, '(' + agent + '\n)(' + JSON.stringify(token) + ',' + JSON.stringify(styleKeys) + ')')
+  files.set(
+    key,
+    '(' + agent + '\n)(' + JSON.stringify(token) + ',' + JSON.stringify(styleKeys) + ',(' + scan + '\n))',
+  )
   const html =
     page.html.slice(0, insertion) + '<script src="' + key + '"></script>' + page.html.slice(insertion)
   let port: MessagePort | undefined
