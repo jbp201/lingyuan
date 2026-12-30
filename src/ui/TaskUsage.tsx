@@ -35,7 +35,8 @@ export default function TaskUsage({ target, title, close }: Props) {
   const [error, warning] = useState('')
   const active = useRef<AbortController | null>(null)
   const [focus, choose] = useState('')
-  const rows = useMemo(() => taskCharges(records, data().threads, target), [records])
+  const rows = useMemo(() => taskCharges(records, data().threads, target), [records, target])
+  const byReply = 'reply' in target
   const byPlan = 'thread' in target && !!target.plan
   const list = focus ? rows.filter((r) => (byPlan ? r.planSection?.id : r.thread) === focus) : rows
   const grouped = chargeSummary(list, costs)
@@ -91,7 +92,7 @@ export default function TaskUsage({ target, title, close }: Props) {
       const { saveRows } = await import('./Spend')
       if (owner !== scope()) return
       const table = chargeTable(list, costs, site, include)
-      await saveRows(table, '任务用量核对', format)
+      await saveRows(table, byReply ? '本次回复用量' : '任务用量核对', format)
       if (owner === scope()) toast('核对表已导出。')
     } catch (e) {
       warning(safeError(e))
@@ -101,7 +102,9 @@ export default function TaskUsage({ target, title, close }: Props) {
   }
   return (
     <Modal
-      title={byPlan ? '计划用量' : 'project' in target ? '项目对话用量' : '对话用量'}
+      title={
+        byReply ? '本次回复用量' : byPlan ? '计划用量' : 'project' in target ? '项目对话用量' : '对话用量'
+      }
       hint={title}
       close={close}
       extra="ly-cost"
@@ -203,11 +206,17 @@ export default function TaskUsage({ target, title, close }: Props) {
                   </button>
                 ) : null}
               </div>
-              <p>
-                {payable
-                  ? '点击后按请求编号查询当前账号的消费明细，每批最多 20 条。只统计唯一匹配的消费记录。未查到、退款和第三方结算均不计入站点合计，实际账单以站点为准。'
-                  : '切换回原灵元账号后可核对。'}
-              </p>
+              {payable ? (
+                <details className="ly-charge-hint">
+                  <summary>如何核对费用</summary>
+                  <p>
+                    {byReply ? '仅查询本次回复的请求。' : ''}按请求编号查询当前账号，每批最多 20
+                    条。只统计唯一匹配的消费记录。未查到、退款和第三方结算均不计入站点合计。
+                  </p>
+                </details>
+              ) : (
+                <p>切换回原灵元账号后可核对。</p>
+              )}
             </div>
           )}
           {errorCaption(error)}
@@ -245,16 +254,18 @@ export default function TaskUsage({ target, title, close }: Props) {
                     <span data-checked={!!actual}>{actual ? amount(actual.quota) : label}</span>
                   </summary>
                   <div>
-                    <button
-                      className="text-btn"
-                      onClick={() => {
-                        close()
-                        openThread(line.thread, r.runId)
-                      }}
-                    >
-                      {line.title}
-                      <ArrowUpRight size={14} />
-                    </button>
+                    {!byReply && (
+                      <button
+                        className="text-btn"
+                        onClick={() => {
+                          close()
+                          openThread(line.thread, r.runId)
+                        }}
+                      >
+                        {line.title}
+                        <ArrowUpRight size={14} />
+                      </button>
+                    )}
                     <p>
                       {[
                         r.group,
@@ -274,6 +285,30 @@ export default function TaskUsage({ target, title, close }: Props) {
                             .join(' · ')
                         : ''}
                     </p>
+                    {actual?.actualModel && actual.actualModel !== actual.model && (
+                      <p>
+                        站点报告的实际模型　<bdi>{actual.actualModel}</bdi>
+                      </p>
+                    )}
+                    {r.tokens !== undefined && (
+                      <dl className="ly-charge-usage">
+                        {(
+                          [
+                            ['输入', r.input],
+                            ['输出', r.output],
+                            ['缓存', r.cached],
+                            ['思考', r.thinking],
+                          ] as const
+                        ).map(([name, value]) =>
+                          value === undefined ? null : (
+                            <div key={name}>
+                              <dt>{name}</dt>
+                              <dd>{count(value)}</dd>
+                            </div>
+                          ),
+                        )}
+                      </dl>
+                    )}
                     {r.request && <code>{r.request}</code>}
                   </div>
                 </details>

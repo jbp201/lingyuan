@@ -2,7 +2,7 @@ import type { LogRow, StationSnapshot, UsagePage } from '../engine'
 import type { Receipt } from './receipts'
 import type { Thread } from './types'
 
-export type ScopeKey = { thread: string; plan?: string } | { project: string }
+export type ScopeKey = { thread: string; plan?: string; reply?: string } | { project: string }
 export type TurnCost = {
   r: Receipt
   thread: string
@@ -13,7 +13,10 @@ export type TurnCost = {
 }
 export type CheckedCharge =
   | { state: 'missing' | 'ambiguous' }
-  | { state: 'matched'; row: Pick<LogRow, 'requestId' | 'quota' | 'model' | 'group' | 'at' | 'token'> }
+  | {
+      state: 'matched'
+      row: Pick<LogRow, 'requestId' | 'quota' | 'model' | 'group' | 'at' | 'token' | 'actualModel'>
+    }
 
 export function taskCharges(receipts: Receipt[], threads: Thread[], target: ScopeKey): TurnCost[] {
   const mine = new Map<string, Thread>()
@@ -23,6 +26,7 @@ export function taskCharges(receipts: Receipt[], threads: Thread[], target: Scop
     if (t.origin || ('thread' in target ? t.id !== target.thread : t.project !== target.project)) continue
     for (const m of t.entries) {
       if (m.role !== 'assistant') continue
+      if ('reply' in target && m.id !== target.reply) continue
       if (plan && m.id !== plan && m.planStep?.origin !== plan) continue
       mine.set(m.id, t)
       if (m.planStep)
@@ -59,8 +63,8 @@ export function resolveCharge(request: string, page: UsagePage): CheckedCharge {
     !Number.isFinite(exact[0].quota)
   )
     return { state: 'ambiguous' }
-  const { requestId, quota, model, group, at, token } = exact[0]
-  return { state: 'matched', row: { requestId, quota, model, group, at, token } }
+  const { requestId, quota, model, group, at, token, actualModel } = exact[0]
+  return { state: 'matched', row: { requestId, quota, model, group, at, token, actualModel } }
 }
 
 export function chargeSummary(rows: TurnCost[], checked: ReadonlyMap<string, CheckedCharge>) {
@@ -168,6 +172,8 @@ export function chargeTable(
       '站点原始额度',
       '站点分组',
       '站点模型',
+      '站点报告的实际模型',
+      '思考 Token',
     ],
     ...rows.map((line) => {
       const { r } = line
@@ -193,6 +199,8 @@ export function chargeTable(
         actual?.quota ?? '',
         actual?.group || '',
         actual?.model || '',
+        actual?.actualModel || '',
+        r.thinking ?? '',
       ]
     }),
   ]

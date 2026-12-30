@@ -164,6 +164,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
   const [open, setOpen] = useState(false)
   const [more, menu] = useState(false)
   const [pictures, setPictures] = useState(false)
+  const [replyUsage, showUsage] = useState(false)
   const [saving, setSaving] = useState(false)
   const create = async (kind: StudioKind, alongside = false) => {
     const origin = scope()
@@ -369,10 +370,22 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
           />
         </Suspense>
       )}
-      {entry.usage && (
+      {replyUsage && (
+        <Suspense fallback={<Spinner />}>
+          <TaskUsage
+            key={entry.id}
+            title={[entry.model, new Date(entry.at).toLocaleString('zh-CN', { hour12: false })]
+              .filter(Boolean)
+              .join(' · ')}
+            target={{ thread: thread.id, reply: entry.id }}
+            close={() => showUsage(false)}
+          />
+        </Suspense>
+      )}
+      {(entry.usage || !!entry.rounds?.length) && (
         <details className="run-meta">
           <summary>
-            {coverage === 'unknown'
+            {!entry.usage || coverage === 'unknown'
               ? '用量未知'
               : (coverage === 'partial' ? '已知合计 ' : '') +
                 entry.usage.total.toLocaleString() +
@@ -380,13 +393,20 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
                 (coverage === 'partial' ? '（部分轮次未返回用量）' : '')}
           </summary>
           <div>
-            {coverage !== 'unknown' ? (
+            {entry.usage && coverage !== 'unknown' ? (
               <>
                 输入 {entry.usage.input}　输出 {entry.usage.output}　缓存 {entry.usage.cached}　思考{' '}
                 {entry.usage.reasoning}
               </>
             ) : (
               '服务未返回用量，请对照站点使用记录。'
+            )}
+            {!thread.origin && (
+              <div>
+                <button className="text-btn" onClick={() => showUsage(true)}>
+                  核对本次回复用量
+                </button>
+              </div>
             )}
             {entry.rounds?.map((r) => (
               <div key={r.round}>
