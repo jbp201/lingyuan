@@ -1,5 +1,6 @@
 import type { Workbook, Worksheet } from '../model'
 import { calculator, displayCell, type Result } from './formula'
+import { emptyRecord } from './empty-record'
 import { summaryRow, type Calculate } from './analysis'
 import {
   blankBucket,
@@ -103,7 +104,7 @@ function walk(sheet: Worksheet, calculate: Calculate, recipe: PivotRecipe, visit
   for (let row = range.top + 1; row <= end; row++) {
     counts.scanned++
     const raw = (sheet.rows[row] ?? []).slice(range.left, range.right + 1)
-    if (!raw.some((value) => value.trim())) {
+    if (!raw.some((value) => value.trim()) || emptyRecord(raw, (x) => calculate(row, range.left + x))) {
       counts.blanks++
       previous = []
       continue

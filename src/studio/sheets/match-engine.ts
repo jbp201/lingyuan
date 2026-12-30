@@ -1,5 +1,6 @@
 import { checkPlan, columns, type Field, type MatchInput, type Plan, type Side } from './match-model'
 import { canonical, decimal, difference, numericValue, reader, type Reading } from './match-values'
+import { emptyRecord } from './empty-record'
 
 export const statusNames = {
   same: '一致',
@@ -71,7 +72,12 @@ function indexRows(input: MatchInput, side: Side, read: Read) {
   const groups = new Map<string, Indexed[]>()
   for (let row = r.top + 1; row <= r.bottom; row++) {
     const line = book.sheets[index].rows[row]
-    if (!line?.slice(r.left, r.right + 1).some((value) => value.trim())) continue
+    const cellsInRange = line?.slice(r.left, r.right + 1)
+    if (
+      !cellsInRange?.some((value) => value.trim()) ||
+      emptyRecord(cellsInRange, (x) => read(row, r.left + x))
+    )
+      continue
     const cells = plan.keys.map((key) => read(row, key[side]))
     const keys = cells.map((c) => c.text)
     const item: Indexed = { row, keys }

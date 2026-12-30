@@ -11,6 +11,7 @@ import { readLocalFile } from '../ingest'
 import { listStudioItems, loadWork } from '../library'
 import type { StudioSummary } from '../contract'
 import { prepareWordMerge, fieldKeys, fillText } from './word-merge'
+import { emptyRecord } from './empty-record'
 
 type ToolsProps = {
   book: Workbook
@@ -26,8 +27,11 @@ export function MailMerge({ book, evaluate, close, title, onChange }: ToolsProps
   const labels = useMemo(() => headers(book), [book])
   const sheet = book.sheets[book.active]
   const source = useMemo(
-    () => sheet.rows.map((line, i) => (line.some(Boolean) && !summaryRow(line) ? i : 0)).filter(Boolean),
-    [sheet.rows],
+    () =>
+      sheet.rows.flatMap((line, i) =>
+        !i || summaryRow(line) || emptyRecord(line, (x) => evaluate(i, x)) ? [] : [i],
+      ),
+    [sheet.rows, evaluate],
   )
   const [index, setIndex] = useState(0)
   const [word, setWord] = useState<ReturnType<typeof prepareWordMerge>>()

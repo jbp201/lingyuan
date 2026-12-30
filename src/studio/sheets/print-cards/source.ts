@@ -6,6 +6,7 @@ import { totalLine } from '../generated/types'
 import { cellError } from '../pivot-fields'
 import { reportStatus } from '../pivot-workbook'
 import { displayCell } from '../formula'
+import { emptyRecord } from '../empty-record'
 import {
   names,
   slots,
@@ -164,7 +165,7 @@ export async function readList(
     }
     const line = sheet.rows[row] ?? []
     const areaCells = line.slice(area.left, area.right + 1)
-    if (!areaCells.some((v) => v?.trim())) {
+    if (!areaCells.some((v) => v?.trim()) || emptyRecord(areaCells, (x) => evaluate(row, area.left + x))) {
       result.blank++
       continue
     }
