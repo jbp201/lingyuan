@@ -7,6 +7,12 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  suggestSkills:{"title":"写下要做的事，\n再挑一个合适的技能。","text":"灵元从当前文字里找相关技能。可以自己选，也能用 /匹配 自动选用公开方法。点回复上的技能名核对本次做法。","type":"技能　草稿　任务","alt":"差旅报销任务匹配报销材料整理员、Excel 表格专家和公式稽核员","article":"skills","asset":"choose-by-draft.png"},
+  stackTables:{"title":"各部门交来的表，\n对齐后再合并。","text":"按表头合并明细，列的顺序可以不同。核对来源、原始行号和重复项，确认后另建工作簿。","type":"表头　查重　来源","alt":"把三个部门上报的打印、复印、会议和设备支出合到月报明细中","article":"stack-sheets","asset":"consolidate-sheets.png"},
+  recallProject:{"title":"上次定的尺寸，\n只引用那一句。","text":"明确请助手参考项目以前的对话。先在本机筛选，调整范围后只发送勾选的片段。","type":"对话　片段　回查","alt":"选取海报印刷的尺寸，其他打样信息未选","article":"project-recall","asset":"recall-project.png"},
+  recentFiles:{"title":"看完数据，\n切回刚才那行代码。","text":"在同一侧栏的文件间来回切换，记住选区、搜索结果和阅读位置。文件更新后重新核对版本。","type":"文件　定位　切换","alt":"从研究说明和回收记录返回 Python 的个人均分函数","article":"project-preview","asset":"read-project-tabs.png"},
+  stageNote:{"title":"核对完暂存区，\n顺手写好提交说明。","text":"根据本机暂存文件的路径和变更类型起草标题与正文。保留已经手写的内容，提交仍须单独确认。","type":"Git　暂存　说明","alt":"Windows 仓库提交界面按三项暂存变更填入可修改的说明","article":"git-index","asset":"staged-note.png"},
+  scaleTools:{"title":"在对话里做好，\n带到工具箱反复用。","text":"将制作好的离线网页加入「我的小工具」。调节显示比例或展开使用，方便看全输入框和计算结果。","type":"小工具　缩放　离线","alt":"课堂出勤核算小工具以 80% 展开，40 人实到 27 人，缺席 13 人","article":"toolbox","asset":"expand-pocket-tool.png"},
   answerSet:{"title":"对象、内容和地点，\n一次说清。","text":"需要你决定的相关信息可以放进同一张卡。先选或写下一部分，回来再补充。点击回答后任务才会继续。","type":"单选　多选　补充","alt":"一次补充读书会通知对象、通知内容和集合地点","article":"getting-started","asset":"questions-in-one.png"},
   openAtLine:{"title":"从回答点进源码，\n看完回到原处。","text":"点击核对过的路径就能看到对应行。项目或版本变化时会停下来，未保存的草稿留在原处。","type":"源码　定位　返回","alt":"打开平均数函数的定义，右侧保留项目助手和同一次回答","article":"reply-links","asset":"reply-go-to-line.png"},
   checkRefs:{"title":"这句话的来源，\n和文后书目对得上吗？","text":"从正文、表格或脚注追到对应的题录，按需核对 PDF 原页。检查 Word 中的标记与书目顺序。图中使用合成题录。","type":"题录　正文　导出","alt":"检查模拟论文中的三条参考文献，逐处核实正文和脚注","article":"refproof","asset":"cited-sources.png"},
@@ -120,7 +126,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','answerSet','openAtLine','checkRefs','setOutput','assembleFiles','timeDetail'])
+const highlights=new Set(['askSide','suggestSkills','stackTables','recallProject','recentFiles','openAtLine','checkRefs'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

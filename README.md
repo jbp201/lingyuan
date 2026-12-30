@@ -17,6 +17,27 @@
 
 灵元是面向 Windows 和 Android 的个人智能工作台。两个客户端共用自研智能体、设备协议和作品编辑器。可使用灵元账号、个人 DeepSeek 或兼容的模型服务，无需另外安装 AI 桌面端或命令行客户端。
 
+## 从一句话开始
+
+1. [下载灵元](https://tonkenbyg.com/lingyuan/#download)。Windows 安装版或免安装版任选一种。Android 使用同一发行渠道的 APK。
+2. 点输入框里的模型名，选择灵元账号、个人 DeepSeek 或兼容服务。使用灵元账号时，选好分组、令牌和模型。调用模型会消耗相应服务的额度。
+3. 直接写下要做的事。打开文件夹即可围绕同一个项目开多条对话。输入 `@` 选材料，输入 `/` 查操作或技能。第一次上手可在设置里打开六步引导。
+
+| 要做的事 | 在哪里开始 |
+| --- | --- |
+| 做一份能保存的文件 | 在对话里写明成果和格式，或用 [`/goal`](docs/delivery-goal.md) 限定目标与请求次数 |
+| 找合适的专业方法 | 在「技能」查看与草稿相关的选项，或用 [`/匹配`](docs/skills.md) 按任务挑选 |
+| 沿用之前的讨论 | [查找项目旧对话](docs/project-recall.md)，勾选要提供的片段 |
+| 写代码、改项目 | [并排查阅文件](docs/project-preview.md)，[从回答点进源码](docs/reply-links.md)，用 [Git](docs/git.md) 审阅改动 |
+| 写论文或做报告 | [核对引文和参考文献](docs/refproof.md)、[图表引用](docs/crossrefs.md)和[导出结果](docs/office-check.md) |
+| 汇总几个部门或班级的表格 | [按表头合并记录](docs/stack-sheets.md)，保留来源与原行号 |
+| 手机接着做电脑上的事 | [配对设备](docs/devices.md)，收到待办后直接回复或核对操作 |
+
+在「版本与更新」核对发行清单。Windows 安装包暂未附发行者证书。离线手册、办公编辑、代码查看和本机小工具可单独使用。
+
+<details>
+<summary>对话、交付目标、团队分工与任务进度</summary>
+
 **打开就能工作**　新对话只需要输入任务。电脑上点「项目文件夹」选目录，也可以[把文件夹拖到输入框](docs/folder-drop.md)。同一目录可以有多条对话，各自设置模型、思考强度和文件权限。项目文件写入后，点路径直接核对差异。助手还可以列出项目里的成品，供你直接另存或打包。参见[用一句话拿到文件](docs/chat-files.md)。
 
 **一次补答**　可以把几项需要你决定的信息一起提交。有多次请求或工具的回复，点旁边的用时即可[按步骤回查](docs/task-time.md)。在输入框粘贴疑似凭据时，可以先遮挡再放进草稿。
@@ -33,6 +54,11 @@
 
 **核对具体说法**　从回答菜单打开[交叉复核](docs/answer-review.md)，检查问答片段和调用次数。可以单独复算数字，也能再请另一名评审检查论证。勾选意见后回到原有草稿。
 
+</details>
+
+<details>
+<summary>项目、权限与实用工具</summary>
+
 **从项目对话定位源码**　可[点回复里的源码位置](docs/reply-links.md)直接进编程台，点「回到回复」看原消息。指定 .py 文件和函数名，可[查询保存版的定义与引用](docs/code-lookup.md)，跟随明确的导入和别名。JS 和 TS 项目也能在本机检查类型。
 
 **项目权限和 Git**　随时点「只读」「先确认」或「直接改」。审批时还可点「本轮直接改」，只放行本次任务的项目文件写入。输入框旁显示当前分支，用 Ctrl+Shift+G 打开仓库。Windows 版[内置 Git](docs/git.md)，支持克隆、查看历史、管理分支、提交、获取、快进和推送。可以在对话里让助手代办，仓库变更需在原电脑核对。可以[按块暂存](docs/git-index.md)、[挑选历史差异](docs/git-review.md)交给助手，或用[独立工作树](docs/worktrees.md)处理任务，核对后把提交快进合回原分支。Windows 编程台内置[多标签本机终端](docs/terminal.md)。可选中一段报错，在终端里核对后加入原项目的助手草稿。
@@ -47,6 +73,13 @@
 
 **处理草稿图片**　点开[草稿里的图片](docs/materials.md)，可以先旋转、裁切、遮挡或本机识字，核对后只替换选中的这份附件。
 
+工作簿里的[多表汇总](docs/stack-sheets.md)支持当前表格、其他作品和临时导入文件。Git 在本机可按[已审阅的暂存清单](docs/git-index.md)起草提交说明。
+
+</details>
+
+<details>
+<summary>文献、论文和可编辑的 Office 成果</summary>
+
 **核对原文**　点开交付文件可[按行跳转和跨页摘录](docs/text-reader.md)。从材料、研究矩阵或文稿引文回查 [PDF 原句](docs/pdf-evidence.md)，把选段和页码带回对话。
 
 **引文和题录**　在文稿「自查」中[核对引文](docs/refproof.md)，对照每条来源的正文、脚注、原页和导出结果，自行选择需要更换来源的位置。
@@ -58,6 +91,8 @@
 **边看边改**　从演示、表格或 PDF 卡片进入「并排查看」。核对一页、引用几格，或从「只改本页」「只改选区」修改独立副本。新公式会检查直接和间接引用。参见[对话与作品](docs/chat-files.md)。
 
 **把一组成果打包带走**　在「对话文件」选择多轮生成的文稿、表格、演示和网页，调整名称和顺序，核对 ZIP 内部目录。可选择保留讲者备注和附上摘要清单。下载[校园观察课堂资料](site/samples/campus-observation.zip)试用配套网页与 Excel，或查看[科研制图样例](site/samples/research-figures.zip)和[表格制图操作](docs/figures.md)。示例均使用模拟数据。
+
+</details>
 
 <details>
 <summary>按需查看练习和可下载文件</summary>
@@ -72,6 +107,9 @@
 
 </details>
 
+<details>
+<summary>模板与项目的第一项任务</summary>
+
 ## 从一份任务单开始
 
 在「技能市场 → 任务模板」里选一份模板，填入本次信息。也可以在自己的任务单上选中需要变化的文字，设成日期、数字、单选或文本框。要把常用文稿和任务固定在首页，在全局搜索里选中一条结果，按 Ctrl + D。
@@ -83,6 +121,11 @@
 <table>
 <tr><td width="50%"><img src="./site/media/projects.webp" alt="项目空间里的课题进展和里程碑"></td><td width="50%"><img src="./site/media/reading.webp" alt="多篇研读对照模拟论文，回查原文"></td></tr>
 </table>
+
+</details>
+
+<details>
+<summary>录音、文字稿和复习卡片</summary>
 
 ## 课堂录音与复习
 
@@ -96,7 +139,16 @@
 <tr><td width="50%"><img src="./site/media/voice.webp" alt="组会练习录音和人工校对后的文字稿"></td><td width="50%"><img src="./site/media/study.webp" alt="研究方法模拟小测的答案与复习间隔"></td></tr>
 </table>
 
+</details>
+
 ## 在两台设备之间继续工作
+
+**同一个局域网**　电脑打开「设备接力」，点击「开始配对」。手机扫码，或手动填写地址、核对指纹并输入临时配对码。两端数字一致后在电脑确认。可以免账号使用。
+
+**不同网络**　两端登录同一个灵元账号，分别开启账号连接，核对设备校验码并确认邀请。消息由客户端加密，通过独立的设备服务转发。
+
+<details>
+<summary>设备权限、手机材料、对话接力和返修</summary>
 
 [跨设备返修](docs/return-review.md)允许只发送论文里的一节。手机可建立返修稿、编辑文字后交回原设备。电脑将发出时、本机现稿和对方回稿并列比较，按勾选内容合入。另存的返修单是明文，请妥善保管。
 
@@ -110,10 +162,6 @@
 </tr>
 </table>
 
-**同一个局域网**　电脑打开「设备接力」，点击「开始配对」。手机扫码，或手动填写地址、核对指纹并输入临时配对码。两端数字一致后在电脑确认。可以免账号使用。
-
-**不同网络**　两端登录同一个灵元账号，分别开启账号连接，核对设备校验码并确认邀请。消息由客户端加密，通过独立的设备服务转发。
-
 **手机上的材料和演示**　Android 接收分享后可以追加到本机草稿。电脑放映时，可以临时邀请一台已在同一局域网配对的安卓手机[翻页和提词](docs/slide-remote.md)。
 
 **任务同步**　手机能回复电脑任务，电脑也能接到手机对话。发文字和交办任务的输入分开保存，需要时可主动带入。可查看用量和进度、补充要求、取回排队中的消息、审核修改和停止任务。长对话可以分批取回历史。希望换设备执行时，选取要交接的片段，让对方新开独立任务。日程待办可以单独邀请另一台设备联动。
@@ -126,9 +174,14 @@
 
 [配对与接力步骤](docs/devices.md) · [账号与费用](docs/accounts.md) · [准备对话材料](docs/materials.md) · [第一次使用](docs/getting-started.md)
 
+</details>
+
 ## 科研、论文和日常办公
 
 可以在[对话旁写文稿](docs/writing.md)，用 @ 选择[本机材料](docs/materials.md)，或先核算合计与完成率。汇报时用[透视报表](docs/pivot.md)回查明细，把文稿和表格编成[答辩证据页与讲稿](docs/defense.md)，或排成可输出单页 PDF 的[学术海报](docs/poster.md)。
+
+<details>
+<summary>论文及办公工作流与截图</summary>
 
 ![用模拟阅读空间记录排版学术展板](./site/media/poster.webp)
 
@@ -140,6 +193,7 @@
 | 按名单套用 Word | 在[批量通知](docs/word-merge.md)选取模板，核对列、长编号和重复姓名，另存单份或多份可编辑文件。 |
 | 修改研究路线图 | 把回答里的[流程图转为白板](docs/flowchart.md)，核对走向并导出 SVG、PNG。 |
 | 核对两版公文 | [文字对照](docs/toolbox.md)检查日期、数量和否定词，逐处选择，导出核对清单。 |
+| 汇总各班名单 | [多表汇总](docs/stack-sheets.md)按表头对齐不同列序，标明原始行号，不改原表。 |
 | 核对报名与签到 | [双表核对](docs/match.md)按一个或多个字段匹配，先处理重号和冲突，再填入副本。 |
 | 筛选文献 | [文献筛选](docs/screening.md)保留来源批次、题摘判断、全文排除理由和同伴复核。 |
 | 分析问卷 | [本机问卷分析](docs/survey.md)支持反向题、排除行、题项分布、内部一致性与分类交叉表。 |
@@ -164,7 +218,17 @@
 
 </details>
 
+</details>
+
 ## 编程与创作
+
+- [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。可以按路径筛选、翻页查找、读取长行，再把多文件选区、Git 差异和诊断位置加入草稿。可[查询 JS 和 TS 的定义、引用与类型诊断](docs/code-lookup.md)，点结果直接打开本机文件。[网页自检](docs/layout-check.md)可按手机和桌面宽度检查保存版 HTML 与 CSS。命令与仓库操作另行核对。内置 Python、JS 和 TS 隔离运行器，已有项目的完整构建仍可能需要其工具链。
+- [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
+- [技能市场](docs/skills.md)内置 52 项技能和 20 份任务模板，另有 144 项可选扩展、26 个专题包与 16 份带练习的扩展模板。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
+- [灵元课堂](docs/classroom.md)支持断网作答，学生导出答题卡，教师最多一次汇总 30 份到 Excel。另附 8 页学生练习册、4 页教师核对要点和 16 份任务模板。[学生包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Student.zip) · [教师包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Teacher.zip)
+
+<details>
+<summary>阅读代码、调试网页、创建和拆解三维模型</summary>
 
 [部件拆解与复装](docs/explode.md)可按步骤联动多个部件，从同一份编排导出 GLB、Excel 清单、编号图和逐步图解。[在浏览器试拆原创引航灯](https://tonkenbyg.com/lingyuan/workshop.html#explode)。
 
@@ -178,10 +242,7 @@
 <tr><td width="50%"><img src="./site/media/code.webp" alt="编程工作台实时预览内置网页示例"></td><td width="50%"><img src="./site/media/creative.webp" alt="原创雾航补给台和关键帧轨道"></td></tr>
 </table>
 
-- [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。可以按路径筛选、翻页查找、读取长行，再把多文件选区、Git 差异和诊断位置加入草稿。可[查询 JS 和 TS 的定义、引用与类型诊断](docs/code-lookup.md)，点结果直接打开本机文件。[网页自检](docs/layout-check.md)可按手机和桌面宽度检查保存版 HTML 与 CSS。命令与仓库操作另行核对。内置 Python、JS 和 TS 隔离运行器，已有项目的完整构建仍可能需要其工具链。
-- [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
-- [技能市场](docs/skills.md)内置 52 项技能和 20 份任务模板，另有 144 项可选扩展、26 个专题包与 16 份带练习的扩展模板。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
-- [灵元课堂](docs/classroom.md)支持断网作答，学生导出答题卡，教师最多一次汇总 30 份到 Excel。另附 8 页学生练习册、4 页教师核对要点和 16 份任务模板。[学生包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Student.zip) · [教师包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Teacher.zip)
+</details>
 
 ## 灵元账号
 

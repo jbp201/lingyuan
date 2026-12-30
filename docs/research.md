@@ -125,3 +125,11 @@ DeepSeek Harness 的 [0.4.1 测试版](https://github.com/deepseek-ai/deepseek-h
 - [任务活动记录](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-trajectory/README.zh.md)按轮组织事件。灵元从已有的当前回复和工具记录计算时间分布，把准备与确认拆开显示，使用时间区间的并集避免重复计数。统计不附原文和路径，不新增遥测。
 - 对照[消息凭据遮挡](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-secret-mask/README.zh.md)，把处理机会提前到粘贴时。只有识别到疑似凭据才提供预览，用户可以决定是否替换文本。原文发出后，显示层遮挡与真正删除是两种操作。
 - [文档审阅](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-sidebar-documentpreview/README.zh.md)采用分格式的本地预览。灵元研究文稿的检查复用现有题录、原页和导出器，在生成的 Word 中独立核对引文文字及书目条目。无法确认的匹配要交由作者决定。
+
+## 灵元 4.9 的技能选择、项目上下文与交付
+
+- 参考 [DeepSeek Harness 技能工具](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/skill/tool-skill/README.zh.md)和[技能选择界面](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-skill/README.zh.md)。灵元在本机按当前要求匹配，只有用户选择自动匹配时才提供候选方法。主技能直接用于当前任务，模型可通过只读工具在有限列表中再选择一项。自动匹配只接受内置或签名目录里的公开技能，个人技能继续由用户手选。
+- [会话列表工具](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/session-query/tool-session-list/README.zh.md)将发现会话与载入记录分开。[ChatGPT 项目](https://help.openai.com/en/articles/10169521-projects-in-chatgpt)也提供同一项目内的上下文延续。灵元仅在明确请求后提供项目查找工具。关键词和候选在本机核对，用户可以在旧问答里重新选段。只有明确提交的片段会返回给模型，操作历史保留本机回查位置。
+- [文件侧栏](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-sidebar-files/README.zh.md)与[多标签布局](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-dockkit/README.zh.md)把目录、活动文件和阅读状态组织在一起。灵元为打开的同一面板保留最多十二份文件的阅读位置及版本信息。切换时只核对要打开的文件，内容变化后不再沿用旧选区。
+- 对照 [DeepSeek 官方接口与模型名](https://api-docs.deepseek.com/quick_start/pricing/)，使用灵元引擎的官方直连方案请求 `deepseek-flash`。在隔离的课堂出勤核算任务中，模型调用文件交付工具生成 HTML，导入个人工具箱后离线运行。中转站列出的渠道别名与官方直连分开处理。
+- [New API 使用日志](https://docs.newapi.pro/zh/docs/guide/feature-guide/user/log)与[渠道管理](https://docs.newapi.pro/zh/docs/guide/feature-guide/admin/channel)可用于核对请求与实际服务。模型清单仅反映配置，遇到明确的专属分组拒绝时引导用户查看用量并自行选择方案，不自动重发。
