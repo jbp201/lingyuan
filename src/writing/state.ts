@@ -12,10 +12,12 @@ import {
 } from '../core/app'
 import type { ChatEntry, Thread } from '../core/types'
 import type { WritingResult } from './contracts'
+import type { Seed } from '../side-chat/model'
 
 export type Target = {
   thread: string
   preview?: string
+  side?: { key: string; seed?: Seed }
   files?: { folder: string; path?: string; key: string }
   document?: string
   result?: string
@@ -49,6 +51,21 @@ export function startFromPaper(document: string, title: string) {
 }
 addEventListener('lingyuan:scope-leave', closeWriter)
 addEventListener('lingyuan:sign-out', closeWriter)
+export function chooseSide(thread: string, seed?: Seed) {
+  const value = threadById(thread)
+  if (!value || value.origin) return
+  const current = useWriter.getState().target
+  if (!seed && current?.thread === thread && current.side) {
+    changeTarget({ mobile: 'paper' })
+    return
+  }
+  useWriter.setState({ target: { thread, side: { key: id(), seed }, mobile: 'paper' } })
+}
+export function consumeSelection(thread: string, key: string) {
+  const target = useWriter.getState().target
+  if (target?.thread === thread && target.side?.key === key && target.side.seed)
+    changeTarget({ side: { key } })
+}
 export function chooseFiles(thread: string, path?: string) {
   const t = threadById(thread)
   if (!t?.workspace || t.origin) return

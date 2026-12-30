@@ -5,6 +5,7 @@ import {
   Bookmark,
   CalendarDays,
   MonitorSmartphone,
+  MessagesSquare,
   Ellipsis,
   ChevronDown,
   Copy,
@@ -73,7 +74,14 @@ import { reviseInChat } from '../core/material'
 import { isEditable, type Editable } from '../office/follow'
 import WritingFrame from '../writing/Frame'
 import { ReplyCheck, ReviewButton } from '../calculation/Entry'
-import { choosePaper, choosePreview, showResult, useWriter, changeTarget } from '../writing/state'
+import {
+  choosePaper,
+  chooseSide,
+  choosePreview,
+  showResult,
+  useWriter,
+  changeTarget,
+} from '../writing/state'
 import { PanelRightOpen } from 'lucide-react'
 import { usageCoverage } from '../core/receipts'
 import type { ChatEntry, Thread as ChatThread } from '../core/types'
@@ -710,7 +718,14 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       <div className="user-msg">
         {m.planStep && <StepTag entry={m} thread={t} />}
         {!!m.attachments?.length && <SentFiles files={m.attachments} />}
-        <div className="bubble">{m.text}</div>
+        <div
+          className="bubble"
+          data-ly-prose={
+            !t.origin && !m.windowTask && !m.sentBy && !m.origin && m.state !== 'queued' ? m.id : undefined
+          }
+        >
+          {m.text}
+        </div>
         {t.origin && m.info && m.state !== 'stopped' && <small className="footnote">{m.info}</small>}
         {m.state === 'stopped' && <p className="footnote">{m.info || '排队已停止，本条未发送给模型。'}</p>}
         <div className="msg-aux">
@@ -1060,6 +1075,16 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             close()
           }}
         />
+        {!t.origin && ui().page === 'thread' && ui().thread === t.id && (
+          <Row
+            icon={MessagesSquare}
+            title="打开侧聊"
+            onClick={() => {
+              close()
+              chooseSide(t.id)
+            }}
+          />
+        )}
         <Row
           icon={GitBranch}
           title="复制到本机继续"

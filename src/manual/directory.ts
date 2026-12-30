@@ -9,6 +9,7 @@ export const entries: [string, string, string, PageId, string][] = [
     'home',
     '打开工作台',
   ],
+  ['side-chat', '选段和侧聊', '单独追问、核对发送范围、暂停、引用与另存', 'home', '打开对话'],
   ['share-pictures', '把回复做成分享图', '筛选问答、遮盖敏感内容、保存长图和分页 PNG', 'home', '打开对话'],
   [
     'toolbox',

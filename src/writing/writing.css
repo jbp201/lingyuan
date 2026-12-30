@@ -75,7 +75,7 @@
   .ly-writing-chat .compose-actions {
     gap: 4px;
   }
-  .ly-writing-chat .compose-actions .wide-tool {
+  .ly-writing-chat .compose-actions .wide-tool:not(.lyf-trigger) {
     display: none;
   }
   .ly-writing-chat .compose-actions .model-switch {

@@ -83,12 +83,19 @@ function Code({
   )
 }
 type MarkdownProps = {
+  prose?: string
   text: string
   sources?: number[]
   openSource?: (index: number) => void
   onTrial?: (source: Snippet) => void
 }
-export const Markdown = memo(function Markdown({ text, sources, openSource, onTrial }: MarkdownProps) {
+export const Markdown = memo(function Markdown({
+  text,
+  sources,
+  openSource,
+  onTrial,
+  prose,
+}: MarkdownProps) {
   const marks = (children: ReactNode) => {
     if (!openSource || !sources?.length) return children
     // Only decorate plain text in prose. Code examples, links and formulae are untouched.
@@ -114,7 +121,7 @@ export const Markdown = memo(function Markdown({ text, sources, openSource, onTr
     )
   }
   return (
-    <div className="markdown">
+    <div className="markdown" data-ly-prose={prose}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[

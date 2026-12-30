@@ -311,6 +311,7 @@
   .workspace .compose-actions :is(.tool-btn, .icon-btn, .lyf-trigger) {
     padding-inline: 5px;
   }
+  .workspace .compose-actions .lyf-split,
   .workspace .compose-actions .wide-tool {
     display: none;
   }

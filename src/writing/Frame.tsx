@@ -1,10 +1,21 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BookOpenText, Columns2, FolderTree, FolderOpen, MessageSquare, NotebookPen, X } from 'lucide-react'
+import {
+  BookOpenText,
+  Columns2,
+  FolderTree,
+  FolderOpen,
+  MessageSquare,
+  MessagesSquare,
+  NotebookPen,
+  X,
+} from 'lucide-react'
 import type { Thread } from '../core/types'
 import { useUI } from '../core/app'
 import { IconButton, Spinner } from '../ui/primitives'
 import {
   choosePaper,
+  chooseSide,
+  consumeSelection,
   choosePreview,
   chooseFiles,
   useWriter,
@@ -12,15 +23,18 @@ import {
   closeWriter,
   type Target,
 } from './state'
+import { SelectionTools } from '../side-chat/Selection'
 import { previews } from '../work-preview/model'
 import './view-switch.css'
 import './writing.css'
 
 const WritingPane = lazy(() => import('./Pane'))
+const SideChat = lazy(() => import('../side-chat'))
 const WorkPane = lazy(() => import('../work-preview/Pane'))
 const ProjectPane = lazy(() => import('../project-preview'))
 
 function activeView(target?: Target) {
+  if (target?.side) return 'side'
   if (target?.files) return 'files'
   return target?.preview ? 'work' : 'paper'
 }
@@ -29,11 +43,13 @@ export function WritingToggle({ thread }: { thread: Thread }) {
   if (thread.origin) return null
   const files = !!thread.workspace
   const title = target
-    ? target.files
-      ? '收起项目文件'
-      : target.preview
-        ? '收起作品预览'
-        : '收起文稿'
+    ? target.side
+      ? '收起侧聊'
+      : target.files
+        ? '收起项目文件'
+        : target.preview
+          ? '收起作品预览'
+          : '收起文稿'
     : files
       ? '项目文件'
       : '打开并排写作'
@@ -71,6 +87,7 @@ function SideViews({ thread, target, narrow }: { thread: Thread; target: Target;
       icon: NotebookPen,
       act: () => choosePaper(thread.id, thread.openPapers?.[0]),
     },
+    { key: 'side', name: '侧聊', icon: MessagesSquare, act: () => chooseSide(thread.id) },
     ...(recent.length
       ? [
           {
@@ -124,6 +141,13 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
   const [narrow, compact] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const active = !!target && !thread.origin
+  useEffect(
+    () => () => {
+      const last = useWriter.getState().target
+      if (last?.thread === thread.id && last.side) closeWriter()
+    },
+    [thread.id],
+  )
   const remember = (v: number) => {
     resize(clamp(v))
     localStorage.setItem(layoutKey, String(clamp(v)))
@@ -207,13 +231,24 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
           <IconButton
             icon={X}
             size={16}
-            label={target.files ? '关闭项目文件' : target.preview ? '关闭作品预览' : '关闭并排写作'}
+            label={
+              target.side
+                ? '关闭侧聊'
+                : target.files
+                  ? '关闭项目文件'
+                  : target.preview
+                    ? '关闭作品预览'
+                    : '关闭并排写作'
+            }
             onClick={closeWriter}
           />
         </div>
       )}
       <div className="ly-writing-chat" aria-hidden={mobile && target.mobile === 'paper'}>
         {children}
+        {!thread.origin && (!mobile || target.mobile === 'chat') && (
+          <SelectionTools root={ref} thread={thread.id} key={thread.id} />
+        )}
       </div>
       {active && (
         <>
@@ -224,11 +259,13 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
               tabIndex={0}
               aria-orientation="vertical"
               aria-label={
-                target.files
-                  ? '调整对话和文件宽度'
-                  : target.preview
-                    ? '调整对话和作品宽度'
-                    : '调整对话和文稿宽度'
+                target.side
+                  ? '调整对话和侧聊宽度'
+                  : target.files
+                    ? '调整对话和文件宽度'
+                    : target.preview
+                      ? '调整对话和作品宽度'
+                      : '调整对话和文稿宽度'
               }
               aria-valuemin={35}
               aria-valuemax={65}
@@ -263,22 +300,42 @@ export default function WritingFrame({ thread, children }: { thread: Thread; chi
           <aside
             className="ly-writing-side"
             aria-hidden={mobile && target.mobile === 'chat'}
-            aria-label={target.files ? '项目文件侧栏' : target.preview ? '并排查看作品' : '并排写作'}
+            aria-label={
+              target.side
+                ? '对话侧栏'
+                : target.files
+                  ? '项目文件侧栏'
+                  : target.preview
+                    ? '并排查看作品'
+                    : '并排写作'
+            }
           >
             {!mobile && <SideViews thread={thread} target={target} narrow={false} />}
             <Suspense
               fallback={
                 <div className="ly-writing-loading">
                   <Spinner />
-                  {target.files
-                    ? '正在打开项目文件…'
-                    : target.preview
-                      ? '正在读取本机作品…'
-                      : '正在打开本机文稿…'}
+                  {target.side
+                    ? '正在打开侧聊…'
+                    : target.files
+                      ? '正在打开项目文件…'
+                      : target.preview
+                        ? '正在读取本机作品…'
+                        : '正在打开本机文稿…'}
                 </div>
               }
             >
-              {target.files ? (
+              {target.side ? (
+                <SideChat
+                  key={thread.id + '-' + target.side.key}
+                  thread={thread}
+                  narrow={mobile}
+                  seed={target.side.seed}
+                  consumed={() => consumeSelection(thread.id, target.side!.key)}
+                  close={closeWriter}
+                  toChat={() => changeTarget({ mobile: 'chat' })}
+                />
+              ) : target.files ? (
                 <ProjectPane
                   thread={thread}
                   narrow={mobile}
