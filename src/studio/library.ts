@@ -109,6 +109,14 @@ export async function studioLabel(id: string, scope = defaultScope) {
   return (await (await db()).get('summaries', [scope, id]))?.title
 }
 
+/** Look up one local version without loading the work or enumerating the shelf. */
+export async function studioRevision(id: string, scope: string) {
+  const item = await (await db()).get('summaries', [scope, id])
+  if (!item) return
+  const { kind, revision, createdAt, updatedAt } = item
+  return { kind, revision, createdAt, updatedAt }
+}
+
 export async function loadWork(id: string, scope = defaultScope): Promise<Work> {
   const value = await (await db()).get('works', [scope, id])
   if (!value) throw new Error('没有找到这份作品，请确认当前账号或重新导入。')

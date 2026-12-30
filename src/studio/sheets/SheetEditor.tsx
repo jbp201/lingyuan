@@ -111,8 +111,14 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
   const area = useRef<HTMLDivElement>(null)
   const selectedTab = useRef<HTMLButtonElement>(null)
   const bar = useRef<HTMLInputElement>(null)
-  const [row, setRow] = useState(() => Math.max(0, Math.min(rows.length - 1, (locator?.row || 1) - 1)))
-  const [col, setColumn] = useState(0)
+  const [row, setRow] = useState(() => {
+    const y = locator?.row ?? 1
+    return Number.isSafeInteger(y) ? Math.max(0, Math.min(rows.length - 1, maxRows - 1, y - 1)) : 0
+  })
+  const [col, setColumn] = useState(() => {
+    const x = locator?.column ?? 1
+    return Number.isSafeInteger(x) && x > 0 && x <= Math.min(maxCols, widthOf(rows)) ? x - 1 : 0
+  })
   const [expanded, setExpanded] = useState(0)
   const [tool, setTool] = useState<Tool>()
   const [pendingPivot, rememberPivot] = useState<PivotDraft>()
@@ -186,12 +192,30 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
     selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active, sheets.length])
   useEffect(() => {
-    if (!locator?.row) return
-    const frame = requestAnimationFrame(() =>
-      area.current
-        ?.querySelector('[data-selected="true"]')
-        ?.scrollIntoView({ block: 'center', inline: 'nearest' }),
-    )
+    if (!locator || (!locator.row && locator.column === undefined)) return
+    const frame = requestAnimationFrame(() => {
+      const node = area.current?.querySelector<HTMLElement>('[data-selected="true"]')
+      if (locator.column !== undefined) {
+        const y = locator.row ?? 1,
+          x = locator.column
+        const requested =
+          Number.isSafeInteger(x) && x > 0 && Number.isSafeInteger(y) && y > 0
+            ? address(y - 1, x - 1)
+            : undefined
+        if (
+          !requested ||
+          node?.dataset.cell !== requested ||
+          (locator.sheet !== undefined && locator.sheet !== active + 1)
+        ) {
+          notify(
+            '无法定位「' + sheet.name + '」的 ' + (requested ?? '指定单元格') + '，请核对工作表与行列。',
+            true,
+          )
+          return
+        }
+      }
+      node?.scrollIntoView({ block: 'center', inline: locator.column === undefined ? 'nearest' : 'center' })
+    })
     return () => cancelAnimationFrame(frame)
   }, [locator])
   const open = (item: Tool) => {

@@ -1,9 +1,10 @@
 export type StudioKind = 'document' | 'sheet' | 'slides' | 'pdf' | 'research'
 
-/** Pages, slides, sheets and rows are 1-based. Text offsets use UTF-16 indices from 0. */
+/** Pages, slides, sheets, rows and columns are 1-based. Text offsets use UTF-16 indices from 0. */
 export interface StudioLocator {
   page?: number
   row?: number
+  column?: number
   sheet?: number
   slide?: number
   offset?: number
