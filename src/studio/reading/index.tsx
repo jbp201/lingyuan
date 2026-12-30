@@ -362,8 +362,8 @@ function Workspace({ study, store, seed, close }: ReadingRoomProps & { study: St
                 <i />
               </span>
             </div>
-            <h2>把两篇原文放在一起读</h2>
-            <p>对照原页，摘下原句，分开记录自己的观点。按主题编排后，可带着核对过的出处继续写作。</p>
+            <h2>添加研读资料</h2>
+            <p>可对照阅读多份 PDF，按主题整理原文摘录和个人观点。</p>
             <div className="lyx-wrap">
               <Button tone="primary" icon={Plus} onClick={() => show({ kind: 'sources' })}>
                 从科研办公添加
@@ -372,7 +372,9 @@ function Workspace({ study, store, seed, close }: ReadingRoomProps & { study: St
                 选择本机 PDF
               </Button>
             </div>
-            <Button onClick={() => show({ kind: 'guide' })}>了解研读与引文核对</Button>
+            <Button className="lyrd-intro-guide" onClick={() => show({ kind: 'guide' })}>
+              研读说明
+            </Button>
           </div>
         ) : (
           <>

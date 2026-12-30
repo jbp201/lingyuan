@@ -22,6 +22,13 @@
 .lyx-cite-actions > span {
   margin-right: auto;
 }
+.lyx-cite-actions[data-empty='true'] {
+  flex-wrap: wrap;
+  padding-top: 0;
+}
+.lyx-cite-actions[data-empty='true'] .lyx-btn {
+  min-height: 38px;
+}
 .lyx-cite-list article {
   display: flex;
   align-items: flex-start;
@@ -102,5 +109,15 @@
   }
   .lyx-cite-actions .lyx-btn {
     padding-inline: 7px;
+  }
+  .lyx-cite-actions[data-empty='true'] .lyx-btn {
+    flex: 1;
+    padding-inline: 4px;
+  }
+}
+@container lyx (max-width:350px) {
+  .lyx-cite-actions[data-empty='true'] .lyx-btn {
+    font-size: 12px;
+    gap: 4px;
   }
 }

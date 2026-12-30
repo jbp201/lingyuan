@@ -1,32 +1,29 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import {
-  Archive,
-  BookOpenCheck,
   ArrowUpRight,
-  BookOpenText,
-  Check,
-  ChevronLeft,
-  ChevronRight,
+  BookOpenCheck,
+  ChevronDown,
   Copy,
+  Files,
   FolderOpen,
+  LayoutTemplate,
   Plus,
   Search,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react'
 import type { StudioKind, StudioSummary } from './contract'
 import type { Recovery } from './recovery'
-import { blankPaper, defaultNames, kindNames } from './model'
+import { blankPaper, defaultNames, kindNames, type StudioContent } from './model'
 import { fileAccept } from './ingest'
 import { workbookFromText } from './sheets/delimited'
 import { deckFromText } from './slides/outline'
 import { Button, Dialog, Empty, icons, useStudio } from './shared'
-import { TemplateBrowser } from './TemplateBrowser'
-import { templates } from './templates'
 
 const ReadingRoom = lazy(() => import('./reading'))
-
+const TemplateBrowser = lazy(() =>
+  import('./TemplateBrowser').then((m) => ({ default: m.TemplateBrowser })),
+)
 const kinds: StudioKind[] = ['document', 'sheet', 'slides', 'research', 'pdf']
 const names: Record<StudioKind, string> = {
   document: '新建文档',
@@ -35,97 +32,9 @@ const names: Record<StudioKind, string> = {
   research: '文献库',
   pdf: '打开 PDF',
 }
-const coverKeys = ['article', 'meeting', 'budget', 'notice', 'defense', 'review', 'monthly']
-
-function Cover({ index }: { index: number }) {
-  return (
-    <div className={'lyx-cover lyx-cover-' + coverKeys[index]} aria-hidden>
-      <div className="lyx-mini-page">
-        {index === 0 && (
-          <>
-            <b>研究进展</b>
-            <i />
-            <em />
-            <i />
-            <i />
-            <i />
-            <i />
-            <em />
-            <i />
-            <i />
-          </>
-        )}
-        {index === 1 && (
-          <>
-            <b>会议纪要</b>
-            <i />
-            <i />
-            <div className="lyx-checks">
-              {[0, 1, 2].map((n) => (
-                <div key={n}>
-                  <Check size={10} />
-                  <i />
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        {index === 2 && (
-          <>
-            <b>预算执行</b>
-            <div className="lyx-mini-bars">
-              {[54, 86, 43, 68, 91, 49].map((h, n) => (
-                <i key={n} style={{ height: h + '%' }} />
-              ))}
-            </div>
-            <i />
-            <i />
-          </>
-        )}
-        {index === 3 && (
-          <>
-            <div className="lyx-label-tag">{'{{姓名}}'}</div>
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </>
-        )}
-        {index === 4 && (
-          <>
-            <b>研究答辩</b>
-            <i />
-            <em />
-          </>
-        )}
-        {index === 5 && (
-          <>
-            <BookOpenText size={17} />
-            <b>文献综述</b>
-            <i />
-            <i />
-            <em />
-            <i />
-            <i />
-          </>
-        )}
-        {index === 6 && (
-          <>
-            <b>单位月报</b>
-            <div className="lyx-mini-bars">
-              {[62, 58, 73, 76, 86, 84].map((height, n) => (
-                <i key={n} style={{ height: height + '%' }} />
-              ))}
-            </div>
-            <i />
-            <em />
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
+type Order = 'updated' | 'created' | 'title'
+export type LibraryView = { query: string; order: Order; filter: StudioKind | 'all'; top: number }
+const sortNames = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
 
 function relativeDate(time: number): string {
   const date = new Date(time)
@@ -139,7 +48,19 @@ function relativeDate(time: number): string {
   })
 }
 
+/** Stored previews still participate in search verbatim. Avoid repeating
+ * an identical title in the limited width of the second line. */
+function excerpt(item: StudioSummary) {
+  let value = item.preview.trim()
+  if (item.kind === 'document' && (value === item.title || value.startsWith(item.title + ' ')))
+    value = value.slice(item.title.length).trim()
+  if (item.kind === 'slides' && value.endsWith(' · ' + item.title))
+    value = value.slice(0, -item.title.length - 3)
+  return value.replace(/ ·\s*$/, '') || kindNames[item.kind]
+}
+
 export function LibraryHome({
+  returnTo,
   items,
   backups,
   restore,
@@ -149,6 +70,7 @@ export function LibraryHome({
   onCopy,
   onDelete,
 }: {
+  returnTo: RefObject<LibraryView | undefined>
   items: StudioSummary[]
   backups: Recovery[]
   restore: (backup: Recovery) => void
@@ -159,51 +81,76 @@ export function LibraryHome({
   onDelete: (id: string) => void
 }) {
   const { start } = useStudio()
+  const host = useRef<HTMLDivElement>(null)
   const pick = useRef<HTMLInputElement>(null)
-  const shelf = useRef<HTMLDivElement>(null)
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<StudioKind | 'all'>('all')
+  const search = useRef<HTMLInputElement>(null)
+  // One return trip only. The parent is scoped to the active workspace.
+  // No search terms, document names or scroll state go into storage.
+  const [prior] = useState(() => returnTo.current)
+  const [query, setQuery] = useState(prior?.query ?? '')
+  const [order, sort] = useState<Order>(prior?.order ?? 'updated')
+  const [filter, setFilter] = useState<StudioKind | 'all'>(prior?.filter ?? 'all')
+  useLayoutEffect(() => {
+    returnTo.current = undefined
+    if (prior && host.current) host.current.scrollTop = prior.top
+  }, [prior, returnTo])
+  function resume(id: string) {
+    returnTo.current = { query, order, filter, top: host.current?.scrollTop ?? 0 }
+    onOpen(id)
+  }
   const [browser, setBrowser] = useState(false)
   const [reading, openReading] = useState(false)
   const [deleting, setDeleting] = useState<StudioSummary>()
   const [dragging, setDragging] = useState(false)
   const matched = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    return items.filter(
+    const term = query.trim().toLocaleLowerCase()
+    const rows = items.filter(
       (item) =>
         (filter === 'all' || item.kind === filter) &&
-        (!term || (item.title + '\n' + item.preview).toLowerCase().includes(term)),
+        (!term ||
+          [item.title, item.preview, kindNames[item.kind]].some((s) =>
+            s.toLocaleLowerCase().includes(term),
+          )),
     )
-  }, [items, filter, query])
+    if (order === 'title') rows.sort((a, b) => sortNames.compare(a.title, b.title))
+    else if (order === 'created') rows.sort((a, b) => b.createdAt - a.createdAt)
+    return rows
+  }, [items, filter, query, order])
 
+  function browse(pdf = false) {
+    if (!pick.current) return
+    pick.current.accept = pdf ? '.pdf,application/pdf' : fileAccept
+    pick.current.click()
+  }
   function create(kind: StudioKind) {
-    if (kind === 'pdf') {
-      if (pick.current) {
-        pick.current.accept = '.pdf'
-        pick.current.click()
-      }
-      return
-    }
+    if (kind === 'pdf') return browse(true)
     if (kind === 'research') {
       const library = items.find((item) => item.kind === 'research')
-      if (library) {
-        onOpen(library.id)
-        return
-      }
+      if (library) return resume(library.id)
     }
-    const content =
+    const content: StudioContent =
       kind === 'document'
         ? blankPaper()
         : kind === 'sheet'
           ? workbookFromText('')
           : kind === 'slides'
             ? deckFromText('')
-            : templates[5].create()
+            : { kind: 'research', sources: [], style: 'gb' }
     start(defaultNames[kind], content)
   }
-
+  function newLibrary() {
+    const used = new Set(items.filter((item) => item.kind === 'research').map((item) => item.title))
+    let name = defaultNames.research
+    for (let n = 2; used.has(name); n++) name = defaultNames.research + ' ' + n
+    start(name, { kind: 'research', style: 'gb', sources: [] })
+  }
+  const reset = () => {
+    setQuery('')
+    setFilter('all')
+  }
   return (
     <div
+      ref={host}
       className="lyx-home"
       data-dragging={dragging || undefined}
       onDragOver={(e) => {
@@ -224,6 +171,7 @@ export function LibraryHome({
       <input
         type="file"
         hidden
+        aria-label="选择本机文件"
         accept={fileAccept}
         ref={pick}
         onChange={(e) => {
@@ -234,22 +182,15 @@ export function LibraryHome({
       />
       <section className="lyx-library">
         <header className="lyx-home-title">
-          <div>
-            <h1>文稿与研究</h1>
-            <p>在本机写作、整理数据与管理文献</p>
+          <h1>科研办公</h1>
+          <div className="lyx-inline">
+            <Button tone="outline" icon={LayoutTemplate} title="全部模板" onClick={() => setBrowser(true)}>
+              模板
+            </Button>
+            <Button tone="primary" icon={FolderOpen} title="导入文件为本机副本" onClick={() => browse()}>
+              打开文件
+            </Button>
           </div>
-          <Button
-            tone="primary"
-            icon={Upload}
-            onClick={() => {
-              if (pick.current) {
-                pick.current.accept = fileAccept
-                pick.current.click()
-              }
-            }}
-          >
-            导入文件
-          </Button>
         </header>
         {backups.map((backup) => (
           <div key={backup.ticket} className="lyx-recovery-row">
@@ -265,11 +206,17 @@ export function LibraryHome({
             </Button>
           </div>
         ))}
-        <div className="lyx-create">
+        <nav className="lyx-create" aria-label="新建与打开">
           {kinds.map((kind) => {
             const Icon = icons[kind]
             return (
-              <button type="button" key={kind} className={'lyx-kind-' + kind} onClick={() => create(kind)}>
+              <button
+                type="button"
+                key={kind}
+                className={'lyx-kind-' + kind}
+                disabled={kind === 'research' && loading}
+                onClick={() => create(kind)}
+              >
                 <span>
                   <Icon strokeWidth={1.7} />
                 </span>
@@ -285,73 +232,95 @@ export function LibraryHome({
             <strong>多篇研读</strong>
             <ArrowUpRight size={15} />
           </button>
-        </div>
-        <div className="lyx-line lyx-shelf-heading">
-          <h2>从模板开始</h2>
-          <div className="lyx-inline">
-            <Button onClick={() => setBrowser(true)}>全部模板</Button>
-            <Button
-              icon={ChevronLeft}
-              label="上一组模板"
-              onClick={() => shelf.current?.scrollBy({ left: -350, behavior: 'smooth' })}
-            />
-            <Button
-              icon={ChevronRight}
-              label="下一组模板"
-              onClick={() => shelf.current?.scrollBy({ left: 350, behavior: 'smooth' })}
-            />
-          </div>
-        </div>
-        <div className="lyx-shelf" ref={shelf}>
-          {templates.map((template, i) => (
-            <button
-              key={template.id}
-              type="button"
-              className={'lyx-template lyx-kind-' + template.kind}
-              onClick={() => start(template.title, template.create())}
-            >
-              <Cover index={i} />
-              <strong>{template.title}</strong>
-              <small>{template.hint}</small>
-            </button>
-          ))}
-        </div>
+        </nav>
         <div className="lyx-line lyx-recent-head">
-          <h2>我的作品</h2>
-          <label className="lyx-search">
-            <Search size={15} />
-            <input
-              type="search"
-              value={query}
-              placeholder="搜索作品"
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && <Button icon={X} label="清除搜索" onClick={() => setQuery('')} />}
-          </label>
+          <h2>
+            我的作品
+            {items.length > 0 && (
+              <small aria-live="polite">
+                {matched.length === items.length ? items.length : matched.length + ' / ' + items.length}
+              </small>
+            )}
+          </h2>
+          {items.length > 0 && (
+            <div className="lyx-search">
+              <Search size={15} />
+              <input
+                type="search"
+                aria-label="搜索作品"
+                value={query}
+                placeholder="搜索名称或摘要"
+                ref={search}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <Button
+                  icon={X}
+                  label="清除搜索"
+                  onClick={() => {
+                    setQuery('')
+                    search.current?.focus()
+                  }}
+                />
+              )}
+            </div>
+          )}
         </div>
-        <div className="lyx-filter">
-          {(['all', ...kinds] as const).map((kind) => (
-            <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => setFilter(kind)}>
-              {kind === 'all' ? '全部' : kindNames[kind]}
-            </button>
-          ))}
-        </div>
+        {items.length > 0 && (
+          <div className="lyx-sort-row">
+            <div className="lyx-filter" role="group" aria-label="按作品类型筛选">
+              {(['all', ...kinds] as const).map((kind) => (
+                <button
+                  type="button"
+                  key={kind}
+                  aria-pressed={filter === kind}
+                  aria-label={kind === 'all' ? '显示全部作品' : '筛选' + kindNames[kind]}
+                  onClick={() => setFilter(kind)}
+                >
+                  {kind === 'all' ? '全部' : kindNames[kind]}
+                </button>
+              ))}
+            </div>
+            <label className="lyx-order">
+              <select value={order} aria-label="作品排序" onChange={(e) => sort(e.target.value as Order)}>
+                <option value="updated">最近修改</option>
+                <option value="created">最近创建</option>
+                <option value="title">按名称</option>
+              </select>
+              <ChevronDown size={13} aria-hidden />
+            </label>
+          </div>
+        )}
+        {filter === 'research' && items.some((item) => item.kind === 'research') && (
+          <div className="lyx-new-library">
+            <Button icon={Plus} tone="outline" onClick={newLibrary}>
+              新建文献库
+            </Button>
+          </div>
+        )}
         {matched.length ? (
           <ul className="lyx-files">
             {matched.map((item) => {
               const Icon = icons[item.kind]
+              const timestamp = order === 'created' ? item.createdAt : item.updatedAt
               return (
                 <li key={item.id} className={'lyx-kind-' + item.kind}>
-                  <button className="lyx-file" type="button" onClick={() => onOpen(item.id)}>
+                  <button className="lyx-file" type="button" onClick={() => resume(item.id)}>
                     <span>
                       <Icon size={20} strokeWidth={1.7} />
                     </span>
                     <div>
                       <strong>{item.title}</strong>
-                      <small>{item.preview || kindNames[item.kind]}</small>
+                      <small>{excerpt(item)}</small>
                     </div>
-                    <time dateTime={new Date(item.updatedAt).toISOString()}>
-                      {relativeDate(item.updatedAt)}
+                    <time
+                      dateTime={new Date(timestamp).toISOString()}
+                      title={
+                        (order === 'created' ? '创建于 ' : '修改于 ') +
+                        new Date(timestamp).toLocaleString('zh-CN')
+                      }
+                    >
+                      {relativeDate(timestamp)}
                     </time>
                   </button>
                   <Button label={'复制 ' + item.title} icon={Copy} onClick={() => onCopy(item.id)} />
@@ -361,37 +330,42 @@ export function LibraryHome({
             })}
           </ul>
         ) : (
-          <Empty
-            title={loading ? '正在读取作品' : !items.length ? '还没有作品' : '没有找到匹配的作品'}
-            icon={items.length ? Search : Archive}
-          >
-            <p>
-              {items.length
-                ? '试试其他名称或类型。'
-                : '可从模板开始，或导入 DOCX、XLSX、PPTX、PDF、Markdown、文本、表格和题录。'}
-            </p>
-            {!loading && !items.length && (
-              <Button
-                tone="outline"
-                icon={FolderOpen}
-                onClick={() => {
-                  if (pick.current) {
-                    pick.current.accept = fileAccept
-                    pick.current.click()
-                  }
-                }}
-              >
-                选择本机文件
-              </Button>
-            )}
-          </Empty>
+          <div className="lyx-library-empty">
+            <Empty
+              title={loading ? '正在读取作品' : items.length ? '没有匹配的作品' : '暂无作品'}
+              icon={items.length ? Search : Files}
+            >
+              {!loading &&
+                (items.length ? (
+                  <Button tone="outline" onClick={reset}>
+                    清除筛选
+                  </Button>
+                ) : (
+                  <p>新建或打开的文件会保存在这里。</p>
+                ))}
+            </Empty>
+          </div>
         )}
-        <p className="lyx-library-foot">
-          这里保存的是本机副本。Office
-          导入会重排内容，可保留常用插图或每页主要配图。复杂格式、宏和动画不保留，请保管原件。
-        </p>
+        <details className="lyx-library-foot">
+          <summary>本机副本与支持格式</summary>
+          <p>打开或拖入 DOCX、XLSX、PPTX、PDF、Markdown、文本、CSV、TSV、题录和灵元作品包。</p>
+          <p>
+            导入保留原件，副本在本机保存。Office
+            文件会重新排版，部分插图和复杂格式可能变化，宏与动画不保留。
+          </p>
+        </details>
       </section>
-      {browser && <TemplateBrowser close={() => setBrowser(false)} />}
+      {browser && (
+        <Suspense
+          fallback={
+            <div className="lyx-busy" role="status">
+              正在打开模板…
+            </div>
+          }
+        >
+          <TemplateBrowser close={() => setBrowser(false)} />
+        </Suspense>
+      )}
       {reading && (
         <Suspense
           fallback={

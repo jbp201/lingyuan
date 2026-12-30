@@ -176,8 +176,11 @@
   overflow-wrap: anywhere;
 }
 .lyrd-intro h2 {
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1.35;
+}
+.lyrd-room .lyrd-intro .lyrd-intro-guide {
+  display: none;
 }
 .lyrd-intro p {
   max-width: 26em;
@@ -754,6 +757,9 @@
   }
 }
 @container lyrd (max-width: 685px) {
+  .lyrd-room .lyrd-intro .lyrd-intro-guide {
+    display: inline-flex;
+  }
   .lyrd-header {
     flex-wrap: wrap;
     gap: 4px;

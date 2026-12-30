@@ -1,0 +1,54 @@
+.lyx-studio .lyx-assist-examples {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex: none;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.lyx-studio .lyx-assist-examples > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  list-style: none;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 35px;
+  color: var(--x-muted);
+  font-weight: 530;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.lyx-assist-examples > summary::-webkit-details-marker {
+  display: none;
+}
+.lyx-studio .lyx-assist-examples > summary:hover,
+.lyx-studio .lyx-assist-examples[open] > summary {
+  color: var(--x-accent);
+}
+.lyx-assist-examples[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.lyx-studio .lyx-assist-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 0 11px;
+  color: var(--x-muted);
+  overflow-wrap: anywhere;
+}
+.lyx-studio .lyx-assist-body > p {
+  margin: 0;
+  color: var(--x-muted);
+  font-size: 13px;
+  line-height: 1.68;
+}
+.lyx-studio .lyx-assist-body > .lyx-btn {
+  max-width: 100%;
+  white-space: normal;
+}

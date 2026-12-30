@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, FileText, WandSparkles } from 'lucide-rea
 import { budget } from '../media'
 import { errorText, type Deck, type SlideTheme } from '../model'
 import { Button, Dialog } from '../shared'
+import { ExampleHelp } from '../ExampleHelp'
 import { Canvas } from './Canvas'
 import { composePresentation } from './compose'
 import { layouts, themes } from './format'
@@ -196,16 +197,6 @@ export function OutlineImport({
                   if (raw) void open(raw)
                 }}
               />
-              <Button
-                tone="soft"
-                disabled={reading}
-                onClick={() => {
-                  change(example)
-                  prepare(example, theme)
-                }}
-              >
-                试用课堂示例
-              </Button>
             </>
           )}
           <label className="lyx-inline">
@@ -275,19 +266,25 @@ export function OutlineImport({
                 rows={10}
                 value={text}
                 onChange={(e) => change(e.target.value)}
-                placeholder={
-                  '# 汇报题目\n副标题或简要说明\n\n## 研究问题\n- 第一项\n- 第二项\n> 讲稿：本页的口头补充'
-                }
+                placeholder="粘贴大纲，用 #、## 标题或单独一行 --- 分页"
               />
             </label>
-            <p className="lyx-muted">
-              用 # 或 ## 标题分隔页面，也可以单独一行写 ---。支持 UTF-8 文本和含 slides 的
-              JSON。排版在本机完成。
-            </p>
           </>
         )}
-        <details>
-          <summary>版式与备注的写法</summary>
+        <ExampleHelp>
+          {!text.trim() && (
+            <Button
+              tone="outline"
+              disabled={reading}
+              onClick={() => {
+                change(example)
+                prepare(example, theme)
+              }}
+            >
+              试用课堂示例
+            </Button>
+          )}
+          <p>支持 UTF-8 文本、Markdown 和含 slides 的 JSON。用 #、## 标题或单独一行 --- 分页。</p>
           <p>
             在每页标题下另起一行写「&gt;
             版式：流程步骤」，再按每行「步骤名｜说明」列出内容。双栏对照用一个空行分开左右两栏。
@@ -299,7 +296,7 @@ export function OutlineImport({
           <p>
             用「&gt; 讲稿：……」标记口头说明，放在该页最后。导出时可取消包含备注。配图请在排版后从本机添加。
           </p>
-        </details>
+        </ExampleHelp>
       </div>
       {draft && gallery && (
         <Gallery

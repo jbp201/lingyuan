@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  ArrowUpRight,
   Files,
   FlaskConical,
   FolderOpen,
@@ -12,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { Button, Dialog, useStudio } from '../../shared'
+import { ExampleHelp } from '../../ExampleHelp'
 import { useTask } from '../../reading/useTask'
 import type { ReadingSeed } from '../../reading/contract'
 import { create, load, projects, remove, type Entry, type Session } from './archive'
@@ -104,62 +104,33 @@ function Home({ input, close, start }: HomeProps) {
                   {input.chosen ? '已勾选' : '当前范围'} {input.items.length.toLocaleString()} 条题录
                 </strong>
               </div>
-              <h2>逐轮筛选，保留判断依据</h2>
-              <p>
-                从「{input.title}
-                」选材或合并多份文献库。先核对重复记录，再判断题摘与全文。每个项目独立保存。
-              </p>
-              <div className="lysc-line">
-                <Button
-                  tone="primary"
-                  icon={Plus}
-                  disabled={task.busy}
-                  onClick={() => show({ kind: 'new' })}
-                >
-                  新建筛选
-                </Button>
-                <Button
-                  icon={Upload}
-                  tone="outline"
-                  disabled={task.busy}
-                  onClick={() => file.current?.click()}
-                >
-                  导入任务或备份
-                </Button>
-                <input
-                  hidden
-                  type="file"
-                  aria-label="导入独立任务或项目备份"
-                  ref={file}
-                  accept=".json,application/json"
-                  onChange={(e) => {
-                    const input = e.target.files?.[0]
-                    e.target.value = ''
-                    if (input) read(input)
-                  }}
-                />
-              </div>
+              <h2>{input.title}</h2>
             </div>
-            <button
-              className="lysc-demo"
-              aria-label="打开筛选演练"
-              disabled={task.busy}
-              onClick={() => show({ kind: 'sample' })}
-            >
-              <div aria-hidden>
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </div>
-              <span>
-                <FlaskConical size={16} /> 用 8 条模拟题录演练 <ArrowUpRight size={15} />
-              </span>
-            </button>
+            <div className="lysc-line">
+              <Button tone="primary" icon={Plus} disabled={task.busy} onClick={() => show({ kind: 'new' })}>
+                新建筛选
+              </Button>
+              <Button
+                icon={Upload}
+                tone="outline"
+                disabled={task.busy}
+                onClick={() => file.current?.click()}
+              >
+                导入任务或备份
+              </Button>
+              <input
+                hidden
+                type="file"
+                aria-label="导入独立任务或项目备份"
+                ref={file}
+                accept=".json,application/json"
+                onChange={(e) => {
+                  const input = e.target.files?.[0]
+                  e.target.value = ''
+                  if (input) read(input)
+                }}
+              />
+            </div>
           </section>
           {!panel && <Progress task={task} />}
           <div className="lysc-between">
@@ -201,15 +172,23 @@ function Home({ input, close, start }: HomeProps) {
           </div>
           {!filtered.length && !task.busy && (
             <small>
-              {entries.length
-                ? '没有匹配的项目。'
-                : '可先新建筛选。若收到他人的 JSON 空白复核任务，在这里导入后独立判断。'}
+              {entries.length ? '没有匹配的项目。' : '暂无筛选项目。可新建筛选或导入复核任务。'}
             </small>
           )}
           {filtered.length > limit && <Button onClick={() => more(limit + 28)}>继续显示</Button>}
-          <small>
-            项目随当前账号在本机加密留存，不随原文献库作品包迁移。清理设备前请单独备份。复核回执请在原主筛项目的「复核」中导入。
-          </small>
+          <small>项目在当前账号本机加密保存，文献库作品包不包含筛选记录。换设备前请单独备份。</small>
+          <ExampleHelp>
+            <p>可从多份文献库选材，依次核对重复、题摘和全文。复核回执在原主筛项目的「复核」中导入。</p>
+            <Button
+              tone="outline"
+              label="打开筛选演练"
+              icon={FlaskConical}
+              disabled={task.busy}
+              onClick={() => show({ kind: 'sample' })}
+            >
+              用 8 条模拟题录演练
+            </Button>
+          </ExampleHelp>
         </div>
       </div>
       {panel?.kind === 'new' && <Setup input={input} mode="new" close={dismiss} finish={save} />}

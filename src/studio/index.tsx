@@ -18,7 +18,7 @@ import { kindFromName, readLocalFile } from './ingest'
 import { Draft } from './session'
 import { recoveries, trackDeparture, waitForDeparture, type Recovery } from './recovery'
 import { Button, Dialog, ServicesContext, type Services } from './shared'
-import { LibraryHome } from './LibraryHome'
+import { LibraryHome, type LibraryView } from './LibraryHome'
 import './studio.css'
 const ReadingRoom = lazy(() => import('./reading'))
 
@@ -44,6 +44,7 @@ async function readArchive(file: File) {
 function StudioRoot(props: StudioProps) {
   const scope = props.scope ?? defaultScope
   const [items, setItems] = useState<StudioSummary[]>([])
+  const returnTo = useRef<LibraryView | undefined>(undefined)
   const [loading, setLoading] = useState(true)
   const [draft, setDraft] = useState<Draft>()
   const [study, read] = useState<string>()
@@ -109,7 +110,7 @@ function StudioRoot(props: StudioProps) {
       void job.catch(async () => {
         const app = await import('../core/app')
         if (app.scope() === scope && app.useStoreStatus.getState().ready && app.ui().page !== 'studio')
-          app.toast('作品未能保存。请回到文稿与研究恢复草稿，并在退出前导出。', 'alert')
+          app.toast('作品未能保存。请回到科研办公恢复草稿，并在退出前导出。', 'alert')
       })
     }
   }, [scope])
@@ -287,6 +288,7 @@ function StudioRoot(props: StudioProps) {
           />
         ) : (
           <LibraryHome
+            returnTo={returnTo}
             items={items}
             backups={backups}
             restore={(backup) => mount(backup.work, undefined, backup)}

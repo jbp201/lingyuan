@@ -187,14 +187,14 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
         <Button tone="primary" icon={Globe} onClick={() => show('search')}>
           检索文献
         </Button>
-        <Button icon={Plus} onClick={() => show('edit')}>
-          手动添加
+        <Button icon={Upload} onClick={() => pick.current?.click()}>
+          导入
         </Button>
         <Button icon={ClipboardPaste} onClick={() => show('paste')}>
           粘贴题录
         </Button>
-        <Button icon={Upload} onClick={() => pick.current?.click()}>
-          导入
+        <Button icon={Plus} onClick={() => show('edit')}>
+          手动添加
         </Button>
         <input
           hidden
@@ -227,49 +227,58 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
       </Toolstrip>
       <div className="lyx-research">
         <div className="lyx-cite-main">
-          <div className="lyx-wrap">
-            <label className="lyx-search lyx-flex">
-              <Search size={16} />
-              <input
-                type="search"
-                placeholder="题名、作者、年份、标签或笔记"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  setLimit(60)
-                }}
+          {sources.length > 0 && (
+            <div className="lyx-wrap">
+              <label className="lyx-search lyx-flex">
+                <Search size={16} />
+                <input
+                  type="search"
+                  aria-label="搜索文献库"
+                  placeholder="题名、作者、年份、标签或笔记"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value)
+                    setLimit(60)
+                  }}
+                />
+              </label>
+              <select aria-label="按来源筛选" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                <option value="all">全部来源</option>
+                <option value="local">待核对</option>
+                <option value="online">联网题录</option>
+                <option value="flagged">需复核</option>
+              </select>
+              <Button
+                label="全选筛选结果"
+                icon={CheckSquare}
+                onClick={() => setChosen(new Set(visible.map((s) => s.key)))}
               />
-            </label>
-            <select aria-label="按来源筛选" value={filter} onChange={(e) => setFilter(e.target.value)}>
-              <option value="all">全部来源</option>
-              <option value="local">待核对</option>
-              <option value="online">联网题录</option>
-              <option value="flagged">需复核</option>
-            </select>
-            <Button
-              label="全选筛选结果"
-              icon={CheckSquare}
-              onClick={() => setChosen(new Set(visible.map((s) => s.key)))}
-            />
-            {selected.length > 0 && <Button onClick={() => setChosen(new Set())}>取消选择</Button>}
-          </div>
-          <div className="lyx-cite-actions">
-            <span className="lyx-muted">
-              {selected.length ? '已选 ' + selected.length + ' 条' : '当前 ' + visible.length + ' 条'}
-            </span>
+              {selected.length > 0 && <Button onClick={() => setChosen(new Set())}>取消选择</Button>}
+            </div>
+          )}
+          <div className="lyx-cite-actions" data-empty={!sources.length}>
+            {sources.length > 0 && (
+              <span className="lyx-muted">
+                {selected.length ? '已选 ' + selected.length + ' 条' : '当前 ' + visible.length + ' 条'}
+              </span>
+            )}
             <Button icon={ListChecks} tone="soft" onClick={() => show('screening')}>
               文献筛选
             </Button>
-            <Button
-              icon={Copy}
-              disabled={!batch.length}
-              onClick={() => void copy(batch.map((s, i) => reference(s, style, i + 1)).join('\n'))}
-            >
-              复制引文
-            </Button>
-            <Button icon={Download} disabled={!batch.length} onClick={() => show('export')}>
-              导出所选
-            </Button>
+            {sources.length > 0 && (
+              <>
+                <Button
+                  icon={Copy}
+                  disabled={!batch.length}
+                  onClick={() => void copy(batch.map((s, i) => reference(s, style, i + 1)).join('\n'))}
+                >
+                  复制引文
+                </Button>
+                <Button icon={Download} disabled={!batch.length} onClick={() => show('export')}>
+                  导出所选
+                </Button>
+              </>
+            )}
             <Button icon={ClipboardList} tone="soft" onClick={() => show('review')}>
               综述矩阵
             </Button>
@@ -279,28 +288,36 @@ export default function ResearchEditor({ value, change, title, locator, id }: Ed
             >
               多篇研读
             </Button>
-            <Button icon={Table2} disabled={!batch.length} onClick={matrix}>
-              快速建表
-            </Button>
-            <Button icon={FilePlus2} disabled={!batch.length} onClick={() => draft()}>
-              生成初稿
-            </Button>
-            <Button icon={Sparkles} tone="soft" disabled={!batch.length} onClick={() => show('ai')}>
-              对比精读
-            </Button>
+            {sources.length > 0 && (
+              <>
+                <Button icon={Table2} disabled={!batch.length} onClick={matrix}>
+                  快速建表
+                </Button>
+                <Button icon={FilePlus2} disabled={!batch.length} onClick={() => draft()}>
+                  生成初稿
+                </Button>
+                <Button icon={Sparkles} tone="soft" disabled={!batch.length} onClick={() => show('ai')}>
+                  对比精读
+                </Button>
+              </>
+            )}
           </div>
           <div className="lyx-cite-list">
             {!visible.length && (
-              <Empty icon={Library} title={sources.length ? '未找到匹配文献' : '从一个研究问题开始'}>
-                <p>
-                  {sources.length
-                    ? '清除搜索词或更换筛选条件。'
-                    : '输入关键词检索公开题录，或将已有 BibTeX、RIS、DOI 导入到本机文献库。'}
-                </p>
-                {!sources.length && (
-                  <Button icon={Search} tone="soft" onClick={() => show('search')}>
-                    查找文献
+              <Empty icon={Library} title={sources.length ? '未找到匹配文献' : '暂无文献'}>
+                {sources.length ? (
+                  <Button
+                    tone="outline"
+                    onClick={() => {
+                      setQuery('')
+                      setFilter('all')
+                      setLimit(60)
+                    }}
+                  >
+                    清除筛选
                   </Button>
+                ) : (
+                  <p>可导入 BibTeX、RIS、CSL JSON，或粘贴 DOI。</p>
                 )}
               </Empty>
             )}

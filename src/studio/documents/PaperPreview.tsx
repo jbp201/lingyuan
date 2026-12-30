@@ -130,7 +130,7 @@ export function PaperPreview({
           </ReactMarkdown>
         ) : (
           <Empty icon={Pilcrow} title="排版预览">
-            <p>标题、列表、表格和文末题录会随正文更新。</p>
+            <p>输入正文后显示预览。</p>
           </Empty>
         )}
       </article>

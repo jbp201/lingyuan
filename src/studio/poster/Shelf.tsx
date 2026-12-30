@@ -4,14 +4,14 @@ import {
   BookOpenCheck,
   Copy,
   FileJson,
-  FolderOpen,
   GalleryVerticalEnd,
   LayoutTemplate,
   Plus,
   Trash2,
 } from 'lucide-react'
 import { Button, Dialog } from '../shared'
-import { example } from './model'
+import { example, sizeOf, type Poster } from './model'
+import { ExampleHelp } from '../ExampleHelp'
 import { compose } from './layout'
 import type { Entry } from './archive'
 import { Sheet } from './Preview'
@@ -82,6 +82,55 @@ function Card({
   )
 }
 
+type Stock = Pick<Poster, 'format' | 'direction'>
+
+function DemoCard({ open }: Pick<Props, 'open'>) {
+  const plan = useMemo(() => compose(example()), [])
+  return (
+    <button
+      type="button"
+      className="lypo-sample"
+      aria-label="试用演练样张"
+      onClick={() => open({ kind: 'demo' })}
+    >
+      <div>
+        <Sheet plan={plan} />
+      </div>
+      <span>
+        <strong>
+          试用演练样张 <ArrowUpRight size={15} />
+        </strong>
+        <small>使用模拟记录，可编辑图表与流程。</small>
+      </span>
+    </button>
+  )
+}
+
+function StockIcon({ width, height, columns }: ReturnType<typeof sizeOf>) {
+  const w = (width * 134) / 1189,
+    h = (height * 134) / 1189
+  return (
+    <svg viewBox="0 0 150 150" aria-hidden="true">
+      <g transform={`translate(${(150 - w) / 2} ${(150 - h) / 2})`}>
+        <rect width={w} height={h} fill="var(--x-base)" stroke="currentColor" strokeWidth={1.5} rx={2} />
+        <rect x={w * 0.075} y={h * 0.075} width={w * 0.85} height={h * 0.156} fill="currentColor" rx={1} />
+        {Array.from({ length: columns }, (_, i) => (
+          <rect
+            key={i}
+            x={w * (0.075 + (i * 0.89) / columns)}
+            y={h * 0.296}
+            width={w * (0.89 / columns - 0.04)}
+            height={h * 0.625}
+            fill="currentColor"
+            opacity={0.18}
+            rx={1}
+          />
+        ))}
+      </g>
+    </svg>
+  )
+}
+
 export function Welcome({
   entries,
   paperId,
@@ -89,38 +138,73 @@ export function Welcome({
   read,
   title,
   source,
-  shelf,
   materials,
-}: Props & { title: string; source: () => void; shelf: () => void; materials: number }) {
-  const plan = useMemo(() => compose(example()), [])
+  layout,
+  configure,
+}: Props & {
+  title: string
+  source: () => void
+  materials: number
+  layout: Poster
+  configure: (stock: Stock) => void
+}) {
   return (
     <div className="lypo-welcome">
       <div className="lypo-intro">
         <section>
-          <span className="lypo-kicker">A0　/　A1　　 学术展板</span>
-          <h2>用一张海报讲清研究</h2>
-          <p>从《{title || '当前文稿'}》挑选原文、插图和数据。海报独立保存，原稿保持不变。</p>
-          <div className="lypo-start">
-            <Button tone="primary" icon={BookOpenCheck} disabled={!materials} onClick={source}>
-              从论文选材
-            </Button>
-            <Button tone="outline" icon={Plus} onClick={() => open({ kind: 'blank' })}>
-              空白海报
-            </Button>
+          <div className="lypo-brief">
+            <h2>新建海报</h2>
+            {materials > 0 && (
+              <p title={title}>
+                {title || '当前文稿'} · 可选 {materials} 项素材
+              </p>
+            )}
           </div>
-          {!materials && (
-            <small>当前没有可用正文。可从空白海报开始，添加文字、图片或工作簿中的图表。</small>
-          )}
-          <div className="lypo-launch-links">
-            <Button icon={FolderOpen} onClick={shelf}>
-              本机海报{entries.length ? ' ' + entries.length : ''}
+          <div className="lypo-papers" role="group" aria-label="选择海报纸型">
+            {(['A1', 'A0'] as const).flatMap((format) =>
+              (['portrait', 'landscape'] as const).map((direction) => {
+                const paper = sizeOf({ ...layout, format, direction })
+                const name = format + ' ' + (direction === 'portrait' ? '竖版' : '横版')
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={layout.format === format && layout.direction === direction}
+                    onClick={() => configure({ format, direction })}
+                  >
+                    <StockIcon {...paper} />
+                    <span>
+                      <strong>{name}</strong>
+                      <small>
+                        {paper.width} × {paper.height} mm
+                      </small>
+                    </span>
+                  </button>
+                )
+              }),
+            )}
+          </div>
+          <div className="lypo-start">
+            {materials > 0 && (
+              <Button tone="primary" icon={BookOpenCheck} onClick={source}>
+                从论文选材
+              </Button>
+            )}
+            <Button
+              tone={materials ? 'outline' : 'primary'}
+              icon={Plus}
+              onClick={() => open({ kind: 'blank' })}
+            >
+              空白海报
             </Button>
             <SourceButton read={read} />
           </div>
-          {!!entries.length && (
+        </section>
+        {entries.length > 0 && (
+          <section>
+            <strong>最近保存</strong>
             <div className="lypo-recent">
-              <small>最近保存</small>
-              {entries.slice(0, 3).map((e) => (
+              {entries.slice(0, 4).map((e) => (
                 <Card
                   key={e.id}
                   entry={e}
@@ -129,17 +213,13 @@ export function Welcome({
                 />
               ))}
             </div>
-          )}
-        </section>
-        <button className="lypo-sample" aria-label="试用演练样张" onClick={() => open({ kind: 'demo' })}>
-          <div>
-            <Sheet plan={plan} />
-          </div>
-          <strong>
-            试用演练样张 <ArrowUpRight size={16} />
-          </strong>
-          <small>模拟数据 · 可编辑图表和流程</small>
-        </button>
+          </section>
+        )}
+        <ExampleHelp>
+          <p>海报独立于文稿保存。打开已有海报时使用其原来版式。可在「校对导出」中另存源文件。</p>
+          {!materials && <p>当前文稿没有可选正文。可从空白海报添加文字、图片和工作簿图表。</p>}
+          <DemoCard open={open} />
+        </ExampleHelp>
       </div>
     </div>
   )
@@ -206,9 +286,6 @@ export function Shelf({
           <Button tone="outline" icon={Plus} onClick={() => open({ kind: 'blank' })}>
             空白海报
           </Button>
-          <Button tone="outline" icon={GalleryVerticalEnd} onClick={() => open({ kind: 'demo' })}>
-            演练样张
-          </Button>
           {editing && (
             <Button tone="outline" icon={LayoutTemplate} onClick={() => open({ kind: 'template' })}>
               仅复用当前版式
@@ -261,6 +338,11 @@ export function Shelf({
             </p>
           )}
         </div>
+        <ExampleHelp>
+          <Button tone="outline" icon={GalleryVerticalEnd} onClick={() => open({ kind: 'demo' })}>
+            演练样张
+          </Button>
+        </ExampleHelp>
         {editing && (
           <small>
             复用版式只保留尺寸、色彩、分栏、字号、刊头样式和编号设置。标题从当前论文读取，重新选择内容。

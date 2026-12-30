@@ -306,7 +306,7 @@ export function DataAnalysis({
             </div>
             <p className="lyx-muted">
               {skipped}1.5 倍四分位距外的值共 {stats.outliers.length} 个
-              {stats.outliers.length ? '，示例：' + stats.outliers.slice(0, 6).map(format).join('、') : ''}
+              {stats.outliers.length ? '，其中有 ' + stats.outliers.slice(0, 6).map(format).join('、') : ''}
               。
             </p>
             {groups.length > 0 && (

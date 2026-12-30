@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { Button, Dialog, Tabs } from '../shared'
+import { ExampleHelp } from '../ExampleHelp'
 import './academic.css'
 
 const examples: Record<string, string> = {
@@ -27,7 +28,8 @@ export function FormulaDialog({
 }) {
   const initial = selected.trim()
   const [style, display] = useState<Style>(initial.startsWith('$$') ? 'block' : 'inline')
-  const [tex, type] = useState(initial.replace(/^\${1,2}|\${1,2}$/g, '').trim() || examples.分数)
+  const [tex, type] = useState(initial.replace(/^\${1,2}|\${1,2}$/g, '').trim())
+  const [prior, remember] = useState<{ tex: string; style: Style }>()
   const value = useMemo(
     () => (style === 'inline' ? '$' + tex.trim() + '$' : '$$\n' + tex.trim() + '\n$$'),
     [tex, style],
@@ -51,20 +53,6 @@ export function FormulaDialog({
       }
     >
       <div className="lyx-stack">
-        <div className="lyx-wrap">
-          {Object.entries(examples).map(([name, value]) => (
-            <Button
-              key={name}
-              tone={value === tex ? 'soft' : 'outline'}
-              onClick={() => {
-                type(value)
-                if (['矩阵', '分段函数', '积分', '求和'].includes(name)) display('block')
-              }}
-            >
-              {name}
-            </Button>
-          ))}
-        </div>
         <Tabs<Style>
           label="公式排列"
           value={style}
@@ -77,6 +65,8 @@ export function FormulaDialog({
         <label className="lyx-field">
           LaTeX 公式
           <textarea
+            aria-label="LaTeX 公式"
+            placeholder="输入公式主体，无需添加 $ 符号"
             rows={3}
             spellCheck={false}
             maxLength={12000}
@@ -84,16 +74,46 @@ export function FormulaDialog({
             onChange={(e) => type(e.target.value)}
           />
         </label>
-        <div className="lyx-math-sheet">
-          <ReactMarkdown
-            remarkPlugins={[remarkMath]}
-            rehypePlugins={[[rehypeKatex, { trust: false, strict: false, maxExpand: 400, maxSize: 40 }]]}
-            components={{ img: () => null, a: ({ children }) => <>{children}</> }}
+        {!!tex.trim() && (
+          <div className="lyx-math-sheet">
+            <ReactMarkdown
+              remarkPlugins={[remarkMath]}
+              rehypePlugins={[[rehypeKatex, { trust: false, strict: false, maxExpand: 400, maxSize: 40 }]]}
+              components={{ img: () => null, a: ({ children }) => <>{children}</> }}
+            >
+              {value}
+            </ReactMarkdown>
+          </div>
+        )}
+        {prior && (
+          <Button
+            onClick={() => {
+              type(prior.tex)
+              display(prior.style)
+              remember(undefined)
+            }}
           >
-            {value}
-          </ReactMarkdown>
-        </div>
-        <p className="lyx-muted">输入公式主体即可。Word 导出前会检查可编辑性，并列出需要保留源码的公式。</p>
+            恢复原输入
+          </Button>
+        )}
+        <ExampleHelp title="公式模板">
+          <div className="lyx-wrap">
+            {Object.entries(examples).map(([name, value]) => (
+              <Button
+                key={name}
+                tone={value === tex ? 'soft' : 'outline'}
+                onClick={() => {
+                  if (!prior) remember({ tex, style })
+                  type(value)
+                  if (['矩阵', '分段函数', '积分', '求和'].includes(name)) display('block')
+                }}
+              >
+                {name}
+              </Button>
+            ))}
+          </div>
+          <p>选用模板后可继续编辑。导出 Word 前会列出需要保留源码的公式。</p>
+        </ExampleHelp>
       </div>
     </Dialog>
   )

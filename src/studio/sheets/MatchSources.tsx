@@ -5,6 +5,7 @@ import type { StudioSummary } from '../contract'
 import { checkZip, fileContent, fileLimit, readLocalFile } from '../ingest'
 import { errorText, type Workbook } from '../model'
 import { Button, Dialog, useStudio } from '../shared'
+import { ExampleHelp } from '../ExampleHelp'
 import { available, defaultRange, sideName, sides, sourceFor, type Side } from './match-model'
 import { rangeName, type Range } from './ranges'
 import { widthOf } from './delimited'
@@ -255,11 +256,6 @@ export function MatchSources({
           <h4>选择两份明细</h4>
           <small>区域首行为表头。选定的主表范围将作为回填副本。</small>
         </div>
-        {!practice && (
-          <Button tone="soft" icon={BookOpen} onClick={example}>
-            核对练习
-          </Button>
-        )}
       </div>
       {!practice && (
         <div className="lym-load">
@@ -338,6 +334,7 @@ export function MatchSources({
           const name = sideName[side]
           const widths = external?.widths?.get(index)
           const valid = sourceFor(data, index, settings.areas[side], widths)
+          const empty = sheet && !widthOf(sheet.rows)
           return (
             <section className="lym-source" key={side}>
               <div className="lym-heading">
@@ -375,7 +372,9 @@ export function MatchSources({
                   ))}
                 </select>
               </label>
-              {sheet ? (
+              {empty ? (
+                <p className="lyx-muted">当前表为空。请选择其他工作表，或先在原表中填写列名和明细。</p>
+              ) : sheet ? (
                 <>
                   <label>
                     核对区域
@@ -480,11 +479,22 @@ export function MatchSources({
           )
         })}
       </div>
-      <p className="lym-note">
-        {practice
-          ? intro
-          : '只使用普通明细。透视报表请先转为普通表或选择它的来源表。临时打开的 Excel、CSV、TSV 不会加入作品库。'}
-      </p>
+      {practice ? (
+        <p className="lym-note">{intro}</p>
+      ) : (
+        <>
+          <small>临时打开的文件不会加入作品库。</small>
+          <ExampleHelp>
+            <p>
+              使用普通明细表。透视报表请先转为普通表，或选择它的来源表。临时文件支持 Excel、CSV 和 TSV。
+            </p>
+            <p>练习单独使用模拟数据，可随时返回当前表格。</p>
+            <Button tone="outline" icon={BookOpen} onClick={example}>
+              核对练习
+            </Button>
+          </ExampleHelp>
+        </>
+      )}
       {library && <Library id={id} choose={choose} close={() => show(false)} />}
     </>
   )

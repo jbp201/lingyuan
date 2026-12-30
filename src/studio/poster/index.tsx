@@ -8,7 +8,6 @@ import {
   Download,
   FileSpreadsheet,
   FolderOpen,
-  GalleryVerticalEnd,
   ImagePlus,
   LoaderCircle,
   PanelTop,
@@ -22,7 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { Button, Dialog, Tabs, useStudio } from '../shared'
-import { errorText, uid, type Paper } from '../model'
+import { defaultNames, errorText, uid, type Paper } from '../model'
 import { isFigure } from '../media'
 import { useTask } from '../reading/useTask'
 import { paperParts } from '../slides/defense/paper'
@@ -99,7 +98,8 @@ export default function PosterEditor({ title, paper, paperId, close }: PosterPro
     return { paper, parts: paperParts(title, { ...paper, figures }) }
   })
   const { parts } = source
-  const [poster, set] = useState(() => blank(parts.title))
+  const draftTitle = !paper.text.trim() && title === defaultNames.document ? '' : parts.title
+  const [poster, set] = useState(() => blank(draftTitle))
   const [saved, mark] = useState<Poster | undefined>(poster)
   const [record, track] = useState<Entry>()
   const [entries, refresh] = useState<Entry[]>([])
@@ -216,7 +216,7 @@ export default function PosterEditor({ title, paper, paperId, close }: PosterPro
       replace(value, target.entry)
     } else if (target.kind === 'import') replace(target.value, undefined, true)
     else if (target.kind === 'demo') replace(example())
-    else replace(blank(parts.title, target.kind === 'template' ? poster : undefined))
+    else replace(blank(draftTitle, target.kind === 'template' || welcome ? poster : undefined))
   }
   function proceed(target: Action, saveFirst = false) {
     void task.run(saveFirst ? '正在保存当前海报' : '正在打开', async (signal) => {
@@ -438,7 +438,9 @@ export default function PosterEditor({ title, paper, paperId, close }: PosterPro
             </small>
           </div>
           {welcome ? (
-            <GalleryVerticalEnd size={20} />
+            <Button label="本机海报" icon={FolderOpen} onClick={shelf}>
+              本机海报
+            </Button>
           ) : (
             <>
               {undo}
@@ -479,10 +481,15 @@ export default function PosterEditor({ title, paper, paperId, close }: PosterPro
             paperId={paperId}
             open={request}
             read={read}
+            layout={poster}
+            configure={(stock) => {
+              const selected = { ...poster, ...stock }
+              set(selected)
+              mark(selected)
+            }}
             title={parts.title}
             materials={parts.items.filter((i) => !i.problem && i.kind !== 'speaker').length}
             source={() => open({ kind: 'paper' })}
-            shelf={shelf}
           />
         ) : (
           <>

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, Download } from 'lucide-react'
 import { Button, Dialog, Tabs } from '../../shared'
+import { ExampleHelp } from '../../ExampleHelp'
 import { errorText, type Deck, type SlideTheme } from '../../model'
 import { Canvas } from '../Canvas'
 import { themes, layouts } from '../format'
@@ -92,7 +93,23 @@ function Swatches({
 export function Gallery({ deck, mode = 'editor', apply, close, download }: Props) {
   const start = firstExample(deck)
   const sample = start < 0
-  const example = useMemo(() => (sample ? defense() : deck), [deck, sample])
+  const [lesson, tryLesson] = useState(false)
+  // These labels live only in the preview. restyle below always receives
+  // the original deck, including a completely empty new presentation.
+  const example = useMemo<Deck>(
+    () =>
+      !sample
+        ? deck
+        : lesson
+          ? defense()
+          : {
+              kind: 'slides',
+              active: 0,
+              theme: deck.theme,
+              slides: [{ layout: 'cover', title: '演示标题', subtitle: '副标题', body: '', notes: '' }],
+            },
+    [deck, sample, lesson],
+  )
   const jumps = useMemo(() => keyPages(example), [example])
   const overrides = useMemo(() => deck.slides.filter((s) => s.theme).length, [deck])
   const [index, turn] = useState(Math.max(0, start))
@@ -204,32 +221,34 @@ export function Gallery({ deck, mode = 'editor', apply, close, download }: Props
                 ))}
               </div>
             )}
-            <div className="ly-themed-nav">
-              <Button
-                label="预览上一页"
-                icon={ArrowLeft}
-                disabled={!current || busy}
-                onClick={() => turn(current - 1)}
-              />
-              <select
-                aria-label="预览页面"
-                value={current}
-                disabled={busy}
-                onChange={(event) => turn(Number(event.target.value))}
-              >
-                {example.slides.map((s, i) => (
-                  <option key={i} value={i}>
-                    {i + 1} / {example.slides.length}　{layouts[s.layout]}　{s.title.slice(0, 35)}
-                  </option>
-                ))}
-              </select>
-              <Button
-                label="预览下一页"
-                icon={ArrowRight}
-                disabled={busy || current + 1 === example.slides.length}
-                onClick={() => turn(current + 1)}
-              />
-            </div>
+            {(!sample || lesson) && (
+              <div className="ly-themed-nav">
+                <Button
+                  label="预览上一页"
+                  icon={ArrowLeft}
+                  disabled={!current || busy}
+                  onClick={() => turn(current - 1)}
+                />
+                <select
+                  aria-label="预览页面"
+                  value={current}
+                  disabled={busy}
+                  onChange={(event) => turn(Number(event.target.value))}
+                >
+                  {example.slides.map((s, i) => (
+                    <option key={i} value={i}>
+                      {i + 1} / {example.slides.length}　{layouts[s.layout]}　{s.title.slice(0, 35)}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  label="预览下一页"
+                  icon={ArrowRight}
+                  disabled={busy || current + 1 === example.slides.length}
+                  onClick={() => turn(current + 1)}
+                />
+              </div>
+            )}
             {mode === 'editor' && !sample && deck.slides.length > 1 && (
               <Tabs<'deck' | 'page'>
                 label="风格应用范围"
@@ -256,7 +275,35 @@ export function Gallery({ deck, mode = 'editor', apply, close, download }: Props
                 保留 {overrides} 页已设的单页风格
               </label>
             )}
-            {sample && <p>空白演示用课堂样例预览。应用后只改变风格。</p>}
+            {sample &&
+              (lesson ? (
+                <div className="lyx-line">
+                  <small>课堂样例只用于预览。</small>
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      turn(0)
+                      tryLesson(false)
+                    }}
+                  >
+                    退出示例
+                  </Button>
+                </div>
+              ) : (
+                <ExampleHelp>
+                  <p>当前演示为空。应用风格只修改样式，预览文字不会写入演示。</p>
+                  <Button
+                    tone="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      turn(0)
+                      tryLesson(true)
+                    }}
+                  >
+                    用课堂样例预览
+                  </Button>
+                </ExampleHelp>
+              ))}
             {pinned && (
               <p role="status">
                 第 {current + 1} 页保留了「{themes[actual].label}」。取消保留即可一同更换。

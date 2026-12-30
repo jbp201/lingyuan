@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from 'lucide-react'
 import type { Deck, Slide } from '../model'
 import { Button, Dialog, Tabs } from '../shared'
+import { ExampleHelp } from '../ExampleHelp'
 import { DeckPreview } from './CreateDeck'
 import { gridText, isData, parseData, readGrid, type Grid, type DataLayout } from './data'
 import { splitSlide } from './arrange'
@@ -49,6 +50,34 @@ export function DataEditor({ slide, deck, close, save }: Props) {
   )
   const [raw, type] = useState(slide?.body || '')
   const [error, fail] = useState('')
+  const [beforeExample, remember] = useState<{
+    grid: Grid
+    mode: 'edit' | 'paste'
+    raw: string
+    title: string
+    source: string
+    kind: DataLayout
+  }>()
+  const entered = mode === 'paste' ? !!raw.trim() : grid.rows.some((row) => row.some((cell) => cell.trim()))
+  function fillExample() {
+    remember({ grid, mode, raw, title, source, kind })
+    set(sample)
+    toggle('edit')
+    fail('')
+    rename('季度计划与实际')
+    caption('示例数据 · 请替换')
+  }
+  function restoreInput() {
+    if (!beforeExample) return
+    set(beforeExample.grid)
+    type(beforeExample.raw)
+    toggle(beforeExample.mode)
+    rename(beforeExample.title)
+    caption(beforeExample.source)
+    choose(beforeExample.kind)
+    fail('')
+    remember(undefined)
+  }
   const body = mode === 'edit' ? gridText(grid) : raw
   const result = useMemo(() => parseData(body, kind), [body, kind])
   const pages = useMemo(() => {
@@ -132,11 +161,7 @@ export function DataEditor({ slide, deck, close, save }: Props) {
         <div className="lyx-fields">
           <label className="lyx-field">
             页面标题
-            <input
-              value={title}
-              onChange={(e) => rename(e.target.value)}
-              placeholder="例如，季度目标与完成值"
-            />
+            <input value={title} onChange={(e) => rename(e.target.value)} placeholder="输入标题" />
           </label>
           <label className="lyx-field">
             来源与单位
@@ -157,21 +182,15 @@ export function DataEditor({ slide, deck, close, save }: Props) {
             ]}
             onChange={change}
           />
-          {!slide && (
-            <Button
-              tone="soft"
-              onClick={() => {
-                set(sample)
-                toggle('edit')
-                fail('')
-                rename(title || '季度计划与实际')
-                caption('演示数据 · 请替换')
-              }}
-            >
-              填入示例
-            </Button>
-          )}
         </div>
+        {beforeExample && (
+          <div className="lyx-line">
+            <small>当前为示例数据。添加时会写入演示。</small>
+            <Button tone="outline" onClick={restoreInput}>
+              恢复原输入
+            </Button>
+          </div>
+        )}
         {mode === 'paste' ? (
           <label className="lyx-field">
             首行填列名，支持表格复制、CSV 和 Markdown 表格
@@ -182,7 +201,7 @@ export function DataEditor({ slide, deck, close, save }: Props) {
                 type(e.target.value)
                 fail('')
               }}
-              placeholder={'月份\t计划\t实际\n一月\t52\t58\n二月\t63\t71'}
+              placeholder="粘贴包含表头的数据"
             />
           </label>
         ) : (
@@ -274,18 +293,25 @@ export function DataEditor({ slide, deck, close, save }: Props) {
             </div>
           </>
         )}
-        <p className="lyx-muted">
-          {kind === 'table'
-            ? '首行保留为表头，过宽时按列拆分并重复第一列。'
-            : '首列为类别，其余每列是一个数值系列。百分比写成 35%，请使用同一量纲。'}
-        </p>
-        {(error || result.error) && (
+        {(error || ((entered || slide) && result.error)) && (
           <p className="lyx-error" role="alert">
             {error || result.error}
           </p>
         )}
         {pages.length > 0 && !preview && <p className="lyx-error">添加后超过 300 页，请缩小数据范围。</p>}
         {preview && <DeckPreview deck={{ ...deck, active: 0, slides: pages }} />}
+        <ExampleHelp title={slide || beforeExample ? '数据格式' : '帮助与示例'}>
+          <p>
+            {kind === 'table'
+              ? '首行作为表头。表格过宽时按列拆分，每页保留第一列。'
+              : '首列为类别，其余每列为一个数值系列。百分比可写成 35%，请统一计量单位。'}
+          </p>
+          {!slide && !beforeExample && (
+            <Button tone="outline" onClick={fillExample}>
+              填入示例
+            </Button>
+          )}
+        </ExampleHelp>
       </div>
     </Dialog>
   )

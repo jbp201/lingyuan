@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Copy, Download, FileText, Upload, X } from 'luci
 import type { Workbook } from '../model'
 import { blankPaper, errorText, fileStem } from '../model'
 import { Button, Dialog, Empty, useCopy, useStudio } from '../shared'
+import { ExampleHelp } from '../ExampleHelp'
 import { delimited } from './delimited'
 import { calculator, displayCell } from './formula'
 import { headers, summaryRow } from './analysis'
@@ -41,8 +42,9 @@ export function MailMerge({ book, evaluate, close, title, onChange }: ToolsProps
   const [ident, setIdent] = useState(0)
   const file = useRef<HTMLInputElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
-  const template =
-    word?.preview ?? sheet.message ?? book.message ?? '{{' + (labels[0] || '姓名') + '}}，你好！\n'
+  const template = word?.preview ?? sheet.message ?? book.message ?? ''
+  const salutation =
+    labels.find((v) => /^(姓名|称呼|名字|联系人|收件人|学生姓名|教师姓名)$/u.test(v)) ?? labels[0]
   const keys = useMemo(() => fieldKeys(template), [template])
   const missing = keys.filter((name) => !labels.includes(name))
 
@@ -191,8 +193,8 @@ export function MailMerge({ book, evaluate, close, title, onChange }: ToolsProps
       }
     >
       {!source.length ? (
-        <Empty title="需要一行列名和至少一行数据">
-          <p>请在第一行填写姓名、时间、地点等字段。</p>
+        <Empty title="暂无可用名单">
+          <p>请在工作表首行填写列名，从第二行起填写数据。</p>
         </Empty>
       ) : (
         <div className="lyx-stack">
@@ -243,7 +245,6 @@ export function MailMerge({ book, evaluate, close, title, onChange }: ToolsProps
                     </option>
                   ))}
                 </select>
-                <small>Word 模板中用 {'{{姓名}}'} 标注变量。</small>
               </div>
               <div className="lyx-wrap">
                 {labels.map((name) => (
@@ -254,8 +255,23 @@ export function MailMerge({ book, evaluate, close, title, onChange }: ToolsProps
               </div>
               <label className="lyx-field">
                 通知模板
-                <textarea ref={area} rows={5} value={template} onChange={(e) => onChange(e.target.value)} />
+                <textarea
+                  ref={area}
+                  rows={5}
+                  value={template}
+                  aria-label="通知模板"
+                  placeholder="输入通知正文，点击列名插入字段"
+                  onChange={(e) => onChange(e.target.value)}
+                />
               </label>
+              <ExampleHelp>
+                <p>正文和 Word 模板都可使用 {'{{列名}}'}。生成时按各行的实际值替换。</p>
+                {salutation && !template.trim() && (
+                  <Button tone="outline" onClick={() => onChange('{{' + salutation + '}}，你好！\n')}>
+                    用「{salutation}」插入称呼
+                  </Button>
+                )}
+              </ExampleHelp>
             </>
           )}
           <div className="lyx-wrap">
@@ -275,13 +291,15 @@ export function MailMerge({ book, evaluate, close, title, onChange }: ToolsProps
             </label>
           </div>
           {missing.length > 0 && <p className="lyx-error">找不到字段：{missing.join('、')}</p>}
-          {!keys.length && <p className="lyx-notice">尚未插入字段，每条通知的内容都相同。</p>}
+          {!!template.trim() && !keys.length && (
+            <p className="lyx-notice">尚未插入字段，每条通知的内容都相同。</p>
+          )}
           {error && (
             <p role="alert" className="lyx-error">
               {error}
             </p>
           )}
-          {active ? (
+          {!template.trim() ? null : active ? (
             <>
               <div className="lyx-line">
                 <strong>

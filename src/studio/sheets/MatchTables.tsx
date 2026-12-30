@@ -416,7 +416,7 @@ function Workspace({
             正在本机核对两份明细…
           </p>
         ) : (
-          (problem || ruleIssue || sourceIssue) && (
+          (problem || ruleIssue || (left && right && sourceIssue)) && (
             <p className="lym-error" role="alert">
               {problem || ruleIssue || sourceIssue}
             </p>

@@ -225,7 +225,7 @@ export function MatchRules({
           ))}
         </select>
         {value >= 0 && (
-          <small title="首行示例">
+          <small title="第一条数据">
             {range.top === range.bottom
               ? '（仅表头）'
               : sample.trim()
@@ -347,9 +347,7 @@ export function MatchRules({
             忽略大小写
           </label>
         </div>
-        <small>
-          列下方显示首行示例。默认区分 007 和 7。按日只取原日期，按月保留年份。重号和缺键始终单列。
-        </small>
+        <small>列下方显示第一条数据。默认保留前导零。按日只取日期，按月保留年份。重号和缺键单列。</small>
       </section>
       <section>
         <div className="lym-heading">

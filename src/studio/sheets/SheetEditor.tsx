@@ -986,7 +986,7 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
       )}
       {tool === 'formula' && (
         <Dialog title={'向 ' + cell + ' 插入公式'} onClose={close}>
-          <p className="lyx-muted">选择示例后可在公式栏修改参数。写入时请避免引用公式自身。</p>
+          <p className="lyx-muted">可在公式栏修改引用范围。请避免引用当前单元格。</p>
           <div className="lyx-formula-list">
             {formulaRows.map(([name, example]) => (
               <button

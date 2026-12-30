@@ -279,7 +279,7 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
             className="lyx-manuscript"
             aria-label="文稿正文"
             spellCheck={false}
-            placeholder={'# ' + title + '\n\n在这里写下第一段。支持 Markdown、表格和 LaTeX 公式。'}
+            placeholder="输入正文或粘贴 Markdown"
             value={text}
             onChange={(e) => patch({ text: e.target.value }, 'typing')}
             onScroll={(e) => {

@@ -82,7 +82,8 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
   }
   const dataPage = isData(current.layout)
   const audit = useMemo(() => slides.map((s) => inspectSlide(s, deck.theme)), [slides, deck.theme])
-  const totalIssues = audit.filter((row) => row.length).length
+  const blank = isBlankPresentation(deck)
+  const totalIssues = blank ? 0 : audit.filter((row) => row.length).length
   const save = (value: Deck) => {
     change(value)
     close()
@@ -201,7 +202,7 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
               }}
               type="button"
               draggable
-              data-problem={!!audit[i].length}
+              data-problem={!blank && !!audit[i].length}
               onDragStart={(event) => event.dataTransfer.setData('application/x-ly-page', String(i))}
               onDragOver={(event) => {
                 if (event.dataTransfer.types.includes('application/x-ly-page')) event.preventDefault()
@@ -250,19 +251,13 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
             </Button>
           </div>
           <div className="lyx-slide-edit">
-            {isBlankPresentation(deck) ? (
-              <Button icon={ListTree} tone="soft" onClick={() => setTool('outline')}>
-                用现有大纲或示例开始
-              </Button>
-            ) : (
-              audit[active].length > 0 && (
-                <button className="lyx-deck-notice lyx-check-row" onClick={() => setTool('arrange')}>
-                  <strong>
-                    <TriangleAlert size={15} /> 本页投影提示
-                  </strong>
-                  <span>{audit[active].map((i) => i.message).join(' ')}</span>
-                </button>
-              )
+            {!blank && audit[active].length > 0 && (
+              <button className="lyx-deck-notice lyx-check-row" onClick={() => setTool('arrange')}>
+                <strong>
+                  <TriangleAlert size={15} /> 本页投影提示
+                </strong>
+                <span>{audit[active].map((i) => i.message).join(' ')}</span>
+              </button>
             )}
             <label className="lyx-field">
               第 {active + 1} 页 · 标题
@@ -291,7 +286,7 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
                   rows={5}
                   onChange={(e) => patch({ body: e.target.value }, 'body')}
                   placeholder={
-                    current.layout === 'bars' ? '第一组：23\n第二组：42' : '输入这一页的正文或要点'
+                    current.layout === 'bars' ? '每行一组，类别与数值用冒号分隔' : '输入正文或要点'
                   }
                 />
               </label>
