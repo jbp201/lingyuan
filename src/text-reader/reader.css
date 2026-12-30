@@ -1,0 +1,408 @@
+.lytr {
+  --lypf-line: color-mix(in srgb, var(--accent) 6%, transparent);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--text);
+  background: var(--surface);
+  font: 13px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow: hidden;
+  isolation: isolate;
+  container: lytr / inline-size;
+}
+.lytr:focus {
+  outline: none;
+}
+.lytr [hidden] {
+  display: none !important;
+}
+.lytr[data-dialog='false'] {
+  height: min(55dvh, 610px);
+  min-height: 215px;
+}
+.sheet-modal.lytr-dialog {
+  width: min(1040px, calc(100vw - 30px));
+  height: min(88dvh, 910px);
+  max-height: 92dvh;
+}
+.lytr-dialog .modal-title {
+  align-items: center;
+  padding: 12px 18px;
+}
+.lytr-dialog .modal-title h2 {
+  font-size: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.lytr-dialog > .modal-scroll {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+  flex: 1;
+}
+.lytr[data-dialog='true'] {
+  flex: 1;
+  min-height: 0;
+}
+.lytr .lytr-tools,
+.lytr-bar,
+.lytr-position,
+.lytr-choices,
+.lytr-pages,
+.lytr-header,
+.lytr-origin,
+.lytr-field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.lytr .lytr-tools,
+.lytr-bar,
+.lytr-origin {
+  flex: none;
+  padding-inline: 11px;
+}
+.lytr .lytr-tools {
+  padding-top: 8px;
+}
+.lytr .lytr-field {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 4px 9px;
+  min-height: 34px;
+  color: var(--muted);
+}
+.lytr-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.lytr .lytr-field input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+}
+.lytr-field small {
+  max-width: 47%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: none;
+}
+.lytr small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lytr svg {
+  flex: none;
+}
+.lytr :is(.lytr-case, .lytr-wrap, .icon-btn) {
+  min-width: 32px;
+  min-height: 33px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+}
+.lytr button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lytr button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lytr .lytr-origin {
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 2px 8px;
+  padding-block: 5px 7px;
+}
+.lytr-origin > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lytr-origin > small:first-of-type {
+  margin-left: auto;
+}
+.lytr .lytr-origin .lytr-hint {
+  width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 11.5px;
+}
+.lytr-body,
+.lytr-body > .lypf-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.lytr-body {
+  border-block: 1px solid var(--line);
+}
+.lytr .lypf-text .cm-content {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.lytr .lypf-text .cm-content.cm-lineWrapping {
+  min-width: 0;
+}
+.lytr .lypf-text .cm-lineNumbers .cm-gutterElement:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lytr .lypf-text .lypf-found {
+  background: light-dark(#ffdf85a0, #9d662f9e);
+  box-shadow: inset 0 -1px light-dark(#bd8e29, #fdd88b);
+}
+.lytr .lypf-text .lypf-hit {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.lytr .lypf-text .cm-editor .cm-selectionBackground,
+.lytr .lypf-text .cm-editor.cm-focused .cm-selectionBackground {
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+}
+.lytr-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-block: 6px;
+  gap: 3px 6px;
+}
+.lytr-position,
+.lytr-pages,
+.lytr-choices {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.lytr-pages {
+  margin-left: auto;
+}
+.lytr-choices {
+  margin-left: auto;
+  gap: 10px;
+}
+.lytr .lytr-number {
+  padding: 3px 5px;
+  min-height: 31px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font: 12px/1.5 var(--mono);
+}
+.lytr-bar .text-btn {
+  min-height: 32px;
+}
+.lytr :is(.lytr-done, .lytr-limit, .lytr-problem) {
+  padding: 1px 12px 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.lytr .lytr-done {
+  color: var(--success);
+}
+.lytr .lytr-problem {
+  color: var(--danger);
+}
+.lytr-review {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+}
+.lytr-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lytr-header label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+}
+.lytr-header label input {
+  accent-color: var(--accent);
+}
+.lytr-header strong {
+  font-size: 13px;
+  font-weight: 560;
+}
+.lytr-pieces {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  overflow: auto;
+  max-height: min(15dvh, 125px);
+  flex: none;
+}
+.lytr-pieces > div {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lytr-pieces button {
+  font: 12px/1.4 var(--mono);
+  color: var(--muted);
+  min-height: 31px;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+  border-radius: 7px;
+}
+.lytr-pieces button:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.lytr .lytr-review textarea {
+  min-height: 52px;
+  min-width: 0;
+  width: 100%;
+  flex: 1;
+  resize: none;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.65 var(--mono);
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (hover: hover) {
+  .lytr :is(.lytr-number, .lytr-case, .lytr-wrap, .lytr-pieces button):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .sheet-modal.lytr-dialog {
+    width: calc(100vw - 14px);
+    height: 94dvh;
+    max-height: calc(95dvh - var(--top, 0px));
+    padding-bottom: max(6px, var(--bottom, 0px));
+  }
+  .lytr .lypf-text .cm-scroller {
+    font-size: 14px;
+    line-height: 1.88;
+  }
+  .lytr .lytr-tools :is(.icon-btn, .lytr-case),
+  .lytr .lytr-bar :is(.icon-btn, .text-btn, .lytr-wrap, .lytr-number),
+  .lytr .lytr-pieces button,
+  .lytr .lytr-header button {
+    min-height: 39px;
+  }
+  .lytr .lytr-field input {
+    font-size: 16px;
+  }
+  .lytr .lytr-field {
+    min-height: 38px;
+  }
+  .lytr-dialog .modal-title {
+    padding: 8px 12px;
+  }
+}
+@container lytr (max-width:490px) {
+  .lytr .lytr-tools,
+  .lytr .lytr-bar,
+  .lytr .lytr-origin {
+    padding-inline: 7px;
+  }
+  .lytr .lytr-tools {
+    gap: 1px;
+    padding-top: 5px;
+  }
+  .lytr .lytr-field {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .lytr-field > svg {
+    display: none;
+  }
+  .lytr .lytr-tools :is(.icon-btn, .lytr-case) {
+    min-width: 30px;
+    width: 30px;
+    padding-inline: 0;
+  }
+  .lytr .lytr-origin {
+    font-size: 11px;
+    padding-block: 3px;
+  }
+  .lytr .lytr-origin small,
+  .lytr .lytr-field small {
+    font-size: 11px;
+  }
+  .lytr .lytr-choices {
+    gap: 7px;
+  }
+  .lytr .lytr-choices button {
+    font-size: 12px;
+  }
+  .lytr .lytr-bar {
+    padding-block: 3px;
+  }
+  .lytr .lytr-review {
+    padding: 8px;
+    gap: 6px;
+    overflow: auto;
+  }
+  .lytr-header strong {
+    font-size: 12px;
+  }
+  .lytr .lytr-header .btn {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 480px) {
+  .lytr-dialog .modal-title {
+    padding-block: 4px;
+  }
+  .lytr .lytr-origin .lytr-hint {
+    -webkit-line-clamp: 1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .lytr .lytr-review {
+    overflow: auto;
+  }
+  .lytr .lytr-bar .lytr-position small {
+    display: none;
+  }
+}

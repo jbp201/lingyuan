@@ -52,6 +52,7 @@ export default function TextSurface({
   focus,
   matches,
   wrap,
+  plain = false,
   onSelect,
   onLine,
 }: {
@@ -61,6 +62,7 @@ export default function TextSurface({
   focus?: Span
   matches: Span[]
   wrap: boolean
+  plain?: boolean
   onSelect: (range: Span) => void
   onLine: (n: number, extend: boolean) => void
 }) {
@@ -122,7 +124,7 @@ export default function TextSurface({
     })
     style.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     // A cut in the middle of a giant single line has no reliable parser context.
-    if (!slice.fragment)
+    if (!plain && !slice.fragment)
       void syntaxFor(path)
         .then((language) => {
           if (language && live) view.dispatch({ effects: syntax.reconfigure(language) })
@@ -136,7 +138,7 @@ export default function TextSurface({
       style.disconnect()
       view.destroy()
     }
-  }, [path, text, slice])
+  }, [path, text, slice, plain])
   useLayoutEffect(() => {
     editor.current?.dispatch({
       effects: wrapping.reconfigure(wrap && !slice.fragment ? EditorView.lineWrapping : []),

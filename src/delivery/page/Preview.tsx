@@ -18,6 +18,7 @@ import type { Thread } from '../../core/types'
 import { IconButton, Spinner } from '../../ui/primitives'
 import ChooseSources from '../ChooseSources'
 import OutputPreview from '../OutputPreview'
+import { InlineReader } from '../../text-reader'
 import type { Source } from '../files'
 import type { SourceVersion } from '../source-review'
 import { anchorName, labels, sameFiles, type Anchor, type PageFocus } from './focus'
@@ -424,7 +425,7 @@ export default function PagePreview({
         <>
           {raw && (
             <div className="ly-output-stage">
-              <pre>{file.text}</pre>
+              <InlineReader name={file.path} text={file.text} origin="网页交付源码" />
             </div>
           )}
           <div className="ly-site-render" hidden={raw}>

@@ -5,6 +5,7 @@ import { data, go, id, openStudio, safeError, scope, short, update } from '../co
 import type { Attachment, Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
+import { ReadButton } from '../text-reader'
 
 export type QuoteRange = {
   file: Attachment
@@ -444,6 +445,21 @@ export default function MaterialPreview({
               {selected ? '选中 ' + selected + ' / ' : ''}
               {text.length.toLocaleString()} 字符
             </span>
+            <ReadButton
+              name={name.trim() || file.name}
+              text={text}
+              origin={position ? preview + ' · 第 ' + (step + 1) + ' 轮' : preview}
+              note={
+                cut
+                  ? full
+                    ? '已展开本机副本，超过本轮带入范围。'
+                    : '仅查找本轮带入的文字。'
+                  : file.excerpt || excerpt
+                    ? '仅查找当前副本中的文字，行号相对副本。'
+                    : '仅查找已显示的附件文字。'
+              }
+              initial={selected ? { from: selection.left, to: selection.right } : undefined}
+            />
             {editable && (
               <>
                 <button

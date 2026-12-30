@@ -4,6 +4,7 @@ import { copyText } from '../core/clipboard'
 import { safeError, toast, warn } from '../core/app'
 import { mountFrame, preparePage } from '../code/preview'
 import type { Source } from './files'
+import { InlineReader } from '../text-reader'
 
 export function IsolatedPage({ file, all }: { file: Source; all: Source[] }) {
   const frame = useRef<HTMLIFrameElement>(null)
@@ -101,7 +102,7 @@ export default function OutputPreview({ file, all }: { file: Source; all: Source
       </div>
       <div className="ly-output-stage" key={revision}>
         {source ? (
-          <pre>{file.text}</pre>
+          <InlineReader name={file.path} text={file.text} origin="对话交付文件" />
         ) : html ? (
           <IsolatedPage file={file} all={all} />
         ) : (

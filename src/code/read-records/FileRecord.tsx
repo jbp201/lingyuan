@@ -12,6 +12,7 @@ import type { AuditEntry } from '../../engine/contracts'
 import type { CodeWorkspace } from '../workspace'
 import type { SavedLocation } from '../lookup/locations'
 import { localPage, parse, projectOf, type Group, type Results, type Reading } from './parse'
+import { ReadButton } from '../../text-reader'
 import './records.css'
 
 type Props = { entry: ChatEntry; thread: Thread; step: AuditEntry }
@@ -168,6 +169,7 @@ function Reader({
   const [wrap, changeWrap] = useState(true)
   const value = local ?? page.retained
   const rows = useMemo(() => value.split('\n').map(display), [value])
+  const displayed = useMemo(() => rows.join('\n'), [rows])
   const excerpt = page.clipped && local === undefined
   const point = start.line + ':' + start.column
   const go = (i: number) =>
@@ -193,6 +195,17 @@ function Reader({
           {start.column > 1 ? ' · 从第 ' + number(start.column) + ' 列起' : ''}
           {page.total ? ' · 共 ' + number(page.total) + ' 行' : ''}
         </span>
+        <ReadButton
+          name={path}
+          text={displayed}
+          firstLine={start.line}
+          firstColumn={start.column}
+          origin={local !== undefined ? '已核对的本机片段' : '文件阅读回执'}
+          note={
+            (excerpt ? '操作记录仅保留了本页前段。' : '仅显示本次读取范围。') +
+            (displayed !== value || value.includes('[已隐藏]') ? '部分内容已遮盖，列按显示文字计算。' : '')
+          }
+        />
         {rows.some((line) => line.length > 96) && (
           <button
             type="button"
