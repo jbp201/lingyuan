@@ -1,0 +1,81 @@
+.ly-file-access {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--hover);
+  max-width: 100%;
+}
+.ly-file-access button {
+  border-radius: 8px;
+  min-height: 27px;
+  padding: 3px 10px;
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.ly-file-access button:hover:not(:disabled) {
+  color: var(--ink);
+}
+.ly-file-access button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--surface, var(--bg));
+  font-weight: 600;
+  box-shadow:
+    0 1px 3px #14262116,
+    0 0 0 1px #14262108;
+}
+.ly-file-access button[aria-pressed='true'][data-level='write'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ly-file-access button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.ly-file-access button:disabled {
+  opacity: 0.6;
+}
+.ly-pa-prompt-help {
+  margin-top: 10px;
+}
+.ly-pa-prompt-help summary {
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 8px 0;
+}
+.ly-pa-permission {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-pa-permission button {
+  min-height: 26px;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-file-access button {
+    min-height: 36px;
+    padding-inline: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ly-file-access button {
+    transition: none;
+  }
+}

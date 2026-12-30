@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
-import { ArrowRight, Folder, FolderOpen } from 'lucide-react'
+import { ChevronDown, Folder, FolderOpen } from 'lucide-react'
 import type { Thread } from '../core/types'
 import { useUI } from '../core/app'
+import { chooseAccess, fileAccess } from '../core/file-access'
 import { openFolders, useFolderState } from '../folders/state'
 import { isDesktop } from '../platform'
+import FileAccessSwitch from './FileAccessSwitch'
 import './code-scope.css'
 
 export function CodeScope({
@@ -17,43 +19,58 @@ export function CodeScope({
 }) {
   const { selected, active, status, pending } = useFolderState(thread)
   const mode = useUI((s) => s.mode)
-  const analysis = useUI((s) => s.attachments.some((a) => a.analysis))
+  const materials = useUI((s) =>
+    s.attachments.some((a) => a.analysis || a.work?.focused || a.sourceVersion),
+  )
+  const online = useUI((s) => s.web && s.web !== 'off')
   useEffect(() => {
     if (!open) return
     if (!thread?.origin) openFolders({ threadId: thread?.id, intent: 'bind' })
     setOpen(false)
   }, [open, setOpen, thread?.id, thread?.origin])
   if (!selected || thread?.origin) return null
-  const hint = !active
-    ? status === 'reopen'
-      ? '可重新打开'
+  const notice = materials
+    ? '本次只用附件'
+    : mode === 'chat'
+      ? '仅对话'
+      : mode === 'plan'
+        ? '只读规划'
+        : online && mode === 'auto'
+          ? '本次联网'
+          : undefined
+  const hint = active
+    ? ''
+    : status === 'reopen'
+      ? '发送时打开'
       : isDesktop && /^[a-f0-9]{64}$/i.test(selected.id)
-        ? '需重新授权'
-        : '需导入副本'
-    : analysis
-      ? '本次未启用'
-      : mode === 'chat'
-        ? '仅对话'
-        : mode === 'auto'
-          ? '智能 · 写入需确认'
-          : mode === 'execute'
-            ? '执行需审核'
-            : '只读规划'
+        ? '需授权'
+        : '需导入'
   return (
-    <button
-      className="ly-code-scope"
-      type="button"
-      disabled={pending}
-      data-ready={active && mode !== 'chat' && !analysis}
-      aria-haspopup="dialog"
-      title={selected.name}
-      aria-label={'查看项目文件夹 ' + selected.name + ' · ' + hint}
-      onClick={() => setOpen(true)}
-    >
-      {active ? <FolderOpen size={16} /> : <Folder size={16} />}
-      <strong>{selected.name}</strong>
-      <span>{hint}</span>
-      <ArrowRight size={13} />
-    </button>
+    <div className="ly-folder-context">
+      <button
+        className="ly-code-scope"
+        type="button"
+        disabled={pending}
+        data-ready={active && !notice}
+        aria-haspopup="dialog"
+        title={selected.name}
+        aria-label={'查看项目文件夹 ' + selected.name}
+        onClick={() => setOpen(true)}
+      >
+        {active ? <FolderOpen size={15} /> : <Folder size={15} />}
+        <strong>{selected.name}</strong>
+        {hint && <span>{hint}</span>}
+        <ChevronDown size={14} />
+      </button>
+      {notice ? (
+        <span className="ly-folder-notice">{notice}</span>
+      ) : (
+        <FileAccessSwitch
+          value={fileAccess(selected.access)}
+          disabled={pending}
+          pick={(access) => chooseAccess(thread?.id, selected.id, access)}
+        />
+      )}
+    </div>
   )
 }

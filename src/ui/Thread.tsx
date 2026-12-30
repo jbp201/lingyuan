@@ -28,6 +28,7 @@ import {
 import {
   go,
   id,
+  threadById,
   openStudio,
   openPlan,
   patchThread,
@@ -63,6 +64,7 @@ import { TurnEntry } from '../code/turns/TurnEntry'
 import { replyFiles } from '../delivery/files'
 import { openPdfExport } from '../core/pdf'
 import { markSeen } from '../core/activity'
+import { chooseAccess, fileAccess } from '../core/file-access'
 import { priorRequest } from '../core/recovery'
 import { ShareHistory } from './ShareHistory'
 import { reviseInChat } from '../core/material'
@@ -500,6 +502,16 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       </Suspense>
     )
   const localWindow = a.name === 'computer_observe' || a.name === 'computer_act'
+  const request = a.name === 'edit_files' ? priorRequest(thread, entry) : undefined
+  const allowFuture =
+    thread.workspace &&
+    !thread.origin &&
+    request &&
+    !request.sentBy &&
+    !request.origin &&
+    !request.planStep &&
+    !request.windowTask &&
+    fileAccess(thread.workspace.access) === 'ask'
   if (localWindow && thread.origin) return <p className="footnote">窗口操作需在原电脑确认。</p>
   return (
     <section className="approval">
@@ -540,7 +552,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />
-      <div className="row end">
+      <div className="row wrap end">
         <button
           className="btn"
           disabled={isSending}
@@ -548,6 +560,24 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         >
           拒绝
         </button>
+        {allowFuture && (
+          <button
+            type="button"
+            className="btn"
+            title="允许这次文件修改，此对话后续可直接修改项目文件"
+            disabled={isSending}
+            onClick={() => {
+              if (
+                thread.workspace &&
+                threadById(thread.id)?.entries.some((e) => e.id === entry.id && e.approval?.id === a.id) &&
+                chooseAccess(thread.id, thread.workspace.id, 'write')
+              )
+                decide(thread, entry.id, a.id, true, note)
+            }}
+          >
+            本对话直接改
+          </button>
+        )}
         <button
           className="btn primary"
           data-ly-computer-approve={localWindow ? a.id : undefined}

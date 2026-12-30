@@ -28,6 +28,8 @@ import {
 import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
 import { busy, modeHelp, stopEntry, submit } from '../core/runner'
 import { composerNames, composeModes, modeForDraft, requestRoute } from '../core/task-mode'
+import { fileAccess, chooseAccess } from '../core/file-access'
+import FileAccessSwitch from './FileAccessSwitch'
 import { useAccount } from '../core/models'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import { useThreadPrivacy } from './ThreadPrivacy'
@@ -69,6 +71,8 @@ export function ProjectAssistant({
   const { binding, problem, source } = useConversationModel(t, undefined, draft.nextBinding)
   const station = useAccount((s) => s.snapshot)
   const defaultEffort = useData((s) => s.thinking)
+  const defaults = useData((s) => s.defaultFileAccess)
+  const access = fileAccess(t ? t.workspace?.access : (draft.fileAccess ?? defaults))
   const effort = t?.effort ?? draft.effort ?? defaultEffort
   const [thinking, setThinking] = useState(false)
   const mode = modeForDraft(
@@ -76,7 +80,7 @@ export function ProjectAssistant({
     true,
   )
   const route = binding && requestRoute(binding.route, mode, station)
-  const hint = draft.mode === 'auto' ? '按需读取项目，写入文件和运行命令前请你确认' : modeHelp[draft.mode]
+  const hint = draft.mode === 'auto' ? '按需读取项目和处理文件' : modeHelp[draft.mode]
   const running = busy(t)
   const reply = useReplyChoice(t)
   const privacy = useThreadPrivacy(t, () => editCodeDraft({ local: !t?.private }))
@@ -168,7 +172,7 @@ export function ProjectAssistant({
         nextBinding: t ? undefined : draft.nextBinding,
         effort,
         skill: 'full-stack',
-        workspace: { id: project.id, name: project.name },
+        workspace: { id: project.id, name: project.name, access },
         binding: selected,
         quiet: true,
         private: isPrivate,
@@ -279,21 +283,23 @@ export function ProjectAssistant({
               <FileCode2 size={23} />
             </span>
             <h2>{project.name}</h2>
-            <p>选中代码按 Ctrl + Alt + K 附上片段，或在编辑器中选择解释、诊断和修复。</p>
-            {starters.map(([label, text]) => (
-              <button
-                key={label}
-                onClick={() =>
-                  editCodeDraft(
-                    { text: [draft.text, text].filter(Boolean).join('\n\n'), mode: 'plan' },
-                    true,
-                  )
-                }
-              >
-                {label}
-                <ArrowUpRight size={15} />
-              </button>
-            ))}
+            <details className="ly-pa-prompt-help">
+              <summary>常用指令</summary>
+              {starters.map(([label, text]) => (
+                <button
+                  key={label}
+                  onClick={() =>
+                    editCodeDraft(
+                      { text: [draft.text, text].filter(Boolean).join('\n\n'), mode: 'plan' },
+                      true,
+                    )
+                  }
+                >
+                  {label}
+                  <ArrowUpRight size={15} />
+                </button>
+              ))}
+            </details>
           </div>
         ) : (
           <div className="ly-pa-log">
@@ -425,7 +431,22 @@ export function ProjectAssistant({
             )}
           </div>
         </div>
-        <small>{hint}</small>
+        {mode === 'execute' ? (
+          <div className="ly-pa-permission">
+            <span>文件权限</span>
+            <FileAccessSwitch
+              value={access}
+              label="编程助手文件权限"
+              pick={(value) => {
+                if (t) chooseAccess(t.id, project.id, value)
+                else if (projectReady(project) && !useProjectChat.getState().session?.active)
+                  editCodeDraft({ fileAccess: value })
+              }}
+            />
+          </div>
+        ) : (
+          <small>{hint}</small>
+        )}
       </div>
     </div>
   )

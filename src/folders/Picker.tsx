@@ -471,7 +471,7 @@ export function FolderPicker({ request }: { request: FolderRequest }) {
                 <p>
                   <b>{short(target, 36)}</b>
                   {warning || (same ? '仅此对话已关联。' : '关联后采用智能模式。')}
-                  {!warning && '可按任务需要将文件片段交给所选模型，写入和运行命令仍需确认。'}
+                  {!warning && '相关文件片段可能发给所选模型。可在输入框旁切换文件权限。'}
                 </p>
               </div>
             )}
@@ -556,7 +556,7 @@ export function FolderPicker({ request }: { request: FolderRequest }) {
       </div>
       <p className="lyf-bottom">
         {analysis ? '本机分析表不会读取目录。' : '目录位置与权限只留在本机。'}
-        {!canLink && ' 智能模式按需读取文件，写入或执行命令需确认。'}
+        {!canLink && ' 项目文件权限可在输入框旁切换。'}
         {!isDesktop && ' 内置项目可导出 ZIP。'}
         {workspace?.getContext().dirty && ' 切换前会把未保存的编辑暂存为本机草稿。'}
       </p>

@@ -47,6 +47,7 @@ export type PageId =
   | 'organize'
   | 'assemble'
   | 'bilingual'
+export type FileAccess = 'read' | 'ask' | 'write'
 export type Theme = 'system' | 'dark' | 'light'
 export type HomeMode = 'daily' | 'research' | 'office' | 'campus' | 'coding' | 'design'
 export type Layout = {
@@ -203,7 +204,7 @@ export type Thread = {
   activity?: { id: string; at: number; read: boolean }
   usePriorMaterials?: boolean
   knowledgeIds?: string[]
-  workspace?: { id: string; name: string }
+  workspace?: { id: string; name: string; access?: FileAccess }
   title: string
   created: number
   updated: number
@@ -270,6 +271,7 @@ export type Data = {
   homePins?: string[]
   planTemplates?: (WorkPlan & { id: string })[]
   workflowRuns: FlowProgress[]
+  defaultFileAccess?: FileAccess
   defaultMode: ComposerMode
   modePreferenceVersion?: 1
   thinking: Thinking

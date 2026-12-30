@@ -1,3 +1,5 @@
+import FileAccessSwitch from './FileAccessSwitch'
+import { fileAccess } from '../core/file-access'
 import { lazy, Suspense, useState } from 'react'
 import { openTour } from '../onboarding/tour'
 import {
@@ -35,7 +37,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
   const [devices, manageDevices] = useState<string>()
   const { snapshot, pendingRemoteLogout } = useAccount(),
     binding = useBinding()
-  const { instructions, defaultMode } = useData()
+  const { instructions, defaultMode, defaultFileAccess } = useData()
   const [expanded, setExpanded] = useState(false)
   return (
     <Page title="我的灵元" extra="settings-page">
@@ -116,6 +118,13 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
               </button>
             ))}
           </div>
+        </Row>
+        <Row title="新项目对话的文件权限" note="只对新关联生效。运行命令、提交和推送仍需确认。">
+          <FileAccessSwitch
+            value={fileAccess(defaultFileAccess)}
+            label="新对话文件权限"
+            pick={(value) => update({ defaultFileAccess: value })}
+          />
         </Row>
         <PresenceSettings />
         <Row

@@ -12,6 +12,7 @@ type Draft = {
   location?: Location
   local?: boolean
   nextBinding?: string
+  fileAccess?: import('./types').FileAccess
   effort?: Thinking
 }
 export type RetainedDraft = { key: string; draft: Draft }
@@ -24,6 +25,7 @@ function newDraft(active: string): Draft {
   const thread = active ? threadById(active) : undefined
   return {
     text: '',
+    fileAccess: thread ? thread.workspace?.access : data().defaultFileAccess,
     mode: thread?.composerMode ?? thread?.mode ?? data().defaultMode,
     local: thread ? !!thread.private : !!data().privateByDefault,
   }

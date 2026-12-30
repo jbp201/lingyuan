@@ -543,7 +543,7 @@ export function Composer({ thread }: { thread?: Thread }) {
             <button key={m} data-active={m === mode} onClick={() => quick(m)}>
               <span className="row-data">
                 <strong>{modeLabels[m]}</strong>
-                <small>{m === 'auto' ? '按需回答或生成文件，写项目和操作电脑前先确认' : modeHelp[m]}</small>
+                <small>{m === 'auto' ? '按需回答、生成文件或处理已关联的项目' : modeHelp[m]}</small>
               </span>
             </button>
           ))}

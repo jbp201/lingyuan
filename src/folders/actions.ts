@@ -1,14 +1,30 @@
-import { detachCodeDraft, flushProjectChat, prepareProjectChat, recoverCodeDraft, showCodeThread } from '../core/project-chat'
+import {
+  detachCodeDraft,
+  flushProjectChat,
+  prepareProjectChat,
+  recoverCodeDraft,
+  showCodeThread,
+} from '../core/project-chat'
 import { data, go, openThread, patchThread, scope, show, threadById, toast, ui, warn } from '../core/app'
 import { ensureFolderReady, folderBusy, getWorkspace } from '../core/workspace'
+import { permissionForLink } from '../core/file-access'
 import { isDesktop } from '../platform'
 import {
-  ensureOwner, openFolders, refOf, requestFor, useLibrary,
-  type FolderOptions, type FolderRef, type FolderRequest, type FolderRow,
+  ensureOwner,
+  openFolders,
+  refOf,
+  requestFor,
+  useLibrary,
+  type FolderOptions,
+  type FolderRef,
+  type FolderRequest,
+  type FolderRow,
 } from './state'
 
-const refocus = () => requestAnimationFrame(() =>
-  document.querySelector<HTMLTextAreaElement>('textarea[data-composer]')?.focus())
+const refocus = () =>
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLTextAreaElement>('textarea[data-composer]')?.focus(),
+  )
 
 export function bindingProblem(request: FolderRequest, clearing = false) {
   const thread = threadById(request.threadId)
@@ -17,7 +33,8 @@ export function bindingProblem(request: FolderRequest, clearing = false) {
   if (!thread && (!request.home || ui().page !== 'home')) return '请先回到要关联的对话。'
   if (thread && (ui().thread !== thread.id || ui().page !== 'thread')) return '当前对话已切换，请重新选择。'
   if (folderBusy(thread)) return '任务正在运行、待审核或排队，结束后可更改关联。'
-  if (!clearing && ui().attachments.some((a) => a.analysis)) return '请先移除本机分析表，或另开一条文件夹对话。'
+  if (!clearing && ui().attachments.some((a) => a.analysis))
+    return '请先移除本机分析表，或另开一条文件夹对话。'
   const ref = thread ? thread.workspace : ui().nextWorkspace
   if (ref?.id !== request.original) return '文件夹关联已改变，请重新打开面板。'
   return ''
@@ -34,7 +51,9 @@ function finish(request: FolderRequest) {
 }
 
 let operation = 0
-window.addEventListener('lingyuan:scope-leave', () => { operation++ })
+window.addEventListener('lingyuan:scope-leave', () => {
+  operation++
+})
 
 export async function perform<T>(request: FolderRequest, work: (valid: () => void) => Promise<T>) {
   ensureOwner(request.owner)
@@ -71,27 +90,38 @@ async function access(folder: FolderRow, valid: () => void) {
 function attached(request: FolderRequest, selected?: FolderRef) {
   const issue = bindingProblem(request, !selected)
   if (issue) throw new Error(issue)
-  const ref = selected && refOf(selected)
+  const old = request.threadId ? threadById(request.threadId)?.workspace : ui().nextWorkspace
+  const ref = selected && permissionForLink(selected.id, selected.name, old)
   const previous = request.original
   const mode = ref && previous !== ref.id ? 'auto' : ui().mode
   if (request.threadId) {
     if (previous && previous !== ref?.id) detachCodeDraft(previous, request.threadId)
-    patchThread(request.threadId, () => ({ workspace: ref, ...(ref && previous !== ref.id ? { composerMode: 'auto' as const } : {}) }))
+    patchThread(request.threadId, () => ({
+      workspace: ref,
+      ...(ref && previous !== ref.id ? { composerMode: 'auto' as const } : {}),
+    }))
     show({ mode, ...(ref ? { web: 'off' as const } : {}) })
   } else {
     show({ nextWorkspace: ref, mode, ...(ref ? { web: 'off' as const } : {}) })
   }
   finish(request)
-  toast(ref ? (mode === 'auto' ? '已关联文件夹，写入或运行命令需要确认。' : '已关联文件夹。') : '已解除文件夹关联，原有消息与草稿保留。')
+  if (!ref) toast('已解除关联，消息与草稿已保留。')
   refocus()
 }
 
 function fresh(request: FolderRequest, folder: FolderRef) {
   checkSpace(request.projectId)
   go('home', {
-    draft: '', attachments: [], mode: 'auto', web: 'off',
-    project: request.projectId, nextWorkspace: refOf(folder), nextBinding: undefined,
-    skillId: undefined, localOnly: data().privateByDefault, knowledgeIds: undefined,
+    draft: '',
+    attachments: [],
+    mode: 'auto',
+    web: 'off',
+    project: request.projectId,
+    nextWorkspace: permissionForLink(folder.id, folder.name),
+    nextBinding: undefined,
+    skillId: undefined,
+    localOnly: data().privateByDefault,
+    knowledgeIds: undefined,
   })
   finish(request)
   refocus()
@@ -102,7 +132,12 @@ export function unbindFolder(request: FolderRequest) {
   if (!useLibrary.getState().pending) attached(request)
 }
 
-export function openFolder(request: FolderRequest, folder: FolderRow, action: 'bind' | 'new' | 'editor' | 'open', draftKey?: string) {
+export function openFolder(
+  request: FolderRequest,
+  folder: FolderRow,
+  action: 'bind' | 'new' | 'editor' | 'open',
+  draftKey?: string,
+) {
   return perform(request, async (valid) => {
     if (action === 'bind') {
       const issue = bindingProblem(request)
@@ -142,7 +177,9 @@ export async function pickDesktop(request: FolderRequest, expectedId?: string) {
 }
 
 /** Direct system picker for the chat toolbar. Cancellation never binds the previous folder. */
-export async function chooseFolder(options: Omit<FolderOptions, 'intent'> & { intent?: 'bind' | 'new' } = {}) {
+export async function chooseFolder(
+  options: Omit<FolderOptions, 'intent'> & { intent?: 'bind' | 'new' } = {},
+) {
   if (!isDesktop) return openFolders(options)
   const request = requestFor(options)
   try {
@@ -163,7 +200,8 @@ export async function chooseFolder(options: Omit<FolderOptions, 'intent'> & { in
 export function createLocal(request: FolderRequest, name: string) {
   return perform(request, async (valid) => {
     const label = name.trim()
-    if (!label || label.length > 100 || /[\\/]/.test(label)) throw new Error('请输入不含路径分隔符的项目名，最多 100 字。')
+    if (!label || label.length > 100 || /[\\/]/.test(label))
+      throw new Error('请输入不含路径分隔符的项目名，最多 100 字。')
     const code = await getWorkspace()
     valid()
     const folder = await code.fromFiles(label, { 'README.md': '# ' + label + '\n' }, 'README.md')

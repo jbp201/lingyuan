@@ -185,7 +185,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'edit_files',
       risk: 'write',
       description:
-        '提议一批文件修改，经用户审核后一次提交。新文件用 text，已读取文件可用 text 完整写入或 edits 数组按顺序进行唯一原文替换。省略不变的文件。',
+        '在当前项目中按会话的文件权限一次写入一批修改。新文件用 text，已读取文件可用 text 完整写入或 edits 数组按顺序进行唯一原文替换。省略不变的文件。',
       parameters: schema(
         {
           title: word,
