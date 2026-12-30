@@ -318,8 +318,8 @@ export default function Skills() {
   const online = tab === '灵元精选'
   const discover = tab === '发现'
   useEffect(() => {
-    if (discover && !catalog) void loadCatalog()
-  }, [discover, catalog])
+    if (discover) void loadCatalog()
+  }, [discover])
   const installedHere = [...builtin, ...personal]
   const localIds = new Set(installedHere.map((s) => s.id))
   const searchable = discover

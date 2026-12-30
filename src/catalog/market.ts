@@ -52,6 +52,31 @@ async function verify(raw: string): Promise<Catalog> {
   })
   return { version, revision, skills: list, practice }
 }
+let packagedRead: Promise<void> | undefined
+/** Slash search is local. Share the verification pass with the market without
+ * turning every keystroke into an update check. */
+export function localCatalog() {
+  if (useMarket.getState().catalog) return Promise.resolve()
+  if (!packagedRead) {
+    packagedRead = (async () => {
+      const saved = await readData<{ raw: string; at: number } | undefined>(cache, undefined).catch(
+        () => undefined,
+      )
+      const previous = saved?.raw ? await verify(saved.raw).catch(() => undefined) : undefined
+      const packaged = await import('../../site/skills/catalog.json?raw')
+        .then((m) => verify(m.default))
+        .catch(() => undefined)
+      const useSaved = previous && (!packaged || previous.revision >= packaged.revision)
+      const base = useSaved ? previous : packaged
+      if (base && base.revision > (useMarket.getState().catalog?.revision ?? 0))
+        set({ catalog: base, lastFetched: useSaved && saved ? saved.at : 0 })
+    })().finally(() => {
+      packagedRead = undefined
+    })
+  }
+  return packagedRead
+}
+
 export async function loadCatalog(force = false) {
   const current = useMarket.getState()
   if (
@@ -63,21 +88,11 @@ export async function loadCatalog(force = false) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 16000)
   try {
-    const saved = await readData<{ raw: string; at: number } | undefined>(cache, undefined).catch(
-      () => undefined,
-    )
     if (!current.catalog) {
-      const previous = saved?.raw ? await verify(saved.raw).catch(() => undefined) : undefined
-      const packaged = await import('../../site/skills/catalog.json?raw')
-        .then((m) => verify(m.default))
-        .catch(() => undefined)
-      const useSaved = previous && (!packaged || previous.revision >= packaged.revision)
-      const base = useSaved ? previous : packaged
-      if (base) {
-        const lastFetched = useSaved && saved ? saved.at : 0
-        set({ catalog: base, lastFetched })
-        if (!force && (Date.now() - lastFetched < 900000 || !navigator.onLine)) return
-      }
+      await localCatalog()
+      const ready = useMarket.getState()
+      if (!force && ready.catalog && (Date.now() - (ready.lastFetched || 0) < 900000 || !navigator.onLine))
+        return
     }
     const raw = await readPublic(location, ctrl.signal)
     const next = await verify(raw)

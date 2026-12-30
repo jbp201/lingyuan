@@ -16,6 +16,7 @@ import {
   Boxes,
   Check,
   ChevronLeft,
+  CloudDownload,
   CircleHelp,
   ListFilter,
   Cpu,
@@ -38,7 +39,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { data, safeError, toast } from '../core/app'
-import { modelTarget, pinModelSet } from '../core/quick-binding'
+import { isModelTarget, modelTarget, pinModelSet } from '../core/quick-binding'
+import { install, localCatalog, useMarket } from '../catalog/market'
 import { fileAccessName, fileAccessOptions } from '../core/file-access'
 import { allSkills, commandSkill, skillCommand, skillSearch } from '../core/skills'
 import type { FileAccess, Skill, Thread, ModelSet } from '../core/types'
@@ -52,6 +54,7 @@ type Item = {
   hint?: string
   pick: () => void
   skill?: boolean
+  extension?: boolean
   preset?: boolean
   selected?: boolean
 }
@@ -111,7 +114,11 @@ type Props = {
 }
 
 const normalize = (value: string) => value.trim().normalize('NFKC').toLowerCase()
-function commands({ actions, skill, access, preset, thread }: Props, query: string): Item[] {
+function commands(
+  { actions, skill, access, preset, thread }: Props,
+  query: string,
+  local?: Skill[],
+): Item[] {
   const q = normalize(query)
   const items: Item[] = []
   for (const [code, title, icon, keywords] of labels) {
@@ -187,6 +194,33 @@ function commands({ actions, skill, access, preset, thread }: Props, query: stri
     if (exact && visible.length && !items.some((row) => row.code === q)) return [...visible, ...items]
     if (!q && items.length > 5) items.splice(5, 0, ...visible)
     else items.push(...visible)
+    if (q.length >= 2 && local?.length && !exact) {
+      const installed = new Set(allSkills().map((item) => item.id))
+      const listed = skillSearch(
+        local.filter((item) => !installed.has(item.id)),
+        query,
+      )
+      const target = modelTarget(thread, !!preset?.code)
+      const choices = listed.slice(0, 4).map((row) => ({
+        code: row.id,
+        title: row.name,
+        icon: CloudDownload,
+        skill: true,
+        extension: true,
+        hint: '安装并使用 · ' + row.group,
+        pick: () => {
+          if (!isModelTarget(target)) throw Error('对话已变化，请重新选择。')
+          skill(install(row))
+        },
+      }))
+      if (
+        choices.length &&
+        (choices[0].code === q || normalize(choices[0].title) === q) &&
+        !items.some((row) => row.code === q || normalize(row.title) === q)
+      )
+        items.unshift(...choices)
+      else items.push(...choices)
+    }
   }
   return items
 }
@@ -232,6 +266,11 @@ export function usePromptCommands(props: Props) {
   const query = search?.replace(/^\//, '') ?? typed
   const options = !!access && submenu
   const active = !props.disabled && !thread?.origin && (options || query !== undefined)
+  const showSkills = active && !options && !!props.skill
+  const local = useMarket((s) => (showSkills ? s.catalog?.skills : undefined))
+  useEffect(() => {
+    if (showSkills && !local) void localCatalog()
+  }, [showSkills, local])
   const rows: Item[] = !active
     ? []
     : options
@@ -243,7 +282,7 @@ export function usePromptCommands(props: Props) {
           hint: level.tip,
           pick: () => access?.pick(level.id),
         }))
-      : commands(props, query || '')
+      : commands(props, query || '', local)
   const open = active && (rows.length > 0 || independent)
   const stopHint = useStopKeys(thread, field, !!props.disabled || open)
   const marked = index < rows.length ? index : 0
@@ -348,7 +387,7 @@ export function usePromptCommands(props: Props) {
       focus()
       return
     }
-    if (row.preset) {
+    if (row.preset || row.extension) {
       try {
         row.pick()
       } catch (e) {
@@ -359,7 +398,7 @@ export function usePromptCommands(props: Props) {
     if (!independent) edit('')
     else hide(draft)
     reset()
-    if (!row.preset) row.pick()
+    if (!row.preset && !row.extension) row.pick()
     if (options || row.skill || row.preset) focus()
   }
   const submit = () => {
@@ -512,7 +551,7 @@ export function usePromptCommands(props: Props) {
           aria-label={options ? '当前项目文件权限' : '快捷操作和技能'}
           id={identifier}
         >
-          {rows.map(({ code, icon: Icon, selected, skill, preset, title, hint }, i) => (
+          {rows.map(({ code, icon: Icon, selected, skill, preset, extension, title, hint }, i) => (
             <button
               key={code + '-' + i}
               type="button"
@@ -540,7 +579,7 @@ export function usePromptCommands(props: Props) {
                 </kbd>
               ) : (
                 <kbd>
-                  {skill && <em>技能</em>}/{code}
+                  {skill && <em>{extension ? '精选' : '技能'}</em>}/{code}
                 </kbd>
               )}
             </button>
