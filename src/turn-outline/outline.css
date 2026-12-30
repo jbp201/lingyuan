@@ -1,0 +1,492 @@
+.compose-dock .lyto-tray {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  transform: translateY(calc(-100% - 3px));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  pointer-events: none;
+}
+.lyto-tray button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.3;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 6px 12px;
+  gap: 6px;
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+.lyto-tray button:hover,
+.lyto-tray button[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--panel);
+}
+.lyto-tray button:first-child:not(:last-child) {
+  color: var(--accent);
+}
+.compose-dock .lyto-tray:is([data-density='compact'], [data-density='small']) {
+  right: 9px;
+  gap: 5px;
+}
+.lyto-tray[data-density='compact'] button:first-child:not(:last-child),
+.lyto-tray[data-density='small'] button {
+  padding: 5px;
+}
+.lyto-tray[data-density='compact'] button:first-child:not(:last-child) span,
+.lyto-tray[data-density='small'] button span,
+.compose-dock .lyto-tray[data-density='hidden'] {
+  display: none;
+}
+.message-scroll [data-ly-turn-spot] {
+  outline: 2px solid color-mix(in srgb, var(--accent) 73%, transparent);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+.sheet-modal.lyto-dialog {
+  position: fixed;
+  inset: auto;
+  left: var(--lyto-left, 12px);
+  top: var(--lyto-top, 12px);
+  margin: 0;
+  width: var(--lyto-width, 390px);
+  height: var(--lyto-height, min(75dvh, 720px));
+  max-height: none;
+  max-width: calc(100vw - 16px);
+  min-width: 0;
+  background: var(--surface);
+  overflow: hidden;
+  color: var(--text);
+  font: 14px/1.55 var(--sans);
+  font-variant-numeric: tabular-nums;
+  border-radius: 19px;
+}
+.sheet-modal.lyto-dialog::backdrop {
+  background: rgb(16 35 34/0.12);
+  backdrop-filter: none;
+}
+[data-theme='dark'] .sheet-modal.lyto-dialog::backdrop {
+  background: rgb(5 10 10/0.34);
+}
+.sheet-modal.lyto-dialog[data-ly-placement='sheet'] {
+  inset: auto 0 0;
+  margin-inline: auto;
+  width: min(100%, 520px);
+  max-width: 100vw;
+  max-height: calc(100dvh - var(--top, 0px) - 6px);
+  border-radius: 20px 20px 0 0;
+}
+.lyto-dialog .modal-title {
+  padding: 16px 18px 10px;
+  align-items: center;
+}
+.lyto-dialog .modal-title h2 {
+  font-size: 17px;
+  letter-spacing: 0;
+  font-weight: 630;
+}
+.lyto-dialog .modal-title .icon-btn {
+  margin-top: 0;
+}
+.lyto-dialog .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  overflow: hidden;
+}
+.lyto-dialog .modal-foot {
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 15px;
+  border-color: var(--line);
+  flex-wrap: nowrap;
+}
+.lyto-dialog[data-ly-placement='sheet'] .modal-foot {
+  padding-bottom: calc(10px + var(--bottom, 0px));
+}
+.lyto-dialog .modal-foot .btn {
+  min-height: 38px;
+  font-size: 13px;
+  gap: 6px;
+  padding-inline: 12px;
+}
+.lyto-dialog :is(button, input) {
+  font-family: inherit;
+  min-width: 0;
+}
+.lyto-dialog :is(button, input):focus-visible,
+.lyto-tray button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lyto-dialog svg {
+  flex: none;
+}
+.lyto-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.lyto-dialog
+  :is(.lyto-find, .lyto-tabs, .lyto-tools, .lyto-nav, .lyto-tabs button, .lyto-files button, .lyto-status) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.lyto-content .lyto-find {
+  gap: 9px;
+  flex: none;
+  padding: 0 10px 0 13px;
+  margin: 0 15px 11px;
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 11px;
+  min-height: 40px;
+}
+.lyto-find:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.lyto-content .lyto-find input {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+  box-shadow: none;
+  background: none;
+}
+.lyto-find input::placeholder {
+  color: var(--muted);
+}
+.lyto-find .icon-btn {
+  margin-right: -5px;
+}
+.lyto-content .lyto-tabs {
+  flex: none;
+  gap: 4px;
+  padding-inline: 14px;
+  flex-wrap: wrap;
+}
+.lyto-tabs button {
+  flex: 1;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+  font: 540 13px/1.5 var(--sans);
+  min-height: 34px;
+  padding: 6px 5px;
+}
+.lyto-tabs button span {
+  font-size: 12px;
+}
+.lyto-tabs button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 610;
+}
+.lyto-tabs button[aria-pressed='false']:hover:not(:disabled) {
+  background: var(--panel);
+}
+.lyto-tabs button:disabled {
+  opacity: 0.62;
+}
+.lyto-tools {
+  flex: none;
+  padding: 2px 12px 2px 19px;
+  min-height: 34px;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.lyto-tools small {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.lyto-nav .icon-btn {
+  width: 31px;
+  height: 32px;
+  flex: none;
+  color: var(--muted);
+}
+.lyto-nav .icon-btn:disabled {
+  opacity: 0.38;
+}
+.lyto-dialog .lyto-list {
+  flex: 1;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 7px 9px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-anchor: none;
+  scroll-padding: 8px;
+}
+.lyto-list .lyto-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.55;
+  padding: 10px 8px 11px;
+  border-bottom: 1px solid var(--line);
+}
+.lyto-item:last-child {
+  border-bottom-color: transparent;
+}
+.lyto-list .lyto-item[data-current='true'] {
+  background: color-mix(in srgb, var(--accent-soft) 78%, var(--surface));
+  border-color: transparent;
+  border-radius: 12px;
+}
+.lyto-dialog .lyto-heading {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 7px;
+  min-width: 0;
+  min-height: 30px;
+  color: var(--text);
+  font: 14px/1.55 var(--sans);
+  text-align: left;
+  border-radius: 7px;
+  padding: 2px 4px 3px 0;
+}
+.lyto-heading b,
+.lyto-reply span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.lyto-heading b {
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 600;
+}
+.lyto-heading .lyto-number {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 22px;
+  min-width: 0;
+  font-weight: 530;
+  white-space: nowrap;
+}
+.lyto-item[data-current='true'] .lyto-number,
+.lyto-reading {
+  color: var(--accent);
+  font-weight: 650;
+}
+.lyto-heading time,
+.lyto-reading {
+  font-size: 11px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.lyto-heading time {
+  color: var(--muted);
+}
+.lyto-item .lyto-reply,
+.lyto-item .lyto-status {
+  margin-left: 32px;
+  text-align: left;
+  padding: 1px 4px 3px 3px;
+  font-size: 12.5px;
+  line-height: 1.63;
+  color: var(--muted);
+  border-radius: 7px;
+}
+.lyto-item .lyto-status {
+  gap: 6px;
+  min-height: 27px;
+  cursor: pointer;
+}
+.lyto-item .lyto-status:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.lyto-status .lyto-dot {
+  flex: none;
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.lyto-item[data-state='failed'] .lyto-status {
+  color: var(--danger);
+}
+.lyto-item[data-state='review'] .lyto-status,
+.lyto-item[data-state='stopped'] .lyto-status {
+  color: var(--warning);
+}
+.lyto-item[data-state='running'] .lyto-status {
+  color: var(--accent);
+}
+.lyto-dialog :is(.lyto-heading, .lyto-reply):hover {
+  color: var(--accent);
+}
+.lyto-item .lyto-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  margin: 4px 3px 0 33px;
+}
+.lyto-item .lyto-files button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  background: var(--panel);
+  color: var(--accent);
+  border-radius: 9px;
+  text-align: left;
+  min-height: 35px;
+  padding: 6px 8px;
+  font-size: 12.5px;
+}
+.lyto-item[data-current='true'] .lyto-files button {
+  background: var(--surface);
+}
+.lyto-item .lyto-files button:hover {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.lyto-files button span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+.lyto-files button small {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+}
+.lyto-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  text-align: center;
+  padding: 10px;
+  color: var(--muted);
+  overflow: auto;
+}
+.lyto-empty p {
+  margin: 0;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .lyto-tray button {
+    min-height: 36px;
+    min-width: 36px;
+  }
+  .lyto-dialog .lyto-nav .icon-btn {
+    width: 37px;
+    height: 36px;
+  }
+  .lyto-dialog .modal-foot .btn {
+    min-height: 42px;
+  }
+  .lyto-item .lyto-heading,
+  .lyto-item .lyto-reply,
+  .lyto-item .lyto-status {
+    min-height: 35px;
+  }
+  .lyto-item .lyto-files button {
+    min-height: 38px;
+  }
+  .lyto-content .lyto-find input {
+    font-size: 15px;
+  }
+}
+@media (max-width: 375px) {
+  .lyto-content .lyto-tabs {
+    padding-inline: 10px;
+  }
+  .lyto-tabs button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .lyto-dialog .modal-foot {
+    padding-inline: 12px;
+  }
+  .lyto-dialog .modal-foot .btn {
+    padding-inline: 10px;
+  }
+  .lyto-list .lyto-item {
+    padding-inline: 5px;
+  }
+  .lyto-dialog .lyto-heading {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  .lyto-item .lyto-reply,
+  .lyto-item .lyto-status,
+  .lyto-item .lyto-files {
+    margin-left: 26px;
+  }
+}
+@media (max-height: 460px) {
+  .lyto-dialog .modal-title {
+    padding-block: 6px;
+  }
+  .lyto-content .lyto-find {
+    margin-bottom: 4px;
+    min-height: 35px;
+  }
+  .lyto-dialog .lyto-tabs button {
+    min-height: 31px;
+    padding-block: 3px;
+  }
+  .lyto-dialog .lyto-tools {
+    min-height: 26px;
+  }
+  .lyto-dialog .lyto-nav .icon-btn {
+    height: 26px;
+  }
+  .lyto-dialog .modal-foot {
+    padding-block: 6px;
+  }
+  .lyto-dialog .modal-foot .btn {
+    min-height: 34px;
+  }
+}

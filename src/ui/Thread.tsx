@@ -105,6 +105,7 @@ const DialogueExport = lazy(() => import('../dialogue'))
 const SharePictures = lazy(() => import('../share-pictures'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const TurnProblem = lazy(() => import('./TurnProblem'))
+const TurnOutline = lazy(() => import('../turn-outline'))
 const PromptQueue = lazy(() => import('./PromptQueue'))
 const ContinueTask = lazy(() => import('./ContinueTask'))
 const RetryContent = lazy(() => import('../delivery/RetryContent'))
@@ -697,10 +698,15 @@ function DeliveryText({ entry, thread }: { entry: ChatEntry; thread: ChatThread 
 
 export function Message({ entry: m, thread: t, edit }: MessageProps) {
   const [target, reviseTarget] = useState<Editable>()
-  if (m.role === 'user' && m.plan) return <PlanCard thread={t} entry={m} />
+  if (m.role === 'user' && m.plan)
+    return (
+      <div data-ly-turn-id={m.id}>
+        <PlanCard thread={t} entry={m} />
+      </div>
+    )
   if (m.role === 'user')
     return (
-      <div className="user-msg">
+      <div className="user-msg" data-ly-turn-id={m.id}>
         {m.planStep && <StepTag entry={m} thread={t} />}
         {!!m.attachments?.length && <SentFiles files={m.attachments} />}
         <div
@@ -768,7 +774,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         }
       : undefined
   return (
-    <section className="agent-msg">
+    <section className="agent-msg" data-ly-turn-id={m.id}>
       <div className="msg-name">
         <Mark size={25} />
         <b>{m.skillName || skillById(m.skill)?.name || '灵元'}</b>
@@ -1418,6 +1424,19 @@ export default function ThreadView() {
           </div>
         </div>
         <div className="compose-dock">
+          {!thread.origin && log.length >= 6 && (
+            <Suspense fallback={null}>
+              <TurnOutline
+                key={thread.id}
+                thread={thread}
+                entries={log}
+                scroller={scroller}
+                focus={focus}
+                jump={(entry) => show({ focusEntry: entry })}
+                latest={goBottom}
+              />
+            </Suspense>
+          )}
           <DispatchHistory thread={thread.id} compact />
           {below && !focus && (
             <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
