@@ -386,6 +386,7 @@ export class CodeWorkspace {
           await this.#host.workspace?.({ type: 'close', lease: project.lease })
         throw new Error('资料空间已切换，请重试。')
       }
+      if (project.lease === prior?.lease && project.id === prior.id) return prior
       if (prior && prior.kind !== project.kind) {
         if (prior.kind === 'desktop') await this.#host.workspace?.({ type: 'close', lease: prior.lease })
         else this.#sandbox.dispose()
@@ -416,10 +417,16 @@ export class CodeWorkspace {
       this.#set({ opening: false })
     }
   }
-  choose(expectedId?: string) {
+  choose(expectedId?: string, drop?: { ticket: string; check: () => void }) {
     return this.#switch(async () => {
       if (!this.desktop) throw new Error('请在电脑端选择本机目录。')
-      return this.#host.workspace!({ type: 'choose', scope: this.#scope, expectedId })
+      drop?.check()
+      return this.#host.workspace!({
+        type: 'choose',
+        scope: this.#scope,
+        expectedId,
+        ...(drop ? { dropTicket: drop.ticket } : {}),
+      })
     })
   }
   async checkFolder() {

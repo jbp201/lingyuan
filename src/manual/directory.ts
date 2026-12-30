@@ -118,6 +118,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['worktrees', 'Git 工作树', '任务分支、独立目录、查看差异与合入任务提交', 'code', '进入编程工作台'],
   ['git', 'Git 远程仓库', 'HTTPS、克隆、获取、快进、上游、推送与本机确认', 'code', '进入编程工作台'],
   ['terminal', 'Windows 本机终端', '多标签、复制粘贴、断开和权限范围', 'code', '进入编程工作台'],
+  ['folder-drop', '拖入项目文件夹', '从资源管理器打开项目、选择已有对话或保留草稿', 'home', '回到对话'],
   ['coding', '编程助手', '项目文件、选区与差异', 'code', '进入编程工作台'],
   ['preview', '响应式调试预览', '点页面找源码、设备宽度、无障碍与布局', 'code', '打开编程工作台'],
   ['flowchart', '流程图转白板', 'Mermaid、流程图、可编辑节点、箭头和分组', 'board', '打开图解白板'],

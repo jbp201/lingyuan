@@ -59,6 +59,7 @@ import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
 import { Blocks } from 'lucide-react'
 import { chooseFolder, FolderButton } from '../folders'
+import { handleFolderDrop } from '../folders/drop'
 import { AlbumInput, CameraAction } from '../mobile/CaptureShortcuts'
 import { takePhoto } from '../mobile/photo'
 import { useDictation } from '../mobile/dictation'
@@ -326,6 +327,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     isRemote = !!thread?.origin
   const space = projects.find((p) => p.id === project)
   const analysis = attachments.some((a) => !!a.analysis)
+  const folderDrop = !!window.lingyuan?.takeFolderDrop && !isRemote && !analysis && !ownsWindow && !loading
   const mention = useMention({
     draft,
     area,
@@ -608,6 +610,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     <div
       className={'compose-shell ' + (thread ? 'compact-compose' : '') + (dragging ? ' dragging' : '')}
       ref={box}
+      data-project-drop={folderDrop ? 'local' : undefined}
       onDragOver={(e) => {
         e.preventDefault()
         setDragging(true)
@@ -618,6 +621,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
+        if (handleFolderDrop(e.nativeEvent, thread, folderDrop)) return
         void upload(e.dataTransfer.files)
       }}
     >
@@ -1195,7 +1199,9 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         value={draft}
         placeholder={
           dragging
-            ? '松开以添加文件'
+            ? folderDrop
+              ? '松开添加文件，或选择一个项目文件夹'
+              : '松开以添加文件'
             : reply.question
               ? '回答当前问题，或补充下一条要求…'
               : isRemote

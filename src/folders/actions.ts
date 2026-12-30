@@ -7,7 +7,7 @@ import {
 } from '../core/project-chat'
 import { data, go, openThread, patchThread, scope, show, threadById, toast, ui, warn } from '../core/app'
 import { ensureFolderReady, folderBusy, getWorkspace } from '../core/workspace'
-import { permissionForLink } from '../core/file-access'
+import { fileAccessName, permissionForLink } from '../core/file-access'
 import { isDesktop } from '../platform'
 import {
   ensureOwner,
@@ -199,11 +199,16 @@ export function openFolder(
   })
 }
 
-export async function pickDesktop(request: FolderRequest, expectedId?: string) {
+type FolderDrop = { claim: () => Promise<string>; check: () => void }
+
+export async function pickDesktop(request: FolderRequest, expectedId?: string, drop?: FolderDrop) {
   return perform(request, async (valid) => {
+    const ticket = drop ? await drop.claim() : undefined
+    if (drop && !ticket) throw Error('请重新拖入一个本机文件夹。')
+    valid()
     const code = await getWorkspace()
     valid()
-    const result = await code.choose(expectedId)
+    const result = await code.choose(expectedId, ticket && drop ? { ticket, check: drop.check } : undefined)
     valid()
     if (result?.sessionOnly) toast('目录仅在本次会话中可用，请检查本机存储。', 'alert')
     return result
@@ -213,19 +218,34 @@ export async function pickDesktop(request: FolderRequest, expectedId?: string) {
 /** Direct system picker for the chat toolbar. Cancellation never binds the previous folder. */
 export async function chooseFolder(
   options: Omit<FolderOptions, 'intent'> & { intent?: 'bind' | 'new' } = {},
+  drop?: FolderDrop,
 ) {
   if (!isDesktop) return openFolders(options)
   const request = requestFor(options)
   try {
     const problem = request.intent === 'bind' && bindingProblem(request)
     if (problem) throw new Error(problem)
-    const folder = await pickDesktop(request)
+    const folder = await pickDesktop(request, undefined, drop)
     if (!folder) return
     ensureOwner(request.owner)
+    if (drop) {
+      drop.check()
+      const issue = bindingProblem(request)
+      if (issue) throw new Error(issue)
+    }
     if (request.intent === 'new') fresh(request, folder)
-    else if (request.intent === 'bind' && (!request.original || request.original === folder.id))
+    else if (
+      request.intent === 'bind' &&
+      (drop ? !request.threadId && !request.original : !request.original || request.original === folder.id)
+    ) {
       attached(request, folder)
-    else useLibrary.setState({ request: { ...request, folderId: folder.id } })
+      if (drop && !folder.sessionOnly)
+        toast(
+          '已关联项目文件夹，文件权限为「' +
+            fileAccessName(ui().nextWorkspace?.access) +
+            '」。未添加附件。',
+        )
+    } else useLibrary.setState({ request: { ...request, folderId: folder.id } })
   } catch (e) {
     if (request.owner === scope()) warn(e)
   }

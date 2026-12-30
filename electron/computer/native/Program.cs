@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -7,8 +8,26 @@ using System.Windows.Automation;
 
 namespace Lingyuan.WindowAccess {
     internal static class Program {
+        [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+        private static extern uint QueryDosDeviceW(string name, StringBuilder target, int capacity);
+
+        // Only examine one local DOS device name. Never open a path or
+        // resolve a network mapping. This mode has no UI automation session.
+        private static bool LocalVolume(string letter) {
+            if(letter.Length!=1 || letter[0]<'A' || letter[0]>'Z')return false;
+            var target=new StringBuilder(1024);
+            if(QueryDosDeviceW(letter+":",target,target.Capacity)==0)return false;
+            const string prefix=@"\Device\HarddiskVolume";
+            var value=target.ToString();
+            if(!value.StartsWith(prefix,StringComparison.OrdinalIgnoreCase) || value.Length<=prefix.Length)return false;
+            for(int i=prefix.Length;i<value.Length;i++)
+                if(value[i]<'0' || value[i]>'9')return false;
+            return true;
+        }
+
         [MTAThread]
         internal static int Main(string[] args) {
+            if(args.Length==2 && args[0]=="--local-drive")return LocalVolume(args[1]) ? 0 : 4;
             long hwnd;
             int pid;
             if (args.Length != 2 || !Int64.TryParse(args[0], out hwnd) || hwnd==0 ||

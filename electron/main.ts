@@ -26,6 +26,7 @@ import { presence, reveal } from './presence'
 import { installMicrophone } from './microphone'
 import { installComputer } from './computer'
 import { installTerminal } from './terminal'
+import { installFolderDrop } from './folder-drop'
 import { Incoming, documentArguments } from './incoming'
 import { LinkHost } from './link/host'
 import { createWorkspaceService } from './workspace'
@@ -153,6 +154,7 @@ function mount(win: BrowserWindow) {
   })
   let profileName = 'guest'
   const computer = installComputer(win, startPage, !hidden, () => profileName)
+  const folderDrop = installFolderDrop(win, startPage, !hidden, () => profileName)
   let terminal: ReturnType<typeof installTerminal> | undefined
   let closing = ''
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -174,6 +176,7 @@ function mount(win: BrowserWindow) {
   const workspace = createWorkspaceService({
     vault,
     activeScope: () => profileName,
+    chooseDroppedDirectory: folderDrop.choose,
     onProjectClosed: () => {
       locations.closeProject()
       terminal?.stop()
@@ -280,6 +283,7 @@ function mount(win: BrowserWindow) {
     'host.profile': async (name) => {
       if (!/^(guest|account-[0-9]+)$/.test(name)) throw new Error('设备配置不可用')
       if (profileName !== name) {
+        folderDrop.cancel()
         locations.clear()
         discardRecording()
         computer.stop()
@@ -328,6 +332,7 @@ function mount(win: BrowserWindow) {
     locations.clear()
     clearTimeout(timer)
     computer.dispose()
+    folderDrop.dispose()
     terminal?.dispose()
     requests.stop()
     releases.stop()

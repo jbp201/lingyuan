@@ -42,6 +42,8 @@ export interface DesktopAPI {
   recording?: DesktopRecording
   computer?: ComputerBridge
   terminal?: TerminalDock
+  /** One-use native picker hint, available only during a trusted composer drop. */
+  takeFolderDrop?: () => Promise<string>
   request<T extends NativeTopic>(topic: T, args: NativeCalls[T][0]): Promise<NativeCalls[T][1]>
   listen(
     topic: 'host.changed' | 'desktop.command' | 'workspace.event' | 'release.progress',

@@ -29,6 +29,7 @@ export type { WorkspaceAction, WorkspaceOutput, WorkspaceReply } from '../../src
 
 export interface WorkspaceOptions {
   chooseDirectory: (purpose?: 'clone' | 'worktree') => Promise<string | null>
+  chooseDroppedDirectory?: (ticket: string) => Promise<{ path: string; node?: string } | null>
   activeScope?: () => string
   onProjectClosed?: () => void
   markDelivery?: (path: string) => Promise<string | undefined>
@@ -118,12 +119,24 @@ export function createWorkspaceService(
       }
       let root: Root
       if (action.type === 'choose') {
-        const selected = await options.chooseDirectory()
+        const dropped = action.dropTicket !== undefined
+        if (dropped && (!options.chooseDroppedDirectory || typeof action.dropTicket !== 'string'))
+          throw Error('请点「项目文件夹」手动选择本机目录。')
+        const choice = dropped ? await options.chooseDroppedDirectory!(action.dropTicket!) : undefined
+        const selected = dropped ? choice?.path : await options.chooseDirectory()
         requireScope(owner)
         if (!selected) return null
         root = await selectRoot(selected, owner)
+        if (choice?.node && choice.node !== root.node) throw Error('目录已变化，请重新选择。')
         if (action.expectedId && action.expectedId !== root.project.id)
           throw new Error('所选文件夹与原记录不符。可返回选择原目录，或为对话更换文件夹。')
+        // Dragging the active folder to start another chat must not reset
+        // the user's editor, worktree approvals or terminal sessions.
+        if (dropped && current?.owner === owner && current.root.project.id === root.project.id) {
+          const lease = current.root.project.lease
+          await verifyRoot(current.root)
+          return presentFolder(validate(lease).root.project)
+        }
       } else if (action.type === 'reopenFolder') {
         if (action.worktreeFrom !== undefined && validate(action.worktreeFrom).owner !== owner)
           throw Error('资料空间已变化，请重新选择文件夹。')

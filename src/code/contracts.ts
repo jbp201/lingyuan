@@ -235,7 +235,7 @@ export interface CommandResult {
 }
 type Bound = { lease: string }
 interface Calls {
-  choose: [{ scope?: string; expectedId?: string }, WorkspaceProject | null]
+  choose: [{ scope?: string; expectedId?: string; dropTicket?: string }, WorkspaceProject | null]
   clonePrepare: [{ scope: string; url: string }, ClonePlan | null]
   cloneApply: [{ scope: string; id: string }, CloneReceipt]
   cloneCancel: [{ scope: string; id: string }, void]
