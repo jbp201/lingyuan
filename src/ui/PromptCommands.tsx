@@ -9,7 +9,9 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  ArchiveRestore,
   BookOpen,
+  Layers3,
   Boxes,
   Check,
   ChevronLeft,
@@ -34,7 +36,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { data } from '../core/app'
+import { data, toast } from '../core/app'
 import { fileAccessName, fileAccessOptions } from '../core/file-access'
 import { allSkills, commandSkill, skillCommand, skillSearch } from '../core/skills'
 import type { FileAccess, Skill, Thread } from '../core/types'
@@ -52,6 +54,8 @@ type Item = {
 type Name =
   | 'model'
   | 'effort'
+  | 'context'
+  | 'compact'
   | 'skills'
   | 'mode'
   | 'git'
@@ -76,6 +80,8 @@ const labels: [Name, string, LucideIcon, string?][] = [
   ['files', '项目文件', FolderTree, '目录 文件 引用'],
   ['folder', '选择项目文件夹', FolderOpen, '目录 文件夹 workspace'],
   ['worktree', '任务工作树', GitPullRequest, '分支 独立目录 worktrees'],
+  ['context', '查看对话上下文', Layers3, '上下文 预算 用量 历史 context'],
+  ['compact', '本机整理上下文', ArchiveRestore, '压缩 摘录 compact 整理'],
   ['write', '并排写作', NotebookPen, '文档 文稿 paper'],
   ['mode', '切换模式', Settings2, '规划 执行 仅对话'],
   ['attach', '添加附件', Paperclip, '上传 文件 upload'],
@@ -102,6 +108,17 @@ function commands({ actions, skill, access }: Props, query: string): Item[] {
   const items: Item[] = []
   for (const [code, title, icon, keywords] of labels) {
     const pick = actions[code]
+    if (!pick && code === q && !commandSkill(q)) {
+      const message =
+        code === 'context' || code === 'compact' || code === 'side' || code === 'write'
+          ? '请先打开一条本机对话'
+          : code === 'git' || code === 'worktree'
+            ? '请在电脑上打开本机项目文件夹'
+            : code === 'files'
+              ? '请先关联项目文件夹并开始对话'
+              : '当前输入框暂不支持此操作'
+      return [{ code, title: message, icon, pick: () => toast(message) }]
+    }
     if (
       pick &&
       (code.startsWith(q) ||
@@ -181,7 +198,7 @@ export function usePromptCommands(props: Props) {
   const identifier = useId()
   const identity = JSON.stringify([thread?.id, props.folder])
   const independent = search !== undefined
-  const typed = hidden === draft ? undefined : draft.match(/^\/([^\s/\\]*)$/u)?.[1]
+  const typed = hidden === draft ? undefined : draft.replace(/[ \t]+$/u, '').match(/^\/([^\s/\\]*)$/u)?.[1]
   const query = search?.replace(/^\//, '') ?? typed
   const options = !!access && submenu
   const active = !props.disabled && !thread?.origin && (options || query !== undefined)

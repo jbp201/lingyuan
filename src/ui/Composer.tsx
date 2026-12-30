@@ -17,6 +17,7 @@ import {
   FolderOpen,
   LayoutPanelTop,
   LibraryBig,
+  Layers3,
   LockKeyhole,
   MonitorSmartphone,
   Mic,
@@ -87,6 +88,7 @@ import { composerNames as modeLabels, composeModes, requestRoute, taskHint } fro
 import { useAccount } from '../core/models'
 import { commandSkill, skillById } from '../core/skills'
 import { chooseAccess, fileAccess } from '../core/file-access'
+import { ContextPanel, inspectContext } from './ContextPanel'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import { chooseFiles as chooseProjectFiles, choosePaper, chooseSide } from '../writing/state'
@@ -317,7 +319,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     disabled: analysis || loading,
     menu: !!menu,
   })
-  const earlier = thread && !isRemote && !analysis ? earlierMaterials(thread.entries, attachments) : []
+  const earlier = thread && !isRemote && !analysis ? earlierMaterials(thread, attachments) : []
   const copies = useProjectCopies(attachments, activeCode, thread, earlier)
   const linked = !!knowledgeIds?.length && !isRemote && !analysis
   const rememberSources = (sources: string[] | undefined) => {
@@ -536,6 +538,8 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         : undefined,
       files: thread && activeCode ? () => chooseProjectFiles(thread.id) : undefined,
       projects: () => setMenu('projects'),
+      context: thread ? () => inspectContext(thread) : undefined,
+      compact: thread ? () => inspectContext(thread, 'compact') : undefined,
       side: thread ? () => chooseSide(thread.id) : undefined,
       write: thread ? () => choosePaper(thread.id, thread.openPapers?.[0]) : undefined,
       search: () => show({ search: true, searchWithin: thread?.id }),
@@ -582,6 +586,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
       {mention.layer}
       {copies.banner}
       {commands.layer}
+      {thread && !isRemote && <ContextPanel key={thread.id} thread={thread} />}
       {menu === 'mode' && (
         <div className="composer-menu mode-menu">
           {composeModes.map((m) => (
@@ -939,6 +944,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         </button>
       )}
       {(localChat ||
+        (!!thread?.localContext && !isRemote) ||
         role ||
         space ||
         loading ||
@@ -947,6 +953,12 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         linked ||
         (web && web !== 'off')) && (
         <div className="compose-chips">
+          {thread?.localContext && !isRemote && (
+            <button className="chip" title="核对将带入的摘录和消息" onClick={() => inspectContext(thread)}>
+              <Layers3 size={14} />
+              上下文摘录
+            </button>
+          )}
           {linked && (
             <span className="chip ly-compose-file">
               <button onClick={() => setMenu('evidence')} title="调整知识库检索范围">

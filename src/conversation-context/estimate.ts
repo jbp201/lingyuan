@@ -1,0 +1,52 @@
+import type { ChatEntry, Thread } from '../core/types'
+import type { Protocol, Tool } from '../engine/contracts'
+import { ordinaryPromptLength } from '../core/runner'
+import { autoPalette } from '../core/task-mode'
+import { questionTool } from '../core/questions'
+import { workTools } from '../core/tools'
+import { arithmeticTool } from '../calculation/tool'
+import { plannerTools } from '../planner/tools'
+import { createSceneTool } from '../creative/agent'
+import { createBoardTool } from '../board/agent'
+import { createCardsTool } from '../study/agent'
+import { newFileTool } from '../delivery/files'
+import { focusOutput, deliverableTurn } from '../delivery/policy'
+import { planTool } from '../plans/tools'
+import { permittedTools } from '../engine/tools'
+import { declareTools } from '../engine/wire'
+
+function inert(): never {
+  throw Error('仅核对上下文，不执行任务。')
+}
+
+/** Construct ordinary schemas locally, then discard them. No invocation,
+ * attachment bytes, workspace access, native bridge or bound authorization.
+ * Return a size only. Special tools use the prior-receipt estimate instead. */
+export function ordinaryOverhead(t: Thread, u: ChatEntry, protocol: Protocol, textCount: number) {
+  const n = ordinaryPromptLength(t, u)
+  if (n === undefined || !u.mode) return
+  let size = 2 // serialized empty tool declaration list
+  if (u.mode !== 'chat') {
+    const tools: Tool[] = [
+      arithmeticTool,
+      questionTool(inert),
+      ...workTools(t.project, inert, true, u.text),
+      ...plannerTools(''),
+      createSceneTool(''),
+      createBoardTool(''),
+      createCardsTool({
+        owner: '',
+        entry: '',
+        prompt: '',
+        materials: Array.from({ length: textCount }, () => ({ text: '' })),
+        lengths: inert,
+      }),
+    ]
+    if (deliverableTurn(u)) tools.push(newFileTool(inert))
+    if (u.mode === 'plan') tools.push(planTool(false, inert))
+    const allowed = permittedTools(u.mode, focusOutput(autoPalette(tools, u, false), u))
+    size = JSON.stringify(declareTools([...allowed.values()], protocol)).length
+  }
+  // buildPrompt joins the additional instruction slot with two line breaks.
+  return size + n + 2
+}

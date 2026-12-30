@@ -4,6 +4,7 @@ import { show, toast, warn } from '../core/app'
 import { copyText } from '../core/clipboard'
 import type { Thread, ChatEntry } from '../core/types'
 import { failureGuide, type RunFailure } from '../engine/failures'
+import { inspectContext } from './ContextPanel'
 import { requestModel } from './model-request'
 import './turn-problem.css'
 
@@ -64,6 +65,9 @@ export default function TurnProblem({
         {retry && retry > Date.now() ? ' 建议在 ' + date(retry) + ' 之后尝试。' : ''}
       </p>
       <div className="ly-problem-row">
+        {action === 'context' && (
+          <button onClick={() => inspectContext(thread, 'compact')}>整理上下文</button>
+        )}
         {action === 'login' && <button onClick={() => show({ activeDialog: 'login' })}>重新登录</button>}
         {action === 'model' && <button onClick={() => requestModel(thread.id, code)}>切换模型</button>}
         {action === 'usage' && canReview && <button onClick={() => view(true)}>查看本轮用量</button>}

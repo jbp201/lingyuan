@@ -135,6 +135,10 @@ export type WorkState = 'running' | 'review' | 'done' | 'stopped' | 'failed' | '
 export type ComposerMode = Mode | 'auto'
 export type ChatEntry = {
   id: string
+  /** Local source positions for the per-round context counts. No message text. */
+  contextSources?: import('../conversation-context/policy').ContextSources
+  /** A copied device message must not become eligible for local auto-extraction. */
+  contextForeign?: true
   /** The local model turn was given a window grant. Never relay the observation or its approval. */
   windowTask?: boolean
   onlyReply?: import('../delivery/compatibility').ReplyKind
@@ -197,6 +201,8 @@ export type SourceLink = {
 }
 export type Thread = {
   id: string
+  /** Device-local history boundary. Never include in a fork, backup or paired thread. */
+  localContext?: import('../conversation-context/policy').LocalContext
   composerMode?: ComposerMode
   effort?: Thinking
   /** Existing local works opened alongside this thread; never sent to paired devices. */

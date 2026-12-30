@@ -103,7 +103,7 @@ function StartPlan({ thread, plan, summary, origin, close }: RunProps) {
   const problem = actors.find((a) => a.problem)?.problem
   const pinnedIssue = actors.some((a, i) => a.missingRole || (!a.binding && !!available[i].step.binding))
   const combinations = new Set(actors.map((a) => a.id).filter(Boolean))
-  const files = thread.usePriorMaterials === false ? [] : earlierMaterials(thread.entries, [])
+  const files = thread.usePriorMaterials === false ? [] : earlierMaterials(thread, [])
   const [reuse, allow] = useState(files.length > 0)
   const blocked = available
     .map(

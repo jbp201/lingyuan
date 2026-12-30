@@ -37,6 +37,7 @@ import { selectConversation, useConversationModel } from '../core/conversation-m
 import { markSeen } from '../core/activity'
 import type { CodeWorkspace } from '../code/workspace'
 import { chooseSide } from '../writing/state'
+import { ContextPanel, inspectContext } from './ContextPanel'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import type { ChatEntry, ComposerMode, FileAccess } from '../core/types'
@@ -173,6 +174,8 @@ export function ProjectAssistant({
       git: project?.kind === 'desktop' ? () => workspace.showRepository() : undefined,
       worktree: project?.kind === 'desktop' ? () => workspace.showRepository('worktrees') : undefined,
       history: () => toggle(true),
+      context: t ? () => inspectContext(t) : undefined,
+      compact: t ? () => inspectContext(t, 'compact') : undefined,
       side: t
         ? () => {
             openThread(t.id)
@@ -247,6 +250,13 @@ export function ProjectAssistant({
     <div className="ly-project-assistant">
       {reply.dialog}
       {privacy.prompt}
+      {t && (
+        <ContextPanel
+          key={t.id}
+          thread={t}
+          draft={{ draft: draft.text, mode: draft.mode, attachments: [], skillId: 'full-stack' }}
+        />
+      )}
       {modelMenu && (
         <Suspense fallback={null}>
           <QuickModels
@@ -388,7 +398,7 @@ export function ProjectAssistant({
               aria-label="管理项目上下文"
             >
               <Files size={14} />
-              上下文{contextCount ? ' ' + contextCount : ''}
+              项目片段{contextCount ? ' ' + contextCount : ''}
             </button>
           )}
           {path && (
@@ -411,6 +421,11 @@ export function ProjectAssistant({
           </button>
         </div>
         <div className="ly-pa-box">
+          {t?.localContext && (
+            <button type="button" className="text-btn ly-pa-source" onClick={() => inspectContext(t)}>
+              上下文摘录
+            </button>
+          )}
           {draft.location && (
             <span className="ly-pa-source">
               {draft.location.path} · L{draft.location.fromLine}–{draft.location.toLine}

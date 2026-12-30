@@ -631,7 +631,7 @@ export function dequeue(tid: string, entry: string, notifySender = true) {
 function system(thread: Thread, user: ChatEntry) {
   const project = data().projects.find((s) => s.id === thread.project)
   const role = skillById(user.skill)
-  const context = useCode.getState().workspace?.getContext()
+  const context = thread.workspace ? useCode.getState().workspace?.getContext() : undefined
   const work = thread.workspace && thread.workspace.id === context?.projectId ? context : undefined
   return [
     defaultSystem,
@@ -653,6 +653,48 @@ function system(thread: Thread, user: ChatEntry) {
   ]
     .filter(Boolean)
     .join('\n\n')
+}
+function taskHints(user: ChatEntry, context: string[]) {
+  if (
+    user.mode === 'execute' &&
+    !user.writing &&
+    !user.attachments?.some((a) => a.analysis) &&
+    (user.skill === '_ly_card-coach' ||
+      user.planStep?.product === 'study' ||
+      /(制卡|学习卡|复习卡|词汇卡|问答卡|单词卡|抽认卡|闪卡|记忆卡|卡组|flash\s*cards?)/i.test(user.text))
+  )
+    context.push(cardsInstruction)
+  if (!user.writing && !user.attachments?.some((f) => f.analysis) && arithmeticQuestion.test(user.text)) {
+    context.push(
+      user.mode === 'chat'
+        ? '涉及具体数量请核对各分项和单位，先列出可复算的算式，用户要求简短时只输出所需结果。'
+        : '涉及数量、比例或合计时，先核对口径与单位，用 calculate 核算完整算式，然后依据实际结果作答。',
+    )
+  }
+}
+
+/** Count ordinary in-memory instructions for the context panel. Avoid
+ * workspace, attached-work and permission setup altogether. */
+export function ordinaryPromptLength(thread: Thread, user: ChatEntry) {
+  if (
+    thread.workspace ||
+    user.planStep ||
+    user.writing ||
+    user.onlyReply ||
+    user.windowTask ||
+    user.sentBy ||
+    user.origin ||
+    user.attachments?.some((f) => f.work || f.analysis || f.sourceVersion || f.evidence)
+  )
+    return
+  const context = [system(thread, user)]
+  const web = webWorkFor(user)
+  if (web) context.push(webWorkPrompt(web))
+  if (deliverableTurn(user)) context.push(deliveryInstruction(user.text, false))
+  taskHints(user, context)
+  if (user.mode === 'plan') context.push(planInstruction)
+  if (user.mode !== 'chat') context.push(questionInstruction)
+  return context.filter(Boolean).join('\n\n').length
 }
 async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = false) {
   const thread = threadById(tid)
@@ -702,10 +744,17 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     ],
   }))
   notifyThread(tid)
-  const { messages, materials, references, evidence } = user.writing
-    ? { messages: writingInput(user), materials: [], references: [], evidence: [] }
+  const { messages, materials, references, evidence, contextSources, contextNote } = user.writing
+    ? {
+        messages: writingInput(user),
+        materials: [],
+        references: [],
+        evidence: [],
+        contextSources: undefined,
+        contextNote: undefined,
+      }
     : inputForTurn(
-        user.onlyReply ? [] : thread.entries,
+        user.onlyReply ? [] : thread,
         user,
         binding.route.model,
         thread.usePriorMaterials !== false,
@@ -750,6 +799,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       artifacts: [...artifacts],
       outputs: outputs.length ? [...outputs] : undefined,
       materialRefs,
+      contextSources: rounds.length ? contextSources : undefined,
     })
     notifyThread(tid)
   }
@@ -771,11 +821,16 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
     }
     if (event.type === 'context')
       info =
-        '上下文已按模型容量缩减，略去 ' +
-        event.omittedMessages +
-        ' 条较早消息和 ' +
-        event.omittedChars +
-        ' 字。'
+        '按本机上下文预算缩减约 ' +
+        event.omittedChars.toLocaleString('zh-CN') +
+        ' 字符。' +
+        (event.omittedMessages
+          ? '略去 ' + event.omittedMessages + ' 条较早消息。'
+          : '部分材料、摘录或本次工具记录已缩减。')
+    if (event.type === 'usage' && event.receipt.context) {
+      if (contextSources?.stale) info = '原对话已变化，未带入旧历史或整理摘录，请在「上下文」里重新整理。'
+      else if (contextNote && !event.receipt.context.note) info = '本轮上下文空间不足，未带入整理摘录。'
+    }
     if (event.type === 'tool') flush()
     else if (!frame) frame = setTimeout(flush, 55)
   }
@@ -900,22 +955,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       )
       context.push(deliveryInstruction(user.text, !!work))
     }
-    if (
-      user.mode === 'execute' &&
-      !user.writing &&
-      !user.attachments?.some((a) => a.analysis) &&
-      (user.skill === '_ly_card-coach' ||
-        user.planStep?.product === 'study' ||
-        /(制卡|学习卡|复习卡|词汇卡|问答卡|单词卡|抽认卡|闪卡|记忆卡|卡组|flash\s*cards?)/i.test(user.text))
-    )
-      context.push(cardsInstruction)
-    if (!user.writing && !user.attachments?.some((f) => f.analysis) && arithmeticQuestion.test(user.text)) {
-      context.push(
-        user.mode === 'chat'
-          ? '涉及具体数量请核对各分项和单位，先列出可复算的算式，用户要求简短时只输出所需结果。'
-          : '涉及数量、比例或合计时，先核对口径与单位，用 calculate 核算完整算式，然后依据实际结果作答。',
-      )
-    }
+    taskHints(user, context)
     if (user.planStep) context.push(forStep(user.planStep))
     else if (user.mode === 'plan') {
       context.push(planInstruction)
@@ -990,6 +1030,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
         thinking: user.effort ?? effectiveThinking(binding.route, thread.effort ?? data().thinking),
         messages,
         materials,
+        contextNote,
         instructions: user.onlyReply
           ? replyDirection(user.onlyReply)
           : context.filter(Boolean).join('\n\n'),
@@ -1005,6 +1046,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
             ? toolsForStep(tools, user.planStep, materials.length > 0)
             : pythonTurnTools(focusOutput(autoPalette(tools, user, !!work), user)),
         onEvent,
+        measureContext: !!contextSources,
         onlyReply: !!user.onlyReply,
         draftFromText: canDeliver
           ? (answer) =>
@@ -1062,6 +1104,7 @@ async function run(tid: string, user: ChatEntry, binding: Binding, windowTask = 
       thinking: r.reasoning || reasoning,
       usage: r.usage,
       rounds: r.rounds,
+      contextSources: r.rounds.length ? contextSources : undefined,
       steps: settleSteps(r.steps),
       paperHits: papers.completed(r.steps),
       error: r.failure ? summaryOf(r.failure) : r.error,
@@ -1149,6 +1192,9 @@ export function forkThread(thread: Thread, entry?: string) {
     entries: parts.map((m) => ({
       ...m,
       id: ids.get(m.id)!,
+      contextSources: undefined,
+      contextForeign: thread.origin || m.sentBy || m.origin ? true : m.contextForeign,
+      rounds: m.rounds?.map(({ context: _, ...round }) => round),
       planStep: remapStep(m.planStep, ids),
       writing: undefined,
       writingResult: undefined,

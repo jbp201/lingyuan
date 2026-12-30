@@ -191,7 +191,8 @@ export async function runAgent(
     for (let round = 1; round <= maxRounds; round++) {
       check(signal)
       const prompt = buildPrompt(transportRequest, history, toolChars, round === maxRounds)
-      const body = JSON.stringify(payload(transportRequest, prompt, declarations))
+      const packet = payload(transportRequest, prompt, declarations)
+      const body = JSON.stringify(packet)
       if (prompt.omittedMessages || prompt.omittedChars)
         notify({
           type: 'context',
@@ -211,6 +212,16 @@ export async function runAgent(
       check(signal)
       const started = Date.now()
       const receipt: Round = { round, model, startedAt: started, elapsedMs: 0, finish: '' }
+      if (options.measureContext) {
+        // Chat puts its system message first. Only count reasoning that
+        // reached the wire, excluding the current task's tool exchanges.
+        const priorReasoning =
+          protocol === 'chat' && Array.isArray(packet.messages)
+            ? packet.messages.slice(1, 1 + prompt.measure.included).filter((m) => !!m.reasoning_content)
+                .length
+            : 0
+        receipt.context = { ...prompt.measure, priorReasoning }
+      }
       const fresh = new Set<string>()
       const reader = new TurnReader(protocol, (type, fragment) => {
         const separator = !fresh.has(type) && result[type] ? '\n\n' : ''

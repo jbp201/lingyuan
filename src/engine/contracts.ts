@@ -292,7 +292,27 @@ export interface WebReport {
   calls: number
   sources: WebSource[]
 }
+/** Local counts for one constructed request. These are planner units,
+ * never vendor token usage. No prompt, arguments or tool results are kept. */
+export interface ContextMeasure {
+  limit: number
+  used: number
+  fixed: number
+  current: number
+  images: number
+  history: number
+  included: number
+  omitted: number
+  materials: number
+  withheld: number
+  note: number
+  tools: number
+  briefs: number
+  skipped: number
+  priorReasoning?: number
+}
 export interface Round {
+  context?: ContextMeasure
   web?: WebReport
   /** Start of this model request in Unix milliseconds. Missing on older receipts. */
   startedAt?: number
@@ -334,6 +354,8 @@ export interface RunRequest {
   maxToolCalls?: number
   maxOutputTokens?: number
   contextChars?: number
+  /** Reviewed, local continuity note. It is quoted in user text, never system instructions. */
+  contextNote?: string
   temperature?: number
 }
 export type RunEvent = { runId: string; round: number } & (
@@ -345,6 +367,8 @@ export type RunEvent = { runId: string; round: number } & (
 )
 export type ReplyDraft = { name: 'create_work' | 'create_files'; args: ToolArgs }
 export interface RunOptions {
+  /** Request per-round counts for the local conversation inspector. */
+  measureContext?: boolean
   /** Build a new local file from one text response. Never advertise or accept tool calls. */
   onlyReply?: boolean
   draftFromText?: (text: string) => ReplyDraft | undefined

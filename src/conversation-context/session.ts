@@ -1,0 +1,39 @@
+import { id, patchThread, saveLocal, scope, threadById, ui, useStoreStatus } from '../core/app'
+import { account } from '../core/models'
+import { useProjectChat } from '../core/project-chat'
+import type { Thread } from '../core/types'
+import { checkpoint } from './extract'
+import { occupied } from './policy'
+
+export function activeThread(thread: Thread) {
+  const current = ui()
+  return current.page === 'thread'
+    ? current.thread === thread.id
+    : current.page === 'code' &&
+        !!thread.workspace &&
+        useProjectChat.getState().session?.active === thread.id
+}
+
+/** Compare against the data which the user reviewed. A running or queued
+ * request always finishes using its original context. No send or draft edit. */
+export function applyContext(owner: string, base: Thread, text?: string) {
+  const live = threadById(base.id)
+  if (
+    !useStoreStatus.getState().ready ||
+    scope() !== owner ||
+    account().signingOut ||
+    account().authBusy ||
+    !live ||
+    live.origin ||
+    !activeThread(live)
+  )
+    throw Error('原对话或账号已切换，请返回本机原对话。')
+  if (occupied(live)) throw Error('请等当前任务和排队消息结束后再整理。')
+  if (live.entries !== base.entries || live.localContext !== base.localContext)
+    throw Error('对话已更新。请重新打开上下文，核对最新范围。')
+  const localContext = text === undefined ? undefined : checkpoint(live, text, id(), Date.now())
+  // No message, timestamp or sync event. Profile.save persists the thread
+  // header in the same account's encrypted local transaction as other fields.
+  patchThread(live.id, () => ({ localContext }))
+  void saveLocal().catch(() => {}) // saveLocal reports write failure and retains its dirty flag.
+}

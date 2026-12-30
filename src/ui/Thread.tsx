@@ -15,6 +15,7 @@ import {
   GraduationCap,
   GitBranch,
   History,
+  Layers3,
   Images,
   PenLine,
   Pin,
@@ -88,6 +89,7 @@ import type { ChatEntry, Thread as ChatThread } from '../core/types'
 import type { StudioKind } from '../studio/contract'
 import { Composer } from './Composer'
 import { copyText } from '../core/clipboard'
+import { inspectContext } from './ContextPanel'
 import { lazy, Suspense } from 'react'
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
@@ -418,6 +420,11 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             )}
             {!thread.origin && (
               <div>
+                {entry.rounds?.some((round) => !!round.context) && (
+                  <button className="text-btn" onClick={() => inspectContext(thread, 'record', entry.id)}>
+                    回查本次上下文
+                  </button>
+                )}
                 <button className="text-btn" onClick={() => showUsage(true)}>
                   核对本次回复用量
                 </button>
@@ -1118,6 +1125,16 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             onClick={() => {
               close()
               chooseSide(t.id)
+            }}
+          />
+        )}
+        {!t.origin && ui().page === 'thread' && ui().thread === t.id && (
+          <Row
+            icon={Layers3}
+            title="对话上下文"
+            onClick={() => {
+              close()
+              inspectContext(t)
             }}
           />
         )}

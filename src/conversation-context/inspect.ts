@@ -1,0 +1,272 @@
+import type { Attachment, Binding, ChatEntry, ComposerMode, Thread } from '../core/types'
+import type { ContextMeasure, Mode, Protocol, Round, StationSnapshot, WebMode } from '../engine/contracts'
+import { inputForTurn } from '../core/history'
+import { modeForDraft, requestRoute } from '../core/task-mode'
+import { buildPrompt, clip } from '../engine/context'
+import { webCapability } from '../engine/web-sources'
+import { ordinaryOverhead } from './estimate'
+import {
+  boundary,
+  cleaned,
+  excerpt,
+  pairs,
+  positionsOf,
+  reasons,
+  type ContextSources,
+  type Exclusion,
+} from './policy'
+
+export type ContextDraft = {
+  draft: string
+  mode: ComposerMode
+  attachments: Attachment[]
+  web?: WebMode
+  skillId?: string
+}
+export type PreviewOptions = {
+  draft: ContextDraft
+  binding?: Binding
+  snapshot?: StationSnapshot
+  windowOpen?: boolean
+}
+export type RowState = 'kept' | 'budget' | 'covered' | 'other'
+export const rowNames: Record<RowState, string> = {
+  kept: '带入',
+  budget: '容量略去',
+  covered: '整理前',
+  other: '未选入',
+}
+export type Row = { index: number; state: RowState; reason?: string; hidden?: boolean }
+export type FileRow = {
+  name: string
+  index: number
+  used: number
+  length?: number
+  from: '本轮' | '上文' | '计划'
+}
+export type Report = {
+  source: ContextSources
+  measure: ContextMeasure
+  files: FileRow[]
+  rows?: Row[]
+  note?: string
+  calibrated?: boolean
+  ordinary?: boolean
+  draftEmpty?: boolean
+  mode?: Mode
+  protocol?: Protocol
+}
+export const modeLabels: Record<Mode, string> = { chat: '对话', execute: '执行', plan: '规划' }
+
+export function labels(log: ChatEntry[], end = log.length) {
+  const hidden = new Map<number, Exclusion>()
+  for (const { user, answer, reason } of pairs(log, 0, end)) {
+    if (reason === 'remote' || reason === 'window' || reason === 'independent') {
+      if (user >= 0) hidden.set(user, reason)
+      if (answer >= 0) hidden.set(answer, reason)
+    }
+  }
+  return hidden
+}
+
+// Ranges are compressed once per reply, counts once per model request. A
+// failed alignment must not be presented as evidence for a different turn.
+function ledger(
+  log: ChatEntry[],
+  before: number,
+  source: ContextSources,
+  measure: ContextMeasure,
+  hidden: Map<number, Exclusion>,
+) {
+  const positions = positionsOf(source, before, log)
+  if (
+    !positions ||
+    positions.length !== measure.included + measure.omitted ||
+    log[before]?.id !== source.user
+  )
+    return
+  const rows: Row[] = []
+  let next = 0
+  for (let i = 0; i < before; i++) {
+    const entry = log[i],
+      skip = hidden.get(i)
+    let state: RowState = 'other'
+    if (positions[next] === i) {
+      state = next < measure.omitted ? 'budget' : 'kept'
+      next++
+    } else if (i < source.cut) state = 'covered'
+    const reason = skip
+      ? reasons[skip]
+      : state === 'covered'
+        ? source.stale
+          ? '记录已变化'
+          : '原文不再单独发送'
+        : state === 'other'
+          ? !entry.text.trim()
+            ? '无正文'
+            : source.noteId
+              ? '未构成可用问答'
+              : '状态或来源不符'
+          : entry.plan || entry.questions?.some((q) => q.answer)
+            ? source.noteId
+              ? '仅正文'
+              : '含计划或补答'
+            : undefined
+    rows.push({ index: i, state, reason, hidden: !!skip })
+  }
+  return rows
+}
+type Ref = { entry: string; file: string }
+function report(
+  log: ChatEntry[],
+  before: number,
+  source: ContextSources,
+  measure: ContextMeasure,
+  refs: Ref[],
+  lengths: number[],
+  thread: Thread,
+): Report {
+  const hidden = labels(log, before)
+  const rows = ledger(log, before, source, measure, hidden)
+  const indexes = new Map(log.map((m, i) => [m.id, i]))
+  const files: FileRow[] = refs.map(({ entry, file }, index) => {
+    const i = indexes.get(entry),
+      m = i !== undefined && !hidden.has(i) ? log[i] : undefined
+    const attached = m?.attachments?.find((f) => f.id === file)
+    const item = attached ?? m?.plan?.materials?.find((f) => f.id === file)
+    return {
+      name: item ? clip(cleaned(item.name) || '文字资料', 120, '…') : '资料已移除或正文受限',
+      index,
+      used: lengths[index] ?? 0,
+      length: item?.text?.length,
+      from: i === before ? '本轮' : attached ? '上文' : '计划',
+    }
+  })
+  const b = boundary(thread)
+  const note = b.note && measure.note && source.noteId === b.note.id ? b.note.text : undefined
+  return { source, measure, rows, files, note }
+}
+
+function recentFixed(
+  thread: Thread,
+  mode: Mode,
+  binding: Binding,
+  protocol: Protocol,
+  skill?: string,
+  web?: WebMode,
+) {
+  for (let i = thread.entries.length - 1; i >= 1; i--) {
+    const a = thread.entries[i],
+      q = thread.entries[i - 1]
+    if (
+      a.role !== 'assistant' ||
+      q.role !== 'user' ||
+      a.mode !== mode ||
+      a.requestProtocol !== protocol ||
+      a.skill !== skill ||
+      q.bindingId !== binding.id ||
+      q.web !== web ||
+      a.model !== binding.route.model
+    )
+      continue
+    const head = a.rounds?.[0]?.context?.fixed
+    if (head !== undefined && head > 0 && Number.isSafeInteger(head)) return head
+  }
+}
+
+/** Local dry estimate. Reuse the runner's model, mode, text history and
+ * material selector and the exact first-round budget planner. Never
+ * obtain grants, run a turn or read the file system. */
+export function forecast(thread: Thread, { draft, binding, snapshot, windowOpen }: PreviewOptions): Report {
+  if (!binding) throw Error('当前模型方案不可用。仍可在本机整理和回查。')
+  if (thread.origin) throw Error('请在原设备查看对话范围。')
+  const mode = modeForDraft(draft, !!thread.workspace, windowOpen)
+  const route = requestRoute(binding.route, mode, snapshot)
+  const web = mode === 'chat' && webCapability(binding.route) ? (draft.web ?? 'off') : 'off'
+  const value = draft.draft.trim()
+  const files = draft.attachments
+  const isEmpty = !value && !files.length
+  const text =
+    value ||
+    (files.length
+      ? files.some((a) => a.analysis)
+        ? '请对选中的表做本机描述统计。'
+        : '请阅读附件并整理要点。'
+      : '…')
+  const entry: ChatEntry = {
+    id: crypto.randomUUID(),
+    at: Date.now(),
+    role: 'user',
+    text,
+    mode,
+    composerMode: draft.mode,
+    web,
+    skill: draft.skillId,
+    attachments: files,
+    usePriorMaterials: thread.usePriorMaterials !== false,
+    windowTask:
+      !!windowOpen && mode !== 'chat' && !files.some((f) => f.analysis || f.work || f.sourceVersion),
+  }
+  if (entry.windowTask) throw Error('本轮涉及窗口授权，不提供内容预览。可在窗口操作结束后再整理。')
+  const log = [...thread.entries, entry]
+  const input = inputForTurn(
+    { ...thread, entries: log },
+    entry,
+    route.model,
+    thread.usePriorMaterials !== false,
+  )
+  const { messages, materials, contextNote, contextSources, references } = input
+  if (!contextSources) throw Error('本轮范围不可用。')
+  const request = { route, mode, materials, messages, contextNote }
+  const ordinary = input.evidence.length
+    ? undefined
+    : ordinaryOverhead(thread, entry, route.protocol, materials.length)
+  const base = buildPrompt(request, [], ordinary ?? 2, mode === 'chat')
+  const last =
+    ordinary === undefined
+      ? recentFixed(thread, mode, binding, route.protocol, draft.skillId, web)
+      : undefined
+  const extra = last ? Math.max(0, last - base.measure.fixed) : 0
+  const projected = extra ? buildPrompt(request, [], 2 + extra, mode === 'chat') : base
+  return {
+    ...report(
+      log,
+      log.length - 1,
+      contextSources,
+      projected.measure,
+      references,
+      projected.materialChars,
+      thread,
+    ),
+    draftEmpty: isEmpty,
+    mode,
+    ordinary: ordinary !== undefined,
+    calibrated: !!last,
+    protocol: route.protocol,
+  }
+}
+
+export function actual(thread: Thread, answer: ChatEntry, round: Round): Report | undefined {
+  if (thread.origin || !round.context || !answer.contextSources) return
+  const i = thread.entries.findIndex((m) => m.id === answer.id)
+  if (i < 1) return
+  const refs = answer.materialRefs ?? []
+  return {
+    ...report(
+      thread.entries,
+      i - 1,
+      answer.contextSources,
+      round.context,
+      refs,
+      refs.map((r) => r.lengths[round.round - 1] ?? 0),
+      thread,
+    ),
+    mode: answer.mode,
+    protocol: answer.requestProtocol,
+  }
+}
+export function rowText(log: ChatEntry[], row: Row) {
+  if (row.hidden) return '受限消息，隐藏正文'
+  const entry = log[row.index]
+  return excerpt(entry) || (entry.text.length ? '正文过长或已隐藏' : '没有可预览的正文')
+}

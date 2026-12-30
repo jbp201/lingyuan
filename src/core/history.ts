@@ -1,4 +1,13 @@
-import type { Attachment, ChatEntry } from './types'
+import type { Attachment, ChatEntry, Thread } from './types'
+import {
+  blocked,
+  boundary,
+  excerpt,
+  pairs,
+  sources,
+  usable,
+  type Boundary,
+} from '../conversation-context/policy'
 import { answeredText } from './questions'
 import { planBody, products, selectedTexts } from '../plans/state'
 
@@ -43,7 +52,11 @@ function eligible(m: ChatEntry) {
 
 // The compose panel and the engine agree on which earlier texts are eligible.
 // A more recent "this turn only" copy also hides an earlier copy of the same source.
-export function earlierMaterials(log: ChatEntry[], current: Attachment[]): EntryFile[] {
+export function earlierMaterials(source: ChatEntry[] | Thread, current: Attachment[]): EntryFile[] {
+  // While using a local recap, references come from the reviewed note
+  // and deliberately chosen files, never automatically reused attachments.
+  if (!Array.isArray(source) && source.localContext) return []
+  const log = Array.isArray(source) ? source : source.entries
   if (current.some((f) => f.analysis)) return []
   const seen = new Set(current.map((f) => f.id))
   const count = current.filter((f) => f.text).length
@@ -63,20 +76,43 @@ export function earlierMaterials(log: ChatEntry[], current: Attachment[]): Entry
 }
 
 // Queue entries after this turn have no access to its model input.
-export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string, carry = true) {
-  const at = log.findIndex((m) => m.id === user.id)
-  const prior = log.slice(0, Math.max(0, at)).filter(eligible)
+export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, model: string, carry = true) {
+  const thread = Array.isArray(source) ? undefined : source
+  const log = Array.isArray(source) ? source : source.entries
+  const at = Math.max(
+    0,
+    log.findIndex((m) => m.id === user.id),
+  )
+  const b: Boundary = thread ? boundary(thread, at) : { state: 'plain', cut: 0 }
+  const local = !!thread && !blocked(thread, user)
+  const positions: number[] = []
+  if (b.state === 'plain') {
+    for (let i = 0; i < at; i++) if (eligible(log[i])) positions.push(i)
+  } else if (b.state === 'active' && local) {
+    for (const row of pairs(log, b.cut, at)) {
+      if (row.reason || !usable(excerpt(log[row.user])) || !usable(excerpt(log[row.answer]))) continue
+      positions.push(row.user, row.answer)
+    }
+  }
+  const prior = positions.map((i) => log[i])
+  const recap = b.state !== 'plain'
+  const contextNote = local && b.note ? b.note.text : undefined
+  // Leading orphan answers are ignored by the engine's turn grouping.
+  const first = prior.findIndex((m) => m.role === 'user')
+  const contextSources = local
+    ? sources(log, user.id, at, first < 0 ? [] : positions.slice(first), b)
+    : undefined
   const files = (user.attachments ?? []).filter((f) => !f.analysis)
   const messages = [...prior, user].map((m) => ({
     role: m.role,
-    content: forFollowUp(m),
-    reasoning: m.role === 'assistant' && m.model === model ? m.thinking : undefined,
+    content: recap && m.id !== user.id ? excerpt(m) : forFollowUp(m),
+    reasoning: !recap && m.role === 'assistant' && m.model === model ? m.thinking : undefined,
     images: m.id === user.id ? files.flatMap((f) => (f.image ? [f.image] : [])) : undefined,
   }))
   const explicit = selectedTexts(log, user.planStep)
   const attached: EntryFile[] = files.filter((f) => f.text).map((file) => ({ entry: user.id, file }))
   if (user.planStep) for (const file of explicit) attached.push({ entry: user.planStep.origin, file })
-  if (carry && user.usePriorMaterials !== false)
+  if (!recap && carry && user.usePriorMaterials !== false)
     attached.push(...earlierMaterials(prior, [...(user.attachments || []), ...explicit]))
   const materials = attached.map(({ entry, file: f }) => ({
     id: f.id,
@@ -88,5 +124,12 @@ export function inputForTurn(log: ChatEntry[], user: ChatEntry, model: string, c
   }))
   const references = attached.map(({ entry, file }) => ({ entry, file: file.id }))
   const evidence = attached.flatMap(({ file }) => (file.evidence ? [file.evidence] : []))
-  return { messages, materials, references, evidence }
+  return {
+    messages,
+    materials,
+    references,
+    evidence,
+    ...(contextNote ? { contextNote } : {}),
+    ...(contextSources ? { contextSources } : {}),
+  }
 }
