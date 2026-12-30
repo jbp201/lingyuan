@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowUp,
   ArrowUpRight,
@@ -43,6 +43,7 @@ import { Message } from './Thread'
 import { useReplyChoice } from './Questions'
 import './project-assistant.css'
 
+const QuickModels = lazy(() => import('./QuickModels'))
 const starters = [
   ['熟悉项目', '从项目入口开始，说明主要模块和运行方式，列出关键文件和依赖。'],
   ['检查改动', '结合当前项目状态，检查可能影响已有功能的改动。按影响排序并指出可复查的文件位置。'],
@@ -75,6 +76,8 @@ export function ProjectAssistant({
   const access = fileAccess(t ? t.workspace?.access : (draft.fileAccess ?? defaults))
   const effort = t?.effort ?? draft.effort ?? defaultEffort
   const [thinking, setThinking] = useState(false)
+  const [modelMenu, openModels] = useState(false)
+  const modelAnchor = useRef<HTMLButtonElement>(null)
   const mode = modeForDraft(
     { mode: draft.mode, draft: draft.text, attachments: [], skillId: 'full-stack' },
     true,
@@ -206,6 +209,25 @@ export function ProjectAssistant({
     <div className="ly-project-assistant">
       {reply.dialog}
       {privacy.prompt}
+      {modelMenu && (
+        <Suspense fallback={null}>
+          <QuickModels
+            key={s.active}
+            code
+            thread={t}
+            draft={draft.nextBinding}
+            effort={effort}
+            route={route}
+            anchor={modelAnchor}
+            close={() => openModels(false)}
+            think={(choice) => {
+              if (useProjectChat.getState().session?.active !== s.active || !projectReady(project)) return
+              if (t) patchThread(t.id, () => ({ effort: choice }))
+              else editCodeDraft({ effort: choice })
+            }}
+          />
+        </Suspense>
+      )}
       {thinking && (
         <ThinkingPicker
           route={route}
@@ -394,7 +416,14 @@ export function ProjectAssistant({
             </select>
             <button
               className="ly-pa-model"
-              onClick={() => show({ activeDialog: 'route' })}
+              ref={modelAnchor}
+              aria-haspopup="dialog"
+              aria-expanded={modelMenu}
+              onClick={() => {
+                if (!useData.getState().bindings.length && !station?.profile)
+                  show({ activeDialog: 'login' })
+                else openModels(true)
+              }}
               title={binding?.name || '选择模型'}
             >
               <span>

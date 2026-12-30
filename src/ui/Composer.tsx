@@ -95,6 +95,7 @@ import { isAndroid, platform } from '../platform'
 import { icons } from './navigation'
 import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitives'
 
+const QuickModels = lazy(() => import('./QuickModels'))
 const ChooseSkill = lazy(() => import('./ChooseSkill'))
 const ChatSearch = lazy(() => import('../knowledge/ChatSearch'))
 
@@ -242,6 +243,8 @@ export function Composer({ thread }: { thread?: Thread }) {
   const localChat = thread ? !!thread.private : !!localOnly
   const activeCode = thread ? thread.workspace : nextWorkspace
   const privacy = useThreadPrivacy(thread)
+  const [modelMenu, openModels] = useState(false)
+  const modelAnchor = useRef<HTMLButtonElement>(null)
   const [windowAccess, allowWindow] = useState(false)
   const [targets, reviewTargets] = useState<{ thread: string; items: Editable[] }>()
   const [fileChoices, showFiles] = useState<{ thread: string; items: SourceVersion[] }>()
@@ -329,6 +332,15 @@ export function Composer({ thread }: { thread?: Thread }) {
   const [highlight, move] = useState(0)
   const visible = !menu && query !== undefined && matches.length > 0
   const close = () => setMenu(undefined)
+  const switchModel = () => {
+    close()
+    if (reauth || (!data().bindings.length && !station?.profile)) show({ activeDialog: 'login' })
+    else openModels(true)
+  }
+  const updateEffort = (choice: typeof effort) => {
+    show({ effort: choice })
+    if (thread && !thread.origin) patchThread(thread.id, () => ({ effort: choice }))
+  }
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node) && !document.querySelector('dialog[open]'))
@@ -844,16 +856,29 @@ export function Composer({ thread }: { thread?: Thread }) {
           />
         </Suspense>
       )}
+      {modelMenu && !isRemote && (
+        <Suspense fallback={null}>
+          <QuickModels
+            key={thread?.id ?? 'draft'}
+            thread={thread}
+            project={project}
+            draft={nextBinding}
+            route={promptRoute}
+            effort={effort}
+            think={updateEffort}
+            anchor={modelAnchor}
+            close={() => {
+              openModels(false)
+              if (!touch)
+                requestAnimationFrame(() => {
+                  if (!document.querySelector('dialog[open]')) area.current?.focus()
+                })
+            }}
+          />
+        </Suspense>
+      )}
       {menu === 'options' && (
-        <ThinkingPicker
-          route={promptRoute}
-          wanted={effort}
-          close={close}
-          choose={(choice) => {
-            show({ effort: choice })
-            if (thread && !thread.origin) patchThread(thread.id, () => ({ effort: choice }))
-          }}
-        />
+        <ThinkingPicker route={promptRoute} wanted={effort} close={close} choose={updateEffort} />
       )}
       {menu === 'projects' && (
         <div className="composer-menu">
@@ -1127,7 +1152,10 @@ export function Composer({ thread }: { thread?: Thread }) {
             )}
             <button
               className="tool-btn model-switch"
-              onClick={() => show({ activeDialog: reauth ? 'login' : 'route' })}
+              ref={modelAnchor}
+              aria-haspopup="dialog"
+              aria-expanded={modelMenu}
+              onClick={switchModel}
               title="切换模型"
               aria-description={
                 binding
