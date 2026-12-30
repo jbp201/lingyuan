@@ -64,6 +64,11 @@ const deviceTabs: Tab[] = [...primaryTabs, '其他设备']
 const initial = { tab: '全部' as Tab, project: '', device: '', query: '' }
 const useTaskFilter = create(() => initial)
 const set = useTaskFilter.setState
+// Only the explicit "全部待处理" button should override a previous filter.
+export function openPendingTasks(review: boolean) {
+  set({ ...initial, tab: review ? '待确认' : '全部' }, true)
+  go('tasks')
+}
 window.addEventListener('lingyuan:scope-leave', () => set(initial, true))
 function deviceId(t: Thread, paired: ReadonlySet<string>) {
   if (!t.origin) return 'local'

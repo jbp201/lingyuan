@@ -25,6 +25,7 @@ import { icons } from './navigation'
 import { isAndroid } from '../platform'
 import { useMedia } from './media'
 import TourCard from '../onboarding/TourCard'
+import { PhoneNext, usePhoneNext } from '../mobile/home/PhoneNext'
 import { CaptureShortcuts, PhoneStarters } from '../mobile/CaptureShortcuts'
 
 /** Switching a shortcut in an open draft must not reset its folder, text or materials. */
@@ -98,6 +99,13 @@ function useDockedInput() {
 }
 
 export function Home() {
+  return isAndroid ? <PhoneHome /> : <Surface />
+}
+function PhoneHome() {
+  const phone = usePhoneNext()
+  return <Surface phone={phone} />
+}
+function Surface({ phone }: { phone?: ReturnType<typeof usePhoneNext> }) {
   const role = skillById(useUI((s) => s.skillId))
   const folder = useUI((s) => s.nextWorkspace)
   const project = useUI((s) => s.project)
@@ -127,9 +135,9 @@ export function Home() {
           {mobile ? <CaptureShortcuts /> : <Composer />}
         </div>
         <div className="ly-start-library">
-          <Attention />
+          {phone ? <PhoneNext state={phone} /> : <Attention />}
           <RecoveryShelf project={project} folder={folder?.id} />
-          <DeviceActions home />
+          {!phone && <DeviceActions home />}
           {(!!fixed.length || managing) && (
             <HomePins
               pins={fixed}
@@ -145,6 +153,7 @@ export function Home() {
               key={folder?.id || project || 'all'}
               index={index || []}
               limit={mobile ? 3 : 4}
+              omit={phone?.omit}
               folder={folder?.id}
               project={project}
             />

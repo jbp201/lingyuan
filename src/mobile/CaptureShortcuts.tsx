@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import {
   AudioLines,
   Camera,
@@ -9,9 +9,10 @@ import {
   FileText,
   Presentation,
 } from 'lucide-react'
-import { go, newChat, warn } from '../core/app'
-import { attachmentTypes, loadAttachments } from '../core/material'
-import { platform } from '../platform'
+import { go, newChat } from '../core/app'
+import { attachmentTypes } from '../core/material'
+import { useHomeFiles } from './home/useHomeFiles'
+import { isAndroid, platform } from '../platform'
 import { photoTarget, presentPhotos, takePhoto, usePhoto, type PhotoTarget } from './photo'
 
 export function AlbumInput({
@@ -74,8 +75,8 @@ export function CameraAction({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         disabled={active}
-        aria-label={compact ? '拍照提问' : '拍照'}
-        title="拍照提问"
+        aria-label={compact ? '拍照提问' : isAndroid ? '拍照或扫描' : '拍照'}
+        title={compact || !isAndroid ? '拍照提问' : '拍照后可提问、识字或扫描成文档'}
         className={compact ? 'icon-btn ly-mobile-camera' : ''}
         onClick={() => {
           if (platform.capturePage) void takePhoto()
@@ -83,7 +84,7 @@ export function CameraAction({ compact = false }: { compact?: boolean }) {
         }}
       >
         <Camera size={compact ? 21 : 24} strokeWidth={1.75} />
-        {!compact && <span>拍照</span>}
+        {!compact && <span>{isAndroid ? '拍照·扫描' : '拍照'}</span>}
       </button>
       {!platform.capturePage && <AlbumInput inputRef={fallback} camera label="拍摄照片" />}
     </>
@@ -92,8 +93,7 @@ export function CameraAction({ compact = false }: { compact?: boolean }) {
 
 export function CaptureShortcuts() {
   const gallery = useRef<HTMLInputElement>(null)
-  const papers = useRef<HTMLInputElement>(null)
-  const [busy, wait] = useState(false)
+  const { input: papers, busy, pick, add } = useHomeFiles()
   return (
     <section className="ly-phone-quick" aria-label="手机快捷入口">
       <CameraAction />
@@ -101,9 +101,9 @@ export function CaptureShortcuts() {
         <PhotoIcon size={23} />
         <span>相册</span>
       </button>
-      <button type="button" disabled={busy} onClick={() => papers.current?.click()}>
+      <button type="button" disabled={busy} onClick={pick}>
         <Paperclip size={23} />
-        <span>{busy ? '读取中' : '文件'}</span>
+        <span>{busy ? '读取中' : isAndroid ? '选文件' : '文件'}</span>
       </button>
       <button type="button" onClick={() => go('listen')}>
         <AudioLines size={24} />
@@ -120,12 +120,7 @@ export function CaptureShortcuts() {
         onChange={(e) => {
           const picked = Array.from(e.currentTarget.files ?? [])
           e.currentTarget.value = ''
-          if (picked.length) {
-            wait(true)
-            void loadAttachments(picked)
-              .catch(warn)
-              .finally(() => wait(false))
-          }
+          void add(picked)
         }}
       />
     </section>

@@ -42,11 +42,13 @@ export function ContinueWork({
   limit = 5,
   folder,
   project,
+  omit,
 }: {
   index: Result[]
   limit?: number
   folder?: string
   project?: string
+  omit?: ReadonlySet<string>
 }) {
   const [view, pick] = useState<(typeof labels)[number]>('全部')
   const threads = useTasks()
@@ -60,7 +62,7 @@ export function ContinueWork({
         )
       : undefined
   const works = index.filter((r) => r.group === '作品' && (!linked || linked.has(r.key)))
-  const recent = newest(relevant)
+  const recent = newest(omit ? relevant.filter((t) => !omit.has(t.id)) : relevant)
     .slice(0, 8)
     .map((t) => {
       const running = busy(t)

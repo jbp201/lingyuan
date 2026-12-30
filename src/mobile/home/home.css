@@ -1,0 +1,212 @@
+/* The phone keeps its existing dock and bottom navigation in place. */
+.workspace.android .ly-start-touch .home-inner {
+  padding-block: 10px 8px;
+  gap: 12px;
+}
+.workspace.android .ly-start-touch .home-hero {
+  padding-block: 4px 15px;
+}
+.workspace.android .ly-start-touch .ly-start-library {
+  gap: 10px;
+}
+.workspace.android .ly-start-touch .ly-phone-quick {
+  gap: 0;
+  padding: 0 3px;
+  border-radius: 18px;
+}
+.workspace.android .ly-phone-quick button {
+  min-height: 76px;
+  border-radius: 15px;
+  gap: 7px;
+}
+.workspace.android .ly-phone-quick button > svg {
+  color: var(--accent);
+}
+.workspace.android .ly-start-touch .ly-start-shelf {
+  padding-block: 0;
+}
+.workspace.android .ly-start-touch .ly-start-library .home-recent {
+  padding-top: 10px;
+  border-radius: 18px;
+}
+.workspace.android .ly-start-touch .home-recent .launch-title {
+  margin-bottom: 2px;
+}
+.workspace.android .ly-start-touch .home-recent .recent-item {
+  min-height: 44px;
+}
+.workspace.android .ly-start-touch .home-recent .recent-item + .recent-item {
+  box-shadow: inset 0 1px var(--divider);
+  border-radius: 0;
+}
+
+.ly-home-handoff {
+  background: var(--surface);
+  min-width: 0;
+  border-radius: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-home-next,
+.ly-home-open,
+.ly-home-all {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ly-home-next {
+  padding: 5px 9px;
+  gap: 7px;
+}
+.ly-home-open,
+.ly-home-all {
+  border-radius: 11px;
+  min-height: 44px;
+  color: var(--text);
+  touch-action: manipulation;
+}
+.ly-home-open {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  text-align: left;
+  padding: 6px 4px;
+}
+.ly-home-symbol {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ly-home-open strong,
+.ly-home-open small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ly-home-open strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ly-home-open small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.ly-home-open > svg {
+  color: var(--subtle);
+}
+.ly-home-all {
+  flex: none;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--accent);
+  padding-inline: 8px;
+}
+.ly-home-all > span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+.ly-home-next[data-kind='inbox'] .ly-home-open {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 7px;
+}
+.ly-home-next[data-kind='inbox'] .ly-home-open > span:last-of-type {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--accent);
+}
+
+.ly-home-handoff .ly-peer-home {
+  position: relative;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 8px 13px;
+  gap: 10px;
+  border-radius: inherit;
+}
+.ly-home-handoff .ly-home-next + .ly-peer-home::before {
+  content: '';
+  position: absolute;
+  inset: 0 13px auto;
+  border-top: 1px solid var(--divider);
+}
+.ly-home-handoff .ly-peer-device {
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: none;
+}
+.ly-home-handoff .ly-peer-label strong {
+  font-size: 14px;
+  font-weight: 540;
+}
+.ly-home-handoff .ly-peer-slot:has(select) .ly-peer-label {
+  position: relative;
+  isolation: isolate;
+}
+.ly-home-handoff .ly-peer-label select {
+  min-height: 44px;
+  inset: -3px 0 auto;
+}
+.ly-home-handoff .ly-peer-home .btn {
+  min-height: 44px;
+  border-color: var(--divider);
+  font-size: 13px;
+  padding-inline: 10px;
+}
+.ly-home-handoff :is(.ly-home-open, .ly-home-all):active {
+  background: var(--hover);
+}
+.ly-home-handoff button:focus-visible,
+.workspace.android .ly-phone-quick button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 355px) {
+  .ly-home-next {
+    gap: 2px;
+  }
+  .ly-home-open {
+    gap: 7px;
+  }
+  .ly-home-open strong {
+    font-size: 14px;
+    text-wrap: balance;
+  }
+  .ly-home-open:not(:only-child) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ly-home-open:not(:only-child) > svg {
+    display: none;
+  }
+  .ly-home-all {
+    padding-inline: 4px;
+  }
+  .ly-home-all:has(> span) {
+    flex-direction: column-reverse;
+    gap: 1px;
+  }
+  .workspace.android .ly-phone-quick button {
+    font-size: 12.5px;
+  }
+}
+@media (min-height: 610px) {
+  .workspace.android
+    .ly-start-touch
+    .home-inner:has(.ly-start-library > .ly-start-shelf:only-child[data-open='false']) {
+    justify-content: safe center;
+  }
+}

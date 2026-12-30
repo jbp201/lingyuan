@@ -54,7 +54,13 @@ function composeAt(peer: Peer, fromHome: boolean) {
       : {},
   })
 }
-export function DeviceActions({ home = false }: { home?: boolean }) {
+export function DeviceActions({
+  home = false,
+  hideReview = false,
+}: {
+  home?: boolean
+  hideReview?: boolean
+}) {
   const peers = useHub((s) => s.peers)
   const threads = useData((s) => s.threads)
   const mobile = useMedia('(max-width: 760px)')
@@ -111,7 +117,11 @@ export function DeviceActions({ home = false }: { home?: boolean }) {
         </label>
         <small>
           {peer.channel === 'account' ? '账号连接' : '局域网'} · {peer.online ? '在线' : '等待重连'}
-          {reviews ? ' · ' + reviews + ' 待确认' : running ? ' · ' + running + ' 项进行中' : ''}
+          {reviews && !hideReview
+            ? ' · ' + reviews + ' 待确认'
+            : running
+              ? ' · ' + running + ' 项进行中'
+              : ''}
         </small>
       </div>
       <button className="btn sm" onClick={() => composeAt(peer, home)}>
