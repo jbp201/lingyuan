@@ -331,6 +331,11 @@
 .lyflow-fast {
   display: none;
 }
+@media (min-width: 930px) {
+  .sheet-modal.lyflow-modal.wide {
+    width: min(1100px, calc(100vw - 72px));
+  }
+}
 @media (min-width: 621px) {
   .lyflow-scene[data-wide='true'] .lyflow-viewport {
     height: clamp(218px, 34dvh, 390px);

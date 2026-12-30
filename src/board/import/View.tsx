@@ -167,7 +167,9 @@ export function Canvas({ data, scene, parts, direction, art, initial, locate }: 
     size.w && size.h
       ? Math.min(1.25, (size.w - 3) / bounds.w, (size.h - 3) / bounds.h)
       : Math.min(1, 640 / bounds.w, 360 / bounds.h)
-  const zoomed = manual ?? (fit < 0.6 ? 0.83 : 0)
+  // Show the full diagram at desktop widths when labels remain readable.
+  const legible = size.w >= 680 ? 0.5 : 0.6
+  const zoomed = manual ?? (size.w && fit < legible ? 0.83 : 0)
   const scale = zoomed ? clamp(zoomed, Math.min(fit, 0.1), 2.4) : fit
   const p = palettes[data.theme]
   const pointer = useRef<
