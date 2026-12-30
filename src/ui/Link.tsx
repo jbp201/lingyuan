@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowRight,
+  ChevronDown,
   Copy,
   Download,
   FileUp,
@@ -45,6 +46,8 @@ import { DispatchHistory } from './DispatchHistory'
 import { PlanLinks } from './PlanLinks'
 import { DownloadBox } from './Download'
 import { Standby } from './Standby'
+import { useStandby } from '../sync/standby'
+import './phone-link.css'
 
 function DesktopLink() {
   const host = useLocal((s) => s.host)
@@ -241,6 +244,8 @@ function DesktopLink() {
 function PhoneLink() {
   const { pc, room, problem, pending, connected } = useLocal()
   const peers = useHub((s) => s.peers)
+  const [manual, showManual] = useState(false)
+  const manualId = useId()
   const [address, setAddress] = useState('')
   const [code, setCode] = useState('')
   const [hosts, setHosts] = useState<NearbyHost[]>([])
@@ -270,31 +275,31 @@ function PhoneLink() {
     setOffer({ ...target, code: '', expires: Date.now() + 180000 })
     setCode('')
   }
+  const peer =
+    pc && peers.find((p) => p.channel === 'lan' && p.device === pc.id && p.linkId === pc.deviceId)
+  const connection = pc && (
+    <>
+      <Row title="电脑地址" note={pc.host + ':' + pc.port}>
+        <IconButton icon={Unlink} label="解除配对" onClick={() => askRemove(true)} />
+      </Row>
+      {room && (
+        <Row
+          title={connected ? '电脑授予本机的权限' : '上次确认的电脑权限'}
+          note={['文件传输', room.access.autoStart && '发起任务', room.access.review && '审核操作']
+            .filter(Boolean)
+            .join('、')}
+        />
+      )}
+    </>
+  )
   return (
     <>
       {pc ? (
-        <div className="group-list">
-          <Row
-            icon={Laptop}
-            title={pc.name}
-            note={(connected ? '在线' : '等待重连') + ' · ' + pc.host + ':' + pc.port}
-          >
+        <div className="group-list ly-paired">
+          <Row icon={Laptop} title={pc.name} note={connected ? '在线 · 局域网' : '等待重连 · 仍保留配对'}>
             <IconButton icon={RefreshCw} label="刷新" onClick={() => void updateRoom()} />
-            <IconButton icon={Unlink} label="解除" onClick={() => askRemove(true)} />
           </Row>
-          {room && (
-            <Row
-              title="可用权限"
-              note={['文件传输', room.access.autoStart && '发起任务', room.access.review && '审核操作']
-                .filter(Boolean)
-                .join('、')}
-            />
-          )}
-          {peers
-            .filter((p) => p.channel === 'lan' && p.device === pc.id)
-            .map((p) => (
-              <AccessRows peer={p} key={peerKey(p)} />
-            ))}
+          {peer ? <AccessRows peer={peer} key={peerKey(peer)} connection={connection} /> : connection}
         </div>
       ) : pending ? (
         <div className="soft-box stack center">
@@ -305,32 +310,28 @@ function PhoneLink() {
           </button>
         </div>
       ) : (
-        <>
-          <div className="soft-box stack">
-            <strong>1　打开电脑上的灵元</strong>
-            <p>进入「设备接力 → 局域网」，点击「开始配对」。手机与电脑需连接同一网络。</p>
-            <strong>2　用手机扫描电脑上的二维码</strong>
-            <p>配对后会同步新任务，允许对方回复和停止。自动执行及审批需要单独授权。</p>
-            <button
-              className="btn primary"
-              disabled={!!busy}
-              onClick={() =>
-                void run('scan', async () => {
-                  const raw = await platform.scanPairing?.()
-                  if (raw) await joinPC(readInvite(raw))
-                })
-              }
-            >
-              {busy === 'scan' ? <Spinner /> : <ScanLine size={18} />}扫码配对
-            </button>
-          </div>
-        </>
+        <div className="ly-pair-start">
+          <h2>连接电脑</h2>
+          <p>两端连接同一网络，在电脑的「设备接力 → 局域网」点「开始配对」。</p>
+          <button
+            className="btn primary"
+            disabled={!!busy}
+            onClick={() =>
+              void run('scan', async () => {
+                const raw = await platform.scanPairing?.()
+                if (raw) await joinPC(readInvite(raw))
+              })
+            }
+          >
+            {busy === 'scan' ? <Spinner /> : <ScanLine size={18} />}扫码配对
+          </button>
+          <small>两端核对后可同步新任务、回复和停止。自动执行与审批需单独授权。</small>
+        </div>
       )}
       {errorCaption(error || problem)}
       {!pending && (!connected || !pc) && (
-        <div className="stack">
+        <div className="ly-pair-options">
           <div className="section-line">
-            <strong>手动连接</strong>
             <button
               className="text-btn"
               disabled={!!busy}
@@ -338,11 +339,24 @@ function PhoneLink() {
                 void run('scan-hosts', async () => {
                   const found = (await platform.findHosts?.()) || []
                   setHosts(found)
-                  if (!found.length) setError('没有发现附近电脑，请直接填写地址。')
+                  if (!found.length) {
+                    showManual(true)
+                    setError('没有发现附近电脑，请直接填写地址。')
+                  }
                 })
               }
             >
               {busy === 'scan-hosts' ? <Spinner /> : <Radio size={16} />}查找附近电脑
+            </button>
+            <button
+              type="button"
+              className="text-btn"
+              aria-expanded={manual}
+              aria-controls={manualId}
+              disabled={!!busy}
+              onClick={() => showManual(!manual)}
+            >
+              手动连接 <ChevronDown size={15} />
             </button>
           </div>
           {hosts.map((h) => (
@@ -353,52 +367,63 @@ function PhoneLink() {
               icon={Laptop}
               onClick={() => {
                 const a = h.host + ':' + h.port
+                if (busy) return
+                showManual(true)
                 setAddress(a)
+                setOffer(undefined)
+                setCode('')
                 void run('host', () => detect(a))
               }}
             />
           ))}
-          <div className="inline-options">
-            <input
-              type="text"
-              autoCapitalize="none"
-              value={address}
-              onChange={(e) => {
-                setAddress(e.target.value)
-                setOffer(undefined)
-              }}
-              placeholder="电脑地址，例如 192.168.1.12:45861"
-            />
-            <button
-              className="btn"
-              disabled={!address || !!busy}
-              onClick={() => void run('host', () => detect())}
-            >
-              连接
-            </button>
-          </div>
-          {offer && (
-            <div className="soft-box stack">
-              <strong>{offer.name}</strong>
-              <p>请核对电脑上的指纹，完全一致后再输入配对码。</p>
-              <code>{pinHint(offer.pin)}</code>
+          <div id={manualId} hidden={!manual}>
+            <div className="inline-options">
               <input
-                className="input"
-                inputMode="numeric"
-                placeholder="8 位配对码"
-                value={code}
-                maxLength={8}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                type="text"
+                autoCapitalize="none"
+                autoComplete="off"
+                aria-label="电脑地址和端口"
+                disabled={!!busy}
+                value={address}
+                onChange={(e) => {
+                  setAddress(e.target.value)
+                  setOffer(undefined)
+                  setCode('')
+                }}
+                placeholder="电脑地址和端口"
               />
               <button
-                className="btn primary"
-                disabled={!!busy || code.length !== 8}
-                onClick={() => void run('join', () => joinPC({ ...offer, code }))}
+                className="btn"
+                disabled={!address || !!busy}
+                onClick={() => void run('host', () => detect())}
               >
-                核对一致，继续
+                连接
               </button>
             </div>
-          )}
+            {offer && (
+              <div className="soft-box stack">
+                <strong>{offer.name}</strong>
+                <p>请核对电脑上的指纹，完全一致后再输入配对码。</p>
+                <code>{pinHint(offer.pin)}</code>
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  aria-label="8 位配对码"
+                  placeholder="8 位配对码"
+                  value={code}
+                  maxLength={8}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                />
+                <button
+                  className="btn primary"
+                  disabled={!!busy || code.length !== 8}
+                  onClick={() => void run('join', () => joinPC({ ...offer, code }))}
+                >
+                  核对一致，继续
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {remove && (
@@ -455,9 +480,10 @@ export function LocalTransfers() {
       read(undefined)
     }
   }
-  return (
-    <div>
-      <h2 className="section-title">文件与文字互传</h2>
+  const entries = list.filter((p) => p.kind === 'text' || p.kind === 'file')
+  const received = entries.filter((p) => p.from === 'desktop').length
+  const transfers = (
+    <>
       {devices.length > 1 && (
         <select className="input" value={device.id} onChange={(e) => choose(e.target.value)}>
           {devices.map((v) => (
@@ -472,6 +498,7 @@ export function LocalTransfers() {
           className="input"
           rows={3}
           value={text}
+          aria-label={'发送文字给 ' + device.name}
           placeholder={'发送给 ' + device.name}
           onChange={(e) => edit(e.target.value)}
         />
@@ -498,80 +525,97 @@ export function LocalTransfers() {
       </div>
       <p className="footnote">单个文件最多 16 MB。关闭电脑端连接后会清空临时收件箱，请及时保存。</p>
       <div className="group-list">
-        {list
-          .filter((p) => p.kind === 'text' || p.kind === 'file')
-          .reverse()
-          .map((p) => (
-            <Row
-              key={p.id}
-              icon={p.kind === 'file' ? FileUp : Send}
-              title={p.kind === 'file' ? p.filename : p.text}
-              note={
-                (p.from === (isAndroid ? 'phone' : 'desktop') ? '已发送' : '已收到') +
-                ' · ' +
-                when(p.at) +
-                (p.size ? ' · ' + formatBytes(p.size) : '')
-              }
-            >
-              {p.kind === 'file' ? (
-                <>
-                  {p.ref &&
-                    p.from === (isAndroid ? 'desktop' : 'phone') &&
-                    threads.some((t) => t.id === p.ref && !t.private && !t.origin) && (
-                      <IconButton
-                        icon={ArrowRight}
-                        label="回到关联对话"
-                        onClick={() => openThread(p.ref!)}
-                      />
-                    )}
-                  {reading === p.id ? (
-                    <Spinner />
-                  ) : (
-                    <IconButton
-                      label="用灵元打开"
-                      icon={FolderOpen}
-                      disabled={!!reading}
-                      onClick={() => void save(p, true).catch(warn)}
-                    />
+        {entries.reverse().map((p) => (
+          <Row
+            key={p.id}
+            icon={p.kind === 'file' ? FileUp : Send}
+            title={p.kind === 'file' ? p.filename : p.text}
+            note={
+              (p.from === (isAndroid ? 'phone' : 'desktop') ? '已发送' : '已收到') +
+              ' · ' +
+              when(p.at) +
+              (p.size ? ' · ' + formatBytes(p.size) : '')
+            }
+          >
+            {p.kind === 'file' ? (
+              <>
+                {p.ref &&
+                  p.from === (isAndroid ? 'desktop' : 'phone') &&
+                  threads.some((t) => t.id === p.ref && !t.private && !t.origin) && (
+                    <IconButton icon={ArrowRight} label="回到关联对话" onClick={() => openThread(p.ref!)} />
                   )}
+                {reading === p.id ? (
+                  <Spinner />
+                ) : (
                   <IconButton
-                    label="另存为"
-                    icon={Download}
-                    disabled={!!reading}
-                    onClick={() => void save(p).catch(warn)}
-                  />
-                </>
-              ) : (
-                <>
-                  <IconButton
-                    label="复制"
-                    icon={Copy}
-                    onClick={() =>
-                      void copyText(p.text)
-                        .then(() => toast('已复制'))
-                        .catch(warn)
-                    }
-                  />
-                  <IconButton
-                    label="更多文字处理"
+                    label="用灵元打开"
                     icon={FolderOpen}
-                    onClick={() => intake([], p.text, true)}
+                    disabled={!!reading}
+                    onClick={() => void save(p, true).catch(warn)}
                   />
-                  <IconButton label="带入对话" icon={ArrowRight} onClick={() => newChat(p.text)} />
-                </>
-              )}
-              {isDesktop && (
+                )}
                 <IconButton
-                  label="移除"
-                  icon={X}
+                  label="另存为"
+                  icon={Download}
+                  disabled={!!reading}
+                  onClick={() => void save(p).catch(warn)}
+                />
+              </>
+            ) : (
+              <>
+                <IconButton
+                  label="复制"
+                  icon={Copy}
                   onClick={() =>
-                    void hostCommand({ op: 'remove', deviceId: device.id, id: p.id }).catch(warn)
+                    void copyText(p.text)
+                      .then(() => toast('已复制'))
+                      .catch(warn)
                   }
                 />
-              )}
-            </Row>
-          ))}
+                <IconButton
+                  label="更多文字处理"
+                  icon={FolderOpen}
+                  onClick={() => intake([], p.text, true)}
+                />
+                <IconButton label="带入对话" icon={ArrowRight} onClick={() => newChat(p.text)} />
+              </>
+            )}
+            {isDesktop && (
+              <IconButton
+                label="移除"
+                icon={X}
+                onClick={() =>
+                  void hostCommand({ op: 'remove', deviceId: device.id, id: p.id }).catch(warn)
+                }
+              />
+            )}
+          </Row>
+        ))}
       </div>
+    </>
+  )
+  return isAndroid ? (
+    <details className="ly-link-fold">
+      <summary>
+        局域网文件与文字互传
+        <small>
+          {sending
+            ? '发送中…'
+            : text
+              ? '有未发文字'
+              : received
+                ? '收到 ' + received + ' 条'
+                : entries.length
+                  ? entries.length + ' 条记录'
+                  : ''}
+        </small>
+      </summary>
+      {transfers}
+    </details>
+  ) : (
+    <div>
+      <h2 className="section-title">文件与文字互传</h2>
+      {transfers}
     </div>
   )
 }
@@ -580,81 +624,126 @@ export default function Link() {
   const history = useData((s) => s.syncHistory)
   const [down, downloads] = useState(false)
   const cloud = useHub((s) => s.cloud)
+  const peers = useHub((s) => s.peers)
   const pending = useLocal((s) => s.host?.pending.length)
-  const [tab, setTab] = useState<'lan' | 'cloud'>(() => (!pending && cloud ? 'cloud' : 'lan'))
+  const pc = useLocal((s) => s.pc)
+  const pairing = useLocal((s) => !!s.pending)
+  const online = useLocal((s) => s.connected)
+  const until = useStandby((s) => s.until)
+  const showStandby = isAndroid && (!!peers.length || !!until)
+  const incoming = cloud?.invites.some((v) => v.to === cloud.selfId)
+  const [tab, setTab] = useState<'lan' | 'cloud'>(() => {
+    if (!isAndroid) return !pending && cloud ? 'cloud' : 'lan'
+    if (pairing) return 'lan'
+    if (incoming) return 'cloud'
+    if (pc && online) return 'lan'
+    return peers.some((p) => p.channel === 'account' && (!pc || p.online)) ? 'cloud' : 'lan'
+  })
+  const preferences = (
+    <div className="group-list">
+      <Row
+        title="允许本机任务接力"
+        note="共享新对话和进度，接收远端回复、停止和审核请求。可为每台设备单独设置权限。"
+      >
+        <Toggle
+          label="允许本机任务接力"
+          value={share}
+          onChange={(v) => update({ syncConversations: v, syncHistory: v && history })}
+        />
+      </Row>
+      {share && (
+        <Row title="新配对时补发最近任务" note="补发最近 20 条未归档的本机对话，跳过仅本机对话和原始附件。">
+          <Toggle
+            label="新配对时补发最近任务"
+            value={history}
+            onChange={(syncHistory) => update({ syncHistory })}
+          />
+        </Row>
+      )}
+    </div>
+  )
   return (
     <div className="page-scroll">
-      <div className="page-wrap link-page">
-        <div className="hero-banner link-art">
-          <div>
-            <small>LINGYUAN LINK</small>
-            <h1>设备接力</h1>
-            <p>手机与电脑，接着做同一件事</p>
-            <button onClick={() => downloads(true)}>
-              {isDesktop ? <QrCode size={16} /> : <Laptop size={16} />}
-              {isDesktop ? '获取安卓版' : '获取桌面版'}
-            </button>
+      <div className={'page-wrap link-page' + (isAndroid ? ' ly-phone-link' : '')}>
+        {!isAndroid && (
+          <div className="hero-banner link-art">
+            <div>
+              <small>LINGYUAN LINK</small>
+              <h1>设备接力</h1>
+              <p>手机与电脑，接着做同一件事</p>
+              <button onClick={() => downloads(true)}>
+                {isDesktop ? <QrCode size={16} /> : <Laptop size={16} />}
+                {isDesktop ? '获取安卓版' : '获取桌面版'}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
         {down && <DownloadBox close={() => downloads(false)} />}
-        {isAndroid && <Standby />}
         <RequestInbox />
-        <div className="row spread">
-          <div className="switch-tabs">
-            <button data-active={tab === 'lan'} onClick={() => setTab('lan')}>
-              局域网{pending ? ' · ' + pending : ''}
+        {showStandby && !!until && <Standby />}
+        <div className="row spread ly-link-tabs">
+          <div className="switch-tabs" role="group" aria-label="连接方式">
+            <button data-active={tab === 'lan'} aria-pressed={tab === 'lan'} onClick={() => setTab('lan')}>
+              局域网{pending ? ' · ' + pending : pairing ? ' · 待核对' : ''}
             </button>
-            <button data-active={tab === 'cloud'} onClick={() => setTab('cloud')}>
-              灵元账号{cloud?.invites.some((v) => v.to === cloud.selfId) ? ' · 新邀请' : ''}
+            <button
+              data-active={tab === 'cloud'}
+              aria-pressed={tab === 'cloud'}
+              onClick={() => setTab('cloud')}
+            >
+              灵元账号{incoming ? ' · 新邀请' : ''}
             </button>
           </div>
-          <button className="btn sm" onClick={() => beginSend()}>
-            <Send size={15} />
-            发送
-          </button>
+          {!isAndroid && (
+            <button className="btn sm" onClick={() => beginSend()}>
+              <Send size={15} />
+              发送
+            </button>
+          )}
         </div>
         {tab === 'lan' ? (
-          <>
-            {isDesktop ? (
-              <DesktopLink />
-            ) : isAndroid ? (
-              <PhoneLink />
-            ) : (
-              <Empty icon={MonitorSmartphone} title="请在灵元客户端上连接设备" />
-            )}
-            <LocalTransfers />
-          </>
+          isDesktop ? (
+            <DesktopLink />
+          ) : isAndroid ? (
+            <PhoneLink key={pc && 'connection/' + pc.id + '/' + pc.deviceId} />
+          ) : (
+            <Empty icon={MonitorSmartphone} title="请在灵元客户端上连接设备" />
+          )
         ) : (
           <CloudLink />
+        )}
+        {showStandby && !until && <Standby />}
+        {isAndroid ? (
+          <div hidden={tab !== 'lan'}>
+            <LocalTransfers key={pc && 'transfers/' + pc.id + '/' + pc.deviceId} />
+          </div>
+        ) : (
+          tab === 'lan' && <LocalTransfers />
         )}
         <InboxPanel />
         <PlanLinks all />
         <DispatchHistory />
-        <h2 className="section-title">本机同步偏好</h2>
-        <div className="group-list">
-          <Row
-            title="允许本机任务接力"
-            note="共享新对话和进度，接收远端回复、停止和审核请求。可为每台设备单独设置权限。"
-          >
-            <Toggle
-              label="允许本机任务接力"
-              value={share}
-              onChange={(v) => update({ syncConversations: v, syncHistory: v && history })}
-            />
-          </Row>
-          {share && (
-            <Row
-              title="新配对时补发最近任务"
-              note="补发最近 20 条未归档的本机对话，跳过仅本机对话和原始附件。"
-            >
-              <Toggle
-                label="新配对时补发最近任务"
-                value={history}
-                onChange={(syncHistory) => update({ syncHistory })}
-              />
-            </Row>
-          )}
-        </div>
+        {isAndroid ? (
+          <>
+            <details className="ly-link-fold">
+              <summary>
+                本机同步偏好
+                <small>{share ? (peers.length ? '允许任务接力' : '配对后可同步') : '任务接力已关闭'}</small>
+              </summary>
+              {preferences}
+              {!showStandby && <Standby />}
+            </details>
+            <button className="text-btn ly-link-get" onClick={() => downloads(true)}>
+              <Laptop size={16} />
+              获取桌面版
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 className="section-title">本机同步偏好</h2>
+            {preferences}
+          </>
+        )}
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useId, useState } from 'react'
 import {
   Archive,
   ArchiveRestore,
@@ -27,7 +27,8 @@ import { create } from 'zustand'
 import { go, newChat, newest, openPlan, openThread, short, toast, useData, warn, when } from '../core/app'
 import { activityKey, markSeen, markTasks, unread } from '../core/activity'
 import { busy } from '../core/runner'
-import { pendingQuestion } from '../core/questions'
+import { stateOf, taskDuration, taskPreview, taskStatus, urgentFirst } from './DeviceTasks'
+import { useMedia } from './media'
 import { NewPlan } from '../plans/PlanCard'
 import { latestPlan } from '../plans/state'
 import type { Thread } from '../core/types'
@@ -44,16 +45,6 @@ import { RequestInbox } from './Reach'
 import { ShareHistory } from './ShareHistory'
 import './tasks.css'
 
-const status: Record<string, string> = {
-  planned: '按计划推进',
-  stopped: '已停止',
-  running: '进行中',
-  review: '待确认',
-  done: '已完成',
-  failed: '未完成',
-  queued: '已排队',
-  unavailable: '共享已停止',
-}
 const tabs = [
   '全部',
   '未读',
@@ -67,21 +58,19 @@ const tabs = [
   '归档',
 ] as const
 type Tab = (typeof tabs)[number]
+const primaryTabs: Tab[] = ['全部', '待确认', '进行中', '未读']
+const deviceTabs: Tab[] = [...primaryTabs, '其他设备']
 const initial = { tab: '全部' as Tab, project: '', device: '', query: '' }
 const useTaskFilter = create(() => initial)
 const set = useTaskFilter.setState
 window.addEventListener('lingyuan:scope-leave', () => set(initial, true))
-const deviceId = (t: Thread) =>
-  t.origin ? (t.originNode ? 'device/' + t.originNode : peerKey(t.origin)) : 'local'
-const states = new WeakMap<Thread, string>()
-function stateOf(t: Thread) {
-  const existing = states.get(t)
-  if (existing) return existing
-  const state = t.sourceUnavailable
-    ? 'unavailable'
-    : busy(t)?.state || (latestPlan(t) ? 'planned' : t.entries.at(-1)?.state || 'done')
-  states.set(t, state)
-  return state
+function deviceId(t: Thread, paired: ReadonlySet<string>) {
+  if (!t.origin) return 'local'
+  const key = peerKey(t.origin)
+  // Old local copies stay searchable, separately from today's active pairing.
+  if (t.sourceUnavailable || t.needsShare || t.private || !t.origin.linkId || !paired.has(key))
+    return 'history/' + key
+  return t.originNode ? 'device/' + t.originNode : key
 }
 function match(t: Thread, tab: Tab) {
   if (tab === '归档') return !!t.archived
@@ -125,6 +114,9 @@ const matches = (t: Thread, q: string) =>
   )
 export default function TaskCenter() {
   const tasks = useTasks()
+  const mobile = useMedia('(max-width: 760px)')
+  const filtersId = useId()
+  const [expanded, expand] = useState(false)
   const projects = useData((s) => s.projects)
   const rooms = useHub((s) => s.rooms).filter((r) => !r.closed)
   const remoteTitles = new Map(rooms.map((r) => [spaceKey(r.peer, r.id), r.title]))
@@ -139,14 +131,21 @@ export default function TaskCenter() {
   const [limit, extend] = useState(60)
   const [picking, pick] = useState(false)
   const [picked, choose] = useState(new Set<string>())
+  const paired = new Set(peers.filter((p) => sharing && p.permission.share).map(peerKey))
   const sources = new Map<string, string>()
   const names = new Map(projects.map((p) => [p.id, p.title]))
-  for (const t of tasks) if (t.origin && !sources.has(deviceId(t))) sources.set(deviceId(t), t.origin.name)
-  const device = filter.device === 'local' || sources.has(filter.device) ? filter.device : ''
+  for (const t of tasks) {
+    const id = deviceId(t, paired)
+    if (t.origin && !sources.has(id)) {
+      sources.set(id, t.origin.name + (id.startsWith('history/') ? ' · 历史记录' : ''))
+    }
+  }
+  const device = filter.device
+  if (device && device !== 'local' && !sources.has(device)) sources.set(device, '原设备暂无可见记录')
   const project = names.has(filter.project) ? filter.project : ''
   const scoped = tasks.filter(
     (t) =>
-      (!device || deviceId(t) === device) &&
+      (!device || deviceId(t, paired) === device) &&
       (!project || t.project === project) &&
       (matches(t, q) ||
         remoteTitles
@@ -158,7 +157,7 @@ export default function TaskCenter() {
     tabs.map((label) => [label, scoped.filter((t) => match(t, label)).length]),
   )
   const visible = newest(scoped.filter((t) => match(t, tab))).sort(
-    (a, b) => Number(!!b.pinned) - Number(!!a.pinned),
+    mobile && tab === '全部' ? urgentFirst : (a, b) => Number(!!b.pinned) - Number(!!a.pinned),
   )
   const selection = visible.filter((t) => picked.has(activityKey(t)))
   const selected = tasks.find((t) => t.id === menu)
@@ -202,7 +201,11 @@ export default function TaskCenter() {
       wait(false)
     }
   }
-  const reset = !!(tab !== '全部' || query || device || project)
+  const restricted = !!(query || device || project)
+  const reset = tab !== '全部' || restricted
+  const quick = sources.size ? deviceTabs : primaryTabs
+  const moreActive = !quick.includes(tab)
+  const filtersVisible = !mobile || expanded || restricted || moreActive
   const nextTab: Tab = totals['待确认']
     ? '待确认'
     : totals['未读']
@@ -210,6 +213,51 @@ export default function TaskCenter() {
       : totals['进行中']
         ? '进行中'
         : '全部'
+  const tabButton = (label: Tab) => (
+    <button
+      data-active={label === tab}
+      key={label}
+      aria-pressed={label === tab}
+      aria-label={label}
+      aria-description={totals[label] + ' 条任务'}
+      onClick={() => change({ tab: label })}
+    >
+      {mobile && label === '其他设备' ? <span className="ly-task-device-label">其他设备</span> : label}
+      {(totals[label] > 0 || (mobile && quick.includes(label))) && (
+        <small>{mobile && totals[label] > 999 ? '999+' : totals[label]}</small>
+      )}
+    </button>
+  )
+  const categories = (
+    <div className="ly-task-categories">
+      <div
+        className="categories ly-task-tabs"
+        role="group"
+        aria-label="任务状态"
+        data-with-devices={quick === deviceTabs}
+      >
+        {(mobile ? quick : tabs).map(tabButton)}
+      </div>
+      {mobile && (
+        <button
+          className="ly-task-refine"
+          type="button"
+          aria-controls={filtersId}
+          aria-expanded={filtersVisible}
+          aria-label={
+            restricted || moreActive ? '重置任务筛选' : filtersVisible ? '收起搜索和筛选' : '搜索和筛选任务'
+          }
+          onClick={() => {
+            if (restricted || moreActive) change(initial)
+            expand(!filtersVisible)
+          }}
+        >
+          {filtersVisible ? <X size={16} /> : <Search size={16} />}
+          {restricted || moreActive ? '重置' : filtersVisible ? '收起' : '筛选'}
+        </button>
+      )}
+    </div>
+  )
   return (
     <Page
       extra="ly-tasks"
@@ -218,11 +266,14 @@ export default function TaskCenter() {
       action={
         <div className="row wrap">
           <button
+            hidden={!tasks.length}
             className="ly-task-meter"
             onClick={() => change({ tab: nextTab })}
             aria-label={'查看' + nextTab + '任务'}
+            aria-description={totals[nextTab] + ' 条任务'}
           >
-            <b>{totals[nextTab]}</b> {nextTab === '全部' ? '项任务' : nextTab}
+            <b>{totals[nextTab] > 999 ? '999+' : totals[nextTab]}</b>{' '}
+            {nextTab === '全部' ? '项任务' : nextTab}
           </button>
           {peers.length > 0 && (
             <IconButton
@@ -260,75 +311,73 @@ export default function TaskCenter() {
       <PlanLinks />
       <DeviceActions />
       <DraftShelf />
-      <div className="ly-task-filters">
-        <div className="search-box">
-          <Search size={16} />
-          <input
-            placeholder="搜索任务标题和对话内容"
-            type="search"
-            value={query}
-            onChange={(e) => change({ query: e.currentTarget.value })}
-          />
-          {q !== query.toLocaleLowerCase().trim() && <Spinner />}
-        </div>
-        {(projects.length > 0 || sources.size > 0) && (
-          <div className="ly-task-ranges">
-            {sources.size > 0 && (
-              <label data-active={!!device}>
-                <MonitorSmartphone size={15} />
-                <span>{device === 'local' ? '本机' : sources.get(device) || '全部设备'}</span>
-                <ChevronDown size={14} />
-                <select
-                  value={device}
-                  onChange={(e) => change({ device: e.target.value })}
-                  aria-label="按设备筛选任务"
-                >
-                  <option value="">全部设备</option>
-                  <option value="local">本机</option>
-                  {Array.from(sources, ([key, name]) => (
-                    <option key={key} value={key}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+      {(!mobile || tasks.length > 0 || reset) && (
+        <div className="ly-task-controls">
+          {mobile && categories}
+          <div id={filtersId} className="ly-task-filters" hidden={!filtersVisible}>
+            <div className="search-box">
+              <Search size={16} />
+              <input
+                aria-label="搜索任务标题和对话内容"
+                placeholder="搜索任务标题和对话内容"
+                type="search"
+                value={query}
+                onChange={(e) => change({ query: e.currentTarget.value })}
+              />
+              {q !== query.toLocaleLowerCase().trim() && <Spinner />}
+            </div>
+            {(projects.length > 0 || sources.size > 0) && (
+              <div className="ly-task-ranges">
+                {sources.size > 0 && (
+                  <label data-active={!!device}>
+                    <MonitorSmartphone size={15} />
+                    <span>{device === 'local' ? '本机' : sources.get(device) || '全部设备'}</span>
+                    <ChevronDown size={14} />
+                    <select
+                      value={device}
+                      onChange={(e) => change({ device: e.target.value })}
+                      aria-label="按设备筛选任务"
+                    >
+                      <option value="">全部设备</option>
+                      <option value="local">本机</option>
+                      {Array.from(sources, ([key, name]) => (
+                        <option key={key} value={key}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {projects.length > 0 && (
+                  <label data-active={!!project}>
+                    <Folder size={15} />
+                    <span>{names.get(project) || '全部项目'}</span>
+                    <ChevronDown size={14} />
+                    <select
+                      value={project}
+                      onChange={(e) => change({ project: e.target.value })}
+                      aria-label="按项目筛选任务"
+                    >
+                      <option value="">全部项目</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             )}
-            {projects.length > 0 && (
-              <label data-active={!!project}>
-                <Folder size={15} />
-                <span>{names.get(project) || '全部项目'}</span>
-                <ChevronDown size={14} />
-                <select
-                  value={project}
-                  onChange={(e) => change({ project: e.target.value })}
-                  aria-label="按项目筛选任务"
-                >
-                  <option value="">全部项目</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {mobile && (
+              <div className="categories ly-task-extra-tabs" role="group" aria-label="更多任务状态">
+                {tabs.filter((key) => !quick.includes(key)).map(tabButton)}
+              </div>
             )}
           </div>
-        )}
-      </div>
-      <div className="categories ly-task-tabs" aria-label="任务状态">
-        {tabs.map((label) => (
-          <button
-            data-active={label === tab}
-            key={label}
-            aria-pressed={label === tab}
-            aria-label={label}
-            onClick={() => change({ tab: label })}
-          >
-            {label}
-            {totals[label] > 0 && <small>{totals[label]}</small>}
-          </button>
-        ))}
-      </div>
+          {!mobile && categories}
+        </div>
+      )}
       {visible.length ? (
         <section>
           <div className="ly-task-title">
@@ -425,8 +474,7 @@ export default function TaskCenter() {
           <section className="group-list ly-task-list">
             {visible.slice(0, limit).map((t) => {
               const key = activityKey(t)
-              const last = busy(t) || t.entries.at(-1),
-                state = stateOf(t)
+              const state = stateOf(t)
               const src = t.origin
               const plan = latestPlan(t)
               const peer = src ? peers.find((p) => peerKey(p) === peerKey(src)) : undefined
@@ -438,19 +486,14 @@ export default function TaskCenter() {
                   : peer.platform === 'desktop'
                     ? Laptop
                     : Smartphone
-              const preview =
-                (!t.sourceUnavailable && pendingQuestion(last)?.title) ||
-                (!t.sourceUnavailable && last?.approval?.summary) ||
-                (state === 'planned' && plan?.summary.next && '下一步　' + plan.summary.next.step.title) ||
-                last?.error ||
-                last?.text ||
-                last?.info ||
-                (state === 'running' ? '整理中…' : '暂无正文')
+              const preview = taskPreview(t)
+              const elapsed = mobile && taskDuration(t)
               return (
                 <div
                   className="binding-row ly-task-record"
                   key={key}
                   data-unread={unread(t)}
+                  data-progress={state}
                   data-picked={picking && picked.has(key)}
                 >
                   <button
@@ -478,17 +521,21 @@ export default function TaskCenter() {
                         {t.pinned && <Pin size={13} aria-label="已置顶" />}
                         {t.private && !src && <LockKeyhole size={12} aria-label="仅本机" />}
                         <span>{t.title}</span>
-                        {unread(t) && <i aria-label="未读" />}
+                        {unread(t) && <i role="img" aria-label="未读" />}
+                        {mobile && <time>{when(t.updated)}</time>}
                       </strong>
                       <small>{short(preview, 92)}</small>
                       <span className="ly-task-detail">
-                        <span data-state={state}>
-                          {state === 'review' && pendingQuestion(last) ? '待回答' : status[state]}
-                        </span>
+                        <span data-state={state}>{taskStatus(t)}</span>
+                        {elapsed && <span>用时 {elapsed}</span>}
                         {src && Icon && (
                           <span title={src.name}>
                             <Icon size={13} />
-                            {short(src.name, 24)} · {src.channel === 'lan' ? '局域网' : '账号'}
+                            <span className="ly-task-source">{short(src.name, 24)}</span>·{' '}
+                            {src.channel === 'lan' ? '局域网' : '账号'}
+                            {mobile &&
+                              !t.sourceUnavailable &&
+                              (!peer ? ' · 未连接' : !peer.online ? ' · 离线' : '')}
                           </span>
                         )}
                         {queued > 0 && <span>{queued} 条排队</span>}
@@ -507,7 +554,7 @@ export default function TaskCenter() {
                         {t.workspace && <span>{short(t.workspace.name, 18)}</span>}
                       </span>
                     </span>
-                    <small className="muted">{when(t.updated)}</small>
+                    {!mobile && <small className="muted">{when(t.updated)}</small>}
                   </button>
                   {!picking && (
                     <IconButton label="对话选项" icon={MoreHorizontal} onClick={() => details(t.id)} />
@@ -525,12 +572,23 @@ export default function TaskCenter() {
       ) : (
         <Empty
           title={reset ? '没有匹配的任务' : '这里还没有任务'}
-          hint={reset ? '尝试切换筛选条件，或换一个关键词。' : '在工作台发起对话，或连接设备接收任务。'}
+          hint={
+            reset
+              ? '尝试切换筛选条件，或换一个关键词。'
+              : peers.length
+                ? '新对话和已共享的任务会出现在这里。'
+                : '发起对话，或配对设备接收任务。'
+          }
           icon={Inbox}
           action={
             reset ? (
               <button className="btn" onClick={() => change(initial)}>
                 重置筛选
+              </button>
+            ) : mobile && !peers.length ? (
+              <button className="btn" onClick={() => go('link')}>
+                <MonitorSmartphone size={16} />
+                配对设备
               </button>
             ) : (
               <button className="btn" onClick={() => go('home')}>

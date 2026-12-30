@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
   ArrowLeftRight,
@@ -25,7 +25,6 @@ import {
   useData,
   warn,
   toast,
-  safeError,
   when,
 } from '../core/app'
 import { useDraftList } from '../core/drafts'
@@ -34,12 +33,14 @@ import { busy, forkThread } from '../core/runner'
 import { pendingQuestion } from '../core/questions'
 import { builtin } from '../core/skills'
 import { kindLabels } from '../core/tools'
-import { openSharedWork, requestRecent, requestWork, useHub, refreshThread } from '../sync/coordinator'
+import { openSharedWork, requestWork, useHub, refreshThread } from '../sync/coordinator'
 import { peerKey, type Peer } from '../sync/wire'
 import { sameTask, visibleThreads } from '../sync/paths'
 import { terminal, waitingFor } from '../sync/dispatch'
 import { beginSend } from './Reach'
-import { IconButton, Modal, Spinner, errorCaption } from './primitives'
+import { IconButton, Modal, Spinner } from './primitives'
+import { PullRecent, deviceThreads, stateOf } from './DeviceTasks'
+import { useMedia } from './media'
 import './device-actions.css'
 
 function composeAt(peer: Peer, fromHome: boolean) {
@@ -53,73 +54,39 @@ function composeAt(peer: Peer, fromHome: boolean) {
       : {},
   })
 }
-function PullRecent({ peer, close }: { peer: Peer; close: () => void }) {
-  const [limit, take] = useState<5 | 10 | 20>(10)
-  const [error, fail] = useState('')
-  const [busy, wait] = useState(false)
-  const ask = async () => {
-    wait(true)
-    fail('')
-    try {
-      await requestRecent(peer, limit)
-      close()
-      toast('已请求 ' + peer.name + ' 同步最近任务。')
-    } catch (e) {
-      fail(safeError(e))
-    } finally {
-      wait(false)
-    }
-  }
-  return (
-    <Modal
-      title="取回已有任务"
-      small
-      hint={'来源 · ' + peer.name + ' · ' + (peer.channel === 'account' ? '账号连接' : '局域网')}
-      close={() => {
-        if (!busy) close()
-      }}
-      foot={
-        <>
-          <button className="btn" disabled={busy} onClick={close}>
-            取消
-          </button>
-          <button className="btn primary" disabled={busy} onClick={() => void ask()}>
-            {busy ? <Spinner /> : <History size={16} />}请求同步
-          </button>
-        </>
-      }
-    >
-      <div className="ly-recent-count" role="group" aria-label="请求数量">
-        {([5, 10, 20] as const).map((n) => (
-          <button key={n} aria-pressed={limit === n} onClick={() => take(n)}>
-            最近 {n} 条
-          </button>
-        ))}
-      </div>
-      <p className="ly-recent-how">
-        对方可在任务中心选择要同步的对话。若原设备已允许你按需取回，就会直接分享最近的可用记录。你可以在收到的对话中继续翻阅较早的消息。
-      </p>
-      <p className="footnote">
-        跳过仅本机、已归档的对话和原始附件。两端均需使用支持此功能的版本。未在线时，请等对方打开灵元后再确认进度。
-      </p>
-      {errorCaption(error)}
-    </Modal>
-  )
-}
-
 export function DeviceActions({ home = false }: { home?: boolean }) {
   const peers = useHub((s) => s.peers)
   const threads = useData((s) => s.threads)
+  const mobile = useMedia('(max-width: 760px)')
   const [choice, change] = useState<string>()
   const [request, pull] = useState<Peer>()
   const shared = useData((s) => s.syncConversations)
   const reports = useHub((s) => s.reports)
   const peer = peers.find((p) => peerKey(p) === choice) || peers.find((p) => p.online) || peers[0]
+  const fromPeer = useMemo(
+    () =>
+      peer && shared && peer.permission.share && (home || !mobile) ? deviceThreads(threads, peer) : [],
+    [peer, shared, home, mobile, threads],
+  )
   if (!peer) return null
   const key = peerKey(peer)
   const record = reports.find((r) => peerKey(r.peer) === key && r.key === 'request-recent')
   const pending = record && waitingFor(record, 'request-recent')
-  const running = threads.filter((t) => t.origin && peerKey(t.origin) === key && busy(t)).length
+  const running = fromPeer.filter((t) => stateOf(t) === 'running').length
+  const reviews = fromPeer.filter((t) => stateOf(t) === 'review').length
+  const recent = record && Date.now() - record.at < 86400000 ? record.note || record.text : ''
+  const retrieve = (
+    <button
+      className="text-btn ly-pull-task"
+      type="button"
+      disabled={!!pending}
+      onClick={() => pull(peer)}
+      aria-label={pending ? '等待对方同步' : '取回已有任务'}
+    >
+      <History size={15} />
+      {pending ? (mobile ? '等待中' : '等待对方同步') : mobile ? '取回任务' : '取回已有任务'}
+    </button>
+  )
   const Icon = peer.platform === 'desktop' ? Laptop : Smartphone
   return (
     <div className={'ly-peer-quick' + (home ? ' ly-peer-home' : ' ly-peer-task')}>
@@ -144,30 +111,26 @@ export function DeviceActions({ home = false }: { home?: boolean }) {
         </label>
         <small>
           {peer.channel === 'account' ? '账号连接' : '局域网'} · {peer.online ? '在线' : '等待重连'}
-          {running ? ' · ' + running + ' 项进行中' : ''}
+          {reviews ? ' · ' + reviews + ' 待确认' : running ? ' · ' + running + ' 项进行中' : ''}
         </small>
       </div>
       <button className="btn sm" onClick={() => composeAt(peer, home)}>
         <SendHorizontal size={14} />
         {peer.platform === 'desktop' ? '交给电脑' : '交给手机'}
       </button>
-      {!home && (
+      {!home && !mobile && (
         <IconButton label="设备接力设置" icon={ArrowUpRight} onClick={() => go('link')} size={16} />
       )}
-      {!home && shared && (
+      {!home && shared && mobile && retrieve}
+      {!home && shared && (!mobile || !!recent) && (
         <div className="ly-peer-recent">
-          <span>
-            {record && Date.now() - record.at < 86400000
-              ? record.note || record.text
-              : '继续另一台设备上的对话'}
-          </span>
-          <button className="text-btn" disabled={!!pending} onClick={() => pull(peer)}>
-            <History size={14} />
-            {pending ? '等待对方同步' : '取回已有任务'}
-          </button>
+          <span>{recent || '继续另一台设备上的对话'}</span>
+          {!mobile && retrieve}
         </div>
       )}
-      {request && <PullRecent peer={request} close={() => pull(undefined)} />}
+      {request && shared && peers.some((p) => peerKey(p) === peerKey(request)) && (
+        <PullRecent peer={request} close={() => pull(undefined)} />
+      )}
     </div>
   )
 }
@@ -296,6 +259,7 @@ function RouteDialog({
 }
 
 export function RemoteStrip({ thread }: { thread: Thread }) {
+  const mobile = useMedia('(max-width: 760px)')
   const origin = thread.origin!
   const peer = useHub((s) => s.peers.find((p) => peerKey(p) === peerKey(origin)))
   const peers = useHub((s) => s.peers)
@@ -306,6 +270,10 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
         t.id !== thread.id &&
         t.origin &&
         origin.channel !== t.origin.channel &&
+        !t.sourceUnavailable &&
+        !t.needsShare &&
+        !t.private &&
+        !t.archived &&
         sameTask(thread, t) &&
         peers.some((p) => peerKey(p) === peerKey(t.origin!)),
     ),
@@ -332,13 +300,26 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
           : working
             ? '正在执行'
             : '在线，回复发回原设备'
+  const summary =
+    mobile && !thread.sourceUnavailable && peer
+      ? !peer.online
+        ? '离线 · 回复排队'
+        : working
+          ? status
+          : '回复到原设备'
+      : status
   return (
-    <div className="remote-strip ly-peer-strip">
-      <button className="ly-peer-status" onClick={() => go('link')} title={status}>
+    <div className="remote-strip ly-peer-strip" data-alternate={!!(other && via)}>
+      <button
+        className="ly-peer-status"
+        onClick={() => go('link')}
+        title={status}
+        aria-label={origin.name + ' · ' + channel + ' · ' + status + '，打开设备接力'}
+      >
         <Icon size={14} />
         <strong>{origin.name}</strong>
         <span>
-          {channel} · {status}
+          {channel} · {summary}
         </span>
       </button>
       {other && via && (
@@ -362,7 +343,11 @@ export function RemoteStrip({ thread }: { thread: Thread }) {
           }
         />
       )}
-      <button className="text-btn" onClick={() => forkThread(thread)}>
+      <button
+        className="text-btn"
+        title="复制到本机继续，原对话保留在原设备"
+        onClick={() => forkThread(thread)}
+      >
         在本机继续
       </button>
     </div>

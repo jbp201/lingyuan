@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Cloud,
   CloudOff,
@@ -39,7 +39,9 @@ import { modeLabels } from '../core/runner'
 import { builtin, skillById } from '../core/skills'
 import type { Mode } from '../engine'
 import type { StudioSummary } from '../studio/contract'
-import { platform } from '../platform'
+import { isAndroid, platform } from '../platform'
+import { DeviceTasks } from './DeviceTasks'
+import { useMedia } from './media'
 import {
   answerCloud,
   clearPending,
@@ -283,6 +285,8 @@ const ApproveShare = lazy(() =>
 )
 export function RequestInbox() {
   const requests = useHub((s) => s.requests)
+  const mobile = useMedia('(max-width: 760px)')
+  const [all, showAll] = useState(false)
   const [current, select] = useState<HandOff>()
   const original = useData((s) =>
     current?.thread ? s.threads.find((t) => t.id === current.thread) : undefined,
@@ -331,45 +335,45 @@ export function RequestInbox() {
       wait(false)
     }
   }
+  function purpose(r: HandOff) {
+    if (r.recent) return '请求同步已有任务'
+    if (r.renew !== undefined) return '请求重新共享对话'
+    if (r.files) return '申请取回文件'
+    if (r.work) return r.work.kind === 'study' ? '申请取回学习卡' : '申请取回作品'
+    if (r.part) return '执行计划下一步'
+    if (r.space) return '新建项目任务'
+    if (r.thread) return '继续对话'
+    return r.excerpt ? '交接对话' : '新任务'
+  }
+  const row = (r: HandOff) => (
+    <Row
+      key={peerKey(r.peer) + '/' + r.id}
+      icon={Inbox}
+      title={mobile ? purpose(r) : r.peer.name + ' · ' + purpose(r)}
+      note={mobile ? short(r.peer.name, 28) + (r.text ? ' · ' + short(r.text, 72) : '') : short(r.text, 72)}
+      onClick={() => {
+        problem('')
+        choose(false)
+        select(r)
+      }}
+    >
+      <span className="tag">待接收</span>
+    </Row>
+  )
   return (
-    <section className="group-list request-list">
-      {requests.map((r) => (
-        <Row
-          key={r.id}
-          icon={Inbox}
-          title={
-            r.peer.name +
-            ' · ' +
-            (r.recent
-              ? '请求同步已有任务'
-              : r.renew !== undefined
-                ? '请求重新共享对话'
-                : r.files
-                  ? '申请取回文件'
-                  : r.work
-                    ? r.work.kind === 'study'
-                      ? '申请取回学习卡'
-                      : '申请取回作品'
-                    : r.part
-                      ? '执行计划下一步'
-                      : r.space
-                        ? '新建项目任务'
-                        : r.thread
-                          ? '继续对话'
-                          : r.excerpt
-                            ? '交接对话'
-                            : '新任务')
-          }
-          note={short(r.text, 72)}
-          onClick={() => {
-            problem('')
-            choose(false)
-            select(r)
-          }}
+    <section className="group-list request-list" aria-label="待接收的请求">
+      {requests[0] && row(requests[0])}{' '}
+      {mobile && requests.length > 1 && (
+        <button
+          className="text-btn ly-request-more"
+          type="button"
+          aria-expanded={all}
+          onClick={() => showAll(!all)}
         >
-          <span className="tag">待接收</span>
-        </Row>
-      ))}
+          {all ? '收起其他请求' : '还有 ' + (requests.length - 1) + ' 项待接收'}
+        </button>
+      )}
+      {(!mobile || all) && requests.slice(1).map(row)}
       {current?.renew !== undefined ? (
         <Suspense fallback={<Spinner />}>
           <ApproveShare key={current.id} request={current} close={() => select(undefined)} />
@@ -695,7 +699,15 @@ export function InboxPanel() {
   )
 }
 
-export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?: boolean }) {
+export function AccessRows({
+  peer,
+  shareOnly = false,
+  connection,
+}: {
+  peer: Peer
+  shareOnly?: boolean
+  connection?: ReactNode
+}) {
   const shared = useData((s) => s.syncConversations)
   const [access, setAccess] = useState<'autoStart' | 'review' | 'recent'>()
   const [askHistory, setHistory] = useState(false)
@@ -703,8 +715,16 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
     if (value) setAccess(key)
     else void setPermission(peer, { [key]: false }).catch(warn)
   }
-  return (
+  const enabled = shared && peer.permission.share
+  const summary = [
+    enabled ? '共享对话' : '未共享对话',
+    enabled && peer.permission.recent && '可取回',
+    peer.permission.autoStart && '允许自动执行',
+    peer.permission.review && '对方可审核',
+  ].filter((label): label is string => !!label)
+  const settings = (
     <>
+      {connection}
       <Row
         title="同步本机对话和进度"
         note={shared ? '仅分享新对话与后续更新，不含原始附件。' : '本机任务接力已关闭，设备偏好暂不生效。'}
@@ -745,21 +765,50 @@ export function AccessRows({ peer, shareOnly = false }: { peer: Peer; shareOnly?
         </>
       )}
       <QuickTarget peer={peer} />
-      <div className="link-row wrap">
-        <button className="btn sm" onClick={() => beginSend({ peer: peerKey(peer) })}>
-          <Send size={14} />
-          发送或交办
-        </button>
-        <LinkCheck key={peerKey(peer)} peer={peer} />
-        <button
-          className="text-btn"
-          disabled={!shared || !peer.permission.share}
-          onClick={() => setHistory(true)}
-        >
-          <History size={15} />
-          选择同步任务
-        </button>
-      </div>
+    </>
+  )
+  const actions = (
+    <div className="link-row wrap ly-connection-actions">
+      <button className="btn sm" onClick={() => beginSend({ peer: peerKey(peer) })}>
+        <Send size={14} />
+        发送或交办
+      </button>
+      <LinkCheck key={peerKey(peer)} peer={peer} />
+      <button
+        className="text-btn"
+        aria-label="选择同步任务"
+        disabled={!shared || !peer.permission.share}
+        onClick={() => setHistory(true)}
+      >
+        <History size={15} />
+        {isAndroid ? '同步任务' : '选择同步任务'}
+      </button>
+    </div>
+  )
+  return (
+    <>
+      {isAndroid ? (
+        <>
+          {enabled && <DeviceTasks peer={peer} />}
+          {actions}
+          <details className="ly-permission-details">
+            <summary>
+              <strong>连接与权限</strong>
+              <small>
+                {summary.map((label) => (
+                  <span key={label}>{label}</span>
+                ))}
+              </small>
+            </summary>
+            {settings}
+          </details>
+        </>
+      ) : (
+        <>
+          {settings}
+          {actions}
+        </>
+      )}
       {access && (
         <Confirm
           title={
@@ -813,6 +862,17 @@ export function CloudLink() {
       setWaiting(false)
     }
   }
+  const removeHere = profile && enabled && cloud && (
+    <button className="text-btn" onClick={() => ask(true)}>
+      从账号中移除此设备
+    </button>
+  )
+  const privacy = (
+    <p className="footnote">
+      两端均需运行灵元才能实时同步。对话及文件由设备加密后转发，未接收消息最多暂存 7
+      天。服务器可以看到设备名、配对关系和传输时间。关闭账号连接会暂停同步，解除配对会清理待转发的内容。已接收的本机副本保留。
+    </p>
+  )
   const pairAction = async (allow: boolean) => {
     if (!action) return
     const { type, device: d, inviteId } = action
@@ -824,10 +884,8 @@ export function CloudLink() {
     <>
       {!profile ? (
         <div className="soft-box stack">
-          <strong>不在同一 Wi-Fi，也能接续工作</strong>
-          <p>
-            在两台设备上登录同一灵元账号，开启账号连接，确认校验码一致。手机可以跟进电脑任务，电脑也能收到手机对话。
-          </p>
+          <strong>跨网络连接设备</strong>
+          <p>两端登录同一账号，开启账号连接后核对校验码。同一网络下可直接用局域网配对。</p>
           <button className="btn primary" onClick={() => show({ activeDialog: 'login' })}>
             登录灵元
           </button>
@@ -835,9 +893,7 @@ export function CloudLink() {
       ) : !enabled ? (
         <div className="soft-box stack">
           <strong>登录同一账号，跨网络继续对话</strong>
-          <p>
-            设备配对后新对话与任务进度会在两端同步，可从另一台设备回复或停止。首次接收任务会在本机等待确认。
-          </p>
+          <p>新对话和进度会加密同步，允许对方回复或停止。未接收消息最多暂存 7 天。首次接收任务需确认。</p>
           <Field label="本机名称">
             <input value={label ?? name} maxLength={48} onChange={(e) => edit(e.target.value)} />
           </Field>
@@ -893,9 +949,14 @@ export function CloudLink() {
                 .map((d) => {
                   const invitation = cloud.invites.find((i) => i.from === d.id || i.to === d.id)
                   const incoming = invitation?.to === cloud.selfId
-                  const peer = peers.find((p) => p.channel === 'account' && p.device === d.id)
+                  const peer =
+                    d.trusted && d.linked && d.linkId
+                      ? peers.find(
+                          (p) => p.channel === 'account' && p.device === d.id && p.linkId === d.linkId,
+                        )
+                      : undefined
                   return (
-                    <div key={d.id} className="group-list">
+                    <div key={d.linkId || d.id} className="group-list">
                       <Row
                         icon={d.platform === 'android' ? Smartphone : Laptop}
                         title={d.name}
@@ -933,28 +994,46 @@ export function CloudLink() {
                           </button>
                         )}
                       </Row>
-                      {(inviteActive(invitation) || peer) && (
+                      {(inviteActive(invitation) || (peer && !isAndroid)) && (
                         <div className="link-row">
                           <small className="muted">双端校验码</small>
                           <code>{d.code}</code>
                         </div>
                       )}
-                      {peer && <AccessRows peer={peer} />}
+                      {peer && (
+                        <AccessRows
+                          peer={peer}
+                          connection={
+                            isAndroid && d.code && !inviteActive(invitation) ? (
+                              <div className="link-row">
+                                <small className="muted">双端校验码</small>
+                                <code>{d.code}</code>
+                              </div>
+                            ) : undefined
+                          }
+                        />
+                      )}
                     </div>
                   )
                 })}
-              <button className="text-btn" onClick={() => ask(true)}>
-                从账号中移除此设备
-              </button>
+              {!isAndroid && removeHere}
             </>
           )}
         </>
       )}
       {!action && !confirm && errorCaption(error)}
-      <p className="footnote">
-        两端均需运行灵元才能实时同步。对话及文件由设备加密后转发，未接收消息最多暂存 7
-        天。服务器可以看到设备名、配对关系和传输时间。关闭账号连接会暂停同步，解除配对会清理待转发的内容。已接收的本机副本保留。
-      </p>
+      {isAndroid ? (
+        <details className="ly-link-fold">
+          <summary>
+            {removeHere ? '账号连接与管理' : '账号连接说明'}
+            <small>加密转发与隐私</small>
+          </summary>
+          {privacy}
+          {removeHere}
+        </details>
+      ) : (
+        privacy
+      )}
       {action && (
         <Modal
           title={
