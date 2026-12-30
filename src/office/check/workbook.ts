@@ -56,6 +56,8 @@ export async function readSpreadsheet(
   calculate = calculator(book),
 ) {
   const file = new BookCells(new Package(bytes))
+  // Mixed and generated workbooks already receive the full pre-export audit.
+  const plain = !book.sheets.some((sheet) => sheet.generated)
   const count = file.names.length
   if (count !== book.sheets.length) out.flag('count')
   let cells = 0,
@@ -113,7 +115,15 @@ export async function readSpreadsheet(
             out.flag('formula', place)
             continue
           }
-          if (isFormula) out.flag('notation', place)
+          if (isFormula) {
+            // Only upgrade a text fallback for a locally supported formula
+            // and a definite calculator error. Quoted text never enters here.
+            const code = plain && result.error && portableFormula(raw, book) ? result.value : undefined
+            if (code === '#CYCLE!') out.flag('cycleText', place)
+            else if (code === '#REF!') out.flag('refText', place)
+            else if (code === '#DIV/0!') out.flag('divideText', place)
+            else out.flag('notation', place)
+          }
           const expected = isFormula ? raw : generated ? result.value : rawAtom(raw)
           if (!sameValue(cell.value, expected ?? undefined)) out.flag('scores', place)
           else if (typeof expected === 'string' && /^0\d+$/.test(expected)) kept++

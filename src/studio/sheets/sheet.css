@@ -368,7 +368,9 @@
   }
 }
 .lyx-grid-scroll:has(.lyx-cells[data-report-axes]) {
-  scroll-padding-inline: var(--pv-frozen, 0) 0;
+  /* Generated sheets have a sticky 48px row index but no pivot-axis
+     measurement. The first snap position must be zero, even on opening. */
+  scroll-padding-inline: var(--pv-frozen, 48px) 0;
   scroll-snap-type: x mandatory;
 }
 .lyx-sheet-tabs > button[aria-pressed='true'] {

@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, Check, ChevronDown, Download, Redo2, Save, Send, Undo2 } from 'lucide-react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ArrowLeft, Check, ChevronDown, Download, FileCheck2, Redo2, Save, Send, Undo2 } from 'lucide-react'
 import type { StudioLocator, StudioProps } from './contract'
 import { defaultNames, kindNames, summaryOf } from './model'
 import { registerSave } from './library'
@@ -12,6 +12,7 @@ import { go, useData, scope as currentScope } from '../core/app'
 import { Sparkles } from 'lucide-react'
 
 const StudioActions = lazy(() => import('./StudioActions'))
+const EditorCheck = lazy(() => import('../office/local'))
 const SubmissionCheck = lazy(() => import('./documents/submission'))
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
 const PaperExport = lazy(() => import('./documents/PaperExport'))
@@ -32,7 +33,16 @@ export function EditorHost({
   close: () => void
   share?: StudioProps['sendToDevice']
 }) {
-  const { work, status, error, undo, redo } = useSyncExternalStore(draft.subscribe, draft.read)
+  const { work: saved, status, error, undo, redo } = useSyncExternalStore(draft.subscribe, draft.read)
+  // A diagnostic jump is a view change. Keep the registered Draft, its
+  // revision and both history stacks untouched until the user actually edits.
+  const [focus, reveal] = useState<{ revision: number; active: number }>()
+  const work = useMemo(() => {
+    const { content } = saved
+    if (focus?.revision === saved.revision && (content.kind === 'sheet' || content.kind === 'slides'))
+      return { ...saved, content: { ...content, active: focus.active } }
+    return saved
+  }, [saved, focus])
   const { scope, run, save, notify } = useStudio()
   const { title, kind, content, id } = work
   const exercise = useData((d) => d.projects.find((p) => p.exercise?.items.includes(id)))
@@ -45,7 +55,7 @@ export function EditorHost({
   const [exporting, setExporting] = useState<'word' | 'review' | 'latex'>()
   useEffect(() => registerSave(scope, id, draft), [scope, id, draft])
   const [slidesPreview, reviewDeck] = useState(false)
-  const [tools, showTools] = useState<'actions' | 'submission'>()
+  const [tools, showTools] = useState<'actions' | 'submission' | { check?: number }>()
   const [issueLocation, locate] = useState<StudioLocator>()
   const editor = { title, id, locator: issueLocation || locator, change: draft.change }
   const frame = useRef<HTMLDivElement>(null)
@@ -193,6 +203,19 @@ export function EditorHost({
                 <small>.docx</small>
               </button>
             )}
+            {(kind === 'document' || kind === 'sheet' || kind === 'slides') && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (exportMenu.current) exportMenu.current.open = false
+                  const view = draft.read()
+                  showTools({ check: view.status === 'ready' ? view.work.revision : undefined })
+                }}
+              >
+                <span>检查导出</span>
+                <FileCheck2 size={15} />
+              </button>
+            )}
             <button type="button" onClick={() => exportNow('lywork')}>
               <span>{hasReports ? '作品包（含明细和设置）' : '灵元作品包'}</span>
               <small>.lywork</small>
@@ -245,6 +268,20 @@ export function EditorHost({
             draft={draft}
             close={() => showTools(undefined)}
             review={() => showTools('submission')}
+          />
+        </Suspense>
+      )}
+      {typeof tools === 'object' && (
+        <Suspense fallback={null}>
+          <EditorCheck
+            draft={draft}
+            requested={tools.check}
+            close={() => showTools(undefined)}
+            locate={(target) => {
+              const page = target.sheet ?? target.slide
+              if (page) reveal({ revision: saved.revision, active: page - 1 })
+              locate(target)
+            }}
           />
         </Suspense>
       )}

@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -191,8 +200,28 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
   useEffect(() => {
     selectedTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active, sheets.length])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!locator || (!locator.row && locator.column === undefined)) return
+    // The editor can already be mounted, possibly on a different page of
+    // rows, when an export report sends a new absolute cell location.
+    if (locator.column !== undefined && (locator.sheet === undefined || locator.sheet === active + 1)) {
+      const y = locator.row ?? 1,
+        x = locator.column
+      if (
+        Number.isSafeInteger(y) &&
+        y >= 1 &&
+        y <= Math.min(rows.length, maxRows) &&
+        Number.isSafeInteger(x) &&
+        x >= 1 &&
+        x <= Math.min(widthOf(rows), maxCols)
+      ) {
+        setRow(y - 1)
+        setColumn(x - 1)
+        setEditing(false)
+        setGo(null)
+        setEnd(undefined)
+      }
+    }
     const frame = requestAnimationFrame(() => {
       const node = area.current?.querySelector<HTMLElement>('[data-selected="true"]')
       if (locator.column !== undefined) {
@@ -214,7 +243,20 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
           return
         }
       }
-      node?.scrollIntoView({ block: 'center', inline: locator.column === undefined ? 'nearest' : 'center' })
+      if (!node) return
+      const viewport = area.current?.getBoundingClientRect()
+      const bounds = node.getBoundingClientRect()
+      const labels = node.closest('tr')?.querySelector('th')?.getBoundingClientRect().right
+      // Do not hide the row labels and the first data columns by centring
+      // a cell which is already readable. Still bring distant cells into view.
+      const readable =
+        viewport &&
+        bounds.left >= Math.max(labels ?? viewport.left, viewport.left) - 1 &&
+        bounds.right <= viewport.right - 2
+      node.scrollIntoView({
+        block: 'center',
+        inline: locator.column === undefined || readable ? 'nearest' : 'center',
+      })
     })
     return () => cancelAnimationFrame(frame)
   }, [locator])
