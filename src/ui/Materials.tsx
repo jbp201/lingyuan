@@ -1,11 +1,13 @@
 import { lazy, Suspense, useState } from 'react'
 import { ChevronRight, FileText, History, Paperclip, X } from 'lucide-react'
+import type { Snippet } from './snippet'
 import { patchThread, short, show } from '../core/app'
 import type { Attachment, ChatEntry, Thread } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { Loading, Modal, Row, Toggle } from './primitives'
 import './materials.css'
 
+const SnippetRunner = lazy(() => import('./SnippetRunner'))
 const Preview = lazy(() => import('./MaterialPreview'))
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })))
 
@@ -151,6 +153,8 @@ export function FollowUp({
 // answer itself without the attached files or their local identifiers.
 export function AnswerText({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
   const [slot, choose] = useState<number>()
+  const [snippet, trial] = useState<Snippet>()
+  const canRun = !thread.origin && entry.role === 'assistant' && entry.state === 'done' && !entry.windowTask
   const refs = thread.origin ? undefined : entry.materialRefs
   const files = refs?.map((r) => {
     const message = thread.entries.find((m) => m.id === r.entry)
@@ -165,8 +169,24 @@ export function AnswerText({ entry, thread }: { entry: ChatEntry; thread: Thread
   return (
     <>
       <Suspense fallback={<div className="markdown">{entry.text}</div>}>
-        <Markdown text={entry.text} sources={canOpen} openSource={choose} />
+        <Markdown
+          text={entry.text}
+          sources={canOpen}
+          openSource={choose}
+          onTrial={canRun ? trial : undefined}
+        />
       </Suspense>
+      {snippet && canRun && (
+        <Suspense fallback={<Loading />}>
+          <SnippetRunner
+            key={entry.id}
+            source={snippet}
+            message={entry.id}
+            thread={thread.id}
+            close={() => trial(undefined)}
+          />
+        </Suspense>
+      )}
       {!!canOpen?.length && (
         <div className="ly-input-sources" aria-label="本轮文字资料">
           <Paperclip size={14} />

@@ -19,7 +19,15 @@ function mime(name: string) {
   return 'application/octet-stream'
 }
 
-export default function Results({ run, close }: { run: TerminalEntry; close: () => void }) {
+export default function Results({
+  run,
+  close,
+  ephemeral,
+}: {
+  run: Pick<TerminalEntry, 'title' | 'result' | 'pythonResult'>
+  close: () => void
+  ephemeral?: boolean
+}) {
   const [error, issue] = useState('')
   const [busy, wait] = useState('')
   const pending = useRef(false)
@@ -51,7 +59,11 @@ export default function Results({ run, close }: { run: TerminalEntry; close: () 
       }}
     >
       <div className="lyc-py-stack">
-        <p>仅保留在当前项目的运行记录中。新结果会替换上一份，请及时另存所需文件。</p>
+        <p>
+          {ephemeral
+            ? '关闭试运行窗口前请另存需要的文件。'
+            : '仅保留在当前项目的运行记录中。新结果会替换上一份，请及时另存所需文件。'}
+        </p>
         {run.result?.status !== 'finished' && (
           <p className="alert-panel">程序没有正常结束，这些结果可能不完整。</p>
         )}

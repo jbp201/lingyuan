@@ -236,6 +236,7 @@
 }
 .code-example > div {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   min-height: 36px;
@@ -246,11 +247,26 @@
 }
 .code-example > div span {
   margin-right: auto;
+  overflow-wrap: anywhere;
 }
 .code-example > div button {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+.code-example > div button.ly-trial-button {
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .code-example > div {
+    gap: 1px 9px;
+    padding: 1px 10px;
+  }
+  .code-example > div button {
+    min-height: 40px;
+    gap: 4px;
+  }
 }
 .code-example > div button:hover {
   color: var(--accent);
