@@ -1,0 +1,51 @@
+.ly-add-sheet .ly-voice-choice small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.ly-add-sheet .modal-scroll .ly-voice-choice {
+  padding-block: 7px;
+}
+.compose-actions .icon-btn.ly-offline-mic {
+  color: var(--accent);
+}
+.ly-voice-state {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+}
+.ly-voice-state span {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ly-voice-progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 12px 0 14px;
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hover);
+  accent-color: var(--accent);
+}
+.ly-voice-progress progress::-webkit-progress-bar {
+  background: var(--hover);
+  border-radius: 6px;
+}
+.ly-voice-progress progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 6px;
+}
+.ly-voice-progress p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.ly-voice-progress .modal-foot .btn {
+  min-height: 44px;
+}

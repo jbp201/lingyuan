@@ -1,9 +1,9 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 
 type Ticket = { id: string }
-type Result = { cancelled: true } | { size: number }
+type Result = { cancelled: true } | { size: number; dictation?: boolean }
 type NativeRecorder = {
-  beginRecording(options: Ticket & { theme?: string }): Promise<Result>
+  beginRecording(options: Ticket & { theme?: string; dictation?: boolean }): Promise<Result>
   readRecording(options: Ticket & { offset: number }): Promise<{ base64: string }>
   releaseRecording(options: Ticket): Promise<void>
 }
@@ -53,7 +53,10 @@ function filename(now: Date) {
 }
 
 /** Only a recording explicitly accepted in the foreground activity is returned to the editor. */
-export async function recordAndroid(signal?: AbortSignal): Promise<File | undefined> {
+export async function recordAndroid(
+  signal?: AbortSignal,
+  purpose: 'recording' | 'dictation' = 'recording',
+): Promise<File | undefined> {
   if (signal?.aborted) return
   if (Capacitor.getPlatform() !== 'android' || !Capacitor.isPluginAvailable('LingyuanRecorder'))
     throw new Error('当前客户端不支持本机录音，请更新灵元或导入已有音频。')
@@ -92,10 +95,13 @@ export async function recordAndroid(signal?: AbortSignal): Promise<File | undefi
   window.addEventListener('pagehide', cancel)
   try {
     const theme = typeof document === 'undefined' ? undefined : document.documentElement.dataset.theme
-    const result = await receive(() => recorder.beginRecording({ ...ticket, theme }))
+    const dictation = purpose === 'dictation'
+    const result = await receive(() => recorder.beginRecording({ ...ticket, theme, dictation }))
     if (stopped || (result && 'cancelled' in result && result.cancelled === true)) return
     if (!result || !('size' in result)) throw damaged()
+    if (dictation !== (result.dictation === true)) throw damaged()
     const { size } = result
+    if (dictation && size > header + 120 * sampleRate * 2) throw damaged()
     if (!Number.isSafeInteger(size) || size <= header || size > maxBytes || size % 2) throw damaged()
 
     const parts: Blob[] = []

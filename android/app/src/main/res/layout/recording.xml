@@ -8,7 +8,7 @@
         android:gravity="center_vertical" android:minHeight="56dp">
         <ImageView android:layout_width="26dp" android:layout_height="26dp"
             android:src="@drawable/recording_mic" android:importantForAccessibility="no"/>
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+        <TextView android:id="@+id/recording_heading" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:layout_marginStart="9dp"
             android:text="@string/recording_title" android:textSize="20sp"
             android:textStyle="bold" android:textColor="@color/recording_ink"/>

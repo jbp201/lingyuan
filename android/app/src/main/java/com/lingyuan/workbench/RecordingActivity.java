@@ -55,7 +55,8 @@ public final class RecordingActivity extends AppCompatActivity implements Record
             // A system permission dialog may have taken the user out of this activity.
             // Permission alone never starts a microphone.
             if (!granted && session.samples() == 0) {
-                fail("未获得麦克风权限。请在系统设置中允许麦克风，或导入本地录音。");
+                fail(session.dictation ? "未获得麦克风权限。请在系统设置中允许麦克风，或改用键盘输入。"
+                    : "未获得麦克风权限。请在系统设置中允许麦克风，或导入本地录音。");
                 return;
             }
             changed();
@@ -105,7 +106,15 @@ public final class RecordingActivity extends AppCompatActivity implements Record
         advice = findViewById(R.id.recording_advice);
         level = findViewById(R.id.recording_level);
         progress = findViewById(R.id.recording_progress);
-        progress.setMax(RecordingWav.LIMIT);
+        progress.setMax(session.sampleLimit);
+        if (session.dictation) {
+            setTitle(R.string.dictation_offline_title);
+            TextView heading = findViewById(R.id.recording_heading);
+            heading.setText(R.string.dictation_offline_title);
+            advice.setText(R.string.dictation_offline_behavior);
+            TextView format = findViewById(R.id.recording_format);
+            format.setText(R.string.dictation_offline_format);
+        }
         leave.setOnClickListener(v -> askBeforeLeaving());
         elapsed.setAutoSizeTextTypeUniformWithConfiguration(20, 54, 1, TypedValue.COMPLEX_UNIT_SP);
         var config = getResources().getConfiguration();
@@ -174,8 +183,9 @@ public final class RecordingActivity extends AppCompatActivity implements Record
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         elapsed.removeCallbacks(tick);
         secondary.setVisibility(View.GONE);
-        boolean started = session.samples() > 0 || session.active();
-        leave.setEnabled(mode != RecordingSession.State.SEALING);
+        boolean shortInput = session.dictation;
+        boolean started = !shortInput && (session.samples() > 0 || session.active());
+        leave.setEnabled(shortInput || mode != RecordingSession.State.SEALING);
         leave.setText(started ? "放弃" : "取消");
         leave.setTextColor(getColor(started ? R.color.recording_live : R.color.recording_muted));
         int tint = getColor(live ? R.color.recording_live : R.color.recording_brand);
@@ -183,14 +193,14 @@ public final class RecordingActivity extends AppCompatActivity implements Record
         progress.setProgressTintList(ColorStateList.valueOf(tint));
         level.tint(tint);
         notice.setTextColor(getColor(R.color.recording_ink));
-        hint.setText(R.string.recording_privacy);
+        hint.setText(shortInput ? R.string.dictation_offline_privacy : R.string.recording_privacy);
         advice.setVisibility(View.VISIBLE);
         switch (mode) {
             case IDLE -> {
                 state.setText("尚未开始");
                 notice.setText(R.string.recording_consent);
                 if (!session.message().isEmpty()) hint.setText(session.message());
-                mainButton(granted() ? "开始录音" : "允许使用麦克风", this::start);
+                mainButton(granted() ? (shortInput ? "开始口述" : "开始录音") : "允许使用麦克风", this::start);
             }
             case STARTING, STOPPING, SEALING -> {
                 String label = mode == RecordingSession.State.STARTING ? "正在准备"
@@ -200,17 +210,21 @@ public final class RecordingActivity extends AppCompatActivity implements Record
                 mainButton(label, null);
             }
             case LIVE -> {
-                state.setText("正在录音");
+                state.setText(shortInput ? "正在口述" : "正在录音");
                 quiet = false;
                 notice.setText("正在使用麦克风");
-                action(primary, "停止录音", R.color.recording_live, R.color.recording_on_action,
+                action(primary, shortInput ? "结束并转写" : "停止录音", R.color.recording_live, R.color.recording_on_action,
                     () -> session.pause(true, "麦克风已关闭。"));
-                option("暂停录音", () -> session.pause(false, "暂停时间不计入录音。"));
+                if (!shortInput) option("暂停录音", () -> session.pause(false, "暂停时间不计入录音。"));
             }
             case PAUSED, REVIEW -> {
                 boolean paused = mode == RecordingSession.State.PAUSED;
                 state.setText(paused ? "已暂停" : "录音已停止");
                 notice.setText(session.message().isEmpty() ? "麦克风已关闭。" : session.message());
+                if (shortInput) {
+                    mainButton("转写已录部分", session::accept);
+                    break;
+                }
                 hint.setText("使用录音后返回本机整理。放弃会清除这段录音。");
                 advice.setVisibility(View.GONE);
                 String resume = granted() ? "继续录音" : "允许麦克风后继续";
@@ -250,7 +264,8 @@ public final class RecordingActivity extends AppCompatActivity implements Record
         elapsed.setText(time(seconds) + "." + (samples / (RecordingWav.RATE / 10) % 10));
         if (seconds != lastSecond) {
             elapsed.setContentDescription("录音时长 " + seconds / 60 + " 分 " + seconds % 60 + " 秒");
-            remaining.setText("剩余 " + time(RecordingWav.LIMIT / RecordingWav.RATE - seconds) + " · 最长 45 分钟");
+            int limit = session.sampleLimit / RecordingWav.RATE;
+            remaining.setText("剩余 " + time(limit - seconds) + " · 最长 " + limit / 60 + " 分钟");
             lastSecond = seconds;
         }
         progress.setProgress(samples);
@@ -265,6 +280,10 @@ public final class RecordingActivity extends AppCompatActivity implements Record
     }
 
     private void askBeforeLeaving() {
+        if (session.dictation) {
+            session.close();
+            return;
+        }
         if (session.state() == RecordingSession.State.SEALING) return;
         if (confirm != null && confirm.isShowing()) return;
         if (!session.active() && session.samples() == 0) {
@@ -286,7 +305,14 @@ public final class RecordingActivity extends AppCompatActivity implements Record
     }
 
     private void leaveForeground() {
-        if (session != null) session.pause(false, "离开录音页后已暂停，点击继续可接着录制。");
+        if (session == null || handedOff) return;
+        // Permission dialogs occur only before capture. A live or sealing dictation must
+        // never turn into a draft after its window has been covered or the phone locked.
+        if (session.dictation && session.state() != RecordingSession.State.IDLE) {
+            session.close();
+            return;
+        }
+        session.pause(false, "离开录音页后已暂停，点击继续可接着录制。");
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {

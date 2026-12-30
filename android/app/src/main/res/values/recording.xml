@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="recording_title">本机录音</string>
+    <string name="dictation_offline_title">离线口述</string>
+    <string name="dictation_offline_privacy">这台手机会离线识别普通话。只把文字追加到原草稿，不会自动发送。</string>
+    <string name="dictation_offline_behavior">离开此页或锁屏会停止并取消口述。原草稿不变。</string>
+    <string name="dictation_offline_format">音频仅供本次转写，不上传、不保留。</string>
     <string name="recording_privacy">仅在此页使用麦克风，声音暂存在本机，不会自动上传。</string>
     <string name="recording_consent">录音前，请先征得在场人员同意。</string>
     <string name="recording_behavior">录音时屏幕保持常亮。离开此页或锁屏会暂停，返回后需手动继续。</string>

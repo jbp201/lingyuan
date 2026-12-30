@@ -63,7 +63,7 @@ public final class RecordingPlugin extends Plugin {
                 return;
             }
             try {
-                owner = new RecordingSession(id, getContext().getCacheDir());
+                owner = new RecordingSession(id, getContext().getCacheDir(), call.getBoolean("dictation", false));
                 active = owner;
                 waiting = true;
                 var intent = new Intent(getContext(), RecordingActivity.class).putExtra("id", id);
@@ -92,7 +92,7 @@ public final class RecordingPlugin extends Plugin {
         if (result.getResultCode() == Activity.RESULT_OK && data != null
                 && owner.id.equals(data.getStringExtra("id")) && owner.state() == RecordingSession.State.READY) {
             renew();
-            call.resolve(new JSObject().put("size", owner.totalBytes()));
+            call.resolve(new JSObject().put("size", owner.totalBytes()).put("dictation", owner.dictation));
             return;
         }
         String problem = data == null ? null : data.getStringExtra("problem");

@@ -17,6 +17,8 @@ final class RecordingSession {
     interface Observer { void changed(); }
 
     final String id;
+    final boolean dictation;
+    final int sampleLimit;
     private final File cache;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -33,8 +35,10 @@ final class RecordingSession {
     private boolean blocked;
     private String message = "";
 
-    RecordingSession(String id, File cache) {
+    RecordingSession(String id, File cache, boolean dictation) {
         this.id = id;
+        this.dictation = dictation;
+        sampleLimit = dictation ? 120 * RecordingWav.RATE : RecordingWav.LIMIT;
         this.cache = cache;
     }
 
@@ -45,7 +49,7 @@ final class RecordingSession {
     int pollPeak() { return peak.getAndSet(0); }
     boolean quiet() { return quietSamples > 3 * RecordingWav.RATE; }
     boolean active() { return state == State.STARTING || state == State.LIVE; }
-    boolean canContinue() { return !blocked && samples < RecordingWav.LIMIT; }
+    boolean canContinue() { return !blocked && samples < sampleLimit; }
     void attach(Observer target) { observer = target; }
     void detach(Observer target) { if (observer == target) observer = null; }
 
@@ -105,7 +109,7 @@ final class RecordingSession {
                     long lastData = SystemClock.elapsedRealtime();
                     long nextCheck = lastData + 350;
                     long nextSpace = lastData + 2_000;
-                    while (running && !wav.full()) {
+                    while (running && samples < sampleLimit) {
                         long now = SystemClock.elapsedRealtime();
                         if (now >= nextCheck) {
                             if (input.silenced()) {
@@ -126,7 +130,7 @@ final class RecordingSession {
                             continue;
                         }
                         lastData = now;
-                        int high = wav.append(block, n);
+                        int high = wav.append(block, Math.min(n, sampleLimit - samples));
                         samples = wav.samples();
                         peak.accumulateAndGet(high, Math::max);
                         quietSamples = high < 64 ? quietSamples + n : 0;
@@ -160,13 +164,23 @@ final class RecordingSession {
             else change(State.IDLE, "还没有录到声音，可以重新开始。");
             return;
         }
-        blocked = noSpace || samples == RecordingWav.LIMIT;
-        if (samples == RecordingWav.LIMIT) problem = "已到 45 分钟上限，录音已停止。";
+        blocked = noSpace || samples == sampleLimit;
+        if (samples == sampleLimit) problem = dictation
+            ? "已到 2 分钟上限，麦克风已关闭。" : "已到 45 分钟上限，录音已停止。";
+        // Only an explicit “结束并转写” in a short session skips the recording review step.
+        if (dictation && review && problem == null) {
+            seal();
+            return;
+        }
         change(review || blocked ? State.REVIEW : State.PAUSED, problem == null ? message : problem);
     }
 
     void accept() {
         if ((state != State.PAUSED && state != State.REVIEW) || samples <= 0) return;
+        seal();
+    }
+
+    private void seal() {
         change(State.SEALING, "正在整理本机录音");
         worker.execute(() -> {
             try {

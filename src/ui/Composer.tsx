@@ -20,7 +20,6 @@ import {
   Layers3,
   LockKeyhole,
   MonitorSmartphone,
-  Mic,
   Paperclip,
   Plus,
   Search,
@@ -62,6 +61,7 @@ import { Blocks } from 'lucide-react'
 import { chooseFolder, FolderButton } from '../folders'
 import { AlbumInput, CameraAction } from '../mobile/CaptureShortcuts'
 import { takePhoto } from '../mobile/photo'
+import { useDictation } from '../mobile/dictation'
 import { useMedia } from './media'
 import { AddActions } from './AddActions'
 import { ownsComputer, stopComputer, useComputer } from '../computer/session'
@@ -332,6 +332,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   )
   const submitting = useRef(false)
   const close = () => setMenu(undefined)
+  const voice = useDictation(area, loading, close)
   const switchModel = () => {
     close()
     if (reauth || (!data().bindings.length && !station?.profile)) show({ activeDialog: 'login' })
@@ -650,6 +651,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                 <Sparkles size={17} />
                 选择技能
               </button>
+              {voice.alternative}
               {showWindows && (
                 <button
                   disabled={analysis || !!working}
@@ -1168,23 +1170,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                 onClick={() => setMenu('web')}
               />
             )}
-            {platform.dictate && (
-              <IconButton
-                icon={Mic}
-                label="语音输入"
-                size={16}
-                disabled={loading}
-                onClick={async () => {
-                  const key = scope()
-                  try {
-                    const text = await platform.dictate!()
-                    if (text && key === scope()) edit(ui().draft + text)
-                  } catch (e) {
-                    warn(e)
-                  }
-                }}
-              />
-            )}
+            {voice.button}
             <button
               className="tool-btn model-switch"
               ref={modelAnchor}

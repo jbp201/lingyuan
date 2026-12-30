@@ -49,7 +49,8 @@ public final class DictationActivity extends AppCompatActivity {
     private ProgressBar level;
     private final ActivityResultLauncher<String> microphone = registerForActivityResult(
         new ActivityResultContracts.RequestPermission(), granted -> {
-            if (granted) listen();
+            if (isFinishing() || isDestroyed() || status == null) return;
+            if (granted) status.setText("已允许使用麦克风，请点开始听写。");
             else status.setText("未授权麦克风。可在系统设置中开启，或返回使用键盘输入。");
         });
 
@@ -59,7 +60,7 @@ public final class DictationActivity extends AppCompatActivity {
         system = SpeechRecognizer.isRecognitionAvailable(this);
         if (!local && !system) {
             setResult(Activity.RESULT_CANCELED, new Intent().putExtra("reason",
-                "本机没有可用的系统语音识别服务，请使用键盘输入或先安装语音服务。"));
+                "本机没有可用的系统语音识别服务。请改用离线口述或键盘输入。"));
             finish();
             return;
         }
@@ -195,7 +196,7 @@ public final class DictationActivity extends AppCompatActivity {
     }
 
     private void listen() {
-        if (isFinishing() || isDestroyed() || recognizer != null) return;
+        if (isFinishing() || isDestroyed() || !hasWindowFocus() || recognizer != null) return;
         try {
             recognizer = local && Build.VERSION.SDK_INT >= 31
                 ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
@@ -295,9 +296,14 @@ public final class DictationActivity extends AppCompatActivity {
         }
     }
 
-    @Override protected void onStop() {
-        if (recognizer != null) end("听写已暂停。", false);
-        super.onStop();
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused && recognizer != null) end("已停止听写。", false);
+    }
+
+    @Override protected void onPause() {
+        if (recognizer != null) end("已停止听写。", false);
+        super.onPause();
     }
 
     @Override protected void onDestroy() {
