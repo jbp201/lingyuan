@@ -7,6 +7,11 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  reviewQuote:{"title":"签到率算对了吗？\n对照原句核算。","text":"选取要复核的问答片段，再选模型检查统计口径、推理或措辞。把需要的修改意见加进草稿，保留原回答。","type":"原文定位　复核意见","alt":"读书会有 40 人报名、27 人签到，复核意见建议将签到率改为 67.5%","article":"answer-review","asset":"answer-review.png"},
+  namedSet:{"title":"存好一组设置，\n下次用名字切换。","text":"模型方案、技能、思考强度和工作模式一起保存。输入斜杠和组合名就能切换。原有草稿和文件权限保持不变。","type":"方案　技能　思考强度","alt":"科研团队常用组合，使用研究分组的模型和深入思考","article":"accounts","asset":"saved-sets.png"},
+  taskSteps:{"title":"还有几件事，\n下次接着做。","text":"多步任务可以分项显示进度。需要补资料时，把没做完的部分放回草稿，补齐信息后再继续。","type":"进度　接续","alt":"核对两次读书会签到记录并查看缺席名单的进度和受阻项","article":"task-progress","asset":"progress-list.png"},
+  codeJump:{"title":"找出问题，\n点到具体那一行。","text":"从项目对话查定义、引用和类型错误。点击结果打开本机编辑器，文件变更后先重查，保留未保存的草稿。","type":"JavaScript　TypeScript","alt":"从报价脚本跳转到折后价定义、引用和类型诊断","article":"code-lookup","asset":"lookup-code.png"},
+  taskReturn:{"title":"任务分支做完了，\n把提交带回项目。","text":"先看任务分支带来的提交和文件差异。能快进时，在原项目核对后合入。任务分支保留，后续仍可继续使用。","type":"Git　工作树　快进","alt":"合入课表整理分支前核对提交范围和新增文件","article":"worktrees","asset":"merge-task.png"},
   tableExport:{"title":"两张表，\n一个工作簿。","text":"复制一张表，直接存成 Excel，或把同一回复中的多张表放入一个工作簿。另存的原表和后续编辑相互独立。","type":"Excel　复制　合并","alt":"读书会出勤和补录清单，每张表都可以单独保存或编辑","article":"chat-files","asset":"reply-tables.png"},
   directory:{"title":"回到第几轮，\n由你决定。","text":"从开题讨论跳到文献检索，再回到刚才读到的段落。可以按问题、交付和未完成任务筛选。","type":"问答定位　阅读位置","alt":"开题报告长对话的目录和当前阅读位置","article":"turn-outline","asset":"chat-directory.png"},
   queue:{"title":"补充了几件事，\n先后顺序可以改。","text":"一条任务进行中时，可以把后面的要求放进队列。写错了就编辑，想提前就上移，也可以暂停或取回。","type":"调整顺序　暂停　取回","alt":"按顺序查看待发送的课程周报和邮件要求","article":"chat-files","asset":"prompt-queue.png"},
@@ -89,7 +94,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['projectRead','askSide','tableExport','reading','directory','gitBlocks','modelChoice'])
+const highlights=new Set(['projectRead','askSide','tableExport','reading','reviewQuote','codeJump','taskSteps'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

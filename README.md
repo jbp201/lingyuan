@@ -19,11 +19,13 @@
 
 **打开就能工作**　新对话只需要输入任务。电脑上点「项目文件夹」选目录，同一目录可以有多条对话，各自设置模型、思考强度和文件权限。项目文件写入后，点路径直接核对差异。参见[用一句话拿到文件](docs/chat-files.md)。
 
-**保留草稿继续工作**　输入 `/` 选操作或技能，`Ctrl + /` 能在输入时搜索。选中一段回复可打开[侧聊](docs/side-chat.md)单独追问。长对话用 [`/compact`](docs/conversation-context.md) 在本机整理，展开用量可核对每次请求的上文范围。
+**保留草稿继续工作**　输入 `/` 选操作或技能，`Ctrl + /` 能在输入时搜索。用[常用组合](docs/accounts.md)一起切换模型方案、技能、思考强度和工作模式。选中一段回复可打开[侧聊](docs/side-chat.md)单独追问。长对话用 [`/compact`](docs/conversation-context.md) 在本机整理，展开用量可核对每次请求的上文范围。
 
-**继续长任务**　按问题浏览[对话目录](docs/turn-outline.md)，找回文件和未完成步骤。新要求进入待发队列，可调序或取回。同一个项目的多条对话可以共用经核对的[文件夹约定](docs/folder-guides.md)。
+**继续长任务**　按问题浏览[对话目录](docs/turn-outline.md)，找回文件和未完成步骤。新要求进入待发队列，可调序或取回。多步工作的[进度清单](docs/task-progress.md)可以将未完成的事项放回草稿。同一个项目的多条对话可以共用经核对的[文件夹约定](docs/folder-guides.md)。
 
-**项目权限和 Git**　随时点「只读」「先确认」或「直接改」。Windows 版[内置 Git](docs/git.md)，支持克隆、查看历史、管理分支、提交、获取、快进和推送。可以在对话里让助手代办，仓库变更需在原电脑核对。可以[按块暂存](docs/git-index.md)、[挑选历史差异](docs/git-review.md)交给助手，或使用[独立工作树](docs/worktrees.md)。Windows 编程台内置[多标签本机终端](docs/terminal.md)。
+**核对具体说法**　从回答菜单打开[交叉复核](docs/answer-review.md)，检查问答片段和调用次数。可以单独复算数字，也能再请另一名评审检查论证。勾选意见后回到原有草稿。
+
+**项目权限和 Git**　随时点「只读」「先确认」或「直接改」。Windows 版[内置 Git](docs/git.md)，支持克隆、查看历史、管理分支、提交、获取、快进和推送。可以在对话里让助手代办，仓库变更需在原电脑核对。可以[按块暂存](docs/git-index.md)、[挑选历史差异](docs/git-review.md)交给助手，或用[独立工作树](docs/worktrees.md)处理任务，核对后把提交快进合回原分支。Windows 编程台内置[多标签本机终端](docs/terminal.md)。
 
 **在手机上随手记录**　拍照、选图、导入文件或录音。点「＋ → 离线口述」，把普通话直接转成可核对的草稿。一次可整理 20 张照片，逐张调整方向与顺序，在本机核对文字，再把需要的部分交给模型。可以[把问答做成分享图](docs/share-pictures.md)，先检查摘录与遮盖，再决定是否分享。跨设备时，从「任务」或「设备接力 → 查看任务」跟进另一台设备的工作。
 
@@ -149,7 +151,7 @@
 <tr><td width="50%"><img src="./site/media/code.webp" alt="编程工作台实时预览内置网页示例"></td><td width="50%"><img src="./site/media/creative.webp" alt="原创雾航补给台和关键帧轨道"></td></tr>
 </table>
 
-- [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。将多文件选区、Git 差异和诊断位置加入草稿。命令与仓库操作另行核对。内置 Python、JS 和 TS 隔离运行器，已有项目的完整构建仍可能需要其工具链。
+- [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。将多文件选区、Git 差异和诊断位置加入草稿。可[查询 JS 和 TS 的定义、引用与类型诊断](docs/code-lookup.md)，点结果直接打开本机文件。命令与仓库操作另行核对。内置 Python、JS 和 TS 隔离运行器，已有项目的完整构建仍可能需要其工具链。
 - [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
 - [技能市场](docs/skills.md)内置 52 项技能和 20 份任务模板，另有 128 项可选扩展、22 个专题包与 16 份带练习的扩展模板。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
 - [灵元课堂](docs/classroom.md)支持断网作答，学生导出答题卡，教师最多一次汇总 30 份到 Excel。另附 8 页学生练习册、4 页教师核对要点和 16 份任务模板。[学生包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Student.zip) · [教师包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Teacher.zip)

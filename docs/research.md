@@ -71,3 +71,13 @@ DeepSeek Harness 的 [0.4.1 测试版](https://github.com/deepseek-ai/deepseek-h
 - [轮次目录](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/session/session-turn-outline/README.zh.md)以一轮提问作为导航单位。灵元按问题定位，并增加真实交付文件与未完成请求的筛选。阅读位置只在该对话打开期间保留。新回复产生时不打断正在翻阅的用户。
 - [目录指引](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/context/agent-instructions/README.zh.md)和 [Codex 项目说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)启发了分层的文件夹约定。灵元只从授权目录内由用户选择和核对的文件导入，附加到当前请求前检查版本与适用目录。
 - [测试版的阅读调整](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.1)启发了更紧凑的标题、段落和列表。代码保存采用解析后的内容，带入项目前先比对文件。普通回答里的每张表格都可以导出 Excel，也能合并为本机工作簿。
+
+## 灵元 4.2 的执行和复核
+
+本轮阅读 [DeepSeek Harness 测试版](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.1) 对应提交的实现说明。以下链接固定到同一提交。灵元的客户端、工具调用和本机数据格式独立运行。
+
+- [智能体模式](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-agent-preset/README.zh.md)把模式、工具与配置放在一起。在灵元里，常用组合保存本账号的方案、技能、思考强度和模式。项目写入与窗口控制需要当前授权，切换组合不会带入权限。新用户不需要先创建组合。
+- [任务列表](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/todo/tool-todo/README.zh.md)为多步工作保留可见进度。灵元将每次更新保留在当前回复的工具记录里，折叠显示最后一份有效清单。用户可将尚未完成的条目放回草稿，继续前核对已经发生的操作。
+- [重复工具提醒](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/guard/repeat-tool-reminder/README.zh.md)处理重复调用。灵元还要求返回内容和成功状态一致，避免把随时间变化的查询当成无进展。提醒随工具结果发回，不另请模型做判断。
+- [语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/lsp/tool-lsp/README.zh.md)用源文件位置组织定义、引用和诊断。灵元复用本机 JS 和 TS 编译器，给出可点开的保存版位置。名字明确时按标识符和声明绑定定位，同名歧义保留候选。点击后重新确认目录、版本和编辑器草稿。
+- [子智能体设置](https://github.com/deepseek-ai/deepseek-harness/blob/c66d0951286d8351e85186dc50d660ae2703ba4c/packages/client/ui-settings-subagent/README.zh.md)将不同任务交给分别配置的模型。灵元把短复核放在原回答下。先列明送审正文和调用次数，再把意见按原句排列，审核后手动回填。
