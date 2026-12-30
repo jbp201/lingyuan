@@ -20,6 +20,8 @@ export type NativeCalls = {
   'release.download': [DownloadRequest, DownloadReceipt | null]
   'release.cancel': [string, void]
   'release.show': [string, void]
+  'file.deliver': [{ name: string; bytes: Uint8Array }, { name: string; receipt?: string } | null]
+  'file.locate': [string, void]
   'file.save': [{ name: string; bytes: Uint8Array; exclusive?: boolean }, boolean]
   'external.open': [string, void]
   'host.command': [HostAction, HostStatus]

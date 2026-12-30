@@ -243,7 +243,7 @@ interface Calls {
   reopenFolder: [{ scope: string; id: string; worktreeFrom?: string }, WorkspaceProject]
   forgetFolder: [{ scope: string; id: string }, void]
   checkFolder: [Bound, void]
-  saveDelivery: [Bound & { name: string; bytes: Uint8Array }, { name: string } | null]
+  saveDelivery: [Bound & { name: string; bytes: Uint8Array }, { name: string; receipt?: string } | null]
   close: [Bound, void]
   tree: [Bound, ProjectTree]
   read: [Bound & { path: string }, FileSnapshot]

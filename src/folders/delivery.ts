@@ -1,3 +1,4 @@
+import { call } from '../platform/desktop'
 import { isDesktop, platform } from '../platform'
 import { scope } from '../core/app'
 import { ensureFolderReady, getWorkspace } from '../core/workspace'
@@ -10,7 +11,7 @@ export async function saveToFolder(
   name: string,
   mime: string,
   bytes: Uint8Array,
-): Promise<{ name: string; inFolder: boolean } | undefined> {
+): Promise<{ name: string; inFolder: boolean; receipt?: string } | undefined> {
   const owner = scope()
   ensureOwner(owner)
   try {
@@ -28,7 +29,11 @@ export async function saveToFolder(
       const workspace = await getWorkspace()
       ensureOwner(owner)
       const result = await workspace.saveDelivery(selection.id, name, bytes)
-      return result ? { name: result.name, inFolder: true } : undefined
+      return result ? { name: result.name, receipt: result.receipt, inFolder: true } : undefined
+    }
+    if (isDesktop) {
+      const saved = await call('file.deliver', { name, bytes })
+      return saved && scope() === owner ? { ...saved, inFolder: false } : undefined
     }
     await platform.saveFile(name, mime, bytes)
     return { name, inFolder: false }

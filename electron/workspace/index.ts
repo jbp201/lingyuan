@@ -31,6 +31,7 @@ export interface WorkspaceOptions {
   chooseDirectory: (purpose?: 'clone' | 'worktree') => Promise<string | null>
   activeScope?: () => string
   onProjectClosed?: () => void
+  markDelivery?: (path: string) => Promise<string | undefined>
   chooseDelivery?: (defaultPath: string) => Promise<string | null>
   emit: (event: WorkspaceOutput) => void
   vault: WorkspaceVault
@@ -175,8 +176,13 @@ export function createWorkspaceService(
         return
       case 'saveDelivery': {
         if (!options.chooseDelivery) throw new Error('当前版本暂不支持保存到项目，请使用普通另存为。')
-        return saveDelivery(root, action.name, action.bytes, options.chooseDelivery, () =>
-          validate(action.lease),
+        return saveDelivery(
+          root,
+          action.name,
+          action.bytes,
+          options.chooseDelivery,
+          () => validate(action.lease),
+          options.markDelivery,
         )
       }
       case 'tree': {

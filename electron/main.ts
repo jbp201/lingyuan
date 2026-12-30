@@ -16,6 +16,7 @@ import { basename, extname, join, resolve, sep } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { hostname } from 'node:os'
+import { createLocations } from './saved-deliveries'
 import { randomUUID } from 'node:crypto'
 import { Requests } from './requests'
 import { downloads } from './verified-download'
@@ -147,6 +148,9 @@ function mount(win: BrowserWindow) {
       hidden,
     )
   let link = makeHost('guest')
+  const locations = createLocations((path) => {
+    if (!hidden) shell.showItemInFolder(path)
+  })
   let profileName = 'guest'
   const computer = installComputer(win, startPage, !hidden, () => profileName)
   let terminal: ReturnType<typeof installTerminal> | undefined
@@ -170,7 +174,11 @@ function mount(win: BrowserWindow) {
   const workspace = createWorkspaceService({
     vault,
     activeScope: () => profileName,
-    onProjectClosed: () => terminal?.stop(),
+    onProjectClosed: () => {
+      locations.closeProject()
+      terminal?.stop()
+    },
+    markDelivery: locations.rememberProject,
     emit: (data) => emit('workspace.event', data),
     chooseDelivery: async (defaultPath) => {
       const result = await dialog.showSaveDialog(win, {
@@ -197,6 +205,18 @@ function mount(win: BrowserWindow) {
   const expose = (name: string) => {
     if (!/^[A-Za-z0-9._~-]{1,196}$/.test(name)) throw new Error('密钥名称无效')
     return 'client/' + name
+  }
+  const chooseSave = async (name: string, bytes: Uint8Array) => {
+    const file = basename(name)
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+      .slice(0, 195)
+    if (!file || !bytes?.byteLength || bytes.byteLength > 512 * 1024 * 1024)
+      throw new Error('文件为空或过大')
+    const save = await dialog.showSaveDialog(win, {
+      title: '保存到电脑',
+      defaultPath: file,
+    })
+    return save.canceled ? undefined : save.filePath
   }
   const calls: {
     [K in NativeTopic]: (payload: NativeCalls[K][0]) => NativeCalls[K][1] | Promise<NativeCalls[K][1]>
@@ -241,19 +261,13 @@ function mount(win: BrowserWindow) {
         throw new Error('此链接无法打开')
       if (!hidden) await shell.openExternal(url.href)
     },
+    'file.deliver': ({ name, bytes }) => locations.save(bytes, () => chooseSave(name, bytes)),
+    'file.locate': (id) => locations.reveal(id),
     'file.save': async ({ name, bytes, exclusive }) => {
-      const file = basename(name)
-        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
-        .slice(0, 195)
-      if (!file || !bytes?.byteLength || bytes.byteLength > 512 * 1024 * 1024)
-        throw new Error('文件为空或过大')
-      const save = await dialog.showSaveDialog(win, {
-        title: '保存到电脑',
-        defaultPath: file,
-      })
-      if (save.canceled || !save.filePath) return false
+      const target = await chooseSave(name, bytes)
+      if (!target) return false
       try {
-        await writeFile(save.filePath, bytes, { flag: exclusive ? 'wx' : 'w' })
+        await writeFile(target, bytes, { flag: exclusive ? 'wx' : 'w' })
       } catch (e) {
         if (exclusive && (e as NodeJS.ErrnoException).code === 'EEXIST')
           throw new Error('这个文件名已存在，请另选保存位置或使用新文件名。')
@@ -266,10 +280,12 @@ function mount(win: BrowserWindow) {
     'host.profile': async (name) => {
       if (!/^(guest|account-[0-9]+)$/.test(name)) throw new Error('设备配置不可用')
       if (profileName !== name) {
+        locations.clear()
         discardRecording()
         computer.stop()
         terminal?.stop()
         await link.action({ op: 'stop' })
+        locations.clear()
         profileName = name
         terminal?.stop()
         link = makeHost(name)
@@ -303,11 +319,13 @@ function mount(win: BrowserWindow) {
   })
   win.webContents.on('will-attach-webview', (e) => e.preventDefault())
   win.webContents.on('render-process-gone', () => {
+    locations.clear()
     requests.stop()
     releases.stop()
     link.stop()
   })
   win.on('closed', () => {
+    locations.clear()
     clearTimeout(timer)
     computer.dispose()
     terminal?.dispose()

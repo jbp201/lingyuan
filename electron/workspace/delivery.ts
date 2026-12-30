@@ -22,11 +22,12 @@ function validateContent(extension: string, bytes: Uint8Array) {
     throw new Error('交付文件为空或超过 512 MB。')
   const prefix = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(1024, bytes.byteLength))
   const signature = prefix.toString('latin1', 0, 6)
-  const valid = extension === 'pdf'
-    ? signature.startsWith('%PDF-')
-    : ['zip', 'docx', 'xlsx', 'pptx'].includes(extension)
-      ? /^PK(?:\x03\x04|\x05\x06|\x07\x08)/.test(signature)
-      : !prefix.includes(0) && !signature.startsWith('MZ')
+  const valid =
+    extension === 'pdf'
+      ? signature.startsWith('%PDF-')
+      : ['zip', 'docx', 'xlsx', 'pptx'].includes(extension)
+        ? /^PK(?:\x03\x04|\x05\x06|\x07\x08)/.test(signature)
+        : !prefix.includes(0) && !signature.startsWith('MZ')
   if (!valid) throw new Error('交付文件的内容与格式不符，请重新生成。')
 }
 
@@ -36,6 +37,7 @@ export async function saveDelivery(
   bytes: Uint8Array,
   choose: (suggested: string) => Promise<string | null>,
   assertLease: () => void,
+  remember?: (path: string) => Promise<string | undefined>,
 ) {
   const extension = deliveryExtension(name)
   validateContent(extension, bytes)
@@ -48,11 +50,20 @@ export async function saveDelivery(
     if (!isAbsolute(selected) || !inside(root, selected) || selected.split(/[\\/]/).includes('..'))
       throw new Error('请选择当前项目文件夹内的位置，或使用普通另存为。')
     const final = basename(selected)
-    if (deliveryExtension(final) !== extension)
-      throw new Error('请保留原始交付文件格式。')
+    if (deliveryExtension(final) !== extension) throw new Error('请保留原始交付文件格式。')
     const local = relative(root.base, dirname(selected))
     const parts = local ? local.split(/[\\/]/) : []
     await createDelivery(root, [...parts, final].join('/'), bytes, assertLease)
+    // Saving has already succeeded. A project switch may only suppress
+    // the optional location, never turn a completed write into a failure.
+    if (remember)
+      try {
+        assertLease()
+        const receipt = await remember(selected)
+        if (receipt) return { name: final, receipt }
+      } catch {
+        /* file saved without a shortcut */
+      }
     return { name: final }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code

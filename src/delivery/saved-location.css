@@ -1,0 +1,23 @@
+.ly-saved-location {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--accent);
+  min-height: 35px;
+  white-space: nowrap;
+  padding: 6px 9px;
+  border-radius: 8px;
+}
+.ly-saved-location:hover {
+  background: var(--hover);
+}
+.ly-project-results > .ly-saved-location {
+  margin: 2px 4px 6px;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-saved-location {
+    min-height: 44px;
+  }
+}

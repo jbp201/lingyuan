@@ -5,6 +5,7 @@ import type { ChatEntry, Thread } from '../../core/types'
 import { ensureFolderReady, getWorkspace, useCode } from '../../core/workspace'
 import { useProjectChat } from '../../core/project-chat'
 import { chooseFiles } from '../../writing/state'
+import { useSavedLocation } from '../../delivery/SavedLocation'
 import { saveToFolder } from '../../folders/delivery'
 import { Spinner } from '../../ui/primitives'
 import { projectDocument } from '../project-documents'
@@ -25,6 +26,7 @@ const bytes = (n: number) =>
   n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : n + ' B'
 
 function Card({ source, entry, thread }: { source: Delivery; entry: string; thread: Thread }) {
+  const location = useSavedLocation()
   const [pending, mark] = useState('')
   const [issue, report] = useState('')
   const [owner] = useState(scope)
@@ -91,7 +93,10 @@ function Card({ source, entry, thread }: { source: Delivery; entry: string; thre
       const content = file ? parts[file.path] : (await import('fflate')).zipSync(parts, { level: 0 })
       verify()
       const saved = await saveToFolder(undefined, name, type, content)
-      if (saved && owner === scope()) toast('已另存 ' + saved.name)
+      if (saved && owner === scope()) {
+        location.remember(saved)
+        toast('已另存 ' + saved.name)
+      }
     } catch (error) {
       if (owner === scope()) report(safeError(error))
     } finally {
@@ -148,6 +153,7 @@ function Card({ source, entry, thread }: { source: Delivery; entry: string; thre
           </div>
         )
       })}
+      {location.button}
       {issue && <p role="alert">{issue}</p>}
     </div>
   )

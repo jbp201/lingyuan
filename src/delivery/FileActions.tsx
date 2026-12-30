@@ -4,6 +4,7 @@ import { platform, isDesktop } from '../platform'
 import { scope, threadById, toast, warn } from '../core/app'
 import type { Artifact, Thread } from '../core/types'
 import { Spinner } from '../ui/primitives'
+import { useSavedLocation } from './SavedLocation'
 import { WordAction } from './word/WordAction'
 import './actions.css'
 
@@ -23,6 +24,7 @@ export function FileActions({
   allowFolder?: boolean
 }) {
   const [running, set] = useState<Operation>()
+  const location = useSavedLocation()
   const selected = thread?.workspace
   const bound = isDesktop && !thread?.origin && selected && /^[a-f0-9]{64}$/i.test(selected.id)
   const exportFile = async (action: Operation) => {
@@ -47,8 +49,12 @@ export function FileActions({
         )
           throw Error('项目文件夹已切换，请重新选择保存位置。')
         const result = await saveToFolder(action === 'folder' ? selected : undefined, name, mime, bytes)
-        if (result && scope() === owner)
-          toast(result.inFolder ? '已保存到 ' + selected!.name + ' · ' + result.name : '已保存文件')
+        if (result && scope() === owner) {
+          location.remember(result)
+          toast(
+            result.inFolder ? '已保存到 ' + selected!.name + ' · ' + result.name : '已保存 ' + result.name,
+          )
+        }
       }
     } catch (error) {
       if (scope() === owner) warn(error)
@@ -71,6 +77,7 @@ export function FileActions({
           保存<span className="ly-extension"> {format}</span>
         </span>
       </button>
+      {location.button}
       {bound && allowFolder && (
         <button
           type="button"
