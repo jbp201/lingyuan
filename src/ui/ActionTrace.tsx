@@ -3,6 +3,7 @@ import { Check, ChevronDown, CircleAlert, Clock3, ListChecks, Pause, TimerReset 
 import type { AuditEntry } from '../engine'
 import type { ChatEntry, Thread } from '../core/types'
 import { Spinner } from './primitives'
+const FileRecord = lazy(() => import('../code/read-records/FileRecord'))
 const PythonRecord = lazy(() =>
   import('../code/python-project/agent/Output').then((m) => ({ default: m.RecordButton })),
 )
@@ -67,12 +68,15 @@ function Step({
   remote,
   offline,
   entry,
+  thread,
 }: {
   step: AuditEntry
   remote: boolean
   offline: boolean
-  entry: string
+  entry: ChatEntry
+  thread: Thread
 }) {
+  const file = step.name === 'search_files' || step.name === 'read_file'
   const [open, toggle] = useState(false)
   const working = step.status === 'pending' || step.status === 'running'
   const Icon =
@@ -91,9 +95,13 @@ function Step({
       </summary>
       {open && (
         <>
-          {step.note && <p>{step.note}</p>}
+          {!file && step.note && <p>{step.note}</p>}
           {remote ? (
             <p className="footnote">操作参数和详细结果仅在原设备上显示。</p>
+          ) : file ? (
+            <Suspense fallback={<Spinner />}>
+              <FileRecord step={step} entry={entry} thread={thread} />
+            </Suspense>
           ) : (
             <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
           )}
@@ -101,7 +109,7 @@ function Step({
             step.name === 'run_python_project' &&
             step.reference?.startsWith('project-python:') && (
               <Suspense fallback={<Spinner />}>
-                <PythonRecord entry={entry} reference={step.reference} />
+                <PythonRecord entry={entry.id} reference={step.reference} />
               </Suspense>
             )}
         </>
@@ -120,7 +128,8 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
       <div className="ly-action-trace ly-single-step">
         <Step
           step={visible[0]}
-          entry={entry.id}
+          entry={entry}
+          thread={thread}
           key={visible[0].id}
           remote={!!thread.origin}
           offline={!!thread.sourceUnavailable}
@@ -174,7 +183,8 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
         {visible.map((step) => (
           <Step
             step={step}
-            entry={entry.id}
+            entry={entry}
+            thread={thread}
             key={step.id}
             remote={!!thread.origin}
             offline={!!thread.sourceUnavailable}

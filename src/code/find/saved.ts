@@ -85,6 +85,7 @@ export async function scanSaved(
   const first = await cursor.start()
   const budget = options.outputChars === undefined ? Infinity : responseBudget(options.outputChars)
   const hits: FileHit[] = []
+  const versions = new Map<string, string>()
   const result: FindResult = { hits, truncated: treeTruncated || !!oversized, scanned: 0 }
   if (treeTruncated) result.treeTruncated = true
   if (oversized) result.oversized = oversized
@@ -97,11 +98,19 @@ export async function scanSaved(
     next: '0'.repeat(44),
     limitedBy: 'output',
   }).length
+  function finish() {
+    const page = fit(result, budget)
+    // Count only the public JSON against the existing output budget. Do
+    // not read another file or use a text fallback for a missing version.
+    if (!options.captureVersions) return page
+    const paths = new Set(page.hits.map((hit) => hit.path))
+    return { ...page, localVersions: [...paths].map((path) => versions.get(path) ?? '') }
+  }
   async function more(reason: FindResult['limitedBy'], index: number, at = 0, version?: string) {
     result.truncated = true
     result.limitedBy = reason
     result.next = await cursor.after(index, at, version)
-    return fit(result, budget)
+    return finish()
   }
   let used = 0
   for (let i = first.index; i < list.length; i++) {
@@ -135,8 +144,9 @@ export async function scanSaved(
       const item = context(file.path, text, found, line, start, breakAt < 0 ? text.length : breakAt)
       characters += JSON.stringify(item).length + (hits.length ? 1 : 0)
       if (hits.length && characters > budget) return more('output', i, found.index, version)
+      if (options.captureVersions && snapshot.version) versions.set(file.path, snapshot.version)
       hits.push(item)
     }
   }
-  return fit(result, budget)
+  return finish()
 }

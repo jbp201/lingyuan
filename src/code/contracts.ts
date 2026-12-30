@@ -189,6 +189,8 @@ export interface FindOptions {
   /** Opaque position returned by this same project's previous saved-text search. */
   cursor?: string
   outputChars?: number
+  /** Local IPC metadata only, never part of the model's search response. */
+  captureVersions?: boolean
   limit?: number
 }
 export interface FindResult {
@@ -202,6 +204,8 @@ export interface FindResult {
   unreadable?: number
   oversized?: number
   notice?: string
+  /** In first-appearance order of paths in the returned page. */
+  localVersions?: string[]
 }
 export interface WorkspaceCommand {
   program: 'git' | 'npm' | 'node'

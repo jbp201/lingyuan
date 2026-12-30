@@ -4,6 +4,7 @@ import type { ProjectFile, WorkspaceProject } from '../contracts'
 import type { CodeWorkspace } from '../workspace'
 import { inventory, type Filter } from './inventory'
 import { responseBudget, completeJSON } from './pages'
+import { searchReference } from '../read-records/reference'
 
 const word = { type: 'string', minLength: 1 }
 const include = { type: 'string', maxLength: 1024 }
@@ -115,7 +116,7 @@ export function projectSearchTools(
       async execute(args, ctx) {
         current(ctx)
         const budget = responseBudget(ctx.outputChars)
-        const result = await workspace.find(
+        const { localVersions, ...result } = await workspace.find(
           {
             query: String(args.query),
             path: args.path as string | undefined,
@@ -125,11 +126,12 @@ export function projectSearchTools(
             cursor: args.cursor as string | undefined,
             limit: 35,
             outputChars: budget,
+            captureVersions: true,
           },
           project.lease,
         )
         current(ctx)
-        return completeJSON(result, budget)
+        return { text: completeJSON(result, budget), reference: searchReference(project.id, localVersions) }
       },
     },
   ]

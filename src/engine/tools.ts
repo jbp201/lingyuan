@@ -202,7 +202,10 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
       signal,
     )
     if (typeof result === 'string') return finish('success', result)
-    if (result.reference) entry.reference = clip(safe(result.reference), 512)
+    // Search binds each result file to its full saved version. The reference
+    // remains local to the audit entry, never in Feedback or the model request.
+    if (result.reference)
+      entry.reference = clip(safe(result.reference), call.name === 'search_files' ? 3072 : 512)
     return finish(result.ok === false ? 'error' : 'success', str(result.text))
   } catch (error) {
     if (signal.aborted) {

@@ -6,6 +6,7 @@ import { scriptKind } from './isolated'
 import { supported } from './compiler/protocol'
 import { reviewText } from './patch'
 import { projectSearchTools } from './find/tools'
+import { readReference } from './read-records/reference'
 import type { CodeWorkspace, LocalCommand } from './workspace'
 
 const word = { type: 'string', minLength: 1 }
@@ -91,7 +92,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
         const key = ctx.runId + '\0' + path
         const page = readPage(file, args, ctx.outputChars ?? 16000, seen.get(key))
         seen.set(key, page.seen)
-        return page.payload
+        return { text: page.payload, reference: readReference(project.id, file, args, page.payload) }
       },
     },
     {
