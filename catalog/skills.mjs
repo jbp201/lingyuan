@@ -2,6 +2,7 @@ import { practiceFor } from './practice.mjs'
 import { classroom } from './classroom.mjs'
 import { general } from './general.mjs'
 import { everyday } from './everyday.mjs'
+import { delivery } from './delivery.mjs'
 import { fieldGuides } from './field-guides.mjs'
 import { professional } from './professional.mjs'
 const lessons = [
@@ -279,17 +280,23 @@ const palette = {
   创意: 'rose',
   生活: 'amber',
 }
-export const catalog = [...lessons, ...fieldGuides, ...professional, ...classroom, ...general, ...everyday].map(
-  ([id, name, group, icon, description, system, ...examples]) => ({
-    id,
-    name,
-    group,
-    icon,
-    description,
-    system,
-    examples,
-    version: 1,
-    accent: palette[group],
-    ...practiceFor(id, name),
-  }),
-)
+export const catalog = [
+  ...lessons,
+  ...fieldGuides,
+  ...professional,
+  ...classroom,
+  ...general,
+  ...everyday,
+  ...delivery,
+].map(([id, name, group, icon, description, system, ...examples]) => ({
+  id,
+  name,
+  group,
+  icon,
+  description,
+  system,
+  examples,
+  version: 1,
+  accent: palette[group],
+  ...practiceFor(id, name),
+}))

@@ -85,4 +85,32 @@ export const generalBundles = [
     caption: '规划外拍镜头，登记素材、编排竖屏脚本、核对改稿',
     roles: ['shoot-list', 'footage-log', 'vertical-cut', 'screen-proof'],
   },
+  {
+    title: '代码定位与修订',
+    icon: PanelsTopLeft,
+    tone: 'teal',
+    caption: '从定义和引用到最小修复、网页布局与提交范围',
+    roles: ['trace-symbol', 'small-fix', 'layout-proof', 'change-scope'],
+  },
+  {
+    title: '研究流程与图注',
+    icon: Workflow,
+    tone: 'indigo',
+    caption: '整理研究路径图、核算样本去向、对照方法并校对图注',
+    roles: ['study-map', 'sample-flow', 'method-delta', 'figure-caption'],
+  },
+  {
+    title: '名单套打与清点',
+    icon: ClipboardCheck,
+    tone: 'blue',
+    caption: '配对 Word 模板字段、保护编号、检查校样和文件清单',
+    roles: ['roster-fields', 'id-format', 'word-proof', 'dispatch-check'],
+  },
+  {
+    title: '活动统计与复盘',
+    icon: ClipboardCheck,
+    tone: 'green',
+    caption: '核对签到与收支，归纳匿名反馈，完成一页复盘',
+    roles: ['attendance-rate', 'activity-ledger', 'feedback-themes', 'review-onepage'],
+  },
 ]

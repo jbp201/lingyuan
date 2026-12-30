@@ -25,7 +25,7 @@ import { SkillIcon, invokeSkill } from './Composer'
 import { Confirm, Empty, Field, IconButton, Modal, Spinner, Row, errorCaption } from './primitives'
 import { icons } from './navigation'
 import { useMarket, install, loadCatalog } from '../catalog/market'
-import { Bundles } from './SkillBundles'
+import { Bundles, bundleWords } from './SkillBundles'
 import { PracticePanel, PracticeEditor, type PracticeAction, type PracticeForm } from './SkillPractice'
 import TaskForm, { Shortcuts } from '../guides/TaskForm'
 const FormLibrary = lazy(() => import('../guides/forms/Library'))
@@ -370,7 +370,11 @@ export default function Skills() {
   }
   const exerciseCount = online ? catalog?.practice.size : 0
   const tags = ['全部', ...(exerciseCount ? ['带练习'] : []), ...new Set(searchable.map((s) => s.group))]
-  const list = skillSearch(total, query, (s) => lesson(s)?.title).filter(
+  const list = skillSearch(total, query, (s) =>
+    [lesson(s)?.title, (online || discover) && s.source === 'catalog' ? bundleWords(s.id) : '']
+      .filter(Boolean)
+      .join(' '),
+  ).filter(
     (v) =>
       (group === '全部' || (online && group === '带练习' ? !!lesson(v) : v.group === group)) &&
       (tab === '发现' ||
@@ -503,6 +507,13 @@ export default function Skills() {
                   </details>
                 )}
               </>
+            )}
+            {(online || discover) && catalog && group === '全部' && !!query.trim() && (
+              <Bundles
+                key={query}
+                catalog={catalog.skills}
+                matching={new Map(list.filter((s) => s.source === 'catalog').map((s, i) => [s.id, i]))}
+              />
             )}
             <div className="skill-grid">
               {list.map((s) => (

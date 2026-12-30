@@ -417,9 +417,8 @@ export function skillSearch(skills: Skill[], text: string, more?: (skill: Skill)
   const byScore = skills.map((skill) => {
     const name = normalize(skill.name)
     const alias = skillCommand(skill)
-    const terms = normalize(
-      [skill.id, alias, name, skill.group, skill.description, ...skill.examples, more?.(skill)].join(' '),
-    )
+    const main = normalize([skill.id, alias, name, skill.group, skill.description, more?.(skill)].join(' '))
+    const terms = main + ' ' + normalize(skill.examples.join(' '))
     const score =
       skill.id === q
         ? 6
@@ -429,9 +428,11 @@ export function skillSearch(skills: Skill[], text: string, more?: (skill: Skill)
             ? 4
             : name.includes(q)
               ? 3
-              : words.every((w) => terms.includes(w))
-                ? 1
-                : 0
+              : words.every((w) => main.includes(w))
+                ? 2
+                : words.every((w) => terms.includes(w))
+                  ? 1
+                  : 0
     return { skill, score }
   })
   return byScore

@@ -95,6 +95,13 @@ const collections = [
   ...generalBundles,
 ]
 type Collection = (typeof collections)[number]
+const topics = new Map<string, string>()
+for (const item of collections) {
+  for (const id of item.roles)
+    topics.set(id, [topics.get(id), item.title, item.caption].filter(Boolean).join(' '))
+}
+export const bundleWords = (id: string) => topics.get(id)
+
 function installable(item: Listing) {
   const old = skillById(item.id)
   return !old || (old.source === 'catalog' && (old.version ?? 0) < item.version)
@@ -105,15 +112,23 @@ const conflict = (item: Listing) => {
 }
 const listings = (items: Listing[], c: Collection) =>
   c.roles.flatMap((key) => items.filter((item) => item.id === key))
-export function Bundles({ catalog }: { catalog: Listing[] }) {
+export function Bundles({ catalog, matching }: { catalog: Listing[]; matching?: Map<string, number> }) {
   const [open, pick] = useState<Collection>()
   const [expanded, expand] = useState(false)
-  const available = collections.filter((c) => listings(catalog, c).length === c.roles.length)
+  const available = collections.filter(
+    (c) =>
+      (!matching || c.roles.some((id) => matching.has(id))) &&
+      listings(catalog, c).length === c.roles.length,
+  )
   if (!available.length) return null
+  if (matching) {
+    const rank = (c: Collection) => Math.min(...c.roles.map((id) => matching.get(id) ?? Infinity))
+    available.sort((a, b) => rank(a) - rank(b))
+  }
   return (
     <>
       <div className="ly-bundle-heading">
-        <strong>按任务安装</strong>
+        <strong>{matching ? '相关专题包' : '按任务安装'}</strong>
         {available.length > 4 && (
           <button className="text-btn" aria-expanded={expanded} onClick={() => expand(!expanded)}>
             {expanded ? '收起专题包' : '全部 ' + available.length + ' 个专题包'}
