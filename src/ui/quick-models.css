@@ -248,3 +248,15 @@
     font-size: 16px;
   }
 }
+@media (max-width: 375px) {
+  .ly-quick-model .modal-foot .text-btn svg,
+  .ly-quick-model .modal-foot .qm-effort > svg:first-child {
+    display: none;
+  }
+  .ly-quick-model .modal-foot .text-btn {
+    padding-inline: 2px;
+  }
+  .ly-quick-model .modal-foot .qm-effort {
+    padding-left: 0;
+  }
+}

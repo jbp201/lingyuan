@@ -44,7 +44,7 @@ import { pending, hasQueue } from '../core/prompt-queue'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import { builtin, commandSkill } from '../core/skills'
-import type { ChatEntry, ComposerMode, FileAccess, Skill } from '../core/types'
+import type { ChatEntry, ComposerMode, FileAccess, Skill, ModelSet } from '../core/types'
 import { isAndroid } from '../platform'
 import { IconButton, Mark, Spinner } from './primitives'
 import { Message } from './Thread'
@@ -53,6 +53,7 @@ import './project-assistant.css'
 
 const PromptQueue = lazy(() => import('./PromptQueue'))
 const ChooseSkill = lazy(() => import('./ChooseSkill'))
+const ModelSets = lazy(() => import('./ModelSets'))
 const QuickModels = lazy(() => import('./QuickModels'))
 const starters = [
   ['熟悉项目', '从项目入口开始，说明主要模块和运行方式，列出关键文件和依赖。'],
@@ -87,6 +88,11 @@ export function ProjectAssistant({
   const effort = t?.effort ?? draft.effort ?? defaultEffort
   const [thinking, setThinking] = useState(false)
   const [modelMenu, openModels] = useState(false)
+  const [sets, showSets] = useState(false)
+  const openSets = () => {
+    openModels(false)
+    showSets(true)
+  }
   const modelAnchor = useRef<HTMLButtonElement>(null)
   const [choosing, showSkills] = useState(false)
   const roleId = draft.role !== undefined ? draft.role : t ? t.skill : 'full-stack'
@@ -178,17 +184,23 @@ export function ProjectAssistant({
     else openModels(true)
   }
   useModelRequest(t, true, chooseModel)
+  const adopt = (setup: ModelSet) => {
+    if (t) patchThread(t.id, () => ({ effort: setup.effort }))
+    editCodeDraft({ mode: setup.mode, role: setup.skill ?? null, effort: setup.effort }, true)
+  }
   const commands = usePromptCommands({
+    preset: { code: true, adopt },
     field: area,
     thread: t,
     folder: project?.id,
     draft: draft.text,
-    disabled: !s || !project || locked || menu || modelMenu || thinking || choosing,
+    disabled: !s || !project || locked || menu || modelMenu || thinking || choosing || sets,
     skill: chooseRole,
     edit: (text) => editCodeDraft({ text, location: undefined }),
     access: { value: access, pick: pickAccess },
     actions: {
       model: chooseModel,
+      preset: openSets,
       skills: () => showSkills(true),
       effort: () => setThinking(true),
       files: onManageContext,
@@ -290,6 +302,21 @@ export function ProjectAssistant({
           draft={{ draft: draft.text, mode: draft.mode, attachments: [], skillId }}
         />
       )}
+      {sets && (
+        <Suspense fallback={null}>
+          <ModelSets
+            key={s.active}
+            code
+            thread={t}
+            draft={draft.nextBinding}
+            mode={draft.mode}
+            skill={skillId}
+            effort={effort}
+            close={() => showSets(false)}
+            pick={adopt}
+          />
+        </Suspense>
+      )}
       {modelMenu && (
         <Suspense fallback={null}>
           <QuickModels
@@ -300,6 +327,7 @@ export function ProjectAssistant({
             effort={effort}
             route={route}
             anchor={modelAnchor}
+            sets={openSets}
             close={() => openModels(false)}
             think={(choice) => {
               if (useProjectChat.getState().session?.active !== s.active || !projectReady(project)) return

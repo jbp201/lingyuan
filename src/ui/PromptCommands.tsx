@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 import {
   ArchiveRestore,
   BookOpen,
+  Bookmark,
   Layers3,
   Boxes,
   Check,
@@ -36,10 +37,11 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { data, toast } from '../core/app'
+import { data, safeError, toast } from '../core/app'
+import { modelTarget, pinModelSet } from '../core/quick-binding'
 import { fileAccessName, fileAccessOptions } from '../core/file-access'
 import { allSkills, commandSkill, skillCommand, skillSearch } from '../core/skills'
-import type { FileAccess, Skill, Thread } from '../core/types'
+import type { FileAccess, Skill, Thread, ModelSet } from '../core/types'
 import { useStopKeys } from './useStopKeys'
 import './prompt-commands.css'
 
@@ -50,10 +52,12 @@ type Item = {
   hint?: string
   pick: () => void
   skill?: boolean
+  preset?: boolean
   selected?: boolean
 }
 type Name =
   | 'model'
+  | 'preset'
   | 'effort'
   | 'context'
   | 'compact'
@@ -84,6 +88,7 @@ const labels: [Name, string, LucideIcon, string?][] = [
   ['context', '查看对话上下文', Layers3, '上下文 预算 用量 历史 context'],
   ['compact', '本机整理上下文', ArchiveRestore, '压缩 摘录 compact 整理'],
   ['write', '并排写作', NotebookPen, '文档 文稿 paper'],
+  ['preset', '常用组合', Bookmark, '配置 preset presets 常用 组合'],
   ['mode', '切换模式', Settings2, '规划 执行 仅对话'],
   ['attach', '添加附件', Paperclip, '上传 文件 upload'],
   ['web', '联网查证', Globe2, '联网 搜寻 online'],
@@ -102,10 +107,12 @@ type Props = {
   access?: { value: FileAccess; pick: (value: FileAccess) => void }
   actions: Actions
   skill?: (skill: Skill) => void
+  preset?: { code: boolean; adopt: (row: ModelSet) => void }
 }
 
-function commands({ actions, skill, access }: Props, query: string): Item[] {
-  const q = query.trim().toLowerCase()
+const normalize = (value: string) => value.trim().normalize('NFKC').toLowerCase()
+function commands({ actions, skill, access, preset, thread }: Props, query: string): Item[] {
+  const q = normalize(query)
   const items: Item[] = []
   for (const [code, title, icon, keywords] of labels) {
     const pick = actions[code]
@@ -142,6 +149,28 @@ function commands({ actions, skill, access }: Props, query: string): Item[] {
   }
   if (!access && actions.folder && ['permission', 'permissions', '文件权限', '权限', 'access'].includes(q))
     items.unshift({ code: 'folder', title: '先选择项目文件夹', icon: FolderOpen, pick: actions.folder })
+  const sets = data().modelSets
+  if (preset && q && sets?.length) {
+    const target = modelTarget(thread, preset.code)
+    const matches = sets
+      .filter((row) => normalize(row.name).includes(q))
+      .sort((a, b) => Number(normalize(b.name) === q) - Number(normalize(a.name) === q))
+      .slice(0, 6)
+      .map((row) => ({
+        code: 'preset-' + row.id,
+        title: row.name,
+        icon: Bookmark,
+        preset: true,
+        pick: () => {
+          pinModelSet(target, row)
+          preset.adopt(row)
+          toast('已切换到「' + row.name + '」')
+        },
+      }))
+    if (matches.length && normalize(matches[0].title) === q && !items.some((row) => row.code === q))
+      items.unshift(...matches)
+    else items.push(...matches)
+  }
   if (skill) {
     const favorites = new Set(data().favorites)
     const found = q ? skillSearch(allSkills(), query) : allSkills().filter((item) => favorites.has(item.id))
@@ -319,11 +348,19 @@ export function usePromptCommands(props: Props) {
       focus()
       return
     }
+    if (row.preset) {
+      try {
+        row.pick()
+      } catch (e) {
+        toast(safeError(e), 'alert')
+        return
+      }
+    }
     if (!independent) edit('')
     else hide(draft)
     reset()
-    row.pick()
-    if (options || row.skill) focus()
+    if (!row.preset) row.pick()
+    if (options || row.skill || row.preset) focus()
   }
   const submit = () => {
     if (!open) return false
@@ -475,7 +512,7 @@ export function usePromptCommands(props: Props) {
           aria-label={options ? '当前项目文件权限' : '快捷操作和技能'}
           id={identifier}
         >
-          {rows.map(({ code, icon: Icon, selected, skill, title, hint }, i) => (
+          {rows.map(({ code, icon: Icon, selected, skill, preset, title, hint }, i) => (
             <button
               key={code + '-' + i}
               type="button"
@@ -497,6 +534,10 @@ export function usePromptCommands(props: Props) {
               </span>
               {options ? (
                 selected && <Check size={16} />
+              ) : preset ? (
+                <kbd>
+                  <em>组合</em>
+                </kbd>
               ) : (
                 <kbd>
                   {skill && <em>技能</em>}/{code}

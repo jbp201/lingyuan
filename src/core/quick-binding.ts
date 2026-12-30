@@ -1,9 +1,11 @@
-import type { Binding, Thread } from './types'
+import type { Binding, ModelSet, Thread } from './types'
 import type { Model, Route, Token, StationSnapshot } from '../engine'
 import { availableModels, tokenIssue } from '../engine/catalog'
 import { account, bindingProblem, engine, stationBinding } from './models'
 import { data, id, patchThread, scope, show, threadById, ui, update } from './app'
-import { preferredProtocol } from './task-mode'
+import { preferredProtocol, requestRoute } from './task-mode'
+import { effectiveThinking } from '../engine/effort'
+import { skillById } from './skills'
 import { editCodeDraft, useProjectChat } from './project-chat'
 import { useCode } from './workspace'
 
@@ -27,7 +29,7 @@ export function modelTarget(thread: Thread | undefined, code: boolean): Destinat
       : (thread ? thread.workspace : screen.nextWorkspace)?.id,
   }
 }
-function current(target: Destination) {
+export function isModelTarget(target: Destination) {
   const screen = ui()
   const thread = threadById(target.tid)
   if (target.owner !== scope() || screen.page !== target.page || thread?.origin || (target.tid && !thread))
@@ -47,7 +49,7 @@ function current(target: Destination) {
   )
 }
 export function pinModel(target: Destination, key?: string) {
-  if (!current(target)) throw Error('对话或项目已切换，请在对应的输入框选择模型。')
+  if (!isModelTarget(target)) throw Error('对话或项目已切换，请在对应的输入框选择模型。')
   if (key) {
     const binding = data().bindings.find((b) => b.id === key)
     if (!binding) throw Error('原方案已移除，请重新选择。')
@@ -57,6 +59,32 @@ export function pinModel(target: Destination, key?: string) {
   if (target.tid) patchThread(target.tid, () => ({ chatBinding: key }))
   else if (target.page === 'code') editCodeDraft({ nextBinding: key })
   else show({ nextBinding: key })
+}
+
+export type SetRecipe = Pick<ModelSet, 'bindingId' | 'mode' | 'effort' | 'skill'>
+
+export function modelSetProblem(
+  s: SetRecipe,
+  binding: Option | undefined,
+  role: string | undefined,
+  snapshot?: StationSnapshot,
+) {
+  const route = binding?.stored?.route
+  if (!route) return '方案已移除'
+  if (binding?.issue) return binding.issue
+  if (s.skill && !role) return '技能已移除'
+  const actual = requestRoute(route, s.mode === 'auto' ? 'execute' : s.mode, snapshot)
+  return effectiveThinking(actual, s.effort) !== s.effort ? '原思考强度不可用' : ''
+}
+
+export function pinModelSet(target: Destination, row: ModelSet) {
+  if (!data().modelSets?.includes(row)) throw Error('组合已经变化，请重新选择。')
+  const binding = data().bindings.find((b) => b.id === row.bindingId)
+  const { snapshot } = account()
+  const option = binding && savedOptions([binding], snapshot)[0]
+  const problem = modelSetProblem(row, option, skillById(row.skill)?.name, snapshot)
+  if (problem) throw Error(problem + '。请到常用组合里更新。')
+  pinModel(target, row.bindingId)
 }
 
 export function routeKey(route: Route) {
@@ -76,6 +104,7 @@ export type Option = {
   id: string
   name: string
   detail: string
+  source?: string
   words: string
   issue?: string
   stored?: Binding
@@ -102,6 +131,7 @@ export function savedOptions(items: Binding[], s?: StationSnapshot): Option[] {
       id: binding.id,
       name,
       detail,
+      source: where,
       words: [name, detail, route.model].join(' ').toLowerCase(),
       stored: binding,
       issue: bindingProblem(binding, s) || undefined,
@@ -171,7 +201,7 @@ export async function fetchAllowed(snapshot: StationSnapshot, group: string, sig
 export function pinStation(target: Destination, catalog: AllowedModels, token: Token, choice: Model) {
   const latest = account().snapshot
   if (
-    !current(target) ||
+    !isModelTarget(target) ||
     account().reauth ||
     !latest?.profile ||
     !latest.sessionId ||

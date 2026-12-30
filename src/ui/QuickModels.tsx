@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useId, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, Gauge, RefreshCw, Search, Settings2, X } from 'lucide-react'
+import { Bookmark, Check, ChevronDown, Gauge, RefreshCw, Search, Settings2, X } from 'lucide-react'
 import { safeError, show, useData } from '../core/app'
 import type { Thread } from '../core/types'
 import { refreshAccount, useAccount } from '../core/models'
@@ -29,6 +29,7 @@ type Props = {
   route?: Route
   effort: Thinking
   think: (v: Thinking) => void
+  sets: () => void
   anchor: RefObject<HTMLButtonElement | null>
   close: () => void
 }
@@ -41,6 +42,7 @@ export default function QuickModels({
   route,
   effort,
   think,
+  sets,
   anchor,
   close,
 }: Props) {
@@ -220,6 +222,10 @@ export default function QuickModels({
               <ChevronDown size={13} />
             </label>
           )}
+          <button className="text-btn" type="button" onClick={sets}>
+            <Bookmark size={15} />
+            常用组合
+          </button>
           <button className="text-btn" type="button" onClick={manage}>
             <Settings2 size={15} />
             {reauth ? '重新登录' : '管理方案'}

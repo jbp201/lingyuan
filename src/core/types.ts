@@ -243,6 +243,14 @@ export type Thread = {
   /** The original device needs a fresh share on this particular pairing. */
   needsShare?: boolean
 }
+export type ModelSet = {
+  id: string
+  name: string
+  bindingId: string
+  skill?: string
+  effort: Thinking
+  mode: ComposerMode
+}
 export type Binding = { id: string; name: string; route: Route; created: number }
 export type Skill = {
   id: string
@@ -279,6 +287,7 @@ export type Data = {
   skills: Skill[]
   activeBinding: string
   bindings: Binding[]
+  modelSets?: ModelSet[]
   flows: Flow[]
   taskForms: Pattern[]
   homePins?: string[]

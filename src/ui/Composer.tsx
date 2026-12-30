@@ -95,13 +95,14 @@ import { chooseFiles as chooseProjectFiles, choosePaper, chooseSide } from '../w
 import { openChatRepository } from '../code/repository/agent/Entry'
 import { profiles } from '../guides/specialists'
 import { stepMode } from '../plans/state'
-import type { Skill, Thread, ComposerMode } from '../core/types'
+import type { Skill, Thread, ComposerMode, ModelSet } from '../core/types'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import type { StudioSummary } from '../studio/contract'
 import { isAndroid, isDesktop, platform } from '../platform'
 import { icons } from './navigation'
 import { Empty, IconButton, Modal, Row, Spinner, errorCaption } from './primitives'
 
+const ModelSets = lazy(() => import('./ModelSets'))
 const QuickModels = lazy(() => import('./QuickModels'))
 const ChooseSkill = lazy(() => import('./ChooseSkill'))
 const ChatSearch = lazy(() => import('../knowledge/ChatSearch'))
@@ -251,6 +252,11 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   const activeCode = thread ? thread.workspace : nextWorkspace
   const privacy = useThreadPrivacy(thread)
   const [modelMenu, openModels] = useState(false)
+  const [sets, showSets] = useState(false)
+  const openSets = () => {
+    openModels(false)
+    showSets(true)
+  }
   const modelAnchor = useRef<HTMLButtonElement>(null)
   const [windowAccess, allowWindow] = useState(false)
   const [targets, reviewTargets] = useState<{ thread: string; items: Editable[] }>()
@@ -506,13 +512,19 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   const repository =
     isDesktop && activeCode && /^[a-f0-9]{64}$/i.test(activeCode.id) ? activeCode : undefined
+  const adopt = (setup: ModelSet) => {
+    quick(setup.mode)
+    updateEffort(setup.effort)
+    show({ skillId: setup.skill })
+  }
   const commands = usePromptCommands({
+    preset: { code: false, adopt },
     thread,
     field: area,
     folder: activeCode?.id,
     draft,
     edit: (value) => show({ draft: value }),
-    disabled: isRemote || loading || !!menu || mention.shown || modelMenu,
+    disabled: isRemote || loading || !!menu || mention.shown || modelMenu || sets,
     access: activeCode && {
       value: fileAccess(activeCode.access),
       pick: (access) => {
@@ -523,6 +535,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     },
     actions: {
       model: switchModel,
+      preset: openSets,
       effort: () => setMenu('options'),
       mode: () => setMenu('mode'),
       skills: () => setMenu('skills'),
@@ -895,6 +908,21 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
           />
         </Suspense>
       )}
+      {sets && !isRemote && (
+        <Suspense fallback={null}>
+          <ModelSets
+            key={thread?.id ?? 'draft'}
+            thread={thread}
+            project={project}
+            draft={nextBinding}
+            mode={mode}
+            skill={skillId}
+            effort={effort}
+            close={() => showSets(false)}
+            pick={adopt}
+          />
+        </Suspense>
+      )}
       {modelMenu && !isRemote && (
         <Suspense fallback={null}>
           <QuickModels
@@ -905,6 +933,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
             route={promptRoute}
             effort={effort}
             think={updateEffort}
+            sets={openSets}
             anchor={modelAnchor}
             close={() => {
               openModels(false)
