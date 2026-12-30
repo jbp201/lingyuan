@@ -424,7 +424,7 @@ export default function Skills() {
           <div>
             <small>LINGYUAN SKILLS</small>
             <h1>技能市场</h1>
-            {compact && !forms ? controls : <p>按任务挑选专业搭档</p>}
+            {compact && !forms ? controls : null}
             <button aria-label="组合为工作流" onClick={() => go('workflow')}>
               <Workflow size={16} />
               {compact ? '工作流' : '组合为工作流'}
@@ -477,7 +477,12 @@ export default function Skills() {
                 />
               </div>
             </div>
-            {tab === '发现' && group === '全部' && !query.trim() && <Shortcuts open={prepare} />}
+            {tab === '发现' && group === '全部' && !query.trim() && (
+              <details className="ly-market-extra">
+                <summary>快速填写任务单</summary>
+                <Shortcuts open={prepare} />
+              </details>
+            )}
             {online && (
               <>
                 <div className="section-line">
@@ -491,7 +496,12 @@ export default function Skills() {
                   </button>
                 </div>
                 {errorCaption(error)}
-                {catalog && group === '全部' && !query.trim() && <Bundles catalog={catalog.skills} />}
+                {catalog && group === '全部' && !query.trim() && (
+                  <details className="ly-market-extra">
+                    <summary>按专题批量安装</summary>
+                    <Bundles catalog={catalog.skills} />
+                  </details>
+                )}
               </>
             )}
             <div className="skill-grid">
@@ -501,7 +511,7 @@ export default function Skills() {
                     <SkillIcon skill={s} size={23} />
                     <strong>{s.name}</strong>
                     <small>{s.description}</small>
-                    {online && lesson(s) && (
+                    {online && group === '带练习' && lesson(s) && (
                       <span className="ly-practice-checkpoint">
                         <BookOpenCheck size={14} /> {lesson(s)?.title}
                       </span>
@@ -643,12 +653,15 @@ export default function Skills() {
               <p className="footnote">当前账号已有同名个人指令。可先保存独立副本，不会改动个人技能。</p>
             )}
             {activeLesson && !conflict(pick) && (
-              <PracticePanel
-                key={pick.id}
-                exercise={activeLesson}
-                before={installable(pick) ? (skillById(pick.id) ? '更新并' : '安装并') : ''}
-                act={startPractice}
-              />
+              <details className="fold">
+                <summary>练习与材料</summary>
+                <PracticePanel
+                  key={pick.id}
+                  exercise={activeLesson}
+                  before={installable(pick) ? (skillById(pick.id) ? '更新并' : '安装并') : ''}
+                  act={startPractice}
+                />
+              </details>
             )}
             {[
               'translate',
@@ -762,14 +775,14 @@ export default function Skills() {
               </div>
             )}
             {pick.examples.length > 0 && (
-              <>
-                <h3 className="section-title">{installable(pick) ? '安装并体验' : '试试这样问'}</h3>
+              <details className="fold">
+                <summary>示例问法</summary>
                 <div className="group-list">
                   {pick.examples.map((ex, i) => (
                     <Row key={i} title={ex} onClick={() => handleSkill(pick, ex)} />
                   ))}
                 </div>
-              </>
+              </details>
             )}
             <details className="fold">
               <summary>查看完整指令</summary>

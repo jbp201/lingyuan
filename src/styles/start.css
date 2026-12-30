@@ -5,10 +5,80 @@
 }
 .workspace .ly-start .home-inner {
   width: min(var(--measure), calc(100% - 72px));
-  padding: clamp(58px, 18dvh, 210px) 0 44px;
+  padding: clamp(58px, 21dvh, 220px) 0 44px;
   display: flex;
   flex-direction: column;
-  gap: clamp(38px, 6vh, 68px);
+  gap: clamp(16px, 3vh, 30px);
+}
+.workspace .ly-start[data-blank='true']:not(.ly-start-touch) .home-inner {
+  padding-top: clamp(74px, 25dvh, 313px);
+}
+.ly-start-shelf:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.ly-start-shelf #ly-start-tools[hidden] {
+  display: none !important;
+}
+.ly-start .ly-start-shelf .ly-shelf-heading .ly-tour-intro {
+  width: auto;
+  background: none;
+  flex-wrap: nowrap;
+}
+.ly-start .ly-start-shelf .ly-shelf-heading .ly-tour-intro .ly-tour-open {
+  flex: none;
+  font-weight: 500;
+  flex-wrap: nowrap;
+}
+.ly-start .ly-start-shelf .ly-shelf-heading .ly-tour-open span {
+  display: inline;
+}
+.ly-shelf-heading .ly-tour-intro {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-shelf-heading .ly-tour-intro button {
+  background: transparent;
+}
+.ly-shelf-heading .ly-tour-open {
+  gap: 6px;
+  padding-inline: 3px;
+}
+.ly-shelf-heading .ly-tour-open svg:first-child {
+  color: var(--muted);
+}
+.ly-shelf-heading .ly-tour-intro .ly-tour-close {
+  width: 28px;
+  min-width: 28px;
+}
+.ly-shelf-heading .ly-shelf-disclose {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.ly-home-skills {
+  margin-top: 8px;
+}
+.ly-market-extra {
+  margin: 5px 0 14px;
+}
+.ly-home-skills summary,
+.ly-market-extra summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 34px;
+}
+.ly-home-skills .ly-start-actions {
+  justify-content: flex-start;
+  margin-top: 5px;
+}
+.ly-home-skills .ly-start-actions button {
+  max-width: 100%;
+}
+.ly-start-shelf .ly-start-help {
+  margin-block: 12px;
 }
 .ly-start .ly-start-main {
   position: relative;
@@ -16,10 +86,10 @@
   z-index: 6;
 }
 .workspace .ly-start .home-hero {
-  padding: 0 0 29px;
+  padding: 0 0 23px;
 }
 .workspace .ly-start .home-hero h1 {
-  font-size: clamp(26px, 2.45vw, 33px);
+  font-size: clamp(23px, 2.25vw, 30px);
   font-weight: 615;
   letter-spacing: -0.035em;
   line-height: 1.35;
@@ -95,8 +165,8 @@
   gap: 20px;
 }
 .ly-start-shelf {
-  border-top: 1px solid var(--divider);
-  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
 }
 .ly-shelf-heading,
 .ly-shelf-disclose,

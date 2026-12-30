@@ -10,12 +10,13 @@ import {
 } from 'lucide-react'
 import HomePins, { useHomeLibrary } from './HomePins'
 import { useHomePins } from './pins'
-import { go, show, useData, useUI, scope, openPlan } from '../core/app'
+import { go, show, useData, useUI, ui, scope, openPlan } from '../core/app'
 import { usePlannerStatus } from '../planner/status'
 import { PlannerCompact } from '../planner/PlannerCompact'
 import { skillById } from '../core/skills'
-import { Composer, invokeSkill } from './Composer'
+import { Composer } from './Composer'
 import { DeviceActions } from './DeviceActions'
+import { useDraftList } from '../core/drafts'
 import { DraftShelf } from './DraftShelf'
 import { Attention, ContinueWork } from './Continuity'
 import { defaultLayout, modes, promptNames, shortcut, starters } from './layout'
@@ -25,6 +26,7 @@ import { useMedia } from './media'
 import TourCard from '../onboarding/TourCard'
 import { CaptureShortcuts, PhoneStarters } from '../mobile/CaptureShortcuts'
 
+/** Switching a shortcut in an open draft must not reset its folder, text or materials. */
 function StartActions({ role }: { role: ReturnType<typeof skillById> }) {
   const layout = useData((s) => s.layout) || defaultLayout
   const favorites = useData((s) => s.favorites)
@@ -32,29 +34,37 @@ function StartActions({ role }: { role: ReturnType<typeof skillById> }) {
     .map(skillById)
     .filter((s) => !!s)
     .slice(0, 4)
+  const select = (id: string, prompt?: string) => {
+    const draft = ui().draft
+    show({ skillId: id, ...(prompt ? { draft: [draft, prompt].filter(Boolean).join('\n\n') } : {}) })
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer]')?.focus())
+  }
+  const examples = role
+    ? [...new Set([starters[role.id], ...role.examples].filter(Boolean))].slice(0, 4)
+    : []
+  if (role && !examples.length) return null
   return (
-    <div className="ly-start-actions" aria-label={role ? '常用问题' : '从常用角色开始'}>
-      {role
-        ? role.examples.slice(0, 3).map((prompt) => (
-            <button key={prompt} onClick={() => invokeSkill(role, prompt)} title={prompt}>
-              <span>{prompt}</span>
-              <ArrowUpRight size={14} />
-            </button>
-          ))
-        : choices.map((skill) => {
-            const Icon = icons[skill.icon] || BookOpenText
-            return (
-              <button
-                key={skill.id}
-                title={skill.name}
-                onClick={() => invokeSkill(skill, starters[skill.id] || skill.examples[0])}
-              >
-                <Icon size={16} />
-                <span>{promptNames[skill.id] || skill.name}</span>
+    <details className="ly-home-skills" key={role?.id || 'skills'}>
+      <summary>{role ? '示例问法' : '常用技能'}</summary>
+      <div className="ly-start-actions" aria-label={role ? '常用问题' : '常用技能'}>
+        {role
+          ? examples.map((prompt) => (
+              <button key={prompt} onClick={() => select(role.id, prompt)} title={prompt}>
+                <span>{prompt}</span>
+                <ArrowUpRight size={14} />
               </button>
-            )
-          })}
-    </div>
+            ))
+          : choices.map((skill) => {
+              const Icon = icons[skill.icon] || BookOpenText
+              return (
+                <button key={skill.id} title={skill.name} onClick={() => select(skill.id)}>
+                  <Icon size={16} />
+                  <span>{promptNames[skill.id] || skill.name}</span>
+                </button>
+              )
+            })}
+      </div>
+    </details>
   )
 }
 
@@ -68,27 +78,29 @@ export function Home() {
   const [managing, manage] = useState(false)
   const index = useHomeLibrary(managing || layout.showRecent || fixed.length > 0)
   const due = usePlannerStatus((s) => s.overdue + s.today)
-  const narrow = useMedia('(max-width: 760px)')
+  const narrow = useMedia('(max-width:760px)')
   const mobile = isAndroid || narrow
-  const [expanded, expand] = useState<boolean>()
-  const expandedNow = expanded ?? layout.preset !== 'daily'
-  const hasHistory = useData((s) => s.threads.some((t) => !t.archived))
-  const label = role?.name || folder?.name || space?.title
+  const [expanded, expand] = useState(false)
+  const empty = useData((s) => !s.threads.some((t) => !t.archived))
+  const label = role?.name || space?.title || '新对话'
+  const hasDraft = useDraftList((s) => s.items.some((item) => item.key !== 'start'))
+  const first = empty && !role && !folder && !project && !fixed.length && !hasDraft
   return (
-    <div className={'home-surface ly-start' + (mobile ? ' ly-start-touch' : '')} data-role={!!role}>
+    <div
+      className={'home-surface ly-start' + (mobile ? ' ly-start-touch' : '')}
+      data-role={!!role}
+      data-blank={first}
+    >
       <div className="home-inner">
         <div className="ly-start-main">
           <div className="home-hero">
-            <h1 title={label}>{label || (mobile ? '新对话' : '准备做什么？')}</h1>
-            {role && <p>{role.description}</p>}
+            <h1 title={role?.description || label}>{label}</h1>
           </div>
           {mobile ? <CaptureShortcuts /> : <Composer />}
-          {(!mobile || role) && <StartActions role={role} />}
         </div>
         <div className="ly-start-library">
           <Attention />
           <DeviceActions home />
-          {mobile && !hasHistory && !role && !fixed.length && <PhoneStarters />}
           {(!!fixed.length || managing) && (
             <HomePins
               pins={fixed}
@@ -99,71 +111,96 @@ export function Home() {
             />
           )}
           {layout.showAgenda && due > 0 && <PlannerCompact scope={scope()} open={openPlan} />}
-          {layout.showRecent && <ContinueWork index={index || []} limit={mobile ? 3 : 5} />}
-          <section className="ly-start-shelf">
+          {layout.showRecent && (
+            <ContinueWork
+              key={folder?.id || project || 'all'}
+              index={index || []}
+              limit={mobile ? 3 : 4}
+              folder={folder?.id}
+              project={project}
+            />
+          )}
+          <section className="ly-start-shelf" data-open={expanded}>
             <div className="ly-shelf-heading">
               <button
                 type="button"
                 className="ly-shelf-disclose"
-                aria-expanded={expandedNow}
+                aria-expanded={expanded}
                 aria-controls="ly-start-tools"
-                onClick={() => expand(!expandedNow)}
+                onClick={() => expand(!expanded)}
               >
-                {expandedNow ? <ChevronDown size={16} /> : <ChevronRight size={16} />} 常用工具
+                {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}常用工具
               </button>
               <div className="row">
                 <DraftShelf small />
-                <button
-                  className="text-btn subtle"
-                  aria-label="管理首页固定项"
-                  title="管理首页固定项"
-                  onClick={() => manage(true)}
-                >
-                  <Pin size={15} />
-                  <span>固定</span>
-                </button>
-                <button
-                  className="text-btn subtle"
-                  aria-label="编辑常用工具"
-                  title="编辑常用工具"
-                  onClick={() => show({ activeDialog: 'layout' })}
-                >
-                  <SlidersHorizontal size={15} />
-                  <span>编辑</span>
-                </button>
-                <button className="text-btn subtle ly-shelf-all" onClick={() => go('tools')}>
-                  所有工具 <ArrowUpRight size={14} />
-                </button>
+                {expanded && (
+                  <>
+                    <button
+                      className="text-btn subtle"
+                      aria-label="管理首页固定项"
+                      title="管理首页固定项"
+                      onClick={() => manage(true)}
+                    >
+                      <Pin size={15} />
+                      <span>固定</span>
+                    </button>
+                    <button
+                      className="text-btn subtle"
+                      aria-label="编辑常用工具"
+                      title="编辑常用工具"
+                      onClick={() => show({ activeDialog: 'layout' })}
+                    >
+                      <SlidersHorizontal size={15} />
+                      <span>编辑</span>
+                    </button>
+                    <button className="text-btn subtle ly-shelf-all" onClick={() => go('tools')}>
+                      所有工具
+                      <ArrowUpRight size={14} />
+                    </button>
+                  </>
+                )}
+                {!expanded && first && <TourCard />}
               </div>
             </div>
-            <div className="ly-start-links" id="ly-start-tools" hidden={!expandedNow}>
-              {layout.quick.map((key) => {
-                const tool = shortcut(key)
-                if (!tool) return null
-                return (
-                  <button key={key} type="button" onClick={tool.open}>
-                    <tool.icon size={18} />
-                    <span>{tool.title}</span>
-                    <small>{tool.desc}</small>
-                    <ChevronRight size={14} />
-                  </button>
-                )
-              })}
+            <div id="ly-start-tools" hidden={!expanded}>
+              <div className="ly-start-links">
+                {layout.quick.map((key) => {
+                  const tool = shortcut(key)
+                  if (!tool) return null
+                  return (
+                    <button type="button" key={key} onClick={tool.open}>
+                      <tool.icon size={18} />
+                      <span>{tool.title}</span>
+                      <small>{tool.desc}</small>
+                      <ChevronRight size={14} />
+                    </button>
+                  )
+                })}
+              </div>
+              {expanded && (
+                <>
+                  <StartActions role={role} />
+                  {mobile && (
+                    <details className="ly-home-skills">
+                      <summary>常用任务</summary>
+                      <PhoneStarters />
+                    </details>
+                  )}
+                  <nav className="ly-start-help" aria-label="帮助与练习">
+                    <button onClick={() => show({ activeDialog: 'manual' })}>
+                      <BookOpenText size={15} />
+                      使用手册
+                    </button>
+                    <button onClick={() => go('samples')}>
+                      <GraduationCap size={16} />
+                      练习材料
+                    </button>
+                  </nav>
+                  <TourCard />
+                </>
+              )}
             </div>
           </section>
-          {!role && <TourCard />}
-          {!mobile && !hasHistory && !role && (
-            <nav className="ly-start-help" aria-label="第一次使用">
-              <button onClick={() => show({ activeDialog: 'manual' })}>
-                <BookOpenText size={15} />
-                使用手册
-              </button>
-              <button onClick={() => go('samples')}>
-                <GraduationCap size={16} />
-                练习材料
-              </button>
-            </nav>
-          )}
         </div>
       </div>
       {mobile && (

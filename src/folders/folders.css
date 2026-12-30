@@ -55,6 +55,36 @@
   color: var(--muted);
   -webkit-app-region: no-drag;
 }
+.lyf-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex: none;
+  min-width: 0;
+  border-radius: 8px;
+}
+.workspace .compose-actions .lyf-split .lyf-trigger {
+  padding-right: 4px;
+}
+.lyf-dropdown {
+  color: var(--muted);
+  border-radius: 6px;
+  width: 23px;
+  min-height: 33px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lyf-dropdown:hover,
+.lyf-split .lyf-trigger:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+@container compose (max-width:445px) {
+  .lyf-split {
+    display: none;
+  }
+}
 .lyf-trigger[data-ready='true'] {
   color: var(--accent);
   background: var(--accent-soft);

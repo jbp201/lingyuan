@@ -319,6 +319,7 @@ function Nav() {
   )
 }
 function Top({ settingUp }: { settingUp: boolean }) {
+  const shortRail = useUI((s) => s.compact)
   const preset = useData((s) => s.layout?.preset) || 'daily'
   const page = useUI((s) => s.page)
   const active = useUI((s) => s.thread)
@@ -391,10 +392,12 @@ function Top({ settingUp }: { settingUp: boolean }) {
           </>
         ) : (
           <>
-            <button className="text-btn mobile-hide" onClick={() => go('tools')}>
-              <Grid2x2 size={16} />
-              工具箱
-            </button>
+            {shortRail && (
+              <button className="text-btn mobile-hide" onClick={() => go('tools')}>
+                <Grid2x2 size={16} />
+                工具箱
+              </button>
+            )}
             <IconButton
               label="对话文件"
               icon={Files}

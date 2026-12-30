@@ -35,11 +35,13 @@ export function FolderButton({
   thread,
   projectId,
   compact,
+  direct,
   className = '',
 }: {
   thread?: Thread
   projectId?: string
   compact?: boolean
+  direct?: boolean
   className?: string
 }) {
   const { selected, active, pending, status } = useFolderState(thread)
@@ -47,6 +49,33 @@ export function FolderButton({
   const label = selected
     ? selected.name + (active ? ' · 已打开' : status === 'reopen' ? ' · 可重开' : ' · 需重新授权')
     : '选择项目文件夹'
+  if (isDesktop && direct && !selected)
+    return (
+      <span className="lyf-split">
+        <button
+          type="button"
+          className={'lyf-trigger ' + className}
+          aria-label="选择项目文件夹"
+          title="从电脑选择文件夹"
+          disabled={pending}
+          onClick={() => void chooseFolder({ threadId: thread?.id, projectId, intent: 'bind' })}
+        >
+          <FolderOpen size={16} />
+          <span>项目文件夹</span>
+        </button>
+        <button
+          type="button"
+          aria-label="最近文件夹和内置项目"
+          title="最近文件夹、内置项目与导入"
+          className="lyf-dropdown"
+          aria-haspopup="dialog"
+          disabled={pending}
+          onClick={() => openFolders({ threadId: thread?.id, projectId })}
+        >
+          <ChevronDown size={13} />
+        </button>
+      </span>
+    )
   return (
     <button
       type="button"
@@ -239,7 +268,7 @@ export function FolderList({ projectId, onNavigate }: ListProps = {}) {
         type="button"
         className="lyf-empty-action"
         disabled={pending}
-        onClick={() => openFolders({ intent: 'new', projectId, onNavigate })}
+        onClick={() => void chooseFolder({ intent: 'new', projectId, onNavigate })}
       >
         <FolderOpen size={15} /> {isDesktop ? '打开其他文件夹' : '打开其他项目'}
       </button>

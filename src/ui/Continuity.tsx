@@ -37,11 +37,30 @@ export function Attention() {
   )
 }
 const labels = ['全部', '对话', '作品'] as const
-export function ContinueWork({ index, limit = 5 }: { index: Result[]; limit?: number }) {
-  const works = index.filter((r) => r.group === '作品')
+export function ContinueWork({
+  index,
+  limit = 5,
+  folder,
+  project,
+}: {
+  index: Result[]
+  limit?: number
+  folder?: string
+  project?: string
+}) {
   const [view, pick] = useState<(typeof labels)[number]>('全部')
   const threads = useTasks()
-  const recent = newest(threads.filter((t) => !t.archived))
+  const relevant = threads.filter(
+    (t) => !t.archived && (!folder || t.workspace?.id === folder) && (!project || t.project === project),
+  )
+  const linked =
+    folder || project
+      ? new Set(
+          relevant.flatMap((t) => t.entries.flatMap((e) => (e.artifacts || []).map((a) => 'work/' + a.id))),
+        )
+      : undefined
+  const works = index.filter((r) => r.group === '作品' && (!linked || linked.has(r.key)))
+  const recent = newest(relevant)
     .slice(0, 8)
     .map((t) => {
       const running = busy(t)
@@ -63,14 +82,15 @@ export function ContinueWork({ index, limit = 5 }: { index: Result[]; limit?: nu
         open: () => openThread(t.id),
       }
     })
-  const rows = [...(view === '作品' ? [] : recent), ...(view === '对话' ? [] : works)]
+  const current = works.length && recent.length ? view : '全部'
+  const rows = [...(current === '作品' ? [] : recent), ...(current === '对话' ? [] : works)]
     .sort((a, b) => (b.at || 0) - (a.at || 0))
     .slice(0, limit)
   if (!recent.length && !works.length) return null
   return (
     <section className="home-recent">
       <div className="launch-title">
-        <h2>继续工作</h2>
+        <h2>{folder || project ? '项目最近记录' : '继续工作'}</h2>
         {!!works.length && !!recent.length && (
           <div className="ly-recents-tabs">
             {labels.map((v) => (
@@ -80,8 +100,8 @@ export function ContinueWork({ index, limit = 5 }: { index: Result[]; limit?: nu
             ))}
           </div>
         )}
-        <button className="text-btn subtle" onClick={() => go(view === '作品' ? 'studio' : 'tasks')}>
-          {view === '作品' ? '科研办公' : '全部任务'}
+        <button className="text-btn subtle" onClick={() => go(current === '作品' ? 'studio' : 'tasks')}>
+          {current === '作品' ? '科研办公' : '全部任务'}
           <ArrowUpRight size={14} />
         </button>
       </div>

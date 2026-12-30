@@ -159,6 +159,45 @@
   color: var(--text);
   min-width: 58px;
 }
+.workspace .compose-actions .model-switch .ly-model-group {
+  display: inline;
+  color: var(--muted);
+  font-size: inherit;
+}
+.workspace .compose-actions .lyf-split .lyf-trigger {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-left: 6px;
+}
+.workspace .compose-actions .lyf-split .lyf-trigger:hover {
+  background: var(--hover);
+}
+.workspace .compose-actions .lyf-split .lyf-dropdown {
+  width: 22px;
+  min-height: 34px;
+}
+@container compose (max-width:840px) {
+  .workspace .compose-actions .ly-computer-entry > span,
+  .workspace .compose-actions .ly-skill-entry > span {
+    display: none;
+  }
+  .workspace .compose-actions :is(.ly-computer-entry, .ly-skill-entry) {
+    width: 32px;
+    justify-content: center;
+    padding: 0;
+  }
+}
+@container compose (max-width:735px) {
+  .workspace .compose-actions .model-switch .ly-model-group {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .compose-actions .model-switch .ly-model-group {
+    display: none;
+  }
+}
 .workspace .compose-actions .model-switch > svg {
   flex: none;
   color: var(--muted);

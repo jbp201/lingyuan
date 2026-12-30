@@ -57,6 +57,7 @@ import { peerKey } from '../sync/wire'
 import { beginSend } from './Reach'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { CodeScope } from './CodeScope'
+import { Blocks } from 'lucide-react'
 import { FolderButton } from '../folders'
 import { AlbumInput, CameraAction } from '../mobile/CaptureShortcuts'
 import { takePhoto } from '../mobile/photo'
@@ -994,12 +995,12 @@ export function Composer({ thread }: { thread?: Thread }) {
                     : linked
                       ? '提问后先从已选资料里找证据…'
                       : activeCode
-                        ? '输入 @ 引用项目文件，可指定行号'
+                        ? '描述任务，输入 @ 选择文件'
                         : thread
                           ? '继续提问…'
                           : touch
                             ? '发消息或交代任务'
-                            : '描述任务，@ 引用资料，/ 选择技能'
+                            : '发消息或交代任务'
         }
         aria-label="输入任务"
         onChange={(e) => {
@@ -1064,15 +1065,21 @@ export function Composer({ thread }: { thread?: Thread }) {
               <ChevronDown size={13} />
             </button>
             <button
-              className="tool-btn wide-tool"
+              className="tool-btn wide-tool ly-skill-entry"
+              aria-label="选择技能"
               title="选择技能"
               onClick={() => setMenu(menu === 'skills' ? undefined : 'skills')}
             >
-              <Sparkles size={15} />
-              技能
+              <Blocks size={15} />
+              <span>技能</span>
             </button>
             {!analysis && !activeCode && (
-              <FolderButton className="wide-tool" thread={thread} projectId={thread?.project ?? project} />
+              <FolderButton
+                direct={!touch}
+                className="wide-tool"
+                thread={thread}
+                projectId={thread?.project ?? project}
+              />
             )}
             {showWindows && !ownsWindow && !analysis && !working && (
               <button
@@ -1122,22 +1129,34 @@ export function Composer({ thread }: { thread?: Thread }) {
               className="tool-btn model-switch"
               onClick={() => show({ activeDialog: reauth ? 'login' : 'route' })}
               title="切换模型"
-              aria-description={binding ? applyLabels[plan.source] + ' · ' + binding.name : plan.problem}
+              aria-description={
+                binding
+                  ? [
+                      applyLabels[plan.source],
+                      binding.name,
+                      binding.route.kind === 'station' ? binding.route.group : '',
+                      binding.route.model,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : plan.problem
+              }
             >
               <span>
-                {reauth
-                  ? '重新登录'
-                  : plan.problem
-                    ? '更换方案'
-                    : binding
-                      ? (plan.source === 'default'
-                          ? ''
-                          : plan.source === 'thread'
-                            ? '对话 · '
-                            : '项目 · ') +
-                        (binding.route.kind === 'station' ? binding.route.group + ' · ' : '') +
-                        binding.route.model
-                      : '连接模型'}
+                {reauth ? (
+                  '重新登录'
+                ) : plan.problem ? (
+                  '更换方案'
+                ) : binding ? (
+                  <>
+                    {binding.route.kind === 'station' && (
+                      <span className="ly-model-group">{binding.route.group} · </span>
+                    )}
+                    {binding.route.model}
+                  </>
+                ) : (
+                  '连接模型'
+                )}
               </span>
               <ChevronDown size={14} />
             </button>
