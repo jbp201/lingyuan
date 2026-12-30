@@ -163,6 +163,17 @@ export async function runAgent(
       /* A detached observer must not replay a tool or a model call. */
     }
   }
+  // Local persistence errors are reported by the storage layer. They do
+  // not invalidate a completed action or trigger a duplicate invocation.
+  const checkpoint = options.checkpoint
+    ? async () => {
+        try {
+          await options.checkpoint?.()
+        } catch {
+          /* observer failure */
+        }
+      }
+    : undefined
   const history: Exchange[] = []
   const seen = new Set<string>()
   const advise = watchRepetition()
@@ -331,6 +342,7 @@ export async function runAgent(
                 publish,
                 secret,
                 outputChars: 2048,
+                checkpoint,
                 approve: options.approve ?? host.approve,
               },
             )
@@ -391,6 +403,7 @@ export async function runAgent(
           signal,
           publish,
           outputChars,
+          checkpoint,
           secret,
           approve: options.approve ?? host.approve,
         })

@@ -379,6 +379,8 @@ export interface RunOptions {
   draftFromText?: (text: string) => ReplyDraft | undefined
   signal?: AbortSignal
   onEvent?: (event: RunEvent) => void
+  /** Persist the current local task at an action boundary without replaying it. */
+  checkpoint?: () => Promise<void>
   tools?: readonly Tool[]
   approve?: Approve
 }

@@ -104,6 +104,7 @@ export interface Invocation {
   tools: Map<string, Tool>
   approve?: Approve
   publish: (entry: AuditEntry) => void
+  checkpoint?: () => Promise<void>
   outputChars: number
   secret: string
 }
@@ -196,6 +197,9 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     }
     entry.status = 'running'
     publish({ ...entry })
+    // A power loss after the side effect but before its receipt should be
+    // seen as uncertain, never as a pristine, unapproved request.
+    if (risk !== 'read' && env.checkpoint) await interruptible(env.checkpoint(), signal)
     check(signal)
     const result = await interruptible(
       tool.execute(args, { ...context, prepared: proposal?.prepared }),
@@ -218,5 +222,12 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     return finish('error', errorText(error, [secret]))
   } finally {
     dispose(proposal)
+    if (
+      env.checkpoint &&
+      !signal.aborted &&
+      entry.endedAt &&
+      (entry.decision || (entry.name === 'update_progress' && entry.status === 'success'))
+    )
+      await env.checkpoint()
   }
 }

@@ -335,6 +335,7 @@ function localDecision(
       state: 'review',
       approval: { runId, id, round, risk, summary, detail, name, at: Date.now() },
     })
+    void saveLocal().catch(() => {})
     notifyThread(tid, true)
     remind('灵元 · 等待确认', '有一项操作需要你审核。', 'thread', tid)
   })
@@ -932,6 +933,7 @@ async function run(
     ],
   }))
   notifyThread(tid)
+  void saveLocal().catch(() => {})
   const { messages, materials, references, evidence, contextSources, contextNote } =
     user.writing || direct
       ? {
@@ -1315,6 +1317,7 @@ async function run(
             ? toolsForStep(tools, user.planStep, materials.length > 0)
             : pythonTurnTools(focusOutput(autoPalette(tools, user, !!work), user)),
         onEvent,
+        checkpoint: () => (current() ? saveLocal() : Promise.resolve()),
         measureContext: !!contextSources,
         supplement: (round) => (current() ? supplementFor(tid, runId, round) : undefined),
         onlyReply: !!user.onlyReply,
@@ -1486,6 +1489,7 @@ export function forkThread(thread: Thread, entry?: string) {
       paperHits: undefined,
       paperChecks: undefined,
       consult: undefined,
+      interrupted: undefined,
       ...(m.consultOnly && m.role === 'assistant' ? { info: '成员意见可在原对话中查看。' } : {}),
       plan: copyPlan(m.plan, ids),
       materialRefs: m.materialRefs?.map((r) => ({ ...r, entry: ids.get(r.entry) ?? r.entry })),

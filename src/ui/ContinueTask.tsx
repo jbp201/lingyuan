@@ -41,7 +41,7 @@ export default function ContinueTask({
   const prepare = () => {
     if (!text.trim()) return
     if (edit) {
-      edit({ ...source, text: text.trim(), mode })
+      edit({ ...source, text: text.trim(), mode, composerMode: mode })
     } else {
       if (ui().thread !== thread.id) return
       saveAside(thread.id)
