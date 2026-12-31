@@ -138,6 +138,7 @@ import { RemoteStrip, WorkTile } from './DeviceActions'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { TaskFiles } from './TaskFiles'
 import { Questions } from './Questions'
+import { pendingQuestion } from '../core/questions'
 import { entryText } from '../core/history'
 import { ReadAloudAction, ReadAloudBar } from '../mobile/read-aloud'
 import { PlanCard, PlanBar, StepTag, AnswerToPlan, StepFollowUp } from '../plans/PlanCard'
@@ -1442,6 +1443,26 @@ function Earlier({ thread, before }: { thread: ChatThread; before: string }) {
     </button>
   )
 }
+
+// A reader who scrolled up may have missed a decision. This shortcut only
+// navigates. Keep private excerpts, filenames and model text inside the card.
+function ReturnToTask({ thread, latest }: { thread: ChatThread; latest: () => void }) {
+  const active = busy(thread)
+  const request = active?.approval
+  let label = ''
+  if (pendingQuestion(active)) label = '查看待答问题'
+  else if (request?.name === 'search_project_chats') label = '查看引用请求'
+  else if (request?.name === 'edit_files') label = '查看待确认的修改'
+  else if (request) label = '查看待确认的操作'
+  if (!label) return <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={latest} />
+  return (
+    <button type="button" className="jump ly-jump-pending" onClick={latest}>
+      <ArrowDown size={15} aria-hidden="true" />
+      <span role="status">{label}</span>
+    </button>
+  )
+}
+
 export default function ThreadView() {
   const tid = useUI((s) => s.thread)
   const thread = useData((s) => s.threads.find((t) => t.id === tid))
@@ -1563,9 +1584,7 @@ export default function ThreadView() {
           )}
           <ReadAloudBar thread={thread.id} />
           <DispatchHistory thread={thread.id} compact />
-          {below && !focus && (
-            <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={goBottom} />
-          )}
+          {below && !focus && <ReturnToTask thread={thread} latest={goBottom} />}
           {thread.sourceUnavailable && thread.needsShare && thread.origin ? (
             <Suspense fallback={<Spinner />}>
               <RenewCopy thread={thread} />

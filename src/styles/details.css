@@ -504,8 +504,38 @@
   height: 36px;
   border-radius: 18px;
 }
+.thread-view .compose-dock > .jump.ly-jump-pending {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  cursor: pointer;
+}
+.thread-view .compose-dock > .jump.ly-jump-pending:hover {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
 .thread-view .compose-dock:has(> .jump) > .lyto-tray {
   top: 43px;
+}
+@media (pointer: coarse) {
+  .thread-view .compose-dock:has(> .ly-jump-pending)::before {
+    height: 47px;
+  }
+  .thread-view .compose-dock > .jump.ly-jump-pending {
+    height: 44px;
+    border-radius: 22px;
+  }
+  .thread-view .compose-dock:has(> .ly-jump-pending) > .lyto-tray {
+    top: 53px;
+  }
 }
 
 .hero-banner {
