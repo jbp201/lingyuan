@@ -1456,9 +1456,9 @@ function ReturnToTask({ thread, latest }: { thread: ChatThread; latest: () => vo
   else if (request) label = '查看待确认的操作'
   if (!label) return <IconButton label="回到底部" icon={ArrowDown} extra="jump" onClick={latest} />
   return (
-    <button type="button" className="jump ly-jump-pending" onClick={latest}>
+    <button type="button" className="jump ly-jump-pending" aria-label={label} onClick={latest}>
       <ArrowDown size={15} aria-hidden="true" />
-      <span role="status">{label}</span>
+      {label}
     </button>
   )
 }
