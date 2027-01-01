@@ -151,12 +151,12 @@ export function DownloadBox({ close, peer = false }: { close: () => void; peer?:
     }, 20000)
     work(true)
     setVersion(undefined)
-    void Promise.all([latestRelease(ctrl.signal), installedBuild()])
-      .then(([info, build]) => {
-        if (active && !ctrl.signal.aborted) {
-          setLocal(build)
-          setVersion(info)
-        }
+    const installed = installedBuild().then((build) => {
+      if (active) setLocal(build)
+    })
+    void Promise.all([latestRelease(ctrl.signal), installed])
+      .then(([info]) => {
+        if (active && !ctrl.signal.aborted) setVersion(info)
       })
       .catch(() => undefined)
       .finally(() => {
