@@ -87,6 +87,7 @@ import {
   vectorRequest,
 } from '../delivery/file-intent'
 import { originalFiles } from '../delivery/source-review'
+import { vectorAdvice } from '../delivery/vector-check'
 import { completeAnswers, requestedAfterQuestion } from '../delivery/after-question'
 import {
   deliverableTurn,
@@ -1627,7 +1628,7 @@ async function run(
                 /解释|教程|逐步|附上|分析|再写|再做|另做|额外|说明|讲解|explain|tutorial/iu.test(user.text)
               )
                 return
-              return '动画已生成，可以预览或保存 SVG。'
+              return '动画已生成，可以预览或保存 SVG。' + vectorAdvice(item.files[0].text)
             }
           : undefined,
         checkDelivery: goal
