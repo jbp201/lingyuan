@@ -1,3 +1,59 @@
+.ly-project-targets {
+  min-width: 0;
+  color: var(--text);
+}
+.ly-project-targets > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  text-align: left;
+  font-size: 14px;
+  padding: 0 2px;
+}
+.ly-project-targets > button > small {
+  color: var(--muted);
+  margin-inline-start: auto;
+}
+.ly-project-targets button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.ly-project-targets > div {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ly-project-targets textarea.input {
+  min-height: 80px;
+  max-height: 180px;
+}
+.ly-pick-project-files {
+  display: flex;
+  gap: 4px 15px;
+  flex-wrap: wrap;
+}
+.ly-pick-project-files .text-btn {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+}
+.ly-pick-project-files bdi,
+.ly-goal-progress bdi {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  font-family: var(--mono, monospace);
+}
+.ly-goal-progress > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 6px 0;
+}
+.ly-goal-progress > p {
+  font-size: 12px;
+}
 .ly-goal-setup {
   display: grid;
   gap: 16px;

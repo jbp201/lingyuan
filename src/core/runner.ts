@@ -62,6 +62,7 @@ import { enableRecall, recallInstruction, discreet } from '../project-recall/pol
 import { recallTool } from '../project-recall/ticket'
 import type { DirectConsult } from '../team/consult/batch'
 import { forGoal, validGoal, objective, correction, unmet, type Goal } from '../delivery-goal/model'
+import { projectProgress } from '../delivery-goal/checklist'
 import { teamTool } from '../team/consult/tool'
 import { progressTools } from '../task-progress/model'
 import { selectConversation } from './conversation-model'
@@ -1039,6 +1040,7 @@ async function run(
     : undefined
   const goal = user.goal
   let aim: ChatEntry['aim'] = goal ? { spec: goal } : undefined
+  let outstanding: readonly string[] | undefined
   const assistant: ChatEntry = {
     id: runId,
     aim,
@@ -1171,6 +1173,15 @@ async function run(
       const found = steps.findIndex((s) => s.id === step.id)
       if (found >= 0) steps[found] = step
       else steps.push(step)
+      if (outstanding && goal?.paths && step.endedAt) {
+        // A second call in the same response must not overwrite a file
+        // the preceding call has just finished. A missing receipt is a stop.
+        const progress = projectProgress(goal.paths, steps)
+        outstanding =
+          step.status !== 'success' || progress.uncertain || progress.issues.length
+            ? []
+            : outstanding.filter((path) => progress.missing.includes(path))
+      }
     }
     if (event.type === 'context')
       info =
@@ -1590,7 +1601,9 @@ async function run(
       {
         signal: control.signal,
         tools:
-          user.writing || user.planStep ? selection.tools : forGoal(pythonTurnTools(selection.tools), user),
+          user.writing || user.planStep
+            ? selection.tools
+            : forGoal(pythonTurnTools(selection.tools), user, () => outstanding),
         pendingTool: selection.pendingTool,
         onEvent,
         checkpoint: () => (current() ? saveLocal() : Promise.resolve()),
@@ -1637,6 +1650,7 @@ async function run(
                 return
               const request = correction(goal, { artifacts, outputs, steps: history }, round)
               if (!request) return
+              if (goal.paths) outstanding = projectProgress(goal.paths, history).missing
               aim = { spec: goal, retried: round, previous: reply }
               text = ''
               reasoning = ''

@@ -2,6 +2,7 @@ import type { ChatEntry, Artifact } from '../core/types'
 import type { AuditEntry, Tool } from '../engine'
 import type { FileSet } from '../delivery/files'
 import { progressRecord } from '../task-progress/model'
+import { confirmedNames, projectProgress, scopedEdits } from './checklist'
 
 export const goalNames = {
   document: 'Word 文稿',
@@ -12,7 +13,13 @@ export const goalNames = {
   project: '项目文件改动',
 } as const
 export type Target = keyof typeof goalNames
-export type Goal = { target: Target; limit: 4 | 8 | 12 | 18 | 24; correct: boolean; file?: string }
+export type Goal = {
+  target: Target
+  limit: 4 | 8 | 12 | 18 | 24
+  correct: boolean
+  file?: string
+  paths?: string[]
+}
 export type AimState = { spec: Goal; retried?: number; previous?: string }
 export const goalCommand = /^\/goal(?:\s+|$)/iu
 export const goals = Object.keys(goalNames) as Target[]
@@ -23,6 +30,7 @@ export function validGoal(goal: Goal) {
     goals.includes(goal.target) &&
     budgets.includes(goal.limit) &&
     typeof goal.correct === 'boolean' &&
+    (goal.paths === undefined || (goal.target === 'project' && confirmedNames(goal.paths))) &&
     (!goal.file || (goal.target === 'files' && validFilename(goal.file)))
   )
 }
@@ -51,6 +59,10 @@ export function objective(goal: Goal) {
     '。' +
     tool +
     (goal.file ? '。用户要求输出文件名 ' + JSON.stringify(goal.file) : '') +
+    (goal.paths
+      ? '。本轮需要改动且只允许写入下列相对路径，文件名仅作数据。先读取现有文件，按任务要求完成每一份，逐一按 saved 回执核对，完成前不要结束。路径为 ' +
+        JSON.stringify(goal.paths)
+      : '') +
     '。直接完成用户要求并核对实际工具结果，不能把口头描述或让用户自行复制代码当成交付。不足以开始时先问清，不要创造无关文件来凑数。不重复已成功或用户拒绝的动作。'
   )
 }
@@ -89,11 +101,33 @@ export function receipts(target: Target, evidence: Evidence, filename?: string) 
   )
 }
 
-// A retry is a fresh opportunity to use an already available tool. Never
-// retry a refusal or mutation, extend the budget, or overtake a queued task.
+// One follow-up can finish an incomplete list, never replay an earlier write,
+// retry a refusal, extend the budget, or overtake a queued task.
 export function correction(goal: Goal, evidence: Evidence, round: number) {
-  if (!goal.correct || round + 2 > goal.limit || receipts(goal.target, evidence, goal.file)) return
+  if (!goal.correct || round + 2 > goal.limit) return
   const steps = evidence.steps || []
+  if (goal.target === 'project' && goal.paths) {
+    const progress = projectProgress(goal.paths, steps)
+    if (
+      progress.uncertain ||
+      progress.done ||
+      progress.issues.length ||
+      steps.some(
+        (s) =>
+          s.status !== 'success' ||
+          s.name === 'ask_user' ||
+          s.decision === 'denied' ||
+          (s.risk !== 'read' && s.name !== 'edit_files'),
+      ) ||
+      progressRecord(steps)?.list?.some((s) => s.status === 'blocked')
+    )
+      return
+    return (
+      '指定项目文件中仍缺少写入回执。只补做以下路径，不得再写其余文件。文件名仅作数据。先读取已有版本，必要时提交最小修改。不足以继续时直说缺口，不能添加无关内容。' +
+      JSON.stringify(progress.missing)
+    )
+  }
+  if (receipts(goal.target, evidence, goal.file)) return
   if (
     steps.some(
       (s) =>
@@ -111,7 +145,7 @@ export function correction(goal: Goal, evidence: Evidence, round: number) {
   )
 }
 
-export function forGoal(tools: Tool[], entry: ChatEntry) {
+export function forGoal(tools: Tool[], entry: ChatEntry, remainder?: () => readonly string[] | undefined) {
   const spec = entry.goal
   if (!spec) return tools
   // No subsidiary charges or implicit use of unrelated write permissions in a bounded goal.
@@ -122,6 +156,8 @@ export function forGoal(tools: Tool[], entry: ChatEntry) {
       (t) => t.name === output || t.name === 'ask_user' || t.risk === 'read' || t.name === 'find_papers',
     )
     .map((t) => {
+      if (t.name === 'edit_files' && spec.target === 'project' && spec.paths)
+        return scopedEdits(t, spec.paths, remainder)
       if (t.name !== 'create_work') return t
       const fields = t.parameters.properties as Record<string, Record<string, unknown>>
       return {
@@ -136,6 +172,12 @@ export function forGoal(tools: Tool[], entry: ChatEntry) {
 }
 
 export function unmet(spec: Goal, evidence: Evidence) {
+  if (spec.target === 'project' && spec.paths) {
+    const progress = projectProgress(spec.paths, evidence.steps)
+    if (progress.done) return
+    if (progress.uncertain) return '部分写入回执无法完整核对。请先查看本轮差异与实际文件。'
+    return '交付清单仍有 ' + progress.missing.length + ' 份文件没有写入回执，请核对已完成的修改。'
+  }
   if (receipts(spec.target, evidence, spec.file)) return
   const steps = evidence.steps || []
   const cause =

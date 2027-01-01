@@ -6,6 +6,8 @@ import { taskHint } from '../core/task-mode'
 import type { Thread } from '../core/types'
 import { Modal, Row, Toggle, Spinner } from '../ui/primitives'
 import { budgets, goalCommand, goals, goalNames, validFilename, type Goal, type Target } from './model'
+import { projectPaths } from './checklist'
+import ProjectTargets from './ProjectTargets'
 import './goal.css'
 
 type Props = {
@@ -45,6 +47,7 @@ export default function GoalDialog({
     return hint.format === 'files' || hint.code || code ? 'files' : 'document'
   })
   const [file, rename] = useState('')
+  const [targets, chooseTargets] = useState('')
   const [limit, choose] = useState<Goal['limit']>(8)
   const [correct, change] = useState(true)
   const [error, warn] = useState('')
@@ -57,7 +60,9 @@ export default function GoalDialog({
     base.destination === destination &&
     base.access === folder?.access
   const expected = kind === 'files' ? file.trim() : ''
-  const valid = !expected || validFilename(expected)
+  const paths = projectPaths(kind === 'project' ? targets : '')
+  const restricted = paths.names.length > 0
+  const valid = !paths.error && (!expected || validFilename(expected))
   const readonly = folder && fileAccess(folder.access) === 'read'
   const ready =
     current &&
@@ -72,7 +77,13 @@ export default function GoalDialog({
     warn('')
     try {
       const ok = await start(
-        { target: kind, limit, correct, ...(expected ? { file: expected } : {}) },
+        {
+          target: kind,
+          limit,
+          correct,
+          ...(expected ? { file: expected } : {}),
+          ...(restricted ? { paths: paths.names } : {}),
+        },
         text.trim(),
       )
       if (ok) close()
@@ -192,9 +203,19 @@ export default function GoalDialog({
             </label>
           )}
           {kind === 'project' && readonly && <p role="alert">项目当前只读。请先在输入框切换项目权限。</p>}
-          <Row title="缺少成果时再试一次" note="补做也计入上限。已有写入、遇到错误或被拒绝后不补做。">
+          {kind === 'project' && folder && !readonly && (
+            <ProjectTargets id={folder.id} text={targets} set={chooseTargets} disabled={pending} />
+          )}
+          <Row
+            title={restricted ? '补齐缺少的文件' : '缺少成果时再试一次'}
+            note={
+              restricted
+                ? '在原上限内补做一次。只写清单中还没有回执的文件，出错或拒绝后不补做。'
+                : '补做也计入上限。已有写入、遇到错误或被拒绝后不补做。'
+            }
+          >
             <Toggle
-              label="缺少成果时再试一次"
+              label={restricted ? '补齐缺少的文件' : '缺少成果时再试一次'}
               value={correct}
               onChange={(v) => {
                 if (!pending) change(v)
