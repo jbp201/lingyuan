@@ -27,6 +27,7 @@ import { checkExchange, publicReceipt, visibleOutput } from './visible-output'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
 import { watchRepetition } from './repetition'
+import { approvedPicture, type ReviewedPicture } from './reviewed-picture'
 import { addSupplement, declareTools, exchange, payload, type Feedback } from './wire'
 
 type Notify = (event: RunEvent) => void
@@ -204,6 +205,11 @@ export async function runAgent(
     let connection: Connection | undefined
     let correction: string | undefined
     let extended = false
+    const approved: ReviewedPicture[] = []
+    const verifyImages = (pictures: ReviewedPicture[]) => {
+      if (pictures.length && !options.imageContextCurrent?.())
+        throw new EngineError('图片的授权范围或对话已变化，本次图片未发送。', 'image_scope')
+    }
     for (let round = 1; round <= maxRounds; round++) {
       check(signal)
       const extra = round > 1 && history.length ? options.supplement?.(round) : undefined
@@ -217,8 +223,11 @@ export async function runAgent(
             instructions: [transportRequest.instructions, correction].filter(Boolean).join('\n\n'),
           }
         : transportRequest
-      const prompt = buildPrompt(attempt, history, toolChars, round === maxRounds)
-      const packet = payload(transportRequest, prompt, declarations)
+      // The pixels are bound to this next send, never appended to history.
+      const pictures = approved.splice(0)
+      verifyImages(pictures)
+      const prompt = buildPrompt(attempt, history, toolChars, round === maxRounds, pictures.length)
+      const packet = payload(transportRequest, prompt, declarations, pictures)
       const body = JSON.stringify(packet)
       if (prompt.omittedMessages || prompt.omittedChars)
         notify({
@@ -239,6 +248,7 @@ export async function runAgent(
       const { model, protocol } = request.route
       notify({ type: 'start', round, runId: id, model, protocol, materialChars: prompt.materialChars })
       check(signal)
+      verifyImages(pictures)
       const started = Date.now()
       const receipt: Round = { round, model, startedAt: started, elapsedMs: 0, finish: '' }
       if (options.measureContext) {
@@ -437,6 +447,12 @@ export async function runAgent(
           notify({ type: 'tool', runId: id, round, entry })
         }
         const reply = await invoke(call, {
+          onImage: options.imageContextCurrent
+            ? (id, image) => {
+                if (approved.length >= 2) throw Error('本次图片核对数量已达上限。')
+                approved.push(approvedPicture(id, image))
+              }
+            : undefined,
           runId: id,
           round,
           mode: request.mode,
@@ -450,6 +466,7 @@ export async function runAgent(
         })
         if (options.checkDelivery && result.steps[index]?.status === 'denied')
           return { ...result, status: 'cancelled', error: '操作已拒绝，本次交付任务已停止。' }
+        verifyImages(approved)
         feedback.push(advise(call, reply))
       }
       if (!extended && options.verifiedFinish && feedback.every((item) => item.ok)) {

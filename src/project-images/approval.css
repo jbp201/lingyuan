@@ -1,0 +1,111 @@
+.ly-look.sheet-modal {
+  width: min(480px, calc(100vw - 28px));
+}
+.ly-look.sheet-modal.wide {
+  width: min(740px, calc(100vw - 28px));
+}
+.ly-look-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.ly-look-content > p {
+  line-height: 1.58;
+}
+.ly-look-content > small,
+.ly-look-file small,
+.ly-look-destination span {
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: var(--muted);
+}
+.ly-look-destination {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+}
+.ly-look-destination b {
+  color: var(--accent);
+}
+.ly-look-file {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  background: var(--panel);
+  border-radius: 11px;
+  padding: 12px;
+}
+.ly-look-file svg {
+  color: var(--accent);
+  margin-top: 2px;
+}
+.ly-look-file bdi,
+.ly-look-file small {
+  display: block;
+}
+.ly-look-file small {
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-look-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.ly-look-reason strong {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.ly-look-content > p[role='alert'] {
+  color: var(--danger);
+}
+.ly-look .ly-image-actions {
+  justify-content: flex-end;
+}
+.ly-look .ly-image-review {
+  margin-bottom: 3px;
+}
+.ly-look .ly-image-surface {
+  flex-basis: clamp(168px, 26dvh, 350px);
+}
+.ly-look .ly-look-to {
+  margin-right: auto;
+  color: var(--muted);
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ly-look.wide .modal-scroll {
+  padding-block: 6px 12px;
+}
+.ly-look.wide .ly-look-content {
+  gap: 8px;
+}
+@media (max-width: 530px) {
+  .ly-look.sheet-modal,
+  .ly-look.sheet-modal.wide {
+    width: 100%;
+  }
+  .ly-look-content {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .ly-look-file {
+    padding: 10px;
+  }
+  .ly-look .ly-image-actions .btn {
+    width: 100%;
+  }
+  .ly-look .ly-image-surface {
+    flex-basis: clamp(153px, 25dvh, 260px);
+  }
+}

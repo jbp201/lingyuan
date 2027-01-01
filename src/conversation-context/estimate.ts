@@ -1,5 +1,6 @@
 import type { ChatEntry, Thread } from '../core/types'
-import type { Protocol, Tool } from '../engine/contracts'
+import type { Protocol, Route, Tool } from '../engine/contracts'
+import { canReviewProjectImages, reviewSchema, reviewGuidance } from '../project-images/schema'
 import { ordinaryPromptLength } from '../core/runner'
 import { autoPalette } from '../core/task-mode'
 import { questionTool } from '../core/questions'
@@ -30,15 +31,20 @@ function inert(): never {
 
 /** For uncalibrated special turns, add these schemas to the dynamic estimate.
  * A recent fixed-size receipt already includes its tool declarations. */
-export function dynamicOverhead(t: Thread, u: ChatEntry, protocol: Protocol) {
+export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   const tools = progressTools(u)
+  let guidance = 0
   if (offerCheck(t, u)) tools.push({ ...checkSchema, execute: inert })
   if (enableTeam(t, u)) tools.push({ ...consultSchema, execute: inert })
   if (canLookup(t, u)) {
     tools.push({ ...lookupSchema, execute: inert }, { ...layoutSchema, execute: inert })
+    if (typeof window !== 'undefined' && window.lingyuan && canReviewProjectImages(route, u)) {
+      tools.push({ ...reviewSchema, execute: inert })
+      guidance += reviewGuidance.length + 2
+    }
     if (u.mode === 'execute') tools.push({ ...presentationSchema, execute: inert })
   }
-  return JSON.stringify(declareTools(tools, protocol)).length - 2
+  return JSON.stringify(declareTools(tools, route.protocol)).length - 2 + guidance
 }
 
 /** Construct ordinary schemas locally, then discard them. No invocation,

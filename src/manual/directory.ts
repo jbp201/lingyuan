@@ -123,6 +123,7 @@ export const entries: [string, string, string, PageId, string][] = [
     'code',
     '打开编程工作台',
   ],
+  ['project-images', '在对话里查看项目图片', '本机预览、裁切遮挡与仅本次提供副本', 'home', '打开对话'],
   ['layout-check', '网页布局自检', '宽度对比、页面溢出、控件名称和本机复查', 'code', '进入编程工作台'],
   ['reply-links', '点回复查看源码', '识别已核对的行内路径，跳到项目位置并返回对话', 'code', '进入编程台'],
   ['code-lookup', '从项目对话查代码', '定义、引用、声明和类型检查', 'code', '进入编程工作台'],

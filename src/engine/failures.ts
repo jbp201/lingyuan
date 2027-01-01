@@ -42,6 +42,10 @@ export const failureGuide = {
   format: { title: '服务响应格式不符', help: '请在模型方案里核对接口地址和协议。', action: 'model' },
   context: { title: '本次输入过长', help: '可以减少附件，或整理前文后再发。', action: 'context' },
   images: { title: '图片大小超出限制', help: '请减少图片数量或缩小图片后再发。' },
+  imageScope: {
+    title: '这次没有发送项目图片',
+    help: '原对话、项目或模型方案发生变化，请回到项目重新核对图片。',
+  },
   size: { title: '响应超过读取上限', help: '尝试分段生成，已收到的内容仍然保留。' },
   request: { title: '服务未接受请求', help: '请核对输入内容、附件和这个模型支持的功能。', action: 'model' },
   call: { title: '模型返回了无效的工具调用', help: '该步骤未执行。继续前先核对已有成果。' },
@@ -66,6 +70,7 @@ function label(error: EngineError, sent: boolean): FailureKind | undefined {
   if (code === 'tool_support') return 'tools'
   if (code === 'context') return 'context'
   if (code === 'images') return 'images'
+  if (code === 'image_scope') return 'imageScope'
   if (code === 'timeout') return 'timeout'
   if (code === 'network' || code === 'connection') return 'network'
   if (code === 'empty') return 'empty'

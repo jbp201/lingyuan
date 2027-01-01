@@ -22,6 +22,7 @@ const labels: Record<string, string> = {
   revise_workbook: '准备工作簿修订',
   present_files: '准备交付清单',
   read_file: '准备读取文件',
+  read_image: '申请查看项目图片',
   search_files: '准备搜索项目',
   code_lookup: '准备查询代码',
   check_layout: '准备检查网页布局',

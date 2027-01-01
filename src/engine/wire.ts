@@ -1,6 +1,7 @@
 import type { Message, Protocol, Route, RunRequest, Tool } from './contracts'
 import type { Prompt, Exchange } from './context'
 import type { Turn } from './turn'
+import { withPictures, type ReviewedPicture } from './reviewed-picture'
 import { recordExchange, withSupplement } from './continuity'
 import { bounded, EngineError, type JsonObject } from './common'
 import { hostedTools } from './web-sources'
@@ -77,7 +78,12 @@ function message(m: Message, route: Route, tools: boolean): JsonObject {
   return result
 }
 
-export function payload(request: RunRequest, prompt: Prompt, definitions: JsonObject[]): JsonObject {
+export function payload(
+  request: RunRequest,
+  prompt: Prompt,
+  definitions: JsonObject[],
+  pictures: ReviewedPicture[] = [],
+): JsonObject {
   const { route } = request
   if (request.web && request.web !== 'off') {
     if (request.mode !== 'chat' || definitions.length)
@@ -87,9 +93,16 @@ export function payload(request: RunRequest, prompt: Prompt, definitions: JsonOb
   }
   const output = bounded(request.maxOutputTokens, 8192, 1, 128_000)
   const stream = request.stream !== false
+  if (pictures.length) {
+    const total =
+      prompt.messages.reduce((sum, m) => sum + (m.images || []).reduce((n, s) => n + s.length, 0), 0) +
+      pictures.reduce((n, p) => n + p.image.length, 0)
+    if (total > 24 * 1024 * 1024)
+      throw new EngineError('图片总量过大，请减少图片或缩小所选范围。', 'images')
+  }
   const messages = [
     ...prompt.messages.map((m) => message(m, route, !!definitions.length)),
-    ...prompt.blocks,
+    ...withPictures(route, prompt.blocks, pictures),
   ]
   const base = {
     model: route.model,

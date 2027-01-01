@@ -268,7 +268,7 @@ export function forecast(
   const extra = last
     ? Math.max(0, last - base.measure.fixed)
     : ordinary === undefined
-      ? dynamicOverhead(thread, entry, route.protocol)
+      ? dynamicOverhead(thread, entry, route)
       : 0
   const projected = extra ? buildPrompt(request, [], 2 + extra, mode === 'chat') : base
   return {

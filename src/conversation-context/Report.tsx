@@ -309,6 +309,9 @@ export function Review({
               : '暂未计入动态提示和工具清单。'}
         {report.draftEmpty ? '草稿为空，按一个字符占位。' : ''}
         {m.images ? '含 ' + m.images + ' 张本轮图片，每张按 2,048 字符折算。' : ''}
+        {m.reviewedImages
+          ? '其中 ' + m.reviewedImages + ' 张来自本次核对的项目图片，只随这次请求提供。'
+          : ''}
         字符数包含格式和预留空间，实际用量以服务返回的 Token 为准。
       </small>
       <div className="ly-cctx-outcome">

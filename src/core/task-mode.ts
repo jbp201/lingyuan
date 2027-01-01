@@ -239,6 +239,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
     for (const name of [
       'list_files',
       'read_file',
+      'read_image',
       'search_files',
       'edit_files',
       'check_syntax',

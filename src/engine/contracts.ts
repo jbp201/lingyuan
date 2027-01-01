@@ -247,6 +247,8 @@ export interface ToolPreview {
 export interface ToolResult {
   text: string
   ok?: boolean
+  /** Only a confirmed read_image can supply a one-time image result. */
+  image?: string
   /** Local reference for the platform to offer navigation or undo. */
   reference?: string
 }
@@ -312,6 +314,8 @@ export interface ContextMeasure {
   fixed: number
   current: number
   images: number
+  /** Number of images in this request supplied by an approved project read. */
+  reviewedImages?: number
   history: number
   included: number
   omitted: number
@@ -417,6 +421,8 @@ export interface RunOptions {
   checkDelivery?: (round: number, reply: string, steps: readonly AuditEntry[]) => string | undefined
   /** Finish a self-contained deliverable on its real local receipt. */
   verifiedFinish?: (steps: readonly AuditEntry[]) => string | undefined
+  /** Validate a project image handoff immediately before transport. */
+  imageContextCurrent?: () => boolean
   /** Persist the current local task at an action boundary without replaying it. */
   checkpoint?: () => Promise<void>
   tools?: readonly Tool[]

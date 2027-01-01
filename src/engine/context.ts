@@ -123,6 +123,7 @@ export function buildPrompt(
   history: Exchange[],
   toolChars: number,
   lastRound: boolean,
+  reviewedImages = 0,
 ): Prompt & { measure: ContextMeasure } {
   const turns = messagesByTurn(request.messages)
   const latest = turns.pop()
@@ -158,7 +159,7 @@ export function buildPrompt(
     ((request.mode !== 'chat' && toolChars > 2) || hosted.length > 0)
   const size = (m: Message) => messageSize(m, reasoning)
   const cost = (turn: Message[]) => turn.reduce((n, m) => n + size(m), 0)
-  const question = cost(latest)
+  const question = cost(latest) + reviewedImages * 2048
   let remaining = limit - fixed - question
   if (remaining < 0)
     throw new EngineError('当前问题与工具声明已超过上下文预算，请缩短输入或增大上限。', 'context')
@@ -243,7 +244,8 @@ export function buildPrompt(
       used: limit - remaining,
       fixed,
       current: question,
-      images: current.images?.length ?? 0,
+      images: (current.images?.length ?? 0) + reviewedImages,
+      ...(reviewedImages ? { reviewedImages } : {}),
       history: historyChars,
       included: included.length,
       omitted: omittedMessages,

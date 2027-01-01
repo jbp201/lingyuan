@@ -97,6 +97,7 @@ function auditArguments(args: ToolArgs, secret: string): ToolArgs {
 }
 
 export interface Invocation {
+  onImage?: (callId: string, image: string) => void
   runId: string
   round: number
   mode: Mode
@@ -167,6 +168,8 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     }
     check(signal)
     entry.summary = clip(safe(proposal?.summary || call.name), 512)
+    if (call.name === 'read_image' && (!env.onImage || risk !== 'read' || !proposal?.confirmRead))
+      return finish('error', '当前对话无法核对项目图片，未读取。')
     if (risk !== 'read' || proposal?.confirmRead) {
       publish({ ...entry })
       check(signal)
@@ -206,6 +209,17 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
       signal,
     )
     if (typeof result === 'string') return finish('success', result)
+    if (result.image !== undefined && result.ok !== false) {
+      if (
+        call.name !== 'read_image' ||
+        !env.onImage ||
+        entry.decision !== 'allowed' ||
+        !proposal?.confirmRead
+      )
+        return finish('error', '没有收到本次图片确认，未发送图片。')
+      check(signal)
+      env.onImage(call.id, result.image)
+    }
     // Search binds each result file to its full saved version. The reference
     // remains local to the audit entry, never in Feedback or the model request.
     if (result.reference)
