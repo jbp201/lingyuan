@@ -1,20 +1,5 @@
-export interface Counts {
-  tests: number
-  pass: number
-  fail: number
-  skipped?: number
-}
-
-export function consistent(value: Partial<Counts>): value is Counts {
-  const { tests, pass, fail, skipped = 0 } = value
-  return (
-    tests !== undefined &&
-    pass !== undefined &&
-    fail !== undefined &&
-    [tests, pass, fail, skipped].every((n) => Number.isSafeInteger(n) && n >= 0 && n < 10_000_000) &&
-    pass + fail + skipped <= tests
-  )
-}
+import { consistent, type Counts } from '../../engine/check-outcome'
+export { consistent, type Counts }
 
 /** Only use a single, internally consistent summary. Multiple runners or
  * unrelated lines may be mixed in with lifecycle output. */

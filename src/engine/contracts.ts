@@ -353,6 +353,7 @@ export interface ContextMeasure {
     resultChars: number
     clipped: number
     deliveries: number
+    checks?: number
     answers: number
     unsuccessful: number
     supplements: number

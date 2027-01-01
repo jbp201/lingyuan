@@ -32,6 +32,7 @@ export default function Continuity({ measure: m }: { measure: ContextMeasure }) 
   const messages = [
     c.supplements ? '已带入 ' + c.supplements + ' 次用户补充' : '',
     c.deliveries ? c.deliveries + ' 次交付只带回执' : '',
+    c.checks ? c.checks + ' 次项目检查保留结果' : '',
     c.answers ? '保留 ' + c.answers + ' 次问答回执' : '',
     c.unsuccessful ? c.unsuccessful + ' 次未成功操作保留状态' : '',
     c.clipped ? '工具结果节选' : '',
@@ -73,6 +74,9 @@ export default function Continuity({ measure: m }: { measure: ContextMeasure }) 
         )}
         {c.deliveries > 0 && (
           <small>只沿用已成功操作的回执，不重放写入。交付到对话与写入项目请以原操作记录为准。</small>
+        )}
+        {!!c.checks && (
+          <small>项目检查仅保留当时的任务名、执行状态、退出码和可核对的统计。后续修改需要另行验证。</small>
         )}
       </div>
     </details>
