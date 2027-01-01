@@ -235,12 +235,15 @@ export function WorkActions({
         compact
         primary={primary}
         extra={
-          format === 'pptx' || format === 'docx' || extra ? (
+          format === 'pptx' || format === 'docx' || (format === 'xlsx' && !thread.origin) || extra ? (
             <>
               {extra}
               {format === 'pptx' && <StyleAction id={item.id} />}
               {format === 'docx' && !thread.origin && <WordAction id={item.id} />}
               {format === 'docx' && !thread.origin && <CompareAction id={item.id} thread={thread.id} />}
+              {format === 'xlsx' && !thread.origin && (
+                <CompareAction id={item.id} thread={thread.id} kind="sheet" />
+              )}
             </>
           ) : null
         }

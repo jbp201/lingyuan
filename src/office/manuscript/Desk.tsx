@@ -60,6 +60,8 @@ export default function Desk<T extends OfficeText>({
   const data = current?.content
   const versions = data?.kind === 'document' ? (data.review?.versions ?? []) : []
   const kindName = kind === 'document' ? '文稿' : '工作簿'
+  const oldName = kind === 'document' ? '旧稿' : '旧表'
+  const newName = kind === 'document' ? '现稿' : '现表'
 
   function guard(job: () => Promise<() => void>) {
     const epoch = ++serial.current
@@ -172,7 +174,7 @@ export default function Desk<T extends OfficeText>({
   return (
     <Modal
       title={title}
-      hint={current ? '现稿 · ' + current.title : undefined}
+      hint={current ? newName + ' · ' + current.title : undefined}
       close={close}
       extra={'ly-mcmp' + (previous ? ' ly-mcmp-wide' : '')}
       wide={!!previous}
@@ -207,15 +209,15 @@ export default function Desk<T extends OfficeText>({
                 }}
               >
                 <ArrowLeft size={15} />
-                另选旧稿
+                另选{oldName}
               </button>
               <div>
                 <strong>{history ? previous.version.name : previous.older.title}</strong>
                 <small>
                   {history
                     ? '历史正文 · ' + stamp(previous.version.created)
-                    : '旧稿 · ' + stamp(previous.older.updatedAt)}
-                  {'　→　现稿 · ' + stamp(current.updatedAt)}
+                    : oldName + ' · ' + stamp(previous.older.updatedAt)}
+                  {'　→　' + newName + ' · ' + stamp(current.updatedAt)}
                 </small>
               </div>
             </div>
@@ -228,8 +230,10 @@ export default function Desk<T extends OfficeText>({
           </>
         ) : (
           <>
-            <p className="ly-mcmp-note">选择一份旧稿。只在本机比较已保存的内容，不合并、不覆盖。</p>
-            <div className="ly-mcmp-tabs" role="group" aria-label="旧稿来源">
+            <p className="ly-mcmp-note">
+              选择{kind === 'sheet' ? '旧工作簿' : '一份旧稿'}。只在本机比较已保存的内容，不合并、不覆盖。
+            </p>
+            <div className="ly-mcmp-tabs" role="group" aria-label={oldName + '来源'}>
               <button
                 type="button"
                 disabled={pending}

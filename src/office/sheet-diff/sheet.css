@@ -1,0 +1,346 @@
+.ly-scmp {
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.ly-scmp :is(select, input[type='text']) {
+  display: block;
+  width: 100%;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  min-width: 0;
+  font-size: 14px;
+  min-height: 38px;
+  padding: 6px 9px;
+  text-overflow: ellipsis;
+}
+.ly-scmp small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 12px;
+}
+.ly-scmp-warning {
+  display: block;
+  color: var(--warning);
+  font-size: 13px;
+  margin: 10px 0;
+  line-height: 1.65;
+}
+.ly-scmp-dimensions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: -4px 0 9px;
+}
+.ly-scmp-dimensions > button {
+  color: var(--text);
+  font-size: 13px;
+  min-height: 36px;
+  font-weight: 560;
+  padding-inline: 4px;
+  border-bottom: 2px solid transparent;
+}
+.ly-scmp-dimensions > button[aria-pressed='true'] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.ly-scmp-dimensions > button:hover {
+  color: var(--accent);
+}
+.ly-scmp-dimensions > small {
+  margin-top: 0;
+}
+.ly-scmp-config,
+.ly-scmp-row,
+.ly-scmp-window,
+.ly-scmp-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  align-items: start;
+}
+.ly-scmp-config {
+  gap: 24px;
+}
+.ly-scmp-form {
+  border-top: 2px solid var(--cmp-from);
+  min-width: 0;
+  padding-top: 10px;
+}
+.ly-scmp-form > strong,
+.ly-scmp-locations > :first-child {
+  color: var(--cmp-from);
+}
+.ly-scmp-form:last-child {
+  border-top-color: var(--cmp-to);
+}
+.ly-scmp-form:last-child > strong,
+.ly-scmp-locations > :last-child {
+  color: var(--cmp-to);
+}
+.ly-scmp-form label {
+  display: block;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+.ly-scmp-form label :is(input, select) {
+  margin-top: 4px;
+}
+.ly-scmp-second {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 5px;
+  cursor: pointer;
+}
+.ly-scmp-second input {
+  flex: none;
+  accent-color: var(--accent);
+  width: 17px;
+  height: 17px;
+}
+
+.ly-scmp details {
+  border-block: 1px solid var(--line);
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-scmp summary {
+  color: var(--text);
+  cursor: pointer;
+  padding: 10px 3px;
+  min-height: 42px;
+  font-weight: 560;
+}
+.ly-scmp details p {
+  margin: 5px 0 10px;
+}
+.ly-scmp-cols {
+  color: var(--text);
+  padding: 5px 3px;
+  row-gap: 6px;
+}
+.ly-scmp-column {
+  display: contents;
+}
+.ly-scmp-column > div {
+  padding: 7px 0;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+.ly-scmp-column > div:first-child {
+  font-size: 14px;
+}
+.ly-scmp-summary,
+.ly-scmp-identifier,
+.ly-scmp-arrows {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ly-scmp-summary {
+  margin-bottom: 9px;
+}
+.ly-scmp-summary > div > span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-scmp-summary > div > strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 620;
+  margin-bottom: 1px;
+}
+.ly-scmp-summary .text-btn {
+  min-height: 40px;
+}
+.ly-scmp-identifier {
+  justify-content: flex-start;
+  gap: 14px;
+  padding-top: 13px;
+}
+.ly-scmp-identifier > bdi {
+  font: 600 17px/1.45 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.ly-scmp-identifier > strong {
+  color: var(--muted);
+  font-size: 13px;
+  flex: none;
+}
+.ly-scmp-arrows {
+  justify-content: center;
+  min-height: 44px;
+}
+.ly-scmp-arrows button {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 8px;
+}
+.ly-scmp-arrows button:enabled:hover,
+.ly-scmp-issues button:hover,
+.ly-scmp-cell:hover {
+  background-color: var(--hover);
+}
+
+.ly-scmp-issues > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 10px 5px;
+  gap: 10px;
+  text-align: left;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+}
+.ly-scmp-issues > button > span:first-child {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-scmp-issues > button > span + span {
+  min-width: 0;
+  flex: 1;
+}
+.ly-scmp-issues > button svg {
+  color: var(--accent);
+}
+.ly-scmp-locations {
+  align-items: center;
+}
+.ly-scmp-locations > * {
+  justify-content: flex-start;
+  font-weight: 620;
+  font-size: 14px;
+  min-height: 43px;
+}
+.ly-scmp-locations > strong {
+  display: flex;
+  align-items: center;
+}
+.ly-scmp-cell,
+.ly-scmp-absent {
+  text-align: start;
+  background: var(--panel);
+  border-left: 2px solid var(--cmp-from);
+  border-radius: 4px 8px 8px 4px;
+  min-height: 56px;
+  height: 100%;
+  padding: 6px 12px;
+  min-width: 0;
+  font-size: 15px;
+  user-select: text;
+}
+.ly-scmp-cell:last-child {
+  border-color: var(--cmp-to);
+}
+.ly-scmp-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  align-items: center;
+}
+.ly-scmp-cell small:last-child {
+  margin: 0;
+  max-width: 96px;
+}
+.ly-scmp-absent {
+  background: transparent;
+  display: grid;
+  place-items: center;
+  border-color: transparent;
+  color: var(--muted);
+}
+.ly-scmp-row + .ly-scmp-row {
+  margin-bottom: 8px;
+}
+.ly-scmp-cell small:first-child {
+  grid-column: 1/-1;
+  color: var(--muted);
+  margin: 0;
+}
+.ly-scmp-cell small svg {
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.ly-scmp-cell bdi {
+  display: block;
+  font-size: 16px;
+  line-height: 1.55;
+  font-weight: 580;
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow: auto;
+}
+@container mcmp (max-width:610px) {
+  .ly-scmp-dimensions {
+    gap: 0 8px;
+  }
+  .ly-scmp-dimensions > button {
+    min-height: 42px;
+  }
+  .ly-scmp-dimensions > small {
+    font-size: 11px;
+  }
+  .ly-scmp-result .ly-mcmp-foot {
+    position: static;
+  }
+  .ly-scmp-config,
+  .ly-scmp-row,
+  .ly-scmp-window,
+  .ly-scmp-cols {
+    gap: 8px;
+  }
+
+  .ly-scmp-form label {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .ly-scmp :is(input[type='text'], select) {
+    min-height: 42px;
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .ly-scmp .ly-scmp-window {
+    gap: 5px;
+  }
+  .ly-scmp-cell {
+    padding: 6px 8px;
+    gap: 2px 4px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ly-scmp-cell bdi {
+    font-size: 15px;
+  }
+  .ly-scmp-locations .text-btn {
+    font-size: 13px;
+  }
+  .ly-scmp-form small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@container mcmp (max-width:229px) {
+  .ly-scmp-config {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ly-scmp-summary {
+    align-items: flex-start;
+  }
+  .ly-scmp-identifier {
+    flex-wrap: wrap;
+  }
+}
