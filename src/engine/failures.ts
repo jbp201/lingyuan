@@ -50,6 +50,10 @@ export const failureGuide = {
   request: { title: '服务未接受请求', help: '请核对输入内容、附件和这个模型支持的功能。', action: 'model' },
   call: { title: '模型返回了无效的工具调用', help: '该步骤未执行。继续前先核对已有成果。' },
   generation: { title: '已达到本轮输出上限', help: '已保留部分内容，可从中断处继续。' },
+  repetition: {
+    title: '相同查询没有新结果，已停止',
+    help: '已有文件和操作记录已保留。核对后可补充具体路径或范围再继续。',
+  },
   steps: { title: '已达到本次任务的步骤上限', help: '最后提出的操作未执行，请核对现有成果再继续。' },
 } satisfies Record<string, Help>
 

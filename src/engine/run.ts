@@ -26,7 +26,7 @@ import { frames } from './stream'
 import { checkExchange, publicReceipt, visibleOutput } from './visible-output'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
-import { watchRepetition } from './repetition'
+import { observeReads, watchRepetition } from './repetition'
 import { approvedPicture, type ReviewedPicture } from './reviewed-picture'
 import { addSupplement, declareTools, exchange, payload, type Feedback } from './wire'
 
@@ -178,7 +178,8 @@ export async function runAgent(
     : undefined
   const history: Exchange[] = []
   const seen = new Set<string>()
-  const advise = watchRepetition()
+  let advise = watchRepetition()
+  const reads = observeReads()
   let reported = 0
   let detach: (() => void) | undefined
   let secret = ''
@@ -222,6 +223,8 @@ export async function runAgent(
       check(signal)
       const extra = round > 1 && history.length ? options.supplement?.(round) : undefined
       if (extra) {
+        reads.clear()
+        advise = watchRepetition()
         const last = history.length - 1
         history[last] = addSupplement(history[last], request.route.protocol, extra.text)
       }
@@ -453,6 +456,13 @@ export async function runAgent(
         }
       }
       checkExchange(turn, secret)
+      if (reads.blocked(turn.calls))
+        return {
+          ...result,
+          status: 'limit',
+          error: '反复查询相同内容，已暂停。请核对已有结果后补充要求。',
+          failure: { kind: 'repetition', during: 'model', request: receipt.requestId },
+        }
       for (const call of turn.calls) {
         if (!call.id || !call.name || seen.has(call.id))
           throw new EngineError('模型返回了缺失或重复的工具调用编号，已阻止重复执行。', 'bad_call')
@@ -492,7 +502,14 @@ export async function runAgent(
         if (options.checkDelivery && result.steps[index]?.status === 'denied')
           return { ...result, status: 'cancelled', error: '操作已拒绝，本次交付任务已停止。' }
         verifyImages(approved)
-        feedback.push(advise(call, reply))
+        feedback.push(reply)
+      }
+      const notice = reads.examine(turn.calls, feedback)
+      const carried = feedback.map((row, i) => advise(turn.calls[i], row))
+      if (notice) {
+        const i = carried.findLastIndex((_, index) => turn.calls[index].name !== 'update_progress')
+        if (i >= 0)
+          carried[i] = { ...feedback[i], text: feedback[i].text + '\n\n[灵元提示 · ' + notice + ']' }
       }
       if (!extended && options.verifiedFinish && feedback.every((item) => item.ok)) {
         check(signal)
@@ -504,7 +521,7 @@ export async function runAgent(
             status: 'completed',
           }
       }
-      history.push(exchange(request.route, turn, feedback))
+      history.push(exchange(request.route, turn, carried))
     }
     return { ...result, status: 'limit', error: '已达到本次任务的轮数上限。' }
   } catch (error) {
