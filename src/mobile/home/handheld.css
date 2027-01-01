@@ -268,3 +268,41 @@
     height: 40px;
   }
 }
+
+/* Below 355px there is not enough room for the additional Stop button
+   and the model label in one row. Preserve DOM and keyboard order. */
+@media (max-width: 354px) {
+  .workspace.android .thread-view .compose-actions:has(> .stop-button + .send):has(> .model-switch) {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px 44px;
+    gap: 2px 6px;
+  }
+  .workspace.android .thread-view .compose-actions:has(> .stop-button + .send) > .tool-btn[data-mode] {
+    grid-column: 2 / 5;
+    justify-self: start;
+  }
+  .workspace.android .thread-view .compose-actions:has(> .stop-button + .send) > .model-switch {
+    grid-column: 1 / 3;
+    justify-content: flex-start;
+    padding-left: 10px;
+  }
+}
+@media (min-width: 355px) and (max-width: 760px) {
+  .workspace.android .thread-view .compose-actions > .stop-button + .send {
+    margin-left: 4px;
+  }
+}
+@media (min-width: 355px) and (max-width: 469px) {
+  .workspace.android .thread-view .compose-actions:has(> .stop-button + .send) {
+    gap: 0;
+    margin-inline: -4px;
+  }
+  .workspace.android .thread-view .compose-actions:has(> .stop-button + .send) > .model-switch {
+    padding-inline: 1px;
+    font-size: 13px;
+    margin-right: 0;
+  }
+  .workspace.android .thread-view .compose-actions:has(> .stop-button + .send) > .tool-btn > svg {
+    display: none;
+  }
+}
