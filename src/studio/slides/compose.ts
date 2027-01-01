@@ -2,7 +2,8 @@ import type { Deck, Slide, SlideLayout, SlideTheme } from '../model'
 import { budget } from '../media'
 import { readBrief, themeName, type Draft } from './author-input'
 import { bodyLines, emptySlide, plainLine } from './format'
-import { isData, readGrid, toChart, type Grid } from './data'
+import { gridText, isData, readGrid, toChart, type Grid } from './data'
+import { captions, pipeBlock, recoverable } from './markdown-grid'
 import { chartType } from './arrange'
 import { em, labelDetail, metric } from './typography'
 import { assertDeck, paginate } from './paginate'
@@ -26,12 +27,8 @@ const themeFor = (value: string): SlideTheme => {
   return 'iris'
 }
 const tableLike = (value: string) => {
-  const lines = value.split('\n').filter((l) => l.trim())
-  return (
-    lines.length >= 2 &&
-    (lines.every((l) => l.includes('\t')) ||
-      (lines.every((l) => l.includes('|')) && /\|\s*:?-{3,}/.test(lines[1])))
-  )
+  const rows = value.split('\n').filter((s) => s.trim())
+  return rows.length >= 2 && rows.every((line) => line.includes('\t'))
 }
 function derivedData(grid: Grid, title: string): SlideLayout {
   if (
@@ -98,24 +95,11 @@ function choose(draft: Draft, first: boolean, last: boolean): SlideLayout {
   }
   return 'bullets'
 }
-/** Keep short surrounding context outside the editable grid. A paragraph
- * around a Markdown table must not turn the entire page into pipe characters. */
-function embeddedGrid(value: string) {
-  const lines = value.split('\n')
-  const rule = lines.findIndex(
-    (l, i) => i > 0 && lines[i - 1].includes('|') && l.includes('|') && /^\s*\|?\s*:?-{3,}:?\s*\|/.test(l),
-  )
-  if (rule < 1) return
-  let last = rule + 1
-  while (last < lines.length && lines[last].includes('|')) last++
-  const context = lines
-    .slice(0, rule - 1)
-    .concat(lines.slice(last))
-    .filter((s) => s.trim())
-  if (!context.length || context.some((s) => s.includes('|'))) return
-  return { body: lines.slice(rule - 1, last).join('\n'), description: context.map(plainLine).join('\n') }
-}
-function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide; grid?: Grid } {
+function normalize(
+  draft: Draft,
+  first: boolean,
+  last: boolean,
+): { slide: Slide; grid?: Grid; tableIssue?: string } {
   let { grid } = draft
   let body = draft.body
   if (!draft.layout || draft.layout === 'equation') {
@@ -127,28 +111,34 @@ function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide;
         '$$' +
         (math[2].trim() ? '\n' + math[2].trim() : '')
   }
-  if (!grid && (!draft.layout || isData(draft.layout))) {
-    const embedded = embeddedGrid(body)
-    if (embedded) {
-      try {
-        grid = readGrid(embedded.body)
-        body = embedded.body
-        draft.subtitle = [draft.subtitle, embedded.description].filter(Boolean).join('\n')
-        draft.layout ??= 'table'
-      } catch {
-        /* Keep malformed source as plain text. */
-      }
-    }
-  }
-  if (!grid && tableLike(body)) {
+  let tableIssue: string | undefined
+  const block = grid ? undefined : pipeBlock(body)
+  if (
+    block?.kind === 'table' &&
+    !draft.image &&
+    (recoverable(draft) || (draft.layout && isData(draft.layout)))
+  ) {
+    grid = block.grid
+    const meta = captions(draft, block)
+    draft.subtitle = meta.subtitle
+    draft.source = meta.source
+    if (!draft.layout || !isData(draft.layout)) draft.layout = 'table'
+  } else if (block) {
+    if (block.kind !== 'code')
+      tableIssue = block.kind === 'problem' ? block.reason : '当前页还需保留图片或指定版式。'
+    // Never pass a malformed table or a code sample through the generic
+    // chart/step heuristic, which treats a vertical bar as a point label.
+    if (!draft.layout || isData(draft.layout) || recoverable(draft))
+      draft.layout = draft.image ? 'image' : 'bullets'
+  } else if (!grid && tableLike(body)) {
     try {
       grid = readGrid(body)
-      // Preserve ordinary Markdown tables unless a chart was requested.
-      if (!draft.layout) draft.layout = 'table'
+      draft.layout ??= 'table'
     } catch {
-      /* A malformed table is retained as editable text. */
+      /* Plain tabbed text may be unrelated to a table. */
     }
   }
+  if (grid && (!draft.layout || isData(draft.layout))) body = gridText(grid)
   let layout = choose({ ...draft, body, grid }, first, last)
   if (isData(layout)) {
     try {
@@ -160,7 +150,7 @@ function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide;
     }
   }
   if (layout === 'image' && !draft.image) layout = 'bullets'
-  if (layout !== 'equation' && !isData(layout)) {
+  if (layout !== 'equation' && !isData(layout) && !block) {
     const lines = body.replace(/\r\n?/g, '\n').split('\n')
     body = lines
       .map(plainLine)
@@ -173,6 +163,7 @@ function normalize(draft: Draft, first: boolean, last: boolean): { slide: Slide;
   return {
     slide: { title, subtitle, body, notes, source, kicker, build, image, theme, layout, coverArt },
     grid,
+    tableIssue,
   }
 }
 
@@ -264,12 +255,18 @@ export function composePresentation(
     const last = i === brief.pages.length - 1
     const { draft, condensed, directions } = structure(input, first, last)
     if (!draft.title) draft.title = i === 0 && name ? name : ''
-    if (first && addCover && (draft.grid || /[|\t]/.test(draft.body))) offset = 1
+    if (first && addCover && (draft.grid || /[|｜\t]/.test(draft.body))) offset = 1
     const chartFromRequest = charts?.apply(draft, groups.length + 1 + offset)
     if (options.generated) placeGenerated(draft, first, last)
-    const { slide, grid } = normalize(draft, first, last)
+    const normalized = normalize(draft, first, last)
+    const { slide, grid } = normalized
+    const tableIssue =
+      normalized.tableIssue ??
+      (options.generated && !slide.body.trim() && pipeBlock(slide.notes)?.kind === 'table'
+        ? '的表格只在备注中。要在放映时显示，请将表格放在讲稿前。'
+        : undefined)
     if (first && addCover) offset = Number(slide.layout !== 'cover')
-    if (options.generated) organiseGenerated(slide)
+    if (options.generated && !tableIssue && pipeBlock(slide.body)?.kind !== 'code') organiseGenerated(slide)
     if (slide.image)
       budget(
         groups.map((s) => s.original.image),
@@ -281,7 +278,15 @@ export function composePresentation(
     const chartRequested =
       chartFromRequest || (draft.layout && isData(draft.layout) && draft.layout !== 'table')
     const gridFallback = !!chartRequested && pages.some((page) => page.layout === 'table')
-    groups.push({ original: slide, pages, raw: sourceText(input), condensed, directions, gridFallback })
+    groups.push({
+      original: slide,
+      pages,
+      raw: sourceText(input),
+      condensed,
+      directions,
+      gridFallback,
+      tableIssue,
+    })
   }
   const { slides, condensedPages, notices } = settlePages(
     groups,

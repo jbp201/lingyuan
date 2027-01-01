@@ -1,4 +1,4 @@
-import { splitTableRow } from '../sheets/delimited'
+import { pipeBlock } from './markdown-grid'
 import type { Slide } from '../model'
 import { chartType } from './arrange'
 import type { Draft } from './author-input'
@@ -75,35 +75,28 @@ function preferences(raw: string) {
 }
 
 const clean = (t: string) => t.trim().replace(/\*\*([^*]+)\*\*|`([^`]+)`/g, (_m, a, b) => a ?? b)
-const separator = (line: string) =>
-  line.includes('|') && splitTableRow(line).every((v) => /^:?-+:?$/.test(v))
 type Exhibit = { grid: Grid; context: string[]; original: string }
 function exhibit(d: Draft): Exhibit | undefined {
   if (d.grid) return { grid: d.grid, context: [], original: d.body }
+  const markdown = pipeBlock(d.body)
+  if (markdown)
+    return markdown.kind === 'table'
+      ? { grid: markdown.grid, context: markdown.context.map(plainLine), original: markdown.raw }
+      : undefined
   const lines = d.body
     .split('\n')
     .map((t) => (t.includes('\t') ? t : t.trim()))
     .filter((s) => s.trim())
   if (lines.length < 2) return
-  const rule = lines.findIndex((s, i) => i > 0 && separator(s))
-  const delimiter = rule >= 1 ? '|' : '\t'
-  const start = rule >= 1 ? rule - 1 : lines.findIndex((t) => t.includes('\t'))
+  const start = lines.findIndex((t) => t.includes('\t'))
   if (start >= 0) {
-    let end = start
-    while (end < lines.length && lines[end].includes(delimiter)) end++
     // A final empty TSV cell may lose its trailing tab when the enclosing
     // outline is trimmed. Never turn that category into a caption.
-    if (delimiter === '\t') end = lines.length
-    if (end - start < 2 || (rule >= 1 && (end - start < 3 || lines.slice(rule + 1, end).some(separator))))
-      return
-    const context = [...lines.slice(0, start), ...lines.slice(end)]
+    if (lines.length - start < 2) return
+    const context = lines.slice(0, start)
     if (context.some((s) => /[|\t]/.test(s))) return
-    const original = lines.slice(start, end).join('\n')
-    const body = lines
-      .slice(start, end)
-      .filter((_, i) => rule < 1 || i !== 1)
-      .join('\n')
-    return { grid: readGrid(body), context: context.map(plainLine), original }
+    const original = lines.slice(start).join('\n')
+    return { grid: readGrid(original), context: context.map(plainLine), original }
   }
   // A complete, explicitly labelled series can also be supplied as bullets.
   // Never read numbers from free-form claims, slide notes or the request.
@@ -261,7 +254,7 @@ export function chartPlan(request: string) {
       // measurement as a series name. Keep all rows visible in that case.
       const unclearHeader =
         !d.grid &&
-        !original.includes('|') &&
+        !/[|｜]/u.test(original) &&
         /[\t,]/.test(original.split('\n')[0]) &&
         grid.header.slice(1).every((v) => !!numeric(v)) &&
         !/^(?:月份?|年度?|季度|周期|阶段|日期|时间|项目|类别|分组|时段|部门|区域|产品|地区)$/u.test(
@@ -325,7 +318,7 @@ export function chartPlan(request: string) {
       })
       if (caption.length) d.subtitle = [d.subtitle, ...caption].filter(Boolean).join('\n')
       if (advice.length) d.notes = noteText(d.notes, ...advice)
-      if (gridText(result) !== gridText(grid) || (!original.includes('|') && !original.includes('\t')))
+      if (gridText(result) !== gridText(grid) || !/[|｜\t]/u.test(original))
         d.notes = noteText(d.notes, '原始数据\n' + original)
       return !table
     },

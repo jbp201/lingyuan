@@ -1,5 +1,6 @@
 import type { Deck } from '../../studio/model'
-import type { ChartData } from '../../studio/slides/data'
+import { isData, type ChartData } from '../../studio/slides/data'
+import { pipeBlock, recoverable } from '../../studio/slides/markdown-grid'
 import type { CellStyle, Piece } from '../../studio/slides/typography'
 import { inspectSlide } from '../../studio/slides/arrange'
 import { slideLayout } from '../../studio/slides/layout'
@@ -159,6 +160,7 @@ export async function inspectSlides(title: string, deck: Deck, out: Findings, st
     if (i % 8 === 0) await step()
     const where = slideAt(i + 1)
     for (const issue of inspectSlide(s, deck.theme)) {
+      if (issue.textTable) continue // Check for an actual native object in the package below.
       // No part of an editor message is forwarded. It may quote column names.
       const code = issue.blocking
         ? 'editor'
@@ -276,6 +278,13 @@ export async function readSlides(deck: Deck, bytes: Uint8Array, out: Findings, s
     }
     math += all(xml, 'oMath').length
     const frames = all(xml, 'graphicFrame')
+    // A failed conversion can still match every expected text box. Check
+    // for table syntax independently of the layout that was selected.
+    if (!isData(source.layout) && !frames.some((f) => first(f, 'tbl') || first(f, 'chart'))) {
+      const syntax = pipeBlock(source.body)
+      if (syntax && syntax.kind !== 'code')
+        out.flag(syntax.kind === 'table' && recoverable(source) ? 'textTable' : 'unclearTable', where)
+    }
     const expected = pieces.filter((p) => p.chart || p.table)
     if (expected.length !== frames.length) out.flag('missing', where)
     for (const [index, frame] of frames.entries()) {

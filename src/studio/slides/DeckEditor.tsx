@@ -239,7 +239,9 @@ export default function DeckEditor({ value: deck, change, title }: EditorProps<D
                 {palette.label}
                 <ChevronDown size={14} aria-hidden />
               </button>
-              <strong className="lyx-truncate">{layouts[current.layout]}</strong>
+              {current.layout !== 'table' && (
+                <strong className="lyx-truncate">{layouts[current.layout]}</strong>
+              )}
               {dataPage && (
                 <Button icon={ChartColumn} tone="soft" onClick={() => setTool('data')}>
                   数据表

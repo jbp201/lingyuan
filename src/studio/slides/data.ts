@@ -1,6 +1,7 @@
 import type { SlideLayout } from '../model'
 import { delimited, readDelimited, splitTableRow, widthOf } from '../sheets/delimited'
 import { percentNumber } from '../sheets/percent'
+import { pipeBlock } from './markdown-grid'
 
 export type DataLayout = 'bars' | 'columns' | 'line' | 'table'
 export type Grid = { header: string[]; rows: string[][] }
@@ -69,14 +70,23 @@ export function readGrid(body: string, chart = false): Grid {
   if (!lines.length) throw new Error('先输入数据，第一行作为列名。')
   let matrix: string[][],
     noHeader = false
-  if (lines[0].includes('\t')) matrix = readDelimited(body, '\t')
-  else if (lines[0].includes('|')) {
-    matrix = lines.map(splitTableRow)
-    if (matrix[1]?.every((s) => /^:?-{3,}:?$/.test(s))) matrix.splice(1, 1)
-  } else {
-    const old = chart ? legacy(lines) : undefined
-    noHeader = !!old
-    matrix = old || readDelimited(body, lines[0].includes('，') ? '，' : undefined)
+  // An embedded line break in the first header is a quoted TSV value.
+  const tsv = lines[0].includes('\t') || /^"(?:[^"]|"")*"\t/u.test(body)
+  if (tsv) matrix = readDelimited(body, '\t')
+  else {
+    const table = pipeBlock(body)
+    if (table?.kind === 'problem') throw Error(table.reason + ' 请核对表头和分隔线。')
+    if (table?.kind === 'code') throw Error('数据区不识别代码块。请只粘贴表头和数据行。')
+    if (table) {
+      if (table.context.length) throw Error('数据区只接受一份表格。请将其他说明放在副标题或讲稿中。')
+      return table.grid
+    }
+    if (lines[0].includes('|')) matrix = lines.map(splitTableRow)
+    else {
+      const old = chart ? legacy(lines) : undefined
+      noHeader = !!old
+      matrix = old || readDelimited(body, lines[0].includes('，') ? '，' : undefined)
+    }
   }
   matrix = matrix.filter((row) => row.some((c) => c.trim()))
   const width = widthOf(matrix)
@@ -89,13 +99,7 @@ export function readGrid(body: string, chart = false): Grid {
   if (width > 60 || matrix.length > 1501)
     throw new Error('请先在工作簿中选取较小区域，一次最多 60 列、1,500 行数据。')
   const rows = matrix.map((row) => Array.from({ length: width }, (_, i) => row[i]?.trim() || ''))
-  if (
-    chart &&
-    !noHeader &&
-    !lines[0].includes('\t') &&
-    width === 2 &&
-    !/^(\||项目|类别|分组)/.test(lines[0])
-  )
+  if (chart && !noHeader && !tsv && width === 2 && !/^(\||项目|类别|分组)/.test(lines[0]))
     noHeader = rows.every((row) => !!numeric(row[1]))
   const header = noHeader
     ? Array.from({ length: width }, (_, i) => (i === 0 ? '类别' : width === 2 ? '数值' : '系列 ' + i))

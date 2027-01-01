@@ -2,6 +2,7 @@ import type { Draft } from './author-input'
 import { bodyLines, plainLine } from './format'
 import { isData } from './data'
 import { em } from './typography'
+import { fencedRows, pipeBlock } from './markdown-grid'
 
 const instruction =
   /^(?:[【[(（]?\s*(?:视觉|排版|设计|版式|配图|画面|构图|插画|动画|布局|动效|图像)(?:建议|说明|提示|设计|指导|指引|方案|描述|要求|构想|风格|安排|方向|规划|要点)|(?:visual|design|layout|image)\s*(?:suggestions?|instructions?|notes?|brief|prompts?))\s*(?:[】\])）]\s*)?(?:[：:]|$)/i
@@ -47,7 +48,20 @@ export function structure(input: Draft, first: boolean, last: boolean) {
   const visible: string[] = [],
     instructions: string[] = input.directions ? [input.directions] : []
   let inDirection = false
-  for (const raw of d.body.split('\n')) {
+  const rows = d.body.split('\n')
+  const locked = fencedRows(rows)
+  const table = d.grid ? undefined : pipeBlock(d.body)
+  for (const [i, raw] of rows.entries()) {
+    if (
+      d.grid ||
+      locked.has(i) ||
+      (table?.kind === 'table' && i >= table.from && i < table.to) ||
+      (table?.kind === 'problem' && /[|｜]/u.test(raw))
+    ) {
+      visible.push(raw)
+      inDirection = false
+      continue
+    }
     const part = heading(raw)
     if (instruction.test(part)) {
       instructions.push(plainLine(raw))
@@ -66,7 +80,7 @@ export function structure(input: Draft, first: boolean, last: boolean) {
   if (instructions.length) d.notes = noteText(d.notes, instructions.join('\n'))
   const lines = visible.map(heading).filter(Boolean)
   const plain = !d.layout || d.layout === 'bullets'
-  if (!d.grid && body && (!d.layout || !isData(d.layout))) {
+  if (!d.grid && !table && !locked.size && body && (!d.layout || !isData(d.layout))) {
     const intro = visible.findIndex((line) => line.trim())
     if (
       first &&
@@ -118,7 +132,6 @@ export function structure(input: Draft, first: boolean, last: boolean) {
         condensed = appendix >= 0
       }
     }
-    if ((plain || d.layout === 'compare') && /\|\s*:?-{3,}:?\s*\|/.test(body)) d.layout = undefined
   }
   if (condensed) {
     d.notes = noteText(input.notes, input.directions, '完整原文\n' + sourceText(input))

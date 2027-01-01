@@ -2,6 +2,7 @@ import { withoutFence, type Slide, type SlideLayout, type SlideTheme } from '../
 import { isFigure } from '../media'
 import { gridText, isData, readGrid, type Grid } from './data'
 import { layouts, plainLine, themes } from './format'
+import { fencedRows, pipeBlock, tableStartsAt } from './markdown-grid'
 
 export interface Draft extends Omit<Slide, 'layout'> {
   layout?: SlideLayout
@@ -213,7 +214,10 @@ function dataGrid(source: unknown, record: Fields): Grid | undefined {
       rows: labels.map((v, i) => [cell(v), ...lines.map((s) => s.values[i])]),
     }
   }
-  const rows = Array.isArray(source) ? source : pick(spec, 'rows', 'data', 'values', '表格')
+  const rows =
+    typeof source === 'string' || Array.isArray(source)
+      ? source
+      : pick(spec, 'rows', 'data', 'values', '表格')
   if (typeof rows === 'string') {
     try {
       return readGrid(rows)
@@ -247,7 +251,15 @@ function dataGrid(source: unknown, record: Fields): Grid | undefined {
 }
 function objectSlide(source: unknown, index: number): Draft {
   if (typeof source === 'string') {
-    const lines = source.trim().split(/\r?\n/)
+    const body = rawText(source)
+    const lines = body.split('\n')
+    const block = pipeBlock(body)
+    if (
+      tableStartsAt(lines, 0) ||
+      (block?.kind === 'table' && block.from === 0) ||
+      /^(?:`{3,}|~{3,})/u.test(body)
+    )
+      return { title: '', body, notes: '' }
     return { title: plainLine(lines.shift() ?? ''), body: lines.join('\n'), notes: '' }
   }
   const row = fields(source)
@@ -313,7 +325,12 @@ function objectSlide(source: unknown, index: number): Draft {
   )
   const matrixBody =
     Array.isArray(text) && text.length > 0 && text.every(Array.isArray) && layout && isData(layout)
-  let body = matrixBody ? '' : prose(text)
+  const literal = Array.isArray(text) && text.every((v) => typeof v === 'string') ? text.join('\n') : text
+  let body = matrixBody
+    ? ''
+    : typeof literal === 'string' && /[|｜]/u.test(literal)
+      ? rawText(literal)
+      : prose(text)
   const table = pick(row, 'table', 'grid', '表格')
   const external = pick(row, 'data', 'rows', '数据') ?? (matrixBody ? text : undefined)
   const sourceData =
@@ -356,7 +373,17 @@ function objectSlide(source: unknown, index: number): Draft {
     const formula = rawText(row.equation ?? row.formula)
     body = [formula.startsWith('$$') ? formula : '$$' + formula + '$$', body].filter(Boolean).join('\n')
   } else if (sourceData != null) {
-    grid = dataGrid(sourceData, row)
+    const data =
+      typeof sourceData === 'string' || Array.isArray(sourceData)
+        ? sourceData
+        : pick(fields(sourceData) ?? {}, 'data', 'rows', 'values', '表格')
+    const payload = Array.isArray(data) && data.every((v) => typeof v === 'string') ? data.join('\n') : data
+    const pipe = typeof payload === 'string' && pipeBlock(payload)
+    if (pipe) {
+      const raw = rawText(payload)
+      if (!body.includes(raw)) body = [body, raw].filter(Boolean).join('\n')
+      if (table !== undefined && !image) layout = 'table'
+    } else grid = dataGrid(sourceData, row)
     if (grid) {
       if (body && body !== gridText(grid)) subtitle = [subtitle, body].filter(Boolean).join('\n')
       body = gridText(grid)
@@ -398,8 +425,22 @@ function markdown(value: string, generated: boolean): Brief {
     if (block.some((s) => s.trim())) blocks.push(block)
     block = []
   }
-  const explicit = /^#{1,2}\s+\S/m.test(clean)
-  for (const line of clean.split('\n')) {
+  const rows = clean.split('\n')
+  const locked = fencedRows(rows)
+  const explicit = rows.some((s, i) => !locked.has(i) && /^#{1,2}\s+\S/u.test(s))
+  let inTable = false
+  for (const [i, line] of rows.entries()) {
+    if (locked.has(i)) {
+      inTable = false
+      block.push(line)
+      continue
+    }
+    if (tableStartsAt(rows, i) || (inTable && /[|｜]/u.test(line) && !/^#{1,6}\s/u.test(line))) {
+      inTable = true
+      block.push(line)
+      continue
+    }
+    if (line.trim()) inTable = false
     if (/^---+[ \t]*$/.test(line)) {
       flush()
       continue
@@ -425,15 +466,23 @@ function markdown(value: string, generated: boolean): Brief {
     while (group.length && !group[0].trim()) group.shift()
     const header = group[0]?.trim() || ''
     const heading = /^#{1,6}\s+/.test(header) || pageLabel.test(header)
+    const lead = pipeBlock(group.join('\n'))
+    const startsWithGrid = tableStartsAt(group, 0) || (lead?.kind === 'table' && lead.from === 0)
     let title =
-      heading || !directive.test(header)
+      !startsWithGrid && !/^(?:`{3,}|~{3,})/u.test(header) && (heading || !directive.test(header))
         ? plainLine(group.shift() || '')
             .replace(pageLabel, '')
             .trim()
         : ''
-    if (heading && !title) {
+    if (heading && !title && !startsWithGrid) {
       while (group.length && !group[0].trim()) group.shift()
-      if (group.length && !directive.test(group[0])) title = plainLine(group.shift()!)
+      if (
+        group.length &&
+        !directive.test(group[0]) &&
+        !tableStartsAt(group, 0) &&
+        !/^\s*(?:`{3,}|~{3,})/u.test(group[0])
+      )
+        title = plainLine(group.shift()!)
     }
     const draft: Draft = { title, body: '', notes: '' }
     const visible: string[] = [],
@@ -442,19 +491,22 @@ function markdown(value: string, generated: boolean): Brief {
     let hasBody = false
     let quotedIntro = false
     let endedQuote = false
-    for (const line of group) {
+    const code = fencedRows(group)
+    const form = pipeBlock(group.join('\n'))
+    for (const [i, line] of group.entries()) {
+      const cell = form?.kind === 'table' && i >= form.from && i < form.to
       // Some models put a quoted presenter note above the on-slide content.
       // An unquoted block after a blank line is the start of the visible copy.
       // Keep legacy editor notes (including multiple paragraphs) intact.
       if (quotedIntro) {
         if (!line.trim()) endedQuote = true
         else if (/^\s*>/.test(line)) endedQuote = false
-        else if (endedQuote || /^\s*(?:[-*•+]\s+|\d+[.)、]\s*|#{3,6}\s+|\|.+\|)/.test(line)) {
+        else if (cell || endedQuote || /^\s*(?:[-*•+]\s+|\d+[.)、]\s*|#{3,6}\s+|\|.+\|)/.test(line)) {
           speaking = false
           quotedIntro = false
         }
       }
-      const hit = line.match(directive)
+      const hit = cell || code.has(i) ? null : line.match(directive)
       const key = hit?.[1].toLowerCase() ?? ''
       const content = hit?.[2]?.trim() ?? ''
       if (hit) {
@@ -526,7 +578,8 @@ function markdown(value: string, generated: boolean): Brief {
 /** A local conversion, not a code runner. No script, URL or model output is executed. */
 export function readBrief(content: unknown, generated = false): Brief {
   if (typeof content === 'string') {
-    const text = withoutFence(content.replace(/^\uFEFF/, '')).trim()
+    const source = content.replace(/^\uFEFF/, '').trim()
+    const text = withoutFence(source).trim()
     if (!text) return { pages: [] }
     if (
       /^(?:from\s+pptx\s+import|import\s+(?:pptx|pptxgenjs)\b|(?:let|var|const)\s+\w+\s*=\s*require\(['"]pptxgenjs|<!doctype\s+html)/i.test(
@@ -537,6 +590,11 @@ export function readBrief(content: unknown, generated = false): Brief {
         !/^#{1,2}\s+\S/m.test(text.replace(/```[\s\S]*?```/g, '')))
     )
       throw new Error('收到的是代码，无法直接生成演示。请使用逐页大纲或结构化幻灯片内容。')
+    const language = source.match(/^```([\w+-]*)[ \t]*\r?\n/u)?.[1]
+    if (language !== undefined && !/^(?:md|markdown|json|txt|text)?$/iu.test(language))
+      return markdown(source, generated)
+    if (language === '' && !/^#{1,3}\s+\S/m.test(text) && pipeBlock(text))
+      return markdown(source, generated)
     if (/^[{[]/.test(text)) {
       let parsed: unknown
       try {

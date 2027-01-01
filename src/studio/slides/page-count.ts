@@ -12,6 +12,7 @@ export interface SourcePage {
   condensed: boolean
   directions: boolean
   gridFallback?: boolean
+  tableIssue?: string
   merged?: { points: string[]; speaker: string }
 }
 
@@ -138,6 +139,7 @@ function combine(
       raw,
       condensed: true,
       directions: a.directions || b.directions,
+      tableIssue: a.tableIssue ?? b.tableIssue,
       merged: { points, speaker },
     },
     theme,
@@ -239,12 +241,20 @@ export function settlePages(
   const slides: Slide[] = [],
     condensedPages: number[] = [],
     advice: number[] = []
+  const tableWarnings: string[] = []
   for (const group of groups) {
     if (group.condensed) condensedPages.push(slides.length + 1)
     if (group.directions) advice.push(slides.length + 1)
+    if (group.tableIssue) tableWarnings.push('第 ' + (slides.length + 1) + ' 页' + group.tableIssue)
     slides.push(...group.pages)
   }
   const notices: string[] = []
+  if (tableWarnings.length)
+    notices.push(
+      tableWarnings.slice(0, 3).join('') +
+        (tableWarnings.length > 3 ? '另有 ' + (tableWarnings.length - 3) + ' 页。' : '') +
+        '未自动转为原生表格，内容按文字保留。请将表格分开放置并核对各行列数。',
+    )
   if (groups.some((group) => group.gridFallback))
     notices.push('部分图表类型、单位、数据或标签不适合直接绘制，已保留为可编辑表格。')
   if (condensedPages.length)

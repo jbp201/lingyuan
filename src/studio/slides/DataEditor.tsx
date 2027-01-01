@@ -129,6 +129,7 @@ export function DataEditor({ slide, deck, close, save }: Props) {
       rows: grid.rows.map((row) => [...row, '']),
     })
   const preview = pages.length > 0 && pages.length + deck.slides.length - (slide ? 1 : 0) <= 300
+  const delivery = pages[0]?.layout === 'table' ? 'PPTX 表格可编辑' : 'PPTX 图表可编辑'
   return (
     <Dialog
       title={slide ? '编辑图表与表格' : '新增数据页'}
@@ -137,7 +138,7 @@ export function DataEditor({ slide, deck, close, save }: Props) {
       footer={
         <>
           <span className="lyx-muted lyx-flex">
-            {pages.length > 1 ? '自动拆成 ' + pages.length + ' 页' : '以原生 Office 对象导出'}
+            {pages.length > 1 ? '自动拆成 ' + pages.length + ' 页' : preview ? delivery : '请核对数据'}
           </span>
           <Button onClick={close}>取消</Button>
           <Button
@@ -207,7 +208,7 @@ export function DataEditor({ slide, deck, close, save }: Props) {
         ) : (
           <>
             <div className="lyx-data-scroll">
-              <table className="lyx-data-grid">
+              <table className="lyx-data-grid" data-pair={grid.header.length === 2 || undefined}>
                 <tbody>
                   {[grid.header, ...grid.rows].map((row, y) => (
                     <tr key={y}>

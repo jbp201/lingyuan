@@ -4,9 +4,10 @@ import { slideLayout } from './layout'
 import { plotFrame } from './chart-geometry'
 import { paginate } from './paginate'
 import { barSeries, bodyLines } from './format'
+import { captions, pipeBlock, recoverable } from './markdown-grid'
 import { builds, cellOverflow, em, metric, wrapText } from './typography'
 
-export type Problem = { message: string; blocking?: boolean }
+export type Problem = { message: string; blocking?: boolean; textTable?: boolean }
 const previous = new WeakMap<Slide, { theme: SlideTheme; issues: Problem[] }>()
 export function inspectSlide(slide: Slide, theme: SlideTheme): Problem[] {
   const hit = previous.get(slide)
@@ -30,6 +31,19 @@ function inspectPage(slide: Slide, theme: SlideTheme): Problem[] {
   if (slide.layout === 'equation' && !/^\s*\$\$[^\n]+\$\$/.test(slide.body))
     warn('公式页第一行请用双美元符号包围完整表达式。')
   if (slide.layout === 'image' && !slide.image) warn('缺少配图，暂按文字页显示。')
+  if (!isData(slide.layout)) {
+    const found = pipeBlock(slide.body)
+    if (found && found.kind !== 'code')
+      issues.push({
+        textTable: true,
+        message:
+          found.kind === 'problem'
+            ? found.reason + ' 当前保留为文字，请分表或调整列数。'
+            : recoverable(slide)
+              ? '表格仍是文字。请勾选「自动推荐版式」预览可编辑表格。'
+              : '表格仍是文字，请单独安排数据表页。',
+      })
+  }
   if (isData(slide.layout)) {
     const parsed = parseData(slide.body, slide.layout)
     if (parsed.error) warn(parsed.error + ' 当前按原文字段展示。')
@@ -76,6 +90,8 @@ function inspectPage(slide: Slide, theme: SlideTheme): Problem[] {
 
 export function recommend(slide: Slide): SlideLayout {
   const { body, layout } = slide
+  const block = isData(layout) ? undefined : pipeBlock(body)
+  if (block) return block.kind === 'table' && recoverable(slide) ? 'table' : layout
   if (
     (slide.image && layout === 'image') ||
     ['cover', 'section', 'closing', 'quote', 'equation'].includes(layout)
@@ -84,7 +100,7 @@ export function recommend(slide: Slide): SlideLayout {
   if (isData(layout) || layout === 'compare' || layout === 'metrics' || layout === 'steps') return layout
   const lines = bodyLines(body)
   if (lines.length < 2) return layout
-  if (body.includes('\t') || /\|\s*:?-{3,}/.test(body)) {
+  if (body.includes('\t')) {
     try {
       const grid = readGrid(body)
       toChart(grid, 'columns')
@@ -184,7 +200,23 @@ function continuation(slide: Slide, index: number, layout: SlideLayout, body: st
   }
 }
 
-export function splitSlide(slide: Slide, smart = true): Slide[] {
+// Explicit auto-layout can repair a previously saved steps/text page.
+// Recovery is opt-in and leaves the input slide and all notes intact.
+function restoreTable(slide: Slide, smart: boolean): Slide {
+  if (!smart || !recoverable(slide) || slide.body.split('\n', 1)[0].includes('\t')) return slide
+  const match = pipeBlock(slide.body)
+  if (match?.kind !== 'table') return slide
+  return {
+    ...slide,
+    ...captions(slide, match),
+    layout: 'table',
+    body: gridText(match.grid),
+    build: undefined,
+  }
+}
+
+export function splitSlide(input: Slide, smart = true): Slide[] {
+  const slide = restoreTable(input, smart)
   let layout = smart ? recommend(slide) : slide.layout
   if (isData(layout)) {
     try {
@@ -236,6 +268,7 @@ export function arrangeDeck(deck: Deck, all: boolean, smart: boolean) {
   deck.slides.forEach((slide, i) => {
     if (i === deck.active) active = slides.length
     if (all || i === deck.active) {
+      slide = restoreTable(slide, smart)
       const layout = smart ? recommend(slide) : slide.layout
       let model: Grid | undefined
       if (isData(layout)) {
