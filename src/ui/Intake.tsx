@@ -424,6 +424,23 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
   return (
     <Modal
       title="选择打开方式"
+      headerControls={
+        isAndroid &&
+        files.length >= 3 && (
+          <button
+            type="button"
+            className="text-btn"
+            style={{ minWidth: 44, minHeight: 44, borderRadius: 8 }}
+            disabled={busy || renaming !== undefined}
+            onClick={() => {
+              toggle(new Set(active.length === files.length ? [] : files.map((_, i) => i)))
+              error('')
+            }}
+          >
+            {active.length === files.length ? '取消全选' : '全选'}
+          </button>
+        )
+      }
       hint={
         '已选 ' +
         active.length +

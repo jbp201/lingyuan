@@ -1,5 +1,6 @@
 import { usePrivatePaste } from '../private-paste/usePrivatePaste'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useDraftArea } from '../mobile/draft-area/useDraftArea'
 import {
   ArrowUp,
   Camera,
@@ -78,7 +79,8 @@ import { typedExpression } from '../calculation/observe'
 import { waitingFor } from '../sync/dispatch'
 import { selectAnalysis } from '../core/pick-data'
 import { earlierMaterials } from '../core/history'
-import { FollowUp, MaterialChip } from './Materials'
+import { FollowUp } from './Materials'
+import { DraftFiles } from '../mobile/draft-files'
 import { attachmentTypes, attachNote, attachStudio, loadAttachments } from '../core/material'
 import { moveChat } from '../core/move-space'
 import { applyLabels, useConversationModel } from '../core/conversation-model'
@@ -382,12 +384,6 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
       window.removeEventListener('lingyuan:back', escape)
     }
   }, [menu])
-  useLayoutEffect(() => {
-    if (area.current) {
-      area.current.style.height = '1px'
-      area.current.style.height = Math.min(area.current.scrollHeight, 164) + 'px'
-    }
-  }, [draft])
   const submitNow = () => {
     if (submitting.current) return
     if (copies.problem) return toast(copies.problem, 'alert')
@@ -605,6 +601,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     },
     skill: (skill) => show({ skillId: skill.id }),
   })
+  const writing = useDraftArea(area, draft, thread?.id, !!menu || mention.shown || commands.opened)
   const guarded = usePrivatePaste({
     area,
     text: draft,
@@ -1182,9 +1179,12 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
               {usePages ? '先核对页序' : '本机排页'} · {localPDFs.length} 份
             </button>
           )}
-          {attachments.map((file) => (
-            <MaterialChip key={file.id} file={file} execute={mode === 'execute' || mode === 'auto'} />
-          ))}
+          <DraftFiles
+            files={attachments}
+            execute={mode === 'execute' || mode === 'auto'}
+            loading={loading}
+            remote={isRemote}
+          />
           {loading && (
             <span className="chip">
               <Spinner />
@@ -1211,7 +1211,9 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         </div>
       )}
       {guarded.notice}
+      {writing.button}
       <textarea
+        id={writing.id}
         data-composer
         {...commands.attrs}
         rows={1}

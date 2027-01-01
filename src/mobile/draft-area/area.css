@@ -1,0 +1,50 @@
+.ly-draft-size {
+  position: relative;
+  flex: none;
+  height: 0;
+  --draft-control: 34px;
+}
+.ly-draft-size > button {
+  position: absolute;
+  inset: 0 0 auto auto;
+  display: grid;
+  place-items: center;
+  width: var(--draft-control);
+  height: var(--draft-control);
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--panel);
+}
+.ly-draft-size > button:is(:hover, :focus-visible, :active, [aria-expanded='true']) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.workspace .compose-shell .ly-draft-size + textarea[data-composer] {
+  width: calc(100% - 36px);
+}
+.workspace .compose-shell .ly-draft-size[data-expanded='true'] + textarea[data-composer] {
+  max-height: none;
+  scrollbar-width: thin;
+}
+.workspace .ly-phone-dock .compose-shell:has(> .ly-draft-size[data-expanded='true']) {
+  max-height: 100%;
+}
+.workspace .ly-start:not(.ly-start-touch) .home-inner:has(.ly-draft-size[data-expanded='true']) {
+  padding-top: clamp(16px, 5dvh, 46px);
+}
+@media (pointer: coarse) {
+  .ly-draft-size {
+    --draft-control: 42px;
+  }
+  .workspace .compose-shell .ly-draft-size + textarea[data-composer] {
+    width: calc(100% - 42px);
+  }
+}
+@media (max-height: 300px) {
+  .ly-draft-size {
+    --draft-control: 28px;
+  }
+  .workspace .compose-shell .ly-draft-size + textarea[data-composer] {
+    width: calc(100% - 30px);
+  }
+}
