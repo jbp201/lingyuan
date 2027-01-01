@@ -7,8 +7,17 @@ import type { Thread } from '../core/types'
 import { Modal, Row, Toggle, Spinner } from '../ui/primitives'
 import { budgets, goalCommand, goals, goalNames, validFilename, type Goal, type Target } from './model'
 import { projectPaths } from './checklist'
+import { formatName, officeKinds, type OfficeKind } from './office'
+import { suggestOfficeGoals } from './suggest'
 import ProjectTargets from './ProjectTargets'
 import './goal.css'
+
+type Choice = Target | 'office'
+const choices: Choice[] = [
+  ...officeKinds,
+  'office',
+  ...goals.filter((k) => k === 'files' || k === 'project'),
+]
 
 type Props = {
   draft: string
@@ -35,7 +44,9 @@ export default function GoalDialog({
 }: Props) {
   const [base] = useState(() => ({ owner: scope(), draft, selected, destination, access: folder?.access }))
   const [text, edit] = useState(() => draft.trim().replace(goalCommand, ''))
-  const [kind, pick] = useState<Target>(() => {
+  const [office, chooseOffice] = useState<OfficeKind[]>(() => suggestOfficeGoals(text))
+  const [kind, pick] = useState<Choice>(() => {
+    if (office.length) return 'office'
     const hint = taskHint(text)
     if (hint.format && hint.format !== 'files') return hint.format
     if (
@@ -62,7 +73,9 @@ export default function GoalDialog({
   const expected = kind === 'files' ? file.trim() : ''
   const paths = projectPaths(kind === 'project' ? targets : '')
   const restricted = paths.names.length > 0
-  const valid = !paths.error && (!expected || validFilename(expected))
+  const multiple = kind === 'office'
+  const valid = !paths.error && (!expected || validFilename(expected)) && (!multiple || office.length >= 2)
+  const retryLabel = multiple || restricted ? '补齐缺少的文件' : '缺少成果时再试一次'
   const readonly = folder && fileAccess(folder.access) === 'read'
   const ready =
     current &&
@@ -78,9 +91,10 @@ export default function GoalDialog({
     try {
       const ok = await start(
         {
-          target: kind,
+          target: kind === 'office' ? office[0] : kind,
           limit,
           correct,
+          ...(multiple ? { office: [...office] } : {}),
           ...(expected ? { file: expected } : {}),
           ...(restricted ? { paths: paths.names } : {}),
         },
@@ -98,7 +112,7 @@ export default function GoalDialog({
   return (
     <Modal
       title="交付目标"
-      extra="ly-goal-dialog"
+      extra={multiple ? 'ly-goal-dialog ly-office-goal-dialog' : 'ly-goal-dialog'}
       close={() => {
         if (!lock.current) close()
       }}
@@ -125,7 +139,7 @@ export default function GoalDialog({
             <textarea
               className="input"
               aria-label="交付任务要求"
-              rows={4}
+              rows={multiple ? 3 : 4}
               value={text}
               placeholder="需要完成什么？"
               autoFocus
@@ -155,13 +169,13 @@ export default function GoalDialog({
                   aria-label="交付类型"
                   disabled={pending}
                   value={kind}
-                  onChange={(e) => pick(e.target.value as Target)}
+                  onChange={(e) => pick(e.target.value as Choice)}
                 >
-                  {goals
+                  {choices
                     .filter((k) => k !== 'project' || !!folder)
                     .map((k) => (
                       <option key={k} value={k}>
-                        {goalNames[k]}
+                        {k === 'office' ? '多份办公文件' : goalNames[k]}
                       </option>
                     ))}
                 </select>
@@ -188,6 +202,32 @@ export default function GoalDialog({
               </span>
             </label>
           </div>
+          {multiple && (
+            <fieldset className="ly-goal-formats" disabled={pending}>
+              <legend>选 2 至 4 种，每种一份</legend>
+              <div>
+                {officeKinds.map((format) => {
+                  const picked = office.includes(format)
+                  return (
+                    <label key={format} data-picked={picked}>
+                      <input
+                        type="checkbox"
+                        checked={picked}
+                        onChange={() =>
+                          chooseOffice((prior) =>
+                            officeKinds.filter((k) =>
+                              k === format ? !prior.includes(k) : prior.includes(k),
+                            ),
+                          )
+                        }
+                      />
+                      {formatName[format]}
+                    </label>
+                  )
+                })}
+              </div>
+            </fieldset>
+          )}
           {kind === 'files' && (
             <label className="field">
               <span>指定文件名（可选）</span>
@@ -212,28 +252,35 @@ export default function GoalDialog({
             <ProjectTargets id={folder.id} text={targets} set={chooseTargets} disabled={pending} />
           )}
           <Row
-            title={restricted ? '补齐缺少的文件' : '缺少成果时再试一次'}
+            title={retryLabel}
             note={
-              restricted
-                ? '在原上限内补做一次。只写清单中还没有回执的文件，出错或拒绝后不补做。'
-                : '补做也计入上限。已有写入、遇到错误或被拒绝后不补做。'
+              multiple
+                ? '原上限内最多提醒一次，不重做已生成的文件。'
+                : restricted
+                  ? '在原上限内补做一次。只写清单中还没有回执的文件，出错或拒绝后不补做。'
+                  : '补做也计入上限。已有写入、遇到错误或被拒绝后不补做。'
             }
           >
             <Toggle
-              label={restricted ? '补齐缺少的文件' : '缺少成果时再试一次'}
+              label={retryLabel}
+              disabled={pending}
               value={correct}
               onChange={(v) => {
                 if (!pending) change(v)
               }}
             />
           </Row>
-          <p className="footnote">
-            按实际请求计费。核对
-            {kind === 'project'
-              ? '本轮项目写入回执，仍按原权限处理'
-              : '本轮生成的文件或作品，新建内容不覆盖原件'}
-            。不自动执行项目命令、Git 变更或电脑操作。
-          </p>
+          {multiple ? (
+            <p className="footnote">按实际请求计费，只新建作品。遇到拒绝、报错或需要补充时不自动补做。</p>
+          ) : (
+            <p className="footnote">
+              按实际请求计费。核对
+              {kind === 'project'
+                ? '本轮项目写入回执，仍按原权限处理'
+                : '本轮生成的文件或作品，新建内容不覆盖原件'}
+              。不自动执行项目命令、Git 变更或电脑操作。
+            </p>
+          )}
           {error && (
             <p className="footnote" role="alert">
               {error}

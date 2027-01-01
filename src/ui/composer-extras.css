@@ -21,6 +21,15 @@
 .ly-deliver-mode:hover strong {
   text-decoration: underline;
 }
+.ly-bundle-hint span {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ly-bundle-hint strong {
+  flex-shrink: 0;
+}
 @media (max-width: 760px) {
   .ly-deliver-mode {
     min-height: 44px;

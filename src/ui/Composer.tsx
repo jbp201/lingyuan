@@ -89,6 +89,7 @@ import { draftDocuments, pageInstruction } from '../pdf-plans/draft'
 import { webNames, webTarget } from '../web-work/intent'
 import { Target as GoalIcon } from 'lucide-react'
 import { goalCommand } from '../delivery-goal/model'
+import { SuggestedDelivery } from '../delivery-goal/SuggestedDelivery'
 import { teamCommand } from '../team/consult/contract'
 import { hasQueue } from '../core/prompt-queue'
 import { busy, modeHelp, sendDraft, stopEntry, startDirectTeam } from '../core/runner'
@@ -1113,6 +1114,21 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         <CodeScope thread={thread} open={codePanel} setOpen={inspectCode} windowTask={ownsWindow} />
       )}
       {working && !isRemote && <TurnEditNotice run={working.id} />}
+      {binding &&
+        !isRemote &&
+        !analysis &&
+        !loading &&
+        !working &&
+        !hasQueue(thread) &&
+        !linked &&
+        !ownsWindow &&
+        !usePages &&
+        !choosingGoal &&
+        (!web || web === 'off') &&
+        (mode === 'auto' || mode === 'execute') &&
+        !attachments.some((item) => item.analysis || item.work || item.sourceVersion) && (
+          <SuggestedDelivery text={draft} open={goalReview} />
+        )}
       {plainTask?.direct && plainTask.format && (
         <button type="button" className="ly-deliver-mode" onClick={() => quick('auto')}>
           <FileOutput size={16} />

@@ -73,6 +73,7 @@ import { recallTool } from '../project-recall/ticket'
 import type { DirectConsult } from '../team/consult/batch'
 import { forGoal, validGoal, objective, correction, unmet, type Goal } from '../delivery-goal/model'
 import { projectProgress } from '../delivery-goal/checklist'
+import { officePaused, officeProgress } from '../delivery-goal/office'
 import { teamTool } from '../team/consult/tool'
 import { progressTools } from '../task-progress/model'
 import { selectConversation } from './conversation-model'
@@ -738,7 +739,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     throw Error('本次思考强度或模型方案已变化，请在输入框重新核对。')
   const user: ChatEntry = {
     id: input.refId || id(),
-    goal,
+    goal: goal?.office ? { ...goal, office: [...goal.office] } : goal,
     onlyReply,
     consultOnly: direct ? true : undefined,
     writing: input.writing,
@@ -1065,7 +1066,7 @@ export function ordinaryPromptLength(thread: Thread, user: ChatEntry) {
   if (user.goal) context.push(objective(user.goal, layeredDrawing(user)))
   const web = webWorkFor(user)
   if (web) context.push(webWorkPrompt(web))
-  if (deliverableTurn(user) && user.goal?.target !== 'project') {
+  if (deliverableTurn(user) && !user.goal?.office && user.goal?.target !== 'project') {
     const layered = layeredDrawing(user)
     context.push(deliveryInstruction(user.text, false, user.goal?.target, layered))
     if (layered && user.goal) context.push(drawingBudget(user))
@@ -1085,6 +1086,7 @@ async function run(
 ) {
   const thread = threadById(tid)
   if (!thread) return
+  if (user.goal?.office !== undefined && !validGoal(user.goal)) throw Error('交付清单已失效，请重新选择。')
   const account = scope()
   const control = new AbortController()
   let imageReview: import('../project-images/request').ImageReview | undefined
@@ -1237,6 +1239,15 @@ async function run(
       const found = steps.findIndex((s) => s.id === step.id)
       if (found >= 0) steps[found] = step
       else steps.push(step)
+      if (goal?.office && step.endedAt) {
+        // A later create_work in the same response sees the latest receipts.
+        // Never reopen a closed set even if a subsequent read succeeds.
+        const progress = officeProgress(goal.office, { artifacts, outputs, steps })
+        outstanding =
+          progress.conflict || (aim?.retried && (step.status !== 'success' || step.name === 'ask_user'))
+            ? []
+            : progress.missing.filter((kind) => !outstanding || outstanding.includes(kind))
+      }
       if (outstanding && goal?.paths && step.endedAt) {
         // A second call in the same response must not overwrite a file
         // the preceding call has just finished. A missing receipt is a stop.
@@ -1559,7 +1570,7 @@ async function run(
           flush()
         }, vector),
       )
-      if (goal?.target !== 'project')
+      if (!goal?.office && goal?.target !== 'project')
         context.push(deliveryInstruction(user.text, !!work, goal?.target, animation))
       if (!windowTask && !direct && offerPageCheck(thread, user)) {
         const { pageTool } = await import('../code/page-check/tool')
@@ -1755,7 +1766,24 @@ async function run(
         tools:
           user.writing || user.planStep
             ? selection.tools
-            : forGoal(pythonTurnTools(selection.tools), user, () => outstanding),
+            : forGoal(
+                pythonTurnTools(selection.tools),
+                user,
+                () => outstanding,
+                () => {
+                  if (!current() || control.signal.aborted || !goal?.office) return
+                  return {
+                    owner: account,
+                    run: runId,
+                    artifacts,
+                    steps,
+                    pause: () => {
+                      outstanding = []
+                      info = '本轮有作品已变化或无法核对，已暂停补做，请查看本机作品。'
+                    },
+                  }
+                },
+              ),
         pendingTool: selection.pendingTool,
         onEvent,
         checkpoint: () => (current() ? saveLocal() : Promise.resolve()),
@@ -1805,9 +1833,22 @@ async function run(
                 )
               )
                 return
-              const request = correction(goal, { artifacts, outputs, steps: history }, round)
+              if (goal.office) {
+                const live = currentThread.entries.find((m) => m.id === runId)
+                if (
+                  !live ||
+                  live.state !== 'running' ||
+                  live.aim?.spec !== goal ||
+                  officePaused(live) ||
+                  outstanding?.length === 0
+                )
+                  return
+              }
+              const evidence = { artifacts, outputs, steps: history }
+              const request = correction(goal, evidence, round, reply)
               if (!request) return
               if (goal.paths) outstanding = projectProgress(goal.paths, history).missing
+              if (goal.office) outstanding = officeProgress(goal.office, evidence).missing
               aim = { spec: goal, retried: round, previous: reply }
               text = ''
               reasoning = ''
@@ -1856,7 +1897,7 @@ async function run(
         onlyReply: !!user.onlyReply,
         answeredDraft: () => allowedAfterAnswer() && !hasQueue(threadById(tid)),
         draftFromText:
-          canDeliver && goal?.target !== 'project'
+          canDeliver && !goal?.office && goal?.target !== 'project'
             ? (answer) =>
                 recoverDraft(
                   user.text,
@@ -1955,7 +1996,9 @@ async function run(
       paperHits: papers.completed(r.steps),
       error: missing ?? (r.failure ? summaryOf(r.failure) : r.error),
       failure: r.failure,
-      deliveryOffer: offerDelivery(user, r, !!(artifacts.length || outputs.length), allowedAfterAnswer()),
+      deliveryOffer: goal?.office
+        ? undefined
+        : offerDelivery(user, r, !!(artifacts.length || outputs.length), allowedAfterAnswer()),
       info:
         [
           missingRevision && '本轮没有生成修订副本，原件保持不变。',

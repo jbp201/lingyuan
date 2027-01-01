@@ -3,6 +3,15 @@ import type { AuditEntry, Tool } from '../engine'
 import type { FileSet } from '../delivery/files'
 import { progressRecord } from '../task-progress/model'
 import { confirmedNames, projectProgress, scopedEdits } from './checklist'
+import { officeFeedback, type OfficeLedger } from './feedback'
+import {
+  officeCorrection,
+  officeObjective,
+  officeShortfall,
+  scopedWorks,
+  validBundle,
+  type OfficeKind,
+} from './office'
 
 export const goalNames = {
   document: 'Word 文稿',
@@ -19,6 +28,8 @@ export type Goal = {
   correct: boolean
   file?: string
   paths?: string[]
+  /** All selected Office kinds, including target. Absent for every single goal. */
+  office?: OfficeKind[]
 }
 export type AimState = { spec: Goal; retried?: number; previous?: string }
 export const goalCommand = /^\/goal(?:\s+|$)/iu
@@ -30,6 +41,8 @@ export function validGoal(goal: Goal) {
     goals.includes(goal.target) &&
     budgets.includes(goal.limit) &&
     typeof goal.correct === 'boolean' &&
+    (goal.office === undefined ||
+      (goal.file === undefined && goal.paths === undefined && validBundle(goal.office, goal.target))) &&
     (goal.paths === undefined || (goal.target === 'project' && confirmedNames(goal.paths))) &&
     (!goal.file || (goal.target === 'files' && validFilename(goal.file)))
   )
@@ -46,6 +59,8 @@ export function validFilename(v: string) {
   )
 }
 export function objective(goal: Goal, animation = false) {
+  if (goal.office !== undefined)
+    return validGoal(goal) ? officeObjective(goal.office, goal.limit) : '交付清单已失效，请重新选择。'
   const target = goal.target
   const tool =
     target === 'files'
@@ -68,7 +83,10 @@ export function objective(goal: Goal, animation = false) {
     '。直接完成用户要求并核对实际工具结果，不能把口头描述或让用户自行复制代码当成交付。不足以开始时先问清，不要创造无关文件来凑数。不重复已成功或用户拒绝的动作。'
   )
 }
-type Evidence = {
+export type Evidence = Pick<
+  ChatEntry,
+  'interrupted' | 'state' | 'questions' | 'approval' | 'origin' | 'contextForeign' | 'sentBy'
+> & {
   artifacts?: readonly Artifact[]
   outputs?: readonly FileSet[]
   steps?: readonly AuditEntry[]
@@ -111,8 +129,10 @@ export function receipts(target: Target, evidence: Evidence, filename?: string) 
 
 // One follow-up can finish an incomplete list, never replay an earlier write,
 // retry a refusal, extend the budget, or overtake a queued task.
-export function correction(goal: Goal, evidence: Evidence, round: number) {
+export function correction(goal: Goal, evidence: Evidence, round: number, reply?: string) {
   if (!goal.correct || round + 2 > goal.limit) return
+  if (goal.office !== undefined)
+    return validGoal(goal) ? officeCorrection(goal.office, evidence, reply) : undefined
   const steps = evidence.steps || []
   if (goal.target === 'project' && goal.paths) {
     const progress = projectProgress(goal.paths, steps)
@@ -153,9 +173,15 @@ export function correction(goal: Goal, evidence: Evidence, round: number) {
   )
 }
 
-export function forGoal(tools: Tool[], entry: ChatEntry, remainder?: () => readonly string[] | undefined) {
+export function forGoal(
+  tools: Tool[],
+  entry: ChatEntry,
+  remainder?: () => readonly string[] | undefined,
+  ledger?: OfficeLedger,
+) {
   const spec = entry.goal
   if (!spec) return tools
+  if (spec.office !== undefined && !validGoal(spec)) return []
   // No subsidiary charges or implicit use of unrelated write permissions in a bounded goal.
   const output =
     spec.target === 'files' ? 'create_files' : spec.target === 'project' ? 'edit_files' : 'create_work'
@@ -172,6 +198,8 @@ export function forGoal(tools: Tool[], entry: ChatEntry, remainder?: () => reado
       if (t.name === 'edit_files' && spec.target === 'project' && spec.paths)
         return scopedEdits(t, spec.paths, remainder)
       if (t.name !== 'create_work') return t
+      if (spec.office)
+        return scopedWorks(t, spec.office, remainder, ledger && officeFeedback(spec.office, ledger))
       const fields = t.parameters.properties as Record<string, Record<string, unknown>>
       return {
         ...t,
@@ -185,6 +213,8 @@ export function forGoal(tools: Tool[], entry: ChatEntry, remainder?: () => reado
 }
 
 export function unmet(spec: Goal, evidence: Evidence) {
+  if (spec.office !== undefined)
+    return validGoal(spec) ? officeShortfall(spec.office, evidence) : '交付清单已失效，请重新选择。'
   if (spec.target === 'project' && spec.paths) {
     const progress = projectProgress(spec.paths, evidence.steps)
     if (progress.done) return
