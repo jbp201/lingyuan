@@ -1,6 +1,7 @@
 import { useSentText } from '../private-paste/useSentText'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReadingScroll } from './useReadingScroll'
+import './thread-options.css'
 import { activityKey, markTasks, unread } from '../core/activity'
 import {
   ArrowDown,
@@ -1338,10 +1339,11 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
       </Suspense>
     )
   return (
-    <Modal title="对话选项" small close={close}>
+    <Modal title="对话选项" small extra="ly-thread-options" close={close}>
       {choosing && <ShareHistory task={t.id} close={close} />}
       <div className="inline-options">
         <input
+          aria-label="对话名称"
           className="input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -1354,7 +1356,7 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           重命名
         </button>
       </div>
-      <div className="group-list">
+      <div className="ly-thread-shortcuts" role="group" aria-label="整理对话">
         <Row
           icon={Pin}
           title={t.pinned ? '取消置顶' : '置顶对话'}
@@ -1375,6 +1377,16 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             }}
           />
         )}
+        <Row
+          icon={History}
+          title={t.archived ? '移回最近对话' : '归档'}
+          onClick={() => {
+            changeTask(t, { archived: !t.archived })
+            close()
+          }}
+        />
+      </div>
+      <div className="ly-thread-commands">
         {!t.origin && ui().page === 'thread' && ui().thread === t.id && (
           <Row
             icon={MessagesSquare}
@@ -1396,22 +1408,6 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
           />
         )}
         <Row
-          icon={GitBranch}
-          title="复制到本机继续"
-          onClick={() => {
-            close()
-            forkThread(t)
-          }}
-        />
-        <Row
-          icon={History}
-          title={t.archived ? '移回最近对话' : '归档'}
-          onClick={() => {
-            changeTask(t, { archived: !t.archived })
-            close()
-          }}
-        />
-        <Row
           icon={CalendarDays}
           title="关联待办"
           onClick={() => {
@@ -1419,89 +1415,118 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             openPlan({ thread: t.id, project: t.project, title: t.title })
           }}
         />
-        {!t.origin && (
-          <Row
-            icon={ReceiptText}
-            title="对话用量"
-            note="按请求核对模型消耗、分组和站点记录"
-            onClick={() => account(true)}
-          />
-        )}
-        {peers && sharing && !t.origin && !t.private && !t.archived && (
-          <>
-            <Row
-              title="同步到配对设备"
-              note="对方可以查看进度，回复仍由本机处理"
-              icon={MonitorSmartphone}
-              onClick={() => select(true)}
-            />
-            <Row
-              title="交给另一台设备继续"
-              note="可以只传摘录，或由对方新建任务并使用它的模型"
-              icon={GitBranch}
-              onClick={() => delegate(true)}
-            />
-          </>
-        )}
-        {!t.origin && (
-          <Row
-            icon={ShieldCheck}
-            title={t.private ? '允许同步这条对话' : '设为仅本机'}
-            note={t.private ? '开启后，可同步之前的消息' : '停止共享和远程操作，保留已送达的副本'}
-            onClick={privacy.toggle}
-          />
-        )}
-        <Row
-          icon={FileDown}
-          title="整理对话节选"
-          note="选择问答、隐去指定文字，保存为 Word、PDF 或笔记"
-          onClick={() => extract(true)}
-        />
-        <Row
-          icon={FileText}
-          title="导出 Markdown"
-          onClick={() =>
-            void platform
-              .saveFile(
-                t.title + '.md',
-                'text/markdown',
-                new TextEncoder().encode(
-                  '# ' +
-                    t.title +
-                    '\n\n' +
-                    t.entries
-                      .map(
-                        (e) =>
-                          '## ' +
-                          (e.role === 'user' ? '我' : '灵元') +
-                          '\n\n' +
-                          entryText(e) +
-                          sourceList(e),
-                      )
-                      .join('\n\n'),
-                ),
-              )
-              .then(close)
-              .catch(warn)
-          }
-        />
-        <Row
-          icon={FileDown}
-          title="导出对话为 PDF"
-          note="保存本机已收到的对话正文和来源"
-          onClick={() => {
-            const text = t.entries
-              .filter((m) => entryText(m) && m.state !== 'queued')
-              .map(
-                (m) => '## ' + (m.role === 'user' ? '我' : '灵元') + '\n\n' + entryText(m) + sourceList(m),
-              )
-              .join('\n\n')
-            close()
-            openPdfExport({ kind: 'text', text, title: t.title })
-          }}
-        />
-        <Row icon={Trash2} title="删除本机对话" onClick={() => setAsk(true)} />
+        {!t.origin && <Row icon={ReceiptText} title="对话用量" onClick={() => account(true)} />}
       </div>
+      <div className="ly-thread-tools">
+        {!t.origin && (
+          <details name="ly-conversation-tools">
+            <summary>
+              <MonitorSmartphone size={17} />
+              <span>设备与隐私</span>
+              <small>{t.private ? '仅本机' : sharing ? '允许同步' : '同步未开启'}</small>
+              <ChevronDown size={16} />
+            </summary>
+            <div>
+              {peers && sharing && !t.origin && !t.private && !t.archived && (
+                <>
+                  <Row
+                    title="同步到配对设备"
+                    note="对方可以查看进度，回复仍由本机处理"
+                    icon={MonitorSmartphone}
+                    onClick={() => select(true)}
+                  />
+                  <Row
+                    title="交给另一台设备继续"
+                    note="可以只传摘录，或由对方新建任务并使用它的模型"
+                    icon={GitBranch}
+                    onClick={() => delegate(true)}
+                  />
+                </>
+              )}
+              {!t.origin && (
+                <Row
+                  icon={ShieldCheck}
+                  title={t.private ? '允许同步这条对话' : '设为仅本机'}
+                  note={t.private ? '开启后，可同步之前的消息' : '停止共享和远程操作，保留已送达的副本'}
+                  onClick={privacy.toggle}
+                />
+              )}
+            </div>
+          </details>
+        )}
+        <details name="ly-conversation-tools">
+          <summary>
+            <FileDown size={17} />
+            <span>导出与副本</span>
+            <small>Word · PDF · MD</small>
+            <ChevronDown size={16} />
+          </summary>
+          <div>
+            <Row
+              icon={GitBranch}
+              title="复制到本机继续"
+              onClick={() => {
+                close()
+                forkThread(t)
+              }}
+            />
+            <Row
+              icon={FileDown}
+              title="整理对话节选"
+              note="选择问答、隐去指定文字，保存为 Word、PDF 或笔记"
+              onClick={() => extract(true)}
+            />
+            <Row
+              icon={FileText}
+              title="导出 Markdown"
+              onClick={() =>
+                void platform
+                  .saveFile(
+                    t.title + '.md',
+                    'text/markdown',
+                    new TextEncoder().encode(
+                      '# ' +
+                        t.title +
+                        '\n\n' +
+                        t.entries
+                          .map(
+                            (e) =>
+                              '## ' +
+                              (e.role === 'user' ? '我' : '灵元') +
+                              '\n\n' +
+                              entryText(e) +
+                              sourceList(e),
+                          )
+                          .join('\n\n'),
+                    ),
+                  )
+                  .then(close)
+                  .catch(warn)
+              }
+            />
+            <Row
+              icon={FileDown}
+              title="导出对话为 PDF"
+              note="保存本机已收到的对话正文和来源"
+              onClick={() => {
+                const text = t.entries
+                  .filter((m) => entryText(m) && m.state !== 'queued')
+                  .map(
+                    (m) =>
+                      '## ' + (m.role === 'user' ? '我' : '灵元') + '\n\n' + entryText(m) + sourceList(m),
+                  )
+                  .join('\n\n')
+                close()
+                openPdfExport({ kind: 'text', text, title: t.title })
+              }}
+            />
+          </div>
+        </details>
+      </div>
+      <button type="button" className="ly-thread-remove" onClick={() => setAsk(true)}>
+        <Trash2 size={16} />
+        删除本机对话
+      </button>
       {privacy.prompt}
       {ask && (
         <Confirm
