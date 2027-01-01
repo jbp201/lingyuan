@@ -175,7 +175,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
         <Row
           icon={LockKeyhole}
           title="资料加密备份"
-          note="换机恢复对话、项目、笔记、技能和工作流"
+          note="备份、换机和导入其他平台的旧对话"
           onClick={() => go('vault')}
         />
         <Row

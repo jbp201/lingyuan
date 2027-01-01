@@ -212,6 +212,10 @@ function message(r: Bag, attachments: boolean): ChatEntry {
     id: uid(),
     role: r.role,
     at: stamp(r.at),
+    ...((r.importedFrom === 'chatgpt' || r.importedFrom === 'deepseek') && {
+      importedFrom: r.importedFrom,
+      contextForeign: true as const,
+    }),
     text: plain(r.text, 8000000),
     questions: r.role === 'assistant' ? readQuestions(r.questions, redactShare) : undefined,
     plan: readStoredPlan(r.plan, attachments),

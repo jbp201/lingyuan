@@ -43,6 +43,7 @@ export type PageId =
   | 'team'
   | 'transfer'
   | 'vault'
+  | 'chatImport'
   | 'samples'
   | 'organize'
   | 'assemble'
@@ -149,6 +150,8 @@ export type ChatEntry = {
   contextSources?: import('../conversation-context/policy').ContextSources
   /** A copied device message must not become eligible for local auto-extraction. */
   contextForeign?: true
+  /** Historical visible text. Imported messages never carry actions or model credentials. */
+  importedFrom?: import('../conversation-import/model').Origin
   /** The local model turn was given a window grant. Never relay the observation or its approval. */
   windowTask?: boolean
   onlyReply?: import('../delivery/compatibility').ReplyKind
@@ -226,6 +229,8 @@ export type Thread = {
   localContext?: import('../conversation-context/policy').LocalContext
   /** User-entered background kept on the original device and thread. */
   brief?: import('../conversation-context/brief').ThreadBrief
+  /** Local origin and revision, not a link to the external account. */
+  archiveStamp?: import('../conversation-import/model').ArchiveStamp
   /** Local selection for future requests. It cannot grant access to new material. */
   historyRange?: import('../conversation-context/policy').HistoryRange
   /** Device-local opt-out or current source positions. No excerpt text. */

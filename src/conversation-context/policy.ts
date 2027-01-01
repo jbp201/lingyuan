@@ -38,16 +38,18 @@ export const number = (n: number) => n.toLocaleString('zh-CN')
 export const occupied = (t: Thread) =>
   t.entries.some((m) => m.state === 'queued' || m.state === 'review' || m.state === 'running')
 
-export type Exclusion = 'window' | 'remote' | 'independent' | 'partial' | 'long' | 'empty'
+export type Exclusion = 'window' | 'remote' | 'independent' | 'partial' | 'long' | 'empty' | 'imported'
 export const reasons: Record<Exclusion, string> = {
   window: '窗口操作',
   remote: '跨设备消息',
+  imported: '导入记录',
   independent: '独立请求',
   partial: '未完成问答',
   long: '超长正文',
   empty: '无可用正文',
 }
 export function privateReason(m: ChatEntry): Exclusion | undefined {
+  if (m.importedFrom) return 'imported'
   if (
     m.windowTask ||
     m.approval?.name?.startsWith('computer_') ||

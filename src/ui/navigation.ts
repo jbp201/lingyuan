@@ -81,6 +81,7 @@ export const pages: Record<PageId, [string, Glyph]> = {
   transfer: ['成果打包', PackageOpen],
   organize: ['文件整理', FolderTree],
   vault: ['资料加密备份', LockKeyhole],
+  chatImport: ['导入旧对话', MessageSquareText],
   samples: ['练习材料', GraduationCap],
   usage: ['使用记录', ChartNoAxesCombined],
   link: ['设备接力', MonitorSmartphone],

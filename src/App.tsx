@@ -100,6 +100,7 @@ const Team = lazy(() => import('./team'))
 const Planner = lazy(() => import('./planner'))
 const Transfer = lazy(() => import('./transfer'))
 const Vault = lazy(() => import('./vault'))
+const ImportChats = lazy(() => import('./conversation-import'))
 const Notes = lazy(() => import('./notes'))
 const Samples = lazy(() => import('./ui/Samples'))
 const PdfOutput = lazy(() => import('./ui/PdfOutput'))
@@ -667,6 +668,8 @@ function Content({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => vo
       return <DeliveryView />
     case 'vault':
       return <Vault key={scope()} />
+    case 'chatImport':
+      return <ImportChats key={scope()} />
     case 'samples':
       return <Samples />
     case 'bilingual':

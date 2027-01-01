@@ -521,6 +521,16 @@ export default function Vault() {
           导入备份
         </button>
       </div>
+      {!first && tab !== 'school' && (
+        <div className="group-list">
+          <Row
+            icon={MessageSquareText}
+            title="导入旧对话"
+            note="从 DeepSeek 或 ChatGPT 导出的文件中选择"
+            onClick={() => go('chatImport')}
+          />
+        </div>
+      )}
       {tab === 'backup' ? (
         <Backup />
       ) : tab === 'school' ? (

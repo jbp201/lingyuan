@@ -93,6 +93,7 @@ const hints: Record<string, string> = {
   tools: '工具箱 二维码 智能打开',
   transfer: '打包 导入 恢复 zip',
   vault: '加密备份 换机 密码 恢复',
+  chatImport: '导入旧对话 历史对话 对话迁移 ChatGPT DeepSeek conversations.json ZIP',
   settings: '账号 登录 主题 设置 通知',
 }
 const kinds: Record<StudioKind, Glyph> = {

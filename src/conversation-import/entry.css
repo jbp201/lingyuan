@@ -1,0 +1,51 @@
+.ly-imported-turn {
+  width: 100%;
+  min-width: 0;
+  margin-block: 0 1.25rem;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+.ly-imported-turn header {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.ly-imported-turn strong {
+  font-size: 0.9375rem;
+  color: var(--text);
+}
+.ly-imported-turn > div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  min-width: 0;
+  tab-size: 2;
+}
+.ly-imported-turn[data-user='true'] {
+  width: fit-content;
+  max-width: min(94%, 45rem);
+  margin-left: auto;
+  display: grid;
+  justify-items: end;
+}
+.ly-imported-turn[data-user='true'] > div {
+  background: var(--panel);
+  border-radius: 18px;
+  padding: 10px 16px;
+}
+.ly-imported-turn .text-btn {
+  margin-top: 8px;
+}
+.ly-imported-turn .text-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+@media (pointer: coarse) {
+  .ly-imported-turn button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

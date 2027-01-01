@@ -138,6 +138,7 @@ const ContinueTask = lazy(() => import('./ContinueTask'))
 const RetryContent = lazy(() => import('../delivery/RetryContent'))
 const AnalysisResult = lazy(() => import('../python/agent').then((m) => ({ default: m.AnalysisResult })))
 import { Confirm, IconButton, Mark, Modal, Row, Spinner } from './primitives'
+import { ArchiveEntry } from '../conversation-import/ArchiveEntry'
 import { kindLabels } from '../core/tools'
 import { Sources, sourceList } from './Sources'
 import { DispatchHistory } from './DispatchHistory'
@@ -847,6 +848,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
   const [target, reviseTarget] = useState<Editable>()
   const sent = useSentText(m)
   const [timing, inspectTime] = useState(false)
+  if (m.importedFrom) return <ArchiveEntry message={m} text={m.role === 'user' ? sent.text : m.text} />
   if (m.role === 'user' && m.plan)
     return (
       <div data-ly-turn-id={m.id}>

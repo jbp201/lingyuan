@@ -165,6 +165,12 @@ const groups: Group[] = [
       ],
       ['usage', '使用记录', '查看账单与分组表现', 'NewAPI 用量 消费 费用 余额 实扣 历史 复盘 成本 回执'],
       ['vault', '资料加密备份', '换机与恢复学习进度', '备份 搬家 迁移 口令 卡片 对话 文字稿 lyvault'],
+      [
+        'chatImport',
+        '导入旧对话',
+        '选取 DeepSeek 或 ChatGPT 的对话',
+        '对话 旧记录 历史 迁移 搬家 JSON ZIP conversations',
+      ],
       ['settings', '设置', '管理登录、外观和通知', '主题 模型 检查 更新 下载 登录 偏好 布局'],
       ['guide', '灵元使用手册', '离线查看操作步骤', '指南 帮助 文档 F1 教程'],
     ],
@@ -181,6 +187,7 @@ function entry([key, title, desc, aliases]: Item): Entry {
     tasks: { icon: pages.tasks[1], open: () => go('tasks'), tone: 'rose' },
     settings: { icon: pages.settings[1], open: () => go('settings'), tone: 'indigo' },
     vault: { icon: pages.vault[1], open: () => go('vault'), tone: 'amber' },
+    chatImport: { icon: pages.chatImport[1], open: () => go('chatImport'), tone: 'teal' },
   }
   const action = item || own[key]
   return {

@@ -169,4 +169,11 @@ export const entries: [string, string, string, PageId, string][] = [
   ['pdf-export', '导出 PDF', '排版、中文字体和分页', 'studio', '打开作品库'],
   ['organize', '文件整理', '批量改名、去重与清单', 'organize', '整理文件'],
   ['backup', '资料加密备份', '换机、导入和密码', 'vault', '打开加密备份'],
+  [
+    'import-chats',
+    '导入旧对话',
+    'DeepSeek、ChatGPT、JSON 分片、预览和本机副本',
+    'chatImport',
+    '选择导出文件',
+  ],
 ]
