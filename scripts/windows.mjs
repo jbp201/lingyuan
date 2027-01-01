@@ -1,4 +1,5 @@
-import { readFile, writeFile, mkdir, cp, mkdtemp, stat, unlink } from 'node:fs/promises'
+import { readFile, writeFile, cp, mkdtempDisposable, stat, unlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import builder from 'electron-builder'
@@ -32,9 +33,10 @@ for (const path of [
 ]) {
   await stat(path)
 }
-const staging = join(root, 'build', 'pack')
-await mkdir(staging, { recursive: true })
-const stage = await mkdtemp(join(staging, 'app-'))
+// Only the newly created copy belongs to this build. Keep release outputs
+// and previous builds outside its lifetime, including on a failed build.
+await using packageCopy = await mkdtempDisposable(join(tmpdir(), 'lingyuan-win-'))
+const stage = packageCopy.path
 for (const file of [
   'build/app.cjs',
   'build/preload.cjs',
