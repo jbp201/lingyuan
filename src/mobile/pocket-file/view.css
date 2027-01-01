@@ -88,6 +88,18 @@
 .ly-incoming-body .ly-vector-view > div > iframe {
   border: 0;
 }
+.ly-incoming-body > .ly-vector[data-inspect='true'] {
+  --ly-height: clamp(132px, 30dvh, 325px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.ly-incoming-body > .ly-vector[data-inspect='true'] .ly-vector-view {
+  flex: none;
+  height: var(--ly-height);
+}
+.ly-incoming-body > .ly-vector[data-inspect='true'] > .ly-vfx {
+  flex: none;
+}
 .ly-incoming-body .lytr .lypf-text .cm-scroller,
 .ly-incoming-body .lypf .lypf-md {
   font-size: calc(15px * var(--read-scale));

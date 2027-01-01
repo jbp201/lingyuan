@@ -4,7 +4,8 @@ import { Check, Copy, Play, Square } from 'lucide-react'
 import { safeError } from '../../core/app'
 import { copyText } from '../../core/clipboard'
 import { IsolatedPage } from '../../delivery/OutputPreview'
-import VectorPreview from '../../delivery/VectorPreview'
+import VectorPreview, { type VectorState } from '../../delivery/VectorPreview'
+import type { Spot } from '../../delivery/vector/audit'
 import Markdown from '../../project-preview/Markdown'
 import Reader from '../../text-reader/Reader'
 import { Modal, Spinner } from '../../ui/primitives'
@@ -81,6 +82,8 @@ function Preview({
   const html = kind === 'html'
   const markdown = kind === 'markdown' && text.length <= 100_000
   const [display, show] = useState(vector || markdown)
+  const [timeline] = useState<VectorState>(() => ({}))
+  const [spot, mark] = useState<Spot>()
   const [scale, resize] = useState(100)
   const [copy, status] = useState<'done' | 'error'>()
   const [busy, lock] = useState(false)
@@ -169,7 +172,10 @@ function Preview({
               type="button"
               aria-pressed={!display}
               data-active={!display}
-              onClick={() => show(false)}
+              onClick={() => {
+                mark(undefined)
+                show(false)
+              }}
             >
               {vector ? '源码' : '原文'}
             </button>
@@ -210,9 +216,16 @@ function Preview({
       {copy === 'error' && <p role="alert">无法复制，请在原文里选择文字后复制。</p>}
       <div className="ly-incoming-body" style={{ '--read-scale': scale / 100 } as CSSProperties}>
         {!display ? (
-          <Reader source={{ name: file.name, text, origin, note }} close={close} />
+          <Reader source={{ name: file.name, text, origin, note, initial: spot }} close={close} />
         ) : vector ? (
-          <VectorPreview file={files[0]} source={() => show(false)} />
+          <VectorPreview
+            file={files[0]}
+            memory={timeline}
+            source={(location) => {
+              mark(location)
+              show(false)
+            }}
+          />
         ) : markdown ? (
           <div className="lypf">
             <Markdown text={text} place={place} onSelect={() => {}} />

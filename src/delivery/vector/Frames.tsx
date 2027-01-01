@@ -84,16 +84,32 @@ export function Live({ motion, playing, token }: { motion: Motion; playing: bool
   const [measured, set] = useState<Measurement>()
   useLayoutEffect(() => {
     if (!playing) return
-    const readings: Array<Trace | undefined> = []
-    set(undefined)
-    const times = [50, 287, 763].map((delay, i) =>
-      window.setTimeout(() => {
-        if (document.hidden || !motion.root.isConnected) return
-        readings.push(trace(motion))
-        if (i === 2) set({ key: token, changed: variation(readings) })
-      }, delay),
-    )
-    return () => times.forEach((time) => clearTimeout(time))
+    let times: number[] = []
+    const stop = () => {
+      times.forEach((time) => clearTimeout(time))
+      times = []
+    }
+    // A background WebView may suspend its timers. Never combine samples
+    // from two visibility periods or leave a resumed player waiting forever.
+    function measure() {
+      stop()
+      if (document.hidden) return
+      set(undefined)
+      const readings: Array<Trace | undefined> = []
+      times = [50, 287, 763].map((delay, i) =>
+        window.setTimeout(() => {
+          if (document.hidden || !motion.root.isConnected) return
+          readings.push(trace(motion))
+          if (i === 2) set({ key: token, changed: variation(readings) })
+        }, delay),
+      )
+    }
+    measure()
+    document.addEventListener('visibilitychange', measure)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', measure)
+    }
   }, [motion, playing, token])
   if (!playing) return <small>当前已暂停，点播放可核对实际运行时的变化。</small>
   return (
