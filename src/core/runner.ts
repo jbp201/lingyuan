@@ -408,6 +408,12 @@ const userKeyboard = Symbol('local-composer')
 const replyOnly = Symbol('reply-file')
 const manualBatch = Symbol('local-consult')
 const lowerEffort = Symbol('one-turn-file-retry')
+export type NextEffort = {
+  bindingId: string
+  level: NonNullable<ChatEntry['effort']>
+  /** A project may still be opening while the user changes the input. */
+  valid: () => boolean
+}
 export type Submission = {
   [lowerEffort]?: true
   [manualBatch]?: DirectConsult
@@ -416,6 +422,7 @@ export type Submission = {
   [userKeyboard]?: boolean
   composerMode?: ChatEntry['composerMode']
   effort?: ChatEntry['effort']
+  nextEffort?: NextEffort
   writing?: ChatEntry['writing']
   planStep?: ChatEntry['planStep']
   carryFiles?: boolean
@@ -715,6 +722,20 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const endpoint = onlyReply
     ? route.route
     : requestRoute(route.route, input.mode, currentAccount().snapshot)
+  const once = input.nextEffort
+  if (
+    once &&
+    (!once.valid() ||
+      once.bindingId !== route.id ||
+      input.origin ||
+      input.sentBy ||
+      direct ||
+      input.planStep ||
+      input.writing ||
+      onlyReply ||
+      effectiveThinking(endpoint, once.level) !== once.level)
+  )
+    throw Error('本次思考强度或模型方案已变化，请在输入框重新核对。')
   const user: ChatEntry = {
     id: input.refId || id(),
     goal,
@@ -728,7 +749,8 @@ export async function submit(input: Submission): Promise<string | undefined> {
     mode: input.mode,
     composerMode: input.composerMode ?? input.mode,
     requestProtocol: endpoint.protocol,
-    effort: effectiveThinking(endpoint, input.effort ?? existing?.effort ?? data().thinking),
+    effort: effectiveThinking(endpoint, once?.level ?? input.effort ?? existing?.effort ?? data().thinking),
+    effortOnce: once ? true : undefined,
     skill: input.skill,
     origin: input.origin,
     sentBy: input.sentBy,
@@ -805,7 +827,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   else void run(thread.id, user, route, windowTask, direct).catch(warn)
   return thread.id
 }
-export async function sendDraft(delivery?: { goal: Goal; text: string }) {
+export async function sendDraft(delivery?: { goal: Goal; text: string }, nextEffort?: NextEffort) {
   const s = ui()
   const owner = scope()
   const thread = threadById(s.thread)
@@ -868,6 +890,7 @@ export async function sendDraft(delivery?: { goal: Goal; text: string }) {
     mode,
     composerMode: s.mode,
     effort: s.effort,
+    nextEffort,
     skill: s.skillId,
     files: s.attachments,
     knowledgeIds: s.knowledgeIds,
@@ -1099,6 +1122,7 @@ async function run(
     composerMode: user.composerMode,
     requestProtocol: direct ? undefined : user.requestProtocol,
     effort: direct ? undefined : user.effort,
+    effortOnce: direct ? undefined : user.effortOnce,
     rounds: [],
     steps: [],
   }

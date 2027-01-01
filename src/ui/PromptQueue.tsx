@@ -253,7 +253,9 @@ export default function PromptQueue({ thread, edit }: Props) {
                           {[
                             item.origin,
                             plan?.name || '原方案不可用',
-                            item.effort && item.effort !== 'auto' ? effortNames[item.effort] : undefined,
+                            item.effort && (item.effortOnce || item.effort !== 'auto')
+                              ? (item.effortOnce ? '单次 · ' : '') + effortNames[item.effort]
+                              : undefined,
                           ]
                             .filter(Boolean)
                             .join(' · ')}

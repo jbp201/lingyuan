@@ -3,6 +3,8 @@ import type { RunEvent } from '../engine'
 
 type Status = {
   round: number
+  started: number
+  received?: number
   phase: 'waiting' | 'draft' | 'responding' | 'thinking'
   title?: string
   characters?: number
@@ -58,25 +60,34 @@ export function liveEvent(event: RunEvent) {
   const { runId, round } = event
   const previous = useLiveRun.getState()
   const prior = previous.get(runId)
+  const now = Date.now()
+  const started = prior?.round === round ? prior.started : now
   const set = (value: Status) => useLiveRun.setState(new Map(previous).set(runId, value), true)
   switch (event.type) {
     case 'start':
-      set({ phase: 'waiting', round })
+      set({ phase: 'waiting', round, started: now })
       return
     case 'drafting':
       set({
         phase: 'draft',
         round,
+        started,
+        received: now,
         title: labels[event.name] || '准备工具请求',
         characters: event.characters,
         total: event.total,
       })
       return
     case 'reasoning':
-      if (prior?.phase === 'waiting') set({ phase: 'thinking', round })
+      if (
+        prior?.round === round &&
+        (prior.phase === 'waiting' ||
+          (prior.phase === 'thinking' && now - (prior.received ?? started) >= 2000))
+      )
+        set({ phase: 'thinking', round, started, received: now })
       return
     case 'text':
-      if (prior && prior.phase !== 'responding') set({ phase: 'responding', round })
+      if (prior && prior.phase !== 'responding') set({ phase: 'responding', round, started, received: now })
       return
     case 'usage':
     case 'tool':

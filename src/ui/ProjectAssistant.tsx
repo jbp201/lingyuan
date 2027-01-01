@@ -38,6 +38,7 @@ import FileAccessSwitch from './FileAccessSwitch'
 import TurnEditNotice from './TurnEditNotice'
 import { useAccount } from '../core/models'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
+import { useNextEffort } from './use-next-effort'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { selectConversation, useConversationModel } from '../core/conversation-model'
 import { markSeen } from '../core/activity'
@@ -117,6 +118,7 @@ export function ProjectAssistant({
   const skillId = role?.id
   const mode = modeForDraft({ mode: draft.mode, draft: draft.text, attachments: [], skillId }, true)
   const route = binding && requestRoute(binding.route, mode, station)
+  const once = useNextEffort(binding, route, [s?.active, project?.id, project?.lease])
   const hint = draft.mode === 'auto' ? '按需读取项目和处理文件' : modeHelp[draft.mode]
   const running = busy(t)
   const log = t?.entries.filter((item) => !pending(item)) ?? []
@@ -199,6 +201,7 @@ export function ProjectAssistant({
   }
   useModelRequest(t, true, chooseModel)
   const adopt = (setup: ModelSet) => {
+    once.clear()
     if (t) patchThread(t.id, () => ({ effort: setup.effort }))
     editCodeDraft({ mode: setup.mode, role: setup.skill ?? null, effort: setup.effort }, true)
   }
@@ -322,6 +325,7 @@ export function ProjectAssistant({
         composerMode: draft.mode,
         nextBinding: t ? undefined : draft.nextBinding,
         effort,
+        nextEffort: once.active,
         skill: skillId,
         workspace: { id: project.id, name: project.name, access },
         binding: selected,
@@ -329,6 +333,7 @@ export function ProjectAssistant({
         private: isPrivate,
       })
       if (thread) {
+        once.consume()
         markCodeSent(project, s.active, draft, thread)
         bottom()
         if (t?.queueHold) toast('已加入暂停的队列。')
@@ -387,7 +392,15 @@ export function ProjectAssistant({
             draft={draft.text}
             selected={binding.id}
             model={binding.name}
-            destination={JSON.stringify([s.active, project.id, project.lease, draft.mode, skillId, effort])}
+            destination={JSON.stringify([
+              s.active,
+              project.id,
+              project.lease,
+              draft.mode,
+              skillId,
+              effort,
+              once.active?.level,
+            ])}
             folder={{ id: project.id, name: project.name, access }}
             start={sendRequest}
             close={() => aim(false)}
@@ -459,6 +472,7 @@ export function ProjectAssistant({
             close={() => openModels(false)}
             think={(choice) => {
               if (useProjectChat.getState().session?.active !== s.active || !projectReady(project)) return
+              once.clear()
               if (t) patchThread(t.id, () => ({ effort: choice }))
               else editCodeDraft({ effort: choice })
             }}
@@ -469,9 +483,12 @@ export function ProjectAssistant({
         <ThinkingPicker
           route={route}
           wanted={effort}
+          temporary={once.active?.level}
+          once={once.choose}
           close={() => setThinking(false)}
           choose={(choice) => {
             if (useProjectChat.getState().session?.active !== s.active || !projectReady(project)) return
+            once.clear()
             if (t) patchThread(t.id, () => ({ effort: choice }))
             else editCodeDraft({ effort: choice })
           }}
@@ -738,6 +755,7 @@ export function ProjectAssistant({
             <ThinkingButton
               route={route}
               wanted={effort}
+              temporary={once.active?.level}
               active={thinking}
               open={() => setThinking(true)}
             />

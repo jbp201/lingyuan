@@ -143,6 +143,8 @@ export type ChatEntry = {
   /** Local pointers to the originating team. No member output in chat snapshots. */
   /** A local, user-confirmed deliverable and the final receipt for this run. */
   goal?: import('../delivery-goal/model').Goal
+  /** The saved level belongs to this one turn, not to the conversation. */
+  effortOnce?: true
   aim?: import('../delivery-goal/model').AimState
   consultOnly?: true
   consult?: import('../team/consult/contract').ConsultLink

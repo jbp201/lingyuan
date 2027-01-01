@@ -108,6 +108,7 @@ import { profiles } from '../guides/specialists'
 import { stepMode } from '../plans/state'
 import type { Skill, Thread, ComposerMode, ModelSet } from '../core/types'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
+import { useNextEffort } from './use-next-effort'
 import type { StudioSummary } from '../studio/contract'
 import { isAndroid, isDesktop, platform } from '../platform'
 import { icons } from './navigation'
@@ -298,6 +299,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   const station = useAccount((s) => s.snapshot)
   const reauth = useAccount((s) => s.reauth) && plan.saved?.route.kind === 'station'
   const promptRoute = binding && requestRoute(binding.route, mode === 'auto' ? 'execute' : mode, station)
+  const once = useNextEffort(binding, promptRoute, [thread?.id, activeCode?.id, project])
   const kind = webCapability(binding?.route)
   const onlineDocument = webTarget(mode, web, draft)
   const [menu, setMenu] = useState<
@@ -364,6 +366,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   useModelRequest(thread, false, switchModel)
   const updateEffort = (choice: typeof effort) => {
+    once.clear()
     show({ effort: choice })
     if (thread && !thread.origin) patchThread(thread.id, () => ({ effort: choice }))
   }
@@ -390,8 +393,9 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     if (copies.problem) return toast(copies.problem, 'alert')
     close()
     submitting.current = true
-    void sendDraft()
+    void sendDraft(undefined, once.active)
       .then((tid) => {
+        if (tid) once.consume()
         // A local send should follow its reply even after inspecting an old
         // message. Background updates and draft changes leave reading in place.
         if (tid && tid === thread?.id && ui().thread === tid && ui().page === 'thread') onSent?.()
@@ -983,6 +987,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
               mode,
               skillId,
               effort,
+              once.active?.level,
               attachments.map((f) => f.id),
             ])}
             folder={activeCode}
@@ -998,7 +1003,8 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                 ownsComputer(scope(), thread?.id)
               )
                 throw Error('对话或草稿已变化。')
-              const tid = await sendDraft({ goal, text })
+              const tid = await sendDraft({ goal, text }, once.active)
+              if (tid) once.consume()
               if (tid && ui().thread === tid && tid === thread?.id) onSent?.()
               return !!tid
             }}
@@ -1079,7 +1085,14 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         </Suspense>
       )}
       {menu === 'options' && (
-        <ThinkingPicker route={promptRoute} wanted={effort} close={close} choose={updateEffort} />
+        <ThinkingPicker
+          route={promptRoute}
+          wanted={effort}
+          close={close}
+          choose={updateEffort}
+          temporary={once.active?.level}
+          once={once.choose}
+        />
       )}
       {menu === 'projects' && (
         <div className="composer-menu">
@@ -1391,6 +1404,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
             <ThinkingButton
               route={promptRoute}
               wanted={effort}
+              temporary={once.active?.level}
               active={menu === 'options'}
               open={() => setMenu('options')}
             />

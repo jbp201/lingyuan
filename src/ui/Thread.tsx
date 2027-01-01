@@ -960,7 +960,12 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           <b>{m.skillName || skillById(m.skill)?.name || '灵元'}</b>
         )}
         <span>{m.model}</span>
-        {m.effort && m.effort !== 'auto' && <small title="本轮思考强度">{effortNames[m.effort]}</small>}
+        {m.effort && (m.effortOnce || m.effort !== 'auto') && (
+          <small title="本轮思考强度">
+            {m.effortOnce ? '单次 · ' : ''}
+            {effortNames[m.effort]}
+          </small>
+        )}
         {!t.origin &&
         !m.contextForeign &&
         (m.state === 'done' || m.state === 'failed' || m.state === 'stopped') &&
