@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  coastRide:{"title":"从一句话，\n画到会动的作品。","text":"这是用 Astra 实测生成的 SVG 画面。打开文件预览可以暂停、定位和查看源码。确认后再决定是否写入当前项目。","type":"SVG　动画　鹈鹕","alt":"白鹈鹕系着红围巾骑车经过海岸，截自灵元生成的 SVG 动画","article":"svg-animation","asset":"coast-ride.png"},
+  compactTalk:{"title":"常用的操作，\n就在手边。","text":"置顶、未读、归档在顶部。选择设备与隐私可交接任务，展开导出与副本可保留记录。","type":"菜单　接力　归档","alt":"手机浅色主题下的对话菜单，置顶、标为未读、归档三项并列","article":"turn-outline","asset":"compact-conversation.png"},
+  freshTurn:{"title":"临时问一句，\n接着原话题。","text":"输入 /fresh 再写问题。自动上文跳过这轮，下一次恢复原范围。记录保留，设备同步设置不变。","type":"问答　上文　上下文","alt":"手机对话输入框显示本轮不带上文，可以直接取消","article":"conversation-context","asset":"fresh-question.png"},
+  focusParagraph:{"title":"核对完变化，\n回到那一行。","text":"从对照页定位现稿，手机先显示行号。需要改动时点编辑，键盘再弹出。","type":"文稿　行号　定位","alt":"触屏文稿编辑器底部显示已定位到第 3 行","article":"manuscript-diff","asset":"paper-arrival.png"},
   chooseTarget:{"title":"说出要办的事，\n再选操作窗口。","text":"需要在电脑上查看或填表时，可以从草稿选择窗口。先在本机核对目标和范围，准备好再发送。","type":"Windows　选窗　填表","alt":"在灵元 Windows 版选择独立的阅读活动登记窗口","article":"computer","asset":"select-window-local.png"},
   goalZip:{"title":"这次生成的文件，\n一起另存。","text":"勾选本轮需要的文件，打成一个 ZIP。原附件、对话和之前的作品留在原位。","type":"压缩　另存　ZIP","alt":"在手机深色模式里核对本轮四份文件","article":"delivery-goal","asset":"goal-package.png"},
   importVersion:{"title":"手里的旧稿，\n直接拿来对照。","text":"在科研办公打开现稿，点「灵元工具 → 对照旧稿」。选已有作品或导入文件，保留原件。","type":"Word　正文　版本","alt":"在科研办公直接选择 DOCX、TXT 或 Markdown 作为旧稿","article":"manuscript-diff","asset":"revision-import.png"},
@@ -168,7 +172,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['chooseTarget','offerBundle','goalZip','moduleCheck','trackedWord','effortOnce','sourceCheck'])
+const highlights=new Set(['coastRide','freshTurn','chooseTarget','offerBundle','trackedWord','moduleCheck','compactTalk'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

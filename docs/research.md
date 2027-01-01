@@ -30,6 +30,16 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.20 的上下文选择、任务收尾和故障恢复
+
+[DeepSeek Harness 的编辑工具配置](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/.agents/notes/archived/feature/2026-11-23-apply-patch-follows-edit.zh.md)讨论了补丁编辑与常规编辑的一致性。灵元在已有的 `edit_files` 上扩展[单文件统一差异](coding.md)，沿用同一组读写记录、审批和撤销，不执行外部补丁命令。原文、路径、行号和读取范围都需要对应。多文件重命名和 Git 补丁格式不属于这次扩展。
+
+- 使用两份独立的 TypeScript 练习项目。DeepSeek Flash 和 GPT-PRO 的 Astra 都只读取第 2 至 4 行，核对后把第三行的借期从 6 改成 7，文件头、首尾行和 Windows 换行保留。Astra 首次返回 HTTP 200 后在事件流中报告服务错误，当次没有工具操作。另一次真实请求成功。重试按钮用受控的错误帧验证，产生新请求必须由用户决定。
+- [独立一轮](conversation-context.md)分别在本机主对话、项目助手和队列中检查。用官方 DeepSeek Flash 在纯对话模式核对四轮传输，前后独立问题均不带上文，中间常规提问沿用第一轮和固定要点。两次真实运行的范围一致，具体回答随问题表述变化。另核对手动整理、旧附件和历史思考的选择。
+- [末轮交付](delivery-goal.md)只用于符合条件的本机办公目标。实测同类要求有提早收尾及工具参数不符的情况。一次真实 DeepSeek Flash 运行先分别计算 77、105 和 35，第四次请求生成 Word、Excel、PPT 并在本机打包。独立核对分区数字、求和公式、三页演示和原生表格。计算不通过或明显缺项时，仍须先处理错误。
+- 用 Windows 4.19.0 正式构建、已选项目、全栈开发工程师技能和 Astra 深入档，对「做一个画鹈鹕骑自行车的svg动画」原句复测。四次模型调用生成 960 × 640 独立 SVG。离线浏览器在三个时点取帧，车轮、脚踏与围巾发生变化，未请求外部资源。项目未被改写。4.20 另以合成两层验证显式执行模式仍保留项目工具和逐层核对。
+- 文稿编辑在保存原文和输入框的换行位置之间双向换算。用包含空行的两份 TXT 重现并修正跨行误选，触屏定位不主动弹出键盘。对照操作只改变编辑器位置。
+
 ### 4.19 的电脑操作入口与独立对照
 
 [DeepSeek Harness 的自动电脑操作](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/computer-use.zh.md)从对话进入应用授权，支持实时预览、操作动画和可选应用授权偏好。灵元本次重点缩短从要求到选窗的路径。Windows 端只使用本人选定窗口开放的可见控件，保留五分钟授权、本机审核和撤销。没有引入常驻应用授权、整屏截取或全局键鼠接管。
