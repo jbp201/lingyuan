@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { AlertCircle, ChevronDown, Copy } from 'lucide-react'
 import { show, toast, useUI, warn } from '../core/app'
 import { useConversationModel } from '../core/conversation-model'
-import { lightRetry } from '../core/runner'
+import { textRetry } from '../core/runner'
 import { useComputer } from '../computer/session'
 import { copyText } from '../core/clipboard'
 import type { Thread, ChatEntry } from '../core/types'
@@ -30,20 +30,31 @@ const diagnostics = (problem: RunFailure) =>
     .filter(Boolean)
     .join(' · ')
 
-function LightRetry({ thread, entry }: { thread: Thread; entry: ChatEntry }) {
+function RetryActions({ thread, entry }: { thread: Thread; entry: ChatEntry }) {
   const { binding } = useConversationModel(thread)
   const idle = useUI(
     (s) => !s.draft && !s.attachments.length && !s.activeDialog && (!s.web || s.web === 'off'),
   )
   useComputer((s) => s.status)
-  const retry = idle && binding && lightRetry(thread, entry)
-  if (!retry) return null
+  const original = idle && binding && textRetry(thread, entry, 'original')
+  const retry = idle && binding && textRetry(thread, entry, 'light')
+  if (!retry && !original) return null
   return (
     <div className="ly-problem-retry">
-      <button type="button" onClick={() => void retry().catch(warn)}>
-        用轻量重发
-      </button>
-      <span>仅本次降低思考强度，重新发送原要求会消耗模型额度。</span>
+      {original && (
+        <button type="button" onClick={() => void original().catch(warn)}>
+          按原方案重试
+        </button>
+      )}
+      {retry && (
+        <button type="button" onClick={() => void retry().catch(warn)}>
+          用轻量重发
+        </button>
+      )}
+      <span>
+        {original && '原方案保留模型和思考档位。'}
+        {retry && '轻量仅本次生效。'}重发会再次使用模型额度。
+      </span>
     </div>
   )
 }
@@ -74,7 +85,7 @@ export default function TurnProblem({
   const groupDenied = issue.kind === 'providerGroup'
   const preparing = !attempted && !entry.rounds?.length
   const canReview = !!entry.rounds?.length
-  const interrupted = ['stream', 'network', 'timeout', 'generation'].includes(issue.kind)
+  const interrupted = ['stream', 'network', 'timeout', 'generation', 'server'].includes(issue.kind)
   const partial = interrupted && entry.drawing
   const saved = interrupted && !partial && !!(entry.outputs?.length || entry.artifacts?.length)
   return (
@@ -92,10 +103,12 @@ export default function TurnProblem({
           ? '可先预览，点「继续绘制」把草图放回输入框。再次发送会使用所选模型额度。'
           : saved
             ? '请先查看上方的文件和本次用量，避免重复生成。'
-            : guide.help}
+            : issue.kind === 'server' && !entry.steps?.length && !entry.text.trim()
+              ? '服务在给出完整回复前中断，本次未执行本机工具。请先核对用量。'
+              : guide.help}
         {retry && retry > Date.now() ? ' 建议在 ' + date(retry) + ' 之后尝试。' : ''}
       </p>
-      {!code && interrupted && !partial && !saved && <LightRetry thread={thread} entry={entry} />}
+      {!code && interrupted && !partial && !saved && <RetryActions thread={thread} entry={entry} />}
       <div className="ly-problem-row">
         {action === 'context' && (
           <button onClick={() => inspectContext(thread, 'compact')}>整理上下文</button>

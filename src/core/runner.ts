@@ -14,6 +14,7 @@ import {
 import { folderGuideRule, folderGuideForTurn, withFolderGuide } from '../folder-guides/request'
 import { clearGoals, goalSources, nextGoals } from '../conversation-context/goals'
 import { inputForTurn } from './history'
+import { freshRequest, withoutDirective } from '../conversation-context/fresh'
 import {
   handoff as segmentRequest,
   readGuidance,
@@ -25,7 +26,7 @@ import { releaseSupplement, supplementFor } from './supplement'
 import { canRewrite, historyAt, nextPoint } from '../conversation-branches/model'
 import { activityFor } from './activity'
 import { priorRequest, settleSteps } from './recovery'
-import { lighterFileRequest } from '../delivery/light-retry'
+import { lighterFileRequest, originalTextRequest } from '../delivery/light-retry'
 import { offerDelivery, replyDirection, replyStyles, type ReplyKind } from '../delivery/compatibility'
 import { analysisContext, analysisFiles } from '../python/agent/context'
 import { webCapability } from '../engine/web-sources'
@@ -409,7 +410,7 @@ function localDecision(
 const userKeyboard = Symbol('local-composer')
 const replyOnly = Symbol('reply-file')
 const manualBatch = Symbol('local-consult')
-const lowerEffort = Symbol('one-turn-file-retry')
+const retryOnce = Symbol('manual-one-turn-retry')
 export type NextEffort = {
   bindingId: string
   level: NonNullable<ChatEntry['effort']>
@@ -417,7 +418,7 @@ export type NextEffort = {
   valid: () => boolean
 }
 export type Submission = {
-  [lowerEffort]?: true
+  [retryOnce]?: true
   [manualBatch]?: DirectConsult
   goal?: Goal
   [replyOnly]?: ReplyKind
@@ -425,6 +426,7 @@ export type Submission = {
   composerMode?: ChatEntry['composerMode']
   effort?: ChatEntry['effort']
   nextEffort?: NextEffort
+  freshTurn?: true
   writing?: ChatEntry['writing']
   planStep?: ChatEntry['planStep']
   carryFiles?: boolean
@@ -448,7 +450,7 @@ export type Submission = {
 
 /** No queued replays or inherited keyboard, file or window authority.
  * The original model, scope and receipt must still be on screen on click. */
-export function lightRetry(thread: Thread, answer: ChatEntry) {
+export function textRetry(thread: Thread, answer: ChatEntry, kind: 'light' | 'original') {
   const owner = scope()
   const binding = selectConversation(thread, thread.project, undefined, true)
   if (!binding) return
@@ -471,24 +473,43 @@ export function lightRetry(thread: Thread, answer: ChatEntry) {
       binding !== selectConversation(current, current.project, undefined, true)
     )
       return
-    const route = requestRoute(binding.route, 'execute', currentAccount().snapshot)
-    return lighterFileRequest(current, answer, binding, route)
+    const route = requestRoute(binding.route, answer.mode ?? 'execute', currentAccount().snapshot)
+    if (kind === 'light') return lighterFileRequest(current, answer, binding, route)
+    if (
+      current.workspace?.id !== thread.workspace?.id ||
+      current.workspace?.access !== thread.workspace?.access ||
+      current.project !== thread.project ||
+      current.historyRange !== thread.historyRange ||
+      current.localContext !== thread.localContext ||
+      current.brief !== thread.brief ||
+      current.skill !== thread.skill ||
+      current.private !== thread.private ||
+      (current.workspace &&
+        answer.mode !== 'chat' &&
+        useCode.getState().workspace?.project?.id !== current.workspace.id)
+    )
+      return
+    const source = originalTextRequest(current, answer, binding, route)
+    if (!source?.effort || effectiveThinking(route, source.effort) !== source.effort) return
+    return source
   }
-  if (!ready()) return
+  const eligible = ready()
+  if (!eligible) return
   return async () => {
     const source = ready()
-    if (!source) throw Error('对话或模型设置已变化，请重新核对。')
+    if (!source || source !== eligible) throw Error('对话或模型设置已变化，请重新核对。')
     await submit({
       thread: thread.id,
       binding,
-      mode: 'execute',
-      composerMode: 'auto',
+      mode: source.mode ?? 'execute',
+      composerMode: source.composerMode ?? 'auto',
       text: source.text,
       skill: source.skill,
       quiet: true,
       carryFiles: false,
-      effort: 'low',
-      [lowerEffort]: true,
+      effort: kind === 'original' ? source.effort : 'low',
+      freshTurn: source.freshTurn,
+      [retryOnce]: true,
     })
   }
 }
@@ -576,6 +597,11 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const onlyReply = input[replyOnly]
   const direct = input[manualBatch]
   const goal = input.goal
+  if (
+    input.freshTurn &&
+    (direct || goal || input.origin || input.sentBy || input.writing || input.planStep || existing?.origin)
+  )
+    throw Error('独立提问仅用于本机单次请求。请回到对话核对。')
   if (
     segmentRequest(input.files) &&
     (existing?.origin ||
@@ -753,11 +779,13 @@ export async function submit(input: Submission): Promise<string | undefined> {
     requestProtocol: endpoint.protocol,
     effort: effectiveThinking(endpoint, once?.level ?? input.effort ?? existing?.effort ?? data().thinking),
     effortOnce: once ? true : undefined,
+    freshTurn: input.freshTurn,
     skill: input.skill,
     origin: input.origin,
     sentBy: input.sentBy,
     attachments: input.files,
-    usePriorMaterials: existing?.usePriorMaterials !== false && input.carryFiles !== false,
+    usePriorMaterials:
+      !input.freshTurn && existing?.usePriorMaterials !== false && input.carryFiles !== false,
     bindingId: route.id,
     web: input.mode === 'chat' && webCapability(route.route) ? input.web : 'off',
   }
@@ -788,7 +816,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         entries: [user],
         private: input.origin ? false : (input.private ?? data().privateByDefault),
       }
-  if (!input.planStep && !input.writing && !onlyReply && !input[lowerEffort]) {
+  if (!input.planStep && !input.writing && !onlyReply && !input[retryOnce]) {
     thread.skill = input.skill
     if (!direct) thread.mode = input.mode
     if (!input.sentBy) thread.composerMode = user.composerMode
@@ -836,7 +864,13 @@ export async function sendDraft(delivery?: { goal: Goal; text: string }, nextEff
   const folder = s.thread ? thread?.workspace : s.nextWorkspace
   const granted =
     !thread?.origin && ownsComputer(owner, s.thread) && useComputer.getState().status === 'active'
-  const mode = delivery ? 'execute' : modeForDraft(s, !!folder, granted)
+  const fresh = !delivery && !thread?.origin && freshRequest(s.draft)
+  const text = delivery?.text ?? (fresh ? withoutDirective(s.draft) : s.draft)
+  if (fresh && !text.trim() && !s.attachments.length) {
+    toast('写下这一次的问题，或移除 /fresh。')
+    return
+  }
+  const mode = delivery ? 'execute' : modeForDraft({ ...s, draft: text }, !!folder, granted)
   if (delivery && (granted || thread?.origin || busy(thread) || hasQueue(thread)))
     throw Error('请等待当前任务结束，并关闭电脑操作后再开始。')
   if (granted && mode !== 'chat' && (busy(thread) || hasQueue(thread))) {
@@ -885,7 +919,8 @@ export async function sendDraft(delivery?: { goal: Goal; text: string }, nextEff
     [userKeyboard]: granted,
     private: s.localOnly,
     web: s.web,
-    text: delivery?.text ?? s.draft,
+    text,
+    freshTurn: fresh || undefined,
     goal: delivery?.goal,
     thread: s.thread,
     workspace: s.thread ? undefined : s.nextWorkspace,
@@ -1126,12 +1161,13 @@ async function run(
     requestProtocol: direct ? undefined : user.requestProtocol,
     effort: direct ? undefined : user.effort,
     effortOnce: direct ? undefined : user.effortOnce,
+    freshTurn: user.freshTurn,
     rounds: [],
     steps: [],
   }
   active.set(runId, control)
   patchThread(tid, (t) => ({
-    goalRelay: clearGoals(t),
+    goalRelay: user.freshTurn ? t.goalRelay : clearGoals(t),
     updated: Math.max(t.updated + 1, Date.now()),
     entries: [
       ...t.entries.filter((e) => e.state !== 'queued' && e.id !== user.id),
@@ -1996,7 +2032,9 @@ async function run(
       !outputs.length
     const finish = (patch: Partial<ChatEntry>) =>
       revise(tid, runId, patch, (live) =>
-        nextGoals(thread, live, runId, { owner: account, binding }, control.signal.aborted),
+        user.freshTurn
+          ? live.goalRelay
+          : nextGoals(thread, live, runId, { owner: account, binding }, control.signal.aborted),
       )
     finish({
       state: missing

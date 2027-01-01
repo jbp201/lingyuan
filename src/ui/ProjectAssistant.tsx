@@ -29,6 +29,7 @@ import {
 } from '../core/project-chat'
 import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
 import { goalCommand, type Goal } from '../delivery-goal/model'
+import { freshRequest, restoreQuestion, withoutDirective } from '../conversation-context/fresh'
 import { SuggestedDelivery } from '../delivery-goal/SuggestedDelivery'
 import { teamCommand } from '../team/consult/contract'
 import { busy, modeHelp, stopEntry, submit, startDirectTeam } from '../core/runner'
@@ -117,7 +118,11 @@ export function ProjectAssistant({
       : (builtin.find((s) => s.id === roleId) ?? installed.find((s) => s.id === roleId))
     : undefined
   const skillId = role?.id
-  const mode = modeForDraft({ mode: draft.mode, draft: draft.text, attachments: [], skillId }, true)
+  const fresh = freshRequest(draft.text)
+  const mode = modeForDraft(
+    { mode: draft.mode, draft: withoutDirective(draft.text), attachments: [], skillId },
+    true,
+  )
   const route = binding && requestRoute(binding.route, mode, station)
   const once = useNextEffort(binding, route, [s?.active, project?.id, project?.lease])
   const hint = draft.mode === 'auto' ? '按需读取项目和处理文件' : modeHelp[draft.mode]
@@ -200,6 +205,7 @@ export function ProjectAssistant({
     editCodeDraft({ mode: setup.mode, role: setup.skill ?? null, effort: setup.effort }, true)
   }
   const goalReview = () => {
+    if (fresh) return toast('请先移除 /fresh，再单独设定交付目标。')
     if (!binding) return chooseModel()
     if (!s || !project || locked || running || hasQueue(t))
       return toast('请等待本机当前任务或队列结束。', 'alert')
@@ -208,6 +214,7 @@ export function ProjectAssistant({
     aim(true)
   }
   const teamReview = () => {
+    if (fresh) return toast('请先移除 /fresh，再使用团队分工。')
     if (!binding) return chooseModel()
     if (!s || !project || locked || running || hasQueue(t))
       return toast('请等待本机项目的当前任务或队列结束。', 'alert')
@@ -284,20 +291,30 @@ export function ProjectAssistant({
   const isPrivate = t ? !!t.private : !!draft.local
   const send = () =>
     commands.submit() ||
-    (goalCommand.test(draft.text.trim())
-      ? goalReview()
-      : teamCommand.test(draft.text.trim())
-        ? teamReview()
-        : reply.choose(
-            draft.text,
-            () => void sendRequest(),
-            () => {
-              const current = useProjectChat.getState().session
-              if (current?.active === t?.id && activeDraft(current).text === draft.text)
-                editCodeDraft({ text: '', location: undefined })
-            },
-          ))
+    (fresh
+      ? void sendRequest()
+      : goalCommand.test(draft.text.trim())
+        ? goalReview()
+        : teamCommand.test(draft.text.trim())
+          ? teamReview()
+          : reply.choose(
+              draft.text,
+              () => void sendRequest(),
+              () => {
+                const current = useProjectChat.getState().session
+                if (current?.active === t?.id && activeDraft(current).text === draft.text)
+                  editCodeDraft({ text: '', location: undefined })
+              },
+            ))
   const sendRequest = async (goal?: Goal, text = draft.text) => {
+    if (fresh) {
+      if (goal) return false
+      text = withoutDirective(text)
+      if (!text.trim()) {
+        toast('写下这一次的问题，或移除 /fresh。')
+        return false
+      }
+    }
     if (locked || !text.trim()) return false
     const selected = selectConversation(t, undefined, draft.nextBinding)
     if (!selected) return false
@@ -320,6 +337,7 @@ export function ProjectAssistant({
         nextBinding: t ? undefined : draft.nextBinding,
         effort,
         nextEffort: once.active,
+        freshTurn: fresh || undefined,
         skill: skillId,
         workspace: { id: project.id, name: project.name, access },
         binding: selected,
@@ -345,7 +363,7 @@ export function ProjectAssistant({
   const edit = (entry: ChatEntry) => {
     editCodeDraft(
       {
-        text: [draft.text, entry.text].filter(Boolean).join('\n\n'),
+        text: restoreQuestion(entry, draft.text),
         mode: entry.composerMode ?? entry.mode ?? draft.mode,
         role: draft.text ? draft.role : (entry.skill ?? null),
       },
@@ -658,7 +676,19 @@ export function ProjectAssistant({
               </button>
             </div>
           )}
-          {(t?.localContext || t?.historyRange || t?.brief) && (
+          {fresh && (
+            <button
+              type="button"
+              className="text-btn ly-pa-source"
+              aria-label="取消本轮不带上文"
+              title="本轮不读上文，后续自动整理也跳过这轮。点击恢复常规发送。"
+              onClick={() => editCodeDraft({ text: withoutDirective(draft.text) }, true)}
+            >
+              本轮不带上文
+              <X size={13} />
+            </button>
+          )}
+          {!fresh && (t?.localContext || t?.historyRange || t?.brief) && (
             <button type="button" className="text-btn ly-pa-source" onClick={() => inspectContext(t)}>
               {t.historyRange
                 ? rangeNames[t.historyRange]
@@ -697,7 +727,11 @@ export function ProjectAssistant({
               const text = e.currentTarget.value
               const named = !(e.nativeEvent as InputEvent).isComposing && text.match(/^\/(\S+)\s+([\s\S]*)/)
               const chosen =
-                named && !teamCommand.test(text) && !goalCommand.test(text) && commandSkill(named[1])
+                named &&
+                !teamCommand.test(text) &&
+                !goalCommand.test(text) &&
+                !freshRequest(text) &&
+                commandSkill(named[1])
               if (named && chosen)
                 editCodeDraft({
                   text: named[2],

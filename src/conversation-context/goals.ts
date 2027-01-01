@@ -44,6 +44,7 @@ function boundary(t: Thread, q: ChatEntry, { owner, binding }: Target) {
     t.goalRelay?.off ||
     t.archived ||
     q.role !== 'user' ||
+    q.freshTurn ||
     protectedTurn(q) ||
     (q.state && q.state !== 'done') ||
     q.interrupted ||
@@ -125,6 +126,8 @@ function pair(t: Thread, index: number): Pair | undefined {
     a.interrupted ||
     protectedTurn(q) ||
     protectedTurn(a) ||
+    q.freshTurn ||
+    a.freshTurn ||
     q.plan ||
     a.plan ||
     q.planStep ||

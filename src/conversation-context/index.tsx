@@ -1,9 +1,10 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlignLeft, ChevronDown, History, Layers3, ListFilter, ShieldCheck } from 'lucide-react'
-import { useData, useStoreStatus, useUI, safeError, scope, toast } from '../core/app'
+import { useData, useStoreStatus, useUI, safeError, scope, toast, show, ui } from '../core/app'
 import { useConversationModel } from '../core/conversation-model'
 import { useAccount } from '../core/models'
-import { useProjectChat } from '../core/project-chat'
+import { useProjectChat, activeDraft, editCodeDraft } from '../core/project-chat'
+import { freshDraft, freshRequest, withoutDirective } from './fresh'
 import { ownsComputer, useComputer } from '../computer/session'
 import type { Thread } from '../core/types'
 import { Modal } from '../ui/primitives'
@@ -97,6 +98,26 @@ function Inspector({
     [project, thread.composerMode, thread.mode, text, mode, attachments, web, skillId],
   )
   const draft = supplied ?? fallback
+  const detached = freshRequest(draft.draft)
+  function toggleFresh() {
+    if (auth || scope() !== owner) return
+    const s = ui()
+    const code = useProjectChat.getState().session
+    const original = project ? activeDraft(code).text : s.draft
+    if (
+      original !== draft.draft ||
+      (project
+        ? s.page !== 'code' || code?.active !== thread.id
+        : s.page !== 'thread' || s.thread !== thread.id)
+    ) {
+      return report('草稿已更改，请重新打开。')
+    }
+    const next = detached ? withoutDirective(original) : freshDraft(original)
+    if (next.length > 60000) return report('请先缩短草稿。')
+    if (project) editCodeDraft({ text: next }, true)
+    else show({ draft: next })
+    close()
+  }
   const options = useMemo<PreviewOptions>(
     () => ({ draft, binding, snapshot, windowOpen, owner }),
     [draft, binding, snapshot, windowOpen, owner],
@@ -239,7 +260,7 @@ function Inspector({
                   ))}
                 </div>
                 <small role="status" id={rangeGroup + '-scope'} aria-atomic="true">
-                  当前为「{rangeNames[thread.historyRange ?? 'all']}」。
+                  常规范围为「{rangeNames[thread.historyRange ?? 'all']}」。
                   {thread.historyRange === 'single'
                     ? '本对话后续提问不带历史消息、摘录和旧附件。当前材料、工具和项目约定仍按原设置处理。'
                     : thread.historyRange === 'recent'
@@ -249,6 +270,18 @@ function Inspector({
                     ? '已有摘录已暂停，切回连续即可恢复。'
                     : ''}
                 </small>
+                <button
+                  type="button"
+                  className="text-btn"
+                  disabled={auth || windowOpen}
+                  aria-pressed={detached}
+                  onClick={toggleFresh}
+                >
+                  {detached ? '取消本轮不带上文' : '仅下一条不带上文'}
+                </button>
+                {detached && (
+                  <small>这轮单独提问，不读历史和固定要点。问答仍保留，后续自动带入上文时会跳过它。</small>
+                )}
               </div>
               <BriefEditor thread={thread} owner={owner} disabled={auth || busy} />
               {status.state !== 'plain' && (!thread.historyRange || status.state === 'invalid') && (

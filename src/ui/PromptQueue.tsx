@@ -19,6 +19,7 @@ import { holdNames, localEditable, queueOf } from '../core/prompt-queue'
 import { marked, scheduleSupplement, supplementTarget } from '../core/supplement'
 import type { ChatEntry, Thread } from '../core/types'
 import { effortNames } from '../engine/effort'
+import { restoreQuestion } from '../conversation-context/fresh'
 import { IconButton, Modal, errorCaption } from './primitives'
 import './prompt-queue.css'
 
@@ -46,7 +47,7 @@ function restoreDraft(thread: Thread, item: ChatEntry, edit?: Props['edit']) {
   const returned = files.filter((file) => !attachments.some((other) => other.id === file.id))
   const combined = [...attachments, ...returned]
   const tables = combined.filter((file) => file.analysis)
-  const text = [draft, item.text].filter(Boolean).join('\n')
+  const text = restoreQuestion(item, draft, '\n')
   if (text.length > 60000) throw Error('合并后超过输入长度。请先保存当前草稿。')
   if (
     combined.length > 10 ||
@@ -153,7 +154,9 @@ export default function PromptQueue({ thread, edit }: Props) {
           <strong>
             {held ? '待继续' : supplement ? '待补充' : '排队中'} · {rows.length}
           </strong>
-          <span>{held && held !== 'manual' ? reason : maskText(top.text)}</span>
+          <span>
+            {held && held !== 'manual' ? reason : (top.freshTurn ? '不带上文 · ' : '') + maskText(top.text)}
+          </span>
           <ChevronRight size={14} />
         </button>
         {(supplement || (rows.length === 1 && supplementTarget(thread, top))) && (
@@ -252,6 +255,7 @@ export default function PromptQueue({ thread, edit }: Props) {
                         <span>
                           {[
                             item.origin,
+                            item.freshTurn ? '本轮不带上文' : undefined,
                             plan?.name || '原方案不可用',
                             item.effort && (item.effortOnce || item.effort !== 'auto')
                               ? (item.effortOnce ? '单次 · ' : '') + effortNames[item.effort]

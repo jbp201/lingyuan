@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ArrowUpRight, ClipboardList, RotateCcw } from 'lucide-react'
 import { priorRequest, resumeText } from '../core/recovery'
 import { unanswered } from '../core/history'
+import { restoreQuestion } from '../conversation-context/fresh'
 import { openThread, saveAside, show, short, scope, threadById, toast, ui, warn } from '../core/app'
 import { selectConversation, useConversationModel } from '../core/conversation-model'
 import { modelTarget, isModelTarget } from '../core/quick-binding'
@@ -55,6 +56,7 @@ export default function ContinueTask({
       source?.text &&
       (thread.entries.at(-1)?.id !== answer.id ||
         thread.historyRange ||
+        source.freshTurn ||
         thread.localContext ||
         unanswered(source, answer)) &&
       !thread.origin &&
@@ -113,6 +115,7 @@ export default function ContinueTask({
       const tid = await submit({
         text: text.trim(),
         thread: t.id,
+        freshTurn: source.freshTurn,
         mode: 'chat',
         composerMode: t.composerMode ?? source.composerMode ?? 'chat',
         skill: t.skill,
@@ -141,7 +144,7 @@ export default function ContinueTask({
       if (ui().thread !== thread.id) return
       saveAside(thread.id)
       show({
-        draft: text.trim(),
+        draft: restoreQuestion({ ...source, text: text.trim() }),
         mode,
         web: 'off',
         skillId: source.skill,

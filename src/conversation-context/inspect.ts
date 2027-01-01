@@ -1,6 +1,7 @@
 import type { Attachment, Binding, ChatEntry, ComposerMode, Thread } from '../core/types'
 import type { ContextMeasure, Mode, Protocol, Round, StationSnapshot, WebMode } from '../engine/contracts'
 import { inputForTurn, unanswered } from '../core/history'
+import { freshRequest, withoutDirective } from './fresh'
 import { modeForDraft, requestRoute } from '../core/task-mode'
 import { buildPrompt, clip } from '../engine/context'
 import { webCapability } from '../engine/web-sources'
@@ -218,10 +219,12 @@ export function forecast(
 ): Report {
   if (!binding) throw Error('当前模型方案不可用。仍可在本机整理和回查。')
   if (thread.origin) throw Error('请在原设备查看对话范围。')
-  const mode = modeForDraft(draft, !!thread.workspace, windowOpen)
+  const fresh = freshRequest(draft.draft)
+  const prompt = withoutDirective(draft.draft)
+  const mode = modeForDraft({ ...draft, draft: prompt }, !!thread.workspace, windowOpen)
   const route = requestRoute(binding.route, mode, snapshot)
   const web = mode === 'chat' && webCapability(binding.route) ? (draft.web ?? 'off') : 'off'
-  const value = draft.draft.trim()
+  const value = prompt.trim()
   const files = draft.attachments
   const isEmpty = !value && !files.length
   const text =
@@ -243,7 +246,8 @@ export function forecast(
     web,
     skill: draft.skillId,
     attachments: files,
-    usePriorMaterials: thread.usePriorMaterials !== false,
+    freshTurn: fresh || undefined,
+    usePriorMaterials: !fresh && thread.usePriorMaterials !== false,
     windowTask:
       !!windowOpen && mode !== 'chat' && !files.some((f) => f.analysis || f.work || f.sourceVersion),
   }

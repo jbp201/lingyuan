@@ -92,6 +92,7 @@ import { draftDocuments, pageInstruction } from '../pdf-plans/draft'
 import { webNames, webTarget } from '../web-work/intent'
 import { Target as GoalIcon } from 'lucide-react'
 import { goalCommand } from '../delivery-goal/model'
+import { freshRequest, withoutDirective } from '../conversation-context/fresh'
 import { SuggestedDelivery } from '../delivery-goal/SuggestedDelivery'
 import { teamCommand } from '../team/consult/contract'
 import { hasQueue } from '../core/prompt-queue'
@@ -352,7 +353,8 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     disabled: analysis || loading,
     menu: !!menu,
   })
-  const earlier = thread && !isRemote && !analysis ? earlierMaterials(thread, attachments) : []
+  const fresh = !isRemote && freshRequest(draft)
+  const earlier = thread && !isRemote && !analysis && !fresh ? earlierMaterials(thread, attachments) : []
   const copies = useProjectCopies(attachments, activeCode, thread, earlier)
   const linked = !!knowledgeIds?.length && !isRemote && !analysis
   const rememberSources = (sources: string[] | undefined) => {
@@ -438,6 +440,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   const goalReview = () => {
     close()
+    if (fresh) return toast('请先移除 /fresh，再单独设定交付目标。')
     if (!binding) return switchModel()
     if (isRemote || loading || working || hasQueue(thread) || ownsWindow)
       return toast('请先结束窗口操作，并在空闲的本机对话设定目标。', 'alert')
@@ -449,6 +452,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   const teamReview = () => {
     close()
+    if (fresh) return toast('请先移除 /fresh，再使用团队分工。')
     if (!binding) return switchModel()
     if (isRemote || working || hasQueue(thread) || ownsWindow || loading)
       return toast('请在空闲的本机对话分工，先结束窗口操作或处理队列。', 'alert')
@@ -467,7 +471,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     !ownsWindow &&
     (mode === 'auto' || mode === 'execute') &&
     (!web || web === 'off')
-      ? windowRequest(draft)
+      ? windowRequest(withoutDirective(draft))
       : undefined
   function connectWindow() {
     close()
@@ -479,7 +483,9 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     if (!isRemote && goalCommand.test(draft.trim())) return goalReview()
     if (!isRemote && teamCommand.test(draft.trim())) return teamReview()
     if (windowHint) return connectWindow()
-    if (ownsWindow && computer.status === 'paused' && windowRequest(draft)) return connectWindow()
+    if (ownsWindow && computer.status === 'paused' && windowRequest(withoutDirective(draft)))
+      return connectWindow()
+    if (fresh) return queueOrSend()
     if (usePages) return pagePanel()
     if (attachments.length) return queueOrSend()
     reply.choose(
@@ -521,7 +527,13 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   const edit = (value: string) => {
     const command = value.match(/^\/(\S+)\s+([\s\S]*)/)
-    if (command && !isRemote && !teamCommand.test(value) && !goalCommand.test(value)) {
+    if (
+      command &&
+      !isRemote &&
+      !teamCommand.test(value) &&
+      !goalCommand.test(value) &&
+      !freshRequest(value)
+    ) {
       const found = commandSkill(command[1])
       if (found) {
         show({ draft: command[2], skillId: found.id })
@@ -1193,7 +1205,8 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
           <ChevronRight size={14} />
         </button>
       )}
-      {(localChat ||
+      {(fresh ||
+        localChat ||
         (!!(thread?.localContext || thread?.historyRange || thread?.brief) && !isRemote) ||
         role ||
         space ||
@@ -1203,7 +1216,23 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         linked ||
         (web && web !== 'off')) && (
         <div className="compose-chips">
-          {(thread?.localContext || thread?.historyRange || thread?.brief) && !isRemote && (
+          {fresh && (
+            <button
+              type="button"
+              className="chip"
+              title="本轮不读上文，后续自动整理也跳过这轮。点击恢复常规发送。"
+              aria-label="取消本轮不带上文"
+              onClick={() => {
+                show({ draft: withoutDirective(draft) })
+                area.current?.focus()
+              }}
+            >
+              <Layers3 size={14} />
+              本轮不带上文
+              <X size={13} />
+            </button>
+          )}
+          {!fresh && (thread?.localContext || thread?.historyRange || thread?.brief) && !isRemote && (
             <button className="chip" title="核对将带入的摘录和消息" onClick={() => inspectContext(thread)}>
               <Layers3 size={14} />
               {thread.historyRange

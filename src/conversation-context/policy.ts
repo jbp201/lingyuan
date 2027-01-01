@@ -147,6 +147,7 @@ export function pairs(log: ChatEntry[], start = 0, end = log.length): Pair[] {
     const j = i + 1 < end && log[i + 1].role === 'assistant' ? i + 1 : -1
     const a = j < 0 ? undefined : log[j]
     let reason = privateReason(q) || (a && privateReason(a))
+    if (!reason && (q.freshTurn || a?.freshTurn)) reason = 'independent'
     if (!reason) {
       if (!a || (q.state && q.state !== 'done') || (a.state && a.state !== 'done')) reason = 'partial'
       else if (q.text.length > maxEditable || a.text.length > maxEditable) reason = 'long'

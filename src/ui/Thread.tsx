@@ -2,6 +2,7 @@ import { useSentText } from '../private-paste/useSentText'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReadingScroll } from './useReadingScroll'
 import './thread-options.css'
+import { restoreQuestion } from '../conversation-context/fresh'
 import { activityKey, markTasks, unread } from '../core/activity'
 import {
   ArrowDown,
@@ -206,7 +207,7 @@ function stageAgain(thread: ChatThread, m: ChatEntry) {
   if (ui().thread !== thread.id) return
   if (ui().draft !== m.text || ui().attachments !== m.attachments) saveAside(thread.id)
   show({
-    draft: m.text,
+    draft: restoreQuestion(m),
     attachments: m.attachments || [],
     mode: m.composerMode || m.mode || 'chat',
     effort: m.effort ?? thread.effort,
@@ -293,6 +294,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
       void submit({
         thread: thread.id,
         text: source.text,
+        freshTurn: source.freshTurn,
         files: source.attachments,
         mode: source.mode || 'chat',
         composerMode: source.composerMode,
@@ -878,6 +880,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
     return (
       <div className="user-msg" data-ly-turn-id={m.id}>
         {m.planStep && <StepTag entry={m} thread={t} />}
+        {m.freshTurn && (
+          <small className="footnote" title="保留在对话中，自动带入上文时跳过本轮。">
+            本轮不带上文
+          </small>
+        )}
         {!!m.attachments?.length && <SentFiles files={m.attachments} />}
         <div
           className="bubble"
@@ -945,7 +952,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       ? () => {
           if (edit) return edit(prior)
           if (ui().thread !== t.id) return
-          const draft = [ui().draft, prior.text].filter(Boolean).join('\n\n')
+          const draft = restoreQuestion(prior, ui().draft)
           if (draft.length > 60000) return toast('合并后超过输入长度，请先缩短草稿。', 'alert')
           show({ draft, focusEntry: undefined })
           requestAnimationFrame(() => {

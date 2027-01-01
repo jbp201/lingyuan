@@ -27,6 +27,11 @@ export const failureGuide = {
   tokenRate: { title: '站点限制读取令牌', help: '本次问题还没有发给模型。稍后可以再次发送。' },
   rate: { title: '请求过于频繁', help: '请稍后再发，或改用其他可用方案。', action: 'model' },
   upstream: { title: '模型服务暂时不可用', help: '请稍后再发，或换一个分组或模型。', action: 'model' },
+  server: {
+    title: '模型服务返回内部错误',
+    help: '服务没有完成回复。请先核对已收到的内容、操作记录和用量。',
+    action: 'usage',
+  },
   timeout: {
     title: '等待服务响应超时',
     help: '请检查网络。再次发送前先核对已收到的内容和用量。',
@@ -100,6 +105,7 @@ function label(error: EngineError, sent: boolean): FailureKind | undefined {
   )
     return 'providerGroup'
   const reason = error.serviceCode
+  if (reason === 'server_error') return 'server'
   if (
     reason &&
     [

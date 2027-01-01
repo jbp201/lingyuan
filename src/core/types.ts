@@ -145,6 +145,8 @@ export type ChatEntry = {
   goal?: import('../delivery-goal/model').Goal
   /** The saved level belongs to this one turn, not to the conversation. */
   effortOnce?: true
+  /** Skip incoming conversation history and omit this exchange from automatic follow-ups. */
+  freshTurn?: true
   aim?: import('../delivery-goal/model').AimState
   consultOnly?: true
   consult?: import('../team/consult/contract').ConsultLink

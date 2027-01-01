@@ -50,6 +50,7 @@ type EntryFile = { entry: string; file: Attachment }
 function eligible(m: ChatEntry) {
   return (
     !m.consultOnly &&
+    !m.freshTurn &&
     !!(m.text || answeredText(m)) &&
     (!m.state || m.state === 'done' || (m.role === 'assistant' && m.state === 'stopped'))
   )
@@ -104,7 +105,7 @@ export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, mode
   )
   const b: Boundary = thread ? boundary(thread, at) : { state: 'plain', cut: 0 }
   const local = !!thread && !blocked(thread, user)
-  const range = thread?.historyRange
+  const range = user.freshTurn ? 'single' : thread?.historyRange
   const positions: number[] = []
   if (range) {
     if (range === 'recent' && local && b.state !== 'invalid') {

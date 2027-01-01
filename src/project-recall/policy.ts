@@ -53,6 +53,7 @@ export function enableRecall(t: Thread, q: ChatEntry, windowTask = false) {
     !q.origin &&
     !q.sentBy &&
     !q.onlyReply &&
+    !q.freshTurn &&
     (!q.web || q.web === 'off') &&
     !q.attachments?.some((f) => f.work || f.analysis || f.sourceVersion) &&
     wantsRecall(q.text)

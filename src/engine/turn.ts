@@ -109,6 +109,10 @@ export class TurnReader {
     }
     const type = str(data.type) || event
     if (data.error || type === 'error' || type === 'response.failed' || data.success === false) {
+      // A failed stream may still carry billable usage. Keep provider counters
+      // on its own receipt without treating partial calls as executable.
+      this.metadata(data)
+      if (type === 'response.failed') this.metadata(object(data.response))
       const error = object(data.error ?? object(data.response).error)
       throw new EngineError(
         str(error.message) || str(data.message) || str(data.error) || '模型服务中途返回错误。',

@@ -47,6 +47,7 @@ export function sameBriefScope(thread: Thread, item: ThreadBrief) {
  * No delegated, paired, window, web or independent request inherits it. */
 export function briefForTurn(thread: Thread, user: ChatEntry) {
   if (
+    user.freshTurn ||
     thread.historyRange ||
     thread.sourceUnavailable ||
     thread.remoteSpace ||

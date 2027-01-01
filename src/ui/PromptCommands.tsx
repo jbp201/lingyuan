@@ -49,6 +49,7 @@ import { smart } from '../method-match/choice'
 import type { FileAccess, Skill, Thread, ModelSet } from '../core/types'
 import { useStopKeys } from './useStopKeys'
 import './prompt-commands.css'
+import { freshDraft, restoreQuestion } from '../conversation-context/fresh'
 
 type Item = {
   code: string
@@ -66,6 +67,7 @@ type Name =
   | 'preset'
   | 'effort'
   | 'context'
+  | 'fresh'
   | 'compact'
   | 'skills'
   | 'mode'
@@ -96,6 +98,7 @@ const labels: [Name, string, LucideIcon, string?][] = [
   ['folder', '选择项目文件夹', FolderOpen, '目录 文件夹 workspace'],
   ['worktree', '任务工作树', GitPullRequest, '分支 独立目录 worktrees'],
   ['context', '查看对话上下文', Layers3, '上下文 预算 用量 历史 context'],
+  ['fresh', '本轮不带上文', Layers3, '本次 独立 提问 跳过 历史 不带上文 fresh'],
   ['compact', '本机整理上下文', ArchiveRestore, '压缩 摘录 compact 整理'],
   ['write', '并排写作', NotebookPen, '文档 文稿 paper'],
   ['preset', '常用组合', Bookmark, '配置 preset presets 常用 组合'],
@@ -129,7 +132,7 @@ function commands(
   const q = normalize(query)
   const items: Item[] = []
   for (const [code, title, icon, keywords] of labels) {
-    const pick = actions[code]
+    const pick = code === 'fresh' ? () => {} : actions[code]
     if (!pick && code === q && !commandSkill(q)) {
       const message =
         code === 'context' || code === 'compact' || code === 'side' || code === 'write'
@@ -252,7 +255,8 @@ function sentText(thread?: Thread) {
       !entry.text.trim()
     )
       continue
-    if (entry.text !== result.at(-1)) result.push(entry.text)
+    const value = restoreQuestion(entry)
+    if (value !== result.at(-1)) result.push(value)
   }
   return result
 }
@@ -271,7 +275,10 @@ export function usePromptCommands(props: Props) {
   const identifier = useId()
   const identity = JSON.stringify([thread?.id, props.folder])
   const independent = search !== undefined
-  const typed = hidden === draft ? undefined : draft.replace(/[ \t]+$/u, '').match(/^\/([^\s/\\]*)$/u)?.[1]
+  const typed =
+    hidden === draft || /^\/fresh\s/iu.test(draft)
+      ? undefined
+      : draft.replace(/[ \t]+$/u, '').match(/^\/([^\s/\\]*)$/u)?.[1]
   const query = search?.replace(/^\//, '') ?? typed
   const options = !!access && submenu
   const active = !props.disabled && !thread?.origin && (options || query !== undefined)
@@ -390,6 +397,15 @@ export function usePromptCommands(props: Props) {
 
   const choose = (row: Item) => {
     if (!open || props.disabled || !field.current?.isConnected || field.current.value !== draft) return
+    if (row.code === 'fresh' && !row.skill && !row.preset && !row.extension) {
+      const next = freshDraft(independent ? draft : '')
+      if (next.length > 60000) return toast('请先缩短草稿后再设为独立提问。', 'alert')
+      reset()
+      hide(next)
+      edit(next)
+      focus()
+      return
+    }
     if (row.code === 'permission' && !row.skill && access) {
       showAccess(true)
       move(fileAccessOptions.findIndex((o) => o.id === access.value))
