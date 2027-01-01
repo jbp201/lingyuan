@@ -18,6 +18,7 @@ import { releaseSupplement, supplementFor } from './supplement'
 import { canRewrite, historyAt, nextPoint } from '../conversation-branches/model'
 import { activityFor } from './activity'
 import { priorRequest, settleSteps } from './recovery'
+import { lighterFileRequest } from '../delivery/light-retry'
 import { offerDelivery, replyDirection, replyStyles, type ReplyKind } from '../delivery/compatibility'
 import { analysisContext, analysisFiles } from '../python/agent/context'
 import { webCapability } from '../engine/web-sources'
@@ -386,7 +387,9 @@ function localDecision(
 const userKeyboard = Symbol('local-composer')
 const replyOnly = Symbol('reply-file')
 const manualBatch = Symbol('local-consult')
+const lowerEffort = Symbol('one-turn-file-retry')
 export type Submission = {
+  [lowerEffort]?: true
   [manualBatch]?: DirectConsult
   goal?: Goal
   [replyOnly]?: ReplyKind
@@ -413,6 +416,54 @@ export type Submission = {
   quiet?: boolean
   private?: boolean
 }
+
+/** No queued replays or inherited keyboard, file or window authority.
+ * The original model, scope and receipt must still be on screen on click. */
+export function lightRetry(thread: Thread, answer: ChatEntry) {
+  const owner = scope()
+  const binding = selectConversation(thread, thread.project, undefined, true)
+  if (!binding) return
+  const ready = () => {
+    const view = ui()
+    const current = threadById(thread.id)
+    if (
+      !current ||
+      current.entries !== thread.entries ||
+      scope() !== owner ||
+      view.thread !== thread.id ||
+      view.page !== 'thread' ||
+      view.activeDialog ||
+      view.draft ||
+      view.attachments.length ||
+      (view.web && view.web !== 'off') ||
+      busy(current) ||
+      hasQueue(current) ||
+      ownsComputer(owner, current.id) ||
+      binding !== selectConversation(current, current.project, undefined, true)
+    )
+      return
+    const route = requestRoute(binding.route, 'execute', currentAccount().snapshot)
+    return lighterFileRequest(current, answer, binding, route)
+  }
+  if (!ready()) return
+  return async () => {
+    const source = ready()
+    if (!source) throw Error('对话或模型设置已变化，请重新核对。')
+    await submit({
+      thread: thread.id,
+      binding,
+      mode: 'execute',
+      composerMode: 'auto',
+      text: source.text,
+      skill: source.skill,
+      quiet: true,
+      carryFiles: false,
+      effort: 'low',
+      [lowerEffort]: true,
+    })
+  }
+}
+
 /** Only the local confirmation card calls this path. It cannot replay approvals
  * or access prior messages, project files or a previously authorized window. */
 export async function requestReplyFile(
@@ -676,7 +727,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
         entries: [user],
         private: input.origin ? false : (input.private ?? data().privateByDefault),
       }
-  if (!input.planStep && !input.writing && !onlyReply) {
+  if (!input.planStep && !input.writing && !onlyReply && !input[lowerEffort]) {
     thread.skill = input.skill
     if (!direct) thread.mode = input.mode
     if (!input.sentBy) thread.composerMode = user.composerMode

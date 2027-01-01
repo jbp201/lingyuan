@@ -44,6 +44,24 @@
   padding: 0;
   color: var(--accent);
 }
+.ly-problem-retry {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-problem-retry span {
+  flex: 1 1 212px;
+}
+.ly-turn-problem .ly-problem-retry button {
+  font-weight: 600;
+  border-radius: 10px;
+  padding-inline: 12px;
+  background: var(--panel);
+  min-height: 40px;
+}
 .ly-turn-problem .ly-problem-row:empty {
   display: none;
 }

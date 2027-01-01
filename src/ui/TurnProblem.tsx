@@ -1,6 +1,9 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { AlertCircle, ChevronDown, Copy } from 'lucide-react'
-import { show, toast, warn } from '../core/app'
+import { show, toast, useUI, warn } from '../core/app'
+import { useConversationModel } from '../core/conversation-model'
+import { lightRetry } from '../core/runner'
+import { useComputer } from '../computer/session'
 import { copyText } from '../core/clipboard'
 import type { Thread, ChatEntry } from '../core/types'
 import { failureGuide, type RunFailure } from '../engine/failures'
@@ -26,6 +29,24 @@ const diagnostics = (problem: RunFailure) =>
   ]
     .filter(Boolean)
     .join(' · ')
+
+function LightRetry({ thread, entry }: { thread: Thread; entry: ChatEntry }) {
+  const { binding } = useConversationModel(thread)
+  const idle = useUI(
+    (s) => !s.draft && !s.attachments.length && !s.activeDialog && (!s.web || s.web === 'off'),
+  )
+  useComputer((s) => s.status)
+  const retry = idle && binding && lightRetry(thread, entry)
+  if (!retry) return null
+  return (
+    <div className="ly-problem-retry">
+      <button type="button" onClick={() => void retry().catch(warn)}>
+        用轻量重发
+      </button>
+      <span>仅本次降低思考强度，重新发送原要求会消耗模型额度。</span>
+    </div>
+  )
+}
 
 export default function TurnProblem({
   thread,
@@ -74,6 +95,7 @@ export default function TurnProblem({
             : guide.help}
         {retry && retry > Date.now() ? ' 建议在 ' + date(retry) + ' 之后尝试。' : ''}
       </p>
+      {!code && interrupted && !partial && !saved && <LightRetry thread={thread} entry={entry} />}
       <div className="ly-problem-row">
         {action === 'context' && (
           <button onClick={() => inspectContext(thread, 'compact')}>整理上下文</button>
