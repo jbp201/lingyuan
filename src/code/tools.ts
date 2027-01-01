@@ -1,10 +1,12 @@
 import type { Tool, ToolArgs, ToolContext, ToolPreview } from '../engine/contracts'
-import type { ChangePlan, FileChange, FileSnapshot, WorkspaceCommand, WorkspaceProject } from './contracts'
+import type { ChangePlan, FileChange, WorkspaceCommand, WorkspaceProject } from './contracts'
 import { normalized, relativeName } from './files'
 import { afterWrite, completeRead, readPage, replaceAt, type Observation } from './text-page'
 import { scriptKind } from './isolated'
 import { supported } from './compiler/protocol'
 import { reviewText } from './patch'
+import { hunkEdits, patchLimit } from './source-hunks'
+import { ObservedEdits } from './observed-edits'
 import { projectSearchTools } from './find/tools'
 import { readReference } from './read-records/reference'
 import type { CodeWorkspace, LocalCommand } from './workspace'
@@ -25,17 +27,38 @@ const schema = (properties: ToolArgs, required: string[] = []) => ({
   additionalProperties: false,
 })
 
-function edit(request: ToolArgs, previous: FileSnapshot | undefined, visible: Visibility): FileChange {
+function edit(
+  request: ToolArgs,
+  prior: Observation | undefined,
+  visible: Visibility,
+  observed?: ObservedEdits,
+): FileChange {
   const path = relativeName(String(request.path))
-  const edits = request.edits
+  const previous = prior?.file
+  const edits = request.patch === undefined ? request.edits : hunkEdits(path, request.patch, prior)
   if (Array.isArray(edits) && edits.length) {
     if (!previous || request.text !== undefined)
       throw new Error(path + ' 需要先读取当前版本，且仅提交局部替换。')
     let text = previous.text
-    for (const operation of edits) text = replaceAt(text, operation, path, visible.replace)
+    const mapped = (from: number, removed: number, inserted: number) => {
+      observed?.replace(from, removed, inserted)
+      visible.replace(from, removed, inserted)
+    }
+    try {
+      for (const operation of edits) text = replaceAt(text, operation, path, mapped)
+    } catch (error) {
+      // A partial read must not distinguish guessed, unseen text from a
+      // literal that does not occur. Full reads retain the detailed errors.
+      if (observed && request.patch === undefined)
+        throw Error(
+          '无法在已读范围内唯一核对原文。请用 read_file 补读，再按前一项修改后的 line、column 定位。',
+        )
+      throw error
+    }
     return { path, previous: previous.version, text }
   }
-  if (typeof request.text !== 'string') throw new Error('新建文件需提供 text，修改文件可提供 edits。')
+  if (typeof request.text !== 'string')
+    throw new Error('新建文件需提供 text，修改已有文件可用 edits 或 patch。')
   return { path, previous: previous?.version ?? null, text: normalized(request.text) }
 }
 
@@ -72,7 +95,10 @@ export function projectTools(
 ): Tool[] {
   const lease = project.lease
   const seen = new Map<string, Observation>()
-  const changes = new WeakMap<ChangePlan, Map<string, Visibility>>()
+  const changes = new WeakMap<
+    ChangePlan,
+    { visible: Map<string, Visibility>; observed: Map<string, ObservedEdits> }
+  >()
   function current(ctx: ToolContext) {
     ctx.signal.throwIfAborted()
     workspace.assertCurrent(lease)
@@ -153,7 +179,7 @@ export function projectTools(
       name: 'edit_files',
       risk: 'write',
       description:
-        '按授权写入项目。新文件及完整读过的文件可用 text 整体写入。局部修改用 edits 依次按 before 原文精确替换为 after。原文重复时附 line，必要时加 column（从 1 开始，按前一个修改后的行和 UTF-16 列）。saved 表示已写入。syntax 只作语法提示，发现问题先 read_file 再修复，不重复写入。',
+        '按授权写入项目。新文件及完整读过的文件可用 text 整体写入。局部修改用 edits 依次按 before 原文精确替换为 after。原文重复时附 line，必要时加 column（从 1 开始，按前一个修改后的行和 UTF-16 列）。也可单独用 patch 提交同路径单文件 unified diff，含 ---/+++、@@ 块头和已读完整原行，不移位。saved 表示已写入。syntax 只作语法提示，发现问题先 read_file 再修复，不重复写入。',
       parameters: schema(
         {
           title: word,
@@ -165,6 +191,7 @@ export function projectTools(
               {
                 path: word,
                 text: { type: 'string' },
+                patch: { type: 'string', minLength: 1, maxLength: patchLimit },
                 edits: {
                   type: 'array',
                   maxItems: 50,
@@ -183,34 +210,50 @@ export function projectTools(
       async prepare(args, ctx) {
         current(ctx)
         const visible = new Map<string, Visibility>()
+        const observed = new Map<string, ObservedEdits>()
         const files = (args.files as ToolArgs[]).map((item) => {
           const path = relativeName(String(item.path))
           clean(path)
+          if (item.patch !== undefined && (item.edits !== undefined || item.text !== undefined))
+            throw Error('同一文件的 patch 不能与 edits 或 text 混用，请只选一种。')
           const prior = seen.get(ctx.runId + '\0' + path)
           if (!prior && workspace.getState().files.some((file) => file.path === path))
             throw new Error('请先用 read_file 读取 ' + path)
           if (prior && item.text !== undefined && !completeRead(prior))
-            throw Error(path + ' 只读取了部分内容。请用 edits 局部替换，或续读完整后再整体写入。')
+            throw Error(path + ' 只读取了部分内容。请用 edits 或 patch 局部修改，或续读完整后再整体写入。')
           const allowed = new Visibility(prior)
           visible.set(path, allowed)
-          return edit(item, prior?.file, allowed)
+          const range = prior && !completeRead(prior) ? new ObservedEdits(prior) : undefined
+          if (range) observed.set(path, range)
+          return edit(item, prior, allowed, range)
         })
         const plan = await workspace.prepare(String(args.title).slice(0, 140), files, ctx.runId, lease)
-        current(ctx)
-        changes.set(plan, visible)
-        return proposal(workspace, plan)
+        try {
+          current(ctx)
+          const preview = proposal(workspace, plan)
+          changes.set(plan, { visible, observed })
+          return preview
+        } catch (error) {
+          await workspace.discard(plan).catch(() => undefined)
+          throw error
+        }
       },
       async execute(_args, ctx) {
         current(ctx)
         const plan = ctx.prepared as ChangePlan
         if (plan?.lease !== lease || plan.runId !== ctx.runId) throw new Error('提交预览已失效。')
-        const visible = changes.get(plan)
-        if (!visible) throw new Error('提交预览已失效。')
+        const record = changes.get(plan)
+        if (!record) throw new Error('提交预览已失效。')
+        const { visible, observed } = record
         changes.delete(plan)
         const result = await workspace.apply(plan)
         for (const file of result.files) {
           const key = ctx.runId + '\0' + file.path
-          seen.set(key, afterWrite(file, seen.get(key)))
+          const range = observed.get(file.path)
+          seen.set(
+            key,
+            range ? range.confirmed(file, plan, result.checkpoint) : afterWrite(file, seen.get(key)),
+          )
         }
         const { checkpoint } = result
         const saved = receipt(checkpoint, skipped(checkpoint.paths.length, 'stopped'), ctx.outputChars)
