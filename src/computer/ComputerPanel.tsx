@@ -14,7 +14,9 @@ import {
   Timer,
 } from 'lucide-react'
 import { Modal, Spinner, errorCaption } from '../ui/primitives'
-import type { Surface, Target } from './contracts'
+import type { Surface, Target, WindowLevel } from './contracts'
+import { ScopePicker, Restrict, Results } from './Permissions'
+import { levels } from './limits'
 import ControlPreview from './ControlPreview'
 import {
   authorize,
@@ -25,6 +27,7 @@ import {
   pauseComputer,
   restoreWindow,
   resumeWindow,
+  restrictWindow,
   stopComputer,
   useComputer,
 } from './session'
@@ -40,6 +43,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
   const [offset, page] = useState(0)
   const [selected, pick] = useState('')
   const [consent, allow] = useState(false)
+  const [level, setLevel] = useState<WindowLevel>('full')
   const [error, fail] = useState('')
   const [surface, preview] = useState<Surface>()
   const [now, time] = useState(Date.now)
@@ -127,7 +131,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
     void attempt(async () => {
       pendingGrant.current = true
       try {
-        await authorize(scope, threadId, selected)
+        await authorize(scope, threadId, selected, level)
         if (mounted.current) activated?.()
         else stopComputer()
       } finally {
@@ -223,6 +227,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
                     type="button"
                     className="btn primary"
                     data-ly-window-action="grant"
+                    data-ly-window-level={level}
                     data-ly-window-choice={selected}
                     disabled={busy || !name || !consent}
                     onClick={grant}
@@ -264,6 +269,20 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
                       : '授权将在本机发送新对话后绑定，未发送前不会交给模型。'}
               </p>
             </section>
+            {own && !paused && (
+              <Restrict
+                busy={busy}
+                level={session.level ?? 'full'}
+                change={(next) => {
+                  void attempt(async () => {
+                    await restrictWindow(next)
+                    preview(undefined)
+                    page(0)
+                  })
+                }}
+              />
+            )}
+            {own && <Results rows={session.recent} />}
             {own && !paused && (
               <div className="ly-window-instructions">
                 <span>
@@ -308,9 +327,9 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
                 </button>
               </div>
             )}
-            {own && !paused && (
+            {own && !paused && session.level !== 'view' && (
               <p>
-                「规划」只可申请查看控件。「智能」或「执行」可逐项申请填写同页表单。每次只批准一个字段，查看新状态需重新核对。
+                「规划」只可申请查看控件。填写同页表单时仍需逐项批准。如需新的控件清单，请重新申请观察。
               </p>
             )}
           </>
@@ -429,18 +448,28 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
               <p role="status">将请求系统在本机显示「{name.title}」。还原后仍需单独授权。</p>
             )}
             {name && !name.minimized && (
-              <label className="ly-window-consent" key={name.id}>
-                <input
-                  type="checkbox"
-                  data-ly-window-consent=""
-                  checked={consent}
-                  onChange={(e) => allow(e.target.checked)}
+              <>
+                <ScopePicker
+                  level={level}
+                  busy={busy}
+                  pick={(key) => {
+                    allow(false)
+                    setLevel(key)
+                  }}
                 />
-                <span>
-                  我有权操作「{name.title}」，同意在{threadId ? '当前对话' : '接下来发送的新对话'}
-                  中申请读取和操作该窗口。此对话会切到仅本机，停止设备同步。
-                </span>
-              </label>
+                <label className="ly-window-consent" key={name.id + level}>
+                  <input
+                    type="checkbox"
+                    data-ly-window-consent=""
+                    checked={consent}
+                    onChange={(e) => allow(e.target.checked)}
+                  />
+                  <span>
+                    我有权操作「{name.title}」，同意在{threadId ? '当前对话' : '接下来发送的新对话'}
+                    中按「{levels[level]}」范围申请。此对话会切到仅本机，停止设备同步。
+                  </span>
+                </label>
+              </>
             )}
           </>
         )}

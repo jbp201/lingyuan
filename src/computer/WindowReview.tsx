@@ -8,6 +8,7 @@ import './review.css'
 
 function Location({ map }: { map: StepMap }) {
   const target = map.boxes[map.selected]
+  const status = map.checked === undefined ? undefined : map.boxes[map.checked]
   if (!target || map.width <= 0 || map.height <= 0) return null
   const radius = Math.max(map.width / 158, map.height / 90) * 3.5
   return (
@@ -22,9 +23,13 @@ function Location({ map }: { map: StepMap }) {
           <rect key={i} {...item} />
         ))}
         <rect {...target} className="ly-step-active" />
+        {status && <rect {...status} className="ly-step-status" />}
         <circle cx={map.x} cy={map.y} r={radius} />
       </svg>
-      <figcaption>目标位置示意{map.step > 1 ? ' · 同页第 ' + map.step + ' 项' : ''}</figcaption>
+      <figcaption>
+        {status ? '实线操作 · 虚线核对' : '目标位置示意'}
+        {map.step > 1 ? ' · 同页第 ' + map.step + ' 项' : ''}
+      </figcaption>
     </figure>
   )
 }
@@ -35,7 +40,7 @@ function ActionText({ text }: { text: string }) {
   return (
     <div className="ly-step-lines">
       {text.split('\n').map((line, i) => {
-        const row = /^(窗口|控件|位置|替换为)　(.+)$/u.exec(line)
+        const row = /^(窗口|控件|位置|替换为|核对位置|预期)　(.+)$/u.exec(line)
         return row ? (
           <div key={i} data-fill={row[1] === '替换为'}>
             <span>{row[1]}</span>

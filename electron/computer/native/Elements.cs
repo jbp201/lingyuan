@@ -12,9 +12,10 @@ namespace Lingyuan.WindowAccess {
         internal readonly string[] Actions;
         private readonly string automationId;
         private readonly ControlType type;
+        private readonly bool status;
 
         Cell(AutomationElement node, Rect box, string label, string kind, string state,
-             List<string> actions, string tag, ControlType type) {
+             List<string> actions, string tag, ControlType type, bool status) {
             Node = node;
             Box = box;
             Label = label;
@@ -23,17 +24,22 @@ namespace Lingyuan.WindowAccess {
             Actions = actions.ToArray();
             automationId = tag;
             this.type = type;
+            this.status = status;
             Id = "c" + Guid.NewGuid().ToString("N").Substring(0, 14);
         }
 
-        internal object Public(Rect client) {
+        internal object Public(Rect client,string level) {
             return new {
-                id=Id, kind=Kind, name=Label, state=State, actions=Actions,
+                id=Id, kind=Kind, name=Label, state=State, actions=Array.FindAll(Actions,op=>Permits(level,op)),
                 x=(int)(Box.Left - client.Left), y=(int)(Box.Top - client.Top),
                 width=(int)Box.Width, height=(int)Box.Height
             };
         }
         internal bool Supports(string op) { return Array.IndexOf(Actions, op) >= 0; }
+        internal bool Permits(string level,string op) {
+            return Supports(op) && (level=="full" || (level=="form" && op==FormAction));
+        }
+        internal bool MayVerify { get { return status; } }
         // Only these three field patterns may refer back to an approved page.
         // Invoking, opening a list, changing tabs and scrolling always end it.
         internal string FormAction {
@@ -220,7 +226,10 @@ namespace Lingyuan.WindowAccess {
             if (actions.Count > 0 && !hideName && raw != null && raw.Length > 96)
                 actions.Clear(); // A shortened label is not an unambiguous action preview.
             if (label.Length == 0 && actions.Count == 0 && state.Length == 0) return null;
-            return new Cell(node, bounds, label, kind, state, actions, tag, type);
+            bool status=!root && !inDocument && enabled && actions.Count==0 &&
+                (type==ControlType.Text || type==ControlType.StatusBar) && !String.IsNullOrWhiteSpace(raw) &&
+                raw.Length<=96 && raw.Trim()==label;
+            return new Cell(node, bounds, label, kind, state, actions, tag, type, status);
         }
 
         private static string ToggleLabel(ToggleState value) {
@@ -229,9 +238,9 @@ namespace Lingyuan.WindowAccess {
         private static string ScrollLabel(ScrollPattern scroller) {
             var value = new List<string>();
             if (scroller.Current.VerticallyScrollable)
-                value.Add("垂直 " + Math.Round(scroller.Current.VerticalScrollPercent).ToString(CultureInfo.InvariantCulture) + "%");
+                value.Add("垂直 " + scroller.Current.VerticalScrollPercent.ToString("R",CultureInfo.InvariantCulture) + "%");
             if (scroller.Current.HorizontallyScrollable)
-                value.Add("水平 " + Math.Round(scroller.Current.HorizontalScrollPercent).ToString(CultureInfo.InvariantCulture) + "%");
+                value.Add("水平 " + scroller.Current.HorizontalScrollPercent.ToString("R",CultureInfo.InvariantCulture) + "%");
             return String.Join("，", value);
         }
         internal bool Hit(WindowIdentity target, int x, int y) {
@@ -253,11 +262,74 @@ namespace Lingyuan.WindowAccess {
                 new IntPtr(Node.Cached.NativeWindowHandle)==window.Handle,false,out children,out document);
             return SameAs(next) && next.Supports(action);
         }
-        internal string Apply(string action, string text, Action guard) {
+        // A check can only revisit this exact, approved visible object.
+        // Do not read a Name while resolving its identity or ancestry.
+        private bool Here(WindowIdentity window, bool checkLabel) {
+            if (Node.Current.ControlType!=type || (Node.Current.AutomationId??"")!=automationId ||
+                Node.Current.NativeWindowHandle!=Node.Cached.NativeWindowHandle || !Node.Current.IsEnabled)
+                return false;
+            var bounds=Node.Current.BoundingRectangle;
+            if(bounds.IsEmpty || !bounds.Contains(Box.Left+1,Box.Top+1))return false;
+            if(checkLabel && (!status || !Hit(window,(int)(Box.Left+Box.Width/2),(int)(Box.Top+Box.Height/2)))) return false;
+            var node=Node;
+            for(int depth=0; depth<24 && node!=null; depth++){
+                var info=node.Current;
+                var h=new IntPtr(info.NativeWindowHandle);
+                var role=info.ControlType;
+                if(info.ProcessId!=window.Pid || info.IsOffscreen ||
+                    Password(info.IsPassword,h) || Privacy.ProtectedRole(info.AutomationId) ||
+                    Privacy.ProtectedRole(info.LocalizedControlType) ||
+                    (h!=IntPtr.Zero && Win.Root(h)!=window.Handle))return false;
+                if (checkLabel && (role==ControlType.Edit || role==ControlType.ComboBox ||
+                    role==ControlType.DataItem || role==ControlType.Document))return false;
+                if(h==window.Handle && Automation.Compare(node,window.Element())) return true;
+                node=TreeWalker.ControlViewWalker.GetParent(node);
+            }
+            return false;
+        }
+        internal static bool Signal(string name) {
+            return name=="saved" || name=="exported" || name=="completed";
+        }
+        private static bool Match(string word,string expected) {
+            if(expected=="saved")return word=="已保存" || word=="保存成功" || word=="Saved";
+            if(expected=="exported")return word=="导出完成" || word=="导出成功" || word=="Exported";
+            if(expected=="completed")return word=="已完成" || word=="操作完成" || word=="Completed";
+            return false;
+        }
+        internal bool StatusReady(WindowIdentity target) {
+            return Here(target,true) && Node.Current.Name==Label;
+        }
+        internal bool NewSignal(WindowIdentity target,string expected) {
+            if (!Here(target,true))return false;
+            string label=Node.Current.Name;
+            return !Privacy.Sensitive(label) && !Match(Label,expected) && Match(label,expected) && Here(target,true);
+        }
+        internal double? Status(WindowIdentity target,string action) {
+            if(action=="invoke" || action=="set_value") return null;
+            if(!Here(target,false))return null;
+            if(action=="toggle"){
+                var p=Pattern<TogglePattern>(Node,TogglePattern.Pattern);
+                if(p!=null)return (int)p.Current.ToggleState;
+            }else if(action=="select"){
+                var p=Pattern<SelectionItemPattern>(Node,SelectionItemPattern.Pattern);
+                if(p!=null)return p.Current.IsSelected?1:0;
+            }else if(action=="expand"||action=="collapse"){
+                var p=Pattern<ExpandCollapsePattern>(Node,ExpandCollapsePattern.Pattern);
+                if(p!=null)return (int)p.Current.ExpandCollapseState;
+            }else if(action.StartsWith("scroll_",StringComparison.Ordinal)){
+                var p=Pattern<ScrollPattern>(Node,ScrollPattern.Pattern);
+                if(p!=null){
+                    double pos=action=="scroll_up"||action=="scroll_down"
+                        ? p.Current.VerticalScrollPercent:p.Current.HorizontalScrollPercent;
+                    if(pos>=0 && pos<=100)return pos;
+                }
+            }
+            return null;
+        }
+        internal void Apply(string action, string text, bool small, Action guard) {
             // Obtain only the pattern which was present during review. Verify
             // focus again immediately before that one provider call.
             if (!Supports(action)) throw new Block("stale", "控件已不支持指定操作。");
-            string state = "";
             var handle = new IntPtr(Node.Current.NativeWindowHandle);
             if(handle!=IntPtr.Zero && (action=="toggle" || action=="invoke" || action=="select") &&
                 (type==ControlType.Button || type==ControlType.CheckBox || type==ControlType.RadioButton)) {
@@ -266,11 +338,7 @@ namespace Lingyuan.WindowAccess {
                    native.StartsWith("WindowsForms10.BUTTON.",StringComparison.OrdinalIgnoreCase)) {
                     guard();
                     Win.ClickButton(handle);
-                    if(action=="toggle") {
-                        var toggle=(TogglePattern)Node.GetCurrentPattern(TogglePattern.Pattern);
-                        state=ToggleLabel(toggle.Current.ToggleState);
-                    }
-                    return state;
+                    return;
                 }
             }
             switch(action) {
@@ -286,11 +354,11 @@ namespace Lingyuan.WindowAccess {
                 }
                 case "toggle": {
                     var p = (TogglePattern)Node.GetCurrentPattern(TogglePattern.Pattern);
-                    guard(); p.Toggle(); state = ToggleLabel(p.Current.ToggleState); break;
+                    guard(); p.Toggle(); break;
                 }
                 case "select": {
                     var p = (SelectionItemPattern)Node.GetCurrentPattern(SelectionItemPattern.Pattern);
-                    guard(); p.Select(); state = p.Current.IsSelected ? "已选中" : "选中状态待核实"; break;
+                    guard(); p.Select(); break;
                 }
                 case "expand":
                 case "collapse": {
@@ -305,15 +373,14 @@ namespace Lingyuan.WindowAccess {
                 case "scroll_right": {
                     var p = (ScrollPattern)Node.GetCurrentPattern(ScrollPattern.Pattern);
                     var none = ScrollAmount.NoAmount;
-                    var horizontal = action == "scroll_left" ? ScrollAmount.LargeDecrement :
-                        action == "scroll_right" ? ScrollAmount.LargeIncrement : none;
-                    var vertical = action == "scroll_up" ? ScrollAmount.LargeDecrement :
-                        action == "scroll_down" ? ScrollAmount.LargeIncrement : none;
-                    guard(); p.Scroll(horizontal, vertical); state = ScrollLabel(p); break;
+                    var less=small?ScrollAmount.SmallDecrement:ScrollAmount.LargeDecrement;
+                    var more=small?ScrollAmount.SmallIncrement:ScrollAmount.LargeIncrement;
+                    var horizontal = action == "scroll_left" ? less : action == "scroll_right" ? more : none;
+                    var vertical = action == "scroll_up" ? less : action == "scroll_down" ? more : none;
+                    guard(); p.Scroll(horizontal, vertical); break;
                 }
                 default: throw new Block("invalid", "未知窗口动作。");
             }
-            return state;
         }
     }
 }

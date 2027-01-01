@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { platform } from '../platform'
-import type { Pulse, Request, Response, Surface } from './contracts'
+import type { Pulse, Request, Response, Surface, WindowLevel } from './contracts'
 
 const bridge = platform.kind === 'desktop' ? platform.computer : undefined
 export type ComputerState = Omit<Pulse, 'grant'> & { available: boolean; busy: boolean }
@@ -90,13 +90,33 @@ export async function restoreWindow(owner: string, choice: string) {
     throw Error('窗口未能还原，请手动还原后重新查看。')
   return windows
 }
-export async function authorize(owner: string, threadId: string | undefined, choice: string) {
-  const { state } = await work({ op: 'grant', owner, threadId, choice })
-  if (!state?.grant || state.status !== 'active' || state.scope !== owner || state.threadId !== threadId) {
+export async function authorize(
+  owner: string,
+  threadId: string | undefined,
+  choice: string,
+  level: WindowLevel = 'full',
+) {
+  const { state } = await work({ op: 'grant', owner, threadId, choice, level })
+  if (
+    !state?.grant ||
+    state.status !== 'active' ||
+    state.scope !== owner ||
+    state.threadId !== threadId ||
+    state.level !== level
+  ) {
     stopComputer()
     throw Error('未完成窗口授权，请重试。')
   }
   revision++
+  update(state)
+}
+export async function restrictWindow(level: WindowLevel) {
+  if (!active || get().status !== 'active') throw Error('请先在本机确认当前窗口。')
+  const { state } = await work({ op: 'restrict', grant: active, level })
+  if (state?.status !== 'active' || state.grant !== active || state.level !== level) {
+    stopComputer()
+    throw Error('无法核对授权范围，请重新选择窗口。')
+  }
   update(state)
 }
 export async function resumeWindow() {
@@ -152,7 +172,7 @@ export async function toolRequest(
     before === revision &&
     get().status === 'active'
   )
-    put({ sent: result.sent })
+    put({ sent: result.sent, recent: result.recent })
   return result
 }
 export function discardTicket(grant: string, ticket: string) {

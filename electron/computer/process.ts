@@ -3,6 +3,9 @@ import { dirname } from 'node:path'
 import type { Control, Surface, Target } from '../../src/computer/contracts'
 
 export type NativeReply = {
+  level?: string
+  check?: { before?: number | null; after?: number | null; appeared?: boolean }
+  statusControl?: Control
   windows?: Target[]
   target?: Target
   control?: Control

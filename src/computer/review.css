@@ -33,7 +33,7 @@
 .ly-step-lines > div {
   display: grid;
   gap: 10px;
-  grid-template-columns: 3.1em minmax(0, 1fr);
+  grid-template-columns: 4.1em minmax(0, 1fr);
 }
 .ly-step-lines span,
 .ly-step-lines > p {
@@ -46,6 +46,13 @@
 }
 .ly-step-lines bdi {
   white-space: pre-wrap;
+}
+.ly-step .ly-step-place svg .ly-step-status {
+  fill: none;
+  stroke: var(--warning);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
 }
 .ly-step-lines [data-fill='true'] {
   border-top: 1px solid var(--line);

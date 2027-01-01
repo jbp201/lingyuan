@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AppWindow, Pause, X } from 'lucide-react'
 import { pauseComputer, stopComputer, useComputer } from './session'
+import { levels } from './limits'
 import './bar.css'
 
 export default function ComputerBar({ open }: { open: () => void }) {
-  const { status, title, app, expiresAt, reason, sent } = useComputer()
+  const { status, title, app, expiresAt, reason, sent, level, recent } = useComputer()
   const [now, update] = useState(Date.now)
   useEffect(() => {
     const refresh = () => update(Date.now())
@@ -28,8 +29,12 @@ export default function ComputerBar({ open }: { open: () => void }) {
               ? '已暂停 · 点击查看'
               : left > 0
                 ? sent
-                  ? '已向窗口发送 ' + sent + ' 步 · 仅本机'
-                  : '窗口授权 · 仅本机'
+                  ? levels[level ?? 'full'] +
+                    ' · 已发送 ' +
+                    sent +
+                    ' 步 · ' +
+                    (recent?.[0]?.verdict === 'changed' ? '已核对变化' : '查看回执')
+                  : levels[level ?? 'full'] + ' · 仅本机'
                 : '已过期 · 重新选择窗口'}
           </small>
         </span>

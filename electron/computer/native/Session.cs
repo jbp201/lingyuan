@@ -10,6 +10,10 @@ using System.Windows.Automation;
 
 namespace Lingyuan.WindowAccess {
     internal sealed class Request {
+        public string level { get; set; }
+        public string checkStatus { get; set; }
+        public string expect { get; set; }
+        public string amount { get; set; }
         public string op { get; set; }
         public string choice { get; set; }
         public string action { get; set; }
@@ -53,10 +57,10 @@ namespace Lingyuan.WindowAccess {
                 child = walker.GetNextSibling(child,cache);
             }
         }
-        internal object Public(List<Cell> items, int offset, int count) {
+        internal object Public(List<Cell> items, int offset, int count, string level) {
             return new {
                 width=(int)Client.Width, height=(int)Client.Height,
-                controls=items.Select(c => c.Public(Client)).ToArray(),
+                controls=items.Select(c => c.Public(Client,level)).ToArray(),
                 truncated=offset+items.Count<count || shortened,
                 next=offset+items.Count<count ? (int?)(offset+items.Count) : null
             };
@@ -117,6 +121,9 @@ namespace Lingyuan.WindowAccess {
         }
         private Reading latest, proposed, reviewing;
         private Cell pending;
+        private string level, expected;
+        private bool small;
+        private Cell message;
         private string ticket, action, text;
         private bool point;
         private int x,y;
@@ -143,6 +150,9 @@ namespace Lingyuan.WindowAccess {
         private void Reset() {
             proposed = latest = reviewing = null;
             pending = null;
+            message = null;
+            expected = null;
+            small = false;
             point = false;
             ticket = action = text = null;
         }
@@ -200,15 +210,18 @@ namespace Lingyuan.WindowAccess {
         }
         private object Grant(Request request) {
             CheckHost(true);
+            if(request.level!="full" && request.level!="form" && request.level!="view")
+                throw new Block("invalid","授权范围无效。");
             WindowIdentity selected;
             if (target != null || !candidates.TryGetValue(request.choice ?? "", out selected) || selected.Minimized)
                 throw new Block("gone", "可选窗口已变化，请重新选择。");
             selected.Element();
             CheckHost(true);
             target=selected;
+            level=request.level;
             candidates.Clear();
             lease.Restart();
-            return new { target=target.Public() };
+            return new { target=target.Public(),level=level };
         }
         private object Observe(Request request, bool local) {
             CheckTarget(false);
@@ -218,7 +231,8 @@ namespace Lingyuan.WindowAccess {
             CheckTarget(false);
             var query = (request.match??"").Trim();
             if (query.Length>48 || Privacy.Sensitive(query))throw new Block("invalid","请按普通控件名筛选。");
-            var matches=page.Cells.Where(c=>(!request.interactiveOnly||c.Actions.Length>0)&&
+            var matches=page.Cells.Where(c=>(!request.interactiveOnly||
+                (level=="form"?c.FormAction!=null:c.Actions.Length>0))&&
                 (query.Length==0 || (c.Label+" "+c.Kind+" "+c.State).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0)).ToList();
             var items = matches.Skip(request.offset).Take(local ? 90 : 32).ToList();
             if (!local) {
@@ -227,7 +241,7 @@ namespace Lingyuan.WindowAccess {
                 ticket = request.ticket;
                 since.Restart();
             }
-            return new { surface=page.Public(items,request.offset,matches.Count) };
+            return new { surface=page.Public(items,request.offset,matches.Count,level) };
         }
         private void VerifyTicket(Request request) {
             if (String.IsNullOrEmpty(request.ticket) || request.ticket != ticket || since.ElapsedMilliseconds > 75000)
@@ -250,7 +264,8 @@ namespace Lingyuan.WindowAccess {
             if (point && page.Cells.Count(c=>c.Supports("invoke") && c.Contains(x,y))!=1)
                 throw new Block("stale","此位置有多个候选控件，请重新观察并按编号操作。");
             var found = page.Cells.FirstOrDefault(c => c.SameAs(reference));
-            if (found==null || !found.Supports(action) || !found.Contains(x,y)) throw Stale();
+            if (found==null || !found.Permits(level,action) || !found.Contains(x,y)) throw Stale();
+            if(message!=null && !page.Cells.Any(c=>c.MayVerify && c.SameAs(message)))throw Stale();
             return found;
         }
 
@@ -259,6 +274,8 @@ namespace Lingyuan.WindowAccess {
             if (latest==null) throw Stale();
             var source = latest;
             Reset();
+            if(level=="view" || (level!="full" && request.action=="point"))
+                throw new Block("invalid","超出本次授权范围。");
             var choices = source.Items;
             Cell item;
             if (request.action == "point") {
@@ -278,7 +295,18 @@ namespace Lingyuan.WindowAccess {
                 x=(int)(item.Box.Left+Math.Floor(item.Box.Width/2));
                 y=(int)(item.Box.Top+Math.Floor(item.Box.Height/2));
             }
-            if (!item.Supports(action))throw new Block("invalid", "此控件不支持请求的动作。");
+            if (!item.Permits(level,action))throw new Block("invalid", "本次授权不支持该动作。");
+            if(request.amount!=null){
+                if(!action.StartsWith("scroll_",StringComparison.Ordinal)||
+                    (request.amount!="small" && request.amount!="page"))throw Stale();
+                small=request.amount=="small";
+            }
+            if(request.checkStatus!=null||request.expect!=null){
+                if(action!="invoke"||!Cell.Signal(request.expect)||level!="full")throw Stale();
+                message=choices.FirstOrDefault(c=>c.MayVerify&&c.Id==request.checkStatus);
+                if(message==null)throw Stale();
+                expected=request.expect;
+            }
             source.Check(action, item);
             if (action=="set_value") {
                 if (String.IsNullOrWhiteSpace(request.text) || request.text.Length>800 || request.text.Any(c=>char.IsControl(c)||c=='\u2028'||c=='\u2029') ||
@@ -290,7 +318,8 @@ namespace Lingyuan.WindowAccess {
             CheckTarget(false);
             ticket=request.ticket;
             since.Restart();
-            return new { control=item.Public(client), x=x-(int)client.Left, y=y-(int)client.Top };
+            return new { control=item.Public(client,level), statusControl=message==null?null:message.Public(client,level),
+                x=x-(int)client.Left, y=y-(int)client.Top };
         }
         private void Activate() {
             CheckTarget(false);
@@ -323,19 +352,45 @@ namespace Lingyuan.WindowAccess {
                 CheckTarget(true);
                 var current=FindCurrent(original);
                 if(!current.Hit(target,x,y))throw Stale();
-                string after=current.Apply(action,text,delegate {
+                double? before=current.Status(target,action);
+                current.Apply(action,text,small,delegate {
                     CheckTarget(true);
                     reviewing.Check(action, original);
-                    if (Win.Bounds(target.Handle)!=client || !current.StillCurrent(target,client,action) ||
+                    if (!current.Permits(level,action) || (message!=null&&!message.StatusReady(target)) ||
+                        Win.Bounds(target.Handle)!=client || !current.StillCurrent(target,client,action) ||
                         !current.Hit(target,x,y) || Win.GetForegroundWindow()!=target.Handle ||
                         since.ElapsedMilliseconds>75000 || lease.ElapsedMilliseconds>=300000 ||
                         executing.ElapsedMilliseconds>6500)throw Stale();
                     issued=true;
                 });
                 CheckTarget(true);
-                var unused = reviewing.Remaining(current, action);
+                double? after=null;
+                bool appeared=false;
+                // Never retry an action. Only sample a state of the same
+                // control or a single expressly approved fixed status cue.
+                if(message!=null && executing.ElapsedMilliseconds<6150){
+                    Thread.Sleep(180);
+                    CheckTarget(true);
+                    if(client==Win.Bounds(target.Handle)){
+                        try { appeared=message.NewSignal(target,expected); }
+                        catch(Exception) { appeared=false; }
+                    }
+                }else if(before.HasValue){
+                    for(int n=0;n<5 && executing.ElapsedMilliseconds<6300;n++){
+                        if(n>0)Thread.Sleep(50);
+                        CheckTarget(true);
+                        if(client!=Win.Bounds(target.Handle)){after=null;break;}
+                        try{ after=current.Status(target,action); }
+                        catch(Exception){after=null;}
+                        if(!after.HasValue || after!=before)break;
+                    }
+                }
+                CheckTarget(true);
+                if(client!=Win.Bounds(target.Handle)){after=null;appeared=false;}
+                var unused = action=="set_value" || (after.HasValue && after!=before)
+                    ? reviewing.Remaining(current, action):new string[0];
                 if (unused.Length > 0) remaining = reviewing;
-                return new { completed=true, state=after, unused=unused };
+                return new { completed=true, check=new {before=before,after=after,appeared=appeared}, unused=unused };
             } catch (Exception) {
                 if (issued)throw new Block("uncertain","操作已交给目标窗口，但未能核对结果。请在本机确认，勿直接重试。");
                 throw;
@@ -351,6 +406,14 @@ namespace Lingyuan.WindowAccess {
                 case "windows": return ListWindows(request);
                 case "restore": return Restore(request);
                 case "grant": return Grant(request);
+                case "restrict":
+                    CheckTarget(false);
+                    if(!((level=="full" && (request.level=="form"||request.level=="view")) ||
+                        (level=="form"&&request.level=="view")))
+                        throw new Block("invalid","扩大授权需要重新选择窗口。");
+                    Reset();
+                    level=request.level;
+                    return new {level=level};
                 case "inspect": return Observe(request,true);
                 case "observe": return Observe(request,false);
                 case "accept": return Accept(request);

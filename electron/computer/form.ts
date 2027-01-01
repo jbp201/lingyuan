@@ -42,6 +42,14 @@ export class ApprovedPage {
 
   available(run: string, intent: Write) {
     if (this.run !== run) return false
+    if (
+      intent.checkStatus &&
+      !this.entries.some(
+        (c) =>
+          c.id === intent.checkStatus && (c.kind === '文字' || c.kind === '状态栏') && !c.actions.length,
+      )
+    )
+      return false
     // A single action after an ordinary observation keeps its original
     // semantics. Coordinates never address another item after this step.
     if (intent.action === 'point') return !this.allowed
@@ -49,6 +57,25 @@ export class ApprovedPage {
       return this.entries.some((c) => c.id === intent.control && c.actions.includes(intent.action))
     if (performance.now() >= this.end || !this.allowed.has(intent.control)) return false
     return this.entries.some((c) => c.id === intent.control && eligible(c, intent.action))
+  }
+
+  checked(control: Control | undefined, id: string) {
+    const index = this.entries.findIndex((c) => c.id === id)
+    const entry = this.entries[index]
+    if (
+      !entry ||
+      !control ||
+      control.id !== id ||
+      entry.kind !== control.kind ||
+      (entry.kind !== '文字' && entry.kind !== '状态栏') ||
+      entry.actions.length ||
+      entry.x !== control.x ||
+      entry.y !== control.y ||
+      entry.width !== control.width ||
+      entry.height !== control.height
+    )
+      throw Error('核对位置已变化，请重新观察。')
+    return index
   }
 
   locate(control: Control, x: number | undefined, y: number | undefined): StepMap {

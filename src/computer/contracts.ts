@@ -19,6 +19,22 @@ export const actions = {
   scroll_right: '向右滚动',
 } as const
 export type Operation = keyof typeof actions
+export type WindowLevel = 'view' | 'form' | 'full'
+export type SignalKind = 'saved' | 'exported' | 'completed'
+export type CheckOptions = {
+  amount?: 'small' | 'page'
+  checkStatus?: string
+  expect?: SignalKind
+}
+export type ActionRecord = {
+  /** Only the local, already approved action heading. No input text or new labels. */
+  subject?: string
+  step: number
+  operation: Operation | 'point'
+  small?: boolean
+  verdict: 'changed' | 'unchanged' | 'unexpected' | 'unconfirmed' | 'sent'
+  detail: string
+}
 export type Target = {
   id: string
   app: string
@@ -50,6 +66,7 @@ export type StepMap = {
   height: number
   boxes: Pick<Control, 'x' | 'y' | 'width' | 'height'>[]
   selected: number
+  checked?: number
   x: number
   y: number
   step: number
@@ -57,13 +74,14 @@ export type StepMap = {
 }
 export type Intent =
   | { action: 'observe'; offset: number; match?: string; interactiveOnly?: boolean }
-  | { action: 'point'; x: number; y: number }
-  | { action: Operation; control: string; text?: string }
+  | ({ action: 'point'; x: number; y: number } & CheckOptions)
+  | ({ action: Operation; control: string; text?: string } & CheckOptions)
 export type Call = { runId: string; callId: string }
 export type Request =
   | { op: 'windows'; owner: string; minimized?: boolean }
   | { op: 'restore'; owner: string; choice: string }
-  | { op: 'grant'; owner: string; threadId?: string; choice: string }
+  | { op: 'grant'; owner: string; threadId?: string; choice: string; level?: WindowLevel }
+  | { op: 'restrict'; grant: string; level: WindowLevel }
   | { op: 'bind'; grant: string; threadId: string }
   | { op: 'inspect'; grant: string; offset?: number }
   | { op: 'resume' | 'pause'; grant: string }
@@ -73,6 +91,8 @@ export type Request =
   | { op: 'drop'; grant: string; ticket: string }
 export type Approval = { runId: string; callId: string }
 export type Pulse = {
+  level?: WindowLevel
+  recent?: ActionRecord[]
   status: 'active' | 'paused' | 'expired' | 'off'
   grant?: string
   scope?: string
@@ -84,6 +104,7 @@ export type Pulse = {
   reason?: string
 }
 export type Response = {
+  recent?: ActionRecord[]
   windows?: Target[]
   state?: Pulse
   surface?: Surface

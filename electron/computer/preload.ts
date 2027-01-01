@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import { validLevel } from '../../src/computer/limits'
 import {
   windowApproval,
   windowChannel,
@@ -31,7 +32,7 @@ const top = (dialog: HTMLDialogElement) =>
  * button activation. The generic request bridge has no equivalent channel. */
 export function computerBridge(): ComputerBridge {
   let gesture: Gesture | undefined
-  const agreed = new WeakMap<HTMLInputElement, string>()
+  const agreed = new WeakMap<HTMLInputElement, { choice: string; level: string }>()
   const selected = new WeakMap<HTMLInputElement, string>()
   window.addEventListener(
     'click',
@@ -56,7 +57,17 @@ export function computerBridge(): ComputerBridge {
           const choice = container.querySelector<HTMLInputElement>(
             'input[type=radio][data-ly-window]:checked',
           )
-          if (choice && selected.get(choice) === choice.value) agreed.set(input, choice.value)
+          const level = container.querySelector<HTMLInputElement>(
+            'input[type=radio][data-ly-window-level]:checked',
+          )
+          if (
+            choice &&
+            selected.get(choice) === choice.value &&
+            level &&
+            visible(level) &&
+            validLevel(level.value)
+          )
+            agreed.set(input, { choice: choice.value, level: level.value })
         }
         return
       }
@@ -101,6 +112,8 @@ export function computerBridge(): ComputerBridge {
       return false
     if (command.op === 'windows')
       return (command.minimized === true) === (click.button.dataset.lyWindowMinimized === 'true')
+    if (command.op === 'restrict')
+      return validLevel(command.level) && click.button.dataset.lyWindowLevel === command.level
     if (command.op !== 'grant' && command.op !== 'restore') return true
     const choice = click.dialog.querySelector<HTMLInputElement>('input[type=radio][data-ly-window]:checked')
     if (
@@ -114,8 +127,18 @@ export function computerBridge(): ComputerBridge {
     const consent = click.dialog.querySelector<HTMLInputElement>(
       'input[type=checkbox][data-ly-window-consent]:checked',
     )
+    const level = click.dialog.querySelector<HTMLInputElement>(
+      'input[type=radio][data-ly-window-level]:checked',
+    )
+    const approval = consent && agreed.get(consent)
     return (
-      choice.dataset.lyWindowMinimized !== 'true' && !!consent && agreed.get(consent) === command.choice
+      choice.dataset.lyWindowMinimized !== 'true' &&
+      !!approval &&
+      approval.choice === command.choice &&
+      validLevel(command.level) &&
+      approval.level === command.level &&
+      level?.value === command.level &&
+      click.button.dataset.lyWindowLevel === command.level
     )
   }
   const cancel = () => {
@@ -127,7 +150,10 @@ export function computerBridge(): ComputerBridge {
   return {
     async request(command) {
       if (!command || typeof command !== 'object') throw Error('无效的本机请求。')
-      if (['windows', 'restore', 'grant', 'resume', 'inspect'].includes(command.op) && !trusted(command))
+      if (
+        ['windows', 'restore', 'grant', 'restrict', 'resume', 'inspect'].includes(command.op) &&
+        !trusted(command)
+      )
         throw Error('请在电脑操作面板中手动选择。')
       return ipcRenderer.invoke(windowChannel, command)
     },
