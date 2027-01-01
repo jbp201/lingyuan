@@ -36,7 +36,7 @@ import { selectedRange, sourceLine, saveVersion, reviewOf } from '../studio/docu
 import { outlineOf } from '../studio/documents/thesis/plan'
 import { revealOffset, words } from '../studio/documents/editor-tools'
 import { Confirm, Field, IconButton, Modal, Spinner, errorCaption } from '../ui/primitives'
-import { changeTarget, choosePaper, closeWriter, type Target } from './state'
+import { changeTarget, choosePaper, closeWriter, useWriter, type Target } from './state'
 import { activeDocument, type Slice } from './submit'
 import { selectionLimit, writingPair } from './contracts'
 import Library from './Library'
@@ -291,6 +291,31 @@ function Manuscript({ thread, target, draft }: Props & { draft: Draft }) {
     }
   }
   const working = !!busy(thread)
+  useLayoutEffect(() => {
+    const at = target.compared
+    if (!at || useWriter.getState().target?.compared !== at) return
+    changeTarget({ compared: undefined })
+    if (
+      !valid() ||
+      view.status !== 'ready' ||
+      work.id !== at.document ||
+      work.revision !== at.revision ||
+      work.createdAt !== at.createdAt ||
+      work.updatedAt !== at.updatedAt ||
+      at.from < 0 ||
+      at.to < at.from ||
+      at.to > paper.text.length ||
+      (at.edit !== undefined && paper.text.slice(at.from, at.to) !== at.edit)
+    ) {
+      toast('文稿已变化，请重新对照后定位。', 'alert')
+      return
+    }
+    reveal(at.from, at.to - at.from)
+    if (at.edit?.trim() && at.edit.length <= selectionLimit) {
+      if (working) return toast('已定位。请等当前任务结束后再修改选段。', 'alert')
+      ask({ start: at.from, end: at.to, quote: at.edit, revision: work.revision })
+    }
+  }, [target.compared, work, view.status, working])
   const displayError = view.error || error
   const openHelp = () => open('history')
   return (

@@ -20,6 +20,16 @@ export type Target = {
   side?: { key: string; seed?: Seed }
   files?: { folder: string; path?: string; key: string }
   document?: string
+  /** Local, one-shot selection. Never include comparison text in a chat record. */
+  compared?: {
+    document: string
+    revision: number
+    createdAt: number
+    updatedAt: number
+    from: number
+    to: number
+    edit?: string
+  }
   result?: string
   insert?: string
   mobile: 'chat' | 'paper'

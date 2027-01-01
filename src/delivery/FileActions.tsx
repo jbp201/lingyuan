@@ -6,6 +6,7 @@ import type { Artifact, Thread } from '../core/types'
 import { Spinner } from '../ui/primitives'
 import { useSavedLocation } from './SavedLocation'
 import { WordAction } from './word/WordAction'
+import { CompareAction } from '../office/manuscript/Action'
 import './actions.css'
 
 function MoreActions({ children }: { children: ReactNode }) {
@@ -239,6 +240,7 @@ export function WorkActions({
               {extra}
               {format === 'pptx' && <StyleAction id={item.id} />}
               {format === 'docx' && !thread.origin && <WordAction id={item.id} />}
+              {format === 'docx' && !thread.origin && <CompareAction id={item.id} thread={thread.id} />}
             </>
           ) : null
         }
