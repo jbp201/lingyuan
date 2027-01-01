@@ -1,0 +1,43 @@
+.ly-project-task-record {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 5px 9px 10px;
+}
+.ly-project-task-record :is(span, small) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ly-project-task-record ul {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+}
+.ly-project-task-record li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+.ly-project-task-record li small {
+  flex: none;
+}
+.ly-project-task-record li code {
+  font: 12px/1.6 var(--mono);
+  overflow-wrap: anywhere;
+  min-width: 0;
+  user-select: text;
+}
+.ly-action-trace .ly-project-task-record details > summary {
+  display: list-item;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 4px 0;
+  font-size: 12px;
+}

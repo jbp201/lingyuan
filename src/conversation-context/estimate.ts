@@ -26,6 +26,7 @@ import { forGoal } from '../delivery-goal/model'
 import { enableTeam, consultSchema } from '../team/consult/contract'
 import { presentationSchema } from '../code/present/tool'
 import { materialSchema, validSelection, readGuidance } from '../materials/segment-mode'
+import { mayOfferTasks, taskSchema } from '../code/project-tasks/protocol'
 
 function inert(): never {
   throw Error('仅核对上下文，不执行任务。')
@@ -35,6 +36,7 @@ function inert(): never {
  * A recent fixed-size receipt already includes its tool declarations. */
 export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   const tools = progressTools(u)
+  if (mayOfferTasks(t, u)) tools.push({ ...taskSchema, execute: inert })
   let guidance = 0
   if (validSelection(u)) {
     tools.push({ ...materialSchema, execute: inert })

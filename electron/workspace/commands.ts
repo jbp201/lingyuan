@@ -12,6 +12,7 @@ import type {
 import { relativeName } from '../../src/code/files'
 import { inside, readDisk, verifyRoot, type Root } from './disk'
 import { verifyGitRoot } from './worktrees/layout'
+import { reviewPackage } from './project-tasks'
 
 const windows = process.platform === 'win32'
 const maxOutput = 128_000
@@ -20,7 +21,7 @@ type Prepared = {
   plan: CommandPlan
   binary: string
   args: string[]
-  observed?: { path: string; version: string }
+  observed?: { path: string; version: string }[]
 }
 
 async function binaryAt(root: Root, location: string) {
@@ -103,6 +104,13 @@ function quoted(args: string[]) {
 
 export async function planCommand(root: Root, input: WorkspaceCommand, runId?: string): Promise<Prepared> {
   const { program, args } = input
+  if (
+    input.expectedPackage !== undefined &&
+    (program !== 'npm' ||
+      typeof input.expectedPackage !== 'string' ||
+      !/^[a-f0-9]{64}$/i.test(input.expectedPackage))
+  )
+    throw Error('无效的项目清单版本。')
   if (!Array.isArray(args) || args.some((arg) => typeof arg !== 'string' || /[\p{Cc}]/u.test(arg)))
     throw new Error('命令参数格式无效。')
   const plan: CommandPlan = {
@@ -138,26 +146,26 @@ export async function planCommand(root: Root, input: WorkspaceCommand, runId?: s
       plan,
       binary: await executable('node', root),
       args: [...(check ? ['--check'] : []), '--', './' + path],
-      observed: { path, version: file.document.version },
+      observed: [{ path, version: file.document.version }],
     }
     if (!check) detail = file.document.text.slice(0, 2400)
   } else if (program === 'npm') {
     if (args.length !== 2 || args[0] !== 'run' || !/^[\w][\w:.-]{0,96}$/.test(args[1]))
       throw new Error('仅可运行 package.json 内已声明的脚本。')
-    const file = await readDisk(root, 'package.json')
-    if (!file) throw new Error('此项目中没有 package.json。')
-    const scripts = JSON.parse(file.document.text).scripts
-    if (typeof scripts?.[args[1]] !== 'string') throw new Error('未定义脚本 ' + args[1])
-    detail = ['pre' + args[1], args[1], 'post' + args[1]]
-      .filter((key) => typeof scripts[key] === 'string')
-      .map((key) => key + ' → ' + scripts[key])
-      .join('\n')
+    const review = await reviewPackage(root, args[1], input.expectedPackage, runId)
+    detail = review.detail
+    if (review.task) {
+      plan.task = review.task
+      plan.taskRoot = root.base
+    }
     const binary = await executable(windows ? 'node' : 'npm', root)
     const command = [...args]
     if (windows) {
       const cli = join(dirname(binary), 'node_modules', 'npm', 'bin', 'npm-cli.js')
       try {
-        await access(cli)
+        const path = await realpath(cli)
+        if (inside(root, path) || !(await stat(path)).isFile()) throw Error()
+        await access(path, constants.R_OK)
       } catch {
         throw new Error('此 Node.js 安装中没有 npm 命令。')
       }
@@ -167,11 +175,11 @@ export async function planCommand(root: Root, input: WorkspaceCommand, runId?: s
       plan,
       binary,
       args: command,
-      observed: { path: file.document.path, version: file.document.version },
+      observed: review.observed,
     }
   } else throw new Error('此命令不在项目工具支持的范围内。')
   plan.preview = [
-    root.base,
+    program === 'npm' ? '工作目录 · ' + root.base : root.base,
     quoted([prepared.binary, ...prepared.args]),
     detail,
     '在本机以当前用户权限运行。脚本可能访问文件及网络，其操作无法通过编辑器撤销。',
@@ -214,14 +222,17 @@ export async function executeCommand(
   const read = plan.command.program === 'git' ? await (await import('./git')).gitReader(root) : undefined
   if (read && read.binary !== binary) throw Error('Git 组件已变化，请重新核对。')
   const args = read ? [...read.flags, ...prepared.args] : prepared.args
-  if (observed && (await readDisk(root, observed.path))?.document.version !== observed.version)
-    throw new Error('命令对应的脚本已改变，请重新审阅。')
+  for (const item of observed ?? [])
+    if ((await readDisk(root, item.path))?.document.version !== item.version)
+      throw new Error('命令对应的脚本已改变，请重新审阅。')
   signal.throwIfAborted()
   const started = Date.now()
   return new Promise((resolve, reject) => {
     const process = spawn(binary, args, {
       cwd: root.base,
-      env: read?.env ?? childEnvironment(root),
+      env: plan.task
+        ? { ...childEnvironment(root), npm_config_offline: 'true' }
+        : (read?.env ?? childEnvironment(root)),
       shell: false,
       windowsHide: true,
       detached: !windows,

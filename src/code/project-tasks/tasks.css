@@ -1,0 +1,257 @@
+.lyc-output .lyc-mini-bar[data-project-tasks='true'] {
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  flex: none;
+}
+.lyc-output .lyc-mini-bar[data-project-tasks='true'] > :is(small, svg, button) {
+  flex: none;
+}
+.lyc-output .lyc-mini-bar[data-project-tasks='true'] > select {
+  min-width: 90px;
+}
+.lyc-task-dialog.sheet-modal {
+  width: min(780px, calc(100vw - 40px));
+  max-height: min(780px, calc(100dvh - 46px));
+  color: var(--text);
+}
+.lyc-task-dialog .modal-title {
+  align-items: center;
+  padding: 18px 20px;
+}
+.lyc-task-dialog .modal-title > div {
+  flex: 1;
+}
+.lyc-task-dialog .modal-scroll {
+  padding: 0;
+}
+.lyc-task-dialog .modal-foot {
+  padding: 14px 20px;
+}
+.lyc-task-dialog .modal-foot .text-btn {
+  margin-right: auto;
+}
+.lyc-task-body {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  min-height: 296px;
+}
+.lyc-task-body nav {
+  min-width: 0;
+  padding: 10px 8px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.lyc-task-body nav section + section {
+  margin-top: 9px;
+}
+.lyc-task-body nav input[type='search'] {
+  width: 100%;
+  font-size: 13px;
+  min-width: 0;
+  margin-bottom: 6px;
+}
+.lyc-task-body nav h3,
+.lyc-task-body nav small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 530;
+  padding: 5px 9px;
+  display: block;
+}
+.lyc-task-body nav small {
+  margin-top: 10px;
+  font-weight: 400;
+}
+.lyc-task-body nav button {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  min-width: 0;
+  padding: 7px 9px;
+  min-height: 34px;
+  border-radius: var(--radius-small);
+  font: 13px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.lyc-task-body nav button:hover {
+  background: var(--hover);
+}
+.lyc-task-body nav button svg {
+  flex: none;
+  opacity: 0;
+}
+.lyc-task-body nav button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 620;
+}
+.lyc-task-body nav button[aria-pressed='true'] svg {
+  opacity: 1;
+}
+.lyc-task-review {
+  min-width: 0;
+  padding: 18px 22px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.lyc-task-review h3 {
+  font: 600 15px/1.6 var(--mono);
+  margin: 16px 0 9px;
+}
+.lyc-task-dir {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 12px;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyc-task-dir code {
+  color: var(--text);
+  user-select: text;
+}
+.lyc-task-phases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lyc-task-phases li {
+  border-top: 1px solid var(--divider);
+  padding: 8px 0 7px;
+}
+.lyc-task-phases li div {
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  gap: 10px;
+}
+.lyc-task-phases li b {
+  flex: none;
+  font-weight: 550;
+}
+.lyc-task-review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.6 var(--mono);
+  user-select: text;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.lyc-task-files {
+  display: flex;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  padding-block: 5px;
+}
+.lyc-task-files button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+}
+.lyc-task-files button svg {
+  flex: none;
+}
+.lyc-task-files button:hover {
+  text-decoration: underline;
+}
+.lyc-task-detail {
+  font-size: 12px;
+  margin-block: 6px;
+}
+.lyc-task-detail summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding-block: 4px;
+}
+.lyc-task-detail pre {
+  background: var(--panel);
+  font-size: 12px;
+  padding: 10px;
+  border-radius: var(--radius-small);
+}
+.lyc-task-review p {
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+.lyc-task-review .lyc-task-notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.lyc-command .lyc-task-counts {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text);
+}
+.lyc-task-none,
+.lyc-task-dialog .modal-scroll > p {
+  margin: 18px 20px 25px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.lyc-task-none p {
+  color: var(--muted);
+  margin-top: 6px;
+}
+.lyc-task-warning {
+  color: var(--danger);
+}
+@media (min-width: 701px) {
+  .lyc-task-body nav,
+  .lyc-task-review {
+    max-height: min(562px, calc(100dvh - 230px));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 700px) {
+  .lyc-task-dialog.sheet-modal {
+    width: min(100vw, 540px);
+    max-height: 92dvh;
+  }
+  .lyc-task-body {
+    display: block;
+  }
+  .lyc-task-body nav {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    max-height: 26dvh;
+    overflow: auto;
+  }
+  .lyc-task-body nav section {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .lyc-task-body nav section + section {
+    margin-top: 3px;
+  }
+  .lyc-task-body nav button {
+    width: auto;
+    min-height: 36px;
+    max-width: 100%;
+  }
+  .lyc-task-body nav button svg {
+    display: none;
+  }
+  .lyc-task-dialog .modal-foot,
+  .lyc-task-review {
+    padding: 12px 14px;
+  }
+}

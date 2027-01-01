@@ -213,6 +213,8 @@ export interface FindResult {
 export interface WorkspaceCommand {
   program: 'git' | 'npm' | 'node'
   args: string[]
+  /** Set by the saved-task picker or the original device's project assistant. */
+  expectedPackage?: string
 }
 export interface CommandPlan {
   id: string
@@ -220,6 +222,9 @@ export interface CommandPlan {
   command: WorkspaceCommand
   preview: string
   runId?: string
+  task?: import('./project-tasks/catalog').TaskStamp
+  /** Exact directory already displayed in preview. Never included in a task's model result or history. */
+  taskRoot?: string
 }
 export interface WorkspaceOutput {
   requestId: string

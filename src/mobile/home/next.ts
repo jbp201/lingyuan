@@ -9,6 +9,7 @@ import { peerKey, type Peer, type PeerRef } from '../../sync/wire'
 import { sameTask, sourceKey, visibleThreads } from '../../sync/paths'
 import { waitingFor } from '../../sync/dispatch'
 import { gitLocalOnly } from '../../code/repository/agent/names'
+import { npmReview } from '../../code/project-tasks/protocol'
 import { pythonLocalOnly } from '../../code/python-project/agent/names'
 import { deliveryTool } from '../../sync/files/source'
 
@@ -132,6 +133,7 @@ export function phoneNext(
     if (t.origin && !peer?.online) continue
     const question = pendingQuestion(item)
     const approval = item.approval
+    if (peer && npmReview(approval)) continue
     // permission.review is what this device grants the peer. For a
     // received task, only the actual approval carried by the snapshot counts.
     const id = question?.id ?? approval?.id

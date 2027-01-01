@@ -1,4 +1,5 @@
 import type { ChatEntry, Thread } from '../../core/types'
+import { npmReview, reviewOnDesktop } from '../../code/project-tasks/protocol'
 import { checkedFiles, type FileSet, type Source } from '../../delivery/files'
 import { sourceSets } from '../../delivery/source-review'
 import { validId } from '../../shared/lan'
@@ -58,6 +59,10 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
   for (const m of packet.items) {
     if (m.role !== 'assistant') continue
     m.text = sharedAnswer({ ...m, outputs: entries.get(m.id)?.outputs }, thread)
+    if (npmReview(m.approval)) {
+      m.approval = undefined
+      m.info = reviewOnDesktop
+    }
     if (
       m.approval &&
       (deliveryTool(m.approval.name) ||
@@ -68,6 +73,13 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
       m.info = '需要在原设备上查看并确认操作。'
     }
     for (const step of m.steps || []) {
+      if (npmReview(step)) {
+        step.args = {}
+        step.result = undefined
+        step.reference = undefined
+        step.summary = '原电脑运行 npm 任务'
+        continue
+      }
       if (step.name === 'check_page') {
         step.args = {}
         step.result = undefined

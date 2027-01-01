@@ -51,6 +51,7 @@ import {
   discardDraft,
 } from './app'
 import { gitLocalOnly } from '../code/repository/agent/names'
+import { mayOfferTasks } from '../code/project-tasks/protocol'
 import { watchGitCard } from '../code/repository/agent/gate'
 import { repositoryTools } from '../code/repository/agent/tools'
 import { canLookup } from '../code/lookup/schema'
@@ -1285,7 +1286,18 @@ async function run(
       flush()
     }
     const access = work?.project ? projectAccess(account, thread, user, work.project.id) : undefined
-    const workspaceTools = work && access ? access.tools(work.tools()) : []
+    const taskRoot = work?.project
+    const taskAccess =
+      taskRoot?.kind === 'desktop' && mayOfferTasks(thread, user, windowTask)
+        ? () =>
+            current() &&
+            !control.signal.aborted &&
+            useCode.getState().workspace === work &&
+            work?.project?.lease === taskRoot.lease &&
+            threadById(tid)?.workspace?.id === taskRoot.id &&
+            !threadById(tid)?.origin
+        : undefined
+    const workspaceTools = work && access ? access.tools(work.tools(taskAccess)) : []
     if (work?.project && access && canLookup(thread, user, windowTask)) {
       const { id, lease } = work.project
       const attached = () => {

@@ -129,6 +129,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['reply-links', '点回复查看源码', '识别已核对的行内路径，跳到项目位置并返回对话', 'code', '进入编程台'],
   ['code-lookup', '从项目对话查代码', '定义、引用、声明和类型检查', 'code', '进入编程工作台'],
   ['code-map', '项目结构与长文件定位', '模块、引入者、测试候选和建议阅读范围', 'code', '进入编程工作台'],
+  ['project-tasks', '运行项目检查任务', '测试、类型检查、构建、Lint 与退出码', 'code', '打开编程工作台'],
   ['folder-guides', '文件夹约定', '管理本机约定、AGENTS.md 和子目录范围', 'code', '进入编程工作台'],
   ['git-index', '按块暂存', '同一文件部分暂存、取消暂存与还原', 'code', '进入编程工作台'],
   ['git-review', '评审历史变更', '选取提交差异，交给项目助手', 'code', '进入编程工作台'],

@@ -45,6 +45,7 @@ import { validateContext, type ContextPart } from './context-parts'
 import { runIsolated, scriptKind, scriptNames } from './isolated'
 import { Sandbox, type LocalCard } from './sandbox'
 import { projectTools } from './tools'
+import { dirtyInputs } from './project-tasks/list'
 import { afterCheckout, checkDrafts } from './repository/editor'
 import type { WorktreeComparison } from './worktrees/return/types'
 import { address, endpointURL, localRequest } from './repository/remotes'
@@ -84,6 +85,7 @@ export interface TerminalEntry {
   at: number
   output: string
   result?: CommandResult
+  task?: import('./project-tasks/catalog').TaskStamp
   /** Never part of a tool response or the saved editor layout. */
   pythonResult?: Pick<import('../python/contracts').RunSummary, 'output' | 'files'>
 }
@@ -1413,7 +1415,12 @@ export class CodeWorkspace {
   ): Promise<LocalCommand> {
     const project = this.assertCurrent(lease)
     if (project.kind !== 'desktop') throw new Error('此项目只支持内置运行器。')
+    if (command.program === 'npm' && dirtyInputs(this.#state)) throw Error('请先保存 package.json 的修改。')
     const plan = await this.#call({ type: 'prepareCommand', lease, command, runId })
+    if (command.program === 'npm' && dirtyInputs(this.#state, plan.task?.entries)) {
+      await this.discard(plan).catch(() => {})
+      throw Error('请先保存项目清单或任务入口的修改。')
+    }
     return { type: 'native', plan }
   }
   prepareScript(source: SourceFile, runId?: string, lease = this.#lease()): LocalCommand {
@@ -1488,6 +1495,14 @@ export class CodeWorkspace {
   ) {
     const lease = action.type === 'native' ? action.plan.lease : action.lease
     this.assertCurrent(lease)
+    if (
+      action.type === 'native' &&
+      action.plan.command.program === 'npm' &&
+      dirtyInputs(this.#state, action.plan.task?.entries)
+    ) {
+      await this.discard(action.plan).catch(() => {})
+      throw Error('清单或任务脚本有未保存的修改，请先保存再核对。')
+    }
     if (this.#state.running || this.#state.writing || this.#opening)
       throw new Error('请先等待当前操作完成。')
     external?.throwIfAborted()
@@ -1514,6 +1529,7 @@ export class CodeWorkspace {
               : '')
     const runId = action.type === 'native' ? action.plan.runId : action.runId
     const row: TerminalEntry = { id, title, runId, at: Date.now(), output: '' }
+    if (action.type === 'native' && action.plan.task) row.task = action.plan.task
     let pythonResult: TerminalEntry['pythonResult']
     const local = project && {
       input: project.input,
@@ -1552,8 +1568,8 @@ export class CodeWorkspace {
       if (action.type === 'native') await this.refresh().catch((error) => this.notice(error))
     }
   }
-  tools(): Tool[] {
-    return this.project ? projectTools(this, this.project) : []
+  tools(taskAccess?: () => boolean): Tool[] {
+    return this.project ? projectTools(this, this.project, taskAccess) : []
   }
   dispose() {
     this.#onHide()

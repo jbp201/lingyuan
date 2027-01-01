@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   CheckCheck,
   CircleStop,
   FileCode,
   Files,
+  ListChecks,
   Play,
   TerminalSquare,
   WandSparkles,
@@ -16,6 +17,8 @@ import type { Issue } from './syntax'
 import type { WorkspaceCommand } from './contracts'
 import type { IssuePart } from './context-parts'
 import { supported, type Scope } from './compiler/protocol'
+import './project-tasks/tasks.css'
+import { testCounts, testLabel } from './project-tasks/counts'
 const PythonResults = lazy(() => import('./python-project/Results'))
 
 export interface SyntaxResult {
@@ -33,6 +36,7 @@ type Props = {
   close: () => void
   openTask?: (runId: string) => void
   approve: (plan: LocalCommand) => void
+  tasks?: (previous?: CodeState['runs'][number]) => void
   analysis?: SyntaxResult
   checking?: Scope
   recheck: (scope: Scope) => void
@@ -41,9 +45,9 @@ type Props = {
   fix?: (issue: Issue) => void
   stageIssue?: (part: IssuePart) => void
 }
-function NativeTools({ workspace, approve, state }: Props) {
+function NativeTools({ workspace, approve, state, facts }: Props & { facts?: string }) {
   const [which, pick] = useState('status')
-  const [script, edit] = useState('build')
+  const [script, edit] = useState('')
   function prepare() {
     let command: WorkspaceCommand
     if (which === 'npm') command = { program: 'npm', args: ['run', script.trim()] }
@@ -56,22 +60,31 @@ function NativeTools({ workspace, approve, state }: Props) {
   }
   return (
     <div className="lyc-command">
+      {facts && which !== 'npm' && (
+        <span className="lyc-task-counts" title={facts}>
+          {facts}
+        </span>
+      )}
       <select aria-label="项目命令" value={which} onChange={(e) => pick(e.target.value)}>
         <option value="status">git status</option>
         <option value="diff">git diff --stat</option>
         <option value="log">git log</option>
-        <option value="npm">npm run</option>
+        <option value="npm">npm run · 手填</option>
         {state.active && /\.[mc]?js$/i.test(state.active) && <option value="node">node · 当前文件</option>}
       </select>
       {which === 'npm' && (
         <input
           aria-label="npm 脚本名"
           value={script}
-          placeholder="build"
+          placeholder="已有脚本名"
           onChange={(e) => edit(e.currentTarget.value)}
         />
       )}
-      <button className="lyc-button" disabled={state.running || state.writing} onClick={prepare}>
+      <button
+        className="lyc-button"
+        disabled={state.running || state.writing || (which === 'npm' && !script.trim())}
+        onClick={prepare}
+      >
         <Play />
         审阅命令
       </button>
@@ -119,12 +132,17 @@ export function RunOutput(props: Props) {
   const [results, inspect] = useState(false)
   const output = useRef<HTMLPreElement>(null)
   const run = (!state.running && state.runs.find((r) => r.id === selected)) || state.runs[0]
+  const facts = useMemo(() => {
+    if (run?.task?.kind !== 'test' || !run.result) return
+    const observed = testCounts(run.result.output)
+    return observed ? testLabel(observed) : '未识别到完整测试计数'
+  }, [run?.task?.kind, run?.result])
   useEffect(() => {
     if (output.current) output.current.scrollTop = output.current.scrollHeight
   }, [run?.output])
   return (
     <section className="lyc-output">
-      <div className="lyc-mini-bar">
+      <div className="lyc-mini-bar" data-project-tasks={!!props.tasks}>
         <TerminalSquare size={14} />
         <span>{analysis ? (analysis.scope ? '代码检查' : '语法检查') : '运行输出'}</span>
         {analysis && state.active && (
@@ -142,9 +160,10 @@ export function RunOutput(props: Props) {
             className="lyc-button"
             disabled={!!checking}
             onClick={() => props.recheck('project')}
+            title="检查项目内的 JS 和 TS 代码，不运行测试"
             aria-pressed={analysis.scope === 'project'}
           >
-            项目
+            项目代码
           </button>
         )}
         {checking && (
@@ -174,10 +193,16 @@ export function RunOutput(props: Props) {
             )}
             <small>
               {run.result
-                ? states[run.result.status] + ' · ' + run.result.durationMs + ' ms'
+                ? states[run.result.status] +
+                  (run.task && run.result.exitCode !== null ? ' · 退出码 ' + run.result.exitCode : '') +
+                  ' · ' +
+                  run.result.durationMs +
+                  ' ms'
                 : state.running
                   ? '执行中'
-                  : '已结束'}
+                  : run.task
+                    ? '未能运行'
+                    : '已结束'}
             </small>
             {run.runId && openTask && (
               <button className="lyc-button" onClick={() => openTask(run.runId!)}>
@@ -186,6 +211,17 @@ export function RunOutput(props: Props) {
               </button>
             )}
           </>
+        )}
+        {props.tasks && !state.running && (
+          <button
+            type="button"
+            className="lyc-button"
+            disabled={state.writing || !!checking}
+            onClick={() => props.tasks?.(!analysis && run?.task ? run : undefined)}
+          >
+            <ListChecks />
+            {!analysis && run?.task ? '重审任务' : '项目任务'}
+          </button>
         )}
         {state.running && (
           <button className="lyc-button lyc-stop" onClick={() => workspace.stop()}>
@@ -200,7 +236,7 @@ export function RunOutput(props: Props) {
           <PythonResults run={run} close={() => inspect(false)} />
         </Suspense>
       )}
-      {!analysis && state.project?.kind === 'desktop' && <NativeTools {...props} />}
+      {!analysis && state.project?.kind === 'desktop' && <NativeTools {...props} facts={facts} />}
       {analysis ? (
         <div className="lyc-problems">
           {checking ? (

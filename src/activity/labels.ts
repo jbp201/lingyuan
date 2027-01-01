@@ -24,6 +24,7 @@ export const names: Record<string, string> = {
   git_remotes: '查看本地跟踪记录',
   git_remote: '操作远程分支',
   run_project: '运行项目',
+  project_tasks: '列出项目任务',
   run_python_project: '运行本机 Python 项目',
   find_papers: '检索文献',
   calculate: '核算数据',

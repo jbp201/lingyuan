@@ -3,6 +3,8 @@ import { Check, ChevronDown, CircleAlert, Clock3, ListChecks, Pause, TimerReset 
 import type { AuditEntry } from '../engine'
 import type { ChatEntry, Thread } from '../core/types'
 import { Spinner } from './primitives'
+import { npmReview, taskList } from '../code/project-tasks/protocol'
+const TaskRecord = lazy(() => import('../code/project-tasks/TaskRecord'))
 const HistoryLinks = lazy(() => import('../project-recall/Links'))
 const FileRecord = lazy(() => import('../code/read-records/FileRecord'))
 const PythonRecord = lazy(() =>
@@ -56,6 +58,10 @@ function Step({
           ) : file ? (
             <Suspense fallback={<Spinner />}>
               <FileRecord step={step} entry={entry} thread={thread} />
+            </Suspense>
+          ) : (step.name === taskList || npmReview(step)) && step.result ? (
+            <Suspense fallback={<Spinner />}>
+              <TaskRecord step={step} />
             </Suspense>
           ) : (
             <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>

@@ -101,6 +101,7 @@ import { inspectContext } from './ContextPanel'
 import { lazy, Suspense } from 'react'
 import { localConsult } from '../team/consult/contract'
 import { gitLocalOnly } from '../code/repository/agent/names'
+import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
@@ -568,6 +569,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
   )
   if (!a) return null
+  if (thread.origin && npmReview(a)) return <p className="footnote">{reviewOnDesktop}</p>
   if (a.name === 'search_project_chats')
     return thread.origin ? (
       <p className="footnote">请在原设备选择项目对话。</p>
@@ -660,6 +662,11 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         )}
       </div>
       <p>{a.summary}</p>
+      {npmReview(a) && (
+        <p className="footnote">
+          确认后只运行这一项。项目脚本使用本机权限，仅向模型回传状态、统计和精简诊断。
+        </p>
+      )}
       {a.detail &&
         (localWindow ? (
           <Suspense fallback={<pre>{a.detail}</pre>}>

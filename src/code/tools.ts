@@ -11,6 +11,8 @@ import type { CodeWorkspace, LocalCommand } from './workspace'
 import { Visibility } from './after-edit/visibility'
 import { receipt, skipped } from './after-edit/receipt'
 import { inspectWritten } from './after-edit/check'
+import { projectTasks, taskError } from './project-tasks/list'
+import { taskReceipt } from './project-tasks/receipt'
 
 const word = { type: 'string', minLength: 1 }
 const line = { type: 'integer', minimum: 1 }
@@ -43,8 +45,6 @@ function nativeCommand(args: ToolArgs): WorkspaceCommand {
       return { program: 'git', args: ['log'] }
     case 'git_diff':
       return { program: 'git', args: args.path ? ['diff', relativeName(String(args.path))] : ['diff'] }
-    case 'npm_run':
-      return { program: 'npm', args: ['run', String(args.script ?? '')] }
     case 'node_check':
       return { program: 'node', args: ['--check', relativeName(String(args.path ?? ''))] }
     case 'node_file':
@@ -63,7 +63,11 @@ function proposal(workspace: CodeWorkspace, plan: ChangePlan): ToolPreview {
   }
 }
 
-export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject): Tool[] {
+export function projectTools(
+  workspace: CodeWorkspace,
+  project: WorkspaceProject,
+  taskAccess?: () => boolean,
+): Tool[] {
   const lease = project.lease
   const seen = new Map<string, Observation>()
   const changes = new WeakMap<ChangePlan, Map<string, Visibility>>()
@@ -75,12 +79,23 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
     if (workspace.isDirty(path)) throw new Error('编辑器中有未保存的修改，请先保存 ' + path + '。')
   }
   const isolated = ['javascript', 'typescript', 'python', 'modules']
+  const tasks =
+    project.kind === 'desktop' && taskAccess ? projectTasks(workspace, lease, taskAccess) : undefined
   const actions =
     project.kind === 'desktop'
-      ? [...isolated, 'git_status', 'git_diff', 'git_log', 'node_check', 'node_file', 'npm_run']
+      ? [
+          ...isolated,
+          'git_status',
+          'git_diff',
+          'git_log',
+          'node_check',
+          'node_file',
+          ...(tasks ? ['npm_run'] : []),
+        ]
       : isolated
   return [
     ...projectSearchTools(workspace, project, current),
+    ...(tasks ? [tasks.listing] : []),
     {
       name: 'read_file',
       risk: 'read',
@@ -218,7 +233,10 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'run_project',
       risk: 'command',
       description:
-        '用户批准后运行代码。多文件 JS 或 TS 用 modules 并指定 path 入口，自动准备项目内的本地相对导入与 JSON 依赖，不支持第三方包及 Node 系统接口。javascript、typescript、python 仅执行单文件。内置运行器不联网，Python 已含 NumPy 与 pandas。桌面可选 Git、Node 或指定 npm 脚本。',
+        '用户批准后运行代码。多文件 JS 或 TS 用 modules 并指定 path 入口，自动准备项目内的本地相对导入与 JSON 依赖，不支持第三方包及 Node 系统接口。javascript、typescript、python 仅执行单文件。内置运行器不联网，Python 已含 NumPy 与 pandas。桌面可选 Git、Node。' +
+        (tasks
+          ? '测试或构建先用 project_tasks，再以 npm_run 和 script 指定一个已列名称。只回传退出状态及简要诊断。'
+          : ''),
       parameters: schema({ action: { type: 'string', enum: actions }, path: word, script: word }, [
         'action',
       ]),
@@ -236,6 +254,9 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
             args.action === 'modules'
               ? await workspace.prepareModules(file, ctx.signal, ctx.runId, lease)
               : workspace.prepareScript(file, ctx.runId, lease)
+        } else if (args.action === 'npm_run') {
+          if (!tasks || args.path !== undefined) throw Error('只能在原电脑按名称选择项目任务。')
+          prepared = await tasks.prepare(args.script, ctx)
         } else prepared = await workspace.prepareCommand(nativeCommand(args), ctx.runId, lease)
         current(ctx)
         const command = prepared.type === 'native' ? prepared.plan : undefined
@@ -256,6 +277,28 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
         const action = ctx.prepared as LocalCommand
         if (!action || (action.type === 'native' ? action.plan.runId : action.runId) !== ctx.runId)
           throw new Error('命令审阅已失效。')
+        if (action.type === 'native' && action.plan.command.program === 'npm') {
+          const task = action.plan.task
+          if (
+            !tasks ||
+            ctx.mode !== 'execute' ||
+            !task ||
+            _args.action !== 'npm_run' ||
+            _args.script !== task.name
+          )
+            throw Error('请重新核对任务。')
+          tasks.current(ctx)
+          const files = workspace.getState().files
+          const result = await workspace.run(action, ctx.signal).catch((error) => {
+            throw taskError(error)
+          })
+          tasks.current(ctx)
+          return {
+            ok: result.status === 'finished' && result.exitCode === 0,
+            reference: result.requestId,
+            text: taskReceipt(task, result, action.plan.taskRoot, files, ctx.outputChars),
+          }
+        }
         const result = await workspace.run(action, ctx.signal)
         return {
           ok: result.status === 'finished',

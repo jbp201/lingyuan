@@ -13,6 +13,7 @@ import {
   FolderOpen,
   GitBranch,
   History,
+  ListChecks,
   LoaderCircle,
   PanelLeft,
   PackageOpen,
@@ -56,6 +57,7 @@ const Editor = lazy(() => import('./Editor').then((module) => ({ default: module
 const AltType = lazy(() => import('./compiler/AltType').then((m) => ({ default: m.AltType })))
 const loadPreview = () => import('./ProjectPreview')
 const RepositoryDesk = lazy(() => import('./repository/RepositoryDesk'))
+const TaskPicker = lazy(() => import('./project-tasks/Picker'))
 const PythonProject = lazy(() => import('./python-project/ProjectDialog'))
 const ProjectPreview = lazy(() => loadPreview().then((module) => ({ default: module.ProjectPreview })))
 
@@ -127,6 +129,7 @@ function ProjectView({
   const [closing, discard] = useState('')
   const [loading, reload] = useState('')
   const [command, approve] = useState<LocalCommand>()
+  const [tasks, chooseTask] = useState<{ previous?: CodeState['runs'][number] }>()
   const [pythonEntry, preparePython] = useState<{ lease: string; tab: import('./workspace').BufferTab }>()
   const [preparing, setPreparing] = useState(false)
   const bundling = useRef<AbortController | null>(null)
@@ -170,6 +173,11 @@ function ProjectView({
     : '保存当前文件'
   const dirtyCount = state.tabs.filter(dirty).length
   const lastRun = state.runs[0]?.id
+  const taskPicker =
+    project.kind === 'desktop' &&
+    (state.truncated ||
+      state.files.some((file) => file.path.toLowerCase() === 'package.json') ||
+      state.runs.some((item) => item.task))
   const canAsk = !!onAskContext || !!ask
   function toggleAssistant(next: boolean) {
     if (next) drawer(false)
@@ -743,6 +751,7 @@ function ProjectView({
             {terminal && (
               <RunOutput
                 key={lastRun}
+                tasks={taskPicker ? (previous) => chooseTask({ previous }) : undefined}
                 state={state}
                 workspace={workspace}
                 analysis={analysis}
@@ -786,6 +795,18 @@ function ProjectView({
                 <SquareTerminal />
                 输出{state.running && <i className="lyc-dot" />}
               </button>
+              {!terminal && taskPicker && (
+                <button
+                  className="lyc-button"
+                  type="button"
+                  disabled={busy}
+                  title="查看 package.json 中的单次检查任务"
+                  onClick={() => chooseTask({})}
+                >
+                  <ListChecks />
+                  项目任务
+                </button>
+              )}
               <span className="lyc-language">
                 {active ? languageName(active.path) : project.kind === 'desktop' ? '本机目录' : '本机沙盒'}
               </span>
@@ -1043,6 +1064,18 @@ function ProjectView({
         </Suspense>
       )}
       {command && <CommandApproval action={command} run={() => run(command)} close={cancelCommand} />}
+      {tasks && (
+        <Suspense fallback={null}>
+          <TaskPicker
+            state={state}
+            workspace={workspace}
+            previous={tasks.previous}
+            open={open}
+            run={run}
+            close={() => chooseTask(undefined)}
+          />
+        </Suspense>
+      )}
       {closing && (
         <Confirm
           title="放弃未保存的修改？"

@@ -31,6 +31,7 @@ const labels: Record<string, string> = {
   check_page: '准备复核网页交互',
   list_files: '准备查看目录',
   run_project: '准备运行请求',
+  project_tasks: '查看已保存的项目任务',
   run_python_project: '准备项目分析',
   draft_plan: '整理任务计划',
   plan_tasks: '整理待办事项',

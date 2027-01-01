@@ -1,6 +1,7 @@
 import { receiveSlide, slidePeers } from '../slide-remote/runtime'
 import { create } from 'zustand'
 import { gitLocalOnly } from '../code/repository/agent/names'
+import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { CloudClient, CloudError, type CloudState } from './cloud'
 import {
@@ -1496,6 +1497,10 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
       'confirmed',
     )
   } else if (cmd.kind === 'decision') {
+    if (npmReview(running.approval)) {
+      await receipt(peer, wire.id, reviewOnDesktop)
+      return
+    }
     if (cmd.allow && inBackground()) {
       await receipt(peer, wire.id, '手机在后台，未执行确认。请在手机中查看或回到前台后重试。')
       return

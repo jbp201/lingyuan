@@ -4,6 +4,7 @@ import type { Artifact, ChatEntry, SourceLink, Thread, SharedResult } from '../c
 import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
 import { gitLocalOnly } from '../code/repository/agent/names'
+import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import type { RemoteInput } from '../core/runner'
 import {
@@ -339,12 +340,15 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
                     ? '原设备团队分工'
                     : name === 'query_tasks'
                       ? '原设备本机日程查询'
-                      : redactShare(summary.slice(0, 280)),
+                      : npmReview({ name, summary })
+                        ? '原电脑运行 npm 任务'
+                        : redactShare(summary.slice(0, 280)),
         args: {},
         startedAt,
         endedAt,
       }))
-  if (m.approval) {
+  if (npmReview(m.approval)) item.info = reviewOnDesktop
+  else if (m.approval) {
     const detail = m.approval.detail || ''
     if (
       m.approval.name !== 'analyze_table' &&
@@ -549,12 +553,14 @@ export function parseWire(text: string): Wire | undefined {
           if (pendingQuestion(item)) item.info = undefined
         }
         const a = m.approval
+        if (npmReview(a)) item.info = reviewOnDesktop
         if (a && (deliveryTool(a.name) || a.name === 'consult_team' || a.name === 'search_project_chats'))
           item.info = '需要在原设备上查看并确认操作。'
         if (
           item.state === 'review' &&
           a &&
           a.runId === m.id &&
+          !npmReview(a) &&
           !gitLocalOnly(a.name) &&
           !pythonLocalOnly(a.name) &&
           !deliveryTool(a.name) &&
