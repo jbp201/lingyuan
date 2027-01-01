@@ -203,6 +203,11 @@ export default function GoalDialog({
             </label>
           )}
           {kind === 'project' && readonly && <p role="alert">项目当前只读。请先在输入框切换项目权限。</p>}
+          {kind === 'files' && !folder && (/\.svg$/iu.test(expected) || /\bsvg\b/iu.test(text)) && (
+            <p className="footnote">
+              制作独立 SVG 动画时，可以分层绘制。每次模型调用都计入上限，未完成的图层可从草稿接续。
+            </p>
+          )}
           {kind === 'project' && folder && !readonly && (
             <ProjectTargets id={folder.id} text={targets} set={chooseTargets} disabled={pending} />
           )}

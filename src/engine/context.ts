@@ -152,7 +152,9 @@ export function buildPrompt(
       ? '引用资料时按本次参考材料的 [D1]、[D2] 等原编号标注。过去同号资料可能不同，未带入的部分不能作为本次核对依据。'
       : '',
     lastRound && request.mode !== 'chat'
-      ? '这是本次任务的最后一轮。请根据已有证据收尾，不再调用工具。'
+      ? request.finalDrawing
+        ? '这是最后一次模型请求。若能完成，请只调用一次 compose_svg 提交完整收尾层并设置 finish=true。否则只说明现有结果，不再调用任何工具。'
+        : '这是本次任务的最后一轮。请根据已有证据收尾，不再调用工具。'
       : '',
   ].filter(Boolean)
   const base = system.join('\n\n')

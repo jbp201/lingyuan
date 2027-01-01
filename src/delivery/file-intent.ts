@@ -61,10 +61,30 @@ export function fileOutputLimit(user: ChatEntry, route: Route): number | undefin
 
 /** Keep the full tool set for projects, explicit execution, measured drawings
  * and data work. A standalone illustration has no arithmetic deliverable. */
+export function requestedVector(user: ChatEntry) {
+  const goal = user.goal
+  if (goal && (goal.target !== 'files' || (goal.file && !/\.svg$/iu.test(goal.file)))) return
+  const explicit = goal?.target === 'files' && goal.file && /\.svg$/iu.test(goal.file)
+  return vectorRequest(explicit ? user.text + '\n交付 SVG 文件' : user.text)
+}
+
+/** The last request can be used to complete one in-chat animation.
+ * It never grants a file-system write or an extra model request. */
+export function drawingBudget(user: ChatEntry) {
+  if (!user.goal || !layeredDrawing(user)) return ''
+  return (
+    '本任务最多请求模型 ' +
+    user.goal.limit +
+    ' 次。请在前 ' +
+    Math.min(user.goal.limit - 1, 4) +
+    ' 次内完成绘图，完整收尾层必须带 finish=true。'
+  )
+}
+
 export function standaloneDrawing(user: ChatEntry) {
   if ((user.attachments?.length && !drawingAttachment(user)) || user.windowTask || user.onlyReply)
     return false
-  if (!vectorRequest(user.text)) return false
+  if (!requestedVector(user)) return false
   return !/核算|演算|求解|计算|精确|转速|比例尺|工程图|制图|测绘|函数|坐标系|几何题|曲线图|图表|公式|数据|统计|换算|角度|时钟|时间戳|calculate|formula|chart|dataset|plot|measure|exact/iu.test(
     user.text,
   )
@@ -79,10 +99,11 @@ export function drawingAttachment(user: ChatEntry) {
 
 export function layeredDrawing(user: ChatEntry) {
   return (
-    !user.goal &&
-    user.composerMode === 'auto' &&
+    (!user.goal ||
+      (user.goal.target === 'files' && (!user.goal.file || /\.svg$/iu.test(user.goal.file)))) &&
+    (user.composerMode === 'auto' || (!!user.goal && user.composerMode === 'execute')) &&
     standaloneDrawing(user) &&
-    vectorRequest(user.text) === 'animation'
+    requestedVector(user) === 'animation'
   )
 }
 

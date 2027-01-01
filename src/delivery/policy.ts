@@ -2,7 +2,13 @@ import type { Tool, ReplyDraft } from '../engine'
 import type { ChatEntry } from '../core/types'
 import { taskHint, type WorkFormat } from '../core/task-mode'
 import { fileInstruction, markdownDelivery, replyFiles, titleOf } from './files'
-import { drawingGuide, standaloneDrawing, vectorInstruction, vectorRequest } from './file-intent'
+import {
+  drawingGuide,
+  layeredDrawing,
+  standaloneDrawing,
+  vectorInstruction,
+  vectorRequest,
+} from './file-intent'
 import { recoverSheetSource } from '../studio/sheets/generated/input'
 import { wordReply } from './word/source'
 
@@ -194,7 +200,7 @@ export function directDraft(turn: ChatEntry, tool: string) {
     deliverableTurn(turn) &&
     (tool === 'create_files' ||
       tool === 'create_work' ||
-      (tool === 'compose_svg' && standaloneDrawing(turn) && vectorRequest(turn.text) === 'animation')) &&
+      (tool === 'compose_svg' && layeredDrawing(turn))) &&
     (!!turn.goal || taskHint(turn.text).direct)
   )
 }

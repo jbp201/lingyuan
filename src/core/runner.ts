@@ -89,10 +89,11 @@ import { newFileTool, type FileSet } from '../delivery/files'
 import { offerPageCheck } from '../code/page-check/schema'
 import {
   drawingAttachment,
+  drawingBudget,
   fileOutputLimit,
   layeredDrawing,
   resumeDrawingGuide,
-  vectorRequest,
+  requestedVector,
 } from '../delivery/file-intent'
 import { originalFiles } from '../delivery/source-review'
 import { vectorAdvice } from '../delivery/vector-check'
@@ -1034,12 +1035,13 @@ export function ordinaryPromptLength(thread: Thread, user: ChatEntry) {
   )
     return
   const context = [system(thread, user)]
-  if (user.goal) context.push(objective(user.goal))
+  if (user.goal) context.push(objective(user.goal, layeredDrawing(user)))
   const web = webWorkFor(user)
   if (web) context.push(webWorkPrompt(web))
   if (deliverableTurn(user) && user.goal?.target !== 'project') {
     const layered = layeredDrawing(user)
     context.push(deliveryInstruction(user.text, false, user.goal?.target, layered))
+    if (layered && user.goal) context.push(drawingBudget(user))
     if (layered && drawingAttachment(user)) context.push(resumeDrawingGuide)
   }
   taskHints(thread, user, context)
@@ -1486,7 +1488,7 @@ async function run(
     }
     if (canDeliver) {
       let latestCopy: FileSet | undefined
-      const vector = goal && goal.target !== 'files' ? undefined : vectorRequest(user.text)
+      const vector = requestedVector(user)
       animation = !work && !thread.workspace && !windowTask && layeredDrawing(user)
       tools.push(
         newFileTool((item) => {
@@ -1520,6 +1522,7 @@ async function run(
         )
       }
       if (animation) {
+        if (goal) context.push(drawingBudget(user))
         const { drawingTool } = await import('../delivery/drawing')
         const carried = drawingAttachment(user)
         const seed =
@@ -1535,16 +1538,20 @@ async function run(
         if (carried && !seed) throw Error('原草图已变化，请重新核对后继续。')
         if (seed) context.push(resumeDrawingGuide)
         tools.push(
-          drawingTool((draft, completed) => {
-            if (!current() || control.signal.aborted) throw Error('任务已经结束。')
-            drawing = draft
-            if (completed) outputs.push(completed)
-            flush()
-          }, seed),
+          drawingTool(
+            (draft, completed) => {
+              if (!current() || control.signal.aborted) throw Error('任务已经结束。')
+              drawing = draft
+              if (completed) outputs.push(completed)
+              flush()
+            },
+            seed,
+            goal?.file,
+          ),
         )
       }
     }
-    if (goal) context.push(objective(goal))
+    if (goal) context.push(objective(goal, animation))
     taskHints(thread, user, context)
     if (user.planStep) context.push(forStep(user.planStep))
     else if (user.mode === 'plan') {
@@ -1678,6 +1685,7 @@ async function run(
           ? replyDirection(user.onlyReply)
           : context.filter(Boolean).join('\n\n'),
         maxRounds: goal?.limit ?? 18,
+        ...(animation && goal?.target === 'files' && { finalDrawing: true }),
         maxOutputTokens: fileOutputLimit(user, route),
         maxToolCalls: 42,
         stream: true,
@@ -1706,6 +1714,7 @@ async function run(
                 last.reference !== 'files:' + item.id ||
                 !['create_files', 'compose_svg'].includes(last.name) ||
                 item.files.length !== 1 ||
+                (goal?.file && item.files[0].path !== goal.file) ||
                 !/\.svg$/iu.test(item.files[0].path) ||
                 hasQueue(threadById(tid)) ||
                 /解释|教程|逐步|附上|分析|再写|再做|另做|额外|说明|讲解|explain|tutorial/iu.test(user.text)
@@ -1844,7 +1853,9 @@ async function run(
       r.status !== 'completed'
         ? undefined
         : goal
-          ? unmet(goal, { steps: r.steps, artifacts, outputs })
+          ? drawing
+            ? '尚未取得动画成品。已保留可预览的图层，可点「继续绘制」接着完成。'
+            : unmet(goal, { steps: r.steps, artifacts, outputs })
           : drawing
             ? '还没有生成完整动画。已保留最后一次通过检查的草稿。'
             : retryDrawing && !outputs.length && !artifacts.length

@@ -20,19 +20,21 @@ export default function GoalSummary({ entry }: { entry: ChatEntry }) {
         <Icon size={15} aria-hidden />
         <strong title={name}>{name}</strong>
         <span>
-          {progress && spec.paths
-            ? progress.uncertain
-              ? '请核对回执'
-              : '已写入 ' + progress.results.size + ' / ' + spec.paths.length
-            : done
-              ? spec.target === 'project'
-                ? '已有写入回执'
-                : '已生成'
-              : active
-                ? meta.retried
-                  ? '正在补做'
-                  : '处理中'
-                : '未取得回执'}
+          {entry.drawing && !done
+            ? '已保留 ' + entry.drawing.layers.length + ' 层草稿'
+            : progress && spec.paths
+              ? progress.uncertain
+                ? '请核对回执'
+                : '已写入 ' + progress.results.size + ' / ' + spec.paths.length
+              : done
+                ? spec.target === 'project'
+                  ? '已有写入回执'
+                  : '已生成'
+                : active
+                  ? meta.retried
+                    ? '正在补做'
+                    : '处理中'
+                  : '未取得回执'}
         </span>
         <small>
           已请求 {count} / {spec.limit}

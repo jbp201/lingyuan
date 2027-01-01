@@ -22,6 +22,7 @@ const xml = (value: string) =>
 export function drawingTool(
   record: (draft: DrawingDraft | undefined, result?: FileSet) => void,
   previous?: DrawingDraft,
+  targetName?: string,
 ): Tool {
   let layout: Layout | undefined
   let layers = new Map<string, string>()
@@ -41,7 +42,7 @@ export function drawingTool(
       !/\.svg$/iu.test(base.path)
     )
       throw Error('草图尺寸或文件名有变化。')
-    layout = { width, height, title, path: base.path }
+    layout = { width, height, title, path: targetName || base.path }
     const body = base.text.match(/^<svg\b[^>]*>\n<title>[\s\S]*?<\/title>\n([\s\S]+)\n<\/svg>$/u)?.[1]
     if (!body) throw Error('草图原文有变化，请重新选择。')
     layers.set('已有画面', body)
@@ -58,7 +59,11 @@ export function drawingTool(
       required: ['layer', 'markup', 'finish'],
       properties: {
         title: { type: 'string', maxLength: 80, description: '首层指定画名' },
-        path: { type: 'string', maxLength: 100, description: '首层指定文件名，后缀 .svg' },
+        path: {
+          type: 'string',
+          maxLength: 120,
+          description: '首层可选文件名，后缀 .svg。优先使用用户在目标中指定的名称。',
+        },
         width: side,
         height: side,
         layer: { type: 'string', minLength: 1, maxLength: 48, description: '简短图层名' },
@@ -80,7 +85,7 @@ export function drawingTool(
         width: Number(args.width ?? 960),
         height: Number(args.height ?? 640),
         title: String(args.title || '动画').trim() || '动画',
-        path: String(args.path || '动画.svg').trim(),
+        path: targetName || String(args.path || '动画.svg').trim(),
       }
       if (!/^[^/\\]+\.svg$/iu.test(initial.path)) throw Error('请使用单独的 .svg 文件名。')
       if (

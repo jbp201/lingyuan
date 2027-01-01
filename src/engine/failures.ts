@@ -54,6 +54,10 @@ export const failureGuide = {
     title: '相同查询没有新结果，已停止',
     help: '已有文件和操作记录已保留。核对后可补充具体路径或范围再继续。',
   },
+  drawingLimit: {
+    title: '已到绘图请求上限',
+    help: '请先核对文件和可用草图。未完成时可调整要求再继续绘制。',
+  },
   steps: { title: '已达到本次任务的步骤上限', help: '最后提出的操作未执行，请核对现有成果再继续。' },
 } satisfies Record<string, Help>
 

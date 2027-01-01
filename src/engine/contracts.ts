@@ -400,6 +400,8 @@ export interface RunRequest {
   stream?: boolean
   maxRounds?: number
   maxToolCalls?: number
+  /** Only for a bounded, single in-chat SVG animation. */
+  finalDrawing?: boolean
   maxOutputTokens?: number
   contextChars?: number
   /** Reviewed, local continuity note. It is quoted in user text, never system instructions. */

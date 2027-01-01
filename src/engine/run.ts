@@ -113,6 +113,15 @@ async function submit({
   }
 }
 
+function finishingDrawing(turn: Turn) {
+  const tool = turn.calls[0]
+  if (turn.calls.length !== 1 || tool.name !== 'compose_svg') return false
+  try {
+    return JSON.parse(tool.arguments).finish === true
+  } catch {
+    return false
+  }
+}
 function validInput(request: RunRequest) {
   if (!request.route.model.trim()) throw new EngineError('请先选择模型。', 'model')
   if (!['chat', 'plan', 'execute'].includes(request.mode)) throw new EngineError('请选择工作模式。', 'mode')
@@ -461,7 +470,15 @@ export async function runAgent(
       }
       if (options.onlyReply)
         throw new EngineError('模型返回了工具请求，本次只接收内容，未执行任何操作。', 'unexpected_call')
-      if (round === maxRounds || seen.size + turn.calls.length > maxCalls) {
+      const closing =
+        round === maxRounds &&
+        request.mode === 'execute' &&
+        request.finalDrawing === true &&
+        !!options.verifiedFinish &&
+        !extended &&
+        tools.get('compose_svg')?.risk === 'write' &&
+        finishingDrawing(turn)
+      if ((round === maxRounds && !closing) || seen.size + turn.calls.length > maxCalls) {
         return {
           ...result,
           status: 'limit',
@@ -534,6 +551,16 @@ export async function runAgent(
             text: [result.text.trim(), summary].filter(Boolean).join('\n\n'),
             status: 'completed',
           }
+      }
+      if (closing) {
+        // A failed integrity check, interrupted handoff or request which
+        // also needed an explanation cannot be labelled a finished task.
+        return {
+          ...result,
+          status: 'limit',
+          error: '已到绘图请求上限。请核对上方画面与交付记录。',
+          failure: { kind: 'drawingLimit', during: 'model', request: receipt.requestId },
+        }
       }
       history.push(exchange(request.route, turn, carried))
     }

@@ -45,11 +45,13 @@ export function validFilename(v: string) {
     !/[.]$/.test(v)
   )
 }
-export function objective(goal: Goal) {
+export function objective(goal: Goal, animation = false) {
   const target = goal.target
   const tool =
     target === 'files'
-      ? '使用 create_files 交付新的、可下载的完整文本或源码文件'
+      ? animation
+        ? '使用 compose_svg 分层绘制一份动画，只有最终交付回执才能证明已完成。草稿不能当成结果'
+        : '使用 create_files 交付新的、可下载的完整文本或源码文件'
       : target === 'project'
         ? '先读当前项目所需材料，再用 edit_files 提交本次必要的实际改动'
         : '用 create_work（kind=' + target + '）创建可编辑的本机作品'
@@ -80,7 +82,13 @@ export function receipts(target: Target, evidence: Evidence, filename?: string) 
     )
   const completed = new Set(
     (evidence.steps || [])
-      .filter((s) => s.status === 'success' && (s.name === 'create_work' || s.name === 'create_files'))
+      .filter(
+        (s) =>
+          s.status === 'success' &&
+          (s.name === 'create_work' ||
+            s.name === 'create_files' ||
+            (s.name === 'compose_svg' && s.decision === 'allowed' && s.reference?.startsWith('files:'))),
+      )
       .map((s) => s.reference),
   )
   if (target === 'files')
@@ -153,7 +161,12 @@ export function forGoal(tools: Tool[], entry: ChatEntry, remainder?: () => reado
     spec.target === 'files' ? 'create_files' : spec.target === 'project' ? 'edit_files' : 'create_work'
   return tools
     .filter(
-      (t) => t.name === output || t.name === 'ask_user' || t.risk === 'read' || t.name === 'find_papers',
+      (t) =>
+        t.name === output ||
+        (spec.target === 'files' && t.name === 'compose_svg') ||
+        t.name === 'ask_user' ||
+        t.risk === 'read' ||
+        t.name === 'find_papers',
     )
     .map((t) => {
       if (t.name === 'edit_files' && spec.target === 'project' && spec.paths)
