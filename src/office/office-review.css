@@ -4,6 +4,43 @@
   color: var(--ink);
   padding: 4px 0;
 }
+.ly-mark-review {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ly-mark-review ol {
+  max-height: min(32vh, 260px);
+  margin: 8px 0 2px;
+  padding: 0 8px 0 25px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ly-mark-review li {
+  margin: 5px 0 10px;
+}
+.ly-mark-review li b {
+  color: var(--accent);
+}
+.ly-mark-review li small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ly-mark-review label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  cursor: pointer;
+}
+.ly-mark-review input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
 .ly-revision-nav {
   display: flex;
   align-items: center;

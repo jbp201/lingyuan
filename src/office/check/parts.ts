@@ -40,7 +40,7 @@ export class Package {
   private data: Unzipped
   private names = new Set<string>()
   private present = new Set<string>()
-  constructor(bytes: Uint8Array) {
+  constructor(bytes: Uint8Array, slideImages = false) {
     const limit = 1024 * 1024
     if (bytes.byteLength > 24 * limit) throw new TooLarge()
     checkZip(bytes)
@@ -58,7 +58,8 @@ export class Package {
           throw new Invalid()
         this.names.add(name)
         if (originalSize > 0) this.present.add(name)
-        if (!/\.(?:rels|xml|xlsx)$/i.test(name)) return false
+        const image = slideImages && /^ppt\/media\/[^/]+\.(?:png|jpe?g)$/i.test(name)
+        if (!image && !/\.(?:rels|xml|xlsx)$/i.test(name)) return false
         const size = Math.max(originalSize, part.compression === 0 ? part.size : 0)
         total += size
         if (size > 10 * limit || total > 32 * limit) throw new TooLarge()

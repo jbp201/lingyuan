@@ -1,7 +1,10 @@
 import type { Artifact, Attachment } from '../core/types'
-import { scope } from '../core/app'
+import { scope, useStoreStatus } from '../core/app'
+import { slideCount } from '../delivery/office'
+import { preflight, receipt } from './layout/verify'
+import type { ExportLink } from './verification/lane'
 import { limitCells, limitPage, selectionLabel, selectionText } from './selection'
-import { holdReview } from './inspection'
+import { holdReview, needsMarkReview } from './inspection'
 import type { Tool, ToolArgs, ToolContext } from '../engine'
 import { loadWork, flushStudioItem, createWork, removeWork } from '../studio/library'
 import type { Work, Paper, Workbook, Deck } from '../studio/model'
@@ -24,7 +27,30 @@ type Kind = 'document' | 'sheet' | 'slides'
 type Link = NonNullable<Attachment['work']> & { id: string; name: string; key: string; excerpt?: string }
 type Plan = { target: Link; change: Revision; call: string; run: string }
 
-export function revisionTools(owner: string, attached: Attachment[], created: (a: Artifact) => void) {
+function fixedPages(request: string) {
+  const plain = request
+    .normalize('NFKC')
+    .replace(/\s/g, '')
+    .replace(/(?:总?页数(?:不受限制|不限|灵活|可变)|不(?:限制|限)页数)/gu, '')
+  return (
+    !!slideCount('PPT ' + request) ||
+    /页数|总页|不.{0,6}(?:加页|增页|增添页|多页|拆|续排|分页|新增|增加.{0,7}页)|保持.{0,6}页|限.{0,4}页|最多.{0,4}页|页以内|仅改|只改|只修改|只调整|单页|不超过.{0,5}页/u.test(
+      plain,
+    ) ||
+    /(?:preserve|keep|same|no extra|no new|without adding|at most).{0,28}(?:page|slide)|do not (?:split|paginate)/iu.test(
+      request,
+    )
+  )
+}
+
+export function revisionTools(
+  owner: string,
+  attached: Attachment[],
+  created: (a: Artifact, checked?: ExportLink) => void,
+  request = '',
+) {
+  const incarnation = useStoreStatus.getState()
+  const live = () => useStoreStatus.getState() === incarnation && incarnation.ready && scope() === owner
   const links: Link[] = []
   for (const [i, f] of attached.entries())
     if (f.kind === 'studio' && f.work?.owner === owner)
@@ -39,11 +65,11 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
   const output: Tool[] = []
   const read = async (target: Link, ctx: ToolContext) => {
     ctx.signal.throwIfAborted()
-    if (scope() !== owner || ctx.mode !== 'execute') throw new Error('工作区已切换。')
+    if (!live() || ctx.mode !== 'execute') throw new Error('工作区已切换。')
     await flushStudioItem(target.id, owner)
     const value = await loadWork(target.id, owner)
     ctx.signal.throwIfAborted()
-    if (scope() !== owner || value.revision !== target.revision || value.content.kind !== target.kind)
+    if (!live() || value.revision !== target.revision || value.content.kind !== target.kind)
       throw new Error('原件已更新，修订未写入。请从科研办公重新选择当前版本。')
     if (
       target.selection &&
@@ -90,7 +116,10 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
         const release = holdReview(owner, ctx.runId, ctx.callId, change.review)
         pending.set(key, { target, change, call: ctx.callId, run: ctx.runId })
         return {
-          summary: (target.selection ? selectionLabel(target.selection) + ' · ' : '') + change.summary,
+          summary:
+            (target.selection ? selectionLabel(target.selection) + ' · ' : '') +
+            change.summary +
+            (kind === 'sheet' ? ' · 本机核对公式影响' : ' · 本机检查导出'),
           detail: change.detail,
           prepared: key,
           dispose: () => {
@@ -105,21 +134,50 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
         pending.delete(key)
         if (!p || p.call !== ctx.callId || p.run !== ctx.runId)
           throw new Error('修订请求已变化，请重新审核。')
+        if (needsMarkReview(p.change.review)) throw Error('未在原设备确认标记变动，未创建副本。')
+        const guard = () => {
+          ctx.signal.throwIfAborted()
+          if (!live()) throw Error('工作区已切换。')
+        }
         await read(p.target, ctx)
-        ctx.signal.throwIfAborted()
-        const work = await createWork(p.change.title, p.change.content, owner)
-        if (ctx.signal.aborted || owner !== scope()) {
+        const audit = await preflight(owner, p.change, ctx.signal, guard)
+        // A long export gives the editor time to change the source.
+        await read(p.target, ctx)
+        guard()
+        const work = await createWork(p.change.title, p.change.content, owner, audit.options)
+        if (ctx.signal.aborted || !live()) {
           await removeWork(work.id, owner)
           throw Error('已停止修订，未保留新副本。')
         }
-        created({
-          id: work.id,
-          title: work.title,
-          kind: work.kind,
-          pageCount: work.content.kind === 'slides' ? work.content.slides.length : undefined,
-        })
+        const link = audit.link(work)
+        const warnings: string[] = []
+        const impact = p.change.review.kind === 'sheet' ? p.change.review.impact : undefined
+        if (impact?.errors) warnings.push('修订后有原有公式无法计算，请先核对。')
+        if (p.change.expanded) warnings.push('已续排 ' + p.change.expanded + ' 页，请核对正文引用的页码。')
+        if (!link?.report)
+          warnings.push(
+            impact?.incomplete
+              ? '已达到自动核对上限，请在本机单独检查导出。'
+              : '导出未核查，请打开作品检查导出。',
+          )
+        if (link?.report?.status === 'blocked')
+          warnings.push('已保存修订稿，导出仍有问题，请查看检查结果。')
+        created(
+          {
+            id: work.id,
+            title: work.title,
+            kind: work.kind,
+            pageCount: work.content.kind === 'slides' ? work.content.slides.length : undefined,
+            ...(warnings.length ? { warnings } : {}),
+          },
+          link,
+        )
         return {
-          text: '已保存独立修订稿《' + work.title + '》。原件未覆盖，用户可以从消息中的作品卡片打开。',
+          text:
+            '已保存独立修订稿《' +
+            work.title +
+            '》。原件未覆盖，用户可以从消息中的作品卡片打开。' +
+            receipt(p.change, link?.report, !!p.target.focused || !!p.target.selection),
           reference: 'studio:' + work.id,
         }
       },
@@ -128,8 +186,16 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
   add(
     'document',
     'revise_document',
-    '精确修订已选文稿。edits 中 before 是在原文唯一出现的连续片段，after 是替换文字。所有位置按同一原稿计算，保留未改动的引用键和公式。仅添加结尾时可只传 append。',
-    { edits: list(schema({ before: word(26000, 1), after: word(38000) }), 30, 0), append: word(50000) },
+    '精确修订已选文稿。edits 中 before 是原文唯一出现的连续片段，after 是替换文字。位置按原稿计算。润色时保留引文键与定位、脚注、公式和插图标记。仅追加可只传 append。不可臆造来源。允许后本机检查 DOCX，请报告已保存与待核对项，不因提醒重复创建。',
+    {
+      edits: list(schema({ before: word(26000, 1), after: word(38000) }), 30, 0),
+      append: word(50000),
+      allowReferenceChange: {
+        type: 'boolean',
+        description:
+          '仅当用户明确要求更改引文、定位、插图或脚注标记时传 true。只提交变动供本人在原设备确认，无权代为批准。',
+      },
+    },
     [],
     (w, title, a) =>
       revisePaper(
@@ -137,12 +203,13 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
         title,
         (a.edits ?? []) as Parameters<typeof revisePaper>[2],
         String(a.append ?? ''),
+        a.allowReferenceChange === true,
       ),
   )
   add(
     'sheet',
     'revise_workbook',
-    '对已选工作簿按格修改。sheet 是工作表名，cell 是 A1 地址，before 必须是原始值或精确公式，空白格填空字符串。after 写新值或公式。每格仅一项。',
+    '对已选工作簿按格修改。sheet 是工作表名，cell 是 A1 地址，before 必须是原始值或精确公式，空白格填空字符串。after 写新值或公式。每格仅一项。本机会检查原有公式的连带错误，批准后尝试检查 XLSX。只报告回执已确认的结果，不因提醒重复创建。',
     {
       cells: list(
         schema({ sheet: word(120, 1), cell: word(16, 1), before: word(20000), after: word(20000) }),
@@ -161,7 +228,7 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
   add(
     'slides',
     'revise_slides',
-    '修订演示副本。用 pages 修改保留页的字段，传入即整体替换，未改字段省略。用 additions 追加或插入新页，after 指原稿哪一页之后，0 是最开头。remove 列出要从副本移除的原始页码。order 若提供则必须完整排列剩余的所有原始页码。页码从 1 开始，以修改前的页码为准。不要修改用户没有要求调整的讲稿和图表。一次提交所有变更。',
+    '修订演示副本。用 pages 修改保留页的字段，传入即整体替换，未改字段省略。用 additions 追加或插入新页，after 指原稿哪一页之后，0 是最开头。remove 列出要从副本移除的原始页码。order 若提供则必须完整排列剩余的所有原始页码。页码从 1 开始，以修改前的页码为准。不要修改未要求调整的讲稿、来源和图表。新增原生图表或表格在 body 用含表头的制表符数据，禁止编造。整稿未限定页数时，超限正文和表格可在预览中自动续排。一次提交所有变更。获准后本机检查 PPTX，请报告已保存和待核对项，不因提醒重复创建。',
     {
       pages: list(
         schema(
@@ -186,10 +253,24 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
             title: word(220, 1),
             body: word(12000),
             subtitle: word(1200),
+            source: word(1200),
             notes: word(12000),
             layout: {
               type: 'string',
-              enum: ['bullets', 'steps', 'compare', 'closing', 'cover', 'section', 'quote', 'metrics'],
+              enum: [
+                'bullets',
+                'steps',
+                'compare',
+                'closing',
+                'cover',
+                'section',
+                'quote',
+                'metrics',
+                'table',
+                'line',
+                'columns',
+                'bars',
+              ],
             },
           },
           ['after', 'title', 'body'],
@@ -205,7 +286,7 @@ export function revisionTools(owner: string, attached: Attachment[], created: (a
       const deck = w as Work<Deck>
       const notes = !link.focused || !!link.includeNotes
       if (link.selection) limitPage(deck.content, a, link.selection, notes)
-      return reviseDeck(deck, title, a, notes)
+      return reviseDeck(deck, title, a, notes, !link.selection && !fixedPages(request))
     },
   )
   return {

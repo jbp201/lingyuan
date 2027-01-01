@@ -183,8 +183,20 @@ export async function inspectSlides(title: string, deck: Deck, out: Findings, st
   await readSlides(deck, bytes, out, step)
 }
 
+function imageMatches(data: string, actual: Uint8Array) {
+  let offset = 0
+  const start = data.indexOf(',') + 1
+  if (!start || !actual.length) return false
+  // Decode a multiple of four at a time, without a second full-size buffer.
+  for (let i = start; i < data.length; i += 65536) {
+    const part = atob(data.slice(i, i + 65536))
+    for (let j = 0; j < part.length; j++) if (part.charCodeAt(j) !== actual[offset++]) return false
+  }
+  return offset === actual.length
+}
+
 export async function readSlides(deck: Deck, bytes: Uint8Array, out: Findings, step: Checkpoint) {
-  const pkg = new Package(bytes)
+  const pkg = new Package(bytes, true)
   const main = 'ppt/presentation.xml'
   const root = pkg.main(main),
     links = pkg.links(main)
@@ -199,6 +211,8 @@ export async function readSlides(deck: Deck, bytes: Uint8Array, out: Findings, s
     verified = 0,
     notes = 0,
     drawings = 0,
+    images = 0,
+    sources = 0,
     math = 0,
     matched = 0
   const used = new Set<string>()
@@ -217,6 +231,10 @@ export async function readSlides(deck: Deck, bytes: Uint8Array, out: Findings, s
     const xml = pkg.xml(file),
       rels = pkg.links(file)
     const pieces = slideLayout(source, deck.theme, i + 1, ids.length)
+    const citation = source.source?.replace(/\s/g, '')
+    const hasSource = (p: Piece) => p.role === 'source' && p.value?.replace(/\s/g, '') === citation
+    if (citation && !pieces.some(hasSource)) out.flag('omittedSource', where)
+    if (source.image && !pieces.some((p) => p.shape === 'image')) out.flag('unusedPicture', where)
     const textBoxes: Rect[] = [],
       dataBoxes: Rect[] = []
     const actual = new Set<number>()
@@ -234,7 +252,10 @@ export async function readSlides(deck: Deck, bytes: Uint8Array, out: Findings, s
       const body = first(shape, 'txBody')
       if (!body || textRuns(body).replace(/\s/g, '') !== piece.value.replace(/\s/g, ''))
         out.flag('changed', where)
-      else matched++
+      else {
+        matched++
+        if (citation && hasSource(piece)) sources++
+      }
     }
     if (pieces.some((p, i) => p.shape === 'text' && p.value && !p.marker && !actual.has(i)))
       out.flag('missing', where)
@@ -243,7 +264,13 @@ export async function readSlides(deck: Deck, bytes: Uint8Array, out: Findings, s
     for (const pic of pics) {
       const image = rels.get(attribute(first(pic, 'blip'), 'embed') ?? '')
       if (!image || !pkg.has(image)) out.flag('relationship', where)
-      else drawings++
+      else {
+        drawings++
+        if (source.image) {
+          if (imageMatches(source.image.data, pkg.raw(image))) images++
+          else out.flag('mediaChanged', where)
+        }
+      }
       const r = bounds(pic)
       if (r) outside ||= outsideSlide(r, w, h)
     }
@@ -305,7 +332,9 @@ export async function readSlides(deck: Deck, bytes: Uint8Array, out: Findings, s
   if (charts) out.count('内嵌数据一致', verified, ' 张图')
   out.count('原生表格', tables)
   if (notes) out.count('核对讲稿', notes, ' 页')
+  if (sources) out.count('核对来源栏', sources, ' 处')
   if (drawings) out.count('嵌入图片', drawings)
+  if (images) out.count('原图字节一致', images, ' 张')
   if (math) out.count('原生公式', math)
 }
 

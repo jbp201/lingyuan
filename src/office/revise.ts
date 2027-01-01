@@ -1,6 +1,9 @@
 import { createTwoFilesPatch } from 'diff'
 import type { Review, TextChange, PageChange } from './inspection'
-import { assertDeck } from '../studio/slides/paginate'
+import { changedMarks } from './anchors'
+import { formulaImpact } from './impact'
+import { fitRevision } from './layout/fit'
+import type { DataLayout } from '../studio/slides/data'
 import type { Deck, Paper, Slide, Work, Workbook } from '../studio/model'
 import { fileStem } from '../studio/model'
 import { saveVersion, shiftReview } from '../studio/documents/review/notes'
@@ -20,6 +23,7 @@ export type Revision = {
   summary: string
   detail: string
   review: Review
+  expanded?: number
 }
 type Correction = { before: string; after: string }
 type CellEdit = { sheet: string; cell: string; before: string; after: string }
@@ -52,7 +56,13 @@ const preview = (
   }
 }
 
-export function revisePaper(work: Work<Paper>, title: string, edits: Correction[], append: string) {
+export function revisePaper(
+  work: Work<Paper>,
+  title: string,
+  edits: Correction[],
+  append: string,
+  allowReferenceChange = false,
+) {
   const original = work.content
   const ranges = edits
     .map(({ before, after }, i) => {
@@ -81,15 +91,18 @@ export function revisePaper(work: Work<Paper>, title: string, edits: Correction[
     text = change
   }
   const missing = review?.threads.filter((s) => s.anchor.detached).length || 0
+  const marks = changedMarks(original, text, allowReferenceChange)
+  const safeguard = marks.length ? ' · ' + marks.length + ' 项标记变动，需本人在原设备核对' : ''
   const count = edits.length + (append.trim() ? 1 : 0)
   const note = missing ? '，' + missing + ' 条批注需重新定位' : ''
   return preview(
     title,
     { ...result, text, review },
-    count + ' 处正文修改' + note,
+    count + ' 处正文修改' + note + safeguard,
     diff(work.title + '.md', original.text, text),
     {
       kind: 'document',
+      marks,
       rows: [
         ...[...ranges].reverse().map((r, i) => ({
           label: '修改正文 ' + (i + 1),
@@ -144,9 +157,11 @@ export function reviseSheets(work: Work<Workbook>, title: string, changes: CellE
   })
   if (!targets.length) throw new Error('请先指定要修改的单元格。')
   content.active = targets[0].n
+  const impact = formulaImpact(work.content, content)
   return preview(title, content, targets.length + ' 个单元格', details.join('\n\n'), {
     kind: 'sheet',
     rows,
+    impact,
   })
 }
 
@@ -165,7 +180,9 @@ type AddedSlide = {
   body: string
   subtitle?: string
   notes?: string
-  layout?: 'bullets' | 'steps' | 'compare' | 'closing' | 'cover' | 'section' | 'quote' | 'metrics'
+  source?: string
+  layout?:
+    'bullets' | 'steps' | 'compare' | 'closing' | 'cover' | 'section' | 'quote' | 'metrics' | DataLayout
 }
 export type DeckChanges = {
   pages?: SlideEdit[]
@@ -187,7 +204,13 @@ function slideBody(page: Slide, withNotes: boolean) {
     .join('\n')
 }
 
-export function reviseDeck(work: Work<Deck>, title: string, input: DeckChanges, allowNotes = true) {
+export function reviseDeck(
+  work: Work<Deck>,
+  title: string,
+  input: DeckChanges,
+  allowNotes = true,
+  allowSplit = true,
+) {
   const { pages: edits = [], additions = [], remove = [], order } = input
   const original = work.content
   const total = original.slides.length
@@ -255,6 +278,7 @@ export function reviseDeck(work: Work<Deck>, title: string, input: DeckChanges, 
       layout: added.layout || 'bullets',
       notes: added.notes || '',
       subtitle: added.subtitle,
+      source: added.source,
     }
     touched.add(next)
     const batch = inserted.get(added.after) || []
@@ -284,17 +308,21 @@ export function reviseDeck(work: Work<Deck>, title: string, input: DeckChanges, 
     appendAfter(n)
   }
   for (const n of remove) pages.push({ label: '从副本移除', from: n - 1 })
-  const content: Deck = {
-    ...original,
-    slides,
-    active: Math.max(
-      0,
-      slides.findIndex((s) => touched.has(s)),
-    ),
+  const {
+    content,
+    pages: mapped,
+    notices,
+    expanded,
+  } = fitRevision(original, slides, pages, touched, allowSplit)
+  if (expanded) {
+    changes.unshift(
+      ...notices,
+      '续页沿用来源，原页的配图和讲稿仅保留在首张。请核对正文中的原页码和逐页讲解顺序。',
+    )
   }
-  assertDeck(content)
   const label = [
-    '共 ' + slides.length + ' 页',
+    '共 ' + content.slides.length + ' 页',
+    expanded && '自动续排 ' + expanded + ' 页',
     changed.size && '修改 ' + changed.size + ' 页',
     additions.length && '新增 ' + additions.length + ' 页',
     remove.length && '移除 ' + remove.length + ' 页',
@@ -302,11 +330,12 @@ export function reviseDeck(work: Work<Deck>, title: string, input: DeckChanges, 
   ]
     .filter(Boolean)
     .join(' · ')
-  return preview(title, content, label, changes.join('\n'), {
+  const plan = preview(title, content, label, changes.join('\n'), {
     kind: 'slides',
     before: original,
     after: content,
-    pages,
+    pages: mapped,
     notes: allowNotes,
   })
+  return { ...plan, expanded }
 }

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Expand } from 'lucide-react'
 import type { Approval } from '../core/types'
 import { scope } from '../core/app'
 import { IconButton, Modal, Spinner } from '../ui/primitives'
-import { readReview, type Review, type TextChange } from './inspection'
+import { approveMarks, needsMarkReview, readReview, type Review, type TextChange } from './inspection'
 import type { Deck } from '../studio/model'
 import './office-review.css'
 
@@ -133,8 +133,57 @@ export default function OfficeReview({ request }: { request: Approval }) {
   const choices = review.kind === 'slides' ? review.pages : review.rows
   const current = choices[index]
   if (!current) return <pre>{request.detail}</pre>
+  const impact = review.kind === 'sheet' ? review.impact : undefined
   return (
     <div className="ly-office-review">
+      {impact && (impact.errors > 0 || impact.incomplete) && (
+        <section className="ly-mark-review">
+          {!!impact.errors && (
+            <>
+              <strong>修改后有 {impact.errors} 个原有公式出现错误</strong>
+              <ol>
+                {impact.rows.map((point, i) => (
+                  <li key={i}>
+                    第 {point.sheet} 表 · {point.cell}　<b>{point.code}</b>
+                    {point.code === '#DIV/0!' ? '　请核对分母或样本数' : ''}
+                  </li>
+                ))}
+              </ol>
+              {impact.errors > impact.rows.length && <small>仅列前 {impact.rows.length} 处。</small>}
+              <small>这些格的公式没有改动。请核对输入值，需要调整时可拒绝并附上反馈。</small>
+            </>
+          )}
+          {impact.incomplete && <p>已达到自动核对上限，检查范围不完整。保存后请在作品卡上单独检查导出。</p>}
+        </section>
+      )}
+      {review.kind === 'document' && !!review.marks?.length && (
+        <section className="ly-mark-review">
+          <strong>核对引文、脚注与插图</strong>
+          <ol>
+            {review.marks.map((mark, i) => (
+              <li key={i}>
+                <b>{mark.removed ? '减少' : '增加'}</b> {mark.label}
+                <small>
+                  原稿 {mark.before} → 副本 {mark.after}
+                </small>
+              </li>
+            ))}
+          </ol>
+          <label>
+            <input
+              type="checkbox"
+              key={request.runId + ':' + request.id}
+              defaultChecked={!needsMarkReview(review)}
+              onChange={(e) => {
+                if (e.nativeEvent.isTrusted && readReview(scope(), request.runId, request.id) === review)
+                  approveMarks(review, e.currentTarget.checked)
+                else e.currentTarget.checked = !needsMarkReview(review)
+              }}
+            />
+            我已核对，同意以上标记变动仅用于这份副本
+          </label>
+        </section>
+      )}
       <div className="ly-revision-nav">
         {choices.length === 1 ? (
           <strong>{current.label}</strong>

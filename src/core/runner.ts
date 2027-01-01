@@ -1,4 +1,5 @@
 import { maskText } from '../shared/credential-preview'
+import { needsMarkReview, readReview } from '../office/inspection'
 import type { ApprovalRequest, Mode, Tool, RunEvent, WebMode } from '../engine'
 import { summaryOf } from '../engine/failures'
 import {
@@ -329,6 +330,10 @@ function localDecision(
     const cancel = () => finish({ allow: false })
     function finish(value: { allow: boolean; note?: string }) {
       if (settled) return
+      if (value.allow && name === 'revise_document' && needsMarkReview(readReview(scope(), runId, id))) {
+        toast('请先在原设备核对并勾选同意本次标记变动。', 'alert')
+        return
+      }
       settled = true
       clearTimeout(timer)
       unwatch?.()
@@ -1516,7 +1521,19 @@ async function run(
       )
     }
     if (user.mode === 'execute' && user.attachments?.some((f) => f.work)) {
-      const change = (await import('../office/agent')).revisionTools(account, user.attachments, addArtifact)
+      const change = (await import('../office/agent')).revisionTools(
+        account,
+        user.attachments,
+        (artifact, checked) => {
+          addArtifact(artifact)
+          if (!checked || !current() || control.signal.aborted || checked.version.id !== artifact.id) return
+          const row = threadById(tid)?.entries.find((m) => m.id === runId)
+          if (!row?.artifacts?.some((a) => a.id === artifact.id && a.kind === artifact.kind)) return
+          const other = (row.exportLinks || []).filter((x) => x.version.id !== artifact.id)
+          revise(tid, runId, { exportLinks: [...other, checked] })
+        },
+        user.text,
+      )
       if (focusedRevision) {
         if (!change.tools.length) throw Error('请重新选择当前账号下的文件。')
         tools.splice(
