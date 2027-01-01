@@ -1,5 +1,6 @@
 import type { CodeWorkspace } from '../workspace'
 import type { FileSnapshot } from '../contracts'
+import type { ScanMemo } from '../map/types'
 import { CompilerSession } from '../compiler/client'
 import { followImports, savedInsight, supported, type Findings, type Symbols } from '../compiler/protocol'
 import { pathOf, pythonFile, type Request } from './schema'
@@ -11,6 +12,7 @@ export type Session = {
   project: string
   signal: AbortSignal
   outputChars?: number
+  memo?: ScanMemo
   check: () => void
 }
 
@@ -47,7 +49,12 @@ async function anchor(
   throw Error('未能读取该项目中的已保存文件。请用 list_files 核对相对路径。')
 }
 
-async function inspect(query: Request, session: Session, file: FileSnapshot, compiler: CompilerSession) {
+async function inspect(
+  query: Request & { action: Exclude<Request['action'], 'map'> },
+  session: Session,
+  file: FileSnapshot,
+  compiler: CompilerSession,
+) {
   const { workspace, signal, check } = session
   const { action, symbol, line, column } = query
   if (action === 'symbols' && !symbol) {
@@ -129,6 +136,11 @@ async function deliver(
 export async function runLookup(request: Request, session: Session) {
   const { workspace, lease, check } = session
   check()
+  if (request.action === 'map') {
+    const { mapReply } = await import('../map/reply')
+    check()
+    return mapReply(request, session)
+  }
   const stored = request.path ? undefined : await workspace.searchSnapshot(lease)
   check()
   const files = stored ?? workspace.getState().files
@@ -146,7 +158,12 @@ export async function runLookup(request: Request, session: Session) {
   check()
   const compiler = new CompilerSession()
   try {
-    const { input, finding } = await inspect(request, session, file, compiler)
+    const { input, finding } = await inspect(
+      { ...request, action: request.action },
+      session,
+      file,
+      compiler,
+    )
     check()
     if (hasPython && request.action === 'symbols')
       finding.notes.unshift('本次查 JS/TS。查 Python 项目声明请带任一 .py 文件的 path。')

@@ -25,6 +25,7 @@ import { CompareModal, type Comparison } from './DiffView'
 import { fileDiff } from './patch'
 import type { ChangePart } from './context-parts'
 import type { TimelineRequest } from './FileTimeline'
+import { MapEntry } from './map/Entry'
 
 export type Section = 'files' | 'search' | 'history'
 type Open = (path: string, line?: number, column?: number, length?: number, expected?: string) => void
@@ -175,6 +176,7 @@ function ProjectFiles({ state, workspace, create, open, quick, section }: Props)
           onClick={() => void workspace.refresh().catch((error) => workspace.notice(error))}
         />
       </div>
+      <MapEntry workspace={workspace} state={state} open={open} />
       <div className="lyc-rail-body">
         {rows}
         {!visible.length && (

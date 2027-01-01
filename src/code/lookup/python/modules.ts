@@ -94,6 +94,14 @@ export class LocalModules {
     return value
   }
 
+  /** Only the explicitly named, uniquely resolved module. A package
+   * member may also be an alias in __init__, so do not guess its file. */
+  moduleFile(link: Imported) {
+    const { base, child } = this.edge(link)
+    if (!base || (child && base.path)) return
+    return child?.path ?? base.path
+  }
+
   // A local assignment, parameter or unresolved import blocks traversal to
   // an outer declaration, including reads earlier in a function's source.
   binding(use: Use): Binding | null | undefined {

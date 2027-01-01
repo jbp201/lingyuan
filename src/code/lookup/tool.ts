@@ -1,8 +1,10 @@
 import type { Tool, ToolContext } from '../../engine/contracts'
 import type { CodeWorkspace } from '../workspace'
+import type { ScanMemo } from '../map/types'
 import { lookupLabel, lookupSchema, parseLookup } from './schema'
 
 export function lookupTool(workspace: CodeWorkspace, lease: string, active: () => boolean): Tool {
+  let known: { run: string; memo: ScanMemo } | undefined
   const check = (context: ToolContext) => {
     context.signal.throwIfAborted()
     if (
@@ -23,6 +25,7 @@ export function lookupTool(workspace: CodeWorkspace, lease: string, active: () =
     async execute(raw, ctx) {
       const project = check(ctx)
       const request = parseLookup(raw)
+      if (request.action === 'map' && known?.run !== ctx.runId) known = { run: ctx.runId, memo: {} }
       try {
         const { runLookup } = await import('./run')
         const reply = await runLookup(request, {
@@ -31,6 +34,7 @@ export function lookupTool(workspace: CodeWorkspace, lease: string, active: () =
           project,
           signal: ctx.signal,
           outputChars: ctx.outputChars,
+          memo: request.action === 'map' ? known?.memo : undefined,
           check: () => check(ctx),
         })
         check(ctx)

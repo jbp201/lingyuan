@@ -1,0 +1,251 @@
+.lymap[open] {
+  height: min(80dvh, 800px);
+}
+.lymap > .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  gap: 12px;
+  padding-block: 6px 14px;
+}
+.lymap-tools,
+.lymap-center,
+.lymap-targets,
+.lymap-meta,
+.lymap-meta span,
+.lymap-row,
+.lymap-link,
+.lymap-group h3 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+.lymap-tools,
+.lymap-center,
+.lymap-meta,
+.lymap-notes {
+  flex: none;
+}
+.lymap .lymap-tools .search-box {
+  flex: 1;
+  min-width: 0;
+  padding-right: 4px;
+}
+.lymap-tools .search-box input {
+  min-width: 0;
+  font-size: 13px;
+}
+.lyc-root .lymap-tools .search-box button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--accent);
+}
+.lymap-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: 3px;
+}
+.lymap-center {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 23%, var(--line));
+  background: var(--accent-soft);
+  gap: 12px;
+}
+.lymap-center > svg {
+  color: var(--accent);
+  flex: none;
+}
+.lymap-center > div:first-of-type {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+.lymap-center bdi {
+  font: 600 14px/1.45 var(--mono);
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.lymap-center small,
+.lymap-meta,
+.lymap-notes,
+.lymap-warning {
+  font: 12px/1.6 var(--sans);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lymap-meta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 2px 4px;
+}
+.lymap-meta span {
+  gap: 2px;
+}
+.lymap-notes {
+  margin: 3px 2px;
+  display: grid;
+  gap: 3px;
+}
+.lymap-warning {
+  color: var(--warning);
+  margin: 0;
+}
+.lymap-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: var(--muted);
+  min-height: 165px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.lymap-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin-top: 10px;
+}
+.lymap-group {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.lymap-group:only-child,
+.lymap-group[data-role='scope'] {
+  grid-column: 1/-1;
+}
+.lymap-group h3 {
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 600;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--panel);
+}
+.lymap-group h3 small {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.lymap-row {
+  gap: 3px;
+  padding: 3px 5px;
+}
+.lymap-row + .lymap-row {
+  border-top: 1px solid var(--line);
+}
+.lyc-root .lymap-link {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  padding: 7px 8px;
+  border-radius: 7px;
+  min-height: 38px;
+  text-align: left;
+  color: var(--text);
+  font-size: 13px;
+}
+.lyc-root .lymap-link:hover,
+.lyc-root .lymap-via:hover,
+.lyc-root .lymap-tools .search-box button:hover {
+  background: var(--hover);
+}
+.lymap-link span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.lymap-link bdi {
+  font: 500 12.5px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.lymap-link small {
+  color: var(--muted);
+  font: 12px/1.4 var(--sans);
+  overflow-wrap: anywhere;
+}
+.lyc-root .lymap-via,
+.lymap-link code {
+  font: 12px/1.45 var(--mono);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.lyc-root .lymap-via {
+  padding: 7px;
+  border-radius: 7px;
+  flex: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lymap-group > .text-btn {
+  font-size: 12px;
+  padding: 9px 12px;
+}
+.lymap-content > .lyc-sym-peek {
+  display: flex;
+  margin-top: 14px;
+  min-height: 180px;
+  max-height: min(350px, 40dvh);
+}
+.lymap-row .icon-btn {
+  flex: none;
+}
+@media (max-width: 650px) {
+  .lymap[open] {
+    height: 88dvh;
+  }
+  .lymap > .modal-scroll {
+    padding-inline: 11px;
+    gap: 8px;
+  }
+  .lymap-groups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .lymap-tools,
+  .lymap-targets {
+    gap: 3px;
+  }
+  .lymap .lymap-tools .btn,
+  .lymap .lymap-targets .btn {
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+  .lymap-center {
+    padding: 10px;
+    gap: 7px;
+  }
+  .lymap-center bdi {
+    font-size: 12.5px;
+  }
+  .lymap-center > svg {
+    display: none;
+  }
+  .lymap .lymap-row .icon-btn,
+  .lymap .lymap-tools .icon-btn {
+    width: 35px;
+    height: 38px;
+    min-width: 35px;
+  }
+  .lyc-root .lymap-link {
+    min-height: 42px;
+  }
+  .lymap-meta {
+    gap: 4px;
+  }
+}

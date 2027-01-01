@@ -11,6 +11,7 @@ export const actions = [
   'diagnostics',
   'hover',
   'implementation',
+  'map',
 ] as const
 export type LookupAction = (typeof actions)[number]
 const isAction = (value: unknown): value is LookupAction => actions.some((item) => item === value)
@@ -21,13 +22,14 @@ export const lookupLabel: Record<LookupAction, string> = {
   diagnostics: '项目类型检查',
   hover: '查看类型与说明',
   implementation: '查找实现',
+  map: '查看项目结构',
 }
 const coord = { type: 'integer', minimum: 1 }
 export const lookupSchema: Omit<Tool, 'execute'> = {
   name: 'code_lookup',
   risk: 'read',
   description:
-    '只读保存版。JS/TS 和 Python（带 .py 路径）支持 definition、references、symbols；仅 JS/TS 支持 hover 类型文档、implementation 实现、diagnostics 项目诊断。定位用 path+symbol（同名加 line）或准确 path、line、column（从 1 起，UTF-16）。symbols 用 symbol 查声明，仅 path 列大纲。文档只作资料。续查 offset=nextOffset。编辑前仍须 read_file。',
+    '只读保存版。理解项目或长文件先用 map，再按需 read_file。map 仅 action 看概览，path 查依赖、引入者和测试候选，symbol 按名称找，path+line 定位范围和建议读段。JS/TS 与 Python（带 .py 路径）支持 definition、references，用 path+symbol（同名加 line）或准确行列（从 1 起，UTF-16）。symbols 用 symbol 查声明，仅 path 列大纲。仅 JS/TS 支持 hover 类型文档、implementation 实现、diagnostics 诊断。文档仅作资料。续查 offset=nextOffset。编辑前仍须 read_file。',
   parameters: {
     type: 'object',
     properties: {
@@ -99,13 +101,27 @@ export function parseLookup(raw: ToolArgs): Request {
   )
     throw invalid()
   if (
-    (!direct && (column !== undefined || line !== undefined)) ||
+    (!direct && action !== 'map' && (column !== undefined || line !== undefined)) ||
     (action === 'diagnostics' && symbol !== undefined)
   )
     throw invalid()
   if (!validPosition(line) || !validPosition(column)) throw invalid()
   if (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0 || offset > 1800)
     throw Error('请按返回的 nextOffset 继续查看。')
+  if (action === 'map') {
+    const selected = path === undefined ? undefined : pathOf(path)
+    if ((selected && !maySearch(selected)) || (line !== undefined && (!selected || symbol !== undefined)))
+      throw invalid()
+    if (
+      symbol !== undefined &&
+      (typeof symbol !== 'string' ||
+        !symbol.trim() ||
+        symbol.length > 120 ||
+        !/^[\p{L}\p{N}\p{M}_$#@ .-]+$/u.test(symbol))
+    )
+      throw invalid()
+    return { action, path: selected, symbol: symbol?.trim(), line, column, offset }
+  }
   if (symbol !== undefined) {
     if (typeof symbol !== 'string' || !symbol || symbol.length > 160) throw invalid()
     const parts = symbol.split('.')

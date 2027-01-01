@@ -110,6 +110,13 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.ly-code-positions .ly-code-extent {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .ly-code-positions :is(button, summary):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -3px;

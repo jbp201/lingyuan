@@ -76,6 +76,7 @@ export function LookupLinks({ thread, entry }: { thread: Thread; entry: ChatEntr
               </strong>
             )}
             <bdi dir="ltr">{path}</bdi>
+            {item.extent && <small className="ly-code-extent">{item.extent}</small>}
           </div>
           <code>
             {line}:{column}

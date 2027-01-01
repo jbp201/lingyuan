@@ -10,6 +10,14 @@ const prefix = (project: string) => 'code-1:' + project + ':'
 
 export type Location = { path: string; line: number; column: number; length?: number }
 const labels = {
+  focus: '查询行',
+  module: '模块',
+  scope: '范围',
+  section: '声明',
+  imports: '依赖',
+  incoming: '引入者',
+  testImport: '测试引入',
+  testCandidate: '测试候选',
   candidate: '候选',
   definition: '定义',
   hover: '类型',
@@ -21,7 +29,13 @@ const labels = {
   dependency: '依赖',
   error: '诊断',
 }
-export type SavedLocation = Location & { version: string; label: string; symbol?: string; code?: number }
+export type SavedLocation = Location & {
+  version: string
+  label: string
+  symbol?: string
+  code?: number
+  extent?: string
+}
 export interface Page {
   action: LookupAction
   rows: SavedLocation[]
@@ -84,7 +98,7 @@ export function locations(step: AuditEntry, project: string): Page | undefined {
       return
     const selected: SavedLocation[] = []
     const known = new Map<string, string>()
-    for (const { path, line, column, length, role, name, code } of rows) {
+    for (const { path, line, column, length, role, name, code, range, read } of rows) {
       if (
         pathOf(path) !== path ||
         !coordinate(line) ||
@@ -103,6 +117,28 @@ export function locations(step: AuditEntry, project: string): Page | undefined {
         typeof name === 'string' && /^#?[$_\p{ID_Start}][$_\p{ID_Continue}]{0,63}$/u.test(name)
           ? name
           : undefined
+      let extent: string | undefined
+      if (
+        action === 'map' &&
+        Array.isArray(range) &&
+        range.length === 2 &&
+        coordinate(range[0]) &&
+        coordinate(range[1]) &&
+        range[0] <= line &&
+        line <= range[1]
+      ) {
+        extent = 'L' + range[0] + (range[0] === range[1] ? '' : '–' + range[1])
+        if (
+          read &&
+          coordinate(read.startLine) &&
+          coordinate(read.endLine) &&
+          read.startLine >= range[0] &&
+          read.endLine >= read.startLine &&
+          read.endLine <= range[1] &&
+          (read.startLine !== range[0] || read.endLine !== range[1])
+        )
+          extent += ' · 建议阅读 L' + read.startLine + '–' + read.endLine
+      }
       selected.push({
         path,
         line,
@@ -111,6 +147,7 @@ export function locations(step: AuditEntry, project: string): Page | undefined {
         version,
         label,
         symbol,
+        extent,
         code: coordinate(code) ? code : undefined,
       })
     }
