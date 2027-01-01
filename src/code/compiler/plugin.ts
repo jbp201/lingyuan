@@ -69,6 +69,31 @@ async function buildCompiler() {
       export function referencesFor(program,file,position) {
         return findReferencedSymbols(program,NoopCancellationToken,projectFilesForSymbols(program),file,position);
       }
+      function implementationSite(file,position) {
+        if (!file||file.isDeclarationFile)return false;
+        // The implementation traversal follows intermediate aliases and
+        // declarations. They lead to implementations but aren't bodies.
+        for (let at=getTokenAtPosition(file,position);at&&at!==file;at=at.parent) {
+          if ((at.flags & NodeFlags.Ambient) || isImportDeclaration(at)||isImportEqualsDeclaration(at)||
+              isExportDeclaration(at)||isTypeAliasDeclaration(at)||isInterfaceDeclaration(at)||isTypeLiteralNode(at))
+            return false;
+          if (isFunctionLike(at))return !!at.body;
+          if (isPropertyDeclaration(at)||isClassLike(at))return !hasSyntacticModifier(at,ModifierFlags.Abstract);
+        }
+        return true;
+      }
+      export function implementationsFor(program,file,position) {
+        const rows=getImplementationsAtPosition(program,NoopCancellationToken,projectFilesForSymbols(program),file,position);
+        return rows?.filter(row=>implementationSite(program.getSourceFile(row.fileName),row.textSpan.start));
+      }
+      export function hintFor(program,file,node) {
+        const checker=program.getTypeChecker();
+        const symbol=getSymbolAtLocationForQuickInfo(node,checker);
+        if (!symbol||checker.isUnknownSymbol(symbol))return;
+        if ((symbol.flags & SymbolFlags.Alias) && checker.isUnknownSymbol(checker.getAliasedSymbol(symbol)))return;
+        return getSymbolDisplayPartsDocumentationAndSymbolKind(checker,symbol,file,getContainerNode(node),node,
+          undefined,undefined,4096);
+      }
       export function renameFor(program,file,position,keepAliases) {
         const node=getAdjustedRenameLocation(getTouchingPropertyName(file,position));
         if(!nodeIsEligibleForRename(node))return;

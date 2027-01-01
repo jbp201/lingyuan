@@ -2,7 +2,7 @@ import type { ToolResult } from '../../engine/contracts'
 import { redact } from '../../engine/common'
 import { suspectedSecret } from '../../folder-guides/model'
 import type { ProjectSources } from '../compiler/project'
-import type { Findings, Symbols, SymbolSpot } from '../compiler/protocol'
+import type { Findings, Symbols, SymbolSpot, TypeHint } from '../compiler/protocol'
 import type { Issue } from '../syntax'
 import { completeJSON, responseBudget } from '../find/pages'
 import { localReference, maxChars, maxLocations, maxPaths } from './locations'
@@ -20,6 +20,19 @@ const clip = (s: string, n: number) =>
   s.length <= n ? s : s.slice(0, n - 1).replace(/[\uD800-\uDBFF]$/, '') + '…'
 function safeText(s: string | undefined, n: number) {
   if (s && !unsafe(s)) return clip(s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim(), n)
+}
+
+function concise(hint: TypeHint): TypeHint | undefined {
+  const signature = safeText(hint.signature, 440)
+  if (!signature) return
+  const documentation = safeText(hint.documentation, 390)
+  const tags = hint.tags?.slice(0, 4).flatMap((t) => safeText(t, 110) ?? [])
+  const limited =
+    hint.limited ||
+    signature.length < hint.signature.length ||
+    (documentation?.length ?? 0) < (hint.documentation?.length ?? 0) ||
+    (!!hint.tags && tags?.join('').length !== hint.tags.join('').length)
+  return { signature, documentation, tags: tags?.length ? tags : undefined, limited: limited || undefined }
 }
 
 // Look at the complete line before quoting any part. A clipped fragment
@@ -101,7 +114,21 @@ export function report(
   if (dirty) notes.push('查询仅使用已保存内容，未保存的修改不在内。')
   if (matches.length !== raw.length) notes.push('已略去无法核验或不适合展示的位置。')
   if (finding.truncated) notes.push('已达到分析上限，结果不完整。')
-  const partial = input.incomplete || finding.truncated || matches.length !== raw.length
+  let partial = input.incomplete || finding.truncated || matches.length !== raw.length
+  let hover: TypeHint | undefined
+  // The local inspector can expand a longer card. Only include its short
+  // form when the source and each related declaration can be safely shown.
+  if (!offset && action === 'hover' && 'hover' in finding && finding.hover && !ambiguous) {
+    if (
+      matches.length === raw.length &&
+      matches.every((hit) => sourceLine(files.get(hit.path)!, hit) !== undefined)
+    )
+      hover = concise(finding.hover)
+    if (!hover) {
+      partial = true
+      notes.push('相关源码行过长或不适合展示，已隐藏类型与文档。')
+    }
+  }
   if (input.incomplete) notes.push('部分文件未载入。')
   for (const note of finding.notes) {
     if (ambiguous && note.includes('候选位置')) continue
@@ -122,6 +149,7 @@ export function report(
       notes: notes.length ? notes : undefined,
       offset: offset || undefined,
       nextOffset: offset + rows.length < matches.length ? offset + rows.length : undefined,
+      hover,
       rows,
     })
   for (const hit of matches.slice(offset, offset + maxLocations)) {
@@ -133,6 +161,7 @@ export function report(
       // Preserve a useful, clickable first location even when only a small
       // part of the model's context is available for this call.
       row.excerpt = undefined
+      if (hover && pack().length > limit) hover = { signature: hover.signature, limited: true }
       if (pack().length > limit)
         rows[0] = {
           path,
@@ -143,6 +172,17 @@ export function report(
           length: row.length,
         }
       while (notes.length > 1 && pack().length > limit) notes.pop()
+      if (hover && pack().length > limit) {
+        const signature = hover.signature
+        for (const size of [200, 96, 40]) {
+          hover.signature = clip(signature, size)
+          if (pack().length <= limit) break
+        }
+        if (pack().length > limit) {
+          hover = undefined
+          partial = true
+        }
+      }
     }
     if (pack().length > limit) {
       rows.pop()

@@ -1,7 +1,7 @@
 import type { CodeWorkspace } from '../workspace'
 import type { FileSnapshot } from '../contracts'
 import { CompilerSession } from '../compiler/client'
-import { supported, type Findings, type Symbols } from '../compiler/protocol'
+import { followImports, savedInsight, supported, type Findings, type Symbols } from '../compiler/protocol'
 import { pathOf, pythonFile, type Request } from './schema'
 import { report, type Snapshot } from './report'
 
@@ -62,9 +62,9 @@ async function inspect(query: Request, session: Session, file: FileSnapshot, com
   const input = await workspace.inspectionSources(
     file,
     signal,
-    action === 'definition' ? 'file' : 'project',
+    followImports(action) ? 'file' : 'project',
     true,
-    action === 'diagnostics' ? undefined : { progress: check },
+    action === 'diagnostics' ? undefined : { progress: check, localOnly: savedInsight(action) },
   )
   check()
   if (input.versions.get(file.path) !== file.version) throw changed()
@@ -97,6 +97,12 @@ async function deliver(
   // displayed path, plus explicit Python re-exports used for this page.
   const selected = new Set(versions.keys())
   if (anchorPath) selected.add(anchorPath)
+  if (savedInsight(request.action)) {
+    // A short reply can omit one or more source declarations. Still
+    // recheck the hover's underlying locations and root compiler options.
+    if ('hover' in finding && finding.hover) for (const hit of finding.rows) selected.add(hit.path)
+    for (const name of ['tsconfig.json', 'jsconfig.json']) if (input.versions.has(name)) selected.add(name)
+  }
   if (proof) {
     for (const path of [...selected]) {
       for (const dependency of proof.get(path) ?? []) selected.add(dependency)
@@ -105,7 +111,7 @@ async function deliver(
   // A sandbox stores the project as one local record. Re-open it once
   // instead of decoding every module for each hop in an import chain.
   const saved =
-    proof && selected.size > 1 && workspace.project?.kind === 'sandbox'
+    (proof || savedInsight(request.action)) && selected.size > 1 && workspace.project?.kind === 'sandbox'
       ? await workspace.searchSnapshot(lease)
       : undefined
   const memory = saved && new Map(saved.map((file) => [file.path, file]))

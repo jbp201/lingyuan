@@ -47,6 +47,39 @@
 .ly-code-positions button + button {
   border-top: 1px solid var(--line);
 }
+.ly-code-positions .ly-lookup-hint {
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.ly-code-positions .ly-lookup-hint + button {
+  border-top: 1px solid var(--line);
+}
+.ly-code-positions .ly-lookup-hint summary code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--accent);
+  font: 12px var(--mono);
+}
+.ly-code-positions .ly-lookup-hint:not([open]) summary svg:last-child {
+  transform: none;
+}
+.ly-code-positions .ly-lookup-hint > div {
+  padding: 10px 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ly-code-positions .ly-lookup-hint[open] summary code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.ly-code-positions .ly-lookup-hint p {
+  margin: 6px 0 0;
+}
 .ly-code-positions summary:hover,
 .ly-code-positions button:hover {
   background: var(--hover);

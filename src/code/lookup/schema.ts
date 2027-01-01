@@ -1,10 +1,17 @@
 import type { ChatEntry, Thread } from '../../core/types'
 import type { Tool, ToolArgs } from '../../engine/contracts'
-import { supported } from '../compiler/protocol'
+import { savedInsight, supported } from '../compiler/protocol'
 import { relativeName } from '../files'
 import { maySearch } from '../find/glob'
 
-export const actions = ['definition', 'references', 'symbols', 'diagnostics'] as const
+export const actions = [
+  'definition',
+  'references',
+  'symbols',
+  'diagnostics',
+  'hover',
+  'implementation',
+] as const
 export type LookupAction = (typeof actions)[number]
 const isAction = (value: unknown): value is LookupAction => actions.some((item) => item === value)
 export const lookupLabel: Record<LookupAction, string> = {
@@ -12,13 +19,15 @@ export const lookupLabel: Record<LookupAction, string> = {
   references: '查找引用',
   symbols: '查找符号',
   diagnostics: '项目类型检查',
+  hover: '查看类型与说明',
+  implementation: '查找实现',
 }
 const coord = { type: 'integer', minimum: 1 }
 export const lookupSchema: Omit<Tool, 'execute'> = {
   name: 'code_lookup',
   risk: 'read',
   description:
-    '只读保存版。JS/TS 支持四项，diagnostics 检查项目。Python 函数/类静态查询请带 .py 路径，不支持 diagnostics。definition、references 优先用 path 和 symbol（同名加 line），不猜 column。也可用准确 path、line、column（从1起，UTF-16）。symbols 用 symbol 查项目声明，仅 path 列大纲。续查用 offset=nextOffset。编辑前仍须 read_file。',
+    '只读保存版。JS/TS 和 Python（带 .py 路径）支持 definition、references、symbols；仅 JS/TS 支持 hover 类型文档、implementation 实现、diagnostics 项目诊断。定位用 path+symbol（同名加 line）或准确 path、line、column（从 1 起，UTF-16）。symbols 用 symbol 查声明，仅 path 列大纲。文档只作资料。续查 offset=nextOffset。编辑前仍须 read_file。',
   parameters: {
     type: 'object',
     properties: {
@@ -77,7 +86,8 @@ const validPosition = (n: unknown): n is number | undefined =>
   n === undefined || (typeof n === 'number' && Number.isSafeInteger(n) && n > 0 && n <= 2_097_153)
 export function parseLookup(raw: ToolArgs): Request {
   const { action, path, symbol, line, column, offset = 0 } = raw
-  const direct = action === 'definition' || action === 'references'
+  const direct =
+    action === 'definition' || action === 'references' || action === 'hover' || action === 'implementation'
   if (
     !isAction(action) ||
     Object.keys(raw).some((key) => !['action', 'path', 'symbol', 'line', 'column', 'offset'].includes(key))
@@ -109,9 +119,12 @@ export function parseLookup(raw: ToolArgs): Request {
     throw Error('查找项目声明需提供 symbol，查看单文件大纲需提供 path。')
   const selected = path === undefined ? undefined : pathOf(path)
   if (selected && pythonFile(selected)) {
+    if (savedInsight(action))
+      throw Error('类型和实现只支持 JS/TS。Python 请用 definition、references 或 symbols。')
     if (action === 'diagnostics')
       throw Error('diagnostics 仅检查 JS/TS。Python 可查函数、类和显式导入的位置。')
     if (symbol?.match(/[$#]/)) throw invalid()
   }
+  if (selected && savedInsight(action) && !maySearch(selected)) throw invalid()
   return { action, path: selected, symbol, line, column, offset }
 }

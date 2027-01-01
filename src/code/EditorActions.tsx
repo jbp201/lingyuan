@@ -50,7 +50,7 @@ export function EditorActions({ workspace, ask, find, requirements, manageContex
       {symbols && (
         <button
           className="lyc-symbol-entry"
-          title="大纲、定义、引用与重命名 · Ctrl+Shift+O"
+          title="代码符号 · Ctrl+Shift+O　按住 Alt 悬停看类型，Ctrl+F12 查实现"
           aria-label="代码符号"
           onClick={symbols}
         >

@@ -16,6 +16,7 @@ export function identify(
   program: Program,
   point: LookupPoint,
   at: (line: number, column: number) => number,
+  occurrence = false,
 ): Resolution {
   const { symbol, line, column } = point
   const first = line === undefined ? 0 : at(line, 1)
@@ -75,6 +76,14 @@ export function identify(
     if (!binding) unknown.push(node)
     else if (!all.has(binding)) all.set(binding, node)
   }
+  // Local types may be narrowed differently at two uses of one binding.
+  // An exact cursor takes precedence over name-only guesses for hover.
+  if (occurrence)
+    return {
+      matches: matches.slice(0, 40),
+      unbound: !!unknown.length,
+      truncated: truncated || matches.length > 40,
+    }
   if (!truncated && !unknown.length && all.size === 1)
     return { position: matches[0].getStart(file), byName: column !== undefined }
   const candidates = [...all.values(), ...unknown].sort((a, b) => a.pos - b.pos)

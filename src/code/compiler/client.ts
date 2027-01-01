@@ -1,6 +1,7 @@
 import type { SourceFile } from '../contracts'
 import { validateText } from '../files'
 import type { Task, Reply, Scope, SymbolQuery, Symbols } from './protocol'
+import { followImports } from './protocol'
 import type { ProjectSources } from './project'
 
 export class CompilerSession {
@@ -9,6 +10,9 @@ export class CompilerSession {
   #active?: string
   #cancel?: () => void
   #timer?: ReturnType<typeof setTimeout>
+  get busy() {
+    return !!this.#cancel
+  }
 
   #invoke(task: Task, signal: AbortSignal): Promise<Reply> {
     signal.throwIfAborted()
@@ -128,7 +132,7 @@ export class CompilerSession {
     query: SymbolQuery,
     signal: AbortSignal,
   ): Promise<Symbols> {
-    const scope = query.mode === 'definition' && input.available.size ? 'file' : 'project'
+    const scope = followImports(query.mode) && input.available.size ? 'file' : 'project'
     let result = await this.#analyze(input, active, scope, signal, query)
     // Two script tags can share a global without either file importing the
     // other. First try the cheap import graph, then the bounded project.

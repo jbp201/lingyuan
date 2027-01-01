@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Braces,
   ChevronRight,
@@ -24,6 +24,8 @@ import type { SymbolRequest } from './SymbolNavigation'
 import type { ProjectSources } from './compiler/project'
 import {
   inFolder,
+  followImports,
+  savedInsight,
   spotKey,
   supported,
   type SymbolMode,
@@ -33,12 +35,16 @@ import {
 } from './compiler/protocol'
 import { RenameReview } from './RenameReview'
 import { SymbolPeek } from './SymbolPeek'
+import { TypeCard } from './compiler/TypeCard'
+import { savedAnchor, markSaved, verifySpot } from './compiler/saved-symbol'
 import './symbols.css'
 
 const modes = [
   ['outline', '大纲', '当前文件大纲 · Ctrl+Shift+O'],
   ['project', '项目符号', '按名称查找项目中的符号 · Ctrl+Alt+O'],
   ['definition', '定义', '转到定义 · F12'],
+  ['hover', '类型', '查看当前位置的类型与文档 · Alt+F12'],
+  ['implementation', '实现', '查找项目内实现 · Ctrl+F12'],
   ['references', '引用', '查找引用 · Shift+F12'],
   ['rename', '重命名', '重命名符号 · F2'],
 ] as const
@@ -68,7 +74,14 @@ const captions: Record<string, string> = {
   directory: '目录',
   script: '文件',
 }
-const names = { definition: '定义', alias: '别名', read: '引用', write: '写入' }
+const names = {
+  definition: '定义',
+  alias: '别名',
+  read: '引用',
+  write: '写入',
+  implementation: '实现',
+  hover: '查询处',
+}
 function glyph(kind?: string) {
   if (kind === 'function' || kind === 'method' || kind === 'local function' || kind === 'constructor')
     return SquareFunction
@@ -196,15 +209,20 @@ function ScopeDetails({
   prioritize,
 }: { answer: Answer; incomplete: boolean } & Priority) {
   const { result, input } = answer
-  const full = result.mode !== 'outline' && result.mode !== 'definition'
-  const sortable = result.mode === 'project' && input?.bounded && incomplete
+  const full = result.mode !== 'outline' && !followImports(result.mode)
+  const sortable =
+    (result.mode === 'project' || result.mode === 'implementation') && input?.bounded && incomplete
   const notes = [...result.notes]
   if (input)
     notes.push(
       '以工作台可读的源码为范围，未按 include 或 exclude 筛选，也未加载依赖目录。动态属性和外部模块可能缺少引用。',
     )
   const label = input
-    ? '已分析 ' + result.count + (full ? ' / ' + input.total : '') + ' 个源文件'
+    ? (savedInsight(result.mode) ? '保存版 · ' : '') +
+      '已分析 ' +
+      result.count +
+      (full ? ' / ' + input.total : '') +
+      ' 个源文件'
     : '当前编辑器 · 本机分析'
   return (
     <div className="lyc-sym-meta">
@@ -297,7 +315,7 @@ function Results({ answer, filter, cursor, move, choose }: ResultsProps) {
   const hovering = useRef(false)
   const current = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const source = result.mode === 'definition' || result.mode === 'references'
+  const source = result.mode === 'definition' || result.mode === 'references' || savedInsight(result.mode)
   const rows = useMemo(() => matches(result, filter), [result, filter])
   const texts = useMemo(() => requestedTexts(answer), [answer])
   const active = rows[cursor]
@@ -374,7 +392,9 @@ function Results({ answer, filter, cursor, move, choose }: ResultsProps) {
                 {source && visible[local - 1]?.path !== row.path && (
                   <div className="lyc-sym-path">
                     <strong title={row.path}>{row.path}</strong>
-                    {drafts.has(row.path) && <small>草稿</small>}
+                    {drafts.has(row.path) && (
+                      <small>{savedInsight(result.mode) ? '另有草稿' : '草稿'}</small>
+                    )}
                     <span>{counts.get(row.path)}</span>
                   </div>
                 )}
@@ -494,6 +514,7 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
   const [nextName, rename] = useState<string>()
   const project = useRef<{ source: Answer['source']; input: ProjectSources } | null>(null)
   const pending = useRef<AbortController | null>(null)
+  const opening = useRef<AbortController | null>(null)
   const filter = useRef<HTMLInputElement>(null)
   const term = mode === 'project' ? submitted : ''
   const filtering = mode === 'project' && term !== text.trim()
@@ -503,7 +524,8 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
       : undefined
   const partial =
     !!visible?.input &&
-    (visible.input.incomplete || (mode !== 'definition' && visible.result.count < visible.input.total))
+    (visible.input.incomplete || (!followImports(mode) && visible.result.count < visible.input.total))
+  useLayoutEffect(() => () => opening.current?.abort(), [visible, mode, text, revision])
   function pick(next: SymbolMode) {
     if (mode === next) return
     if (preferred) prioritize('')
@@ -528,7 +550,20 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
   function jump(spot: SymbolSpot) {
     if (!visible) return
     const result = { ...visible.result, rows: matches(visible.result, text) }
-    go(spot, result, requestedTexts({ ...visible, result }))
+    const locate = () => go(spot, result, requestedTexts({ ...visible, result }))
+    if (!spot.savedVersion) return locate()
+    opening.current?.abort()
+    const control = (opening.current = new AbortController())
+    void verifySpot(workspace, lease, spot, control.signal).then(
+      () => {
+        if (control.signal.aborted) return
+        if (request.source !== workspace.active) warn('编辑器位置已变化，请重新选择符号。')
+        else locate()
+      },
+      (e) => {
+        if (!control.signal.aborted) warn(message(e))
+      },
+    )
   }
   // Let the first collection finish while typing. Reuse its immutable snapshot
   // for subsequent queries instead of restarting the worker on every key.
@@ -562,7 +597,7 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
     async function run() {
       try {
         workspace.assertCurrent(lease)
-        const source =
+        let source: SourceFile =
           request.source ?? project.current?.source ?? (await projectAnchor(workspace, lease, signal))
         signal.throwIfAborted()
         if (request.source && request.source !== workspace.active)
@@ -571,11 +606,17 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
         let result: Symbols
         if (mode === 'outline') result = await compiler.outline(source, signal)
         else {
-          const scope = mode === 'definition' ? 'file' : 'project'
+          const scope = followImports(mode) ? 'file' : 'project'
+          const saved = savedInsight(mode)
+          if (saved) {
+            if (!request.source) throw Error('请先打开项目中的 JS 或 TS 文件。')
+            source = await savedAnchor(workspace, lease, request.source, signal)
+          }
           input =
-            project.current?.input ??
-            (await workspace.inspectionSources(source, signal, scope, false, {
+            (saved ? undefined : project.current?.input) ??
+            (await workspace.inspectionSources(source, signal, scope, saved, {
               preferred,
+              localOnly: saved,
               progress(loaded, total) {
                 if (!signal.aborted && total > 20) setProgress({ loaded, total })
               },
@@ -589,13 +630,15 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
                 ? { mode, keepAliases: aliases, ...where }
                 : { mode, ...where }
           result = await compiler.symbols(input, source.path, query, signal)
+          if (saved) await markSaved(workspace, source.path, input, result, signal)
         }
         signal.throwIfAborted()
         workspace.assertCurrent(lease)
         if (request.source && request.source !== workspace.active)
           throw new Error('编辑器已改变，请重新选择符号。')
         if (input && input.tabs !== workspace.getState().tabs) throw new Error('分析时草稿已变化，请刷新。')
-        if (input && (mode !== 'definition' || !input.available.size)) project.current = { source, input }
+        if (input && !savedInsight(mode) && (mode !== 'definition' || !input.available.size))
+          project.current = { source, input }
         const data = { input, result, source }
         if (mode === 'definition' && result.rows.length === 1) {
           const row = result.rows[0]
@@ -629,7 +672,7 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
     }
   }, [request, mode, term, aliases, preferred, revision, workspace, compiler, lease, point])
   useEffect(() => {
-    if (mode === 'rename' || !matchMedia('(pointer:fine)').matches) return
+    if (mode === 'rename' || mode === 'hover' || !matchMedia('(pointer:fine)').matches) return
     const tick = requestAnimationFrame(() => filter.current?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(tick)
   }, [mode])
@@ -657,64 +700,81 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
           </button>
         ))}
       </div>
-      {mode !== 'rename' && (
-        <div className="lyc-sym-search">
-          <div className="search-box">
-            <Search size={15} />
-            <input
-              ref={filter}
-              aria-label="搜索符号"
-              placeholder={
-                mode === 'project'
-                  ? '输入名称，可用 类名.成员名'
-                  : lookup
-                    ? '筛选函数、类型或成员'
-                    : '按文件名或代码筛选'
-              }
-              value={text}
-              maxLength={160}
-              onChange={(event) => {
-                deferredJump.current = null
-                search(event.currentTarget.value)
-                move(0)
-              }}
-              onCompositionStart={() => compose(true)}
-              onCompositionEnd={() => compose(false)}
-              onKeyDown={(event) => {
-                if (composing || event.nativeEvent.isComposing) return
-                if (!visible) {
-                  if (mode === 'project' && event.key === 'Enter' && (loading || filtering)) {
-                    event.preventDefault()
-                    deferredJump.current = text.trim()
+      {mode === 'hover' ? (
+        <div className="lyc-type-heading">
+          <span>当前位置 · 类型与文档</span>
+          <IconButton icon={RefreshCw} label="刷新类型说明" onClick={reload} size={15} disabled={loading} />
+        </div>
+      ) : (
+        mode !== 'rename' && (
+          <div className="lyc-sym-search">
+            <div className="search-box">
+              <Search size={15} />
+              <input
+                ref={filter}
+                aria-label="搜索符号"
+                placeholder={
+                  mode === 'project'
+                    ? '输入名称，可用 类名.成员名'
+                    : lookup
+                      ? '筛选函数、类型或成员'
+                      : '按文件名或代码筛选'
+                }
+                value={text}
+                maxLength={160}
+                onChange={(event) => {
+                  deferredJump.current = null
+                  search(event.currentTarget.value)
+                  move(0)
+                }}
+                onCompositionStart={() => compose(true)}
+                onCompositionEnd={() => compose(false)}
+                onKeyDown={(event) => {
+                  if (composing || event.nativeEvent.isComposing) return
+                  if (!visible) {
+                    if (mode === 'project' && event.key === 'Enter' && (loading || filtering)) {
+                      event.preventDefault()
+                      deferredJump.current = text.trim()
+                    }
+                    return
                   }
-                  return
-                }
-                const rows = matches(visible.result, text)
-                if (!rows.length) return
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  jump(rows[cursor] ?? rows[0])
-                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                  event.preventDefault()
-                  move((cursor + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length)
-                }
-              }}
+                  const rows = matches(visible.result, text)
+                  if (!rows.length) return
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    jump(rows[cursor] ?? rows[0])
+                  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault()
+                    move((cursor + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length)
+                  }
+                }}
+              />
+            </div>
+            <IconButton
+              icon={RefreshCw}
+              label="刷新符号结果"
+              onClick={reload}
+              size={15}
+              disabled={loading}
             />
           </div>
-          <IconButton icon={RefreshCw} label="刷新符号结果" onClick={reload} size={15} disabled={loading} />
-        </div>
+        )
       )}
       {loading || filtering ? (
         <div className="lyc-sym-empty" role="status">
           <Spinner />
           {mode === 'outline'
             ? '正在读取当前文件…'
-            : mode === 'definition'
-              ? '正在解析定义和依赖…'
-              : project.current
-                ? '正在筛选项目符号…'
-                : '正在分析项目源码与编辑器草稿…'}
-          {progress && !project.current && (
+            : mode === 'hover'
+              ? '正在读取保存版的类型与文档…'
+              : mode === 'implementation'
+                ? '正在查找保存版中的实现…'
+                : mode === 'definition'
+                  ? '正在解析定义和依赖…'
+                  : project.current
+                    ? '正在筛选项目符号…'
+                    : '正在分析项目源码与编辑器草稿…'}
+          {progress && (!project.current || savedInsight(mode)) && (
             <small>
               已载入 {progress.loaded} / {progress.total} 个项目文件
             </small>
@@ -740,6 +800,7 @@ export function SymbolDialog({ request, workspace, close, go, staged }: Props) {
               preferred={preferred}
               prioritize={prioritize}
             />
+            {mode === 'hover' && visible.result.hover && <TypeCard hint={visible.result.hover} />}
             {mode === 'rename' && visible.input ? (
               <RenameReview
                 workspace={workspace}

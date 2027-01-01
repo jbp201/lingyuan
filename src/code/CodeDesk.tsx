@@ -53,6 +53,7 @@ import './code.css'
 import './repository/entry.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
+const AltType = lazy(() => import('./compiler/AltType').then((m) => ({ default: m.AltType })))
 const loadPreview = () => import('./ProjectPreview')
 const RepositoryDesk = lazy(() => import('./repository/RepositoryDesk'))
 const PythonProject = lazy(() => import('./python-project/ProjectDialog'))
@@ -650,6 +651,19 @@ function ProjectView({
                   ))}
                 </div>
                 <SymbolBar nav={symbols} />
+                {active && supported(active.path) && !busy && !checking && !symbols.dialog && (
+                  <Suspense fallback={null}>
+                    <AltType
+                      workspace={workspace}
+                      source={active}
+                      lease={project.lease}
+                      idle={() =>
+                        checker.current?.busy ? undefined : (checker.current ??= new CompilerSession())
+                      }
+                      open={(point) => symbols.launch('hover', undefined, point)}
+                    />
+                  </Suspense>
+                )}
                 {active && (
                   <EditorActions
                     workspace={workspace}

@@ -6,6 +6,8 @@ declare module 'virtual:lingyuan-compiler' {
     SourceFile,
     Node,
     DefinitionInfoAndBoundSpan,
+    ImplementationLocation,
+    QuickInfo,
     RenameInfo,
     RenameLocation,
     NavigationTree,
@@ -41,6 +43,16 @@ declare module 'virtual:lingyuan-compiler' {
   ): RenameInfo
   export function getTouchingPropertyName(file: SourceFile, position: number): Node
   export function getTokenAtPosition(file: SourceFile, position: number): Node
+  export function implementationsFor(
+    program: Program,
+    file: SourceFile,
+    position: number,
+  ): ImplementationLocation[] | undefined
+  export function hintFor(
+    program: Program,
+    file: SourceFile,
+    node: Node,
+  ): (Pick<QuickInfo, 'displayParts' | 'documentation' | 'tags'> & { symbolKind: string }) | undefined
   export function isStringLiteralLike(node: Node): boolean
   export function outlineFor(file: SourceFile): NavigationTree
   export function symbolsFor(program: Program, query: string, limit: number): NavigateToItem[]

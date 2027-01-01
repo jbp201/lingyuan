@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, X } from 'lucide-react'
 import { IconButton } from '../ui/primitives'
 import type { CompilerSession } from './compiler/client'
 import { supported, spotKey, type SymbolMode, type Symbols, type SymbolSpot } from './compiler/protocol'
 import type { CodeWorkspace, CodeState, BufferTab } from './workspace'
+import { verifySpot } from './compiler/saved-symbol'
 
 type Place = { path: string; line: number; column: number; length?: number }
 type Open = (path: string, line?: number, column?: number, length?: number, expected?: string) => void
@@ -28,6 +29,9 @@ export function useSymbolNavigation(
   const [past, behind] = useState<Place[]>([])
   const [future, ahead] = useState<Place[]>([])
   const [trail, store] = useState<Trail>()
+  const verifying = useRef<AbortController | undefined>(undefined)
+  const cancelStep = () => verifying.current?.abort()
+  useLayoutEffect(() => cancelStep, [workspace, state.project?.lease, trail, dialog])
   const active = workspace.active
   const hasSources = useMemo(() => state.files.some((file) => supported(file.path)), [state.files])
   const hasCode = hasSources || state.tabs.some((tab) => supported(tab.path))
@@ -43,12 +47,14 @@ export function useSymbolNavigation(
       length: range && range.fromLine === range.toLine ? range.text.length : 0,
     }
   }
-  function launch(mode: SymbolMode = 'outline', seed?: string) {
+  function launch(mode: SymbolMode = 'outline', seed?: string, point?: Place) {
     if (!enabled) return
+    cancelStep()
     const source = supportedFile ? active : undefined
+    if (point && point.path !== source?.path) return
     show({
       source,
-      point: here() ?? { path: '', line: 1, column: 1 },
+      point: point ?? here() ?? { path: '', line: 1, column: 1 },
       initial: source ? mode : 'project',
       seed: seed?.trim().slice(0, 160),
       compiler: compiler(),
@@ -67,7 +73,10 @@ export function useSymbolNavigation(
       behind(tail(past, origin))
       ahead([])
     }
-    if ((result.mode === 'references' || result.mode === 'definition') && result.rows.length > 1) {
+    if (
+      (result.mode === 'references' || result.mode === 'definition' || result.mode === 'implementation') &&
+      result.rows.length > 1
+    ) {
       const index = result.rows.findIndex((row) => spotKey(row) === spotKey(spot))
       store({ result, index: Math.max(0, index), text })
     } else store(undefined)
@@ -75,6 +84,7 @@ export function useSymbolNavigation(
     open(spot.path, spot.line, spot.column, spot.length, text.get(spot.path))
   }
   function back() {
+    cancelStep()
     const prior = past.at(-1)
     if (!prior) return
     behind(past.slice(0, -1))
@@ -82,6 +92,7 @@ export function useSymbolNavigation(
     open(prior.path, prior.line, prior.column, prior.length)
   }
   function forward() {
+    cancelStep()
     const next = future.at(-1)
     if (!next) return
     ahead(future.slice(0, -1))
@@ -90,11 +101,27 @@ export function useSymbolNavigation(
   }
   function step(delta: number) {
     if (!trail) return
+    cancelStep()
     const rows = trail.result.rows
     const index = (trail.index + delta + rows.length) % rows.length
     const row = rows[index]
-    store({ ...trail, index })
-    open(row.path, row.line, row.column, row.length, trail.text.get(row.path))
+    const locate = () => {
+      store({ ...trail, index })
+      open(row.path, row.line, row.column, row.length, trail.text.get(row.path))
+    }
+    if (!row.savedVersion) return locate()
+    if (!state.project) return
+    const control = (verifying.current = new AbortController())
+    void verifySpot(workspace, state.project.lease, row, control.signal).then(
+      () => {
+        if (!control.signal.aborted && workspace.active === active) locate()
+      },
+      (reason) => {
+        if (control.signal.aborted) return
+        store(undefined)
+        workspace.notice(reason)
+      },
+    )
   }
   useEffect(() => {
     if (!trail) return
@@ -112,6 +139,9 @@ export function useSymbolNavigation(
     else if (!enabled) return false
     else if (key === 'o' && ctrl && event.shiftKey && !event.altKey) launch('outline')
     else if (key === 'o' && ctrl && event.altKey) launch('project')
+    else if (supportedFile && key === 'f12' && !event.shiftKey && ctrl && !event.altKey)
+      launch('implementation')
+    else if (supportedFile && key === 'f12' && !event.shiftKey && !ctrl && event.altKey) launch('hover')
     else if (!supportedFile || ctrl || event.altKey) return false
     else if (key === 'f12') launch(event.shiftKey ? 'references' : 'definition')
     else if (key === 'f2' && !event.shiftKey) launch('rename')
@@ -169,8 +199,12 @@ export function SymbolBar({ nav }: { nav: ReturnType<typeof useSymbolNavigation>
           >
             <span>{trail.result.name}</span>
             <small>
-              {trail.result.mode === 'references' ? '引用' : '定义'} {trail.index + 1} /{' '}
-              {trail.result.rows.length}
+              {trail.result.mode === 'references'
+                ? '引用'
+                : trail.result.mode === 'implementation'
+                  ? '实现'
+                  : '定义'}{' '}
+              {trail.index + 1} / {trail.result.rows.length}
             </small>
           </button>
           <IconButton label="上一处符号位置" size={15} icon={ArrowUp} onClick={() => nav.step(-1)} />

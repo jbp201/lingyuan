@@ -1,10 +1,15 @@
 import type { FileSnapshot, SourceFile } from '../contracts'
 import type { CodeWorkspace } from '../workspace'
 import { parentPath, utf8 } from '../files'
+import { maySearch } from '../find/glob'
 import { inFolder, supported, type Scope } from './protocol'
 
 export type ProjectSources = Awaited<ReturnType<typeof projectSources>>
-export type SymbolScan = { progress: (loaded: number, total: number) => void; preferred?: string }
+export type SymbolScan = {
+  progress: (loaded: number, total: number) => void
+  preferred?: string
+  localOnly?: boolean
+}
 
 // The worker never receives a file-system bridge. It can only request an exact relative path
 // from this invocation's source list. Agent checks use persisted text and ignore private drafts.
@@ -35,7 +40,8 @@ export async function projectSources(
   tabs.set(active.path, active)
   const files = memory ?? inventory.files
   const sizes = new Map(files.map((file) => [file.path, file.size]))
-  const allowed = (path: string) => supported(path) || /^(?:js|ts)config\.json$/i.test(path)
+  const allowed = (path: string) =>
+    (!symbols?.localOnly || maySearch(path)) && (supported(path) || /^(?:js|ts)config\.json$/i.test(path))
   const sources: SourceFile[] = []
   const versions = new Map<string, string | null>()
   const editors = new Map(inventory.tabs.map((tab) => [tab.path, tab]))

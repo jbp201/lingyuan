@@ -1,4 +1,5 @@
 import type { AuditEntry } from '../../engine/contracts'
+import type { TypeHint } from '../compiler/protocol'
 import { actions, pathOf, type LookupAction } from './schema'
 
 export const maxLocations = 12
@@ -11,6 +12,8 @@ export type Location = { path: string; line: number; column: number; length?: nu
 const labels = {
   candidate: '候选',
   definition: '定义',
+  hover: '类型',
+  implementation: '实现',
   alias: '别名',
   read: '读取',
   write: '写入',
@@ -22,6 +25,24 @@ export type SavedLocation = Location & { version: string; label: string; symbol?
 export interface Page {
   action: LookupAction
   rows: SavedLocation[]
+  hover?: TypeHint
+}
+
+// Keep the annotation on the page, not in the version-bound link target.
+// Only plain text already present in this short, local receipt is displayed.
+function readHint(value: unknown): TypeHint | undefined {
+  if (!value || typeof value !== 'object') return
+  const { signature, documentation, tags, limited } = value as TypeHint
+  const valid = (s: unknown, limit: number) =>
+    typeof s === 'string' && s.length > 0 && s.length <= limit && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(s)
+  if (
+    !valid(signature, 440) ||
+    (documentation !== undefined && !valid(documentation, 390)) ||
+    (tags !== undefined &&
+      (!Array.isArray(tags) || tags.length > 4 || !tags.every((tag) => valid(tag, 110))))
+  )
+    return
+  return { signature, documentation, tags, limited: limited === true }
 }
 
 // Keep only the project id and one revision per distinct file on this device.
@@ -52,7 +73,7 @@ export function locations(step: AuditEntry, project: string): Page | undefined {
     if (versions.length > maxPaths || !versions.every((v) => localId.test(v))) return
     // A small model's context budget may clip a reply. Partial JSON and older
     // receipts are still readable in the trace, but have no navigation action.
-    const { action, source, rows } = JSON.parse(step.result)
+    const { action, source, rows, hover } = JSON.parse(step.result)
     if (
       source !== 'saved' ||
       !actions.includes(action) ||
@@ -93,7 +114,12 @@ export function locations(step: AuditEntry, project: string): Page | undefined {
         code: coordinate(code) ? code : undefined,
       })
     }
-    if (known.size === versions.length) return { action, rows: selected }
+    if (known.size === versions.length)
+      return {
+        action,
+        rows: selected,
+        hover: action === 'hover' && rows[0]?.role === 'hover' ? readHint(hover) : undefined,
+      }
   } catch {
     return
   }

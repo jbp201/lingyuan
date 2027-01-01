@@ -13,6 +13,7 @@ import {
   getRenameInfo,
   getTokenAtPosition,
   getTouchingPropertyName,
+  implementationsFor,
   identifierName,
   isIdentifier,
   isPrivateIdentifier,
@@ -28,6 +29,7 @@ import {
 import type { Issue } from '../syntax'
 import { nameProblem, offsetMap, renameFiles, type RenameFile } from './rename'
 import { identify } from '../lookup/identify'
+import { typeHint } from './type-hint'
 import {
   spotKey,
   supported,
@@ -342,7 +344,13 @@ export function lookup(env: Environment, query: SymbolQuery): Symbols {
   }
   let position: number
   if ('lookup' in query) {
-    const resolution = identify(file, program, query.lookup, (line, column) => locate(file, line, column))
+    const resolution = identify(
+      file,
+      program,
+      query.lookup,
+      (line, column) => locate(file, line, column),
+      query.mode === 'hover',
+    )
     if ('matches' in resolution) {
       answer.name = query.lookup.symbol ?? ''
       answer.ambiguous = resolution.matches.length > 0
@@ -363,6 +371,13 @@ export function lookup(env: Environment, query: SymbolQuery): Symbols {
     position = resolution.position
   } else position = locate(file, query.line, query.column)
   const token = getTouchingPropertyName(file, position)
+  if (
+    (query.mode === 'hover' || query.mode === 'implementation') &&
+    ((!isIdentifier(token) && !isPrivateIdentifier(token)) ||
+      position < token.getStart(file) ||
+      position > token.end)
+  )
+    throw Error('此处没有相符标识符，请把光标放在名称上。')
   const raw = token.getText(file)
   answer.name = raw.slice(0, 180)
   const definition = getDefinitionAndBoundSpan(program, file, position)
@@ -384,6 +399,51 @@ export function lookup(env: Environment, query: SymbolQuery): Symbols {
     Number(b.path === pathOf(file.fileName)) - Number(a.path === pathOf(file.fileName)) ||
     a.path.localeCompare(b.path) ||
     a.start - b.start
+  if (query.mode === 'hover') {
+    const info = typeHint(program, file, token)
+    const defs = definition?.definitions ?? []
+    answer.unbound = !info && !defs.length
+    if (info?.hover) {
+      answer.hover = info.hover
+      answer.kind = info.kind
+      add(
+        file.fileName,
+        { start: token.getStart(file), length: token.getWidth(file) },
+        { role: 'hover', kind: info.kind },
+        1,
+      )
+    } else notes.push(info ? '部分类型信息可能含有敏感内容，已省略。' : '此位置没有可解析的类型说明。')
+    for (const d of defs) add(d.fileName, d.textSpan, { kind: d.kind, role: 'definition' }, 8)
+    if (answer.truncated) notes.push('声明位置较多，仅列出前面的结果。')
+    if (info?.hover && rows.length === 1 && defs.length && !defs.some((d) => editable(d.fileName)))
+      notes.push('此处使用内置或外部类型，项目内没有对应定义。')
+    return answer
+  }
+  if (query.mode === 'implementation') {
+    const collect = (at: SourceFile, pos: number) => {
+      for (const impl of implementationsFor(program, at, pos) ?? []) {
+        const name = impl.fileName
+        if (!editable(name) || program.getSourceFile(name)?.isDeclarationFile) continue
+        add(name, impl.textSpan, { kind: impl.kind, role: 'implementation' }, MAX_REFERENCES)
+      }
+    }
+    collect(file, position)
+    // A local import alias can have no implementations of its own. Follow
+    // an unambiguous compiler-resolved declaration, never a text search.
+    const defs = definition?.definitions ?? []
+    if (!rows.length && defs.length === 1 && editable(defs[0].fileName)) {
+      const target = program.getSourceFile(defs[0].fileName)
+      const at = defs[0].textSpan.start
+      if (target && (target !== file || at !== position)) {
+        const name = getTokenAtPosition(target, at)
+        if (isIdentifier(name) || isPrivateIdentifier(name)) collect(target, at)
+      }
+    }
+    if (!rows.length) notes.push('未找到项目内可定位的实现。可查定义或引用，动态实现可能无法解析。')
+    if (answer.truncated) notes.push('实现位置过多，仅列出前 ' + MAX_REFERENCES + ' 处。')
+    rows.sort(order)
+    return answer
+  }
   if (query.mode === 'definition') {
     const defs = definition?.definitions ?? []
     for (const d of defs) add(d.fileName, d.textSpan, { kind: d.kind, role: 'definition' }, MAX_REFERENCES)
