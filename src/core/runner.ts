@@ -1888,6 +1888,7 @@ export function forkThread(thread: Thread, entry?: string) {
         ? { ...thread.workspace, access: thread.workspace.access === 'read' ? 'read' : 'ask' }
         : undefined,
     usePriorMaterials: thread.usePriorMaterials,
+    historyRange: thread.historyRange,
     knowledgeIds: thread.knowledgeIds,
     chatBinding: thread.origin ? undefined : thread.chatBinding,
     entries: parts.map((m) => ({

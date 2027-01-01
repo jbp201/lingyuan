@@ -99,6 +99,7 @@ import { smart } from '../method-match/choice'
 import { chooseAccess, fileAccess } from '../core/file-access'
 import TurnEditNotice from './TurnEditNotice'
 import { ContextPanel, inspectContext } from './ContextPanel'
+import { rangeNames } from '../conversation-context/policy'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import { chooseFiles as chooseProjectFiles, choosePaper, chooseSide } from '../writing/state'
@@ -1108,7 +1109,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         </button>
       )}
       {(localChat ||
-        (!!thread?.localContext && !isRemote) ||
+        (!!(thread?.localContext || thread?.historyRange) && !isRemote) ||
         role ||
         space ||
         loading ||
@@ -1117,10 +1118,10 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         linked ||
         (web && web !== 'off')) && (
         <div className="compose-chips">
-          {thread?.localContext && !isRemote && (
+          {(thread?.localContext || thread?.historyRange) && !isRemote && (
             <button className="chip" title="核对将带入的摘录和消息" onClick={() => inspectContext(thread)}>
               <Layers3 size={14} />
-              上下文摘录
+              {thread.historyRange ? rangeNames[thread.historyRange] : '上下文摘录'}
             </button>
           )}
           {linked && (

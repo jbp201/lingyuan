@@ -3,7 +3,7 @@ import { account } from '../core/models'
 import { useProjectChat } from '../core/project-chat'
 import type { Thread } from '../core/types'
 import { checkpoint } from './extract'
-import { occupied } from './policy'
+import { occupied, type HistoryRange } from './policy'
 import { clearGoals } from './goals'
 
 export function activeThread(thread: Thread) {
@@ -33,6 +33,7 @@ function editable(owner: string, base: Thread) {
   if (
     live.entries !== base.entries ||
     live.localContext !== base.localContext ||
+    live.historyRange !== base.historyRange ||
     live.project !== base.project ||
     live.workspace?.id !== base.workspace?.id ||
     live.private !== base.private
@@ -40,9 +41,15 @@ function editable(owner: string, base: Thread) {
     throw Error('对话已更新。请重新打开上下文，核对最新范围。')
   return live
 }
+export function setHistoryRange(owner: string, base: Thread, range?: HistoryRange) {
+  const live = editable(owner, base)
+  if (live.historyRange === range) return
+  patchThread(live.id, () => ({ historyRange: range, goalRelay: clearGoals(live) }))
+  void saveLocal().catch(() => {})
+}
 export function setGoalRelay(owner: string, base: Thread, enabled: boolean) {
   const live = editable(owner, base)
-  if (live.localContext || live.private || live.goalRelay !== base.goalRelay)
+  if (live.localContext || live.historyRange || live.private || live.goalRelay !== base.goalRelay)
     throw Error('当前接续范围已变化，请重新打开上下文。')
   patchThread(live.id, () => ({ goalRelay: enabled ? undefined : { off: true } }))
   void saveLocal().catch(() => {})
@@ -52,6 +59,6 @@ export function applyContext(owner: string, base: Thread, text?: string) {
   const localContext = text === undefined ? undefined : checkpoint(live, text, id(), Date.now())
   // No message, timestamp or sync event. Profile.save persists the thread
   // header in the same account's encrypted local transaction as other fields.
-  patchThread(live.id, () => ({ localContext, goalRelay: clearGoals(live) }))
+  patchThread(live.id, () => ({ localContext, historyRange: undefined, goalRelay: clearGoals(live) }))
   void saveLocal().catch(() => {}) // saveLocal reports write failure and retains its dirty flag.
 }

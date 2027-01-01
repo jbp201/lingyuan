@@ -266,16 +266,30 @@ export async function runAgent(
       const started = Date.now()
       const receipt: Round = { round, model, startedAt: started, elapsedMs: 0, finish: '' }
       if (options.measureContext) {
-        // Chat puts its system message first. Only count reasoning that
-        // reached the wire, excluding the current task's tool exchanges.
-        const priorReasoning =
-          protocol === 'chat' && Array.isArray(packet.messages)
-            ? packet.messages.slice(1, 1 + prompt.measure.included).filter((m) => !!m.reasoning_content)
-                .length
-            : 0
+        // Chat sends a system message, the selected history, the active
+        // question and then complete groups of tool calls. Count only the
+        // actual fields on the wire, separately for past turns and this task.
+        let priorReasoning = 0,
+          previous = 0,
+          task = 0
+        if (protocol === 'chat' && Array.isArray(packet.messages)) {
+          for (const [index, row] of packet.messages.entries()) {
+            if (
+              row?.role !== 'assistant' ||
+              typeof row.reasoning_content !== 'string' ||
+              !row.reasoning_content
+            )
+              continue
+            if (index <= prompt.measure.included) {
+              priorReasoning++
+              previous += row.reasoning_content.length
+            } else task += row.reasoning_content.length
+          }
+        }
         receipt.context = {
           ...prompt.measure,
           priorReasoning,
+          ...((previous || task) && { reasoningChars: { prior: previous, task } }),
           ...(pending && {
             toolGroups: {
               included: tools.size,

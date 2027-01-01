@@ -39,6 +39,7 @@ function boundary(t: Thread, q: ChatEntry, { owner, binding }: Target) {
     t.private ||
     t.origin ||
     t.historyGaps?.length ||
+    t.historyRange ||
     t.localContext ||
     t.goalRelay?.off ||
     t.archived ||

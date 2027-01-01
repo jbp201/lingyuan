@@ -16,6 +16,29 @@ import {
 import { Modal, Row, Toggle, Spinner, errorCaption } from './primitives'
 import './task-usage.css'
 
+function cacheShare(lines: ReturnType<typeof taskCharges>) {
+  let input = 0,
+    read = 0,
+    reported = 0
+  for (const { r, duplicate } of lines) {
+    if (
+      duplicate ||
+      !r.input ||
+      typeof r.cached !== 'number' ||
+      !Number.isSafeInteger(r.input) ||
+      !Number.isSafeInteger(r.cached) ||
+      r.cached < 0 ||
+      r.cached > r.input ||
+      (!r.cacheReported && !r.cached)
+    )
+      continue
+    input += r.input
+    read += r.cached
+    reported++
+  }
+  return input > 0 && read > 0 ? { input, read, reported } : undefined
+}
+
 interface Props {
   target: ScopeKey
   title: string
@@ -40,6 +63,7 @@ export default function TaskUsage({ target, title, close }: Props) {
   const byPlan = 'thread' in target && !!target.plan
   const list = focus ? rows.filter((r) => (byPlan ? r.planSection?.id : r.thread) === focus) : rows
   const grouped = chargeSummary(list, costs)
+  const cache = cacheShare(list)
   const pending = list.filter((a) => a.eligible && !costs.has(a.r.id))
   const names = new Map<string, string>()
   for (const row of byPlan ? [...rows].reverse() : rows) {
@@ -172,6 +196,16 @@ export default function TaskUsage({ target, title, close }: Props) {
               </small>
             </div>
           </div>
+          {cache && (
+            <details className="ly-charge-cache">
+              <summary>输入缓存命中 {Math.round((cache.read * 1000) / cache.input) / 10}%</summary>
+              <p>
+                按 {cache.reported} / {list.length} 轮已报缓存数据的请求统计。{count(cache.input)} 个输入
+                Token 中，有 {count(cache.read)}{' '}
+                个命中缓存。多轮工具调用可能会重复带入材料。缓存计费依模型服务而定。
+              </p>
+            </details>
+          )}
           {grouped.station > 0 && (
             <div className="ly-charge-lookup">
               <div className="row wrap spread">
@@ -300,7 +334,7 @@ export default function TaskUsage({ target, title, close }: Props) {
                           [
                             ['输入', r.input],
                             ['输出', r.output],
-                            ['缓存', r.cached],
+                            ['缓存', r.cacheReported === false ? undefined : r.cached],
                             ['思考', r.thinking],
                           ] as const
                         ).map(([name, value]) =>

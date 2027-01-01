@@ -16,7 +16,7 @@ import {
 } from './inspect'
 import Continuity from './Continuity'
 import GoalInfo, { type GoalActions } from './GoalInfo'
-import { number } from './policy'
+import { number, rangeNames } from './policy'
 
 export function LocalMeter({ measure, real = false }: { measure: ContextMeasure; real?: boolean }) {
   const { limit, used, fixed, current, history, materials, note } = measure
@@ -300,6 +300,7 @@ export function Review({
       <LocalMeter measure={m} real={real} />
       <small>
         {real ? '按当时的请求内容折算。' : '按首个请求估算。'}
+        {real && source.range && '当时选择「' + rangeNames[source.range] + '」。'}
         {real
           ? ''
           : report.ordinary
@@ -368,8 +369,16 @@ export function Review({
       )}
       {!!m.priorReasoning && (
         <p className="ly-cctx-warning">
-          此请求还带入了 {m.priorReasoning} 条过往回答的思考字段，正文在此隐藏。整理后不会沿用历史思考字段。
+          此请求带入 {m.priorReasoning} 条旧回答的思考字段
+          {m.reasoningChars?.prior ? '，共 ' + number(m.reasoningChars.prior) + ' 字符' : ''}。选「最近 3
+          轮」或「不带上文」可停用历史思考。
         </p>
+      )}
+      {!!m.reasoningChars?.task && (
+        <small>
+          当前任务的连续工具调用还带入了 {number(m.reasoningChars.task)}{' '}
+          个思考字段字符。保留这些内容是为了让模型接着处理同一件事。
+        </small>
       )}
       {rows?.some((r) => r.hidden && r.state === 'kept') && (
         <p className="ly-cctx-warning">

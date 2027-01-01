@@ -254,6 +254,7 @@ function thread(r: Bag, attachments: boolean): Thread {
     ...header(r),
     entries: remapPlans(entries, ids),
     usePriorMaterials: r.usePriorMaterials !== false,
+    historyRange: r.historyRange === 'recent' || r.historyRange === 'single' ? r.historyRange : undefined,
     project: ref(r.project),
     pinned: r.pinned === true,
     archived: r.archived === true,

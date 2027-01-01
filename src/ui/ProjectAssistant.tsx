@@ -44,6 +44,7 @@ import { markSeen } from '../core/activity'
 import type { CodeWorkspace } from '../code/workspace'
 import { chooseSide } from '../writing/state'
 import { ContextPanel, inspectContext } from './ContextPanel'
+import { rangeNames } from '../conversation-context/policy'
 import { pending, hasQueue } from '../core/prompt-queue'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
@@ -638,9 +639,9 @@ export function ProjectAssistant({
               </button>
             </div>
           )}
-          {t?.localContext && (
+          {(t?.localContext || t?.historyRange) && (
             <button type="button" className="text-btn ly-pa-source" onClick={() => inspectContext(t)}>
-              上下文摘录
+              {t.historyRange ? rangeNames[t.historyRange] : '上下文摘录'}
             </button>
           )}
           {draft.location && (

@@ -1,6 +1,6 @@
 import type { Attachment, Binding, ChatEntry, ComposerMode, Thread } from '../core/types'
 import type { ContextMeasure, Mode, Protocol, Round, StationSnapshot, WebMode } from '../engine/contracts'
-import { inputForTurn } from '../core/history'
+import { inputForTurn, unanswered } from '../core/history'
 import { modeForDraft, requestRoute } from '../core/task-mode'
 import { buildPrompt, clip } from '../engine/context'
 import { webCapability } from '../engine/web-sources'
@@ -109,9 +109,13 @@ function ledger(
         : state === 'other'
           ? !entry.text.trim()
             ? '无正文'
-            : source.noteId
-              ? '未构成可用问答'
-              : '状态或来源不符'
+            : source.range
+              ? '未在所选上文范围内'
+              : unanswered(entry, log[i + 1])
+                ? '未完成的提问'
+                : source.noteId
+                  ? '未构成可用问答'
+                  : '状态或来源不符'
           : entry.plan || entry.questions?.some((q) => q.answer)
             ? source.noteId
               ? '仅正文'

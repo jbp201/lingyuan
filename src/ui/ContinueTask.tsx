@@ -2,6 +2,7 @@ import { maskText } from '../shared/credential-preview'
 import { useState } from 'react'
 import { ArrowUpRight, ClipboardList, RotateCcw } from 'lucide-react'
 import { priorRequest, resumeText } from '../core/recovery'
+import { unanswered } from '../core/history'
 import { openThread, saveAside, show, short, scope, threadById, toast, ui, warn } from '../core/app'
 import { selectConversation, useConversationModel } from '../core/conversation-model'
 import { modelTarget, isModelTarget } from '../core/quick-binding'
@@ -51,8 +52,11 @@ export default function ContinueTask({
   )
   const [text, type] = useState(() => {
     const prior =
-      thread.entries.at(-1)?.id !== answer.id &&
       source?.text &&
+      (thread.entries.at(-1)?.id !== answer.id ||
+        thread.historyRange ||
+        thread.localContext ||
+        unanswered(source, answer)) &&
       !thread.origin &&
       !source.origin &&
       !source.sentBy &&
@@ -86,6 +90,7 @@ export default function ContinueTask({
       priorRequest(t, answer) !== source ||
       t.workspace?.id !== thread.workspace?.id ||
       t.project !== thread.project ||
+      t.historyRange !== thread.historyRange ||
       (fromShelf ? recoveryItem(t)?.key !== answer.id : !isModelTarget(modelTarget(t, !!edit)))
     ) {
       toast('原任务或项目已变化，请重新打开。', 'alert')

@@ -24,7 +24,10 @@ export default function GoalInfo({
   close: () => void
 }) {
   const goals = report?.measure.goals
-  if (!goals?.picked.length && (!actions || thread.private || thread.origin || thread.localContext))
+  if (
+    !goals?.picked.length &&
+    (!actions || thread.private || thread.origin || thread.localContext || thread.historyRange)
+  )
     return null
   const rows = (goals?.picked ?? []).map((point) => {
     const row = report?.rows?.[point.index]

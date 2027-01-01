@@ -1,3 +1,20 @@
+.ly-charge-cache {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+  margin: -3px 0 12px;
+}
+.ly-charge-cache > summary {
+  cursor: pointer;
+  min-height: 34px;
+  font-weight: 560;
+  color: var(--text);
+  line-height: 34px;
+}
+.ly-charge-cache > p {
+  margin: 3px 0 7px;
+  overflow-wrap: anywhere;
+}
 .ly-cost .modal-title p {
   max-height: 3.4em;
   display: -webkit-box;

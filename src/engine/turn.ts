@@ -37,7 +37,8 @@ function readUsage(raw: JsonObject, protocol: Protocol): Usage | undefined {
   if (!Object.keys(raw).length) return undefined
   const inputInfo = object(raw.prompt_tokens_details ?? raw.input_tokens_details)
   const outputInfo = object(raw.completion_tokens_details ?? raw.output_tokens_details)
-  const cached = num(inputInfo.cached_tokens ?? raw.prompt_cache_hit_tokens ?? raw.cache_read_input_tokens)
+  const counter = inputInfo.cached_tokens ?? raw.prompt_cache_hit_tokens ?? raw.cache_read_input_tokens
+  const cached = num(counter)
   const cacheWrite = num(inputInfo.cache_creation_tokens ?? raw.cache_creation_input_tokens)
   const input =
     num(raw.prompt_tokens ?? raw.input_tokens) + (protocol === 'anthropic' ? cached + cacheWrite : 0)
@@ -46,6 +47,7 @@ function readUsage(raw: JsonObject, protocol: Protocol): Usage | undefined {
     input,
     output,
     cached,
+    cacheReported: typeof counter === 'number' && Number.isSafeInteger(counter) && counter >= 0,
     cacheWrite,
     reasoning: num(outputInfo.reasoning_tokens ?? raw.reasoning_tokens),
     total: num(raw.total_tokens) || input + output,

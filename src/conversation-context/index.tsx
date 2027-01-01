@@ -7,9 +7,9 @@ import { useProjectChat } from '../core/project-chat'
 import { ownsComputer, useComputer } from '../computer/session'
 import type { Thread } from '../core/types'
 import { Modal } from '../ui/primitives'
-import { boundary, number, occupied } from './policy'
+import { boundary, number, occupied, rangeNames, type HistoryRange } from './policy'
 import { forecast, modeLabels, type ContextDraft, type PreviewOptions } from './inspect'
-import { applyContext, setGoalRelay } from './session'
+import { applyContext, setGoalRelay, setHistoryRange } from './session'
 import GoalInfo, { type GoalActions } from './GoalInfo'
 import { begin, Editor, noteFor, outdated, type Editing } from './Editor'
 import { Records, Review } from './Report'
@@ -116,6 +116,14 @@ function Inspector({
     if (next === 'compact' && !edit && !busy) reset()
     select(next)
   }
+  function chooseRange(range?: HistoryRange) {
+    try {
+      setHistoryRange(owner, thread, range)
+      report('')
+    } catch (e) {
+      report(safeError(e))
+    }
+  }
   function commit(restore = false) {
     if (!restore && (!edit || !info || info.error)) return
     try {
@@ -168,7 +176,7 @@ function Inspector({
           </button>
           {tab === 'compact' ? (
             <button className="btn primary" type="button" disabled={!canApply} onClick={() => commit()}>
-              应用并继续
+              {thread.historyRange ? '启用摘录并切回连续' : '应用并继续'}
             </button>
           ) : (
             <button
@@ -207,7 +215,32 @@ function Inspector({
                   </span>
                 )}
               </div>
-              {status.state !== 'plain' && (
+              <div className="ly-cctx-range">
+                <div role="group" aria-label="后续提问的上文范围">
+                  {(['all', 'recent', 'single'] as const).map((range) => (
+                    <button
+                      type="button"
+                      key={range}
+                      aria-pressed={(thread.historyRange ?? 'all') === range}
+                      disabled={auth || busy}
+                      onClick={() => chooseRange(range === 'all' ? undefined : range)}
+                    >
+                      {rangeNames[range]}
+                    </button>
+                  ))}
+                </div>
+                <small role="status">
+                  {thread.historyRange === 'single'
+                    ? '本对话后续提问不带历史消息、摘录和旧附件。当前材料、工具和项目约定仍按原设置处理。'
+                    : thread.historyRange === 'recent'
+                      ? '仅选最近三轮可用的本机问答正文，隐藏常见敏感片段和代码块。不带旧附件或历史思考。'
+                      : '按可用空间带入先前问答。切换范围保留消息和草稿。'}
+                  {thread.historyRange && status.state === 'active'
+                    ? '已有摘录已暂停，切回连续即可恢复。'
+                    : ''}
+                </small>
+              </div>
+              {status.state !== 'plain' && (!thread.historyRange || status.state === 'invalid') && (
                 <section className="ly-cctx-active">
                   <b>{status.note ? '正在使用本机摘录' : '整理记录已失效'}</b>
                   <small>
@@ -253,10 +286,8 @@ function Inspector({
               )}
               <div className="ly-cctx-notes">
                 <p>实际范围随问题、资料、工具和模型方案变化，发送后可逐次回查。</p>
-                {status.state === 'plain' && (
-                  <p>
-                    当前按原规则带入上文。界面隐藏的片段仍可能随原消息发送，同模型历史思考字段也可能随兼容的工具请求带入。
-                  </p>
+                {status.state === 'plain' && !thread.historyRange && (
+                  <p>界面隐藏的片段仍可能随原消息发送。只有同一模型方案和协议才会复用历史思考字段。</p>
                 )}
               </div>
             </>

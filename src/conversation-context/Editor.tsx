@@ -82,7 +82,7 @@ export function Editor({
     if (info.error || !options.binding || locked || stale) return
     try {
       const localContext = checkpoint(thread, info.text, 'preview', 0)
-      return forecast({ ...thread, localContext }, options)
+      return forecast({ ...thread, localContext, historyRange: undefined }, options)
     } catch {
       return
     }

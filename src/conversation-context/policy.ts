@@ -14,10 +14,14 @@ export type LocalContext = {
 
 /** Index ranges refer to the conversation before this question. Do not
  * keep a second copy of the messages, private note or any hidden fields. */
+export type HistoryRange = 'recent' | 'single'
+export const rangeNames = { all: '连续对话', recent: '最近 3 轮', single: '不带上文' } as const
+
 export type ContextSources = {
   version: 1
   user: string
   before: number
+  range?: HistoryRange
   /** The user entry can later grow when a queued supplement is accepted. */
   initialChars?: number
   order: number

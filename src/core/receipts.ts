@@ -31,6 +31,7 @@ export type Receipt = {
   input?: number
   output?: number
   cached?: number
+  cacheReported?: boolean
   thinking?: number
   estimate?: number
 }
@@ -122,6 +123,7 @@ function toReceipt(r: Round, result: RunResult, at: number, route: Route, s?: St
     input: r.usage?.input,
     output: r.usage?.output,
     cached: r.usage?.cached,
+    cacheReported: r.usage?.cacheReported,
     thinking: r.usage?.reasoning,
   }
   if (s && route.kind === 'station' && s.profile && s.profile.id === route.accountId) {

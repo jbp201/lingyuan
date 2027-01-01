@@ -4,6 +4,7 @@ import {
   boundary,
   excerpt,
   pairs,
+  protectedTurn,
   sources,
   usable,
   type Boundary,
@@ -51,12 +52,22 @@ function eligible(m: ChatEntry) {
   )
 }
 
+// A failed prompt without an answer must never stand in for a completed
+// exchange. ContinueTask explicitly prepares the selected earlier request.
+export function unanswered(question: ChatEntry, answer?: ChatEntry) {
+  return (
+    question.role === 'user' &&
+    answer?.role === 'assistant' &&
+    (answer.state === 'failed' || (answer.state === 'stopped' && !eligible(answer)))
+  )
+}
+
 // The compose panel and the engine agree on which earlier texts are eligible.
 // A more recent "this turn only" copy also hides an earlier copy of the same source.
 export function earlierMaterials(source: ChatEntry[] | Thread, current: Attachment[]): EntryFile[] {
   // While using a local recap, references come from the reviewed note
   // and deliberately chosen files, never automatically reused attachments.
-  if (!Array.isArray(source) && source.localContext) return []
+  if (!Array.isArray(source) && (source.localContext || source.historyRange)) return []
   const log = Array.isArray(source) ? source : source.entries
   if (current.some((f) => f.analysis)) return []
   const seen = new Set(current.map((f) => f.id))
@@ -65,6 +76,10 @@ export function earlierMaterials(source: ChatEntry[] | Thread, current: Attachme
   for (let i = log.length - 1, turns = 0; i >= 0 && turns < 10 && count + results.length < 10; i--) {
     const m = log[i]
     if (!eligible(m)) continue
+    if (unanswered(m, log[i + 1])) {
+      for (const f of m.attachments ?? []) seen.add(f.id)
+      continue
+    }
     turns++
     for (const f of m.attachments ?? []) {
       if (seen.has(f.id)) continue
@@ -86,9 +101,20 @@ export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, mode
   )
   const b: Boundary = thread ? boundary(thread, at) : { state: 'plain', cut: 0 }
   const local = !!thread && !blocked(thread, user)
+  const range = thread?.historyRange
   const positions: number[] = []
-  if (b.state === 'plain') {
-    for (let i = 0; i < at; i++) if (eligible(log[i])) positions.push(i)
+  if (range) {
+    if (range === 'recent' && local && b.state !== 'invalid') {
+      const turns = pairs(log, b.cut, at)
+      for (let i = turns.length - 1; i >= 0 && positions.length < 6; i--) {
+        const row = turns[i]
+        if (row.reason || !usable(excerpt(log[row.user])) || !usable(excerpt(log[row.answer]))) continue
+        positions.unshift(row.user, row.answer)
+      }
+    }
+  } else if (b.state === 'plain') {
+    for (let i = 0; i < at; i++)
+      if (eligible(log[i]) && !unanswered(log[i], i + 1 < at ? log[i + 1] : undefined)) positions.push(i)
   } else if (b.state === 'active' && local) {
     for (const row of pairs(log, b.cut, at)) {
       if (row.reason || !usable(excerpt(log[row.user])) || !usable(excerpt(log[row.answer]))) continue
@@ -96,25 +122,48 @@ export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, mode
     }
   }
   const prior = positions.map((i) => log[i])
-  const recap = b.state !== 'plain'
-  const contextNote = local && b.note ? b.note.text : undefined
+  const recap = b.state !== 'plain' || !!range
+  const contextNote = local && !range && b.note ? b.note.text : undefined
   // Leading orphan answers are ignored by the engine's turn grouping.
   const first = prior.findIndex((m) => m.role === 'user')
   const contextSources = local
-    ? sources(log, user.id, at, first < 0 ? [] : positions.slice(first), b)
+    ? {
+        ...sources(
+          log,
+          user.id,
+          at,
+          first < 0 ? [] : positions.slice(first),
+          range ? { ...b, note: undefined } : b,
+        ),
+        ...(range && { range }),
+      }
     : undefined
   const files = (user.attachments ?? []).filter((f) => !f.analysis)
-  const messages = [...prior, user].map((m) => ({
+  const messages = [...prior, user].map((m, i) => ({
     role: m.role,
     content: recap && m.id !== user.id ? excerpt(m) : forFollowUp(m),
-    reasoning: !recap && m.role === 'assistant' && m.model === model ? m.thinking : undefined,
+    reasoning:
+      !recap &&
+      m.role === 'assistant' &&
+      m.model === model &&
+      user.bindingId &&
+      m.requestProtocol &&
+      m.requestProtocol === user.requestProtocol &&
+      i > 0 &&
+      positions[i] === positions[i - 1] + 1 &&
+      prior[i - 1].role === 'user' &&
+      prior[i - 1].bindingId === user.bindingId &&
+      !protectedTurn(m) &&
+      !protectedTurn(prior[i - 1])
+        ? m.thinking
+        : undefined,
     images: m.id === user.id ? files.flatMap((f) => (f.image ? [f.image] : [])) : undefined,
   }))
   const explicit = selectedTexts(log, user.planStep)
   const attached: EntryFile[] = files.filter((f) => f.text).map((file) => ({ entry: user.id, file }))
   if (user.planStep) for (const file of explicit) attached.push({ entry: user.planStep.origin, file })
   if (!recap && carry && user.usePriorMaterials !== false)
-    attached.push(...earlierMaterials(prior, [...(user.attachments || []), ...explicit]))
+    attached.push(...earlierMaterials(log.slice(0, at), [...(user.attachments || []), ...explicit]))
   const materials = attached.map(({ entry, file: f }) => ({
     id: f.id,
     name:

@@ -79,6 +79,7 @@ function capture(thread: Thread, answer: ChatEntry) {
       current.entries === thread.entries &&
       current.private === thread.private &&
       current.usePriorMaterials === thread.usePriorMaterials &&
+      current.historyRange === thread.historyRange &&
       current.knowledgeIds === thread.knowledgeIds &&
       current.effort === thread.effort &&
       !current.origin &&

@@ -282,6 +282,8 @@ export interface Usage {
   input: number
   output: number
   cached: number
+  /** Distinguish a reported zero from providers that returned no cache counter. */
+  cacheReported?: boolean
   cacheWrite?: number
   reasoning: number
   total: number
@@ -329,6 +331,8 @@ export interface ContextMeasure {
   briefs: number
   skipped: number
   priorReasoning?: number
+  /** Sizes only. Never put model reasoning text in a usage receipt. */
+  reasoningChars?: { prior: number; task: number }
   /** Only declaration sizes and counts, never schemas or execution authority. */
   toolGroups?: { included: number; deferred: number; chars: number; fullChars: number }
   /** Sizes of the original text snapshots in [D1, D2, …] order. */
