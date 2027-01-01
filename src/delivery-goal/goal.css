@@ -317,3 +317,80 @@
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   }
 }
+.ly-goal-pack {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  margin-block: -4px;
+}
+.ly-goal-pack:hover {
+  background: var(--accent-soft);
+}
+.ly-goal-package .modal-scroll,
+.ly-goal-package .modal-title > div {
+  min-width: 0;
+}
+.ly-goal-package .footnote {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.ly-goal-members label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 50px;
+  padding: 10px 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ly-goal-members label + label {
+  border-top: 1px solid var(--line);
+}
+.ly-goal-members label:has(input:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.ly-goal-members input {
+  margin: 0;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+.ly-goal-members span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 3px;
+}
+.ly-goal-members small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-goal-package [role='alert'] {
+  color: var(--danger);
+}
+@media (max-width: 490px) {
+  .ly-goal-summary > div:has(.ly-goal-pack) {
+    column-gap: 7px;
+  }
+  .ly-goal-pack {
+    min-height: 40px;
+    min-width: 40px;
+    padding-inline: 5px;
+    margin-block: -6px;
+  }
+}
+@media (max-width: 355px) {
+  .ly-goal-summary > div:has(.ly-goal-pack) > svg,
+  .ly-goal-pack svg {
+    display: none;
+  }
+}

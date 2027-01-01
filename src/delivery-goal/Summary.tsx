@@ -3,7 +3,7 @@ import type { ChatEntry } from '../core/types'
 import { goalNames, receipts, validGoal } from './model'
 import { projectProgress } from './checklist'
 import { officeProgress } from './office'
-import { OfficeRows } from './OfficeRows'
+import { OfficePackage, OfficeRows } from './OfficeRows'
 import './goal.css'
 
 export default function GoalSummary({ entry }: { entry: ChatEntry }) {
@@ -59,6 +59,7 @@ export default function GoalSummary({ entry }: { entry: ChatEntry }) {
         <small>
           已请求 {count} / {spec.limit}
         </small>
+        {office && done && !entry.importedFrom && <OfficePackage entry={entry} />}
       </div>
       {office && spec.office && <OfficeRows kinds={spec.office} progress={office} active={active} />}
       {progress && spec.paths && (

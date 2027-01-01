@@ -1,9 +1,38 @@
-import { ArrowUpRight, Check, CircleAlert, CircleDashed } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
+import { ArrowUpRight, Check, CircleAlert, CircleDashed, FileArchive } from 'lucide-react'
 import { openStudio, toast, useStoreStatus } from '../core/app'
-import type { Artifact } from '../core/types'
+import type { Artifact, ChatEntry } from '../core/types'
+import type { Request } from './pack'
 import { formatName, type OfficeKind, type officeProgress } from './office'
 
 type Progress = ReturnType<typeof officeProgress>
+const PackageDialog = lazy(() => import('./PackageDialog'))
+
+export function OfficePackage({ entry }: { entry: ChatEntry }) {
+  const [request, review] = useState<Request>()
+  return (
+    <>
+      <button
+        className="ly-goal-pack"
+        type="button"
+        aria-label="核对并打包本轮文件"
+        title="核对并打包本轮文件"
+        aria-haspopup="dialog"
+        disabled={!!request}
+        onClick={() => review({ entry, session: useStoreStatus.getState() })}
+      >
+        <FileArchive size={15} aria-hidden />
+        打包
+      </button>
+      {request && (
+        <Suspense fallback={null}>
+          <PackageDialog request={request} close={() => review(undefined)} />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
 const states = {
   pending: '待确认',
   running: '生成中',
