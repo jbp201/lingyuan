@@ -34,7 +34,7 @@
 | 修复后复测 | 在原电脑核对并运行[项目任务](docs/project-tasks.md)，查看退出码与统计，点诊断位置回到源码 |
 | 核对函数 | 点「运行模块 · 用例」选择函数，提交[本机用例](docs/module-cases.md)。改完草稿，可从原记录再次核对 |
 | 记住一项要求 | 在[对话上下文](docs/conversation-context.md)固定本对话要点，发送前核对带入范围 |
-| 审阅两版材料 | [对照旧稿](docs/manuscript-diff.md)的原文、引文、图表，或按编号[对照旧表](docs/sheet-diff.md)并导出变化清单 |
+| 审阅两版材料 | 在科研办公打开现稿，从「灵元工具」[对照旧稿](docs/manuscript-diff.md)，或按编号[对照旧表](docs/sheet-diff.md)并导出变化清单 |
 | 一次交几份文件 | 在[交付目标](docs/delivery-goal.md)勾选 Word、Excel、PPT 或 PDF。想保留修改痕迹时，从「对照旧稿」另存 Word 修订稿 |
 | 写代码、改项目 | [查看项目结构](docs/code-map.md)，[侧栏编辑](docs/project-preview.md)，[定位源码](docs/reply-links.md)，[保存后自检](docs/coding.md)，用 [Git](docs/git.md) 审阅改动 |
 | 只改指定文件 | 用 [交付目标](docs/delivery-goal.md) 限定可写文件，逐份核对回执。进入[对话上下文](docs/conversation-context.md)查看按需加载情况 |

@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  chooseTarget:{"title":"说出要办的事，\n再选操作窗口。","text":"需要在电脑上查看或填表时，可以从草稿选择窗口。先在本机核对目标和范围，准备好再发送。","type":"Windows　选窗　填表","alt":"在灵元 Windows 版选择独立的阅读活动登记窗口","article":"computer","asset":"select-window-local.png"},
+  goalZip:{"title":"这次生成的文件，\n一起另存。","text":"勾选本轮需要的文件，打成一个 ZIP。原附件、对话和之前的作品留在原位。","type":"压缩　另存　ZIP","alt":"在手机深色模式里核对本轮四份文件","article":"delivery-goal","asset":"goal-package.png"},
+  importVersion:{"title":"手里的旧稿，\n直接拿来对照。","text":"在科研办公打开现稿，点「灵元工具 → 对照旧稿」。选已有作品或导入文件，保留原件。","type":"Word　正文　版本","alt":"在科研办公直接选择 DOCX、TXT 或 Markdown 作为旧稿","article":"manuscript-diff","asset":"revision-import.png"},
+  compareBefore:{"title":"哪个数变了，\n点回原表查看。","text":"沿用自己的编号，核对每组新增、缺少和变化。点旧表或现表的数值可直接定位，结果也能另存 XLSX。","type":"编号　表格　变化","alt":"手机上按编号对照两份班级人数表 B2 单元格","article":"sheet-diff","asset":"local-sheet-compare.png"},
   offerBundle:{"title":"一份要求，\n几种交付格式。","text":"在对话里写清要做的几份材料，点「按清单交付」核对格式和请求上限。也可以照常发送。","type":"Word　Excel　PPT","alt":"输入框里出现三份文件的清单入口","article":"delivery-goal","asset":"office-bundle-entry.png"},
   bundleOptions:{"title":"先选要交的，\n再逐项核对。","text":"可以选择两到四种格式。不想再提醒模型补做时，关掉「补齐缺少的文件」。","type":"文件　文档　清单","alt":"手机的交付目标勾选 Word、Excel 和 PPT","article":"delivery-goal","asset":"office-bundle-choose.png"},
   trackedWord:{"title":"两版文稿，\n一份修订副本。","text":"对照旧稿后，导出可在 Word 中逐条接受或拒绝的文字修订。副本保留删文，分享前请核对。","type":"文档　修改　审阅","alt":"文稿副本列出两个版本，显示核对结果和删文提醒","article":"manuscript-diff","asset":"tracked-word.png"},
@@ -164,7 +168,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['offerBundle','trackedWord','moduleCheck','effortOnce','askSide','sourceCheck','selectFields'])
+const highlights=new Set(['chooseTarget','offerBundle','goalZip','moduleCheck','trackedWord','effortOnce','sourceCheck'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

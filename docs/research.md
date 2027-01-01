@@ -30,6 +30,15 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.19 的电脑操作入口与独立对照
+
+[DeepSeek Harness 的自动电脑操作](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/computer-use.zh.md)从对话进入应用授权，支持实时预览、操作动画和可选应用授权偏好。灵元本次重点缩短从要求到选窗的路径。Windows 端只使用本人选定窗口开放的可见控件，保留五分钟授权、本机审核和撤销。没有引入常驻应用授权、整屏截取或全局键鼠接管。
+
+- 在开发版离屏 Electron 使用相同的中文填表要求，分别由官方 DeepSeek Flash 和 GPT-PRO 组的 Astra 发起观察与填写。没有向模型提供调用名或字段编号。两组都取得本机核准，独立测试桌面里的 WPF 三个字段分别写入一次，未提交。窗口枚举、前台判定和命中位置使用测试替身。没有在使用者的桌面或第三方业务应用上验证。
+- 快速点击授权页遇到过不可见校验失败。记录显示首帧透明度为零。改为面板直接显示、遮罩淡入后，首帧通过可见性检查。另测「本条不用窗口」，不授权、不调用模型，保留草稿。
+- 科研办公里的[文稿](manuscript-diff.md)和[工作簿](sheet-diff.md)按当前编辑器与保存版本核对。用两份 TXT 回读带标记的 DOCX，用两份 CSV 验证前导零编号、变化清单和新旧单元格定位。未创建对话。
+- 用真实 DeepSeek Flash 制作并在 Windows 端[打包本轮](delivery-goal.md)三份文件。打开 ZIP，分别核对正文、表格公式和演示文稿中的分区值。打包前后模型请求次数不变。
+
 ### 4.18 的完成提醒、办公清单与正文修订
 
 参考 [DeepSeek Harness 的会话阅读设计](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/.agents/notes/archived/feature/2026-10-23-session-reading-memory.zh.md)区分自然阅读和主动提醒。灵元将标记保存在当前设备，在窗口可见且聚焦、消息实际进入阅读区域后确认。切窗、浏览历史、从搜索结果进入、对话菜单遮住结果、同设备从两个通道收到同一进度均单独验证。设备之间不广播已读状态。
