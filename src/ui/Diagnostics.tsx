@@ -14,7 +14,7 @@ import { go, scope, show, useData } from '../core/app'
 import { copyText } from '../core/clipboard'
 import { bindingProblem, useAccount, useBinding } from '../core/models'
 import { platform, readPublic, isAndroid, isDesktop } from '../platform'
-import { clientVersion, latestRelease, site, versionGreater } from '../catalog/release'
+import { clientVersion, latestRelease, site, compareRelease, installedBuild } from '../catalog/release'
 import { useHub } from '../sync/coordinator'
 import { useLocal } from '../sync/local'
 import { useStandby } from '../sync/standby'
@@ -49,8 +49,12 @@ const probes: Probe[] = [
     key: 'release',
     title: '签名更新清单',
     read: async (signal) => {
-      const latest = await latestRelease(signal)
-      return '已验证 ' + latest.version + (versionGreater(latest.version) ? '，可在「版本与更新」下载' : '')
+      const [latest, local] = await Promise.all([latestRelease(signal), installedBuild()])
+      return (
+        '已验证 ' +
+        latest.version +
+        (compareRelease(latest, local) === 'update' ? '，可在「版本与更新」下载' : '')
+      )
     },
   },
 ]

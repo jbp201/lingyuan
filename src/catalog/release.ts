@@ -1,5 +1,5 @@
 import { unpackSignature } from './signed'
-import { readPublic } from '../platform'
+import { isAndroid, platform, readPublic } from '../platform'
 import manifest from '../../package.json'
 export const clientVersion = import.meta.env.VITE_LINGYUAN_VERSION || manifest.version
 export const site = 'https://tonkenbyg.com/lingyuan/'
@@ -40,6 +40,33 @@ export function versionGreater(incoming: string, current = clientVersion) {
   const i = a.findIndex((value, i) => value !== b[i])
   return i >= 0 && a[i] > b[i]
 }
+export type Installed = { version: string; code?: number }
+export const bundledBuild: Installed = {
+  version: clientVersion,
+  code: isAndroid ? manifest.androidVersionCode : undefined,
+}
+export async function installedBuild(): Promise<Installed> {
+  const actual = isAndroid && (await platform.installedBuild?.().catch(() => undefined))
+  return actual && Number.isSafeInteger(actual.code) && actual.code > 0 && validVersion.test(actual.version)
+    ? actual
+    : bundledBuild
+}
+
+/** Android accepts upgrades by the installed variant's code. A repack
+ * with the same human-readable version still needs to appear here. */
+export function compareRelease(incoming: Pick<Release, 'version' | 'versionCode'>, local: Installed) {
+  if (local.code !== undefined) {
+    if (incoming.versionCode > local.code) return 'update'
+    if (incoming.versionCode < local.code) return 'ahead'
+    return 'current'
+  }
+  return versionGreater(incoming.version, local.version)
+    ? 'update'
+    : incoming.version === local.version
+      ? 'current'
+      : 'ahead'
+}
+
 export async function latestRelease(signal: AbortSignal): Promise<Release> {
   const raw = await readPublic(site + 'release.json', signal)
   return verifyRelease(raw)
@@ -49,6 +76,8 @@ export async function verifyRelease(raw: string): Promise<Release> {
   if (
     release.app !== 'lingyuan' ||
     !validVersion.test(release.version) ||
+    !Number.isSafeInteger(release.versionCode) ||
+    release.versionCode < 1 ||
     !Array.isArray(release.files) ||
     !release.files.length ||
     release.files.length > 16 ||

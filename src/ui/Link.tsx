@@ -678,7 +678,7 @@ export default function Link() {
             </div>
           </div>
         )}
-        {down && <DownloadBox close={() => downloads(false)} />}
+        {down && <DownloadBox peer close={() => downloads(false)} />}
         <RequestInbox />
         {showStandby && !!until && <Standby />}
         <div className="row spread ly-link-tabs">

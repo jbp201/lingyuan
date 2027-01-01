@@ -61,6 +61,7 @@ export interface PlatformBridge {
   scanPairing?(): Promise<string>
   findHosts?(): Promise<NearbyHost[]>
   deviceName?(): Promise<string>
+  installedBuild?(): Promise<{ version: string; code: number }>
   onBack?(callback: () => boolean): () => void
   shareFile?(name: string, mime: string, bytes: Uint8Array): Promise<void>
   onShared?(callback: (data: SharePayload) => void): () => void

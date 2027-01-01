@@ -156,6 +156,13 @@ public final class LingyuanPlugin extends Plugin {
         }
     }
 
+    @PluginMethod public void installedBuild(PluginCall call) {
+        JSObject info = new JSObject();
+        info.put("version", BuildConfig.VERSION_NAME);
+        info.put("code", BuildConfig.VERSION_CODE);
+        call.resolve(info);
+    }
+
     @PluginMethod public void deviceName(PluginCall call) {
         String model = Build.MODEL;
         if (!model.toLowerCase(java.util.Locale.ROOT).startsWith(Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT))) {

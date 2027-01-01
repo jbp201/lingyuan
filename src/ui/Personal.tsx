@@ -9,7 +9,7 @@ import {
   GraduationCap,
   Layers3,
   LayoutGrid,
-  Link2,
+  ArrowDownToLine,
   LockKeyhole,
   Monitor,
   MonitorSmartphone,
@@ -29,6 +29,7 @@ import { Field, Modal, Page, Row } from './primitives'
 import { PresenceSettings } from './Presence'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
+import { isAndroid } from '../platform'
 const Diagnostics = lazy(() => import('./Diagnostics'))
 const LoginDevices = lazy(() => import('./LoginDevices'))
 
@@ -40,6 +41,14 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
     binding = useBinding()
   const { instructions, defaultMode, defaultFileAccess } = useData()
   const [expanded, setExpanded] = useState(false)
+  const updates = (
+    <Row
+      icon={ArrowDownToLine}
+      title="版本与更新"
+      note={'灵元 ' + clientVersion}
+      onClick={() => setDownloads(true)}
+    />
+  )
   return (
     <Page title="我的灵元" extra="settings-page">
       {pendingRemoteLogout && (
@@ -60,6 +69,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
           note={binding?.name || '连接灵元账号或使用自己的模型'}
           onClick={() => go('models')}
         />
+        {isAndroid && updates}
         <Row
           icon={Wallet}
           title="使用记录"
@@ -180,12 +190,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
           note="了解哪些数据会被发送"
           onClick={() => show({ activeDialog: 'help' })}
         />
-        <Row
-          icon={Link2}
-          title="版本与更新"
-          note={'灵元 ' + clientVersion}
-          onClick={() => setDownloads(true)}
-        />
+        {!isAndroid && updates}
         {snapshot?.profile && <LogoutRow />}
       </div>
       {expanded && <Preferences close={() => setExpanded(false)} />}

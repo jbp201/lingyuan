@@ -1,3 +1,44 @@
+.ly-android-upgrade {
+  background: var(--panel);
+  padding: 10px 14px 14px;
+  border-radius: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.ly-android-upgrade span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ly-android-upgrade .btn {
+  width: 100%;
+  min-height: 46px;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.45;
+}
+.ly-android-upgrade p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 0;
+}
+.ly-android-peers .download-card {
+  padding: 10px;
+}
+.ly-android-peers .link-row {
+  flex-wrap: wrap;
+}
+.ly-android-peers .link-row .row-icon {
+  display: none;
+}
+.ly-android-peers .row-data {
+  white-space: normal;
+  min-width: 96px;
+}
 .ly-release-direct {
   flex: none;
   min-height: 34px;

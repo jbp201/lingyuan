@@ -61,6 +61,7 @@ type Native = {
   recognizeLayout(options: Transfer): Promise<TextLayout>
   findHosts(): Promise<{ hosts: NearbyHost[] }>
   deviceName(): Promise<{ value: string }>
+  installedBuild(): Promise<{ version: string; code: number }>
   openUrl(options: { url: string }): Promise<void>
   beginFile(options: Transfer & { name: string; mime: string; size: number; mode: FileMode }): Promise<void>
   appendFile(options: FileChunk): Promise<void>
@@ -339,6 +340,7 @@ export const android: PlatformBridge = {
   async deviceName() {
     return (await bridge.deviceName()).value
   },
+  installedBuild: () => bridge.installedBuild(),
   async findHosts() {
     return (await bridge.findHosts()).hosts
   },
