@@ -314,6 +314,17 @@ export function Review({
           : ''}
         字符数包含格式和预留空间，实际用量以服务返回的 Token 为准。
       </small>
+      {real && m.toolGroups && (
+        <small>
+          此次带入 {m.toolGroups.included} 项工具说明，共 {number(m.toolGroups.chars)} 字符。
+          {m.toolGroups.deferred ? '另有 ' + m.toolGroups.deferred + ' 项按需提供。' : ''}
+          {m.toolGroups.fullChars > m.toolGroups.chars
+            ? '与一次带入全部工具相比，本次声明少 ' +
+              number(m.toolGroups.fullChars - m.toolGroups.chars) +
+              ' 字符。'
+            : ''}
+        </small>
+      )}
       <div className="ly-cctx-outcome">
         <b>
           {real ? '带入' : '预计带入'} {number(m.included)} 条上文

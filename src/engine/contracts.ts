@@ -329,6 +329,8 @@ export interface ContextMeasure {
   briefs: number
   skipped: number
   priorReasoning?: number
+  /** Only declaration sizes and counts, never schemas or execution authority. */
+  toolGroups?: { included: number; deferred: number; chars: number; fullChars: number }
   /** Sizes of the original text snapshots in [D1, D2, …] order. */
   materialSizes?: number[]
   /** Short excerpts from whole turns that would otherwise not fit. */
@@ -409,6 +411,9 @@ export type RunEvent = { runId: string; round: number } & (
 )
 export type ReplyDraft = { name: 'create_work' | 'create_files'; args: ToolArgs }
 export interface RunOptions {
+  /** Select a subset of already permitted tools, separately for each request.
+   * A batch cannot make any new tool callable inside that same response. */
+  pendingTool?: (name: string, round: number) => boolean
   /** User additions can only join an already-required follow-up call. */
   supplement?: (round: number) => { text: string; accept: () => boolean } | undefined
   /** Request per-round counts for the local conversation inspector. */

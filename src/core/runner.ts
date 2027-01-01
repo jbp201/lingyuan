@@ -56,6 +56,7 @@ import { openTurnEdits, endTurnEdits, turnMayEdit } from './turn-edits'
 import { remind } from './notifications'
 import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
 import { autoPalette, modeForDraft, requestRoute } from './task-mode'
+import { projectToolsForTurn } from './project-tool-groups'
 import { enableTeam, wantsTeam, consultReceipt } from '../team/consult/contract'
 import { enableRecall, recallInstruction, discreet } from '../project-recall/policy'
 import { recallTool } from '../project-recall/ticket'
@@ -1547,6 +1548,20 @@ async function run(
     const route = user.requestProtocol
       ? { ...binding.route, protocol: user.requestProtocol }
       : binding.route
+    const preparedTools = user.writing
+      ? []
+      : user.planStep
+        ? toolsForStep(tools, user.planStep, materials.length > 0)
+        : focusOutput(autoPalette(tools, user, !!work), user)
+    const selection = projectToolsForTurn(
+      preparedTools,
+      user,
+      !!work?.project && !!access && !windowTask && !thread.origin && !thread.sourceUnavailable,
+    )
+    if (selection.pendingTool)
+      context.push(
+        '需要用到未列出的项目工具时，先用 load_tools 加载对应组，看到正式参数后再调用。加载工具本身不会读取文件或执行命令。',
+      )
     const r = await engine.run(
       {
         id: runId,
@@ -1574,11 +1589,9 @@ async function run(
       },
       {
         signal: control.signal,
-        tools: user.writing
-          ? []
-          : user.planStep
-            ? toolsForStep(tools, user.planStep, materials.length > 0)
-            : forGoal(pythonTurnTools(focusOutput(autoPalette(tools, user, !!work), user)), user),
+        tools:
+          user.writing || user.planStep ? selection.tools : forGoal(pythonTurnTools(selection.tools), user),
+        pendingTool: selection.pendingTool,
         onEvent,
         checkpoint: () => (current() ? saveLocal() : Promise.resolve()),
         verifiedFinish: animation

@@ -103,6 +103,7 @@ export interface Invocation {
   mode: Mode
   signal: AbortSignal
   tools: Map<string, Tool>
+  pendingTool?: (name: string, round: number) => boolean
   approve?: Approve
   publish: (entry: AuditEntry) => void
   checkpoint?: () => Promise<void>
@@ -150,7 +151,13 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
   }
   try {
     check(signal)
-    if (!tool) return finish('error', '当前模式没有此工具，请改用已列出的工具或直接回答。')
+    if (!tool)
+      return finish(
+        'error',
+        env.pendingTool?.(call.name, round)
+          ? '该工具尚未在此轮加载，未执行。请通过 load_tools 准备对应组，等下一轮看到正式声明后再调用。'
+          : '当前模式没有此工具，请改用已列出的工具或直接回答。',
+      )
     const args = argumentsFor(call)
     entry.args = auditArguments(args, secret)
     validate(args, tool.parameters, 'input')

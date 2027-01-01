@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
   read_image: '申请查看项目图片',
   search_files: '准备搜索项目',
   code_lookup: '准备查询代码',
+  load_tools: '按需加载项目工具',
   check_layout: '准备检查网页布局',
   list_files: '准备查看目录',
   run_project: '准备运行请求',

@@ -186,17 +186,25 @@ export async function runAgent(
     validInput(request)
     check(signal)
     const source = options.tools ?? host.tools ?? []
-    const tools = permittedTools(
+    const available = permittedTools(
       request.mode,
       options.onlyReply
         ? source.filter((tool) => tool.name === 'create_work' || tool.name === 'create_files')
         : source,
     )
-    const declarations = options.onlyReply ? [] : declareTools([...tools.values()], request.route.protocol)
+    const pending = options.onlyReply ? undefined : options.pendingTool
+    const complete = options.onlyReply ? [] : declareTools([...available.values()], request.route.protocol)
+    const fullChars = JSON.stringify(
+      pending
+        ? declareTools(
+            [...available.values()].filter((t) => t.name !== 'load_tools'),
+            request.route.protocol,
+          )
+        : complete,
+    ).length
     const transportRequest: RunRequest = options.onlyReply
       ? { ...request, mode: 'chat', web: 'off' }
       : request
-    const toolChars = JSON.stringify(declarations).length
     const maxRounds =
       transportRequest.mode === 'chat'
         ? 1
@@ -226,6 +234,9 @@ export async function runAgent(
       // The pixels are bound to this next send, never appended to history.
       const pictures = approved.splice(0)
       verifyImages(pictures)
+      const tools = pending ? new Map([...available].filter(([name]) => !pending(name, round))) : available
+      const declarations = pending ? declareTools([...tools.values()], request.route.protocol) : complete
+      const toolChars = pending ? JSON.stringify(declarations).length : fullChars
       const prompt = buildPrompt(attempt, history, toolChars, round === maxRounds, pictures.length)
       const packet = payload(transportRequest, prompt, declarations, pictures)
       const body = JSON.stringify(packet)
@@ -259,7 +270,18 @@ export async function runAgent(
             ? packet.messages.slice(1, 1 + prompt.measure.included).filter((m) => !!m.reasoning_content)
                 .length
             : 0
-        receipt.context = { ...prompt.measure, priorReasoning }
+        receipt.context = {
+          ...prompt.measure,
+          priorReasoning,
+          ...(pending && {
+            toolGroups: {
+              included: tools.size,
+              deferred: available.size - tools.size,
+              chars: toolChars,
+              fullChars,
+            },
+          }),
+        }
       }
       const fresh = new Set<string>()
       let lastKind = '',
@@ -347,7 +369,7 @@ export async function runAgent(
           if (
             draft &&
             (draft.name === 'create_work' || draft.name === 'create_files') &&
-            tools.has(draft.name)
+            available.has(draft.name)
           ) {
             const index = result.steps.length
             const publish = (raw: AuditEntry) => {
@@ -366,7 +388,9 @@ export async function runAgent(
                 round,
                 mode: request.mode,
                 signal,
-                tools,
+                // Local extraction uses the pre-authorized file builders. It
+                // never executes a model-supplied hidden tool or a command.
+                tools: available,
                 publish,
                 secret,
                 outputChars: 2048,
@@ -447,6 +471,7 @@ export async function runAgent(
           notify({ type: 'tool', runId: id, round, entry })
         }
         const reply = await invoke(call, {
+          pendingTool: pending,
           onImage: options.imageContextCurrent
             ? (id, image) => {
                 if (approved.length >= 2) throw Error('本次图片核对数量已达上限。')
