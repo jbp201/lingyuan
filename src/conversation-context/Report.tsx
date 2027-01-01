@@ -4,17 +4,28 @@ import { ui, show } from '../core/app'
 import type { ChatEntry, Thread } from '../core/types'
 import type { ContextMeasure, Usage } from '../engine/contracts'
 import { clip } from '../engine/context'
-import { actual, labels, rowNames, rowText, type Report, type Row, type RowState } from './inspect'
+import {
+  actual,
+  labels,
+  rowNames,
+  rowText,
+  questionAt,
+  type Report,
+  type Row,
+  type RowState,
+} from './inspect'
+import Continuity from './Continuity'
 import { number } from './policy'
 
 export function LocalMeter({ measure, real = false }: { measure: ContextMeasure; real?: boolean }) {
   const { limit, used, fixed, current, history, materials, note } = measure
-  const other = Math.max(0, used - fixed - current - materials - history - note)
+  const supplements = measure.continuation?.supplementChars ?? 0
+  const other = Math.max(0, used - fixed - current - materials - history - note - supplements)
   const parts = [
     { k: 'history', name: '上文', size: history },
     { k: 'note', name: '摘录及说明', size: note },
     { k: 'files', name: '文字资料', size: materials },
-    { k: 'current', name: '本轮问题', size: current },
+    { k: 'current', name: supplements ? '问题及补充' : '本轮问题', size: current + supplements },
     { k: 'tools', name: '本轮工具记录', size: other },
     { k: 'fixed', name: '提示及预留', size: fixed },
   ].filter((p) => p.size > 0)
@@ -24,7 +35,9 @@ export function LocalMeter({ measure, real = false }: { measure: ContextMeasure;
       <div className="ly-cctx-line">
         <div>
           <b>{real ? '请求占用' : '预计占用'}</b>{' '}
-          <strong>{percent === 0 && used > 0 ? '<0.1' : percent}%</strong>
+          <strong>
+            {percent === 0 && used > 0 ? '<0.1' : percent === 100 && used < limit ? '>99.9' : percent}%
+          </strong>
         </div>
         <span>
           {number(used)} / {number(limit)} 字符
@@ -271,7 +284,12 @@ export function Review({
     real && rows && thread.entries[source.before]?.id === source.user
       ? thread.entries[source.before]
       : undefined
-  const question = ask ? rowText(thread.entries, { index: source.before, state: 'kept' }) : ''
+  const question = ask ? questionAt(ask, source, m) : ''
+  function jump(index: number) {
+    if (ui().page !== 'thread' || ui().thread !== thread.id || !thread.entries[index]) return
+    close()
+    show({ focusEntry: thread.entries[index].id })
+  }
   return (
     <>
       <LocalMeter measure={m} real={real} />
@@ -331,7 +349,7 @@ export function Review({
           按原规则选入的上文包含受限消息。此处隐藏正文，整理时不会摘取这些消息。
         </p>
       )}
-      {ask && (
+      {ask && !!question && (
         <details className="ly-cctx-note">
           <summary>
             <span>本轮问题 · {clip(question.replace(/\s+/gu, ' '), 46, '…')}</span>
@@ -340,11 +358,8 @@ export function Review({
           <p>{clip(question, 3500, '…（剩余文字可回原消息查看）')}</p>
         </details>
       )}
-      {(m.tools > 0 || m.briefs > 0 || m.skipped > 0) && (
-        <small>
-          同一任务的工具记录由协议接续。完整 {m.tools} 组，概要 {m.briefs} 组，略去 {m.skipped} 组。
-        </small>
-      )}
+      {ask && !question && <small>无法安全还原当次问题，正文未展示。</small>}
+      <Continuity measure={m} />
       {!!files.length && (
         <section className="ly-cctx-files">
           <h3>
@@ -353,12 +368,39 @@ export function Review({
           </h3>
           {files.map((f) => (
             <div key={f.index}>
-              <span>
-                D{f.index + 1} · {f.from} · {f.name}
+              <span className="ly-cctx-origin">
+                <span>
+                  D{f.index + 1} · {f.from} · {f.name}
+                </span>
+                {f.origin !== undefined &&
+                  !!thread.entries[f.origin] &&
+                  (ui().page === 'thread' && ui().thread === thread.id ? (
+                    <button
+                      type="button"
+                      className="text-btn"
+                      aria-label={'定位 D' + (f.index + 1) + ' 所在消息'}
+                      onClick={() => jump(f.origin!)}
+                    >
+                      消息 {f.origin + 1}
+                      <ArrowUpRight size={13} />
+                    </button>
+                  ) : (
+                    <small>消息 {f.origin + 1}</small>
+                  ))}
               </span>
-              <span data-cut={!!(f.length && f.used < f.length)}>
-                {number(f.used)}
-                {f.length !== undefined ? ' / ' + number(f.length) : ''} 字符
+              <span data-cut={!!(f.length && f.used !== undefined && f.used < f.length)}>
+                {f.used === undefined
+                  ? '当次用量未记录'
+                  : !f.used
+                    ? '未带入'
+                    : f.length !== undefined && f.used < f.length
+                      ? '前 ' + number(f.used) + ' / ' + number(f.length) + ' 字符'
+                      : number(f.used) + ' 字符' + (f.length === f.used ? ' · 全部' : '')}
+                {f.used !== undefined && f.previous !== undefined && f.previous !== f.used && (
+                  <small>
+                    比上次{f.used > f.previous ? '多' : '少'} {number(Math.abs(f.used - f.previous))} 字符
+                  </small>
+                )}
               </span>
             </div>
           ))}

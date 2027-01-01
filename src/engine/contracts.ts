@@ -312,6 +312,22 @@ export interface ContextMeasure {
   briefs: number
   skipped: number
   priorReasoning?: number
+  /** Sizes of the original text snapshots in [D1, D2, …] order. */
+  materialSizes?: number[]
+  /** Local accounting only. Counts refer to this task in execution order.
+   * Never store arguments, original tool text, receipts or user notes here. */
+  continuation?: {
+    groups: ('full' | 'short' | 'receipt' | 'brief' | 'omitted')[]
+    argumentChars: number
+    carriedArgumentChars: number
+    resultChars: number
+    clipped: number
+    deliveries: number
+    answers: number
+    unsuccessful: number
+    supplements: number
+    supplementChars: number
+  }
 }
 export interface Round {
   context?: ContextMeasure

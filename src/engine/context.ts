@@ -1,5 +1,8 @@
 import type { ContextMeasure, Message, RunRequest } from './contracts'
 import { bounded, EngineError, type JsonObject } from './common'
+import { chain } from './continuity'
+import { deepRoute } from './effort'
+import { hostedTools } from './web-sources'
 
 export type Exchange = {
   blocks: JsonObject[]
@@ -39,9 +42,12 @@ function messagesByTurn(messages: Message[]): Message[][] {
   return turns
 }
 
-function messageSize(message: Message): number {
+function messageSize(message: Message, allowReasoning: boolean): number {
   return (
-    message.content.length + (message.reasoning?.length ?? 0) + (message.images?.length ?? 0) * 2048 + 32
+    message.content.length +
+    (message.role === 'assistant' && allowReasoning ? (message.reasoning?.length ?? 0) : 0) +
+    (message.role === 'user' ? (message.images?.length ?? 0) * 2048 : 0) +
+    32
   )
 }
 
@@ -49,31 +55,67 @@ export function contextLimit(request: RunRequest): number {
   return bounded(request.contextChars, 96_000, 4096, 2_000_000)
 }
 
+/** Give short items only the room they need, then divide the rest. Always
+ * render in D order. A material's used length refers to its exact prefix,
+ * excluding the header and the truncation marker. */
 function balanceSources(request: RunRequest, budget: number) {
-  const materials = request.materials ?? []
-  const parts: string[] = []
-  const lengths: number[] = []
+  const rows = (request.materials ?? []).map(({ text, name }, index) => {
+    const header = '[D' + (index + 1) + '] ' + clip(name.replace(/[\p{Cc}[\]]+/gu, ' '), 160, '…') + '\n'
+    return { text, header, need: text ? header.length + text.length + 2 : 0, amount: 0 }
+  })
+  const order = [...rows].sort((a, b) => a.need - b.need)
   let left = budget
+  for (const [i, row] of order.entries()) {
+    row.amount = Math.min(row.need, Math.floor(left / (order.length - i)))
+    left -= row.amount
+  }
+  const lengths: number[] = [],
+    parts: string[] = []
+  const marker = ' …[已截短]'
   let omitted = 0
-  for (const [i, material] of materials.entries()) {
-    const header = `[D${i + 1}] ${material.name.replace(/[\p{Cc}[\]]+/gu, ' ').slice(0, 160)}\n`
-    const max = Math.max(0, Math.floor(left / (materials.length - i)) - header.length - 3)
-    const marker = ' …[已截短]'
-    const content = max > 16 ? clip(material.text, max, marker) : ''
+  for (const row of rows) {
+    const cap = row.amount - row.header.length - 2
+    const content = row.amount === row.need ? row.text : cap > 16 ? clip(row.text, cap, marker) : ''
     const used =
-      content.length < material.text.length ? Math.max(0, content.length - marker.length) : content.length
+      content.length < row.text.length ? Math.max(0, content.length - marker.length) : content.length
     lengths.push(used)
-    if (content) {
-      parts.push(header + content)
-      left -= header.length + content.length + 2
-    }
-    omitted += material.text.length - used
+    if (content) parts.push(row.header + content)
+    omitted += row.text.length - used
   }
   return { value: parts.join('\n\n'), omitted, lengths }
 }
 
-/** Keep the active question and the most recent complete tool exchange together. Older
- * exchanges can be represented by receipts without another paid summarization request. */
+// This bounded prompt notice shares the 256-character envelope provision
+// with the material tags. Include only derived counts and D positions; no
+// message, filename, tool text or user instruction is promoted to system.
+function scopeNotice(
+  older: number,
+  recap: boolean,
+  materials: RunRequest['materials'],
+  used: number[],
+  earlierTools: number,
+) {
+  const gaps: string[] = []
+  if (older) gaps.push('未带入较早的 ' + older + ' 条消息')
+  if (recap) gaps.push('未带入整理摘录')
+  const partial: number[] = [],
+    absent: number[] = []
+  materials?.forEach((m, i) => {
+    if (m.text.length > used[i]) (used[i] ? partial : absent).push(i + 1)
+  })
+  const ids = (values: number[]) =>
+    values.length > 5 ? values.length + ' 份资料' : values.map((n) => 'D' + n).join('、')
+  if (partial.length) gaps.push(ids(partial) + ' 仅有开头')
+  if (absent.length) gaps.push(ids(absent) + ' 未带入')
+  if (earlierTools) gaps.push(earlierTools + ' 组早先操作仅有简述或未带入')
+  if (!gaps.length) return ''
+  const note =
+    '\n\n【本次可见范围】' + gaps.join('。') + '。缺少的信息不能当作不存在，涉及关键结论时请说明缺口。'
+  return note.length <= 160 ? note : '\n\n【本次可见范围】有部分内容未完整带入，涉及关键结论时请说明缺口。'
+}
+
+/** Keep the active question and joint call boundaries. Never replay an
+ * operation or start an additional model request to make room. */
 export function buildPrompt(
   request: RunRequest,
   history: Exchange[],
@@ -95,7 +137,7 @@ export function buildPrompt(
     request.instructions,
     ...request.messages.filter((m) => m.role === 'system').map((m) => m.content),
     request.materials?.length
-      ? '引用所附资料时，使用 [D1]、[D2] 等原编号逐条标注依据。明确指出证据缺口。'
+      ? '引用资料时按本次参考材料的 [D1]、[D2] 等原编号标注。过去同号资料可能不同，未带入的部分不能作为本次核对依据。'
       : '',
     lastRound && request.mode !== 'chat'
       ? '这是本次任务的最后一轮。请根据已有证据收尾，不再调用工具。'
@@ -103,13 +145,21 @@ export function buildPrompt(
   ].filter(Boolean)
   const base = system.join('\n\n')
   const limit = contextLimit(request)
-  const fixed = base.length + toolChars + 256
-  const question = latest.reduce((n, m) => n + messageSize(m), 0)
+  const hosted = request.web && request.web !== 'off' ? hostedTools(request.route, request.web) : []
+  // Tool declarations are priced as a serialized list. Hosted search
+  // declarations replace the empty list at the protocol boundary.
+  const hostedChars = hosted.length ? JSON.stringify(hosted).length - 2 : 0
+  const fixed = base.length + toolChars + hostedChars + 256
+  const reasoning =
+    request.route?.protocol === 'chat' &&
+    deepRoute(request.route) &&
+    ((request.mode !== 'chat' && toolChars > 2) || hosted.length > 0)
+  const size = (m: Message) => messageSize(m, reasoning)
+  const cost = (turn: Message[]) => turn.reduce((n, m) => n + size(m), 0)
+  const question = cost(latest)
   let remaining = limit - fixed - question
-  const active = history.at(-1)
-  remaining -= active?.chars ?? 0
   if (remaining < 0)
-    throw new EngineError('当前问题和最近一次工具结果超过上下文预算，请缩短输入或增大上限。', 'context')
+    throw new EngineError('当前问题与工具声明已超过上下文预算，请缩短输入或增大上限。', 'context')
   // A half-cut note could reverse a decision. Keep it whole or leave it
   // out, never exposing the older history which it replaced.
   const quote = request.contextNote
@@ -120,53 +170,60 @@ export function buildPrompt(
         .join('\n') +
       '\n\n本轮问题\n'
     : ''
+  const wanted =
+    quote.length +
+    (request.materials ?? []).reduce((n, v) => n + v.text.length, 0) +
+    (turns.length ? cost(turns[turns.length - 1]) : 0)
+  const work = chain(history, remaining, wanted, quote.length)
+  remaining -= work.cost
   const note = quote.length <= remaining ? quote : ''
   remaining -= note.length
-  const sources = balanceSources(
-    request,
-    Math.floor(remaining * (turns.length || history.length > 1 ? 0.48 : 0.95)),
-  )
-  let omittedChars = sources.omitted + (quote && !note ? request.contextNote!.length : 0)
-  let omittedMessages = 0
-  remaining -= sources.value.length
-  const activeUser = note ? { ...latest[0], content: note + latest[0].content } : latest[0]
-  const user: Message = sources.value
-    ? { ...activeUser, content: `<参考材料>\n${sources.value}\n</参考材料>\n\n${activeUser.content}` }
-    : activeUser
-
-  let first = history.length - (active ? 1 : 0)
-  while (first > 0 && history[first - 1].chars <= remaining) remaining -= history[--first].chars
-  const brief: string[] = []
-  for (let i = first - 1; i >= 0; i--) {
-    const entry = history[i]
-    omittedChars += entry.chars
-    if (entry.summary.length + 3 > remaining || brief.length >= 12) continue
-    brief.unshift(entry.summary)
-    remaining -= entry.summary.length + 3
-  }
-  const current = brief.length
-    ? {
-        ...user,
-        content: '此前已执行步骤的摘要（作为记录参考）\n' + brief.join('\n') + '\n\n' + user.content,
-      }
-    : user
+  const allowance = Math.floor(remaining * (turns.length || history.length > 1 ? 0.48 : 0.95))
+  let sources = balanceSources(request, allowance)
+  const task = work.complete(remaining - sources.value.length)
+  remaining = task.spare
   const historyRoom = remaining
   let earliest = turns.length
   while (earliest > 0) {
-    const length = turns[earliest - 1].reduce((n, m) => n + messageSize(m), 0)
-    if (length > remaining) break
-    remaining -= length
+    const need = cost(turns[earliest - 1])
+    if (need > remaining) break
+    remaining -= need
     earliest--
   }
+  const historyChars = historyRoom - remaining
+  // A large preceding turn may not fit as a whole. Return its unused
+  // room to this request's existing sources without displacing any turn.
+  if (sources.omitted && sources.value.length + remaining > allowance) {
+    const expanded = balanceSources(request, sources.value.length + remaining)
+    if (expanded.lengths.every((n, i) => n >= sources.lengths[i])) {
+      remaining += sources.value.length - expanded.value.length
+      sources = expanded
+    }
+  }
+  let omittedChars = sources.omitted + task.omitted + (quote && !note ? request.contextNote!.length : 0)
+  let omittedMessages = 0
   for (const turn of turns.slice(0, earliest)) {
     omittedMessages += turn.length
-    omittedChars += turn.reduce((n, m) => n + messageSize(m), 0)
+    omittedChars += cost(turn)
   }
+  const prefix = sources.value ? '<参考材料>\n' + sources.value + '\n</参考材料>\n\n' : ''
+  const current =
+    note || prefix || task.extra
+      ? { ...latest[0], content: prefix + note + latest[0].content + task.extra }
+      : latest[0]
   const included = turns.slice(earliest).flat()
   return {
-    system: base,
+    system:
+      base +
+      scopeNotice(
+        omittedMessages,
+        !!quote && !note,
+        request.materials,
+        sources.lengths,
+        task.skipped + task.briefs,
+      ),
     messages: [...included, current],
-    blocks: history.slice(first).flatMap((entry) => entry.blocks),
+    blocks: task.blocks,
     omittedMessages,
     omittedChars,
     materialChars: sources.lengths,
@@ -175,16 +232,18 @@ export function buildPrompt(
       used: limit - remaining,
       fixed,
       current: question,
-      images: activeUser.images?.length ?? 0,
-      history: historyRoom - remaining,
+      images: current.images?.length ?? 0,
+      history: historyChars,
       included: included.length,
       omitted: omittedMessages,
       materials: sources.value.length,
       withheld: sources.omitted,
       note: note.length,
-      tools: history.length - first,
-      briefs: brief.length,
-      skipped: first - brief.length,
+      tools: task.tools,
+      briefs: task.briefs,
+      skipped: task.skipped,
+      ...(request.materials?.length ? { materialSizes: request.materials.map((v) => v.text.length) } : {}),
+      ...(history.length ? { continuation: task.counts } : {}),
     },
   }
 }

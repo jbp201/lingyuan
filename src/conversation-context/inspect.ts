@@ -11,6 +11,7 @@ import {
   excerpt,
   pairs,
   positionsOf,
+  protectedTurn,
   reasons,
   type ContextSources,
   type Exclusion,
@@ -40,9 +41,11 @@ export type Row = { index: number; state: RowState; reason?: string; hidden?: bo
 export type FileRow = {
   name: string
   index: number
-  used: number
+  used?: number
   length?: number
-  from: '本轮' | '上文' | '计划'
+  previous?: number
+  origin?: number
+  from: '本轮' | '上文' | '计划' | '来源未确认'
 }
 export type Report = {
   source: ContextSources
@@ -123,23 +126,40 @@ function report(
   source: ContextSources,
   measure: ContextMeasure,
   refs: Ref[],
-  lengths: number[],
+  lengths: (number | undefined)[],
   thread: Thread,
 ): Report {
   const hidden = labels(log, before)
   const rows = ledger(log, before, source, measure, hidden)
-  const indexes = new Map(log.map((m, i) => [m.id, i]))
+  const indexes = new Map<string, number>()
+  for (let i = 0; i <= before; i++) indexes.set(log[i].id, indexes.has(log[i].id) ? -1 : i)
   const files: FileRow[] = refs.map(({ entry, file }, index) => {
-    const i = indexes.get(entry),
-      m = i !== undefined && !hidden.has(i) ? log[i] : undefined
-    const attached = m?.attachments?.find((f) => f.id === file)
-    const item = attached ?? m?.plan?.materials?.find((f) => f.id === file)
+    const i = indexes.get(entry)
+    const origin =
+      rows && i !== undefined && i >= 0 && !hidden.has(i) && !protectedTurn(log[i]) ? log[i] : undefined
+    const attached = origin?.attachments?.filter((f) => f.id === file) ?? []
+    const planned = origin?.plan?.materials?.filter((f) => f.id === file) ?? []
+    const matches = [...attached, ...planned]
+    const length = measure.materialSizes?.[index]
+    const used = lengths[index]
+    const valid =
+      typeof used === 'number' &&
+      Number.isSafeInteger(used) &&
+      used >= 0 &&
+      (length === undefined || used <= length)
+    const item =
+      matches.length === 1 &&
+      (length === undefined || matches[0].text?.length === length) &&
+      (!valid || used <= (matches[0].text?.length ?? 0))
+        ? matches[0]
+        : undefined
     return {
-      name: item ? clip(cleaned(item.name) || '文字资料', 120, '…') : '资料已移除或正文受限',
+      name: item ? clip(cleaned(item.name) || '文字资料', 120, '…') : '资料已变化、受限或无法唯一定位',
       index,
-      used: lengths[index] ?? 0,
-      length: item?.text?.length,
-      from: i === before ? '本轮' : attached ? '上文' : '计划',
+      used: valid ? used : undefined,
+      length: length ?? item?.text?.length,
+      origin: item ? i : undefined,
+      from: !item ? '来源未确认' : i === before ? '本轮' : attached.length ? '上文' : '计划',
     }
   })
   const b = boundary(thread)
@@ -217,7 +237,7 @@ export function forecast(thread: Thread, { draft, binding, snapshot, windowOpen 
   )
   const { messages, materials, contextNote, contextSources, references } = input
   if (!contextSources) throw Error('本轮范围不可用。')
-  const request = { route, mode, materials, messages, contextNote }
+  const request = { route, mode, materials, messages, contextNote, web }
   const ordinary = input.evidence.length
     ? undefined
     : ordinaryOverhead(thread, entry, route.protocol, materials.length)
@@ -251,23 +271,56 @@ export function forecast(thread: Thread, { draft, binding, snapshot, windowOpen 
 }
 
 export function actual(thread: Thread, answer: ChatEntry, round: Round): Report | undefined {
-  if (thread.origin || !round.context || !answer.contextSources) return
+  if (thread.origin || !round.context || !answer.contextSources || protectedTurn(answer)) return
   const i = thread.entries.findIndex((m) => m.id === answer.id)
-  if (i < 1) return
+  if (i < 1 || protectedTurn(thread.entries[i - 1])) return
   const refs = answer.materialRefs ?? []
+  const value = report(
+    thread.entries,
+    i - 1,
+    answer.contextSources,
+    round.context,
+    refs,
+    refs.map((r) => r.lengths[round.round - 1]),
+    thread,
+  )
+  if (round.round > 1)
+    for (const file of value.files) {
+      const previous = refs[file.index].lengths[round.round - 2]
+      if (
+        Number.isSafeInteger(previous) &&
+        previous >= 0 &&
+        (file.length === undefined || previous <= file.length)
+      )
+        file.previous = previous
+    }
   return {
-    ...report(
-      thread.entries,
-      i - 1,
-      answer.contextSources,
-      round.context,
-      refs,
-      refs.map((r) => r.lengths[round.round - 1] ?? 0),
-      thread,
-    ),
+    ...value,
     mode: answer.mode,
     protocol: answer.requestProtocol,
   }
+}
+/** Reconstruct the reviewed question prefix for this request only. An
+ * accepted queue item is appended to the original entry afterwards. */
+export function questionAt(entry: ChatEntry, source: ContextSources, measure: ContextMeasure) {
+  if (protectedTurn(entry) || entry.id !== source.user) return ''
+  const text = entry.text
+  const marker = '\n\n【用户补充 · 第 '
+  const end = source.initialChars
+  if (end === undefined) return text.includes(marker) ? '' : excerpt(entry)
+  const carry = measure.continuation
+  const total = end + (carry?.supplementChars ?? 0) + 2 * (carry?.supplements ?? 0)
+  if (
+    !Number.isSafeInteger(end) ||
+    !Number.isSafeInteger(total) ||
+    end < 0 ||
+    end > total ||
+    total > text.length ||
+    (end < text.length && !text.startsWith(marker, end)) ||
+    (total < text.length && !text.startsWith(marker, total))
+  )
+    return ''
+  return excerpt({ ...entry, text: text.slice(0, total) })
 }
 export function rowText(log: ChatEntry[], row: Row) {
   if (row.hidden) return '受限消息，隐藏正文'

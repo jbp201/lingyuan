@@ -18,6 +18,8 @@ export type ContextSources = {
   version: 1
   user: string
   before: number
+  /** The user entry can later grow when a queued supplement is accepted. */
+  initialChars?: number
   order: number
   ranges: number[]
   cut: number
@@ -202,6 +204,7 @@ export function sources(
     version: 1,
     user,
     before,
+    ...(log[before]?.id === user ? { initialChars: log[before].text.length } : {}),
     order: orderOf(log, before),
     ranges,
     cut: b.cut,

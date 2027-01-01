@@ -263,6 +263,56 @@
 .ly-cctx-files > div > span[data-cut='true'] {
   color: var(--warning);
 }
+.ly-cctx .ly-cctx-origin {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ly-cctx .ly-cctx-origin .text-btn {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 3px;
+  min-height: 32px;
+}
+.ly-cctx .ly-cctx-files > div > span:last-child small {
+  display: block;
+  margin-top: 2px;
+}
+.ly-cctx .ly-cctx-chain > div {
+  display: grid;
+  gap: 7px;
+  padding: 0 14px 13px;
+  font-size: 13px;
+}
+.ly-cctx .ly-cctx-chain > div > div {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-cctx .ly-cctx-chain summary > span {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.ly-cctx .ly-cctx-chain summary > svg {
+  flex: none;
+}
+@media (max-width: 540px), (pointer: coarse) {
+  .ly-cctx .ly-cctx-origin .text-btn {
+    min-height: 40px;
+  }
+  .ly-cctx .ly-cctx-files > div + div {
+    border-top: 1px solid var(--line);
+    padding-top: 7px;
+  }
+}
 .ly-cctx .ly-cctx-note summary,
 .ly-cctx .ly-cctx-picker summary {
   font-size: 13px;
