@@ -38,7 +38,11 @@ record DocumentInfo(String name, String mime) {
             "text/webvtt", "text/x-webvtt", "application/vtt", "application/webvtt", "application/x-webvtt"),
         new Format("weba", "audio/webm"),
         new Format("txt", "text/plain"),
+        new Format("svg", "image/svg+xml"),
+        new Format("html", "text/html"),
+        new Format("htm", "text/html"),
         new Format("md", "text/markdown"),
+        new Format("markdown", "text/markdown"),
         new Format("csv", "text/csv"),
         new Format("tsv", "text/tab-separated-values"),
         new Format("ics", "text/calendar"),
@@ -169,18 +173,23 @@ record DocumentInfo(String name, String mime) {
         boolean generic = ext.equals("bin") || ext.equals("tmp");
         boolean dated = ext.matches("[0-9][0-9 _:-]*");
         String inferred = fromExtension(ext);
+        // Some file managers supply an opaque title and an exact MIME type only on the intent.
+        if ((ext.isEmpty() || generic) && (mime == null || "text/plain".equals(mime)) && previewType(reported)) {
+            mime = reported;
+        }
         if (inferred == null && (ext.isEmpty() || generic || dated)) {
             String hint = isAudioOrCaption(reported) ? reported : fromExtension(extension(last));
             if (hint == null) hint = fromExtension(extension(suggested));
             if (ext.isEmpty() || isAudioOrCaption(hint)) inferred = hint;
         }
         if (mime == null || ("text/plain".equals(mime) && inferred != null &&
-                (inferred.startsWith("text/") || isAudioOrCaption(inferred)))) {
+                (inferred.startsWith("text/") || "image/svg+xml".equals(inferred) || isAudioOrCaption(inferred)))) {
             mime = inferred;
         }
         if (mime == null) mime = reported;
         // Recorder titles sometimes end in a date such as "2026.12.28" or a generic ".bin".
-        if (mime != null && (ext.isEmpty() || (isAudioOrCaption(mime) && (generic || dated)))) {
+        if (mime != null && (ext.isEmpty() || (isAudioOrCaption(mime) && (generic || dated))
+                || (generic && previewType(mime)))) {
             String extension = toExtension(mime);
             if (extension != null) {
                 if (generic) name = name.substring(0, name.lastIndexOf('.'));
@@ -188,6 +197,11 @@ record DocumentInfo(String name, String mime) {
             }
         }
         return new DocumentInfo(name, mime == null ? BINARY : mime);
+    }
+
+    private static boolean previewType(String mime) {
+        return "image/svg+xml".equals(mime) || "text/html".equals(mime)
+            || "text/markdown".equals(mime);
     }
 
     static boolean isAudioOrCaption(String mime) {
