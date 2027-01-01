@@ -4,6 +4,7 @@ import type { AuditEntry } from '../engine'
 import type { ChatEntry, Thread } from '../core/types'
 import { Spinner } from './primitives'
 import { npmReview, taskList } from '../code/project-tasks/protocol'
+import { repeatedCheck } from '../code/project-tasks/recheck'
 const TaskRecord = lazy(() => import('../code/project-tasks/TaskRecord'))
 const HistoryLinks = lazy(() => import('../project-recall/Links'))
 const FileRecord = lazy(() => import('../code/read-records/FileRecord'))
@@ -106,6 +107,8 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
   const working = visible.find((s) => s.status === 'running' || s.status === 'pending')
   const complete = visible.filter((s) => s.status === 'success').length
   const problems = visible.length - complete - (working ? 1 : 0)
+  const rechecked =
+    problems && !working && !thread.origin && !thread.sourceUnavailable ? repeatedCheck(visible) : undefined
   const recovered =
     problems > 0 &&
     (entry.artifacts?.length || entry.outputs?.length) &&
@@ -130,17 +133,17 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
     )
   const label = working
     ? headline(working)
-    : recovered
-      ? '已生成文件 · 此前有 ' + problems + ' 次尝试未成功'
-      : problems
-        ? '完成 ' + complete + ' 步，另有 ' + problems + ' 步未完成'
-        : '已完成 ' + complete + ' 步'
-  const Icon = working ? TimerReset : problems && !recovered ? CircleAlert : ListChecks
+    : rechecked
+      ? rechecked
+      : recovered
+        ? '已生成文件 · 此前有 ' + problems + ' 次尝试未成功'
+        : problems
+          ? '完成 ' + complete + ' 步，另有 ' + problems + ' 步未完成'
+          : '已完成 ' + complete + ' 步'
+  const needsReview = problems > 0 && !recovered && !rechecked
+  const Icon = working ? TimerReset : needsReview ? CircleAlert : ListChecks
   return (
-    <details
-      className="ly-action-trace"
-      data-state={working ? 'active' : problems && !recovered ? 'review' : 'done'}
-    >
+    <details className="ly-action-trace" data-state={working ? 'active' : needsReview ? 'review' : 'done'}>
       <summary aria-label={'查看操作记录 · ' + label}>
         {working && !thread.sourceUnavailable ? <Spinner /> : <Icon size={16} />}
         <span>{label}</span>

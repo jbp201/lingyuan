@@ -51,6 +51,9 @@ function page(value: Catalog, offset: number, budget: number, seen: Set<string>)
   const render = () =>
     JSON.stringify({
       tasks: items,
+      ...(items.length
+        ? { usage: 'run_project 仅传 action="npm_run" 和 script=用户要求的任务名，省略 path。' }
+        : {}),
       total: value.tasks.length,
       omitted: value.omitted,
       ...(offset + items.length < value.tasks.length ? { nextOffset: offset + items.length } : {}),

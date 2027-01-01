@@ -6,7 +6,13 @@ export type Kind = keyof typeof taskLabels
 export type Stage = { name: string; phase: 'pre' | 'main' | 'post'; body: string }
 export type Task = { name: string; kind: Kind; stages: Stage[]; entries: string[] }
 export type Catalog = { version: string; tasks: Task[]; omitted: number }
-export type TaskStamp = { name: string; version: string; kind: Kind; entries: string[] }
+export type TaskStamp = {
+  name: string
+  version: string
+  kind: Kind
+  entries: string[]
+  fingerprint?: string
+}
 
 const skip =
   /(?:^|[-.:_/])(?:dev|serve|server|watch|interactive|start|preview|daemon|install|uninstall|release|publish|deploy|push|upload|download|remote|password|passwd|secret|auth|token|api[-_]?key|sk|nap|e2e|fix|update)(?:$|[-.:_/])/i

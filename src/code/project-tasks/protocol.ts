@@ -3,6 +3,20 @@ import type { Tool } from '../../engine/contracts'
 
 export const taskList = 'project_tasks'
 export const reviewOnDesktop = '回到原电脑核对 npm 任务。'
+// npm always runs at the bound project root. Some clients fill optional
+// fields with a blank or the manifest location. Never use path as a cwd.
+export function rootTaskPath(path: unknown) {
+  return (
+    path === undefined ||
+    path === '' ||
+    path === '.' ||
+    path === './' ||
+    path === '.\\' ||
+    path === 'package.json' ||
+    path === './package.json' ||
+    path === '.\\package.json'
+  )
+}
 export function npmReview(value?: { name?: string; summary?: string } | null) {
   return (
     value?.name === 'run_project' &&

@@ -6,7 +6,7 @@ import {
   taskLabels,
   type TaskStamp,
 } from '../../src/code/project-tasks/catalog'
-import { readDisk, type Root } from './disk'
+import { digest, readDisk, type Root } from './disk'
 
 type Seen = { path: string; version: string }
 export async function reviewPackage(root: Root, name: string, expected?: string, runId?: string) {
@@ -48,5 +48,8 @@ export async function reviewPackage(root: Root, name: string, expected?: string,
     .join('\n\n')
   // Check the manifest last, immediately before launching npm.
   observed.push({ path: manifestPath, version })
+  // This stamp never leaves the local activity entry. A different saved
+  // manifest or direct entry means the checks should not be grouped.
+  if (task) task.fingerprint = digest(JSON.stringify([root.project.id, task.name, observed]))
   return { detail, observed, task }
 }

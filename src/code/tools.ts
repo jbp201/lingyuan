@@ -13,6 +13,7 @@ import { receipt, skipped } from './after-edit/receipt'
 import { inspectWritten } from './after-edit/check'
 import { projectTasks, taskError } from './project-tasks/list'
 import { taskReceipt } from './project-tasks/receipt'
+import { rootTaskPath } from './project-tasks/protocol'
 
 const word = { type: 'string', minLength: 1 }
 const line = { type: 'integer', minimum: 1 }
@@ -235,13 +236,29 @@ export function projectTools(
       description:
         '用户批准后运行代码。多文件 JS 或 TS 用 modules 并指定 path 入口，自动准备项目内的本地相对导入与 JSON 依赖，不支持第三方包及 Node 系统接口。javascript、typescript、python 仅执行单文件。内置运行器不联网，Python 已含 NumPy 与 pandas。桌面可选 Git、Node。' +
         (tasks
-          ? '测试或构建先用 project_tasks，再以 npm_run 和 script 指定一个已列名称。只回传退出状态及简要诊断。'
+          ? '测试或构建先用 project_tasks。运行清单任务只传 action="npm_run" 和 script=已列任务名，省略 path。项目根目录固定。只回传退出状态及简要诊断。'
           : ''),
-      parameters: schema({ action: { type: 'string', enum: actions }, path: word, script: word }, [
-        'action',
-      ]),
+      parameters: schema(
+        {
+          action: { type: 'string', enum: actions },
+          path: tasks
+            ? { type: 'string', description: '运行代码文件用相对路径。npm_run 不传此字段。' }
+            : word,
+          ...(tasks
+            ? {
+                script: {
+                  ...word,
+                  description: '仅 npm_run 使用，只填 project_tasks 返回的一个完整任务名。',
+                },
+              }
+            : {}),
+        },
+        ['action'],
+      ),
       async prepare(args, ctx) {
         current(ctx)
+        if (args.action !== 'npm_run' && (args.path === '' || args.script !== undefined))
+          throw Error('请按所选操作填写参数。script 仅用于 npm_run，文件路径不能为空。')
         let prepared: LocalCommand
         if (isolated.includes(String(args.action))) {
           const path = relativeName(String(args.path ?? ''))
@@ -255,7 +272,9 @@ export function projectTools(
               ? await workspace.prepareModules(file, ctx.signal, ctx.runId, lease)
               : workspace.prepareScript(file, ctx.runId, lease)
         } else if (args.action === 'npm_run') {
-          if (!tasks || args.path !== undefined) throw Error('只能在原电脑按名称选择项目任务。')
+          if (!tasks) throw Error('只能在原电脑按名称选择项目任务。')
+          if (!rootTaskPath(args.path))
+            throw Error('没有运行。npm_run 只在根目录执行。请去掉 path 字段，只提交 action 和 script。')
           prepared = await tasks.prepare(args.script, ctx)
         } else prepared = await workspace.prepareCommand(nativeCommand(args), ctx.runId, lease)
         current(ctx)
@@ -284,6 +303,7 @@ export function projectTools(
             ctx.mode !== 'execute' ||
             !task ||
             _args.action !== 'npm_run' ||
+            !rootTaskPath(_args.path) ||
             _args.script !== task.name
           )
             throw Error('请重新核对任务。')
@@ -295,7 +315,9 @@ export function projectTools(
           tasks.current(ctx)
           return {
             ok: result.status === 'finished' && result.exitCode === 0,
-            reference: result.requestId,
+            reference: task.fingerprint
+              ? 'check:' + task.fingerprint + ':' + result.requestId
+              : result.requestId,
             text: taskReceipt(task, result, action.plan.taskRoot, files, ctx.outputChars),
           }
         }
