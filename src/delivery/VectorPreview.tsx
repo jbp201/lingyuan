@@ -25,18 +25,29 @@ export type VectorState = {
   range?: Range
   running?: boolean
   loop?: boolean
+  revision?: Source
 }
-export default function VectorPreview({
-  file,
-  source,
-  revise,
-  memory,
-}: {
+type Props = {
   file: Source
   source: (spot?: Spot) => void
   revise?: (message: string) => void
   memory?: VectorState
-}) {
+}
+
+export default function VectorPreview(props: Props) {
+  const { path, text } = props.file
+  // A revision can replace a drawing under the same name. Do not use the XML as a React key.
+  const key = useMemo(() => crypto.randomUUID(), [path, text, props.memory])
+  return <Player key={key} {...props} />
+}
+
+function Player({ file, source, revise, memory: target }: Props) {
+  const [memory] = useState(() => {
+    const previous = target?.revision
+    if (previous && (previous.path !== file.path || previous.text !== file.text)) return
+    // Snapshot before the outgoing player writes to the shared holder during unmount.
+    return target && { ...target }
+  })
   const check = useMemo(() => checkVector(file.text), [file.text])
   const supports = useMemo(() => check.animated && controllable(check.root), [check])
   const [url, setUrl] = useState('')
@@ -70,20 +81,24 @@ export default function VectorPreview({
   snapshot.current = { opened, running, range, loop, at }
   useLayoutEffect(
     () => () => {
-      if (!memory || !player.current) return
+      if (!target || !player.current) return
       const state = snapshot.current
-      memory.time = state.at
-      try {
-        memory.time = player.current.root.getCurrentTime()
-      } catch {
-        /* removed frame */
+      target.revision = { path: file.path, text: file.text }
+      target.time = state.at
+      if (state.running && player.current.root.isConnected) {
+        try {
+          const live = player.current.root.getCurrentTime()
+          if (live > 0) target.time = live
+        } catch {
+          /* removed frame */
+        }
       }
-      memory.open = state.opened
-      memory.running = state.running
-      memory.range = state.range
-      memory.loop = state.loop
+      target.open = state.opened
+      target.running = state.running
+      target.range = state.range
+      target.loop = state.loop
     },
-    [memory],
+    [target, file.path, file.text],
   )
   function load(frame: HTMLIFrameElement) {
     if (!check.root || !supports) return
@@ -91,7 +106,9 @@ export default function VectorPreview({
       const active = createPlayer(frame, check.root)
       if (!active) return
       player.current = active
-      position(setPlayback(active, running, at))
+      // In a fresh SVG document getCurrentTime() can still be zero until
+      // the first paint. Keep the requested position, especially while paused.
+      setPlayback(active, running, at)
       const hint = interval(active.root)
       if (!memory?.range) select({ ...hint, end: Math.min(hint.end, hint.start + 4) })
       duration(Math.max(0.01, hint.end, at, memory?.range?.end ?? 0))
