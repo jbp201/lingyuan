@@ -24,6 +24,19 @@ function item(line: Line): Item {
 }
 const blank = (): Item => item({ label: '计算', expression: '' })
 
+function angleHint(expression?: string) {
+  if (!expression) return
+  const degrees = /\bDEGREES\s*\(/.test(expression)
+  if (/\bATAN2\s*\(/.test(expression))
+    return degrees
+      ? 'ATAN2 先横坐标后纵坐标，DEGREES 将弧度转为度。'
+      : 'ATAN2 先横坐标后纵坐标，返回弧度。用 DEGREES 转为度。'
+  if (!degrees && /\bA(?:SIN|COS|TAN)\s*\(/.test(expression))
+    return '反三角函数返回弧度。用 DEGREES 转为度。'
+  if (/\b(?:SIN|COS|TAN)\s*\(/.test(expression) && !/\b(?:PI|RADIANS)\s*\(/.test(expression))
+    return '三角函数按弧度计算。度数可写成 SIN(30°) 或 SIN(RADIANS(30))。'
+}
+
 function Recipe({
   which,
   choose,
@@ -235,6 +248,7 @@ export default function Desk({ initial = [], close, composer = false }: Props) {
         {rows.map((row, i) => {
           const check = result[i],
             status = check.agreement,
+            hint = angleHint(check.result?.expression),
             original = row.original
           const changed =
             original &&
@@ -270,8 +284,9 @@ export default function Desk({ initial = [], close, composer = false }: Props) {
               </header>
               {row.source && <p className="ly-math-source">{row.source}</p>}
               <div className="ly-math-edit">
-                <input
+                <textarea
                   className="input"
+                  rows={row.expression.length > 16 ? 2 : 1}
                   spellCheck={false}
                   aria-label={'算式 ' + (i + 1)}
                   value={row.expression}
@@ -311,6 +326,7 @@ export default function Desk({ initial = [], close, composer = false }: Props) {
                 )}
               </div>
               {row.expression.trim() && check.error && errorCaption(check.error)}
+              {hint && <small>{hint}</small>}
               <details>
                 <summary>
                   核对另一个数
@@ -354,6 +370,11 @@ export default function Desk({ initial = [], close, composer = false }: Props) {
         <p>
           支持四则运算、括号、百分数、乘方及常用工作簿函数。例如 ROUND(25/3, 2)、AVERAGE(3, 6,
           9)、SQRT(81)。输入数值不要使用千位分隔符，百分数 5% 按 0.05 计算。单位只作标注，不会自动换算。
+        </p>
+        <p>
+          圆周率用 PI()。SIN、COS、TAN 的参数为弧度。这里的 SIN(30°) 会写成
+          SIN(RADIANS(30))。ASIN、ACOS、ATAN 和 ATAN2 的结果为弧度。DEGREES(ATAN2(3,4)) 求点 (3,4)
+          相对正横轴的角度，逆时针为正。 LN 是自然对数，LOG(8,2) 求以 2 为底的对数，省略底数时按 10 计算。
         </p>
         <p>
           使用本机工作簿的数值精度和运算顺序。负数乘方请用括号明确顺序。对照值中的百分号会参与换算。核对结果反映当前数值关系，无法代替原始数据或题意核实。转成工作簿后，公式随修改重算，对照列保留生成时的记录。

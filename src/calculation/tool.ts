@@ -3,7 +3,7 @@ import type { Tool } from '../engine'
 export const arithmeticTool: Tool = {
   name: 'calculate',
   description:
-    '本机算式核算，无需联网。计算数量、比率、合计、增长率等时先使用这个工具。接受数字与 +-*/^% 括号，以及 SUM、AVERAGE、MIN、MAX、ROUND、ABS、SQRT 等函数。单位写在说明中，不能用代码、文字或表格引用。按输入逐项返回。',
+    '本机数值核算。数量、比例、坐标等可合并为一次调用，最多 12 条独立算式，按顺序返回。支持 +-*/^%、括号、SUM、AVERAGE、MIN、MAX、ROUND、ABS、SQRT、POWER、PI()、LN、LOG、LOG10、EXP。SIN/COS/TAN 输入弧度，度数先用 RADIANS 转换。ASIN/ACOS/ATAN 和 Excel 顺序的 ATAN2(x,y) 返回弧度，可用 DEGREES 转为度。单位写在说明中，不用代码、变量或表格引用。',
   risk: 'read',
   parameters: {
     type: 'object',
@@ -29,7 +29,8 @@ export const arithmeticTool: Tool = {
               type: 'string',
               minLength: 1,
               maxLength: 500,
-              description: '纯数值算式，例如 (135-120)/120*100',
+              description:
+                '纯数值算式，例如 (135-120)/120*100、120*COS(RADIANS(30))、DEGREES(ATAN2(3,4))。ATAN2 先横坐标后纵坐标。',
             },
           },
         },

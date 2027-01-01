@@ -34,7 +34,7 @@ export function parseRange(input: string): Range | null {
 export function offsetFormula(input: string, dy: number, dx: number): string {
   if (!input.startsWith('=')) return input
   return input.replace(
-    /"(?:[^"]|"")*"|'(?:[^']|'')*'!|(?<![\p{L}\p{N}_.$])(\$?)([A-Za-z]{1,3})(\$?)([1-9]\d*)(?![\p{L}\p{N}_.$!(])/gu,
+    /"(?:[^"]|"")*"|'(?:[^']|'')*'!|(?<![\p{L}\p{N}_.$])(\$?)([A-Za-z]{1,3})(\$?)([1-9]\d*)(?![\p{L}\p{N}_.$]|\s*[!(])/gu,
     (literal, keepX, letters, keepY, digits) => {
       if (!letters) return literal
       const x = columnIndex(letters) + (keepX ? 0 : dx)

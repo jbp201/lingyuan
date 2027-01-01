@@ -1,5 +1,6 @@
 import type { ChatEntry } from '../core/types'
 import type { Line } from './math'
+import { functionInput, wideDigits } from './input'
 
 export const question =
   /核算|计算|合计|总计|共计|共需|人数|多少|总数|总价|均值|算出|复算|增长率|完成率|一共|总共|算一下|算上|验算|总量|算算/
@@ -11,11 +12,7 @@ const groupAliases: Record<string, string> = { 小组: '组', 班级: '班', 班
 const countGroup =
   /(?:^|[^0-9.,+\-−/])(\d{1,6})\s*(?:个|辆|间|支|份)?\s*(小组|组|班级|班车|班|桌|房间|教室|车|队|批|箱|件|袋|包|张|场|天|小时|周|月|次|人)[，,、：:\s]{0,8}每(?:一)?(?:个|辆|支)?\s*(小组|组|班级|班车|班|桌|间|车|队|批|箱|件|袋|包|张|场|天|小时|周|月|次|人)(?:有|配|放置|安排|包含|需要|需|可容纳|装)?\s*(\d{1,7}(?:\.\d{1,4})?)\s*(人|名|位|把|个|件|张|台|份|元|瓶|套|本|克|米|箱|包|页|分钟|小时|公里|千克)(?:[\u4e00-\u9fff]{0,6})?(?:[，,、\s]+(另有|另加|另需|另设|另外还有|加上|外加|再加|还有|扣除|减去)\s*(\d{1,7}(?:\.\d{1,4})?)\s*(人|名|位|把|个|件|张|台|份|元|瓶|套|本|克|米|箱|包|页|分钟|小时|公里|千克))?/g
 
-export function wideDigits(text: string) {
-  return text.replace(/[０-９Ａ-Ｚａ-ｚ（）＋－＊／．＾，；％＝]/g, (ch) =>
-    String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
-  )
-}
+export { wideDigits } from './input'
 /** Extract a literal answer at the end, without treating an item ID or citation as a total. */
 function lastClaim(answer: string) {
   const sentence = wideDigits(answer)
@@ -68,6 +65,16 @@ export function equations(text: string, source: string): Line[] {
     .replace(/\\div\b/g, '÷')
   for (const sentence of raw.split(/[\n;。；]/)) {
     const compact = sentence.replace(/(?<=[0-9])[ \t]+(?=[0-9])/g, '；').replace(/[ \t]/g, '')
+    const mark = compact.lastIndexOf('=')
+    if (mark > 0 && mark <= 500 && functionInput(compact.slice(0, mark))) {
+      const claim = compact.slice(mark + 1)
+      if (/^[+\-−]?(?:\d+\.?\d*|\.\d+)%?$/.test(claim)) {
+        const expression = compact.slice(0, mark)
+        results.push({ label: source, expression, claim, source: expression + ' = ' + claim })
+        if (results.length >= maxRows) return results
+      }
+      continue
+    }
     for (const hit of compact.matchAll(equation)) {
       const expression = hit[1].trim().replace(/\s+/g, ' ')
       if (expression.length > 180) continue
@@ -84,6 +91,7 @@ export function typedExpression(value: string, answer = ''): Line[] {
     .replace(/^(?:请|帮我|麻烦)?\s*(?:算一下|计算|验算|核算|算算|求值|请计算)?[:：\s=]*/, '')
     .replace(/(?:=?(?:多少|等于多少|是几|是多少)?[?？。!]?)$/, '')
     .trim()
+  if (functionInput(input)) return [{ expression: input, label: '输入的算式', claim: lastClaim(answer) }]
   if (
     !input ||
     input.length > 180 ||

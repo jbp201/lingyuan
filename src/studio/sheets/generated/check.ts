@@ -2,6 +2,7 @@ import type { Workbook, Worksheet } from '../../model'
 import { address, columnName, maxRows, maxCols, widthOf } from '../delimited'
 import { calculator, portableFormula, supportedFunction } from '../formula'
 import { parseFormula, type Formula } from '../syntax'
+import { argumentIssue, scientific } from '../scientific'
 import { totalLine } from './types'
 
 export type Location = { sheet: number; row: number; column: number }
@@ -42,21 +43,13 @@ function reject(message: string): never {
 function checkFunction(fn: string, args: Formula[], generated: boolean) {
   if (!supportedFunction(fn, generated)) reject('不支持函数 ' + fn + '，请改用工作台能核算的公式。')
   const count = args.length
-  const one = [
-    'ABS',
-    'INT',
-    'SQRT',
-    'NOT',
-    'LEN',
-    'UPPER',
-    'LOWER',
-    'TRIM',
-    'COUNTBLANK',
-    'YEAR',
-    'MONTH',
-    'DAY',
-  ]
-  const two = ['POWER', 'MOD', 'ROUND', 'ROUNDUP', 'ROUNDDOWN', 'CORREL', 'COUNTIF', 'IFERROR']
+  if (scientific(fn)) {
+    const issue = argumentIssue(fn, count)
+    if (issue) reject(issue)
+    return
+  }
+  const one = ['ABS', 'INT', 'NOT', 'LEN', 'UPPER', 'LOWER', 'TRIM', 'COUNTBLANK', 'YEAR', 'MONTH', 'DAY']
+  const two = ['MOD', 'ROUND', 'ROUNDUP', 'ROUNDDOWN', 'CORREL', 'COUNTIF', 'IFERROR']
   if (
     !count ||
     count > 255 ||

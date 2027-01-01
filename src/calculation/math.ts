@@ -1,30 +1,11 @@
 import { calculator, display } from '../studio/sheets/formula'
 import { parseFormula, type Formula } from '../studio/sheets/syntax'
 import type { Workbook } from '../studio/model'
-import { wideDigits } from './observe'
+import { argumentIssue, scientific } from '../studio/sheets/scientific'
+import { counts, normalized, wideDigits } from './input'
 
-const counts = new Map<string, [number, number]>([
-  ...['SUM', 'MIN', 'MAX', 'AVERAGE', 'MEDIAN', 'COUNT'].map(
-    (n) => [n, [1, 100]] as [string, [number, number]],
-  ),
-  ...['STDEV.S', 'STDEV.P', 'VAR.S'].map((n) => [n, [2, 100]] as [string, [number, number]]),
-  ...['INT', 'ABS', 'SQRT'].map((n) => [n, [1, 1]] as [string, [number, number]]),
-  ...['ROUND', 'ROUNDUP', 'ROUNDDOWN', 'POWER', 'MOD'].map(
-    (n) => [n, [2, 2]] as [string, [number, number]],
-  ),
-])
-export function normalized(text: string) {
-  return wideDigits(text.trim())
-    .replace(/^[=]/, '')
-    .replace(/²/g, '^2')
-    .replace(/³/g, '^3')
-    .replace(/[×✕]/g, '*')
-    .replace(/[÷∕]/g, '/')
-    .replace(/−/g, '-')
-    .replace(/;/g, ',')
-    .toUpperCase()
-    .trim()
-}
+export { normalized } from './input'
+
 function confirmTerm(term: Formula): void {
   switch (term.kind) {
     case 'literal':
@@ -40,9 +21,11 @@ function confirmTerm(term: Formula): void {
       confirmTerm(term.arg)
       return
     case 'call': {
+      const issue = argumentIssue(term.fn, term.args.length)
+      if (issue) throw Error(issue + '。')
       const rule = counts.get(term.fn)
-      if (!rule) throw Error('当前不支持函数 ' + term.fn + '。')
-      if (term.args.length < rule[0] || term.args.length > rule[1])
+      if (!rule && !scientific(term.fn)) throw Error('当前不支持函数 ' + term.fn + '。')
+      if (rule && (term.args.length < rule[0] || term.args.length > rule[1]))
         throw Error(
           term.fn + ' 需要 ' + rule[0] + (rule[0] === rule[1] ? '' : ' 到 ' + rule[1]) + ' 个参数。',
         )
@@ -59,6 +42,8 @@ export function evaluate(input: string): Result {
   const expression = normalized(input)
   if (!expression) throw Error('请先输入算式。')
   if (expression.length > 500) throw Error('每个算式最多 500 个字符。')
+  if (/[°度]/.test(expression)) throw Error('角度请用 RADIANS(度数) 换算，例如 SIN(RADIANS(30))。')
+  if (expression.includes('Π')) throw Error('圆周率请用 PI()，相乘时写出乘号，例如 2*PI()。')
   if (!/^[0-9A-Z.+*/%^(),\s-]+$/.test(expression)) throw Error('请去掉单位或文字，用括号标明运算顺序。')
   confirmTerm(parseFormula(expression))
   const result = calculator({

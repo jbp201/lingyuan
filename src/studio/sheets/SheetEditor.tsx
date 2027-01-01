@@ -112,6 +112,8 @@ const formulaRows = [
   ['相关系数', 'CORREL(A2:A10,B2:B10)'],
   ['中位数', 'MEDIAN(A2:A10)'],
   ['处理错误', 'IFERROR(B2/A2,0)'],
+  ['正弦（输入度数）', 'SIN(RADIANS(A2))'],
+  ['极角（度）', 'DEGREES(ATAN2(A2,B2))'],
 ] as const
 
 export default function SheetEditor({ value: book, change, title, locator, id }: EditorProps<Workbook>) {
@@ -1087,7 +1089,8 @@ export default function SheetEditor({ value: book, change, title, locator, id }:
             ))}
           </div>
           <p className="lyx-muted">
-            支持跨表引用、四则运算、幂、百分比和常用函数。无法识别的公式保留为文本，不会执行外部命令。
+            支持跨表引用、四则运算、幂、百分比和常用函数。三角函数用弧度，ATAN2(x,y)
+            先横坐标后纵坐标。无法识别的公式保留为文本，不会执行外部命令。
           </p>
         </Dialog>
       )}

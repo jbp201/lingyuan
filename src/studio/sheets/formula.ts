@@ -2,6 +2,7 @@ import type { Workbook, Worksheet } from '../model'
 import { address, maxCols, maxRows } from './delimited'
 import { formattedPercent, percentLiteral, percentNumber } from './percent'
 import { fail, FormulaError, parseFormula, type Atom, type Formula } from './syntax'
+import { argumentIssue, power, scientific } from './scientific'
 import { association, describe } from './stats'
 import { calendar, datePart, dateSerial, generatedAtom, generatedDisplay } from './generated/types'
 import { patternTest } from './generated/criteria'
@@ -112,7 +113,7 @@ function operate(op: string, a: Atom, b: Atom, generated = false): Atom {
     case '/':
       return number(b) === 0 ? fail('#DIV/0!', '分母为零') : finite(number(a) / number(b))
     case '^':
-      return finite(number(a) ** number(b))
+      return finite(power(number(a), number(b)))
     case '&':
       return display(a) + display(b)
     default:
@@ -195,10 +196,6 @@ function call(fn: string, inputs: Value[], generated = false): Atom {
       return Math.abs(num(0))
     case 'INT':
       return Math.floor(num(0))
-    case 'SQRT':
-      return finite(Math.sqrt(num(0)))
-    case 'POWER':
-      return finite(num(0) ** num(1))
     case 'MOD': {
       const base = num(1)
       return base ? ((num(0) % base) + base) % base : fail('#DIV/0!', '除数为零')
@@ -306,7 +303,7 @@ function call(fn: string, inputs: Value[], generated = false): Atom {
 }
 
 const portableFunctions = new Set(
-  'SUM AVERAGE MIN MAX COUNT COUNTA COUNTBLANK MEDIAN STDEV STDEV.S STDEV.P VAR VAR.S ABS INT SQRT POWER MOD ROUND ROUNDUP ROUNDDOWN AND OR NOT LEN CONCAT CONCATENATE UPPER LOWER TRIM COUNTIF SUMIF AVERAGEIF VLOOKUP CORREL IF IFERROR'.split(
+  'SUM AVERAGE MIN MAX COUNT COUNTA COUNTBLANK MEDIAN STDEV STDEV.S STDEV.P VAR VAR.S ABS INT MOD ROUND ROUNDUP ROUNDDOWN AND OR NOT LEN CONCAT CONCATENATE UPPER LOWER TRIM COUNTIF SUMIF AVERAGEIF VLOOKUP CORREL IF IFERROR'.split(
     ' ',
   ),
 )
@@ -314,6 +311,7 @@ const portableFunctions = new Set(
 export function supportedFunction(fn: string, generated = false) {
   return (
     portableFunctions.has(fn) ||
+    !!scientific(fn) ||
     (generated &&
       ['COUNTIFS', 'SUMIFS', 'AVERAGEIFS', 'SUMPRODUCT', 'DATE', 'YEAR', 'MONTH', 'DAY'].includes(fn))
   )
@@ -332,6 +330,11 @@ export function portableFormula(raw: string, book: Workbook, generated = false):
       case 'range':
         return local(node.from.sheet) && local(node.to.sheet)
       case 'call':
+        if (
+          scientific(node.fn) &&
+          (argumentIssue(node.fn, node.args.length) || node.args.some((a) => a.kind === 'range'))
+        )
+          return false
         return supportedFunction(node.fn, generated) && node.args.every(safe)
       case 'unary':
         return safe(node.arg)
@@ -386,6 +389,19 @@ export function calculator(book: Workbook, onRead?: (sheet: number) => void) {
         !!book.sheets[index].generated,
       )
     const { fn, args } = node
+    const operation = scientific(fn)
+    if (operation) {
+      const issue = argumentIssue(fn, args.length)
+      if (issue) fail('#VALUE!', issue)
+      const input = args.map((arg) => {
+        if (arg.kind === 'range') fail('#VALUE!', fn + ' 每项只接受单个数值或单元格')
+        const v = scalar(run(arg, index))
+        if (typeof v === 'string' && !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()))
+          fail('#VALUE!', fn + ' 需要数值')
+        return number(v)
+      })
+      return finite(operation.compute(...input))
+    }
     const compute = (at: number) => (args[at] ? run(args[at], index) : fail('#VALUE!', '缺少参数'))
     if (fn === 'IF') return test(compute(0)) ? compute(1) : args[2] ? compute(2) : false
     if (fn === 'IFERROR') {
