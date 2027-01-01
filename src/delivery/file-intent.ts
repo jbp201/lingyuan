@@ -107,6 +107,25 @@ export function layeredDrawing(user: ChatEntry) {
   )
 }
 
+// A folder may remain selected across many unrelated requests. A standalone
+// animation gets an in-chat canvas. Keep explicit project work on the normal
+// file path, including requests to use a source file or another deliverable.
+export function separateCanvas(user: ChatEntry) {
+  if (
+    !layeredDrawing(user) ||
+    user.mode !== 'execute' ||
+    user.origin ||
+    user.sentBy ||
+    user.planStep ||
+    user.writing
+  )
+    return false
+  if (drawingAttachment(user) && user.text.startsWith('继续绘制这份 SVG 动画，沿用已有画面。')) return true
+  return !/(?:项目|工程|目录|路径|仓库|工作区|现有文件|已有文件|改动|修改|替换|更新|追加|写入|写到|放到|放入|放进|落盘|存到|保存到|导入|打包|提交|读取|先看|照着|依据|参考文件|源文件中|本地文件|查看文件|脚本|之前的|文件里|素材|前面的|运行|上一次|再将|同时|另外|并且|附带|另做|[\\/]|(?:^|\s)@|\.html?\b|\b(?:git|project|repo|folder|workspace|edit|update|replace|modify|read|write|existing|commit|import|also|execute|run)\b|save\s+(?:it\s+)?(?:to|in)\b)/iu.test(
+    user.text,
+  )
+}
+
 export const drawingGuide =
   '先提交一层简洁的背景或构图，收到回执后再继续主体和动作。一般用 2 到 4 次调用，每次只提交一层，建议每层不超过 2,000 字符。' +
   '仅给出 <svg> 里面的元素，不要重复已经成功的内容。保留固定的画布坐标与各锚点。最后一层 finish=true，检查通过即可结束，页面会直接显示文件。' +

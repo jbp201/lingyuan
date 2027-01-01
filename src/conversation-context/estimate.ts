@@ -14,7 +14,7 @@ import { createCardsTool } from '../study/agent'
 import { newFileTool } from '../delivery/files'
 import { offerPageCheck, pageSchema } from '../code/page-check/schema'
 import { drawingTool } from '../delivery/drawing'
-import { layeredDrawing } from '../delivery/file-intent'
+import { layeredDrawing, separateCanvas } from '../delivery/file-intent'
 import { focusOutput, deliverableTurn } from '../delivery/policy'
 import { planTool } from '../plans/tools'
 import { permittedTools } from '../engine/tools'
@@ -36,7 +36,9 @@ function inert(): never {
  * A recent fixed-size receipt already includes its tool declarations. */
 export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   const tools = progressTools(u)
-  if (mayOfferTasks(t, u)) tools.push({ ...taskSchema, execute: inert })
+  const drawing = !!t.workspace && !t.origin && separateCanvas(u)
+  if (drawing) tools.push(drawingTool(inert))
+  if (!drawing && mayOfferTasks(t, u)) tools.push({ ...taskSchema, execute: inert })
   let guidance = 0
   if (validSelection(u)) {
     tools.push({ ...materialSchema, execute: inert })
@@ -45,7 +47,7 @@ export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   if (offerCheck(t, u)) tools.push({ ...checkSchema, execute: inert })
   if (deliverableTurn(u) && offerPageCheck(t, u)) tools.push({ ...pageSchema, execute: inert })
   if (enableTeam(t, u)) tools.push({ ...consultSchema, execute: inert })
-  if (canLookup(t, u)) {
+  if (!drawing && canLookup(t, u)) {
     tools.push({ ...lookupSchema, execute: inert }, { ...layoutSchema, execute: inert })
     if (typeof window !== 'undefined' && window.lingyuan && canReviewProjectImages(route, u)) {
       tools.push({ ...reviewSchema, execute: inert })

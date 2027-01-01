@@ -93,6 +93,7 @@ import {
   drawingBudget,
   fileOutputLimit,
   layeredDrawing,
+  separateCanvas,
   resumeDrawingGuide,
   requestedVector,
 } from '../delivery/file-intent'
@@ -965,10 +966,10 @@ export function editQueueItem(tid: string, id: string, before: string, body: str
   notifyThread(tid, true)
 }
 
-function system(thread: Thread, user: ChatEntry) {
+function system(thread: Thread, user: ChatEntry, inChatCanvas = false) {
   const project = data().projects.find((s) => s.id === thread.project)
   const role = user.skill === smart.id ? undefined : skillById(user.skill)
-  const context = thread.workspace ? useCode.getState().workspace?.getContext() : undefined
+  const context = !inChatCanvas && thread.workspace ? useCode.getState().workspace?.getContext() : undefined
   const work = thread.workspace && thread.workspace.id === context?.projectId ? context : undefined
   return [
     defaultSystem,
@@ -1132,7 +1133,7 @@ async function run(
   const versionFile = user.attachments?.find((f) => f.sourceVersion)
   const focusedRevision = !!versionFile || !!user.attachments?.some((f) => f.work?.focused)
   const currentWorkspace = useCode.getState().workspace
-  const work =
+  const boundWorkspace =
     !user.onlyReply &&
     !focusedRevision &&
     thread.workspace &&
@@ -1140,6 +1141,8 @@ async function run(
     user.mode !== 'chat'
       ? currentWorkspace
       : undefined
+  const inChatCanvas = !!boundWorkspace && !windowTask && !thread.origin && separateCanvas(user)
+  const work = inChatCanvas ? undefined : boundWorkspace
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
   const papers = paperRecorder(runId)
   const outputs: FileSet[] = []
@@ -1275,7 +1278,7 @@ async function run(
       !user.onlyReply &&
       !focusedRevision &&
       thread.workspace &&
-      !work &&
+      !boundWorkspace &&
       user.mode !== 'chat' &&
       !user.attachments?.some((a) => a.analysis)
     )
@@ -1421,7 +1424,7 @@ async function run(
         }),
       )
     }
-    const context = [user.writing ? writingInstruction : system(thread, user)]
+    const context = [user.writing ? writingInstruction : system(thread, user, inChatCanvas)]
     if (
       user.skill === smart.id &&
       !thread.origin &&
@@ -1501,7 +1504,7 @@ async function run(
     if (canDeliver) {
       let latestCopy: FileSet | undefined
       const vector = requestedVector(user)
-      animation = !work && !thread.workspace && !windowTask && layeredDrawing(user)
+      animation = inChatCanvas || (!work && !thread.workspace && !windowTask && layeredDrawing(user))
       tools.push(
         newFileTool((item) => {
           if (!current() || control.signal.aborted) throw Error('任务已经结束。')
@@ -1732,7 +1735,11 @@ async function run(
                 /解释|教程|逐步|附上|分析|再写|再做|另做|额外|说明|讲解|explain|tutorial/iu.test(user.text)
               )
                 return
-              return '动画已生成，可以预览或保存 SVG。' + vectorAdvice(item.files[0].text)
+              const message =
+                inChatCanvas && threadById(tid)?.workspace?.id === thread.workspace?.id
+                  ? '已在对话里生成动画。点「审阅并写入」可选择放进当前项目。'
+                  : '动画已生成，可以预览或保存 SVG。'
+              return message + vectorAdvice(item.files[0].text)
             }
           : undefined,
         checkDelivery: goal
@@ -1769,7 +1776,7 @@ async function run(
                   !current() ||
                   !latest ||
                   latest.project !== thread.project ||
-                  latest.workspace ||
+                  latest.workspace?.id !== thread.workspace?.id ||
                   hasQueue(latest) ||
                   control.signal.aborted ||
                   outputs.length ||

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { VectorThumbnail } from './VectorThumbnail'
 import { ArrowRight, Layers, PenLine } from 'lucide-react'
-import { saveAside, scope, show, threadById, toast, ui } from '../core/app'
+import { openThread, saveAside, scope, show, threadById, toast, ui } from '../core/app'
+import { useProjectChat } from '../core/project-chat'
 import { priorRequest } from '../core/recovery'
 import { busy } from '../core/runner'
 import type { ChatEntry, Thread } from '../core/types'
@@ -22,18 +23,21 @@ export default function DrawingPreview({ thread, entry, draft }: Props) {
   if (!file || thread.origin) return null
   const resume = () => {
     const active = threadById(thread.id)
+    const inEditor = ui().page === 'code' && useProjectChat.getState().session?.active === thread.id
     if (
       scope() !== owner ||
-      ui().thread !== thread.id ||
+      (!inEditor && (ui().page !== 'thread' || ui().thread !== thread.id)) ||
       !active ||
       active.origin ||
       busy(active) ||
-      active.workspace ||
+      active.workspace?.id !== thread.workspace?.id ||
       active.entries.find((v) => v.id === entry.id)?.drawing?.set.id !== draft.set.id
     )
       return toast('当前任务或项目有变化，请回到原对话核对草稿。', 'alert')
     const first = priorRequest(active, entry)
     if (!first || first.windowTask || first.origin || first.sentBy) return
+    if (inEditor) openThread(thread.id, entry.id)
+    if (ui().thread !== thread.id || ui().page !== 'thread') return
     if ((ui().draft || ui().attachments.length) && !saveAside(thread.id))
       return toast('请先收好输入框中的草稿。', 'alert')
     show({
@@ -67,7 +71,7 @@ export default function DrawingPreview({ thread, entry, draft }: Props) {
         </span>
         <ArrowRight size={16} />
       </button>
-      {!working && !busy(thread) && !thread.workspace && (
+      {!working && !busy(thread) && (
         <button type="button" className="text-btn ly-drawing-resume" onClick={resume}>
           <PenLine size={15} />
           继续绘制
