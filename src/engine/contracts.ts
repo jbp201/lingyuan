@@ -294,6 +294,16 @@ export interface WebReport {
   calls: number
   sources: WebSource[]
 }
+/** Location in the ordinary history selection and its source log. The
+ * check is local only. Never send a source ID, fingerprint or pointer. */
+export interface GoalRef {
+  position: number
+  index: number
+  kind: 'goal' | 'choice' | 'file'
+  start: number
+  length: number
+  check: string
+}
 /** Local counts for one constructed request. These are planner units,
  * never vendor token usage. No prompt, arguments or tool results are kept. */
 export interface ContextMeasure {
@@ -314,6 +324,10 @@ export interface ContextMeasure {
   priorReasoning?: number
   /** Sizes of the original text snapshots in [D1, D2, …] order. */
   materialSizes?: number[]
+  /** Short excerpts from whole turns that would otherwise not fit. */
+  goals?: { chars: number; picked: GoalRef[] }
+  /** Cost of the nearest older turn that could not be kept whole. */
+  blockedTurn?: number
   /** Local accounting only. Counts refer to this task in execution order.
    * Never store arguments, original tool text, receipts or user notes here. */
   continuation?: {
@@ -374,6 +388,8 @@ export interface RunRequest {
   contextChars?: number
   /** Reviewed, local continuity note. It is quoted in user text, never system instructions. */
   contextNote?: string
+  /** Optional local positions. Not part of the provider wire contract. */
+  goalSources?: GoalRef[]
   temperature?: number
 }
 export type RunEvent = { runId: string; round: number } & (

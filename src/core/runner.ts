@@ -11,6 +11,7 @@ import {
   type QueueHold,
 } from './prompt-queue'
 import { folderGuideRule, folderGuideForTurn, withFolderGuide } from '../folder-guides/request'
+import { clearGoals, goalSources, nextGoals } from '../conversation-context/goals'
 import { inputForTurn } from './history'
 import { clearLiveRun, liveEvent } from './live-run'
 import { releaseSupplement, supplementFor } from './supplement'
@@ -253,11 +254,21 @@ function waitForInput(tid: string, runId: string, q: TaskQuestion, signal: Abort
     remind('灵元 · 等待回答', '有一项任务需要你补充信息。', 'thread', tid)
   })
 }
-function revise(threadId: string, entryId: string, patch: Partial<ChatEntry>) {
+function revise(
+  threadId: string,
+  entryId: string,
+  patch: Partial<ChatEntry>,
+  finish?: (thread: Thread) => Thread['goalRelay'],
+) {
   patchThread(threadId, (t) => {
     const updated = Math.max(Date.now(), t.updated + 1)
     const entries = t.entries.map((m) => (m.id === entryId ? { ...m, ...patch } : m))
-    return { updated, entries, activity: patch.state ? activityFor(entries, updated, t) : t.activity }
+    return {
+      updated,
+      entries,
+      activity: patch.state ? activityFor(entries, updated, t) : t.activity,
+      ...(finish && { goalRelay: finish({ ...t, entries }) }),
+    }
   })
 }
 export function renameThread(threadId: string, title: string) {
@@ -1000,6 +1011,7 @@ async function run(
   }
   active.set(runId, control)
   patchThread(tid, (t) => ({
+    goalRelay: clearGoals(t),
     updated: Math.max(t.updated + 1, Date.now()),
     entries: [
       ...t.entries.filter((e) => e.state !== 'queued' && e.id !== user.id),
@@ -1470,6 +1482,13 @@ async function run(
         mode: user.mode || 'chat',
         thinking: user.effort ?? effectiveThinking(binding.route, thread.effort ?? data().thinking),
         messages: outbound,
+        goalSources: goalSources(
+          thread,
+          threadById(tid),
+          contextSources,
+          { owner: account, binding },
+          outbound,
+        ),
         materials,
         contextNote,
         instructions: user.onlyReply
@@ -1650,7 +1669,11 @@ async function run(
       r.status === 'completed' &&
       !artifacts.length &&
       !outputs.length
-    revise(tid, runId, {
+    const finish = (patch: Partial<ChatEntry>) =>
+      revise(tid, runId, patch, (live) =>
+        nextGoals(thread, live, runId, { owner: account, binding }, control.signal.aborted),
+      )
+    finish({
       state: missing
         ? 'failed'
         : webWork && control.signal.aborted

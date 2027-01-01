@@ -5,6 +5,7 @@ import { modeForDraft, requestRoute } from '../core/task-mode'
 import { buildPrompt, clip } from '../engine/context'
 import { webCapability } from '../engine/web-sources'
 import { dynamicOverhead, ordinaryOverhead } from './estimate'
+import { goalSources } from './goals'
 import {
   boundary,
   cleaned,
@@ -25,6 +26,7 @@ export type ContextDraft = {
   skillId?: string
 }
 export type PreviewOptions = {
+  owner?: string
   draft: ContextDraft
   binding?: Binding
   snapshot?: StationSnapshot
@@ -37,7 +39,7 @@ export const rowNames: Record<RowState, string> = {
   covered: '整理前',
   other: '未选入',
 }
-export type Row = { index: number; state: RowState; reason?: string; hidden?: boolean }
+export type Row = { index: number; state: RowState; reason?: string; hidden?: boolean; goal?: boolean }
 export type FileRow = {
   name: string
   index: number
@@ -115,7 +117,8 @@ function ledger(
               ? '仅正文'
               : '含计划或补答'
             : undefined
-    rows.push({ index: i, state, reason, hidden: !!skip })
+    const goal = state === 'budget' && measure.goals?.picked.some((p) => p.index === i)
+    rows.push({ index: i, state, reason, hidden: !!skip, ...(goal && { goal: true }) })
   }
   return rows
 }
@@ -197,7 +200,10 @@ function recentFixed(
 /** Local dry estimate. Reuse the runner's model, mode, text history and
  * material selector and the exact first-round budget planner. Never
  * obtain grants, run a turn or read the file system. */
-export function forecast(thread: Thread, { draft, binding, snapshot, windowOpen }: PreviewOptions): Report {
+export function forecast(
+  thread: Thread,
+  { draft, binding, snapshot, windowOpen, owner }: PreviewOptions,
+): Report {
   if (!binding) throw Error('当前模型方案不可用。仍可在本机整理和回查。')
   if (thread.origin) throw Error('请在原设备查看对话范围。')
   const mode = modeForDraft(draft, !!thread.workspace, windowOpen)
@@ -215,6 +221,8 @@ export function forecast(thread: Thread, { draft, binding, snapshot, windowOpen 
       : '…')
   const entry: ChatEntry = {
     id: crypto.randomUUID(),
+    bindingId: binding.id,
+    requestProtocol: route.protocol,
     at: Date.now(),
     role: 'user',
     text,
@@ -237,7 +245,18 @@ export function forecast(thread: Thread, { draft, binding, snapshot, windowOpen 
   )
   const { messages, materials, contextNote, contextSources, references } = input
   if (!contextSources) throw Error('本轮范围不可用。')
-  const request = { route, mode, materials, messages, contextNote, web }
+  const simulated = { ...thread, entries: log }
+  const request = {
+    route,
+    mode,
+    materials,
+    messages,
+    contextNote,
+    web,
+    goalSources: owner
+      ? goalSources(simulated, simulated, contextSources, { owner, binding }, messages)
+      : undefined,
+  }
   const ordinary = input.evidence.length
     ? undefined
     : ordinaryOverhead(thread, entry, route.protocol, materials.length)

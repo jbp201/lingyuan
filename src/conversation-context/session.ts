@@ -4,6 +4,7 @@ import { useProjectChat } from '../core/project-chat'
 import type { Thread } from '../core/types'
 import { checkpoint } from './extract'
 import { occupied } from './policy'
+import { clearGoals } from './goals'
 
 export function activeThread(thread: Thread) {
   const current = ui()
@@ -16,7 +17,7 @@ export function activeThread(thread: Thread) {
 
 /** Compare against the data which the user reviewed. A running or queued
  * request always finishes using its original context. No send or draft edit. */
-export function applyContext(owner: string, base: Thread, text?: string) {
+function editable(owner: string, base: Thread) {
   const live = threadById(base.id)
   if (
     !useStoreStatus.getState().ready ||
@@ -29,11 +30,28 @@ export function applyContext(owner: string, base: Thread, text?: string) {
   )
     throw Error('原对话或账号已切换，请返回本机原对话。')
   if (occupied(live)) throw Error('请等当前任务和排队消息结束后再整理。')
-  if (live.entries !== base.entries || live.localContext !== base.localContext)
+  if (
+    live.entries !== base.entries ||
+    live.localContext !== base.localContext ||
+    live.project !== base.project ||
+    live.workspace?.id !== base.workspace?.id ||
+    live.private !== base.private
+  )
     throw Error('对话已更新。请重新打开上下文，核对最新范围。')
+  return live
+}
+export function setGoalRelay(owner: string, base: Thread, enabled: boolean) {
+  const live = editable(owner, base)
+  if (live.localContext || live.private || live.goalRelay !== base.goalRelay)
+    throw Error('当前接续范围已变化，请重新打开上下文。')
+  patchThread(live.id, () => ({ goalRelay: enabled ? undefined : { off: true } }))
+  void saveLocal().catch(() => {})
+}
+export function applyContext(owner: string, base: Thread, text?: string) {
+  const live = editable(owner, base)
   const localContext = text === undefined ? undefined : checkpoint(live, text, id(), Date.now())
   // No message, timestamp or sync event. Profile.save persists the thread
   // header in the same account's encrypted local transaction as other fields.
-  patchThread(live.id, () => ({ localContext }))
+  patchThread(live.id, () => ({ localContext, goalRelay: clearGoals(live) }))
   void saveLocal().catch(() => {}) // saveLocal reports write failure and retains its dirty flag.
 }

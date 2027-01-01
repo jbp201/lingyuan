@@ -9,7 +9,8 @@ import type { Thread } from '../core/types'
 import { Modal } from '../ui/primitives'
 import { boundary, number, occupied } from './policy'
 import { forecast, modeLabels, type ContextDraft, type PreviewOptions } from './inspect'
-import { applyContext } from './session'
+import { applyContext, setGoalRelay } from './session'
+import GoalInfo, { type GoalActions } from './GoalInfo'
 import { begin, Editor, noteFor, outdated, type Editing } from './Editor'
 import { Records, Review } from './Report'
 import './context.css'
@@ -94,8 +95,8 @@ function Inspector({
   )
   const draft = supplied ?? fallback
   const options = useMemo<PreviewOptions>(
-    () => ({ draft, binding, snapshot, windowOpen }),
-    [draft, binding, snapshot, windowOpen],
+    () => ({ draft, binding, snapshot, windowOpen, owner }),
+    [draft, binding, snapshot, windowOpen, owner],
   )
   const status = useMemo(() => boundary(thread), [thread])
   const view = useMemo(() => {
@@ -124,6 +125,23 @@ function Inspector({
     } catch (e) {
       report(safeError(e))
     }
+  }
+  const goals: GoalActions = {
+    editing: !!edit,
+    disabled: auth || busy,
+    toggle(enabled) {
+      try {
+        report('')
+        setGoalRelay(owner, thread, enabled)
+      } catch (e) {
+        report(safeError(e))
+      }
+    },
+    edit(text) {
+      if (!edit) change({ ...begin(thread), selected: new Set(), carry: false, manual: text })
+      report('')
+      select('compact')
+    },
   }
   const canApply =
     !!thread.entries.length && !auth && !busy && !!edit && !!info && !info.error && !outdated(thread, edit)
@@ -223,9 +241,12 @@ function Inspector({
                 </p>
               )}
               {view.value ? (
-                <Review thread={thread} report={view.value} real={false} close={close} />
+                <Review thread={thread} report={view.value} real={false} close={close} goals={goals} />
               ) : (
-                view.error && <p className="ly-cctx-warning">{view.error}</p>
+                <>
+                  {view.error && <p className="ly-cctx-warning">{view.error}</p>}
+                  <GoalInfo thread={thread} actions={goals} close={close} />
+                </>
               )}
               {draft.attachments.some((f) => f.analysis) && (
                 <small>本机分析表的列名与授权范围按原分析设置处理，不计入普通文字资料。</small>

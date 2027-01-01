@@ -1,6 +1,7 @@
 import type { ContextMeasure, Message, RunRequest } from './contracts'
 import { bounded, EngineError, type JsonObject } from './common'
 import { chain } from './continuity'
+import { projectGoals } from './goal'
 import { deepRoute } from './effort'
 import { hostedTools } from './web-sources'
 
@@ -94,9 +95,10 @@ function scopeNotice(
   materials: RunRequest['materials'],
   used: number[],
   earlierTools: number,
+  hasGoals: boolean,
 ) {
   const gaps: string[] = []
-  if (older) gaps.push('未带入较早的 ' + older + ' 条消息')
+  if (older) gaps.push((hasGoals ? '未完整带入较早的 ' : '未带入较早的 ') + older + ' 条消息')
   if (recap) gaps.push('未带入整理摘录')
   const partial: number[] = [],
     absent: number[] = []
@@ -206,10 +208,18 @@ export function buildPrompt(
     omittedMessages += turn.length
     omittedChars += cost(turn)
   }
+  const goals =
+    !request.contextNote && !task.counts.supplements && request.goalSources?.length
+      ? projectGoals(turns.slice(0, earliest), request.goalSources, remaining)
+      : undefined
+  if (goals) {
+    remaining -= goals.text.length
+    omittedChars -= goals.picked.reduce((total, item) => total + item.length, 0)
+  }
   const prefix = sources.value ? '<参考材料>\n' + sources.value + '\n</参考材料>\n\n' : ''
   const current =
-    note || prefix || task.extra
-      ? { ...latest[0], content: prefix + note + latest[0].content + task.extra }
+    note || prefix || task.extra || goals
+      ? { ...latest[0], content: prefix + note + (goals?.text ?? '') + latest[0].content + task.extra }
       : latest[0]
   const included = turns.slice(earliest).flat()
   return {
@@ -221,6 +231,7 @@ export function buildPrompt(
         request.materials,
         sources.lengths,
         task.skipped + task.briefs,
+        !!goals,
       ),
     messages: [...included, current],
     blocks: task.blocks,
@@ -236,12 +247,14 @@ export function buildPrompt(
       history: historyChars,
       included: included.length,
       omitted: omittedMessages,
+      ...(earliest ? { blockedTurn: cost(turns[earliest - 1]) } : {}),
       materials: sources.value.length,
       withheld: sources.omitted,
       note: note.length,
       tools: task.tools,
       briefs: task.briefs,
       skipped: task.skipped,
+      ...(goals ? { goals: { chars: goals.text.length, picked: goals.picked } } : {}),
       ...(request.materials?.length ? { materialSizes: request.materials.map((v) => v.text.length) } : {}),
       ...(history.length ? { continuation: task.counts } : {}),
     },

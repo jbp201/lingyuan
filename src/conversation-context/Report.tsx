@@ -15,15 +15,18 @@ import {
   type RowState,
 } from './inspect'
 import Continuity from './Continuity'
+import GoalInfo, { type GoalActions } from './GoalInfo'
 import { number } from './policy'
 
 export function LocalMeter({ measure, real = false }: { measure: ContextMeasure; real?: boolean }) {
   const { limit, used, fixed, current, history, materials, note } = measure
   const supplements = measure.continuation?.supplementChars ?? 0
-  const other = Math.max(0, used - fixed - current - materials - history - note - supplements)
+  const goals = measure.goals?.chars ?? 0
+  const other = Math.max(0, used - fixed - current - materials - history - note - supplements - goals)
   const parts = [
     { k: 'history', name: '上文', size: history },
     { k: 'note', name: '摘录及说明', size: note },
+    { k: 'note', name: '目标摘录及说明', size: goals },
     { k: 'files', name: '文字资料', size: materials },
     { k: 'current', name: supplements ? '问题及补充' : '本轮问题', size: current + supplements },
     { k: 'tools', name: '本轮工具记录', size: other },
@@ -135,7 +138,7 @@ function MessageRow({
           <span>
             {row.index + 1} · {item.role === 'user' ? '提问' : '回答'}
           </span>
-          <em>{rowNames[row.state]}</em>
+          <em>{row.goal ? '仅摘录' : rowNames[row.state]}</em>
         </div>
         <span>
           {row.hidden ? (
@@ -272,11 +275,13 @@ export function Review({
   report,
   real,
   close,
+  goals,
 }: {
   thread: Thread
   report: Report
   real: boolean
   close: () => void
+  goals?: GoalActions
 }) {
   const m = report.measure
   const { rows, source, files } = report
@@ -311,7 +316,9 @@ export function Review({
           {real ? '带入' : '预计带入'} {number(m.included)} 条上文
         </b>
         {!!m.omitted && (
-          <span className="ly-cctx-warning">受容量限制，略去较早的 {number(m.omitted)} 条</span>
+          <span className="ly-cctx-warning">
+            受容量限制，{m.goals ? '未完整带入' : '略去'}较早的 {number(m.omitted)} 条
+          </span>
         )}
         {source.stale ? (
           <span className="ly-cctx-warning">原记录已变化，摘录与旧历史均未带入。</span>
@@ -319,6 +326,12 @@ export function Review({
           !!source.cut && <span>整理前的 {source.cut} 条消息不再逐条带入</span>
         )}
       </div>
+      {!!m.blockedTurn && m.used < m.limit * 0.85 && (
+        <small>
+          上文按完整问答向前选取。再往前一轮约 {number(m.blockedTurn)} 字符，剩余空间放不下整轮。
+        </small>
+      )}
+      <GoalInfo thread={thread} report={report} actions={goals} close={close} />
       {!!source.noteId &&
         (m.note ? (
           <details className="ly-cctx-note">
