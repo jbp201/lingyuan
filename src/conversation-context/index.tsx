@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlignLeft, ChevronDown, History, Layers3, ListFilter, ShieldCheck } from 'lucide-react'
 import { useData, useStoreStatus, useUI, safeError, scope, toast } from '../core/app'
 import { useConversationModel } from '../core/conversation-model'
@@ -66,6 +66,7 @@ function Inspector({
     if (box) box.scrollTop = 0
   }, [tab])
   const busy = occupied(thread)
+  const rangeGroup = useId()
   const [edit, change] = useState<Editing | undefined>(() =>
     tab === 'compact' && !busy ? begin(thread) : undefined,
   )
@@ -216,17 +217,19 @@ function Inspector({
                 )}
               </div>
               <div className="ly-cctx-range">
-                <div role="group" aria-label="后续提问的上文范围">
+                <div role="radiogroup" aria-label="后续提问的上文范围">
                   {(['all', 'recent', 'single'] as const).map((range) => (
-                    <button
-                      type="button"
-                      key={range}
-                      aria-pressed={(thread.historyRange ?? 'all') === range}
-                      disabled={auth || busy}
-                      onClick={() => chooseRange(range === 'all' ? undefined : range)}
-                    >
-                      {rangeNames[range]}
-                    </button>
+                    <label key={range}>
+                      <input
+                        type="radio"
+                        name={rangeGroup}
+                        value={range}
+                        checked={(thread.historyRange ?? 'all') === range}
+                        disabled={auth || busy}
+                        onChange={() => chooseRange(range === 'all' ? undefined : range)}
+                      />
+                      <span>{rangeNames[range]}</span>
+                    </label>
                   ))}
                 </div>
                 <small role="status">
