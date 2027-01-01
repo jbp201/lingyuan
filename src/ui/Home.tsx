@@ -71,29 +71,60 @@ function StartActions({ role }: { role: ReturnType<typeof skillById> }) {
 }
 
 // Wide and narrow layouts put the composer in different positions. Defer
-// moving it across the breakpoint while a dialog owns its local draft.
+// moving it while the editor owns an IME selection / undo stack or a dialog owns its local draft.
 function useDockedInput() {
   const narrow = useMedia('(max-width:760px)')
   const [docked, move] = useState(narrow)
   useLayoutEffect(() => {
     if (isAndroid || narrow === docked) return
-    const open = () => document.querySelector('dialog[open]')
-    if (!open()) {
+    const editing = () =>
+      document.querySelector(
+        'dialog[open], .ly-start .compose-shell:focus-within, .ly-start .ly-draft-size[data-expanded="true"]',
+      )
+    if (!editing()) {
       move(narrow)
       return
     }
-    const watch = new MutationObserver(() => {
-      if (open()) return
-      watch.disconnect()
-      move(narrow)
-    })
+
+    // Losing focus can be the first half of clicking Send, an attachment, or a tool.
+    // Wait for the gesture to finish and for any replacement dialog to open.
+    let pressed = false
+    let frame = 0
+    const resume = () => {
+      if (frame || pressed) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        if (!pressed && !editing()) move(narrow)
+      })
+    }
+    const down = () => {
+      pressed = true
+    }
+    const up = () => {
+      pressed = false
+      resume()
+    }
+    document.addEventListener('focusout', resume)
+    document.addEventListener('pointerdown', down, true)
+    document.addEventListener('pointerup', up, true)
+    document.addEventListener('pointercancel', up, true)
+    window.addEventListener('blur', up)
+    const watch = new MutationObserver(resume)
     watch.observe(document.body, {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['open'],
+      attributeFilter: ['open', 'data-expanded'],
     })
-    return () => watch.disconnect()
+    return () => {
+      cancelAnimationFrame(frame)
+      watch.disconnect()
+      document.removeEventListener('focusout', resume)
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('pointerup', up, true)
+      document.removeEventListener('pointercancel', up, true)
+      window.removeEventListener('blur', up)
+    }
   }, [docked, narrow])
   return isAndroid || docked
 }
