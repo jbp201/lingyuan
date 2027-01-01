@@ -1,0 +1,46 @@
+.workspace.android .msg-actions .ly-phone-retry {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 13px;
+  padding-inline: 8px;
+}
+.ly-repeat-sheet,
+.ly-repeat-sheet .modal-foot .btn {
+  font-size: 14px;
+}
+.ly-repeat-sheet .modal-scroll {
+  display: grid;
+  gap: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.ly-repeat-sheet .ly-repeat-question {
+  white-space: pre-wrap;
+  color: var(--text);
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 12px 14px;
+  max-height: 26dvh;
+  overflow: auto;
+}
+.ly-repeat-files {
+  display: grid;
+  font-size: 13px;
+  gap: 3px;
+}
+.ly-repeat-files strong,
+.ly-repeat-web {
+  color: var(--text);
+}
+.ly-repeat-sheet .modal-foot {
+  gap: 7px;
+}
+.ly-repeat-sheet .modal-foot > button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 11px;
+}
+.ly-repeat-sheet .modal-foot > :first-child {
+  margin-right: auto;
+}

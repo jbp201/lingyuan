@@ -143,6 +143,7 @@ import { Questions } from './Questions'
 import { pendingQuestion } from '../core/questions'
 import { entryText } from '../core/history'
 import { ReadAloudAction, ReadAloudBar } from '../mobile/read-aloud'
+import RetrySheet from '../mobile/RetrySheet'
 import { PlanCard, PlanBar, StepTag, AnswerToPlan, StepFollowUp } from '../plans/PlanCard'
 import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coordinator'
 import { waitingFor } from '../sync/dispatch'
@@ -266,7 +267,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
     toast('已保存至资料库')
   }
   const draftFirst = entry.mode === 'execute' || entry.state === 'stopped' || entry.state === 'failed'
-  const retry = () => {
+  const retry = (forceEdit = false) => {
     const source = priorRequest(thread, entry)
     if (source?.writing && !edit) {
       choosePaper(thread.id, source.writing.id)
@@ -274,7 +275,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
       return
     }
     if (source && edit) return edit(source)
-    if (source && (draftFirst || ui().draft.trim() || ui().attachments.length))
+    if (source && (forceEdit || draftFirst || ui().draft.trim() || ui().attachments.length))
       return stageAgain(thread, source)
     if (source)
       void submit({
@@ -305,14 +306,18 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
           <IconButton icon={Bookmark} size={16} label="保存到资料库" onClick={note} extra="mobile-hide" />
         </>
       )}
-      {!thread.origin && !busy(thread) && (
-        <IconButton
-          icon={RotateCcw}
-          size={16}
-          label={edit || draftFirst ? '重新编辑要求' : '重新生成'}
-          onClick={retry}
-        />
-      )}
+      {!thread.origin &&
+        !busy(thread) &&
+        (platform.kind === 'android' && !edit ? (
+          <RetrySheet thread={thread} answer={entry} retry={retry} />
+        ) : (
+          <IconButton
+            icon={RotateCcw}
+            size={16}
+            label={edit || draftFirst ? '重新编辑要求' : '重新生成'}
+            onClick={() => retry()}
+          />
+        ))}
       {entry.text && (
         <>
           <button className="text-btn ly-to-work" onClick={() => setOpen(true)}>
