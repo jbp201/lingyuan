@@ -19,7 +19,7 @@ function ChangeView({
 }: {
   view: View<Paper>
   result: Comparison
-  thread: string
+  thread?: string
   close: () => void
 }) {
   const [type, filter] = useState<Tag | 'all'>('all')
@@ -46,6 +46,11 @@ function ChangeView({
   function open(edit = false) {
     if (!row || busy || (edit && !editable)) return
     check(() => {
+      if (thread === undefined) {
+        view.locate?.({ offset: row.after.from, length: Math.max(0, row.after.to - row.after.from) })
+        close()
+        return
+      }
       const previous = useWriter.getState().target
       if (previous?.document && previous.document !== current.id) {
         const draft = openEditor(previous.document, scope())
@@ -155,19 +160,21 @@ function ChangeView({
           />
           <div className="ly-mcmp-foot">
             <span>
-              {row.fields
-                ? '按标识对照，定位首次出现处。'
-                : editable
-                  ? '修改前可核对现稿选段，不带入旧稿。'
-                  : selected.length > selectionLimit
-                    ? '片段较长，请定位后缩小选段。'
-                    : '可定位后在现稿中重新选择文字。'}
+              {thread === undefined
+                ? '定位到当前文稿，保留两版内容。'
+                : row.fields
+                  ? '按标识对照，定位首次出现处。'
+                  : editable
+                    ? '修改前可核对现稿选段，不带入旧稿。'
+                    : selected.length > selectionLimit
+                      ? '片段较长，请定位后缩小选段。'
+                      : '可定位后在现稿中重新选择文字。'}
             </span>
             <button className="btn" type="button" disabled={busy} onClick={() => open()}>
               <MapPin size={15} />
               {row.after.to === row.after.from ? '定位缺口' : '定位现稿'}
             </button>
-            {editable && (
+            {thread !== undefined && editable && (
               <button className="btn primary" type="button" disabled={busy} onClick={() => open(true)}>
                 <Sparkles size={15} />
                 修改此处
@@ -180,7 +187,7 @@ function ChangeView({
   )
 }
 
-function Review({ view, thread, close }: { view: View<Paper>; thread: string; close: () => void }) {
+function Review({ view, thread, close }: { view: View<Paper>; thread?: string; close: () => void }) {
   const [report, update] = useState<Comparison>()
   const [error, fail] = useState('')
   const { current, older, version } = view

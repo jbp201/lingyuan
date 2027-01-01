@@ -25,6 +25,23 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+.ly-compare-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  gap: 6px 12px;
+  padding: 4px 0 10px;
+}
+.ly-compare-import .btn {
+  flex: none;
+  min-height: 42px;
+}
+.ly-compare-import > span {
+  flex: 1 1 138px;
+}
 .ly-mcmp-note {
   display: block;
   color: var(--muted);

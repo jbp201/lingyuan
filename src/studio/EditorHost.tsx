@@ -10,10 +10,13 @@ import { Button, useStudio } from './shared'
 import { openPdfExport } from '../core/pdf'
 import { go, useData, scope as currentScope } from '../core/app'
 import { Sparkles } from 'lucide-react'
+import { createPortal } from 'react-dom'
 
 const StudioActions = lazy(() => import('./StudioActions'))
 const EditorCheck = lazy(() => import('../office/local'))
 const SubmissionCheck = lazy(() => import('./documents/submission'))
+const ComparePaper = lazy(() => import('../office/manuscript'))
+const CompareSheet = lazy(() => import('../office/sheet-diff'))
 const PaperEditor = lazy(() => import('./documents/PaperEditor'))
 const PaperExport = lazy(() => import('./documents/PaperExport'))
 const SheetEditor = lazy(() => import('./sheets/SheetEditor'))
@@ -55,8 +58,14 @@ export function EditorHost({
   const [exporting, setExporting] = useState<'word' | 'review' | 'latex'>()
   useEffect(() => registerSave(scope, id, draft), [scope, id, draft])
   const [slidesPreview, reviewDeck] = useState(false)
-  const [tools, showTools] = useState<'actions' | 'submission' | { check?: number }>()
+  const [tools, showTools] = useState<'actions' | 'compare' | 'submission' | { check?: number }>()
   const [issueLocation, locate] = useState<StudioLocator>()
+  const revealLocation = (target: StudioLocator) => {
+    const page = target.sheet ?? target.slide
+    if (page) reveal({ revision: saved.revision, active: page - 1 })
+    locate(target)
+  }
+  const Compare = kind === 'sheet' ? CompareSheet : ComparePaper
   const editor = { title, id, locator: issueLocation || locator, change: draft.change }
   const frame = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -268,7 +277,22 @@ export function EditorHost({
             draft={draft}
             close={() => showTools(undefined)}
             review={() => showTools('submission')}
+            compare={() => showTools('compare')}
           />
+        </Suspense>
+      )}
+      {tools === 'compare' && (kind === 'document' || kind === 'sheet') && (
+        <Suspense fallback={null}>
+          {createPortal(
+            <Compare
+              key={id}
+              editor={draft}
+              id={id}
+              locate={revealLocation}
+              close={() => showTools(undefined)}
+            />,
+            document.body,
+          )}
         </Suspense>
       )}
       {typeof tools === 'object' && (
@@ -277,11 +301,7 @@ export function EditorHost({
             draft={draft}
             requested={tools.check}
             close={() => showTools(undefined)}
-            locate={(target) => {
-              const page = target.sheet ?? target.slide
-              if (page) reveal({ revision: saved.revision, active: page - 1 })
-              locate(target)
-            }}
+            locate={revealLocation}
           />
         </Suspense>
       )}

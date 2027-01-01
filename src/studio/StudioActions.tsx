@@ -3,6 +3,7 @@ import {
   ChartScatter,
   ChevronRight,
   FileStack,
+  GitCompareArrows,
   Languages,
   LibraryBig,
   MessageCircle,
@@ -24,8 +25,9 @@ interface Props {
   draft: Draft
   close: () => void
   review: () => void
+  compare: () => void
 }
-export default function StudioActions({ draft, close, review }: Props) {
+export default function StudioActions({ draft, close, review, compare }: Props) {
   const { scope, run } = useStudio()
   const { work } = draft.read()
   const current = () =>
@@ -61,6 +63,15 @@ export default function StudioActions({ draft, close, review }: Props) {
     <Dialog title="灵元工具" onClose={close}>
       <div className="lyx-actions-list">
         <p>当前作品 · {work.title}</p>
+        {(work.kind === 'document' || work.kind === 'sheet') &&
+          action(
+            GitCompareArrows,
+            work.kind === 'sheet' ? '对照旧表' : '对照旧稿',
+            work.kind === 'sheet'
+              ? '按编号核对两版表格，导出变化清单。'
+              : '选本机旧稿，核对正文差异，另存 Word 修订稿。',
+            compare,
+          )}
         {work.kind === 'document' &&
           action(
             MessageCircle,

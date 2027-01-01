@@ -1,14 +1,23 @@
 import type { Thread } from '../../core/types'
 import { scope, threadById, ui, useStoreStatus } from '../../core/app'
-import type { openEditor } from '../../studio/library'
+import { openEditor } from '../../studio/library'
+import type { Draft } from '../../studio/session'
+import type { StudioLocator } from '../../studio/contract'
 import type { Paper, Work, Workbook } from '../../studio/model'
 
 export type OfficeText = Paper | Workbook
 export type Context = { id: string; thread: string }
+export type StudioSource = {
+  id: string
+  thread?: never
+  editor: Draft
+  locate: (target: StudioLocator) => void
+}
+export type Source = Context | StudioSource
 export type LocalItem = { id: string; title: string; updatedAt?: number; messageTime?: number }
 export type Kind = OfficeText['kind']
 
-/** Only an artifact still bound to this local conversation may initiate a
+/** Only an artifact still bound to this local conversation may initiate a chat
  * comparison. Candidate names come from that thread, never from a scan of
  * other conversations. A shelf search is a separate explicit user action. */
 export function linked(t: Thread | undefined, id: string, kind: Kind) {
@@ -65,7 +74,8 @@ function same(
     work.kind === stored.kind
   )
 }
-export function localSession<T extends OfficeText>({ thread, id }: Context, kind: T['kind']) {
+export function localSession<T extends OfficeText>(source: Source, kind: T['kind']) {
+  const { thread, id } = source
   const state = useStoreStatus.getState()
   const owner = state.scope
   function active() {
@@ -73,9 +83,11 @@ export function localSession<T extends OfficeText>({ thread, id }: Context, kind
       useStoreStatus.getState() === state &&
       state.ready &&
       scope() === owner &&
-      ui().page === 'thread' &&
-      ui().thread === thread &&
-      linked(threadById(thread), id, kind)
+      (source.thread === undefined
+        ? ui().page === 'studio' &&
+          openEditor(id, owner) === source.editor &&
+          source.editor.read().work.id === id
+        : ui().page === 'thread' && ui().thread === thread && linked(threadById(source.thread), id, kind))
     )
   }
   const guard = () => {

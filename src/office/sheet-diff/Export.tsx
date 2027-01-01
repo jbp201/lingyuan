@@ -7,15 +7,13 @@ import { saveNewDesktopFile } from '../../platform/desktop'
 import { Confirm } from '../../ui/primitives'
 import { maxRows } from '../../studio/sheets/delimited'
 import type { Workbook } from '../../studio/model'
-import { localSession, type Context } from '../manuscript/access'
 import type { View } from '../manuscript/Desk'
 import { lineCount } from './compare'
 import type { Output } from './report'
 
-type Props = Context & { data: Output; view: View<Workbook> }
+type Props = { data: Output; view: View<Workbook> }
 function ConfirmFile({ sessionData, close }: { sessionData: Props; close: () => void }) {
   const { data, view } = sessionData
-  const [session] = useState(() => localSession<Workbook>(sessionData, 'sheet'))
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -25,15 +23,14 @@ function ConfirmFile({ sessionData, close }: { sessionData: Props; close: () => 
   }, [])
   const amount = lineCount(data.rows)
   async function verify() {
-    if (!alive.current || !view.older || !session.active()) return false
-    await session.verify(view.older)
-    await session.verify(view.current)
-    return alive.current && session.active()
+    if (!alive.current || !view.older) return false
+    await view.verify()
+    return alive.current
   }
   async function save() {
     if (!(await verify())) return
     const { writeReport } = await import('./report')
-    if (!alive.current || !session.active()) return
+    if (!alive.current) return
     const bytes = await writeReport(data)
     if (!(await verify())) return
     const write = isDesktop ? saveNewDesktopFile : platform.saveFile
@@ -42,7 +39,7 @@ function ConfirmFile({ sessionData, close }: { sessionData: Props; close: () => 
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       bytes,
     )
-    if (alive.current && session.active()) toast('已保存表格核对清单。')
+    if (alive.current) toast('已保存表格核对清单。')
   }
 
   return (

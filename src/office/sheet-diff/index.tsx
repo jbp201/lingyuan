@@ -33,13 +33,11 @@ const types = [
 function Changes({
   report,
   view,
-  thread,
   close,
   back,
 }: {
   report: Report
   view: View<Workbook>
-  thread: string
   close: () => void
   back: () => void
 }) {
@@ -62,11 +60,9 @@ function Changes({
     const source = which === 'left' ? view.older : view.current
     if (!source) return
     view.check(() => {
-      openStudio({
-        kind: 'sheet',
-        itemId: source.id,
-        locator: { sheet: map[which].index + 1, row: row + 1, column: col + 1 },
-      })
+      const locator = { sheet: map[which].index + 1, row: row + 1, column: col + 1 }
+      if (which === 'right' && view.locate) view.locate(locator)
+      else openStudio({ kind: 'sheet', itemId: source.id, locator })
       close()
     })
   }
@@ -196,8 +192,6 @@ function Changes({
       <div className="ly-mcmp-foot">
         <span>点格子定位原表。公式只比原文，不重算。</span>
         <Export
-          thread={thread}
-          id={view.current.id}
           view={view}
           data={{
             report,
@@ -224,15 +218,7 @@ function Changes({
   )
 }
 
-function SheetSession({
-  view,
-  thread,
-  close,
-}: {
-  view: View<Workbook>
-  thread: string
-  close: () => void
-}) {
+function SheetSession({ view, close }: { view: View<Workbook>; close: () => void }) {
   const [last, set] = useState(() => setup(view.older!.content, view.current.content))
   const [report, change] = useState<Report>()
   function start(selection: Setup, map: Mapping) {
@@ -242,7 +228,7 @@ function SheetSession({
     })
   }
   return report ? (
-    <Changes report={report} thread={thread} view={view} close={close} back={() => change(undefined)} />
+    <Changes report={report} view={view} close={close} back={() => change(undefined)} />
   ) : (
     <Fields
       before={view.older!.content}
@@ -256,7 +242,7 @@ function SheetSession({
 export default function SheetDiff(props: CompareProps) {
   return (
     <Desk<Workbook> {...props} kind="sheet" title="对照旧表">
-      {(view) => <SheetSession view={view} thread={props.thread} close={props.close} />}
+      {(view) => <SheetSession view={view} close={props.close} />}
     </Desk>
   )
 }
