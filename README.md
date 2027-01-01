@@ -233,7 +233,7 @@
 
 - [编程助手](docs/coding.md)支持项目沙盒和 Windows 本机目录。可以按路径筛选、翻页查找、读取长行，再把多文件选区、Git 差异和诊断位置加入草稿。可[查询 JS 和 TS 的定义、引用与类型诊断](docs/code-lookup.md)，点结果直接打开本机文件。[网页自检](docs/layout-check.md)可按手机和桌面宽度检查保存版 HTML 与 CSS。命令与仓库操作另行核对。内置 Python、JS 和 TS 隔离运行器，已有项目的完整构建仍可能需要其工具链。
 - [三维工坊](docs/creative.md)支持曲线造型、阵列、网格检查、材质与部件动画。用 `.ly3d` 保留编辑工程，`.motion.glb` 交付动作，普通 GLB 和 OBJ 交付静态网格。[在线体验](https://tonkenbyg.com/lingyuan/workshop.html)或[下载四件原创作品和离线播放器](https://tonkenbyg.com/lingyuan/workshop/lingyuan-workshop.zip)。
-- [技能市场](docs/skills.md)内置 52 项技能和 20 份任务模板，另有 144 项可选扩展、26 个专题包与 16 份带练习的扩展模板。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
+- [技能市场](docs/skills.md)内置 52 项技能和 20 份任务模板，另有 156 项可选扩展、29 个专题包与 16 份带练习的扩展模板。可直接用 `/` 选择专业科研团队、专业办公文员、三维建模等角色。支持个人 `SKILL.md`、多步工作流和多模型协作。
 - [灵元课堂](docs/classroom.md)支持断网作答，学生导出答题卡，教师最多一次汇总 30 份到 Excel。另附 8 页学生练习册、4 页教师核对要点和 16 份任务模板。[学生包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Student.zip) · [教师包](https://tonkenbyg.com/lingyuan/classroom/Lingyuan-Classroom-Teacher.zip)
 
 <details>

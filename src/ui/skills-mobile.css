@@ -24,7 +24,38 @@
     max-width: 100%;
   }
   .workspace .skill-hall .skill-filters {
-    row-gap: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 9px;
+    align-items: center;
+  }
+  .workspace .skill-hall .skill-filters .search-box {
+    width: auto;
+    min-width: 0;
+    min-height: 46px;
+    order: -1;
+  }
+  .workspace .skill-hall .skill-filters .ly-market-group {
+    align-self: stretch;
+    min-height: 46px;
+    font-size: 0.875rem;
+    border-radius: 12px;
+    min-width: 6.2em;
+    max-width: 7.8em;
+    width: auto;
+    cursor: pointer;
+  }
+  .workspace .skill-hall .switch-tabs > button {
+    min-height: 44px;
+    padding-inline: clamp(3px, 1.15vw, 8px);
+  }
+  .workspace .skill-hall .skill-card .text-btn {
+    min-height: 44px;
+  }
+  .workspace .ly-pack-items label,
+  .workspace .ly-pack-items summary {
+    min-height: 44px;
+    align-content: center;
   }
 }
 @media (max-width: 360px) {

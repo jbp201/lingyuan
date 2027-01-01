@@ -93,6 +93,27 @@ const collections = [
     roles: ['calendar-story', 'image-lexicon', 'folk-story', 'culture-proof'],
   },
   ...generalBundles,
+  {
+    title: '动画与展示',
+    icon: Orbit,
+    tone: 'teal',
+    caption: '规划动作、生成 SVG、检查循环并制作互动展示页',
+    roles: ['svg-blocking', 'svg-animator', 'loop-inspector', 'gallery-builder'],
+  },
+  {
+    title: '项目检查与复测',
+    icon: ClipboardCheck,
+    tone: 'green',
+    caption: '挑选脚本、核对结果、定位报错和修复后复测',
+    roles: ['check-selector', 'script-test', 'failure-location', 'retest-change'],
+  },
+  {
+    title: '改稿与交接',
+    icon: BookOpenCheck,
+    tone: 'blue',
+    caption: '接续旧对话、梳理变更、追踪修订和准备交接说明',
+    roles: ['recap-bridge', 'decision-ledger', 'review-map', 'version-brief'],
+  },
 ]
 type Collection = (typeof collections)[number]
 const topics = new Map<string, string>()

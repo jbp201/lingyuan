@@ -3,6 +3,7 @@ import { classroom } from './classroom.mjs'
 import { general } from './general.mjs'
 import { everyday } from './everyday.mjs'
 import { delivery } from './delivery.mjs'
+import { companions } from './companions.mjs'
 import { fieldGuides } from './field-guides.mjs'
 import { professional } from './professional.mjs'
 const lessons = [
@@ -288,6 +289,7 @@ export const catalog = [
   ...general,
   ...everyday,
   ...delivery,
+  ...companions,
 ].map(([id, name, group, icon, description, system, ...examples]) => ({
   id,
   name,

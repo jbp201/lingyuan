@@ -463,13 +463,33 @@ export default function Skills() {
         ) : (
           <>
             <div className="row spread wrap skill-filters">
-              <div className="categories">
-                {tags.map((t) => (
-                  <button data-active={group === t} key={t} onClick={() => setGroup(t)}>
-                    {online && t === '带练习' ? t + ' ' + exerciseCount : t}
-                  </button>
-                ))}
-              </div>
+              {compact ? (
+                <select
+                  aria-label="筛选技能类别"
+                  className="input ly-market-group"
+                  value={group}
+                  onChange={(event) => setGroup(event.target.value)}
+                >
+                  {tags.map((name) => (
+                    <option key={name} value={name}>
+                      {name === '全部' ? '全部分类' : name === '带练习' ? name + ' ' + exerciseCount : name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="categories">
+                  {tags.map((t) => (
+                    <button
+                      data-active={group === t}
+                      aria-pressed={group === t}
+                      key={t}
+                      onClick={() => setGroup(t)}
+                    >
+                      {online && t === '带练习' ? t + ' ' + exerciseCount : t}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="search-box">
                 <Search size={16} />
                 <input
