@@ -11,9 +11,9 @@ type Candidate = {
 export type ProjectTools = { tools: Tool[]; pendingTool?: (name: string, round: number) => boolean }
 
 const git =
-  /(?:\bgit(?:hub|lab)?\b|gitee|\.git\b|\b(?:diff|merge|checkout|worktree|commit|pull|push|rebase|fetch|clone|branch|stash|PR)\b|分支|版本库|仓库|提交|工作树|暂存|推送|拉取|合并冲突|变更记录|未提交|代码历史|改动|版本差异|回退|上个版本|检出|远端)/iu
+  /(?:\bgit(?:hub|lab)?\b|gitee|\.git\b|\b(?:diff|merge|checkout|worktree|commit|pull|push|rebase|fetch|clone|branch|stash|PR)\b|分支|版本库|仓库|提交|工作树|暂存|推送|拉取|合并冲突|变更记录|未提交|代码历史|(?:查看|检查|对比|列出|哪些|当前|本次).{0,6}(?:改动|变动|差异)|版本差异|回退|上个版本|检出|远端)/iu
 const office =
-  /\b(?:docx?|pptx?|xlsx?|pdf|word|excel|powerpoint)\b|演示|文稿|表格|文档|幻灯片|工作簿|报告|附件|导出|生成.{0,4}(?:材料|总结|文件)/iu
+  /\b(?:docx?|pptx?|xlsx?|pdf|word|excel|powerpoint)\b|演示|文稿|表格|文档|幻灯片|工作簿|(?:撰写|新建|生成|写一?|一份|制作|汇总).{0,10}报告|附件|导出|生成.{0,4}(?:材料|总结|文件)/iu
 const run =
   /终端|运行|命令|启动|测试|编译|调试|依赖|安装|构建|验证|执行|复现|\b(?:run|build|npm|yarn|pnpm|npx|test|check|compile|lint|cargo|pytest|make)\b/iu
 const python = /\b(?:python\d?|jupyter|numpy|pandas|pytest|py)\b|数据分析|统计学|回归分析|画图|绘图|拟合/iu
@@ -56,7 +56,11 @@ export function projectToolsForTurn(input: Tool[], turn: ChatEntry, local: boole
   if (!office.test(text) && !hint.research && (!hint.format || hint.format === 'files'))
     offer('office', '文稿、表格、演示、PDF', ['create_work', 'check_office'])
   if (!web.test(text)) offer('layout', '网页布局检查', ['check_layout'])
-  if (!run.test(text) && !python.test(text))
+  const executionRequest = text.replace(
+    /(?:不(?:要|能|用|必)|无需|禁止|避免|别|请勿)(?:再|自动|直接|调用|使用|通过|任何|系统|终端|程序|脚本|命令|运行|执行|测试|编译|构建|调试|shell|\s){1,12}/giu,
+    '',
+  )
+  if (!run.test(executionRequest) && !python.test(text))
     offer('run', '项目运行与本机 Python', ['run_project', 'run_python_project'])
 
   // Avoid spending an extra turn for a tiny declaration or changing a
@@ -114,9 +118,9 @@ export function projectToolsForTurn(input: Tool[], turn: ChatEntry, local: boole
       })
     },
   }
-  const savings =
-    [...hidden].reduce((n, name) => n + JSON.stringify(available.get(name)).length, 0) -
-    JSON.stringify(loader).length
+  const size = ({ name, description, parameters }: Tool) =>
+    JSON.stringify({ name, description, parameters }).length
+  const savings = [...hidden].reduce((n, name) => n + size(available.get(name)!), 0) - size(loader)
   if (savings < 800) return original
   return {
     tools: [...input, loader],
