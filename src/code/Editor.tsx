@@ -40,6 +40,8 @@ type EditorProps = {
   cache: Map<string, EditorSnapshot>
   selectionReader: RefObject<SelectionReader | null>
   draftBatch?: DraftBatch
+  /** A single-file surface must not undo or redo a project-wide batch. */
+  singleFile?: { phrases: Record<string, string> }
 }
 
 function batchTransaction(state: EditorState, file: DraftFile, expected: string, selectName: boolean) {
@@ -184,7 +186,16 @@ function insert(view: EditorView, pair: string) {
     })
 }
 
-export function Editor({ workspace, save, tab, target, cache, selectionReader, draftBatch }: EditorProps) {
+export function Editor({
+  workspace,
+  save,
+  tab,
+  target,
+  cache,
+  selectionReader,
+  draftBatch,
+  singleFile,
+}: EditorProps) {
   const mount = useRef<HTMLDivElement>(null)
   const instance = useRef<EditorView | null>(null)
   const previous = useRef<DraftBatch | undefined>(undefined)
@@ -227,9 +238,9 @@ export function Editor({ workspace, save, tab, target, cache, selectionReader, d
           doc: initial,
           extensions: [
             keymap.of([
-              { key: 'Mod-z', run: () => batchHistory(workspace, path, false) },
-              { key: 'Mod-Shift-z', run: () => batchHistory(workspace, path, true) },
-              { key: 'Mod-y', run: () => batchHistory(workspace, path, true) },
+              { key: 'Mod-z', run: () => !singleFile && batchHistory(workspace, path, false) },
+              { key: 'Mod-Shift-z', run: () => !singleFile && batchHistory(workspace, path, true) },
+              { key: 'Mod-y', run: () => !singleFile && batchHistory(workspace, path, true) },
               {
                 key: 'Mod-s',
                 run: () => {
@@ -239,6 +250,7 @@ export function Editor({ workspace, save, tab, target, cache, selectionReader, d
               },
             ]),
             basicSetup,
+            singleFile ? EditorState.phrases.of(singleFile.phrases) : [],
             theme,
             EditorView.lineWrapping,
             languages.of([]),
@@ -282,7 +294,7 @@ export function Editor({ workspace, save, tab, target, cache, selectionReader, d
       selectionReader.current = null
       view.destroy()
     }
-  }, [path, workspace, cache, selectionReader, save])
+  }, [path, workspace, cache, selectionReader, save, singleFile])
   useEffect(() => {
     const view = instance.current
     if (!view || view.state.doc.toString() === tab.text) return
@@ -305,7 +317,12 @@ export function Editor({ workspace, save, tab, target, cache, selectionReader, d
   function apply(action: (view: EditorView) => unknown) {
     const view = instance.current
     if (!view) return
-    if ((action === undo || action === redo) && batchHistory(workspace, path, action === redo)) return
+    if (
+      !singleFile &&
+      (action === undo || action === redo) &&
+      batchHistory(workspace, path, action === redo)
+    )
+      return
     action(view)
     view.focus()
   }

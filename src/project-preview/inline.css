@@ -1,0 +1,259 @@
+.lypf-edit {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  user-select: text;
+}
+.lypf-edit-top,
+.lypf-edit-foot {
+  min-width: 0;
+  flex: none;
+  gap: 8px;
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  color: var(--muted);
+  user-select: none;
+}
+.lypf-edit-top {
+  border-bottom: 1px solid var(--line);
+}
+.lypf-edit-top > small,
+.lypf-edit-line {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+.lypf-edit-top > small {
+  font-size: 12px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lypf-edit-foot {
+  border-top: 1px solid var(--line);
+}
+.lypf-edit-line {
+  display: grid;
+  text-align: left;
+  justify-items: start;
+  min-height: 35px;
+  gap: 1px;
+  line-height: 1.4;
+}
+.lypf-edit-line > b {
+  color: var(--text);
+  font-weight: 550;
+  font-size: 12px;
+}
+.lypf-edit-line:hover > b {
+  color: var(--accent);
+}
+.lypf-edit-line > small {
+  font-size: 11.5px;
+}
+.lypf-edit-notice {
+  flex: none;
+  padding: 6px 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 12px;
+}
+.lypf-same {
+  margin: 14px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lypf-compare .modal-title p {
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+}
+.lypf-compare-labels {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--danger);
+}
+.lypf-compare-labels span:last-child {
+  color: var(--success);
+}
+.lypf-compare .footnote {
+  margin-bottom: 10px;
+}
+.lypf-compare .modal-foot {
+  flex-wrap: wrap;
+}
+.lypf-compare .modal-foot .btn {
+  font-size: 13px;
+  padding-inline: 12px;
+}
+.lypf-edit .cm-editor .cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 30px 8px 9px;
+  max-height: min(220px, 35dvh);
+  overflow: auto;
+  font: 12px/1.5 var(--sans);
+}
+.lypf-edit .cm-editor .cm-search .cm-textfield {
+  flex: 1 1 124px;
+  padding: 4px 7px;
+  margin: 0;
+  min-height: 30px;
+  min-width: 0;
+  max-width: 100%;
+  font: 13px/1.45 var(--sans);
+}
+.lypf-edit .cm-editor .cm-panel.cm-search label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 28px;
+  margin: 0;
+}
+.lypf-edit .cm-editor .cm-panel.cm-search label input[type='checkbox'] {
+  accent-color: var(--accent);
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+.lypf-edit .cm-editor .cm-panel.cm-search button[name='close'] {
+  top: 5px;
+  right: 1px;
+  width: 29px;
+  height: 33px;
+  border-radius: 6px;
+  font: 18px var(--sans);
+}
+.lypf-edit .cm-editor .cm-panel.cm-search br {
+  display: none;
+}
+.lypf-edit .cm-editor .cm-dialog input {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-width: 100%;
+  font: 13px/1.45 var(--sans);
+  padding: 4px 7px;
+}
+.lypf-edit .cm-editor .cm-panels .cm-button {
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  padding: 4px 7px;
+  min-height: 30px;
+  margin: 0;
+  color: var(--text);
+  background: var(--surface);
+  font: 12px/1.5 var(--sans);
+}
+.lypf-edit .cm-editor .cm-panels .cm-button:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lypf-edit .cm-editor .cm-dialog {
+  font-family: var(--sans);
+}
+@container pvread (max-width:470px) {
+  .lypf-edit .cm-editor .cm-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+    gap: 3px 5px;
+  }
+  .lypf-edit .cm-editor .cm-search .cm-textfield {
+    width: 100%;
+    min-height: 35px;
+  }
+  .lypf-edit .cm-editor .cm-search .cm-button {
+    padding-inline: 5px;
+    min-height: 35px;
+  }
+  .lypf-edit .cm-search label:first-of-type,
+  .lypf-edit .cm-search input[name='replace'] {
+    grid-column: 1 / span 2;
+  }
+}
+.lypf-edit .cm-lineWrapping {
+  min-width: 0;
+}
+.lypf .lypf-edit .cm-editor .cm-selectionBackground,
+.lypf .lypf-edit .cm-editor.cm-focused .cm-selectionBackground {
+  background: color-mix(in srgb, var(--accent) 29%, var(--surface));
+}
+@container pvread (max-width:405px) {
+  .lypf .lypf-edit-top,
+  .lypf .lypf-edit-foot {
+    padding: 6px 7px;
+    gap: 5px;
+  }
+  .lypf .lypf-edit-top .btn.sm,
+  .lypf .lypf-edit-foot .btn.sm {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+}
+@container pvread (max-width:310px) {
+  .lypf .lypf-edit-foot .btn.sm svg {
+    display: none;
+  }
+  .lypf-edit-top > small {
+    white-space: normal;
+    text-align: center;
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px), (pointer: coarse) {
+  .lypf .lypf-edit .lyc-mobile-keys {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 3px 6px;
+    scrollbar-width: none;
+    border-top: 1px solid var(--line);
+  }
+  .lypf .lypf-edit .lyc-mobile-keys button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-width: 37px;
+    min-height: 38px;
+    font: 14px var(--mono);
+    border-radius: 8px;
+  }
+  .lypf .lypf-edit .lyc-mobile-keys button:active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .lypf .lypf-edit-top .btn.sm,
+  .lypf .lypf-edit-foot .btn.sm {
+    min-height: 39px;
+  }
+  .lypf-compare .modal-foot .btn {
+    min-height: 39px;
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 460px) {
+  .lypf .lypf-edit-top,
+  .lypf .lypf-edit-foot {
+    padding-block: 3px;
+  }
+  .lypf .lypf-edit-line > small {
+    display: none;
+  }
+  .lypf .lypf-edit .lyc-mobile-keys {
+    display: none;
+  }
+}

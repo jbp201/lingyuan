@@ -18,6 +18,8 @@ import {
   Code2,
   Copy,
   FileInput,
+  FileDiff,
+  Pencil,
   ListOrdered,
   Search,
   WrapText,
@@ -47,6 +49,9 @@ type Props = {
   narrow: boolean
   quote: (picked: Chosen) => void
   edit: (area?: Area) => void
+  here?: (area?: Area) => void
+  compare?: () => void
+  batch: boolean
   copy: (text: string, title: string) => void
 }
 const describe = (a: Area): Picked => ({ area: a, exact: false, kind: 'range' })
@@ -75,6 +80,9 @@ export default function FileView({
   blocked,
   quote,
   edit,
+  here,
+  compare,
+  batch,
   copy,
   narrow,
 }: Props) {
@@ -234,7 +242,19 @@ export default function FileView({
   }
   function hotkey(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing || event.altKey) return
-    if ((event.ctrlKey || event.metaKey) && ['f', 'g'].includes(event.key.toLowerCase())) {
+    if (
+      event.key === 'F2' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      here &&
+      !locked &&
+      (!panel || panel === 'find')
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      start()
+    } else if ((event.ctrlKey || event.metaKey) && ['f', 'g'].includes(event.key.toLowerCase())) {
       event.preventDefault()
       event.stopPropagation()
       showPanel(event.key.toLowerCase() === 'g' ? 'goto' : 'find')
@@ -321,6 +341,15 @@ export default function FileView({
     }
   }
   const excerpt = selection?.display || (area && selected ? doc.text.slice(area.from, area.to) : '')
+  function start() {
+    // A highlighted line is a location, not permission to replace it on
+    // the next keystroke. Keep exact single-line text selections only.
+    const anchor =
+      area && selection?.kind !== 'selection' && selection?.kind !== 'hit'
+        ? doc.area(area.from, area.from)
+        : area
+    here?.(anchor)
+  }
   const copyLabel = selected ? '复制选段' : '复制全文'
   function cite() {
     if (!selection) {
@@ -557,9 +586,35 @@ export default function FileView({
             {tag ? '共 ' + doc.count.toLocaleString('zh-CN') + ' 行' : formatBytes(source.size)}
           </small>
         </button>
+        {here ? (
+          <button
+            type="button"
+            className="btn sm lypf-edit-entry"
+            aria-keyshortcuts="F2"
+            title="在这里编辑 · F2"
+            onClick={start}
+            disabled={locked}
+          >
+            <Pencil size={14} />
+            <span>编辑</span>
+          </button>
+        ) : compare ? (
+          <button type="button" className="btn sm" title="查看草稿差异" disabled={locked} onClick={compare}>
+            <FileDiff size={14} />
+            <span>差异</span>
+          </button>
+        ) : (
+          <small
+            className="lypf-read-label"
+            title={batch ? '请在编程台审阅整批修改' : '当前对话的项目文件权限为只读'}
+          >
+            {batch ? '批量草稿' : '只读'}
+          </small>
+        )}
         <button
           type="button"
-          className="btn sm"
+          className="btn sm lypf-desk-entry"
+          aria-label="在编程台打开并定位"
           title="在编程台打开并定位"
           disabled={locked}
           onClick={() => edit(area)}

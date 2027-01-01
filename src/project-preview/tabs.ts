@@ -32,17 +32,20 @@ export const tabLimit = 12
 // when an edit has exactly the same length and the old saved revision.
 const drafts = new WeakMap<BufferTab, number>()
 let draftId = 0
-function stamp(view: Snapshot, state: CodeState): Stamp {
-  if (!view.dirty) return view.version || Symbol()
-  const tab = state.tabs.find((item) => item.path === view.path)
-  if (!tab || tab.text !== view.doc.text || tab.base?.version !== view.fileVersion)
-    throw Error('编辑器草稿已经变化，请重新选择。')
+export function bufferStamp(tab: BufferTab) {
   let id = drafts.get(tab)
   if (!id) {
     id = ++draftId
     drafts.set(tab, id)
   }
   return id
+}
+function stamp(view: Snapshot, state: CodeState): Stamp {
+  if (!view.dirty) return view.version || Symbol()
+  const tab = state.tabs.find((item) => item.path === view.path)
+  if (!tab || tab.text !== view.doc.text || tab.base?.version !== view.fileVersion)
+    throw Error('编辑器草稿已经变化，请重新选择。')
+  return bufferStamp(tab)
 }
 export const byUse = (tabs: readonly ReadingTab[]) => [...tabs].sort((a, b) => b.visited - a.visited)
 

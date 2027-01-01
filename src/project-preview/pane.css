@@ -482,6 +482,11 @@
   color: var(--muted);
   line-height: 1.42;
 }
+.lypf .lypf-read-label {
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 12px;
+}
 .lypf-stats b {
   font-weight: 580;
   font-size: 12px;
@@ -625,6 +630,17 @@
   }
   .lypf-nav-foot .lypf-caution {
     flex-basis: 100%;
+  }
+}
+@container pvread (max-width:427px) {
+  .lypf .lypf-desk-entry span {
+    display: none;
+  }
+  .lypf .lypf-tools .btn.sm.lypf-desk-entry svg {
+    display: block;
+  }
+  .lypf .lypf-stats small {
+    display: none;
   }
 }
 @container pvread (max-width:390px) {

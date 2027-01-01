@@ -23,7 +23,8 @@ import { go, safeError, scope, ui, useData, useStoreStatus, useUI } from '../cor
 import type { Thread } from '../core/types'
 import { copyText } from '../core/clipboard'
 import { useCode } from '../core/workspace'
-import type { CodeState } from '../code/workspace'
+import { dirty, type BufferTab, type CodeState } from '../code/workspace'
+import { fileAccess } from '../core/file-access'
 import { readChoice, type Lines, type ProjectQuote } from '../materials/mentions/project'
 import { IconButton, Spinner } from '../ui/primitives'
 import { directory, initialTarget, type Item } from './directory'
@@ -43,9 +44,12 @@ import type { Area } from './lines'
 import Navigator, { type Focus } from './Navigator'
 import { FileTabs } from './FileTabs'
 import { byUse, opened, tabLimit, type ReadingPlace, type ReadingTab } from './tabs'
+import { activateEditor, EditBook, cursor, inBatch, type EditTarget, type Comparison } from './inline'
 import './pane.css'
 
 const FileView = lazy(() => import('./FileView'))
+const InlineEdit = lazy(() => import('./InlineEdit'))
+const CompareDraft = lazy(() => import('./CompareDraft'))
 const ConfirmQuote = lazy(() => import('./ConfirmQuote'))
 type Props = {
   thread: Thread
@@ -64,7 +68,7 @@ type Work = {
   folders: () => Promise<void>
   initial: { current?: string; request?: Props['request'] }
 } & Pick<Props, 'narrow' | 'close' | 'toChat'>
-type Shown = { source: Snapshot; initial?: Lines; key: number; place: ReadingPlace }
+type Shown = { source: Snapshot; initial?: Lines; key: number; place: ReadingPlace; editing?: EditTarget }
 type Message = { text: string; problem?: boolean }
 const noState = () => undefined
 const noListen = () => () => {}
@@ -193,6 +197,8 @@ function BoundPreview({ thread, narrow, initialPath, request, close, toChat }: P
 
 function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) {
   const { work, project } = ctx
+  const access = useData((s) => fileAccess(s.threads.find((t) => t.id === ctx.thread)?.workspace?.access))
+  const [book] = useState(() => new EditBook())
   const root = useRef<HTMLElement>(null)
   const readerKey = useRef<((event: KeyboardEvent<HTMLElement>) => void) | null>(null)
   const live = useRef(true)
@@ -210,15 +216,19 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
   const [revoked, lock] = useState(false)
   const [focus, reveal] = useState<Focus>()
   const [review, confirm] = useState<ProjectQuote>()
+  const [comparison, compare] = useState<Comparison>()
   const [notice, tell] = useState<Message>()
   const [pending, busy] = useState<{ label: string; path?: string }>()
+  // Directory metadata depends on which tabs are dirty, never on each
+  // keystroke or the content of a selection in the inline editor.
+  const openPaths = state.tabs.map((t) => (dirty(t) ? '+' : '-') + t.path).join('\0')
   const tree = useMemo(
     () => directory(state, project),
     [
       project,
       state.files,
       state.documents,
-      state.tabs,
+      openPaths,
       state.active,
       state.truncated,
       state.documentsTruncated,
@@ -230,9 +240,12 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
   const browsing = !view || column === 'files' || (split && column !== 'reader')
   const open = !!view && (!browsing || split)
   const current = view ? tree.files.get(view.path) : undefined
+  const batch = !!view && inBatch(state, view.path)
+  const editable = access !== 'read' && !batch
+  const editorTab = editable && shown?.editing && state.active === view?.path ? work.active : undefined
   const stale = !!view && (shown?.key === invalid || moved(view, tree, state))
   const fresh = !!current && !stale
-  const blocked = state.writing || !!pending
+  const blocked = state.writing || !!pending || !!comparison
   const visible = useMemo(
     () =>
       tabs.filter((tab) => {
@@ -262,6 +275,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
       live.current = false
       task.current?.abort()
       reviewTask.current?.abort()
+      book.clear()
     }
   }, [])
   useEffect(() => {
@@ -269,6 +283,10 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
     const id = setTimeout(() => tell(undefined), 2600)
     return () => clearTimeout(id)
   }, [notice])
+  useLayoutEffect(() => {
+    if (revoked || access === 'read') book.clear()
+    else book.prune(visible, state)
+  }, [visible, access, revoked, state.tabs, book])
   useLayoutEffect(() => {
     if (visible.length !== tabs.length) {
       setTabs(visible)
@@ -288,6 +306,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
     reviewTask.current?.abort()
     reviewTask.current = undefined
     confirm(undefined)
+    compare(undefined)
   }
   function guard() {
     if (!live.current || ctxAt.current.project.lease !== ctx.project.lease) throw Error('此预览已关闭。')
@@ -348,8 +367,8 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
     task.current = undefined
     busy(undefined)
   }
-  function select(item: Item, lines?: Lines, before: ReadingTab[] = visible) {
-    if (task.current || state.writing || review) return
+  function select(item: Item, lines?: Lines, before: ReadingTab[] = visible, readOnly = false) {
+    if (task.current || state.writing || review || comparison) return
     void run(
       '读取 ' + item.name,
       async (signal) => {
@@ -374,10 +393,46 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
             throw Error('读取期间文件状态已变化，请再次选择。')
           const key = ++serial.current
           const next = opened(before, source, now, key, !!lines)
+          const tab = now.tabs.find((t) => t.path === source.path)
+          const prior = book.resume(tab, source)
+          const resume =
+            prior?.editing &&
+            !lines &&
+            !readOnly &&
+            !now.running &&
+            access !== 'read' &&
+            !inBatch(now, source.path)
+          const editing = resume ? await activateEditor(ctx, source, signal, book) : undefined
+          signal.throwIfAborted()
+          guard()
+          if (!editing) {
+            const point = prior?.cursor
+            if (
+              prior?.editing &&
+              point &&
+              !lines &&
+              next.changed &&
+              !/\.(?:md|markdown|mdx)$/i.test(source.path) &&
+              point.line <= source.doc.count
+            ) {
+              const row = source.doc.range(point.line)
+              const from = Math.min(row.to, row.from + point.column - 1)
+              next.place.state = {
+                reading: false,
+                page: source.doc.pageOf(from),
+                near: from,
+                term: '',
+                exact: false,
+                finding: false,
+                focus: { from, to: from },
+              }
+            }
+            book.reading(source.path)
+          }
           setTabs(next.tabs)
-          show({ source, initial: lines, key, place: next.place })
+          show({ source, initial: lines, key, place: next.place, editing })
           if (column !== 'reader' || !split) change('auto')
-          if (next.changed)
+          if (next.changed && !prior)
             tell({
               text: lines
                 ? '内容已变化，已按本次指定的行号重新定位。'
@@ -387,7 +442,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
             tell({ text: '已保留最近 ' + tabLimit + ' 份预览，原文件和编程台标签均不变。' })
         } catch (error) {
           if (!signal.aborted && live.current) await authorized(signal)
-          if (!signal.aborted && live.current && view?.path === item.path) {
+          if (!signal.aborted && live.current && view?.path === item.path && !editorTab) {
             show(undefined)
             change('files')
           }
@@ -404,6 +459,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
   function closeTab(path: string) {
     if (blocked || review) return
     const next = visible.filter((item) => item.path !== path)
+    book.forget(path)
     setTabs(next)
     if (path !== view?.path) return
     show(undefined)
@@ -415,6 +471,22 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
   }
   const opener = useRef(select)
   opener.current = select
+  // A permission downgrade or an editor tab activated elsewhere must
+  // immediately unmount the writable editor. Reacquire this view only.
+  useEffect(() => {
+    if (
+      !shown?.editing ||
+      editorTab ||
+      !current ||
+      hidden ||
+      blocked ||
+      review ||
+      revoked ||
+      initial.current
+    )
+      return
+    opener.current(current, undefined, visible, true)
+  }, [shown, editorTab, current, hidden, blocked, review, revoked, initial, visible])
   // Keep the reader mounted behind the mobile chat. Only check its
   // directory grant when it becomes visible again. Never prefetch tabs.
   useLayoutEffect(() => {
@@ -471,7 +543,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
     })
   }
   function copy(content: string, label: string, pathOnly = false) {
-    if (!fresh || blocked || !current) return
+    if ((!fresh && !(editorTab && pathOnly)) || blocked || !current) return
     void run('核对文件', async (signal) => {
       await authorized(signal)
       if (pathOnly) exact(ctx, current.choice)
@@ -502,8 +574,50 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
       problem(e)
     }
   }
-  function edit(area?: Area) {
-    if (!view || !current || !fresh || blocked) return
+  function startEdit(area?: Area) {
+    if (!view || !shown || !current || !fresh || blocked || review || !editable) return
+    void run(
+      '打开编辑器',
+      async (signal) => {
+        const state = await authorized(signal)
+        if (state.writing || state.running) throw Error('项目正在写入或运行，请稍后编辑。')
+        const tab = state.tabs.find((t) => t.path === view.path)
+        // For a new or stale clean tab, activateEditor verifies openFile's
+        // own read. Avoid fetching the same file twice on entry.
+        try {
+          if (view.dirty || tab?.base?.version === view.version) await verifyCurrent(signal)
+          else exact(ctx, current.choice)
+          const editing = await activateEditor(ctx, view, signal, book, area)
+          signal.throwIfAborted()
+          guard()
+          show({ ...shown, editing })
+        } catch (error) {
+          if (!signal.aborted && live.current) {
+            await authorized(signal)
+            flag(shown.key)
+          }
+          throw error
+        }
+      },
+      view.path,
+    )
+  }
+  function compareDraft() {
+    if (!view?.dirty || !current || !fresh || blocked || review) return
+    void run(
+      '核对草稿',
+      async (signal) => {
+        await authorized(signal)
+        await verifyCurrent(signal)
+        const tab = guard().tabs.find((t) => t.path === view.path)
+        if (!tab || !dirty(tab) || tab.text !== view.doc.text) throw Error('草稿已变化，请重新选择。')
+        compare({ tab, saved: tab.base })
+      },
+      view.path,
+    )
+  }
+  function edit(area?: Area, active?: BufferTab) {
+    if (!view || !current || (!fresh && !active) || blocked) return
     void run('定位编程台', async (signal) => {
       const { flushProjectChat, prepareProjectChat, showCodeThread, projectReady } =
         await import('../core/project-chat')
@@ -514,18 +628,28 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
       signal.throwIfAborted()
       guard()
       await prepareProjectChat(project)
-      await verifyCurrent(signal)
+      if (!active) await verifyCurrent(signal)
       signal.throwIfAborted()
       const state = guard()
       if (state.writing || state.opening) throw Error('项目正在更新，请稍后再试。')
       const existing = state.tabs.find((t) => t.path === view.path)
-      if (existing && existing.text !== view.doc.text)
+      if (active && active !== existing) throw Error('草稿已更新，请重新选择。')
+      const text = active?.text ?? view.doc.text
+      if (existing && existing.text !== text)
         throw Error('编程台标签与当前文件不同。请在编程台核对后再打开。')
       const length = area && area.lines.from === area.lines.to ? area.to - area.from : 0
-      await work.openFile(view.path, area?.lines.from ?? 1, area?.column ?? 1, false, length, view.doc.text)
+      const at = active && cursor(ctx, view.path)
+      await work.openFile(
+        view.path,
+        at?.line ?? area?.lines.from ?? 1,
+        at?.column ?? area?.column ?? 1,
+        false,
+        length,
+        text,
+      )
       signal.throwIfAborted()
       const latest = guard()
-      if (latest.active !== view.path || work.active?.text !== view.doc.text)
+      if (latest.active !== view.path || work.active?.text !== text)
         throw Error('编程台目标已变化，请重新定位。')
       if (!projectReady(project)) throw Error('项目对话已切换，请重新打开。')
       if (latest.repositoryView) work.closeRepository()
@@ -562,6 +686,23 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
       aria-label="项目文件"
       data-rechecking={hidden || pending?.label === resumeLabel}
       onKeyDownCapture={(event) => {
+        if (
+          editorTab &&
+          open &&
+          !hidden &&
+          !event.nativeEvent.isComposing &&
+          !event.altKey &&
+          (event.ctrlKey || event.metaKey) &&
+          event.key.toLowerCase() === 's' &&
+          event.target instanceof Element &&
+          event.target.closest('.lypf-tabs,.lypf-path,.lypf-edit') &&
+          !document.querySelector('dialog[open]')
+        ) {
+          event.preventDefault()
+          event.stopPropagation()
+          if (!event.repeat && !event.shiftKey && !blocked && !state.running) book.request(editorTab.path)
+          return
+        }
         if (
           open &&
           !blocked &&
@@ -641,24 +782,33 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
                 <b dir="ltr">{view.path.slice(view.path.lastIndexOf('/') + 1)}</b>
                 <small dir="ltr">
                   {narrow ? project.name + ' / ' : ''}
-                  {view.path.includes('/') ? view.path.slice(0, view.path.lastIndexOf('/')) : view.source}
+                  {view.path.includes('/')
+                    ? view.path.slice(0, view.path.lastIndexOf('/'))
+                    : editorTab
+                      ? '项目根目录'
+                      : view.source}
                 </small>
               </button>
-              {view.dirty && <small className="lypf-caution">未保存</small>}
+              {(editorTab ? dirty(editorTab) : view.dirty) && (
+                <small className="lypf-caution">
+                  {batch ? '批量草稿' : access === 'read' ? '只读 · 草稿' : '未保存'}
+                </small>
+              )}
               <IconButton
                 label="复制相对路径"
                 icon={Copy}
                 size={15}
-                disabled={!fresh || blocked}
+                disabled={(!fresh && !editorTab) || blocked}
                 onClick={() => copy(view.path, '复制路径', true)}
               />
               <IconButton
                 label="重新读取文件"
                 icon={RefreshCw}
                 size={15}
-                disabled={blocked || !current}
+                disabled={blocked || !current || (!!editorTab && state.running)}
                 onClick={() => {
-                  if (current) select(current)
+                  if (editorTab) book.request(editorTab.path, 'refresh')
+                  else if (current) select(current)
                 }}
               />
               {!strip && (
@@ -671,7 +821,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
                 />
               )}
             </header>
-            {stale ? (
+            {shown.editing ? null : stale ? (
               <div className="lypf-warn" role="status">
                 {current ? '内容或状态已变化。请重新读取后引用。' : '文件不在当前清单中，无法继续使用。'}
                 {current && (
@@ -680,6 +830,8 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
                   </button>
                 )}
               </div>
+            ) : batch ? (
+              <div className="lypf-warn">此文件属于一批修改，请在编程台统一编辑和审阅。</div>
             ) : (
               view.editorDiff && (
                 <div className="lypf-warn">已保存的文件与编程台标签不同，当前显示已保存内容。</div>
@@ -694,19 +846,47 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
                   </div>
                 }
               >
-                <FileView
-                  key={shown.key}
-                  source={view}
-                  initial={shown.initial}
-                  place={shown.place}
-                  readerKey={readerKey}
-                  blocked={blocked}
-                  stale={stale}
-                  narrow={narrow}
-                  copy={copy}
-                  quote={cite}
-                  edit={edit}
-                />
+                {shown.editing ? (
+                  editorTab ? (
+                    <InlineEdit
+                      key={shown.key}
+                      ctx={ctx}
+                      tab={editorTab}
+                      entry={shown.editing}
+                      book={book}
+                      access={access}
+                      busy={blocked || !!review}
+                      visible={open && !hidden}
+                      running={state.running}
+                      authorized={authorized}
+                      run={run}
+                      read={() => select(current, undefined, visible, true)}
+                      desk={() => edit(undefined, editorTab)}
+                    />
+                  ) : (
+                    <div className="lypf-empty">
+                      <Spinner />
+                      核对草稿…
+                    </div>
+                  )
+                ) : (
+                  <FileView
+                    key={shown.key}
+                    source={view}
+                    initial={shown.initial}
+                    place={shown.place}
+                    readerKey={readerKey}
+                    blocked={blocked}
+                    stale={stale}
+                    narrow={narrow}
+                    copy={copy}
+                    quote={cite}
+                    edit={edit}
+                    here={editable ? startEdit : undefined}
+                    batch={batch}
+                    compare={!editable && view.dirty ? compareDraft : undefined}
+                  />
+                )}
               </Suspense>
             ) : (
               <div className="lypf-empty">
@@ -725,6 +905,11 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
           </div>
         )}
       </div>
+      {comparison && !hidden && (
+        <Suspense fallback={<Spinner />}>
+          <CompareDraft data={comparison} close={closeReview} />
+        </Suspense>
+      )}
       {review && (
         <Suspense
           fallback={
