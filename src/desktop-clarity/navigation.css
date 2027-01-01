@@ -1,0 +1,160 @@
+@media (min-width: 761px) {
+  .workspace.desktop .side-rail .side-brand {
+    height: 52px;
+  }
+  .workspace.desktop .side-rail .search-button {
+    margin-block: 2px 7px;
+  }
+  .workspace.desktop .side-rail .rail-main {
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    scroll-padding-block: 36px 8px;
+    padding-bottom: 8px;
+  }
+  .workspace.desktop .rail-main > .side-nav {
+    gap: 1px;
+  }
+  .workspace.desktop .rail-main > .side-nav > button {
+    height: 32px;
+    position: relative;
+  }
+  .workspace.desktop .side-rail .user-area {
+    padding-top: 5px;
+  }
+  .workspace.desktop .side-rail .user-pill {
+    height: 50px;
+  }
+  .workspace.desktop .side-rail :is(.rail-main, .ly-rail-groups) button:focus-visible {
+    outline-offset: -2px;
+  }
+  .workspace.desktop .ly-rail-groups {
+    min-width: 0;
+    flex: none;
+  }
+  .workspace.desktop .ly-rail-section {
+    min-width: 0;
+    margin-top: 9px;
+    padding-top: 6px;
+    border-top: 1px solid var(--divider);
+  }
+  .workspace.desktop .ly-rail-heading,
+  .workspace.desktop .ly-rail-heading > button {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .workspace.desktop .ly-rail-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
+  .workspace.desktop .ly-rail-heading > button {
+    min-height: 32px;
+    padding: 4px 7px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 550;
+    border-radius: var(--radius-small);
+  }
+  .workspace.desktop .ly-rail-heading > button:first-child {
+    flex: 1;
+    padding-left: 3px;
+  }
+  .workspace.desktop .ly-rail-heading > button:hover,
+  .workspace.desktop .ly-rail-jump:hover,
+  .workspace.desktop .side-rail:has(.ly-rail-groups:popover-open) > .ly-rail-jump {
+    background: var(--hover);
+    color: var(--text);
+  }
+  /* Existing folders use the same picker from their heading. When empty,
+     keep the full-width, labelled picker as the only action in this section. */
+  .workspace.desktop .ly-rail-groups .lyf-tree > .lyf-empty-action,
+  .workspace.desktop .ly-rail-section:has(> div:not([hidden]) > .lyf-empty-action) .ly-rail-heading {
+    display: none;
+  }
+  .workspace.desktop .ly-rail-section > div > .lyf-empty-action {
+    min-height: 34px;
+    width: 100%;
+    padding-inline: 10px;
+    font-size: 13px;
+    font-weight: 520;
+    color: var(--text);
+    gap: 10px;
+  }
+  .workspace.desktop .ly-rail-jump {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    margin: 0 0 5px;
+    color: var(--text);
+    border-radius: var(--radius-small);
+  }
+  .workspace.desktop.slim .side-rail .side-nav > button > .count {
+    display: block;
+    position: absolute;
+    right: 1px;
+    top: 0;
+    min-width: 15px;
+    max-width: 31px;
+    padding: 0 3px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: var(--radius-pill);
+    font-size: 10px;
+    line-height: 15px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .workspace.desktop.slim .side-rail .ly-rail-groups:popover-open {
+    position: fixed;
+    inset: 52px auto auto calc(var(--rail) + 6px);
+    box-sizing: border-box;
+    width: min(314px, 70vw);
+    max-height: calc(100dvh - 68px);
+    margin: 0;
+    padding: 7px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-float);
+    overflow: auto;
+    scroll-padding-block: 36px 8px;
+    overscroll-behavior: contain;
+    -webkit-app-region: no-drag;
+  }
+  .workspace.desktop .ly-rail-groups:popover-open .ly-rail-heading {
+    background: var(--surface);
+    top: -7px;
+  }
+  .workspace.desktop.slim
+    .side-rail
+    .ly-rail-groups:popover-open:has(> section:only-child > div > .lyf-empty-action) {
+    inset-block-start: 127px;
+    width: 188px;
+  }
+  .workspace.desktop.slim .side-rail .ly-rail-groups:popover-open > section:first-child {
+    border-top: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .workspace.desktop.slim .side-rail .ly-rail-groups:popover-open .history-list {
+    display: flex;
+  }
+}
+@media (min-width: 761px) and (hover: none) {
+  .workspace.desktop .ly-rail-groups .history-item .icon-btn {
+    opacity: 1;
+  }
+}
+@media (min-width: 761px) and (max-width: 1040px) {
+  @container compose (min-width: 670px) {
+    .workspace.desktop.slim .compose-actions .lyf-split .lyf-trigger > span {
+      display: block;
+    }
+  }
+}

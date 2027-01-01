@@ -57,7 +57,9 @@ import { restoreReceipts } from './core/receipts'
 import { enableNotifications, followNotice } from './core/notifications'
 import { usePlannerStatus } from './planner/status'
 import { useTasks } from './ui/useTasks'
-import { FolderDialog, FolderList } from './folders'
+import { FolderDialog } from './folders'
+import { RailGroups, RailJump, RailToggle } from './desktop-clarity/Navigation'
+import { useRail, type Rail } from './desktop-clarity/rail'
 import { usePhoto, photoShortcut } from './mobile/photo'
 import { usePlanLinks } from './sync/plan-bridge'
 import { PlanSharing } from './ui/PlanLinks'
@@ -141,22 +143,28 @@ class Boundary extends Component<{ children: ReactNode }, { problem: string }> {
     )
   }
 }
-function Nav() {
+function Nav({ rail }: { rail: Rail }) {
   const layout = useData((s) => s.layout) || defaultLayout
   const sidebarIds = Array.from(new Set<PageId>(['tasks', ...layout.side, 'tools']))
   const extraPages: PageId[] = ['team', 'knowledge', 'link', 'workflow']
   const extras = extraPages.filter((k) => !sidebarIds.includes(k))
   const page = useUI((s) => s.page)
-  const compact = useUI((s) => s.compact)
+  const { compact } = rail
   const sidebar = useUI((s) => s.sidebar)
   const thread = useUI((s) => s.thread)
   const threads = useTasks()
   const [menu, setMenu] = useState<string>()
   const [more, setMore] = useState(false)
   useEffect(() => setMore(false), [page, thread])
-  const history = newest(threads.filter((t) => !t.archived && (!t.workspace || t.pinned || t.origin)))
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
-    .slice(0, 16)
+  const recent = newest(threads.filter((t) => !t.archived && (!t.workspace || t.pinned || t.origin))).sort(
+    (a, b) => Number(!!b.pinned) - Number(!!a.pinned),
+  )
+  const history = recent.slice(0, 16)
+  // A search can open an older chat. Keep its row reachable without evicting a pinned one.
+  if (rail.desktop && thread && !history.some((item) => item.id === thread)) {
+    const older = recent.find((item) => item.id === thread)
+    if (older) history.push(older)
+  }
   const count = threads.filter((t) => !t.archived && (busy(t) || unread(t))).length
   const teamCount = useTeamStatus((s) => s.running)
   const workflows = useJobs((s) => Object.keys(s.active).length)
@@ -185,6 +193,7 @@ function Nav() {
         key={k}
         title={title}
         aria-label={title}
+        aria-description={rail.desktop && n > 0 ? n + ' 项' : undefined}
         data-page={k}
         data-active={page === k}
         onClick={() => go(k)}
@@ -216,17 +225,7 @@ function Nav() {
               灵元<i>Lingyuan</i>
             </span>
           </button>
-          <IconButton
-            label="切换侧栏"
-            icon={PanelLeft}
-            onClick={() => {
-              if (matchMedia('(max-width:760px)').matches) show({ sidebar: false })
-              else {
-                localStorage.setItem('ly.slim', compact ? '0' : '1')
-                show({ compact: !compact })
-              }
-            }}
-          />
+          <RailToggle rail={rail} />
         </div>
         <button className="start-task" title="新对话" onClick={() => newChat()}>
           <SquarePen size={17} />
@@ -242,6 +241,7 @@ function Nav() {
           <span>搜索</span>
           <kbd>Ctrl K</kbd>
         </button>
+        <RailJump rail={rail} />
         <div className="rail-main">
           <nav className="side-nav">
             {sidebarIds.map(showLink)}
@@ -272,17 +272,8 @@ function Nav() {
               </>
             )}
           </nav>
-          {(!compact || sidebar) && (
-            <div className="folder-nav">
-              <div className="nav-rule" />
-              <div className="history-title">项目文件夹</div>
-              <FolderList onNavigate={() => show({ sidebar: false })} />
-            </div>
-          )}
-          {history.length > 0 && (
-            <>
-              <div className="nav-rule" />
-              <div className="history-title">最近对话</div>
+          <RailGroups rail={rail} sidebar={sidebar}>
+            {history.length > 0 && (
               <div className="history-list">
                 {history.map((t) => (
                   <div
@@ -301,15 +292,22 @@ function Nav() {
                         }
                       />
                     )}
-                    <button title={t.title} onClick={() => openThread(t.id)}>
+                    <button
+                      title={t.title}
+                      aria-current={rail.desktop && thread === t.id ? 'page' : undefined}
+                      onClick={() => {
+                        rail.dismiss()
+                        openThread(t.id)
+                      }}
+                    >
                       {t.title}
                     </button>
                     <IconButton size={14} icon={Ellipsis} label="对话操作" onClick={() => setMenu(t.id)} />
                   </div>
                 ))}
               </div>
-            </>
-          )}
+            )}
+          </RailGroups>
         </div>
         <section className="user-area">
           <IdentityRow />
@@ -320,8 +318,7 @@ function Nav() {
     </>
   )
 }
-function Top({ settingUp }: { settingUp: boolean }) {
-  const shortRail = useUI((s) => s.compact)
+function Top({ settingUp, shortRail }: { settingUp: boolean; shortRail: boolean }) {
   const preset = useData((s) => s.layout?.preset) || 'daily'
   const page = useUI((s) => s.page)
   const active = useUI((s) => s.thread)
@@ -825,7 +822,7 @@ export function App() {
   const analysis = useAnalysis((s) => s.request)
   const { ready, error, scope: owner } = useStoreStatus()
   const page = useUI((s) => s.page)
-  const compact = useUI((s) => s.compact)
+  const rail = useRail()
   const search = useUI((s) => s.search)
   const activeDialog = useUI((s) => s.activeDialog)
   const [bootError, setBootError] = useState('')
@@ -948,11 +945,11 @@ export function App() {
       </div>
     )
   return (
-    <div className={'workspace ' + platform.kind + (compact ? ' slim' : '')} data-active-page={page}>
-      <Nav />
+    <div className={'workspace ' + platform.kind + (rail.compact ? ' slim' : '')} data-active-page={page}>
+      <Nav rail={rail} />
       {isDesktop && <TrayActivity />}
       <div className="workspace-body">
-        <Top settingUp={settingUp} />
+        <Top settingUp={settingUp} shortRail={rail.compact} />
         <NoticeBanner />
         <main className="page-content">
           <Boundary key={page}>
