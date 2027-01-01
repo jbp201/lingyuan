@@ -1,5 +1,6 @@
 import type { Attachment, ChatEntry, Thread } from './types'
 import { leadSize } from '../materials/segment-mode'
+import { briefForTurn } from '../conversation-context/brief'
 import {
   blocked,
   boundary,
@@ -125,6 +126,7 @@ export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, mode
   const prior = positions.map((i) => log[i])
   const recap = b.state !== 'plain' || !!range
   const contextNote = local && !range && b.note ? b.note.text : undefined
+  const brief = local && thread ? briefForTurn(thread, user) : undefined
   // Leading orphan answers are ignored by the engine's turn grouping.
   const first = prior.findIndex((m) => m.role === 'user')
   const contextSources = local
@@ -137,6 +139,7 @@ export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, mode
           range ? { ...b, note: undefined } : b,
         ),
         ...(range && { range }),
+        ...(brief && { brief: { id: brief.id, chars: brief.text.length } }),
       }
     : undefined
   const files = (user.attachments ?? []).filter((f) => !f.analysis)
@@ -182,6 +185,7 @@ export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, mode
     references,
     evidence,
     ...(contextNote ? { contextNote } : {}),
+    ...(brief ? { threadBrief: brief.text } : {}),
     ...(contextSources ? { contextSources } : {}),
   }
 }

@@ -418,7 +418,13 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
             <Row
               icon={GitBranch}
               title="在本机新建分支"
-              note={thread.localContext ? '只带可用问答文字，整理摘录留在原对话' : undefined}
+              note={
+                thread.brief
+                  ? '固定要点与整理摘录留在原对话'
+                  : thread.localContext
+                    ? '只带可用问答文字，整理摘录留在原对话'
+                    : undefined
+              }
               onClick={() => {
                 menu(false)
                 forkThread(thread, entry.id)

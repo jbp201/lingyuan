@@ -1109,7 +1109,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         </button>
       )}
       {(localChat ||
-        (!!(thread?.localContext || thread?.historyRange) && !isRemote) ||
+        (!!(thread?.localContext || thread?.historyRange || thread?.brief) && !isRemote) ||
         role ||
         space ||
         loading ||
@@ -1118,10 +1118,16 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         linked ||
         (web && web !== 'off')) && (
         <div className="compose-chips">
-          {(thread?.localContext || thread?.historyRange) && !isRemote && (
+          {(thread?.localContext || thread?.historyRange || thread?.brief) && !isRemote && (
             <button className="chip" title="核对将带入的摘录和消息" onClick={() => inspectContext(thread)}>
               <Layers3 size={14} />
-              {thread.historyRange ? rangeNames[thread.historyRange] : '上下文摘录'}
+              {thread.historyRange
+                ? rangeNames[thread.historyRange]
+                : thread.brief
+                  ? thread.localContext
+                    ? '要点与摘录'
+                    : '固定要点'
+                  : '上下文摘录'}
             </button>
           )}
           {linked && (

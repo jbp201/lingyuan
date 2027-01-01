@@ -22,10 +22,15 @@ export function LocalMeter({ measure, real = false }: { measure: ContextMeasure;
   const { limit, used, fixed, current, history, materials, note } = measure
   const supplements = measure.continuation?.supplementChars ?? 0
   const goals = measure.goals?.chars ?? 0
-  const other = Math.max(0, used - fixed - current - materials - history - note - supplements - goals)
+  const brief = measure.brief ?? 0
+  const other = Math.max(
+    0,
+    used - fixed - current - materials - history - note - supplements - goals - brief,
+  )
   const parts = [
     { k: 'history', name: '上文', size: history },
     { k: 'note', name: '摘录及说明', size: note },
+    { k: 'note', name: '固定要点及说明', size: brief },
     { k: 'note', name: '目标摘录及说明', size: goals },
     { k: 'files', name: '文字资料', size: materials },
     { k: 'current', name: supplements ? '问题及补充' : '本轮问题', size: current + supplements },
@@ -55,12 +60,12 @@ export function LocalMeter({ measure, real = false }: { measure: ContextMeasure;
         aria-valuenow={used}
       >
         {parts.map((p) => (
-          <i key={p.k} data-segment={p.k} style={{ width: (p.size / limit) * 100 + '%' }} />
+          <i key={p.name} data-segment={p.k} style={{ width: (p.size / limit) * 100 + '%' }} />
         ))}
       </div>
       <div className="ly-cctx-key">
         {parts.map((p) => (
-          <span key={p.k}>
+          <span key={p.name}>
             <i data-segment={p.k} />
             {p.name} {number(p.size)}
           </span>
@@ -353,6 +358,14 @@ export function Review({
         </small>
       )}
       <GoalInfo thread={thread} report={report} actions={goals} close={close} />
+      {!!source.brief && !!m.brief && (
+        <details className="ly-cctx-note">
+          <summary>
+            固定要点 · {number(source.brief.chars)} 字符 <ChevronDown size={15} />
+          </summary>
+          {report.brief ? <p>{report.brief}</p> : <small>原要点已替换或清除，没有另存正文。</small>}
+        </details>
+      )}
       {!!source.noteId &&
         (m.note ? (
           <details className="ly-cctx-note">

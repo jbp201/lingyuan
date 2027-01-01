@@ -80,6 +80,7 @@ function capture(thread: Thread, answer: ChatEntry) {
       current.private === thread.private &&
       current.usePriorMaterials === thread.usePriorMaterials &&
       current.historyRange === thread.historyRange &&
+      current.brief === thread.brief &&
       current.knowledgeIds === thread.knowledgeIds &&
       current.effort === thread.effort &&
       !current.origin &&
@@ -194,6 +195,7 @@ export default function RetrySheet({ thread, answer, retry }: Props) {
           )}
           {request.masked && <p>原要求包含遮挡内容，编辑后会在输入框显示原文。</p>}
           {request.modelChanged && <p>模型方案已变化，请在输入框核对后再发送。</p>}
+          {thread.brief && !thread.historyRange && <p>已设置本对话固定要点。普通提问会沿用当前要点。</p>}
           {request.canRepeat ? (
             <p>用当前模型「{maskText(request.binding!.name)}」接着回答，可能产生用量。</p>
           ) : request.source.writing ? (

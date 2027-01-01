@@ -1,0 +1,45 @@
+.ly-cctx .ly-cctx-brief {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 3px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 570;
+  text-align: left;
+}
+.ly-cctx-brief :is(svg, small) {
+  color: var(--muted);
+}
+.ly-cctx .ly-cctx-brief:is(:hover, :active) {
+  color: var(--accent);
+}
+.ly-brief-sheet textarea.input {
+  min-height: 8em;
+  max-height: 40dvh;
+  resize: vertical;
+  line-height: 1.6;
+  font-size: 1rem;
+}
+.ly-brief-sheet :is(details, .row) {
+  margin-bottom: 6px;
+}
+.ly-brief-sheet .footnote {
+  line-height: 1.65;
+}
+.ly-brief-sheet summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .ly-cctx .ly-cctx-brief,
+  .ly-brief-sheet :is(button, summary) {
+    min-height: 44px;
+  }
+  .ly-brief-sheet summary {
+    line-height: 44px;
+  }
+}

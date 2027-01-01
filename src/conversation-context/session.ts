@@ -5,6 +5,7 @@ import type { Thread } from '../core/types'
 import { checkpoint } from './extract'
 import { occupied, type HistoryRange } from './policy'
 import { clearGoals } from './goals'
+import { briefText } from './brief'
 
 export function activeThread(thread: Thread) {
   const current = ui()
@@ -33,6 +34,7 @@ function editable(owner: string, base: Thread) {
   if (
     live.entries !== base.entries ||
     live.localContext !== base.localContext ||
+    live.brief !== base.brief ||
     live.historyRange !== base.historyRange ||
     live.project !== base.project ||
     live.workspace?.id !== base.workspace?.id ||
@@ -41,6 +43,17 @@ function editable(owner: string, base: Thread) {
     throw Error('对话已更新。请重新打开上下文，核对最新范围。')
   return live
 }
+export function saveBrief(owner: string, base: Thread, value: string) {
+  const live = editable(owner, base)
+  if (live.originNode || live.sourceUnavailable || live.remoteSpace) throw Error('请在本机对话设置要点。')
+  const text = briefText(value)
+  const brief = text
+    ? { id: id(), ownerThread: live.id, folder: live.workspace?.id, project: live.project, text }
+    : undefined
+  patchThread(live.id, () => ({ brief }))
+  void saveLocal().catch(() => {})
+}
+
 export function setHistoryRange(owner: string, base: Thread, range?: HistoryRange) {
   const live = editable(owner, base)
   if (live.historyRange === range) return

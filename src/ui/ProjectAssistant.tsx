@@ -639,9 +639,15 @@ export function ProjectAssistant({
               </button>
             </div>
           )}
-          {(t?.localContext || t?.historyRange) && (
+          {(t?.localContext || t?.historyRange || t?.brief) && (
             <button type="button" className="text-btn ly-pa-source" onClick={() => inspectContext(t)}>
-              {t.historyRange ? rangeNames[t.historyRange] : '上下文摘录'}
+              {t.historyRange
+                ? rangeNames[t.historyRange]
+                : t.brief
+                  ? t.localContext
+                    ? '要点与摘录'
+                    : '固定要点'
+                  : '上下文摘录'}
             </button>
           )}
           {draft.location && (

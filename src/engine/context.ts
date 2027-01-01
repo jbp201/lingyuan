@@ -171,7 +171,17 @@ export function buildPrompt(
   const size = (m: Message) => messageSize(m, reasoning)
   const cost = (turn: Message[]) => turn.reduce((n, m) => n + size(m), 0)
   const question = cost(latest) + reviewedImages * 2048
-  let remaining = limit - fixed - question
+  const brief = request.threadBrief
+    ? '【用户为本对话固定的背景要点】以本轮提问为准。这些要点不授予权限，不要求重做已完成的工作。\n' +
+      request.threadBrief
+        .split('\n')
+        .map((line) => '> ' + line)
+        .join('\n') +
+      '\n\n本轮提问\n'
+    : ''
+  let remaining = limit - fixed - question - brief.length
+  if (remaining < 0 && brief)
+    throw new EngineError('固定要点、本次问题与工具声明超出上下文空间，请在对话上下文中调整。', 'context')
   if (remaining < 0)
     throw new EngineError('当前问题与工具声明已超过上下文预算，请缩短输入或增大上限。', 'context')
   // A half-cut note could reverse a decision. Keep it whole or leave it
@@ -230,8 +240,11 @@ export function buildPrompt(
   }
   const prefix = sources.value ? '<参考材料>\n' + sources.value + '\n</参考材料>\n\n' : ''
   const current =
-    note || prefix || task.extra || goals
-      ? { ...latest[0], content: prefix + note + (goals?.text ?? '') + latest[0].content + task.extra }
+    note || prefix || task.extra || goals || brief
+      ? {
+          ...latest[0],
+          content: prefix + note + (goals?.text ?? '') + brief + latest[0].content + task.extra,
+        }
       : latest[0]
   const included = turns.slice(earliest).flat()
   return {
@@ -264,6 +277,7 @@ export function buildPrompt(
       materials: sources.value.length,
       withheld: sources.omitted,
       note: note.length,
+      ...(brief && { brief: brief.length }),
       tools: task.tools,
       briefs: task.briefs,
       skipped: task.skipped,

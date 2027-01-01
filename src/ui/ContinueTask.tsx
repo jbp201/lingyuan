@@ -91,6 +91,7 @@ export default function ContinueTask({
       t.workspace?.id !== thread.workspace?.id ||
       t.project !== thread.project ||
       t.historyRange !== thread.historyRange ||
+      t.brief !== thread.brief ||
       (fromShelf ? recoveryItem(t)?.key !== answer.id : !isModelTarget(modelTarget(t, !!edit)))
     ) {
       toast('原任务或项目已变化，请重新打开。', 'alert')
@@ -292,6 +293,7 @@ export default function ContinueTask({
             )}
             <p className="footnote">
               当前方案 · {binding?.name || '发送前需重新选择'}
+              {thread.brief && !thread.historyRange && ' · 已设置本对话固定要点'}
               {canSend
                 ? '。只继续文字回答，沿用当前对话中的文字，不重新附加历史文件或调用工具。用量按所选模型计。'
                 : '。在输入框里可检查模型与资料。旧的单次审批和本轮授权均已结束。'}

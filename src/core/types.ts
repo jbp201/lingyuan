@@ -224,6 +224,8 @@ export type Thread = {
   localBranch?: import('../conversation-branches/model').BranchPoint
   /** Device-local history boundary. Never include in a fork, backup or paired thread. */
   localContext?: import('../conversation-context/policy').LocalContext
+  /** User-entered background kept on the original device and thread. */
+  brief?: import('../conversation-context/brief').ThreadBrief
   /** Local selection for future requests. It cannot grant access to new material. */
   historyRange?: import('../conversation-context/policy').HistoryRange
   /** Device-local opt-out or current source positions. No excerpt text. */

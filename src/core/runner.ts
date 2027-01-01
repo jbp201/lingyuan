@@ -1113,7 +1113,7 @@ async function run(
   }))
   notifyThread(tid)
   void saveLocal().catch(() => {})
-  const { messages, materials, references, evidence, contextSources, contextNote } =
+  const { messages, materials, references, evidence, contextSources, contextNote, threadBrief } =
     user.writing || direct
       ? {
           messages: direct ? [] : writingInput(user),
@@ -1122,6 +1122,7 @@ async function run(
           evidence: [],
           contextSources: undefined,
           contextNote: undefined,
+          threadBrief: undefined,
         }
       : inputForTurn(
           user.onlyReply ? [] : thread,
@@ -1695,6 +1696,7 @@ async function run(
         ),
         materials,
         contextNote,
+        threadBrief,
         instructions: user.onlyReply
           ? replyDirection(user.onlyReply)
           : context.filter(Boolean).join('\n\n'),
@@ -2052,6 +2054,7 @@ export function forkThread(thread: Thread, entry?: string) {
   if (localBranch) {
     const notes = ['已新建分支，原对话保留。']
     if (thread.localContext) notes.push('未带入整理摘录或更早的历史。')
+    if (thread.brief) notes.push('固定要点只在原对话生效。')
     if (rewrite && picked.attachments?.length) notes.push('请按需重新附上材料。')
     toast(notes.join(''))
   }

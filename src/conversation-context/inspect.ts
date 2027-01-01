@@ -55,6 +55,7 @@ export type Report = {
   files: FileRow[]
   rows?: Row[]
   note?: string
+  brief?: string
   calibrated?: boolean
   ordinary?: boolean
   draftEmpty?: boolean
@@ -171,7 +172,14 @@ function report(
   })
   const b = boundary(thread)
   const note = b.note && measure.note && source.noteId === b.note.id ? b.note.text : undefined
-  return { source, measure, rows, files, note }
+  const brief =
+    measure.brief &&
+    source.brief &&
+    thread.brief?.id === source.brief.id &&
+    thread.brief.ownerThread === thread.id
+      ? thread.brief.text
+      : undefined
+  return { source, measure, rows, files, note, brief }
 }
 
 function recentFixed(
@@ -256,6 +264,7 @@ export function forecast(
     materials,
     messages,
     contextNote,
+    threadBrief: input.threadBrief,
     web,
     goalSources: owner
       ? goalSources(simulated, simulated, contextSources, { owner, binding }, messages)

@@ -14,6 +14,8 @@ import GoalInfo, { type GoalActions } from './GoalInfo'
 import { begin, Editor, noteFor, outdated, type Editing } from './Editor'
 import { Records, Review } from './Report'
 import './context.css'
+import { BriefEditor } from './BriefEditor'
+import './brief.css'
 
 type Tab = 'next' | 'record' | 'compact'
 export type ContextProps = {
@@ -217,7 +219,11 @@ function Inspector({
                 )}
               </div>
               <div className="ly-cctx-range">
-                <div role="radiogroup" aria-label="后续提问的上文范围">
+                <div
+                  role="radiogroup"
+                  aria-label="后续提问的上文范围"
+                  aria-describedby={rangeGroup + '-scope'}
+                >
                   {(['all', 'recent', 'single'] as const).map((range) => (
                     <label key={range}>
                       <input
@@ -232,7 +238,8 @@ function Inspector({
                     </label>
                   ))}
                 </div>
-                <small role="status">
+                <small role="status" id={rangeGroup + '-scope'} aria-atomic="true">
+                  当前为「{rangeNames[thread.historyRange ?? 'all']}」。
                   {thread.historyRange === 'single'
                     ? '本对话后续提问不带历史消息、摘录和旧附件。当前材料、工具和项目约定仍按原设置处理。'
                     : thread.historyRange === 'recent'
@@ -243,6 +250,7 @@ function Inspector({
                     : ''}
                 </small>
               </div>
+              <BriefEditor thread={thread} owner={owner} disabled={auth || busy} />
               {status.state !== 'plain' && (!thread.historyRange || status.state === 'invalid') && (
                 <section className="ly-cctx-active">
                   <b>{status.note ? '正在使用本机摘录' : '整理记录已失效'}</b>

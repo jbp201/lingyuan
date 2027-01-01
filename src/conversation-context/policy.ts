@@ -29,6 +29,7 @@ export type ContextSources = {
   cut: number
   noteId?: string
   noteChars?: number
+  brief?: { id: string; chars: number }
   guide?: { count: number; chars: number }
   stale?: boolean
 }

@@ -329,6 +329,7 @@ export interface ContextMeasure {
   materials: number
   withheld: number
   note: number
+  brief?: number
   tools: number
   briefs: number
   skipped: number
@@ -407,6 +408,8 @@ export interface RunRequest {
   contextChars?: number
   /** Reviewed, local continuity note. It is quoted in user text, never system instructions. */
   contextNote?: string
+  /** Local user-authored context for this thread only, separate from any summary. */
+  threadBrief?: string
   /** Optional local positions. Not part of the provider wire contract. */
   goalSources?: GoalRef[]
   temperature?: number

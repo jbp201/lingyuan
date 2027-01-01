@@ -79,6 +79,7 @@ export function canContinueText(
     !t.sourceUnavailable &&
     !t.queueHold &&
     !t.localContext &&
+    (!t.brief || answer.contextSources?.brief?.id === t.brief.id) &&
     !t.historyRange &&
     !t.workspace &&
     !t.knowledgeIds?.length &&
