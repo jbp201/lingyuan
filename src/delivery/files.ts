@@ -1,5 +1,6 @@
 import { relativeName, validateText } from '../code/files'
 import { taskHint } from '../core/task-mode'
+import type { VectorRequest } from './file-intent'
 import type { Tool } from '../engine'
 
 export type Source = { path: string; text: string }
@@ -255,7 +256,7 @@ export const fileInstruction = (hasWorkspace: boolean) =>
     ? '用户要求写入或修改当前项目时，先读取已有文件，再用 edit_files 提交差异。只要下载版或示例时可以用 create_files。'
     : '还没选项目时也能用 create_files 交付完整、可保存的文件。需要查看现有项目时，提醒用户先点项目文件夹。')
 
-export function newFileTool(receive: (output: FileSet) => void): Tool {
+export function newFileTool(receive: (output: FileSet) => void, vector?: VectorRequest): Tool {
   return {
     name: 'create_files',
     risk: 'write',
@@ -287,16 +288,29 @@ export function newFileTool(receive: (output: FileSet) => void): Tool {
         },
       },
     },
-    async prepare(args) {
+    async prepare(args, context) {
       const files = checkedFiles(args.files)
+      let verification = ''
+      if (vector && files.length === 1 && /\.svg$/iu.test(files[0].path)) {
+        const { verifyDrawing } = await import('./vector-check')
+        const checked = await verifyDrawing(files[0].text, vector, context.signal)
+        files[0] = { ...files[0], text: checked.text }
+        validateText(checked.text)
+        if (checked.root) verification = [...checked.fixes, 'SVG 已通过解码检查'].join('、')
+      }
       return {
-        summary: '交付 ' + files.length + ' 个新文件 · ' + String(args.title),
+        summary:
+          '交付 ' +
+          files.length +
+          ' 个新文件 · ' +
+          String(args.title) +
+          (verification ? ' · ' + verification : ''),
         detail: files.map((f) => '【' + f.path + '】\n' + f.text).join('\n\n'),
-        prepared: files,
+        prepared: { files, verification },
       }
     },
     async execute(args, context) {
-      const files = context.prepared as Source[]
+      const { files, verification } = context.prepared as { files: Source[]; verification: string }
       const id = crypto.randomUUID()
       context.signal.throwIfAborted()
       receive({ id, title: String(args.title).trim() || titleOf(files[0].path), files })
@@ -304,7 +318,8 @@ export function newFileTool(receive: (output: FileSet) => void): Tool {
         text:
           '已在对话中交付 ' +
           files.map((f) => f.path).join('、') +
-          '。可另存或预览，没有运行代码或修改外部项目。',
+          '。可另存或预览，没有运行代码或修改外部项目。' +
+          (verification ? verification + '。未检查视觉效果。' : ''),
         reference: 'files:' + id,
       }
     },

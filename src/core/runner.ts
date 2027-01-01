@@ -74,6 +74,13 @@ import {
 import { workTools } from './tools'
 import { paperRecorder } from '../paper-cards/results'
 import { newFileTool, type FileSet } from '../delivery/files'
+import {
+  drawingAttachment,
+  fileOutputLimit,
+  layeredDrawing,
+  resumeDrawingGuide,
+  vectorRequest,
+} from '../delivery/file-intent'
 import { originalFiles } from '../delivery/source-review'
 import { completeAnswers, requestedAfterQuestion } from '../delivery/after-question'
 import {
@@ -934,8 +941,11 @@ export function ordinaryPromptLength(thread: Thread, user: ChatEntry) {
   if (user.goal) context.push(objective(user.goal))
   const web = webWorkFor(user)
   if (web) context.push(webWorkPrompt(web))
-  if (deliverableTurn(user) && user.goal?.target !== 'project')
-    context.push(deliveryInstruction(user.text, false, user.goal?.target))
+  if (deliverableTurn(user) && user.goal?.target !== 'project') {
+    const layered = layeredDrawing(user)
+    context.push(deliveryInstruction(user.text, false, user.goal?.target, layered))
+    if (layered && drawingAttachment(user)) context.push(resumeDrawingGuide)
+  }
   taskHints(thread, user, context)
   if (user.mode === 'plan') context.push(planInstruction)
   if (user.mode !== 'chat') context.push(questionInstruction)
@@ -1031,6 +1041,9 @@ async function run(
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
   const papers = paperRecorder(runId)
   const outputs: FileSet[] = []
+  let drawing: ChatEntry['drawing']
+  let animation = false
+  let retryDrawing = false
   const canDeliver = deliverableTurn(user)
   const webWork = webWorkFor(user)
   let text = '',
@@ -1063,10 +1076,11 @@ async function run(
       rounds: [...rounds],
       steps: [...steps],
       paperHits: papers.completed(steps),
-      info,
+      info: retryDrawing ? '还未收到完整 SVG，正在补齐交付。' : info,
       aim,
       artifacts: [...artifacts],
       outputs: outputs.length ? [...outputs] : undefined,
+      drawing,
       materialRefs,
       contextSources: rounds.length ? contextSources : undefined,
     })
@@ -1323,14 +1337,43 @@ async function run(
       )
     }
     if (canDeliver) {
+      const vector = goal && goal.target !== 'files' ? undefined : vectorRequest(user.text)
+      animation = !work && !thread.workspace && !windowTask && layeredDrawing(user)
       tools.push(
         newFileTool((item) => {
           if (!current() || control.signal.aborted) throw Error('任务已经结束。')
+          if (animation && item.files.length === 1 && /\.svg$/iu.test(item.files[0].path))
+            drawing = undefined
           outputs.push(item)
           flush()
-        }),
+        }, vector),
       )
-      if (goal?.target !== 'project') context.push(deliveryInstruction(user.text, !!work, goal?.target))
+      if (goal?.target !== 'project')
+        context.push(deliveryInstruction(user.text, !!work, goal?.target, animation))
+      if (animation) {
+        const { drawingTool } = await import('../delivery/drawing')
+        const carried = drawingAttachment(user)
+        const seed =
+          carried &&
+          threadById(tid)?.entries.find(
+            (e) =>
+              e.role === 'assistant' &&
+              e.drawing &&
+              'ly-drawing-' + e.drawing.set.id === carried.id &&
+              e.drawing.set.files[0].text === carried.text &&
+              e.drawing.set.files[0].path === carried.name,
+          )?.drawing
+        if (carried && !seed) throw Error('原草图已变化，请重新核对后继续。')
+        if (seed) context.push(resumeDrawingGuide)
+        tools.push(
+          drawingTool((draft, completed) => {
+            if (!current() || control.signal.aborted) throw Error('任务已经结束。')
+            drawing = draft
+            if (completed) outputs.push(completed)
+            flush()
+          }, seed),
+        )
+      }
     }
     if (goal) context.push(objective(goal))
     taskHints(thread, user, context)
@@ -1416,10 +1459,13 @@ async function run(
       if (contextSources) contextSources.guide = { count: guide.used, chars: guide.text.length }
     }
     if (guide.notice && (ui().thread === tid || ui().page === 'code')) toast(guide.notice, 'alert')
+    const route = user.requestProtocol
+      ? { ...binding.route, protocol: user.requestProtocol }
+      : binding.route
     const r = await engine.run(
       {
         id: runId,
-        route: user.requestProtocol ? { ...binding.route, protocol: user.requestProtocol } : binding.route,
+        route,
         web: user.web,
         mode: user.mode || 'chat',
         thinking: user.effort ?? effectiveThinking(binding.route, thread.effort ?? data().thinking),
@@ -1430,6 +1476,7 @@ async function run(
           ? replyDirection(user.onlyReply)
           : context.filter(Boolean).join('\n\n'),
         maxRounds: goal?.limit ?? 18,
+        maxOutputTokens: fileOutputLimit(user, route),
         maxToolCalls: 42,
         stream: true,
       },
@@ -1442,6 +1489,29 @@ async function run(
             : forGoal(pythonTurnTools(focusOutput(autoPalette(tools, user, !!work), user)), user),
         onEvent,
         checkpoint: () => (current() ? saveLocal() : Promise.resolve()),
+        verifiedFinish: animation
+          ? (history) => {
+              const item = outputs[0]
+              const last = history.at(-1)
+              if (
+                !current() ||
+                !item ||
+                outputs.length !== 1 ||
+                drawing ||
+                artifacts.length ||
+                !last ||
+                last.status !== 'success' ||
+                last.reference !== 'files:' + item.id ||
+                !['create_files', 'compose_svg'].includes(last.name) ||
+                item.files.length !== 1 ||
+                !/\.svg$/iu.test(item.files[0].path) ||
+                hasQueue(threadById(tid)) ||
+                /解释|教程|逐步|附上|分析|再写|再做|另做|额外|说明|讲解|explain|tutorial/iu.test(user.text)
+              )
+                return
+              return '动画已生成，可以预览或保存 SVG。'
+            }
+          : undefined,
         checkDelivery: goal
           ? (round, reply, history) => {
               const currentThread = threadById(tid)
@@ -1468,7 +1538,42 @@ async function run(
               flush()
               return request
             }
-          : undefined,
+          : animation
+            ? (_round, reply, history) => {
+                const latest = threadById(tid)
+                if (
+                  !current() ||
+                  !latest ||
+                  latest.project !== thread.project ||
+                  latest.workspace ||
+                  hasQueue(latest) ||
+                  control.signal.aborted ||
+                  outputs.length ||
+                  artifacts.length ||
+                  history.some(
+                    (step) =>
+                      step.status !== 'success' ||
+                      !['compose_svg', 'update_progress', 'load_skill'].includes(step.name),
+                  ) ||
+                  /[?？]\s*$/u.test(reply) ||
+                  /不能|无法|拒绝|缺少|抱歉|[请需]要?(?:你|您)?(?:提供|选择|确认|说明)|sorry|cannot|can't|unable|refus/iu.test(
+                    reply,
+                  ) ||
+                  (!drawing &&
+                    !/已(?:经)?(?:生成|完成|制作|绘制|画好|交付|保存)|下载|复制.*保存|画好了|done\b|completed\b|download/iu.test(
+                      reply,
+                    ))
+                )
+                  return
+                text = ''
+                reasoning = ''
+                retryDrawing = true
+                flush()
+                return drawing
+                  ? '当前只有动画草稿。请保留已完成图层，用 compose_svg 补上剩下的内容，完成时 finish=true。'
+                  : '本机没有收到动画文件。请用 compose_svg 实际绘制，不要仅说明已经完成。'
+              }
+            : undefined,
         measureContext: !!contextSources,
         supplement: (round) => (current() ? supplementFor(tid, runId, round) : undefined),
         onlyReply: !!user.onlyReply,
@@ -1530,7 +1635,15 @@ async function run(
       if (!current()) return
     }
     const missing =
-      goal && r.status === 'completed' ? unmet(goal, { steps: r.steps, artifacts, outputs }) : undefined
+      r.status !== 'completed'
+        ? undefined
+        : goal
+          ? unmet(goal, { steps: r.steps, artifacts, outputs })
+          : drawing
+            ? '还没有生成完整动画。已保留最后一次通过检查的草稿。'
+            : retryDrawing && !outputs.length && !artifacts.length
+              ? '本轮没有收到可保存的 SVG 动画。'
+              : undefined
     const missingRevision =
       focusedRevision &&
       user.mode === 'execute' &&
@@ -1561,6 +1674,7 @@ async function run(
       info:
         [
           missingRevision && '本轮没有生成修订副本，原件保持不变。',
+          retryDrawing && '本轮额外补做了一次动画交付。',
           webNotice,
           user.onlyReply && '独立请求 · ' + replyStyles[user.onlyReply] + ' · 未调用模型工具',
           info,
@@ -1571,6 +1685,7 @@ async function run(
       approval: undefined,
       artifacts,
       outputs: outputs.length ? outputs : undefined,
+      drawing,
       materialRefs,
     })
     if (document.hidden || !document.hasFocus())

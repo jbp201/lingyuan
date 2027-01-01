@@ -20,6 +20,15 @@
 .ly-file-expand button:hover {
   background: var(--panel);
 }
+.ly-file-summary img.ly-vector-thumb {
+  width: clamp(64px, 15vw, 104px);
+  height: clamp(46px, 10vw, 72px);
+  flex: none;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
 .ly-file-summary > span {
   min-width: 0;
   flex: 1;

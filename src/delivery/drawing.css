@@ -1,0 +1,70 @@
+.ly-drawing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 600px;
+  gap: 4px 12px;
+  margin-block: 14px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.ly-drawing-show {
+  flex: 1 1 212px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 13px;
+  padding: 3px 0;
+  border: 0;
+  color: var(--text);
+  background: none;
+}
+.ly-drawing-show img {
+  display: block;
+  width: 76px;
+  height: 56px;
+  flex: none;
+  object-fit: contain;
+  background: var(--panel);
+  border-radius: 8px;
+}
+.ly-drawing-show span {
+  min-width: 0;
+  flex: 1;
+}
+.ly-drawing-show b {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ly-drawing-show small,
+.ly-drawing .ly-drawing-resume {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ly-drawing-show small {
+  color: var(--muted);
+  margin-top: 5px;
+  font-size: 12px;
+}
+.ly-drawing .ly-drawing-resume {
+  min-height: 40px;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.ly-drawing-show:hover {
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .ly-drawing .ly-drawing-resume {
+    min-height: 44px;
+  }
+}

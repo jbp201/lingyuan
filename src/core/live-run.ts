@@ -13,6 +13,7 @@ export const useLiveRun = create<Map<string, Status>>(() => new Map())
 const labels: Record<string, string> = {
   edit_files: '准备项目修改',
   create_files: '生成文件内容',
+  compose_svg: '绘制下一层',
   revise_files: '整理文件修订',
   check_office: '准备检查导出文件',
   create_work: '准备作品内容',

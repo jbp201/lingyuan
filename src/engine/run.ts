@@ -203,6 +203,7 @@ export async function runAgent(
     const maxCalls = bounded(request.maxToolCalls, 48, 1, 200)
     let connection: Connection | undefined
     let correction: string | undefined
+    let extended = false
     for (let round = 1; round <= maxRounds; round++) {
       check(signal)
       const extra = round > 1 && history.length ? options.supplement?.(round) : undefined
@@ -234,6 +235,7 @@ export async function runAgent(
       }
       check(signal)
       if (extra && !extra.accept()) throw new EngineError('补充要求已变化，请核对待发队列。', 'messages')
+      if (extra) extended = true
       const { model, protocol } = request.route
       notify({ type: 'start', round, runId: id, model, protocol, materialChars: prompt.materialChars })
       check(signal)
@@ -386,6 +388,7 @@ export async function runAgent(
           }
         if (
           options.checkDelivery &&
+          !extended &&
           !correction &&
           request.mode === 'execute' &&
           !options.onlyReply &&
@@ -448,6 +451,16 @@ export async function runAgent(
         if (options.checkDelivery && result.steps[index]?.status === 'denied')
           return { ...result, status: 'cancelled', error: '操作已拒绝，本次交付任务已停止。' }
         feedback.push(advise(call, reply))
+      }
+      if (!extended && options.verifiedFinish && feedback.every((item) => item.ok)) {
+        check(signal)
+        const summary = options.verifiedFinish(result.steps)
+        if (summary)
+          return {
+            ...result,
+            text: [result.text.trim(), summary].filter(Boolean).join('\n\n'),
+            status: 'completed',
+          }
       }
       history.push(exchange(request.route, turn, feedback))
     }

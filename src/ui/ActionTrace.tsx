@@ -110,6 +110,7 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
           [
             'create_work',
             'create_files',
+            'compose_svg',
             'revise_document',
             'revise_slides',
             'revise_workbook',

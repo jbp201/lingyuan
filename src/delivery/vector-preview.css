@@ -1,0 +1,126 @@
+.ly-output-stage:has(> .ly-vector) {
+  overflow: hidden;
+  max-height: none;
+}
+.ly-vector {
+  min-width: 0;
+  --ly-height: clamp(135px, calc(86dvh - 332px), 56dvh);
+  background: var(--surface);
+}
+.ly-vector-view {
+  overflow: auto;
+  max-width: 100%;
+  max-height: var(--ly-height);
+  background: var(--panel);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.ly-vector-view > div {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, calc(var(--ly-height) * var(--ly-ratio)));
+  aspect-ratio: var(--ly-ratio);
+  margin-inline: auto;
+}
+.ly-vector-view > div > :is(img, iframe) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  min-height: 0;
+}
+.ly-vector-view iframe:not([data-ready='true']) {
+  opacity: 0;
+}
+.ly-vector[data-zoom='true'] .ly-vector-view > div {
+  width: min(200%, calc(2 * var(--ly-height) * var(--ly-ratio)));
+}
+.ly-vector-bar,
+.ly-vector-seek,
+.ly-vector-note {
+  display: flex;
+  align-items: center;
+  padding: 5px 12px;
+  gap: 6px;
+  font-size: 13px;
+}
+.ly-vector-bar {
+  border-top: 1px solid var(--line);
+}
+.ly-vector-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  min-height: 35px;
+  min-width: 35px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.ly-vector-bar button:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+.ly-vector-zoom {
+  margin-left: auto;
+}
+.ly-vector-seek {
+  padding: 0 18px 12px;
+  gap: 14px;
+}
+.ly-vector-seek input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+  height: 28px;
+}
+.ly-vector-seek output {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  min-width: 64px;
+  text-align: right;
+}
+.ly-vector-error {
+  padding: 20px 18px;
+  font-size: 14px;
+}
+.ly-vector-error p {
+  font-size: 13px;
+  margin: 8px 0;
+  color: var(--muted);
+}
+.ly-vector-note {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--muted);
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 640px), (max-height: 670px) {
+  .ly-vector {
+    --ly-height: clamp(110px, calc(92dvh - 338px), 49dvh);
+  }
+  .ly-vector-bar {
+    gap: 2px;
+    padding: 3px 7px;
+  }
+  .ly-vector-bar button {
+    padding-inline: 7px;
+  }
+  .ly-vector-seek {
+    padding: 0 9px 8px;
+    gap: 5px;
+  }
+}
+@media (pointer: coarse) {
+  .ly-vector-bar button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

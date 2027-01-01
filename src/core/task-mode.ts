@@ -151,6 +151,7 @@ export function taskHint(input: string): TaskHint {
     !explain &&
     (!!target ||
       createPattern.test(text) ||
+      (format === 'files' && /^(?:请|麻烦)?画(?=.{1,80}\bsvg\b)/iu.test(text)) ||
       (!!format &&
         /(?:准备|来一|来份|来个|搞个|搞一|搞份|给我|需要|我要|想要|帮我|\.pptx|\.docx|\.xlsx)/iu.test(
           text,
@@ -218,6 +219,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
     'create_work',
     'check_office',
     'create_files',
+    'compose_svg',
     'local_time',
   ])
   if (wantsTeam(turn.text) || role === 'research-team') names.add(teamToolName)

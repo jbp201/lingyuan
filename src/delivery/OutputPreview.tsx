@@ -5,6 +5,7 @@ import { safeError, toast, warn } from '../core/app'
 import { mountFrame, preparePage } from '../code/preview'
 import type { Source } from './files'
 import { InlineReader } from '../text-reader'
+import VectorPreview from './VectorPreview'
 
 export function IsolatedPage({ file, all }: { file: Source; all: Source[] }) {
   const frame = useRef<HTMLIFrameElement>(null)
@@ -47,18 +48,6 @@ export function IsolatedPage({ file, all }: { file: Source; all: Source[] }) {
       )}
     </>
   )
-}
-
-function Picture({ file }: { file: Source }) {
-  const [url, set] = useState('')
-  const [bad, error] = useState(false)
-  useEffect(() => {
-    const href = URL.createObjectURL(new Blob([file.text], { type: 'image/svg+xml' }))
-    set(href)
-    return () => URL.revokeObjectURL(href)
-  }, [file])
-  if (bad) return <div className="alert-panel">SVG 未能显示，请在源码中检查是否缺少结束标签。</div>
-  return url ? <img alt="SVG 效果预览" src={url} onError={() => error(true)} /> : null
 }
 
 export default function OutputPreview({ file, all }: { file: Source; all: Source[] }) {
@@ -106,7 +95,7 @@ export default function OutputPreview({ file, all }: { file: Source; all: Source
         ) : html ? (
           <IsolatedPage file={file} all={all} />
         ) : (
-          <Picture file={file} />
+          <VectorPreview file={file} source={() => show(true)} />
         )}
       </div>
     </div>

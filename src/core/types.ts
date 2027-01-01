@@ -193,6 +193,8 @@ export type ChatEntry = {
   artifacts?: Artifact[]
   /** Inline file bytes are reconstructed from the UTF-8 text in this local entry. */
   outputs?: import('../delivery/files').FileSet[]
+  /** Last fully decoded set of layers. A draft does not count as a delivered file. */
+  drawing?: import('../delivery/drawing').DrawingDraft
   sharedWorks?: SharedResult[]
   /** Expiring offers from the original device. A received ZIP never becomes a message attachment. */
   sharedFiles?: import('../sync/files/protocol').FileOffer[]

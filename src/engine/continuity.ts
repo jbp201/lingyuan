@@ -30,6 +30,7 @@ const frames = new WeakMap<Exchange, Frame>()
 const creates = new Set([
   'create_work',
   'create_files',
+  'compose_svg',
   'revise_files',
   'create_scene',
   'create_board',

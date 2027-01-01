@@ -105,6 +105,7 @@ import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
 const HistoryReview = lazy(() => import('../project-recall/Review'))
+const DrawingPreview = lazy(() => import('../delivery/DrawingPreview'))
 const ConsultApproval = lazy(() =>
   import('../team/consult/Panel').then((m) => ({ default: m.ConsultApproval })),
 )
@@ -945,6 +946,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
       )}
       <ActionTrace entry={m} thread={t} />
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
+      {!t.origin && m.drawing && (
+        <Suspense fallback={null}>
+          <DrawingPreview entry={m} thread={t} draft={m.drawing} />
+        </Suspense>
+      )}
       {!edit && !t.origin && !m.writingResult && <PaperCard threadId={t.id} entry={m} />}
       {!t.origin && <TurnEntry entry={m} thread={t} />}
       {!t.origin && <CommitLink entry={m} thread={t} />}

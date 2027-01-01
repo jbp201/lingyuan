@@ -18,6 +18,7 @@ import type { Thread } from '../core/types'
 import { relativeName } from '../code/files'
 import { Modal, Spinner } from '../ui/primitives'
 import { FileActions } from './FileActions'
+import { VectorThumbnail } from './VectorThumbnail'
 import { checkedFiles, type FileSet, type Source, titleOf } from './files'
 import { permitted } from './arrange/catalog'
 import './files.css'
@@ -139,7 +140,7 @@ export function FileSetCard({
   return (
     <article className="ly-file-set">
       <button className="ly-file-summary" onClick={() => show(main)} title={main.path}>
-        <Icon size={24} strokeWidth={1.65} />
+        {format === 'svg' ? <VectorThumbnail source={main.text} /> : <Icon size={24} strokeWidth={1.65} />}
         <span>
           <strong>{multi ? set.title : titleOf(main.path)}</strong>
           <small>

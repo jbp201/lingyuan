@@ -53,16 +53,25 @@ export default function TurnProblem({
   const groupDenied = issue.kind === 'providerGroup'
   const preparing = !attempted && !entry.rounds?.length
   const canReview = !!entry.rounds?.length
+  const interrupted = ['stream', 'network', 'timeout', 'generation'].includes(issue.kind)
+  const partial = interrupted && entry.drawing
+  const saved = interrupted && !partial && !!(entry.outputs?.length || entry.artifacts?.length)
   return (
     <section className="ly-turn-problem" aria-label="处理本次问题">
       <div className="ly-problem-title">
         <AlertCircle size={16} />
-        <strong>{guide.title}</strong>
+        <strong>
+          {partial ? '绘制中断，草图已保留' : saved ? '回复中断，已生成的文件仍可用' : guide.title}
+        </strong>
         {preparing && issue.kind !== 'tokenRate' && <span>未发给模型</span>}
         {completed > 0 && <span>已完成 {completed} 步</span>}
       </div>
       <p role="status">
-        {guide.help}
+        {partial
+          ? '可先预览，点「继续绘制」把草图放回输入框。再次发送会使用所选模型额度。'
+          : saved
+            ? '请先查看上方的文件和本次用量，避免重复生成。'
+            : guide.help}
         {retry && retry > Date.now() ? ' 建议在 ' + date(retry) + ' 之后尝试。' : ''}
       </p>
       <div className="ly-problem-row">
@@ -75,7 +84,7 @@ export default function TurnProblem({
           <button onClick={() => view(true)}>查看本轮用量</button>
         )}
         {restore && <button onClick={restore}>将原问题放回草稿</button>}
-        {!restore && children}
+        {!restore && !partial && children}
       </div>
       <details>
         <summary>
@@ -104,7 +113,7 @@ export default function TurnProblem({
             {action !== 'usage' && !groupDenied && canReview && (
               <button onClick={() => view(true)}>查看本轮用量</button>
             )}
-            {restore && children}
+            {(restore || partial) && children}
           </div>
         </div>
       </details>

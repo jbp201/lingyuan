@@ -2,6 +2,7 @@ import type { Tool, ReplyDraft } from '../engine'
 import type { ChatEntry } from '../core/types'
 import { taskHint, type WorkFormat } from '../core/task-mode'
 import { fileInstruction, markdownDelivery, replyFiles, titleOf } from './files'
+import { drawingGuide, standaloneDrawing, vectorInstruction, vectorRequest } from './file-intent'
 import { recoverSheetSource } from '../studio/sheets/generated/input'
 import { wordReply } from './word/source'
 
@@ -24,7 +25,9 @@ export function deliveryInstruction(
   request: string,
   project: boolean,
   target?: NonNullable<ChatEntry['goal']>['target'],
+  layered = false,
 ) {
+  if (layered) return [vectorInstruction('animation', true), drawingGuide].join('\n')
   const kind = target
     ? target === 'project' || target === 'files'
       ? undefined
@@ -64,6 +67,8 @@ export function deliveryInstruction(
         ? '请判断是修改已打开的项目，还是交付独立文件。项目内写入必须使用 edit_files。'
         : '已可在对话中创建独立文件。若为动画或网页，调用 create_files 给出完整可打开的入口和必要资源。',
     )
+  const vector = !target || target === 'files' ? vectorRequest(request) : undefined
+  if (vector) toolGuide.push(vectorInstruction(vector))
   return toolGuide.join('\n')
 }
 
@@ -149,6 +154,17 @@ export function recoverDraft(request: string, text: string, target?: WorkFormat)
   }
   if (!target && hint.format && hint.format !== 'files') return
   const files = markdownDelivery(request, text) ?? replyFiles(text, request)
+  if (!files.length && vectorRequest(request)) {
+    // Some compatible models surround raw artwork with a short caption.
+    // Extract only a single, closed document from an explicit drawing task.
+    const first = text.search(/<svg\b/iu)
+    const last = text.lastIndexOf('</svg>')
+    if (first >= 0 && first < 600 && last > first && text.length - last < 600) {
+      const drawing = text.slice(first, last + 6)
+      if (!/<svg\b/iu.test(drawing.slice(4)) && !text.includes('\x60\x60\x60'))
+        files.push(...replyFiles(drawing, request))
+    }
+  }
   if (!files.length) return
   return {
     name: 'create_files',
@@ -176,13 +192,23 @@ export function directDraft(turn: ChatEntry, tool: string) {
   return (
     turn.composerMode === 'auto' &&
     deliverableTurn(turn) &&
-    (tool === 'create_files' || tool === 'create_work') &&
+    (tool === 'create_files' ||
+      tool === 'create_work' ||
+      (tool === 'compose_svg' && standaloneDrawing(turn) && vectorRequest(turn.text) === 'animation')) &&
     (!!turn.goal || taskHint(turn.text).direct)
   )
 }
 
 export function focusOutput(tools: Tool[], turn: ChatEntry): Tool[] {
   if (turn.goal) return tools
+  if (
+    turn.composerMode === 'auto' &&
+    deliverableTurn(turn) &&
+    !tools.some((tool) => tool.name === 'read_file' || tool.name === 'edit_files') &&
+    standaloneDrawing(turn)
+  ) {
+    return tools.filter((tool) => tool.name !== 'calculate' && tool.name !== 'local_time')
+  }
   const kind = officeType(turn.text)
   if (!kind || turn.composerMode !== 'auto' || !deliverableTurn(turn)) return tools
   // Keep ability to ask for missing inputs and to create multiple requested outputs.

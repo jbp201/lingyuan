@@ -11,6 +11,8 @@ import { createSceneTool } from '../creative/agent'
 import { createBoardTool } from '../board/agent'
 import { createCardsTool } from '../study/agent'
 import { newFileTool } from '../delivery/files'
+import { drawingTool } from '../delivery/drawing'
+import { layeredDrawing } from '../delivery/file-intent'
 import { focusOutput, deliverableTurn } from '../delivery/policy'
 import { planTool } from '../plans/tools'
 import { permittedTools } from '../engine/tools'
@@ -65,7 +67,10 @@ export function ordinaryOverhead(t: Thread, u: ChatEntry, protocol: Protocol, te
         lengths: inert,
       }),
     ]
-    if (deliverableTurn(u)) tools.push(newFileTool(inert))
+    if (deliverableTurn(u)) {
+      tools.push(newFileTool(inert))
+      if (!t.workspace && layeredDrawing(u)) tools.push(drawingTool(inert))
+    }
     if (u.mode === 'plan') tools.push(planTool(false, inert))
     const allowed = permittedTools(u.mode, forGoal(focusOutput(autoPalette(tools, u, false), u), u))
     size = JSON.stringify(declareTools([...allowed.values()], protocol)).length
