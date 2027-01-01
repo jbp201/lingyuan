@@ -33,8 +33,22 @@ import {
 } from './session'
 import './computer.css'
 
-type Props = { scope: string; threadId?: string; close: () => void; activated?: () => void }
-export default function ComputerPanel({ scope, threadId, close, activated }: Props) {
+type Props = {
+  scope: string
+  threadId?: string
+  close: () => void
+  activated?: () => void
+  suggested?: WindowLevel
+  withoutWindow?: () => void
+}
+export default function ComputerPanel({
+  scope,
+  threadId,
+  close,
+  activated,
+  suggested,
+  withoutWindow,
+}: Props) {
   const session = useComputer()
   const [windows, setWindows] = useState<Target[]>()
   const [minimized, minimize] = useState(false)
@@ -43,7 +57,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
   const [offset, page] = useState(0)
   const [selected, pick] = useState('')
   const [consent, allow] = useState(false)
-  const [level, setLevel] = useState<WindowLevel>('full')
+  const [level, setLevel] = useState<WindowLevel>(suggested ?? 'full')
   const [error, fail] = useState('')
   const [surface, preview] = useState<Surface>()
   const [now, time] = useState(Date.now)
@@ -166,7 +180,9 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
       hint={
         surface && own && !paused
           ? '剩余 ' + clock + ' · ' + session.app + ' · ' + session.title
-          : '只授权一个可见窗口。每次读取和操作都由你在本机核对。'
+          : suggested && !current
+            ? '草稿未发送。核对窗口和范围后，返回对话发送。'
+            : '只授权一个可见窗口。每次读取和操作都由你在本机核对。'
       }
       close={dismiss}
       wide
@@ -206,6 +222,19 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
             </>
           ) : (
             <>
+              {withoutWindow && (
+                <button
+                  type="button"
+                  className="text-btn"
+                  disabled={busy}
+                  onClick={() => {
+                    stop()
+                    withoutWindow()
+                  }}
+                >
+                  本条不用窗口
+                </button>
+              )}
               <button type="button" className="btn" onClick={dismiss}>
                 取消
               </button>
@@ -466,8 +495,8 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
                     onChange={(e) => allow(e.target.checked)}
                   />
                   <span>
-                    我有权操作「{name.title}」，同意在{threadId ? '当前对话' : '接下来发送的新对话'}
-                    中按「{levels[level]}」范围申请。此对话会切到仅本机，停止设备同步。
+                    允许{threadId ? '当前对话' : '下一条新对话'}按「{levels[level]}」申请操作「{name.title}
+                    」。此对话会停止设备同步。
                   </span>
                 </label>
               </>
@@ -476,12 +505,10 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
         )}
         {errorCaption(error)}
         <div className="ly-window-limits">
-          <b>授权范围</b>
+          <b>操作前请核对</b>
+          <p>仅支持应用公开的可见控件。请避开登录、支付和含隐私信息的窗口。</p>
           <p>
-            只支持应用公开的可见控件。不读取屏幕图像和输入框原文。请勿选择登录、支付、密钥或其他含隐私信息的窗口。
-          </p>
-          <p>
-            模型只能收到你确认的预览及动作回执。批准后会短暂切到目标窗口。失去焦点会暂停，窗口变化或切换账号可能结束授权。已完成的操作需在目标应用中撤销。
+            发送给模型的控件预览和动作会逐次核对，不抓屏或读取输入框原文。操作时会短暂切换窗口，已完成的动作请在原应用撤销。
           </p>
         </div>
       </div>

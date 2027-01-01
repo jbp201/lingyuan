@@ -1,3 +1,12 @@
+/* Native confirmation requires a visible, stationary target on the first frame. */
+.sheet-modal.ly-window-panel[open] {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-modal.ly-window-panel::backdrop {
+    animation: fade 140ms ease-out;
+  }
+}
 .ly-window-panel .modal-title p {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;

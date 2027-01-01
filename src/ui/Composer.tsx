@@ -68,6 +68,9 @@ import { useDictation } from '../mobile/dictation'
 import { useMedia } from './media'
 import { AddActions } from './AddActions'
 import { ownsComputer, stopComputer, useComputer } from '../computer/session'
+import { windowRequest } from '../computer/request'
+import type { WindowLevel } from '../computer/contracts'
+import { levels as windowLevels } from '../computer/limits'
 import ComputerBar from '../computer/ComputerBar'
 import { useReplyChoice } from './Questions'
 import { useMention } from '../materials/mentions/useMention'
@@ -277,7 +280,10 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     showSets(true)
   }
   const modelAnchor = useRef<HTMLButtonElement>(null)
-  const [windowAccess, allowWindow] = useState(false)
+  const [windowAccess, allowWindow] = useState<boolean | WindowLevel>(false)
+  const [skipWindow, skip] = useState(false)
+  useEffect(() => skip(false), [thread?.id, activeCode?.id, draft, mode, project])
+  useEffect(() => allowWindow(false), [thread?.id, activeCode?.id, project])
   const [targets, reviewTargets] = useState<{ thread: string; items: Editable[] }>()
   const [fileChoices, showFiles] = useState<{ thread: string; items: SourceVersion[] }>()
   const computer = useComputer()
@@ -449,10 +455,31 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     if (attachments.length) return toast('直接分工只用文字。有附件时，请在智能模式说明分工。', 'alert')
     openTeam(true)
   }
+  const windowHint =
+    showWindows &&
+    !working &&
+    !loading &&
+    !hasQueue(thread) &&
+    !attachments.length &&
+    !analysis &&
+    !linked &&
+    !skipWindow &&
+    !ownsWindow &&
+    (mode === 'auto' || mode === 'execute') &&
+    (!web || web === 'off')
+      ? windowRequest(draft)
+      : undefined
+  function connectWindow() {
+    close()
+    if (!binding) return switchModel()
+    allowWindow(windowHint || true)
+  }
   const send = () => {
     if (commands.submit()) return
     if (!isRemote && goalCommand.test(draft.trim())) return goalReview()
     if (!isRemote && teamCommand.test(draft.trim())) return teamReview()
+    if (windowHint) return connectWindow()
+    if (ownsWindow && computer.status === 'paused' && windowRequest(draft)) return connectWindow()
     if (usePages) return pagePanel()
     if (attachments.length) return queueOrSend()
     reply.choose(
@@ -945,10 +972,24 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
           <WindowAccess
             scope={scope()}
             threadId={thread?.id}
+            suggested={typeof windowAccess === 'string' ? windowAccess : undefined}
+            withoutWindow={
+              typeof windowAccess === 'string'
+                ? () => {
+                    allowWindow(false)
+                    skip(true)
+                    requestAnimationFrame(() => area.current?.focus({ preventScroll: true }))
+                  }
+                : undefined
+            }
             close={() => allowWindow(false)}
             activated={() => {
               if (thread && !thread.private) privacy.toggle()
               show({ localOnly: true, mode: mode === 'chat' ? 'auto' : mode, web: 'off' })
+              if (typeof windowAccess === 'string') {
+                allowWindow(false)
+                requestAnimationFrame(() => area.current?.focus({ preventScroll: true }))
+              }
             }}
           />
         </Suspense>
@@ -1114,7 +1155,22 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         <CodeScope thread={thread} open={codePanel} setOpen={inspectCode} windowTask={ownsWindow} />
       )}
       {working && !isRemote && <TurnEditNotice run={working.id} />}
+      {windowHint && (
+        <button
+          type="button"
+          className="ly-deliver-mode"
+          onClick={connectWindow}
+          aria-haspopup="dialog"
+          title="选择要操作的窗口，核对权限后再发送"
+        >
+          <Monitor size={16} />
+          <span>电脑操作 · {windowLevels[windowHint]}</span>
+          <strong>选择窗口</strong>
+          <ChevronRight size={14} />
+        </button>
+      )}
       {binding &&
+        !windowHint &&
         !isRemote &&
         !analysis &&
         !loading &&
@@ -1351,7 +1407,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                 projectId={thread?.project ?? project}
               />
             )}
-            {showWindows && !ownsWindow && !analysis && !working && (
+            {showWindows && !windowHint && !ownsWindow && !analysis && !working && (
               <button
                 type="button"
                 className="tool-btn wide-tool ly-computer-entry"
@@ -1455,16 +1511,24 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
           <button
             className="send"
             title={
-              commands.opened ? '执行所选快捷操作' : usePages ? '先在本机核对 PDF 页序，不发送附件' : '发送'
+              commands.opened
+                ? '执行所选快捷操作'
+                : windowHint
+                  ? '选择窗口后再发送'
+                  : usePages
+                    ? '先在本机核对 PDF 页序，不发送附件'
+                    : '发送'
             }
             aria-label={
               commands.opened
                 ? '执行所选快捷操作'
-                : usePages
-                  ? '核对 PDF 页序'
-                  : thread?.queueHold
-                    ? '加入待发队列'
-                    : '发送任务'
+                : windowHint
+                  ? '选择窗口后再发送'
+                  : usePages
+                    ? '核对 PDF 页序'
+                    : thread?.queueHold
+                      ? '加入待发队列'
+                      : '发送任务'
             }
             disabled={
               loading ||
