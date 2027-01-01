@@ -451,12 +451,28 @@ export interface RunOptions {
   checkDelivery?: (round: number, reply: string, steps: readonly AuditEntry[]) => string | undefined
   /** Finish a self-contained deliverable on its real local receipt. */
   verifiedFinish?: (steps: readonly AuditEntry[]) => string | undefined
+  /** Device-only verifier for an explicitly selected Office goal. Never a
+   * provider argument, permission or extra request. */
+  finalOffice?: OfficeFinish
   /** Validate a project image handoff immediately before transport. */
   imageContextCurrent?: () => boolean
   /** Persist the current local task at an action boundary without replaying it. */
   checkpoint?: () => Promise<void>
   tools?: readonly Tool[]
   approve?: Approve
+}
+export type OfficeFormat = 'document' | 'sheet' | 'slides' | 'pdf'
+export interface OfficeFinish {
+  run: string
+  limit: number
+  selected: readonly OfficeFormat[]
+  /** Return the still missing formats, or undefined if the local state is
+   * no longer verifiable. In-flight calls must already have approval. */
+  check: (
+    steps: readonly AuditEntry[],
+    signal: AbortSignal,
+    executing?: string,
+  ) => Promise<readonly OfficeFormat[] | undefined>
 }
 export interface RunResult {
   id: string

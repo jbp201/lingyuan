@@ -74,6 +74,7 @@ import type { DirectConsult } from '../team/consult/batch'
 import { forGoal, validGoal, objective, correction, unmet, type Goal } from '../delivery-goal/model'
 import { projectProgress } from '../delivery-goal/checklist'
 import { officePaused, officeProgress } from '../delivery-goal/office'
+import { officeFinish } from '../delivery-goal/finish'
 import { teamTool } from '../team/consult/tool'
 import { progressTools } from '../task-progress/model'
 import { selectConversation } from './conversation-model'
@@ -1320,9 +1321,21 @@ async function run(
       !user.attachments?.some((a) => a.analysis)
     )
       throw new Error('原项目已切换，已停止这条排队请求。')
+    const lastOffice =
+      canDeliver && goal && !direct && !windowTask
+        ? officeFinish(
+            thread,
+            user,
+            account,
+            runId,
+            () => current() && !control.signal.aborted,
+            () => outstanding,
+          )
+        : undefined
     const addArtifact = (a: NonNullable<ChatEntry['artifacts']>[number]) => {
       if (!current()) return
       artifacts.push(a)
+      lastOffice?.remember(a)
       flush()
     }
     const access = work?.project ? projectAccess(account, thread, user, work.project.id) : undefined
@@ -1786,6 +1799,7 @@ async function run(
               ),
         pendingTool: selection.pendingTool,
         onEvent,
+        finalOffice: lastOffice,
         checkpoint: () => (current() ? saveLocal() : Promise.resolve()),
         verifiedFinish: animation
           ? (history) => {

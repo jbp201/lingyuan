@@ -133,6 +133,7 @@ export function buildPrompt(
   toolChars: number,
   lastRound: boolean,
   reviewedImages = 0,
+  officeClose?: string,
 ): Prompt & { measure: ContextMeasure } {
   const turns = messagesByTurn(request.messages)
   const latest = turns.pop()
@@ -154,7 +155,7 @@ export function buildPrompt(
     lastRound && request.mode !== 'chat'
       ? request.finalDrawing
         ? '这是最后一次模型请求。若能完成，请只调用一次 compose_svg 提交完整收尾层并设置 finish=true。否则只说明现有结果，不再调用任何工具。'
-        : '这是本次任务的最后一轮。请根据已有证据收尾，不再调用工具。'
+        : (officeClose ?? '这是本次任务的最后一轮。请根据已有证据收尾，不再调用工具。')
       : '',
   ].filter(Boolean)
   const base = system.join('\n\n')

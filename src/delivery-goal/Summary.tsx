@@ -14,24 +14,30 @@ export default function GoalSummary({ entry }: { entry: ChatEntry }) {
     return null
   const progress = spec.paths && projectProgress(spec.paths, entry.steps)
   const office = spec.office && officeProgress(spec.office, entry)
-  const done = office
-    ? office.done && entry.state === 'done' && !entry.interrupted
-    : progress
-      ? progress.done
-      : receipts(spec.target, entry, spec.file) > 0
+  const officeGoal = spec.target !== 'files' && spec.target !== 'project'
+  const received = office?.done ?? progress?.done ?? receipts(spec.target, entry, spec.file) > 0
+  const done = received && (!officeGoal || (entry.state === 'done' && !entry.interrupted))
   const active = entry.state === 'running' || entry.state === 'review'
+  const review =
+    officeGoal &&
+    !done &&
+    !active &&
+    (office
+      ? office.results.size > 0
+      : entry.artifacts?.some((a) => a.kind === spec.target && a.fromReplyTable === undefined))
   const count = entry.rounds?.length || 0
   const Icon = done ? Check : active ? Target : CircleAlert
   const name = office ? '多份办公文件' : spec.file || goalNames[spec.target]
-  const status = office?.conflict
-    ? '待核对'
-    : active && meta.retried && !office?.done
-      ? '补做中'
-      : office?.results.size
-        ? '已生成'
-        : active
-          ? '处理中'
-          : '未交付'
+  const status =
+    office?.conflict || review
+      ? '待核对'
+      : active && meta.retried && !office?.done
+        ? '补做中'
+        : office?.results.size
+          ? '已生成'
+          : active
+            ? '处理中'
+            : '未交付'
   return (
     <section className="ly-goal-summary" data-has-result={done} aria-label="交付核对">
       <div>
@@ -46,15 +52,17 @@ export default function GoalSummary({ entry }: { entry: ChatEntry }) {
                 ? progress.uncertain
                   ? '请核对回执'
                   : '已写入 ' + progress.results.size + ' / ' + spec.paths.length
-                : done
-                  ? spec.target === 'project'
-                    ? '已有写入回执'
-                    : '已生成'
-                  : active
-                    ? meta.retried
-                      ? '正在补做'
-                      : '处理中'
-                    : '未取得回执'}
+                : review
+                  ? '已有作品，待核对'
+                  : done
+                    ? spec.target === 'project'
+                      ? '已有写入回执'
+                      : '已生成'
+                    : active
+                      ? meta.retried
+                        ? '正在补做'
+                        : '处理中'
+                      : '未取得回执'}
         </span>
         <small>
           已请求 {count} / {spec.limit}

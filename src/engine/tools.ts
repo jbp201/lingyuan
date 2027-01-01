@@ -87,6 +87,14 @@ function argumentsFor(call: FunctionCall): ToolArgs {
   return object(value)
 }
 
+/** Validate the whole last Office batch before the first approval. invoke()
+ * still parses, audits and validates the actual call independently. */
+export function previewArguments(call: FunctionCall, tool: Tool) {
+  const args = argumentsFor(call)
+  validate(args, tool.parameters, 'input')
+  return args
+}
+
 function auditArguments(args: ToolArgs, secret: string): ToolArgs {
   const serialized = JSON.stringify(args, (key, value: unknown) => {
     if (/^(?:api_?key|password|cookie|authorization|access_?token|refresh_?token)$/i.test(key))

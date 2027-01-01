@@ -3,7 +3,7 @@ import type { Tool } from '../engine'
 export const arithmeticTool: Tool = {
   name: 'calculate',
   description:
-    '本机数值核算。数量、比例、坐标等可合并为一次调用，最多 12 条独立算式，按顺序返回。支持 +-*/^%、括号、SUM、AVERAGE、MIN、MAX、ROUND、ABS、SQRT、POWER、PI()、LN、LOG、LOG10、EXP。SIN/COS/TAN 输入弧度，度数先用 RADIANS 转换。ASIN/ACOS/ATAN 和 Excel 顺序的 ATAN2(x,y) 返回弧度，可用 DEGREES 转为度。单位写在说明中，不用代码、变量或表格引用。',
+    '本机数值核算。数量、比例、坐标等可合并为一次调用，最多 12 条独立算式，按顺序返回。支持 +-*/^%、括号、SUM、AVERAGE、MIN、MAX、ROUND、ABS、SQRT、POWER、PI()、LN、LOG、LOG10、EXP。SIN/COS/TAN 输入弧度，度数先用 RADIANS 转换。ASIN/ACOS/ATAN 和 Excel 顺序的 ATAN2(x,y) 返回弧度，可用 DEGREES 转为度。每项只需 label 和 expression，可选 unit 表示单位，不用代码、变量、表格引用或额外参数。',
   risk: 'read',
   parameters: {
     type: 'object',
@@ -19,6 +19,11 @@ export const arithmeticTool: Tool = {
           additionalProperties: false,
           required: ['label', 'expression'],
           properties: {
+            unit: {
+              type: 'string',
+              maxLength: 24,
+              description: '可选的结果单位，只作显示。不会换算或更改精度。不要添加其他字段。',
+            },
             label: {
               type: 'string',
               minLength: 1,
@@ -44,7 +49,7 @@ export const arithmeticTool: Tool = {
   async execute(args, ctx) {
     const { lineText } = await import('./math')
     ctx.signal.throwIfAborted()
-    const lines = args.items as { label: string; expression: string }[]
+    const lines = args.items as { label: string; expression: string; unit?: string }[]
     let ok = true
     const values = lines.map((item, i) => {
       try {

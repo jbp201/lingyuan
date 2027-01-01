@@ -26,6 +26,7 @@ import { frames } from './stream'
 import { checkExchange, publicReceipt, visibleOutput } from './visible-output'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
+import { finalWork, pendingOffice } from './final-work'
 import { observeReads, watchRepetition } from './repetition'
 import { approvedPicture, type ReviewedPicture } from './reviewed-picture'
 import { addSupplement, declareTools, exchange, payload, type Feedback } from './wire'
@@ -246,10 +247,27 @@ export async function runAgent(
       // The pixels are bound to this next send, never appended to history.
       const pictures = approved.splice(0)
       verifyImages(pictures)
-      const tools = pending ? new Map([...available].filter(([name]) => !pending(name, round))) : available
-      const declarations = pending ? declareTools([...tools.values()], request.route.protocol) : complete
-      const toolChars = pending ? JSON.stringify(declarations).length : fullChars
-      const prompt = buildPrompt(attempt, history, toolChars, round === maxRounds, pictures.length)
+      const priorOfficeText = round === maxRounds && options.finalOffice ? result.text.trim() : ''
+      const localText = (message: string) =>
+        priorOfficeText ? message + '\n\n此前模型说明（以本机交付记录为准）\n\n' + priorOfficeText : message
+      const office =
+        round === maxRounds && options.finalOffice && !extended && !extra && !pictures.length
+          ? await finalWork(id, request, options, available, result.steps, maxCalls - seen.size, signal)
+          : undefined
+      const tools =
+        office?.tools ??
+        (pending ? new Map([...available].filter(([name]) => !pending(name, round))) : available)
+      const declarations =
+        pending || office ? declareTools([...tools.values()], request.route.protocol) : complete
+      const toolChars = pending || office ? JSON.stringify(declarations).length : fullChars
+      const prompt = buildPrompt(
+        attempt,
+        history,
+        toolChars,
+        round === maxRounds,
+        pictures.length,
+        office?.instruction,
+      )
       const packet = payload(transportRequest, prompt, declarations, pictures)
       const body = JSON.stringify(packet)
       if (prompt.omittedMessages || prompt.omittedChars)
@@ -365,6 +383,12 @@ export async function runAgent(
         notify({ type: 'usage', round, runId: id, receipt })
       }
       check(signal)
+      // Last-call prose is not evidence of success. Retain a local account
+      // of partial results even if approval or generation is interrupted.
+      if (round === maxRounds && options.finalOffice && turn.calls.length) {
+        const selected = options.finalOffice.selected
+        result.text = localText(office?.summary() ?? pendingOffice(selected, selected))
+      }
       const truncated = incomplete(turn)
       if (truncated)
         return {
@@ -478,7 +502,10 @@ export async function runAgent(
         !extended &&
         tools.get('compose_svg')?.risk === 'write' &&
         finishingDrawing(turn)
-      if ((round === maxRounds && !closing) || seen.size + turn.calls.length > maxCalls) {
+      if (
+        (round === maxRounds && !closing && !office?.accepts(turn.calls, turn.finish)) ||
+        seen.size + turn.calls.length > maxCalls
+      ) {
         return {
           ...result,
           status: 'limit',
@@ -530,6 +557,12 @@ export async function runAgent(
           secret,
           approve: options.approve ?? host.approve,
         })
+        if (office) {
+          const finish = await office.after(result.steps[index])
+          if (finish) return { ...result, ...finish, text: localText(finish.text) }
+          result.text = localText(office.summary())
+          continue
+        }
         if (options.checkDelivery && result.steps[index]?.status === 'denied')
           return { ...result, status: 'cancelled', error: '操作已拒绝，本次交付任务已停止。' }
         verifyImages(approved)
