@@ -80,6 +80,7 @@ import {
 import { workTools } from './tools'
 import { paperRecorder } from '../paper-cards/results'
 import { newFileTool, type FileSet } from '../delivery/files'
+import { offerPageCheck } from '../code/page-check/schema'
 import {
   drawingAttachment,
   fileOutputLimit,
@@ -1440,6 +1441,7 @@ async function run(
       )
     }
     if (canDeliver) {
+      let latestCopy: FileSet | undefined
       const vector = goal && goal.target !== 'files' ? undefined : vectorRequest(user.text)
       animation = !work && !thread.workspace && !windowTask && layeredDrawing(user)
       tools.push(
@@ -1447,12 +1449,32 @@ async function run(
           if (!current() || control.signal.aborted) throw Error('任务已经结束。')
           if (animation && item.files.length === 1 && /\.svg$/iu.test(item.files[0].path))
             drawing = undefined
+          latestCopy = item
           outputs.push(item)
           flush()
         }, vector),
       )
       if (goal?.target !== 'project')
         context.push(deliveryInstruction(user.text, !!work, goal?.target, animation))
+      if (!windowTask && !direct && offerPageCheck(thread, user)) {
+        const { pageTool } = await import('../code/page-check/tool')
+        tools.push(
+          pageTool(account, tid, () => {
+            if (!current() || control.signal.aborted || !latestCopy) return
+            const link = 'files:' + latestCopy.id
+            return steps.some(
+              (s) =>
+                s.name === 'create_files' &&
+                s.reference === link &&
+                s.decision === 'allowed' &&
+                s.status === 'success' &&
+                !s.fromText,
+            )
+              ? latestCopy
+              : undefined
+          }),
+        )
+      }
       if (animation) {
         const { drawingTool } = await import('../delivery/drawing')
         const carried = drawingAttachment(user)

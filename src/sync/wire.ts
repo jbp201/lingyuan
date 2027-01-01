@@ -325,7 +325,9 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
         risk,
         status,
         summary: deliveryTool(name)
-          ? '交付文件 · 清单仅在原设备核对'
+          ? name === 'check_page'
+            ? '原设备复核网页交互'
+            : '交付文件 · 清单仅在原设备核对'
           : name === 'analyze_table'
             ? '原设备本机数据分析'
             : name === 'search_project_chats'

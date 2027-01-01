@@ -4,6 +4,7 @@ import { recordingBridge } from './microphone-preload'
 import { computerBridge } from './computer/preload'
 import { terminalDock } from './terminal/bridge'
 import { folderDropReceiver } from './folder-drop-preload'
+import { pageCheckBridge } from './page-check/preload'
 
 const events = new Set(['host.changed', 'desktop.command', 'workspace.event', 'release.progress'])
 const api: DesktopAPI = {
@@ -13,6 +14,7 @@ const api: DesktopAPI = {
         computer: computerBridge(),
         terminal: terminalDock(),
         takeFolderDrop: folderDropReceiver(),
+        pageCheck: pageCheckBridge(),
       }
     : {}),
   request: (topic, args) => ipcRenderer.invoke('lingyuan', topic, args),

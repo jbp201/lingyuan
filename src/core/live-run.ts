@@ -27,6 +27,7 @@ const labels: Record<string, string> = {
   code_lookup: '准备查询代码',
   load_tools: '按需加载项目工具',
   check_layout: '准备检查网页布局',
+  check_page: '准备复核网页交互',
   list_files: '准备查看目录',
   run_project: '准备运行请求',
   run_python_project: '准备项目分析',

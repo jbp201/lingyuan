@@ -26,6 +26,7 @@ import { presence, reveal } from './presence'
 import { installMicrophone } from './microphone'
 import { installComputer } from './computer'
 import { installTerminal } from './terminal'
+import { installPageCheck } from './page-check'
 import { installFolderDrop } from './folder-drop'
 import { Incoming, documentArguments } from './incoming'
 import { LinkHost } from './link/host'
@@ -154,6 +155,7 @@ function mount(win: BrowserWindow) {
   })
   let profileName = 'guest'
   const computer = installComputer(win, startPage, !hidden, () => profileName)
+  const pageCheck = installPageCheck(win, startPage, !hidden, () => profileName)
   const folderDrop = installFolderDrop(win, startPage, !hidden, () => profileName)
   let terminal: ReturnType<typeof installTerminal> | undefined
   let closing = ''
@@ -287,6 +289,7 @@ function mount(win: BrowserWindow) {
         locations.clear()
         discardRecording()
         computer.stop()
+        pageCheck.stop()
         terminal?.stop()
         await link.action({ op: 'stop' })
         locations.clear()
@@ -332,6 +335,7 @@ function mount(win: BrowserWindow) {
     locations.clear()
     clearTimeout(timer)
     computer.dispose()
+    pageCheck.dispose()
     folderDrop.dispose()
     terminal?.dispose()
     requests.stop()

@@ -39,6 +39,7 @@ export type NativeCalls = {
 }
 export type NativeTopic = keyof NativeCalls
 export interface DesktopAPI {
+  pageCheck?: import('../code/page-check/contract').PageCheckBridge
   recording?: DesktopRecording
   computer?: ComputerBridge
   terminal?: TerminalDock

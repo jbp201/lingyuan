@@ -12,6 +12,7 @@ import { createSceneTool } from '../creative/agent'
 import { createBoardTool } from '../board/agent'
 import { createCardsTool } from '../study/agent'
 import { newFileTool } from '../delivery/files'
+import { offerPageCheck, pageSchema } from '../code/page-check/schema'
 import { drawingTool } from '../delivery/drawing'
 import { layeredDrawing } from '../delivery/file-intent'
 import { focusOutput, deliverableTurn } from '../delivery/policy'
@@ -35,6 +36,7 @@ export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   const tools = progressTools(u)
   let guidance = 0
   if (offerCheck(t, u)) tools.push({ ...checkSchema, execute: inert })
+  if (deliverableTurn(u) && offerPageCheck(t, u)) tools.push({ ...pageSchema, execute: inert })
   if (enableTeam(t, u)) tools.push({ ...consultSchema, execute: inert })
   if (canLookup(t, u)) {
     tools.push({ ...lookupSchema, execute: inert }, { ...layoutSchema, execute: inert })
@@ -75,6 +77,7 @@ export function ordinaryOverhead(t: Thread, u: ChatEntry, protocol: Protocol, te
     ]
     if (deliverableTurn(u)) {
       tools.push(newFileTool(inert))
+      if (offerPageCheck(t, u)) tools.push({ ...pageSchema, execute: inert })
       if (!t.workspace && layeredDrawing(u)) tools.push(drawingTool(inert))
     }
     if (u.mode === 'plan') tools.push(planTool(false, inert))

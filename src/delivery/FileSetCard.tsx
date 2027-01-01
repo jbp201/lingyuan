@@ -26,6 +26,7 @@ import './files.css'
 const InspectChanges = lazy(() => import('./WriteToProject'))
 const OutputPreview = lazy(() => import('./OutputPreview'))
 const PagePreview = lazy(() => import('./page/Preview'))
+const PageRecord = lazy(() => import('../code/page-check/Record'))
 const ChooseSources = lazy(() => import('./ChooseSources'))
 const Arrange = lazy(() => import('./arrange/Arrange'))
 const Install = lazy(() => import('../personal-tools/Install'))
@@ -107,6 +108,12 @@ export function FileSetCard({
   const Icon = multi ? FileArchive : FileCode2
   const folder = thread.workspace
   const origin = runId ? thread.entries.find((m) => m.id === runId) : undefined
+  const checked =
+    !thread.origin &&
+    !fromText &&
+    !set.localCopy &&
+    !set.extracted &&
+    origin?.steps?.find((s) => s.name === 'check_page' && s.reference?.startsWith('page:' + set.id + ':'))
   const canArrange = origin && permitted(thread, origin)
   function describePage(path: string, text: string) {
     storeRequest((previous) => {
@@ -163,6 +170,11 @@ export function FileSetCard({
             </button>
           ))}
         </details>
+      )}
+      {checked && origin && window.lingyuan?.pageCheck && (
+        <Suspense fallback={null}>
+          <PageRecord entry={origin} thread={thread} set={set} step={checked} />
+        </Suspense>
       )}
       <div className="ly-file-tools">
         <FileActions

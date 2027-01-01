@@ -617,6 +617,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       </Suspense>
     )
   const localWindow = a.name === 'computer_observe' || a.name === 'computer_act'
+  const pageCheck = a.name === 'check_page'
   const request = a.name === 'edit_files' ? priorRequest(thread, entry) : undefined
   const allowFuture =
     thread.workspace &&
@@ -629,6 +630,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
     fileAccess(thread.workspace.access) === 'ask'
   const turnFiles = !!allowFuture && hasTurnOffer(thread.id, entry.id, a.id)
   if (localWindow && thread.origin) return <p className="footnote">窗口操作需在原电脑确认。</p>
+  if (pageCheck && thread.origin) return <p className="footnote">请在原电脑复核网页交互。</p>
   return (
     <section className="approval" data-file-grant={turnFiles || undefined}>
       <div className="row">
@@ -638,15 +640,17 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
             ? a.name === 'computer_observe'
               ? '确认把下列窗口内容发给模型'
               : '确认对目标窗口执行一次操作'
-            : a.name === 'present_files'
-              ? '确认核对项目成果'
-              : a.name === 'query_tasks'
-                ? '确认向模型提供日程'
-                : a.risk === 'command'
-                  ? '确认运行命令'
-                  : a.risk === 'external'
-                    ? '确认访问外部服务'
-                    : '确认修改'}
+            : pageCheck
+              ? '确认运行这份网页副本'
+              : a.name === 'present_files'
+                ? '确认核对项目成果'
+                : a.name === 'query_tasks'
+                  ? '确认向模型提供日程'
+                  : a.risk === 'command'
+                    ? '确认运行命令'
+                    : a.risk === 'external'
+                      ? '确认访问外部服务'
+                      : '确认修改'}
         </strong>
         {turnFiles && !feedback && (
           <button type="button" className="ly-grant-note" onClick={() => showFeedback(true)}>
@@ -724,6 +728,8 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
           className="btn primary"
           data-ly-computer-approve={localWindow ? a.id : undefined}
           data-ly-computer-run={localWindow ? a.runId : undefined}
+          data-ly-check-call={pageCheck ? a.id : undefined}
+          data-ly-check-run={pageCheck ? a.runId : undefined}
           disabled={isSending}
           onClick={() => decide(thread, entry.id, a.id, true, note)}
         >
@@ -733,7 +739,9 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
               ? a.name === 'computer_observe'
                 ? '同意发送预览'
                 : '批准这一步'
-              : '允许本次操作'}
+              : pageCheck
+                ? '复核一次'
+                : '允许本次操作'}
         </button>
       </div>
     </section>
