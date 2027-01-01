@@ -30,6 +30,13 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.15 的窗口操作、接力和任务记忆
+
+- [窗口操作](computer.md)保留用户选定的窗口和权限时限，按 Windows 能提供的控件逐项确认。独立桌面的 WPF 合成表单实测勾选四项中的三项，地点字段保留原值。旧式 WinForms 在未能确认控件状态时停止了剩余动作。测试以替身提供前台焦点、命中检测和桌面归属。未验证所有第三方应用。
+- 除了[整理长对话](conversation-context.md)，还可固定本对话的目标和用词。参考了 [DeepSeek Harness 的上下文组成](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/subsystems/system-prompt.zh.md)。实测 6 次官方 deepseek-flash 调用，原要求仅在预计的第 2 和第 5 次请求中作为本轮固定要点带入。切到最近三轮后，已发出的回答仍可能复述同一信息。
+- Windows 与 Android 17 模拟器相连时，电脑收到手机补充后由本人手动确认，再把结果同步到手机。手机本地副本只在主动选取后传回。局域网协议用回环网络与合成对话验证。账号中继另用两个临时测试客户端通过公开服务验证已配对的双向收发、重复投递和延迟接收，两台临时设备都已移除。未覆盖实体手机和蜂窝网络。
+- [账单](accounts.md)按站点返回的消费记录核对。New API 支持[批量更新](https://github.com/QuantumNous/new-api/blob/v1.0.0/common/init.go)。实测临时令牌的一次早期读取与明细不一致，完成结算后六条消费记录的总数与汇总相符。已将同一登录会话中短时间结束的模型任务合并刷新。刷新不重新发送模型请求。
+
 ### 4.14 的项目、上下文与版本对照
 
 本次沿用测试版 [dsh-v0.4.1-alpha.2](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)，重点核对[目标的完成与激活](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/subsystems/goal.zh.md)和[上下文压力触发条件](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/upgrade-guide/v0.4.0-alpha.1/compaction-pressure-trigger/guide.zh.md)。灵元按本轮约定的成果与模型请求次数收尾。不同中转模型允许的窗口有差异，灵元按字符估算空间，优先保留最近一组工具调用和答复，较早的项目检查可以只保留可核对的执行状态与统计。不会把失败变成通过，也不会为压缩额外调用一次模型。

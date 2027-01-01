@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  selectFields:{"title":"同一页的几项，\n看清再填。","text":"电脑上核对目标窗口和每一个新值。取消勾选不改的栏位，一次只批准当前所选内容。","type":"窗口　填表　核对","alt":"同页表单确认卡四个字段中勾选三个，保留原地点","article":"computer","asset":"review-form-fields.png"},
+  fixedBrief:{"title":"这条对话，\n记住这几件事。","text":"在对话上下文中写下目标和用词，发送时作为背景。可在本机查看、编辑和清除。","type":"上文　要点　范围","alt":"对话要点编辑器里保存北馆代号与清单要求","article":"conversation-context","asset":"thread-brief.png"},
+  taskCodeSpot:{"title":"从失败记录，\n回到报错那一行。","text":"打开项目测试报告的位置，核对当前保存版。进入编程台后点「回到回复」继续处理。","type":"测试　位置　版本","alt":"测试记录中的 TypeScript 诊断定位到 weekly.ts 第五行","article":"project-tasks","asset":"check-location.png"},
+  devicePick:{"title":"只把勾选的，\n送到另一端。","text":"用关键词找到对话，点「已选」核对名单与接收设备。取消勾选不会删除原对话。","type":"设备　接力　同步","alt":"手机上核对准备同步到实验室电脑的两条任务","article":"devices","asset":"check-selected.png"},
   runChecks:{"title":"改完之后，\n跑项目自己的测试。","text":"在 Windows 的编程台选测试、构建和类型检查。核对脚本后再执行，退出码和测试统计直接显示在输出里。","type":"项目　测试　退出码","alt":"阅读周报的编程台执行 npm 测试，显示三项通过、零项失败","article":"project-tasks","asset":"project-check-result.png"},
   paperCompare:{"title":"同一幅插图，\n数据改过吗？","text":"在现稿中选择本机另一份文稿。并排核对原图、题录和文字变化，定位到需要修改的那一处。","type":"文稿　旧稿　图表","alt":"两版课题报告并排显示南区数据从四十二变为四十六","article":"manuscript-diff","asset":"manuscript-pictures.png"},
   sheetVersions:{"title":"清单换了列，\n也能按编号比。","text":"选择工作表和编号，列顺序有变化时先核对字段。查看公式原文、内容和类型变化，另存清单。","type":"表格　版本　公式","alt":"两版课程清单按编号配对后比较原公式和保存位置","article":"sheet-diff","asset":"saved-sheet-compare.png"},
@@ -149,7 +153,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','runChecks','stepAnimation','paperCompare','sourcePassage','sheetVersions','photoPages'])
+const highlights=new Set(['askSide','fixedBrief','selectFields','taskCodeSpot','stepAnimation','paperCompare','devicePick'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
