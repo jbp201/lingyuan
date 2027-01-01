@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  runChecks:{"title":"改完之后，\n跑项目自己的测试。","text":"在 Windows 的编程台选测试、构建和类型检查。核对脚本后再执行，退出码和测试统计直接显示在输出里。","type":"项目　测试　退出码","alt":"阅读周报的编程台执行 npm 测试，显示三项通过、零项失败","article":"project-tasks","asset":"project-check-result.png"},
+  paperCompare:{"title":"同一幅插图，\n数据改过吗？","text":"在现稿中选择本机另一份文稿。并排核对原图、题录和文字变化，定位到需要修改的那一处。","type":"文稿　旧稿　图表","alt":"两版课题报告并排显示南区数据从四十二变为四十六","article":"manuscript-diff","asset":"manuscript-pictures.png"},
+  sheetVersions:{"title":"清单换了列，\n也能按编号比。","text":"选择工作表和编号，列顺序有变化时先核对字段。查看公式原文、内容和类型变化，另存清单。","type":"表格　版本　公式","alt":"两版课程清单按编号配对后比较原公式和保存位置","article":"sheet-diff","asset":"saved-sheet-compare.png"},
+  photoPages:{"title":"多拍了几张，\n先翻看再选。","text":"在大图上左右滑动检查每一页。调好方向和顺序，按勾选加入草稿，确认后再发送。","type":"手机　照片　选择","alt":"手机照片面板翻到阅览记录的第二张，画面和选取按钮分开显示","article":"materials","asset":"swipe-photos.png"},
   sourcePassage:{"title":"引用一句话，\n回到它的上下文。","text":"给长文件开启按需查阅，模型先读开头，再查找关键词。在回复里打开实际返回的片段，核对行列和对应原句。","type":"附件　引文　定位","alt":"阅读器在校园阅览区观察记录的文字副本里标出数据处理段落","article":"materials","asset":"study-location.png"},
   testPage:{"title":"刚做好的网页，\n按钮能用吗？","text":"在电脑上核对本轮网页副本和测试步骤。确认后在隔离页面填入数字、点击按钮、检查结果。本机可复验。","type":"网页　运行　核对","alt":"阅读时长网页经过本机复核，输入三十，点击计算，结果为二百一十分钟","article":"page-check","asset":"checked-web.png"},
   citationChanges:{"title":"段落变简洁了，\n脚注还在吗？","text":"修订文稿前，对比引文、脚注和插图标记。涉及变动时由本人在原设备逐项看清，再决定是否创建副本。","type":"论文　引文　脚注","alt":"文稿修订前显示三项标记变化，原文和修改后文字并排","article":"office-check","asset":"review-citations.png"},
@@ -145,7 +149,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','testPage','stepAnimation','folderSwitch','sourcePassage','citationChanges','formulaImpact'])
+const highlights=new Set(['askSide','runChecks','stepAnimation','paperCompare','sourcePassage','sheetVersions','photoPages'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

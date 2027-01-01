@@ -30,6 +30,14 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.14 的项目、上下文与版本对照
+
+本次沿用测试版 [dsh-v0.4.1-alpha.2](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)，重点核对[目标的完成与激活](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/subsystems/goal.zh.md)和[上下文压力触发条件](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/upgrade-guide/v0.4.0-alpha.1/compaction-pressure-trigger/guide.zh.md)。灵元按本轮约定的成果与模型请求次数收尾。不同中转模型允许的窗口有差异，灵元按字符估算空间，优先保留最近一组工具调用和答复，较早的项目检查可以只保留可核对的执行状态与统计。不会把失败变成通过，也不会为压缩额外调用一次模型。
+
+- 在已经关联项目文件夹的测试对话里，经 GPT-PRO 分组选 gpt-6.3-astra 与深入思考，输入「做一个画鹈鹕骑自行车的svg动画」。四次响应都正常结束，收到 960 × 640、6,048 字节的 SVG。原项目不变，手动写入入口可用。浏览器离线播放三帧观察到动作变化。本次结果不能排除上游超时。
+- [项目检查](project-tasks.md)的隔离案例使用官方 deepseek-flash。初次测试 2 项通过、1 项失败。助手读取配置、仅将天数由 6 改为 7。复测 3 项通过，退出码由 1 变为 0。两次命令和一次文件写入分别确认。共六次模型请求，31,404 Token。项目脚本为本次试验编写，两次使用相同的脚本。实际项目需要自行确认脚本、配置和依赖可信。
+- 文稿和工作簿均在本机比较保存版。使用原图内容已变但标识不变、编号前导零、复合编号、换列和公式按文本存储的合成材料，核对原稿定位及导出表。工作簿的[版本对照](sheet-diff.md)关注保存内容，金额容差和回填沿用[双表核对](match.md)。
+
 ### 4.13 的范围与交付核对
 
 - 在[对话整理](conversation-context.md)里可以指定下一次提问的历史范围。官方 DeepSeek Flash 真实测试中，前四轮普通问答后选择最近三轮，第五次请求包含第二至第四轮和本次问题。切换不带上文后，第六次请求只有本次问题。切回连续后，历史仍在。验证按客户端提交的请求内容计数。
