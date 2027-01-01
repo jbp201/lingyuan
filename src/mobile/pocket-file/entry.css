@@ -1,0 +1,7 @@
+.ly-incoming-open.btn {
+  width: 100%;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 14px;
+  margin: 0 0 12px;
+}

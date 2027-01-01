@@ -1,0 +1,133 @@
+.sheet-modal.ly-incoming-file {
+  height: min(92dvh, 920px);
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 8px);
+}
+.ly-incoming-file > .modal-title {
+  align-items: center;
+  padding: 13px 16px 7px;
+}
+.ly-incoming-file > .modal-title h2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.ly-incoming-file > .modal-scroll {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  flex: 1;
+}
+.ly-incoming-file > .modal-foot {
+  padding: 9px 16px max(9px, var(--bottom));
+  justify-content: space-between;
+}
+.ly-incoming-file > .modal-foot > button {
+  min-height: 44px;
+}
+.ly-incoming-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 14px 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ly-incoming-bar :is(button, select) {
+  min-height: 42px;
+  padding-inline: 9px;
+}
+.ly-incoming-bar select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.ly-incoming-note,
+.ly-incoming-name {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  margin-bottom: 9px;
+}
+.ly-incoming-file .ly-incoming-note {
+  padding-inline: 16px;
+}
+.ly-incoming-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 214px;
+  border-top: 1px solid var(--divider);
+}
+.ly-incoming-body > .ly-vector {
+  --ly-height: clamp(132px, calc(92dvh - 310px), 65dvh);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ly-incoming-body .ly-vector-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 112px;
+  max-height: none;
+}
+.ly-incoming-body .ly-vector-view > div {
+  flex: none;
+  margin-block: auto;
+}
+.ly-incoming-body .ly-vector-view > div > iframe {
+  border: 0;
+}
+.ly-incoming-body .lytr .lypf-text .cm-scroller,
+.ly-incoming-body .lypf .lypf-md {
+  font-size: calc(15px * var(--read-scale));
+}
+.ly-incoming-body .lypf .lypf-md :is(code, table) {
+  font-size: 0.92em;
+}
+.ly-incoming-web {
+  display: grid;
+  flex: 1;
+  min-height: 168px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
+}
+.ly-incoming-web iframe {
+  grid-area: 1 / 1;
+  width: calc(100% / var(--read-scale));
+  height: calc(100% / var(--read-scale));
+  max-inline-size: none;
+  max-block-size: none;
+  transform-origin: top left;
+  transform: scale(var(--read-scale));
+  background: white;
+  border: none;
+}
+.ly-incoming-web .alert-panel {
+  max-height: 100px;
+  overflow: auto;
+}
+@media (max-height: 360px) {
+  .sheet-modal.ly-incoming-file {
+    overflow: auto;
+    height: auto;
+  }
+  .ly-incoming-file > .modal-scroll {
+    overflow: visible;
+    flex: none;
+  }
+  .ly-incoming-body {
+    height: 240px;
+  }
+}

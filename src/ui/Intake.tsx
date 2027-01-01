@@ -50,6 +50,8 @@ import { QuickEntry, QuickSend, useQuickRecipient } from './QuickSend'
 import { reviewFile } from '../exchange/host'
 import { isAndroid } from '../platform'
 import ShareDraft from '../mobile/share-draft'
+import PocketFile from '../mobile/pocket-file'
+import { formatOf } from '../mobile/pocket-file/format'
 
 type Payload = {
   key: string
@@ -332,6 +334,7 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
   if (!files.length) return <SharedText files={[]} text={text} issue={issue} after={after} close={close} />
   const first = active[0],
     single = active.length === 1
+  const preview = isAndroid && single ? formatOf(first) : undefined
   const match = (ext: RegExp) => active.length > 0 && active.every((f) => ext.test(f.name))
   const zip = single && match(/\.zip$/i)
   const compare =
@@ -346,9 +349,10 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
     active.length > 0 &&
     active.every(
       (f) =>
-        f.type === 'application/pdf' ||
-        f.type.startsWith('image/') ||
-        /\.(jpe?g|png|webp|avif|heic|bmp|pdf)$/i.test(f.name),
+        !(isAndroid && (formatOf(f) === 'svg' || /^image\/svg\+xml\b/i.test(f.type))) &&
+        (f.type === 'application/pdf' ||
+          f.type.startsWith('image/') ||
+          /\.(jpe?g|png|webp|avif|heic|bmp|pdf)$/i.test(f.name)),
     )
   const office =
     match(/\.(lywork|docx|xlsx|pptx|pdf|md|markdown|txt|csv|tsv|ris|bib|bibtex|json)$/i) &&
@@ -460,6 +464,11 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
             <label>
               <input
                 type="checkbox"
+                aria-label={
+                  isAndroid
+                    ? file.name + (indices.has(i) ? '，已选择' : '，未选择') + '，' + formatBytes(file.size)
+                    : undefined
+                }
                 checked={indices.has(i)}
                 disabled={busy}
                 onChange={() => {
@@ -531,6 +540,15 @@ function Intake({ files: sources, text: initial, shared, issue, target, after, c
         <p className="footnote">
           <Spinner /> 正在本机读取所选内容…
         </p>
+      )}
+      {preview && (
+        <PocketFile
+          file={first}
+          kind={preview}
+          caption={text}
+          disabled={busy || renaming !== undefined}
+          closeBatch={close}
+        />
       )}
       {isAndroid && first && (chat || active.length > 10) && (
         <ShareDraft
