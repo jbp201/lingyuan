@@ -249,6 +249,13 @@ export interface ToolPreview {
   /** Release an unused preview ticket after a denial, cancellation or completion. */
   dispose?: () => void | Promise<void>
 }
+/** A device-only snapshot of the project's saved versions taken after
+ * one approved npm process. No file names, source text or live leases. */
+export interface TaskFiles {
+  project: string
+  binding: string
+  versions: (string | null)[]
+}
 export interface ToolResult {
   text: string
   ok?: boolean
@@ -256,6 +263,7 @@ export interface ToolResult {
   image?: string
   /** Local reference for the platform to offer navigation or undo. */
   reference?: string
+  taskFiles?: TaskFiles
 }
 export interface Tool {
   name: string
@@ -383,6 +391,7 @@ export interface AuditEntry extends ToolCall {
   summary: string
   result?: string
   reference?: string
+  taskFiles?: TaskFiles
   decision?: 'allowed' | 'denied'
   decisionAt?: number
   note?: string

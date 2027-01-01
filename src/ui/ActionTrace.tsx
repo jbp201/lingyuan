@@ -34,6 +34,7 @@ function Step({
   thread: Thread
 }) {
   const file = step.name === 'search_files' || step.name === 'read_file'
+  const projectTask = (step.name === taskList || npmReview(step)) && !!step.result
   const [open, toggle] = useState(false)
   const working = step.status === 'pending' || step.status === 'running'
   const Icon =
@@ -53,16 +54,16 @@ function Step({
       </summary>
       {open && (
         <>
-          {!file && step.note && <p>{step.note}</p>}
+          {!file && !projectTask && step.note && <p>{step.note}</p>}
           {remote ? (
             <p className="footnote">操作参数和详细结果仅在原设备上显示。</p>
           ) : file ? (
             <Suspense fallback={<Spinner />}>
               <FileRecord step={step} entry={entry} thread={thread} />
             </Suspense>
-          ) : (step.name === taskList || npmReview(step)) && step.result ? (
+          ) : projectTask ? (
             <Suspense fallback={<Spinner />}>
-              <TaskRecord step={step} />
+              <TaskRecord step={step} thread={thread} entry={entry} />
             </Suspense>
           ) : (
             <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>

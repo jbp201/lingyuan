@@ -1,4 +1,7 @@
-import type { AuditEntry } from '../../engine/contracts'
+import { isDesktop } from '../../platform'
+import { onDevice, type TaskRecordProps } from './origin'
+import type { Diagnostic } from './versions'
+import Locations from './Locations'
 import { relativeName } from '../files'
 import { taskList, npmReview } from './protocol'
 import { taskLabels, type Kind } from './catalog'
@@ -11,7 +14,8 @@ const number = (v: unknown): v is number =>
 const script = (v: unknown): v is string => typeof v === 'string' && /^[a-z][\w.:-]{0,62}$/i.test(v)
 const kind = (v: unknown): v is Kind => typeof v === 'string' && Object.hasOwn(taskLabels, v)
 
-function view(step: AuditEntry) {
+function view(props: TaskRecordProps) {
+  const { step } = props
   const value = JSON.parse(step.result || '')
   if (!value || typeof value !== 'object' || 'output' in value) return
   if (step.name === taskList && step.risk === 'read' && step.status === 'success') {
@@ -67,7 +71,7 @@ function view(step: AuditEntry) {
     (step.status === 'success') !== (value.status === 'finished' && value.exitCode === 0)
   )
     return
-  const rows = []
+  const rows: Diagnostic[] = []
   if (value.locations) {
     if (!Array.isArray(value.locations) || value.locations.length > 10) return
     for (const issue of value.locations) {
@@ -82,14 +86,7 @@ function view(step: AuditEntry) {
         (issue.code !== undefined && (typeof issue.code !== 'string' || !/^TS\d{3,6}$/.test(issue.code)))
       )
         return
-      rows.push(
-        <li key={rows.length}>
-          <code>
-            {issue.path}:{issue.line}:{issue.column}
-          </code>
-          {issue.code && <small>{issue.code}</small>}
-        </li>,
-      )
+      rows.push(issue)
     }
   }
   return (
@@ -99,25 +96,34 @@ function view(step: AuditEntry) {
         {value.exitCode !== null ? ' · 退出码 ' + value.exitCode : ''} · {value.durationMs} ms
       </strong>
       {value.reported && consistent(value.reported) && <div>{testLabel(value.reported)}</div>}
-      {!!rows.length && <ul>{rows}</ul>}
-      <span>
-        来自当时的任务输出。{rows.length ? '文件可能已更新。' : ''}
-        {value.partial ? '已截短。' : ''}
-      </span>
+      {!!rows.length && <Locations {...props} issues={rows} />}
+      {(!rows.length || value.partial) && (
+        <span>来自当时的任务输出。{value.partial ? '已截短。' : ''}</span>
+      )}
     </>
   )
 }
 
-export default function TaskRecord({ step }: { step: AuditEntry }) {
+export default function TaskRecord(props: TaskRecordProps) {
+  const { step, thread, entry } = props
+  if (!isDesktop || !onDevice(thread, entry))
+    return <p className="footnote">请在原电脑查看项目任务记录。</p>
   let content
   try {
-    content = view(step)
+    content = view(props)
   } catch {
     /* Legacy receipts retain the original view. */
   }
-  if (!content) return <pre>{step.result}</pre>
+  if (!content)
+    return (
+      <>
+        {step.note && <p>{step.note}</p>}
+        <pre>{step.result}</pre>
+      </>
+    )
   return (
     <div className="ly-project-task-record">
+      {step.note && <p>{step.note}</p>}
       {content}
       <details>
         <summary>查看原始记录</summary>

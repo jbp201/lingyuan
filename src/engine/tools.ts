@@ -275,6 +275,31 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     // remains local to the audit entry, never in Feedback or the model request.
     if (result.reference)
       entry.reference = clip(safe(result.reference), call.name === 'search_files' ? 3072 : 512)
+    // Keep the optional proof out of both the model result and the check:
+    // reference. The latter still identifies a retest of the same task.
+    if (
+      call.name === 'run_project' &&
+      tool.name === call.name &&
+      args.action === 'npm_run' &&
+      mode === 'execute' &&
+      risk === 'command' &&
+      entry.decision === 'allowed' &&
+      entry.reference === result.reference &&
+      entry.reference &&
+      result.taskFiles
+    ) {
+      const { project, binding, versions } = result.taskFiles
+      const digest = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/iu.test(v)
+      if (
+        digest(project) &&
+        digest(binding) &&
+        Array.isArray(versions) &&
+        versions.length > 0 &&
+        versions.length <= 10 &&
+        versions.every((v) => v === null || digest(v))
+      )
+        entry.taskFiles = { project, binding, versions: [...versions] }
+    }
     return finish(result.ok === false ? 'error' : 'success', str(result.text))
   } catch (error) {
     confirmed.accepting = false

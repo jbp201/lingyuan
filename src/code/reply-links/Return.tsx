@@ -5,6 +5,7 @@ import { openThread, scope, threadById, ui, useStoreStatus, useUI } from '../../
 import { useCode } from '../../core/workspace'
 import type { CodeWorkspace } from '../workspace'
 import { localAnswer } from './eligible'
+import { returnable, type TaskReturn } from '../project-tasks/origin'
 import './links.css'
 
 type ReturnPoint = {
@@ -14,6 +15,7 @@ type ReturnPoint = {
   path: string
   thread: string
   entry: string
+  task?: TaskReturn
 }
 const useReturn = create<{ point?: ReturnPoint }>(() => ({}))
 let unwatch: (() => void) | undefined
@@ -66,7 +68,7 @@ export function ReplyReturn({ workspace }: { workspace: CodeWorkspace }) {
       workspace.project?.lease !== point.lease ||
       thread?.workspace?.id !== point.project ||
       !entry ||
-      !localAnswer(thread, entry)
+      !(point.task ? returnable(thread, entry, point.task, point.path) : localAnswer(thread, entry))
     )
       return clear()
     clear()

@@ -73,6 +73,7 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
       m.info = '需要在原设备上查看并确认操作。'
     }
     for (const step of m.steps || []) {
+      delete step.taskFiles
       if (npmReview(step)) {
         step.args = {}
         step.result = undefined

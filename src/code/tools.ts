@@ -13,6 +13,7 @@ import { receipt, skipped } from './after-edit/receipt'
 import { inspectWritten } from './after-edit/check'
 import { projectTasks, taskError } from './project-tasks/list'
 import { taskReceipt } from './project-tasks/receipt'
+import { capture } from './project-tasks/versions'
 import { rootTaskPath } from './project-tasks/protocol'
 
 const word = { type: 'string', minLength: 1 }
@@ -313,12 +314,25 @@ export function projectTools(
             throw taskError(error)
           })
           tasks.current(ctx)
+          const text = taskReceipt(task, result, action.plan.taskRoot, files, ctx.outputChars)
+          const reference = task.fingerprint
+            ? 'check:' + task.fingerprint + ':' + result.requestId
+            : result.requestId
+          const taskFiles = await capture(
+            workspace,
+            lease,
+            ctx,
+            reference,
+            text,
+            () => tasks.current(ctx),
+            files,
+          ).catch(() => undefined)
+          tasks.current(ctx)
           return {
             ok: result.status === 'finished' && result.exitCode === 0,
-            reference: task.fingerprint
-              ? 'check:' + task.fingerprint + ':' + result.requestId
-              : result.requestId,
-            text: taskReceipt(task, result, action.plan.taskRoot, files, ctx.outputChars),
+            reference,
+            text,
+            ...(taskFiles ? { taskFiles } : {}),
           }
         }
         const result = await workspace.run(action, ctx.signal)
