@@ -30,6 +30,14 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.16 的迁移与作品交付
+
+参考 [DeepSeek Harness 的聊天导入说明](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/deepseek-chat-import.zh.md)及其[归档格式说明](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/account/deepseek-chat-import/src/format.ts)。[DeepSeek 的导出入口](https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html)和 [ChatGPT 的对话 JSON 与分片说明](https://help.openai.com/zh-hans-cn/articles/9106926-transfer-exported-conversations-between-chatgpt-accounts)分别由对应服务维护。
+
+- [导入旧对话](import-chats.md)按本机文件工作。通过合成的分支、重复分片、旧版样例和说明文字测试。只保留可见文字。模式和项目权限从灵元重新选择。没有拿用户的真实导出包作兼容性验证。
+- 用真实模型生成三页「旧书新读」，检查 PowerPoint 文件中第二页的原生表格、三项数字和合计。另用短分隔线作为输入时，修订前得到普通文字，修订后得到四行两列的原生表。列数不一致时先保留原文并提示核对。电子表格中的同一组八个表格值未改变。
+- [技能市场](skills.md)保留原有目录，新增动画交付、项目复测和历史讨论核对技能。离线安装两个勾选项后可以独立安装与使用另一个技能。实际调用结果取决于模型是否支持工具、项目授权和当前资料，不会因为安装技能获得新权限。
+
 ### 4.15 的窗口操作、接力和任务记忆
 
 - [窗口操作](computer.md)保留用户选定的窗口和权限时限，按 Windows 能提供的控件逐项确认。独立桌面的 WPF 合成表单实测勾选四项中的三项，地点字段保留原值。旧式 WinForms 在未能确认控件状态时停止了剩余动作。测试以替身提供前台焦点、命中检测和桌面归属。未验证所有第三方应用。

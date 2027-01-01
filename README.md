@@ -28,6 +28,7 @@
 | 做一份能保存的文件 | 在对话里写明成果和格式，或用 [`/goal`](docs/delivery-goal.md) 限定目标与请求次数 |
 | 找合适的专业方法 | 在「技能」查看与草稿相关的选项，或用 [`/匹配`](docs/skills.md) 按任务挑选 |
 | 沿用之前的讨论 | [选择上文范围](docs/conversation-context.md)或[查找项目旧对话](docs/project-recall.md)，勾选要提供的片段 |
+| 从其他平台迁移 | [在本机导入旧对话](docs/import-chats.md)，预览 DeepSeek 导出包或 ChatGPT 编号分片 |
 | 阅读长文 | [按需查阅](docs/materials.md)所选副本，查找关键词、核对原句和位置 |
 | 核对做好的网页 | [在原电脑隔离复核](docs/page-check.md)本轮网页的按钮和结果 |
 | 修复后复测 | 在原电脑核对并运行[项目任务](docs/project-tasks.md)，查看退出码与统计，点诊断位置回到源码 |

@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  migrateChats:{"title":"带上想继续的，\n保留原来的。","text":"选择 DeepSeek 或 ChatGPT 导出文件。在本机按标题或正文搜索、勾选，新的记录以独立副本保存。","type":"历史　迁移　预览","alt":"ChatGPT 的对话导出分片在灵元里合并为三条可选记录","article":"import-chats","asset":"import-conversations.png"},
+  mobileArchive:{"title":"翻到那次讨论，\n再决定要不要带走。","text":"导入之前点标题阅读当前分支的问答。默认不带上文，可以在继续提问前自己切换范围。","type":"手机　迁移　旧问答","alt":"手机在导入前预览阅读课活动安排的四条合成问答","article":"import-chats","asset":"read-transcript.png"},
+  marketMotion:{"title":"选好动画师，\n描述你想看的动作。","text":"在技能市场按名称或类别选择。输入框输入 /svg-animator 也能直接带入，确认发送后才开始生成。","type":"动画　绘制　技能","alt":"手机上搜索 SVG 动画师，显示对应专题和直接安装入口","article":"skills","asset":"find-svg-artist.png"},
+  editableGrid:{"title":"做成一页演示，\n数字还能改。","text":"按表格结构保留列名与数据。原始文字含竖线时可检查旧版式，确认后再修订。","type":"简报　演示　表格","alt":"在旧书新读演示中编辑第 2 页的本周数据表","article":"slide-composition","asset":"editable-slide-table.png"},
   selectFields:{"title":"同一页的几项，\n看清再填。","text":"电脑上核对目标窗口和每一个新值。取消勾选不改的栏位，一次只批准当前所选内容。","type":"窗口　填表　核对","alt":"同页表单确认卡四个字段中勾选三个，保留原地点","article":"computer","asset":"review-form-fields.png"},
   fixedBrief:{"title":"这条对话，\n记住这几件事。","text":"在对话上下文中写下目标和用词，发送时作为背景。可在本机查看、编辑和清除。","type":"上文　要点　范围","alt":"对话要点编辑器里保存北馆代号与清单要求","article":"conversation-context","asset":"thread-brief.png"},
   taskCodeSpot:{"title":"从失败记录，\n回到报错那一行。","text":"打开项目测试报告的位置，核对当前保存版。进入编程台后点「回到回复」继续处理。","type":"测试　位置　版本","alt":"测试记录中的 TypeScript 诊断定位到 weekly.ts 第五行","article":"project-tasks","asset":"check-location.png"},
@@ -153,7 +157,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','fixedBrief','selectFields','taskCodeSpot','stepAnimation','paperCompare','devicePick'])
+const highlights=new Set(['askSide','migrateChats','marketMotion','editableGrid','sourceCheck','taskCodeSpot','selectFields'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
