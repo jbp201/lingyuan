@@ -27,6 +27,7 @@ import { create } from 'zustand'
 import { go, newChat, newest, openPlan, openThread, short, toast, useData, warn, when } from '../core/app'
 import { activityKey, markSeen, markTasks, unread } from '../core/activity'
 import { busy } from '../core/runner'
+import { latestDelivery } from '../outputshelf/search-name'
 import { stateOf, taskDuration, taskPreview, taskStatus, urgentFirst } from './DeviceTasks'
 import { useMedia } from './media'
 import { NewPlan } from '../plans/PlanCard'
@@ -149,11 +150,20 @@ export default function TaskCenter() {
   const device = filter.device
   if (device && device !== 'local' && !sources.has(device)) sources.set(device, '原设备暂无可见记录')
   const project = names.has(filter.project) ? filter.project : ''
+  const files = new Map<string, { entry: string; name: string }>()
+  const byFile = (t: Thread) => {
+    if (!q) return false
+    const file = latestDelivery(t, [q])
+    if (!file) return false
+    files.set(t.id, file)
+    return true
+  }
   const scoped = tasks.filter(
     (t) =>
       (!device || deviceId(t, paired) === device) &&
       (!project || t.project === project) &&
-      (matches(t, q) ||
+      (byFile(t) ||
+        matches(t, q) ||
         remoteTitles
           .get(threadSpace(t) || '')
           ?.toLocaleLowerCase()
@@ -328,7 +338,7 @@ export default function TaskCenter() {
               <Search size={16} />
               <input
                 aria-label="搜索任务标题和对话内容"
-                placeholder="搜索任务标题和对话内容"
+                placeholder="搜标题、对话和交付文件名"
                 type="search"
                 value={query}
                 onChange={(e) => change({ query: e.currentTarget.value })}
@@ -495,7 +505,8 @@ export default function TaskCenter() {
                   : peer.platform === 'desktop'
                     ? Laptop
                     : Smartphone
-              const preview = taskPreview(t)
+              const file = files.get(t.id)
+              const preview = file ? '交付文件 · ' + file.name : taskPreview(t)
               const elapsed = mobile && taskDuration(t)
               return (
                 <div
@@ -512,7 +523,7 @@ export default function TaskCenter() {
                       if (picking) toggle(key)
                       else {
                         markSeen(t.id)
-                        openThread(t.id)
+                        openThread(t.id, file?.entry)
                       }
                     }}
                   >

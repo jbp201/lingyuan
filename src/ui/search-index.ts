@@ -16,6 +16,7 @@ import {
   SquarePen,
 } from 'lucide-react'
 import { pendingQuestion } from '../core/questions'
+import { findDelivery, latestDelivery } from '../outputshelf/search-name'
 import { entryText } from '../core/history'
 import {
   data,
@@ -374,7 +375,11 @@ export function find(
         show({ search: false, searchWithin: undefined })
         openThread(t.id, entry)
       }
-      if (titleMatch)
+      // A literal file name should go to the actual delivery, even if it also
+      // appears in the conversation title or a later message.
+      const exactFile =
+        group === '全部' && /\.[a-z0-9]{1,16}$/iu.test(text) ? latestDelivery(t, [text]) : undefined
+      if (titleMatch && !exactFile)
         found.push({
           score: titleMatch,
           item: {
@@ -388,9 +393,9 @@ export function find(
             open: () => open(),
           },
         })
-      if ((!words.length && !within) || (titleMatch && group === '全部')) continue
+      if ((!words.length && !within) || (titleMatch && group === '全部' && !exactFile)) continue
       let count = 0
-      for (let j = t.entries.length - 1; j >= 0; j--) {
+      for (let j = exactFile?.index ?? t.entries.length - 1; j >= 0; j--) {
         const m = t.entries[j]
         const files = [
           ...(m.attachments || []).map((a) => a.name),
@@ -400,9 +405,14 @@ export function find(
           m.questions?.length || m.plan
             ? [pendingQuestion(m)?.title, entryText(m)].filter(Boolean).join('\n')
             : m.text
-        const score = match('', words, files, body)
-        if (!score || (!body && !files)) continue
-        const snippet = sample(body, words)
+        const output = exactFile?.name ?? findDelivery(t, m, words)
+        const score = output
+          ? output.normalize('NFKC').toLocaleLowerCase() === text.normalize('NFKC')
+            ? 100
+            : 10 * words.length
+          : match('', words, files, body)
+        if (!score || (!body && !files && !output)) continue
+        const snippet = output ? '交付文件 · ' + output : sample(body, words)
         found.push({
           score,
           item: {
