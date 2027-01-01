@@ -47,7 +47,30 @@ dialog.ly-photo-sheet .modal-scroll {
   overflow: hidden;
   background: var(--panel);
 }
+.ly-photo-pages {
+  display: flex;
+  min-width: 0;
+  direction: ltr;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  overflow-anchor: none;
+  scrollbar-width: none;
+}
+.ly-photo-pages::-webkit-scrollbar {
+  display: none;
+}
+.ly-photo-pages[data-locked='true'] {
+  overflow-x: hidden;
+}
 .ly-photo-frame {
+  position: relative;
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
   display: flex;
   width: 100%;
   align-items: center;
@@ -81,6 +104,43 @@ dialog.ly-photo-sheet .modal-scroll {
   right: 10px;
   width: 36px;
 }
+.ly-photo-stage[data-many='true'] {
+  container-type: inline-size;
+  padding-bottom: 44px;
+}
+.ly-photo-index,
+.ly-photo-enlarge {
+  display: flex;
+  position: absolute;
+  bottom: 0;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text);
+  font: 600 0.8125rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.ly-photo-index {
+  inset-inline: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ly-photo-enlarge {
+  right: 0;
+  padding: 0 14px;
+}
+.ly-photo-frame:active .ly-photo-floating {
+  background: var(--surface);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ly-photo-stage .ly-photo-floating:not([aria-pressed='true']) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+    border-color: var(--muted);
+  }
+}
 .ly-photo-select {
   top: 8px;
   left: 8px;
@@ -94,6 +154,25 @@ dialog.ly-photo-sheet .modal-scroll {
   border-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+.ly-photo-stage[data-many='true'] .ly-photo-select {
+  top: auto;
+  left: 0;
+  bottom: 0;
+  border: none;
+  color: var(--text);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+.ly-photo-stage[data-many='true'] .ly-photo-select[aria-pressed='true'] {
+  color: var(--accent);
+}
+.ly-photo-stage[data-many='true'] :is(.ly-photo-select, .ly-photo-enlarge):active {
+  background: var(--line);
 }
 .ly-photo-stage button:focus-visible {
   outline-offset: -3px;
@@ -491,7 +570,7 @@ dialog.ly-photo-sheet .modal-scroll {
     .modal-scroll:has(.ly-photo-stage):not(:has(> .alert-panel)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(276px, 1.2fr);
-    grid-template-rows: auto auto;
+    grid-template-rows: max-content max-content;
     align-items: start;
     align-content: start;
     column-gap: 16px;
@@ -503,9 +582,21 @@ dialog.ly-photo-sheet .modal-scroll {
   .ly-photo-sheet .ly-photo-frame img {
     height: clamp(108px, 33dvh, 170px);
   }
+  .ly-photo-many .ly-photo-frame img {
+    height: clamp(92px, 28dvh, 148px);
+  }
   .ly-photo-content {
     grid-column: 2;
     grid-row: 1 / span 2;
+  }
+}
+@container (min-width: 255px) {
+  .ly-photo-stage[data-many='true'] .ly-photo-select {
+    width: auto;
+    padding-inline: 12px;
+  }
+  .ly-photo-stage[data-many='true'] .ly-photo-select span {
+    display: inline;
   }
 }
 @media (max-height: 550px) {

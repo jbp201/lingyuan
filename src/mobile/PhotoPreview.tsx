@@ -66,23 +66,87 @@ export function Zoom({
 }
 
 export function PhotoPreview({ batch, expand }: { batch: Batch; expand: () => void }) {
-  const { photo, review, busy, toggle, photos } = batch
+  const { photo, review, busy, toggle, photos, list, index, select } = batch
   const url = useImageURL(photo)
+  const rail = useRef<HTMLDivElement>(null)
+  const pageWidth = useRef(0)
+  const order = list.map((item) => item.id).join('/')
+  // Use native horizontal snapping for continuous touch, momentum and reversal.
+  // When the strip, OCR or resize changes the active photo, line up the same
+  // picture. Do not snap back when a finger is still moving between pages.
+  useLayoutEffect(() => {
+    const box = rail.current
+    if (!box || index < 0) return
+    const align = () => {
+      const width = (pageWidth.current = box.clientWidth)
+      if (!width) return
+      box.scrollLeft = index * width
+    }
+    if (
+      busy ||
+      box.clientWidth !== pageWidth.current ||
+      Math.round(box.scrollLeft / box.clientWidth) !== index
+    )
+      align()
+    const watcher = new ResizeObserver(() => {
+      if (box.clientWidth !== pageWidth.current) align()
+    })
+    watcher.observe(box)
+    return () => watcher.disconnect()
+  }, [index, order, !!busy, !!url])
   if (!photo || !url) return null
   return (
-    <div className="ly-photo-stage">
-      <button
-        className="ly-photo-frame"
-        type="button"
-        aria-label="放大查看照片"
-        disabled={!!busy}
-        onClick={expand}
+    <div className="ly-photo-stage" data-many={list.length > 1}>
+      <div
+        ref={rail}
+        className="ly-photo-pages"
+        data-locked={!!busy || list.length === 1}
+        onScroll={(e) => {
+          const box = e.currentTarget
+          // Rotation can emit a scroll with the old offset before ResizeObserver.
+          if (busy || !box.clientWidth || box.clientWidth !== pageWidth.current) return
+          const at = Math.round(box.scrollLeft / box.clientWidth)
+          if (at !== index && list[at]) select(list[at].id)
+        }}
       >
-        <img src={url} draggable={false} alt="准备使用的照片" />
-        <span className="ly-photo-floating">
-          <Expand size={18} />
+        {list.map((item, i) => (
+          <button
+            key={item.id}
+            className="ly-photo-frame"
+            type="button"
+            aria-label="放大查看照片"
+            aria-hidden={i !== index}
+            inert={i !== index}
+            disabled={!!busy}
+            onClick={() => {
+              if (i === index) expand()
+            }}
+          >
+            <img src={i === index ? url : item.thumb} draggable={false} alt="准备使用的照片" />
+            {list.length === 1 && (
+              <span className="ly-photo-floating">
+                <Expand size={18} />
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {list.length > 1 && (
+        <span
+          className="ly-photo-index"
+          role="status"
+          aria-atomic="true"
+          aria-label={`第 ${index + 1} 张，共 ${list.length} 张`}
+        >
+          {index + 1} / {list.length}
         </span>
-      </button>
+      )}
+      {list.length > 1 && (
+        <button type="button" className="ly-photo-enlarge" disabled={!!busy} onClick={expand}>
+          <Expand size={16} />
+          放大
+        </button>
+      )}
       {!review && !busy && (photos.length > 1 || !photo.selected) && (
         <button
           className="ly-photo-select ly-photo-floating"
