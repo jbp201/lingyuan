@@ -85,6 +85,8 @@ export interface TerminalEntry {
   at: number
   output: string
   result?: CommandResult
+  /** Exact outcomes remain only in this project's volatile output panel. */
+  checks?: import('./module-cases/cases').CaseReport
   task?: import('./project-tasks/catalog').TaskStamp
   /** Never part of a tool response or the saved editor layout. */
   pythonResult?: Pick<import('../python/contracts').RunSummary, 'output' | 'files'>
@@ -96,6 +98,7 @@ export type LocalCommand =
       lease: string
       source: SourceFile
       bundle?: import('./modules').LocalModule
+      checks?: import('./module-cases/cases').Request
       runId?: string
       preview: string
     }
@@ -1449,7 +1452,11 @@ export class CodeWorkspace {
   ): Promise<LocalCommand> {
     this.assertCurrent(lease)
     const { prepareModules } = await import('./modules')
-    const entry = { path: source.path, text: source.text }
+    const entry = {
+      path: source.path,
+      text: source.text,
+      ...('version' in source && typeof source.version === 'string' && { version: source.version }),
+    }
     const bundle = await prepareModules(this, entry, lease, signal, !!runId)
     signal.throwIfAborted()
     this.assertCurrent(lease)
@@ -1522,11 +1529,13 @@ export class CodeWorkspace {
         : scriptNames[scriptKind(action.source.path)!] +
           ' · ' +
           action.source.path +
-          (project
-            ? ' · 项目 ' + project.count + ' 个文件'
-            : action.bundle
-              ? ' · ' + action.bundle.units.length + ' 个文件'
-              : '')
+          (action.checks
+            ? ' · 用例 ' + action.checks.spec.exportName
+            : project
+              ? ' · 项目 ' + project.count + ' 个文件'
+              : action.bundle
+                ? ' · ' + action.bundle.units.length + ' 个文件'
+                : '')
     const runId = action.type === 'native' ? action.plan.runId : action.runId
     const row: TerminalEntry = { id, title, runId, at: Date.now(), output: '' }
     if (action.type === 'native' && action.plan.task) row.task = action.plan.task
@@ -1542,11 +1551,19 @@ export class CodeWorkspace {
       const result =
         action.type === 'native'
           ? await this.#call({ type: 'run', lease, planId: action.plan.id, requestId: id })
-          : action.bundle
+          : action.checks
             ? await (
-                await import('./preview')
-              ).runJavaScript(action.bundle.code, id, ctrl.signal, (text) => this.#output(id, text))
-            : await runIsolated(action.source, id, ctrl.signal, (text) => this.#output(id, text), local)
+                await import('./module-cases/execute')
+              ).runCases(this, action, id, ctrl.signal, (checks) => {
+                this.#set({
+                  runs: this.#state.runs.map((item) => (item.id === id ? { ...item, checks } : item)),
+                })
+              })
+            : action.bundle
+              ? await (
+                  await import('./preview')
+                ).runJavaScript(action.bundle.code, id, ctrl.signal, (text) => this.#output(id, text))
+              : await runIsolated(action.source, id, ctrl.signal, (text) => this.#output(id, text), local)
       this.#set({
         runs: this.#state.runs.map((item) =>
           item.id === id

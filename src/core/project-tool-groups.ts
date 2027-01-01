@@ -65,9 +65,9 @@ export function projectToolsForTurn(input: Tool[], turn: ChatEntry, local: boole
   if (
     !run.test(executionRequest) &&
     !python.test(text) &&
-    !/项目任务|类型检查|脚本|typecheck|vitest|jest|eslint/i.test(executionRequest)
+    !/项目任务|类型检查|脚本|用例|断言|复测|typecheck|vitest|jest|eslint/i.test(executionRequest)
   )
-    offer('run', '项目任务、运行与本机 Python', ['project_tasks', 'run_project', 'run_python_project'])
+    offer('run', '项目任务、运行、模块用例与本机 Python', ['project_tasks', 'run_project', 'run_python_project'])
 
   // Avoid spending an extra turn for a tiny declaration or changing a
   // specialised one-tool request. Never drop the last ordinary tool.

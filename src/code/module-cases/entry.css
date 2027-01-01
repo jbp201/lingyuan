@@ -1,0 +1,5 @@
+@container ly-work (max-width:420px) {
+  .lyc-foot .lyc-case-lead {
+    display: none;
+  }
+}

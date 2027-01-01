@@ -27,6 +27,7 @@ import { enableTeam, consultSchema } from '../team/consult/contract'
 import { presentationSchema } from '../code/present/tool'
 import { materialSchema, validSelection, readGuidance } from '../materials/segment-mode'
 import { mayOfferTasks, taskSchema } from '../code/project-tasks/protocol'
+import { caseOverhead, offerCases } from '../code/module-cases/schema'
 
 function inert(): never {
   throw Error('仅核对上下文，不执行任务。')
@@ -40,6 +41,7 @@ export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   if (drawing) tools.push(drawingTool(inert))
   if (!drawing && mayOfferTasks(t, u)) tools.push({ ...taskSchema, execute: inert })
   let guidance = 0
+  if (!drawing && offerCases(t, u)) guidance += caseOverhead
   if (validSelection(u)) {
     tools.push({ ...materialSchema, execute: inert })
     guidance += readGuidance.length + 2

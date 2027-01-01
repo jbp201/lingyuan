@@ -52,6 +52,8 @@ import {
 } from './app'
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { mayOfferTasks } from '../code/project-tasks/protocol'
+import { offerCases } from '../code/module-cases/schema'
+import { caseTools } from '../code/module-cases/tool'
 import { watchGitCard } from '../code/repository/agent/gate'
 import { repositoryTools } from '../code/repository/agent/tools'
 import { canLookup } from '../code/lookup/schema'
@@ -1300,7 +1302,25 @@ async function run(
             threadById(tid)?.workspace?.id === taskRoot.id &&
             !threadById(tid)?.origin
         : undefined
-    const workspaceTools = work && access ? access.tools(work.tools(taskAccess)) : []
+    const baseTools = work && access ? work.tools(taskAccess) : []
+    const workspaceTools =
+      work && access && taskRoot
+        ? access.tools(
+            offerCases(thread, user, windowTask)
+              ? caseTools(
+                  baseTools,
+                  work,
+                  tid,
+                  () =>
+                    current() &&
+                    !control.signal.aborted &&
+                    useCode.getState().workspace === work &&
+                    work.project?.lease === taskRoot.lease &&
+                    access.current() !== 'read',
+                )
+              : baseTools,
+          )
+        : []
     if (work?.project && access && canLookup(thread, user, windowTask)) {
       const { id, lease } = work.project
       const attached = () => {

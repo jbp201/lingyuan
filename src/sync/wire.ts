@@ -5,6 +5,7 @@ import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
+import { localReview as caseReview, localHint as caseHint } from '../code/module-cases/schema'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import type { RemoteInput } from '../core/runner'
 import {
@@ -347,7 +348,8 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
         startedAt,
         endedAt,
       }))
-  if (npmReview(m.approval)) item.info = reviewOnDesktop
+  if (caseReview(m.approval)) item.info = caseHint
+  else if (npmReview(m.approval)) item.info = reviewOnDesktop
   else if (m.approval) {
     const detail = m.approval.detail || ''
     if (
@@ -553,6 +555,7 @@ export function parseWire(text: string): Wire | undefined {
           if (pendingQuestion(item)) item.info = undefined
         }
         const a = m.approval
+        if (caseReview(a)) item.info = caseHint
         if (npmReview(a)) item.info = reviewOnDesktop
         if (a && (deliveryTool(a.name) || a.name === 'consult_team' || a.name === 'search_project_chats'))
           item.info = '需要在原设备上查看并确认操作。'
@@ -560,6 +563,7 @@ export function parseWire(text: string): Wire | undefined {
           item.state === 'review' &&
           a &&
           a.runId === m.id &&
+          !caseReview(a) &&
           !npmReview(a) &&
           !gitLocalOnly(a.name) &&
           !pythonLocalOnly(a.name) &&

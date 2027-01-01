@@ -5,6 +5,8 @@ import type { ChatEntry, Thread } from '../core/types'
 import { Spinner } from './primitives'
 import { npmReview, taskList } from '../code/project-tasks/protocol'
 import { repeatedCheck } from '../code/project-tasks/recheck'
+import { localReview as caseReview } from '../code/module-cases/schema'
+const ModuleRecord = lazy(() => import('../code/module-cases/Record'))
 const TaskRecord = lazy(() => import('../code/project-tasks/TaskRecord'))
 const HistoryLinks = lazy(() => import('../project-recall/Links'))
 const FileRecord = lazy(() => import('../code/read-records/FileRecord'))
@@ -35,6 +37,13 @@ function Step({
 }) {
   const file = step.name === 'search_files' || step.name === 'read_file'
   const projectTask = (step.name === taskList || npmReview(step)) && !!step.result
+  const count =
+    !remote &&
+    caseReview(step) &&
+    step.decision === 'allowed' &&
+    step.reference?.startsWith('module-cases:')
+      ? /^本机用例 · ([0-6] \/ [1-6] 通过)(?:\n|$)/u.exec(step.result ?? '')?.[1]
+      : undefined
   const [open, toggle] = useState(false)
   const working = step.status === 'pending' || step.status === 'running'
   const Icon =
@@ -49,7 +58,7 @@ function Step({
       <summary>
         {working && !offline ? <Spinner /> : <Icon size={15} aria-hidden />}
         <span>{headline(step)}</span>
-        <small>{working && offline ? '设备离线' : states[step.status]}</small>
+        <small>{working && offline ? '设备离线' : count || states[step.status]}</small>
         <ChevronDown size={14} />
       </summary>
       {open && (
@@ -64,6 +73,10 @@ function Step({
           ) : projectTask ? (
             <Suspense fallback={<Spinner />}>
               <TaskRecord step={step} thread={thread} entry={entry} />
+            </Suspense>
+          ) : caseReview(step) ? (
+            <Suspense fallback={<Spinner />}>
+              <ModuleRecord step={step} thread={thread} entry={entry} />
             </Suspense>
           ) : (
             <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>

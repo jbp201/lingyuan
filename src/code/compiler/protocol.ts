@@ -72,9 +72,10 @@ export interface Symbols {
   checked?: RenameCheck
 }
 export type AliasTable = { root: string; rules: [string, string[]][] }
+export type ModuleCandidate = { name: string; parameters: string }
 export type Task =
   | { kind: 'aliases'; source: SourceFile }
-  | { kind: 'transpile'; source: SourceFile; module?: boolean }
+  | { kind: 'transpile'; source: SourceFile; module?: boolean; suggest?: boolean }
   | { kind: 'outline'; source: SourceFile }
   | {
       kind: 'inspect'
@@ -92,6 +93,6 @@ export type Reply =
   | { kind: 'unavailable'; reason: string }
   | { kind: 'imports'; paths: string[] }
   | { kind: 'resolved' }
-  | { kind: 'script'; source: string; imports?: string[] }
+  | { kind: 'script'; source: string; imports?: string[]; functions?: ModuleCandidate[] }
   | { kind: 'report'; findings: Findings }
   | { kind: 'symbols'; result: Symbols }

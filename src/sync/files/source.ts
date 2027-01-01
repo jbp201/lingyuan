@@ -1,5 +1,6 @@
 import type { ChatEntry, Thread } from '../../core/types'
 import { npmReview, reviewOnDesktop } from '../../code/project-tasks/protocol'
+import { localReview as caseReview, localHint as caseHint } from '../../code/module-cases/schema'
 import { checkedFiles, type FileSet, type Source } from '../../delivery/files'
 import { sourceSets } from '../../delivery/source-review'
 import { validId } from '../../shared/lan'
@@ -59,6 +60,10 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
   for (const m of packet.items) {
     if (m.role !== 'assistant') continue
     m.text = sharedAnswer({ ...m, outputs: entries.get(m.id)?.outputs }, thread)
+    if (caseReview(m.approval)) {
+      m.approval = undefined
+      m.info = caseHint
+    }
     if (npmReview(m.approval)) {
       m.approval = undefined
       m.info = reviewOnDesktop
@@ -74,6 +79,12 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
     }
     for (const step of m.steps || []) {
       delete step.taskFiles
+      if (caseReview(step)) {
+        step.args = {}
+        step.result = undefined
+        step.reference = undefined
+        continue
+      }
       if (npmReview(step)) {
         step.args = {}
         step.result = undefined

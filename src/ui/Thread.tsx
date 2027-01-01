@@ -102,6 +102,8 @@ import { lazy, Suspense } from 'react'
 import { localConsult } from '../team/consult/contract'
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
+import { localReview as caseReview, localHint as caseHint } from '../code/module-cases/schema'
+const ModuleApproval = lazy(() => import('../code/module-cases/Approval'))
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { AnswerText, SentFiles } from './Materials'
 const ProjectPatch = lazy(() => import('./ProjectPatch'))
@@ -594,6 +596,19 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       </Suspense>
     )
   if (thread.origin && npmReview(a)) return <p className="footnote">{reviewOnDesktop}</p>
+  if (caseReview(a))
+    return thread.origin ? (
+      <p className="footnote">{caseHint}</p>
+    ) : (
+      <Suspense fallback={<Spinner />}>
+        <ModuleApproval
+          key={a.id}
+          request={a}
+          thread={thread.id}
+          resolve={(allow, note) => decide(thread, entry.id, a.id, allow, note)}
+        />
+      </Suspense>
+    )
   if (a.name === 'search_project_chats')
     return thread.origin ? (
       <p className="footnote">请在原设备选择项目对话。</p>

@@ -159,11 +159,11 @@ export class CompilerSession {
     if (result.kind !== 'aliases') throw Error('未能读取目录内的路径映射。')
     return result.table
   }
-  async module(source: SourceFile, signal: AbortSignal) {
+  async module(source: SourceFile, signal: AbortSignal, suggest = false) {
     validateText(source.text)
-    const result = await this.#invoke({ kind: 'transpile', source, module: true }, signal)
+    const result = await this.#invoke({ kind: 'transpile', source, module: true, suggest }, signal)
     if (result.kind !== 'script' || !result.imports) throw Error('未能分析本机脚本依赖。')
-    return { code: result.source, imports: result.imports }
+    return { code: result.source, imports: result.imports, functions: result.functions }
   }
   dispose() {
     clearTimeout(this.#timer)

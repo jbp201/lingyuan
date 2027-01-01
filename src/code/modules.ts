@@ -1,7 +1,7 @@
 import type { SourceFile } from './contracts'
 import type { CodeWorkspace } from './workspace'
 import { CompilerSession } from './compiler/client'
-import type { AliasTable } from './compiler/protocol'
+import type { AliasTable, ModuleCandidate } from './compiler/protocol'
 import { relativeName, validateText } from './files'
 import { scriptKind } from './isolated'
 
@@ -70,16 +70,22 @@ export function resolveAlias(spec: string, table: AliasTable, available: Set<str
   }
 }
 
+type ReviewedSource = SourceFile & { draft: boolean; version?: string }
 export interface LocalModule {
   entry: string
   units: string[]
   code: string
   preview: string
+  /** In-memory review only. Includes a root alias map when one was read. */
+  sources: ReviewedSource[]
+  functions?: ModuleCandidate[]
 }
-interface Unit extends SourceFile {
+interface Unit extends ReviewedSource {
   code: string
   imports: [string, string][]
-  draft: boolean
+}
+function revision(value: SourceFile) {
+  return 'version' in value && typeof value.version === 'string' ? value.version : undefined
 }
 function moduleCode(entry: string, units: Unit[]) {
   // Factories and the dependency map are sent as plain text to the same
@@ -115,6 +121,12 @@ function moduleCode(entry: string, units: Unit[]) {
   ].join('\n')
 }
 
+/** Read the evaluated entry from the same CommonJS table in a fresh,
+ * isolated ES module. Never evaluate it in the application document. */
+export function exportModule(bundle: LocalModule) {
+  return bundle.code + '\nexport default cache.get(' + JSON.stringify(bundle.entry) + ').exports;\n'
+}
+
 /** Discover only static dependencies. A subsequent approval always runs this
  * in-memory snapshot; it never resolves other files at execution time. */
 export async function prepareModules(
@@ -140,6 +152,7 @@ export async function prepareModules(
   const compiler = new CompilerSession()
   const config = ['tsconfig.json', 'jsconfig.json'].find((name) => available.has(name))
   let aliases: AliasTable | undefined
+  let configuration: LocalModule['sources'][number] | undefined
   const mapped: string[] = []
   async function resolve(spec: string, from: string) {
     if (config && !spec.startsWith('.')) {
@@ -147,9 +160,16 @@ export async function prepareModules(
         current()
         if (fromAgent && workspace.isDirty(config)) throw Error('请先保存 ' + config + ' 再运行模块。')
         const tab = !fromAgent ? state.tabs.find((t) => t.path === config) : undefined
-        const text = (tab ?? (await workspace.read(config, lease))).text
+        const currentConfig = tab ?? (await workspace.read(config, lease))
+        const text = currentConfig.text
         if (text.length > 64000) throw Error('编译配置过大，请使用明确的相对路径。')
         current()
+        configuration = {
+          path: config,
+          text,
+          version: tab?.base?.version ?? revision(currentConfig),
+          draft: !!tab && (!tab.base || tab.text !== tab.base.text),
+        }
         aliases = await compiler.aliases({ path: config, text }, signal)
       }
       const found = resolveAlias(spec, aliases, available)
@@ -161,6 +181,7 @@ export async function prepareModules(
     return resolveImport(spec, from, available)
   }
   const all = new Map<string, Unit>()
+  let functions: ModuleCandidate[] | undefined
   let total = 0
   async function load(name: string) {
     current()
@@ -177,6 +198,7 @@ export async function prepareModules(
     const source = { path: name, text: value.text }
     const unit: Unit = {
       ...source,
+      version: tab?.base?.version ?? revision(value),
       code: '',
       imports: [],
       draft: !!tab && (!tab.base || tab.text !== tab.base.text),
@@ -194,7 +216,8 @@ export async function prepareModules(
     }
     let result
     try {
-      result = await compiler.module(source, signal)
+      result = await compiler.module(source, signal, !fromAgent && name === root)
+      if (!fromAgent && name === root) functions = result.functions
     } catch (e) {
       signal.throwIfAborted()
       throw Error(name + ' · ' + (e instanceof Error ? e.message : '未能编译本地模块。'))
@@ -215,6 +238,13 @@ export async function prepareModules(
       if (fromAgent && workspace.isDirty(file.path)) throw Error(file.path + ' 在准备期间有了新草稿。')
     }
     const units = modules.map((m) => m.path)
+    const sources: ReviewedSource[] = modules.map(({ path, text, draft, version }) => ({
+      path,
+      text,
+      draft,
+      version,
+    }))
+    if (configuration && !all.has(configuration.path)) sources.push(configuration)
     const rows = modules.map(
       (m, i) =>
         '【' +
@@ -228,6 +258,8 @@ export async function prepareModules(
     return {
       entry: root,
       units,
+      sources,
+      ...(functions?.length && { functions }),
       code: moduleCode(root, modules),
       preview:
         '使用内置 ' +

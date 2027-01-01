@@ -14,12 +14,13 @@ import type {
   CompilerHost,
   Diagnostic,
   Program,
+  SignatureDeclaration,
   SourceFile as Ast,
   Node,
   StringLiteralLike,
 } from 'typescript-browser'
 import type { Issue } from '../syntax'
-import { supported, type Reply, type Task } from './protocol'
+import { supported, type Reply, type Task, type ModuleCandidate } from './protocol'
 import { editorPosition, lookup, outline } from './symbols'
 
 const base = '/workspace'
@@ -231,6 +232,63 @@ function inspect(task: Extract<Task, { kind: 'inspect' }>): Reply {
   return { kind: 'report', findings: { issues, count, notes, truncated } }
 }
 
+// Suggestions are advisory and only requested for the manual entry.
+// Use the already loaded, noResolve program. Do not follow aliases to new
+// files, serialize parameter defaults, or evaluate module initializers.
+function candidates(program: Program, path: string): ModuleCandidate[] {
+  const names: ModuleCandidate[] = []
+  try {
+    const file = program.getSourceFile(path)
+    if (!file) return names
+    const checker = program.getTypeChecker()
+    const symbol = checker.getSymbolAtLocation(file)
+    if (!symbol) return names
+    const implemented = (node: Node | undefined): node is SignatureDeclaration =>
+      !!node &&
+      node.getSourceFile() === file &&
+      'parameters' in node &&
+      'body' in node &&
+      !!node.body &&
+      !('asteriskToken' in node && node.asteriskToken)
+    for (const entry of checker.getExportsOfModule(symbol).slice(0, 80)) {
+      if (names.length >= 24) break
+      const name = entry.getName()
+      if (
+        name.length > 80 ||
+        !/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name) ||
+        ['default', '__esModule', 'constructor', 'prototype', '__proto__'].includes(name)
+      )
+        continue
+      const direct = entry.declarations
+        ?.map((d) => ('initializer' in d ? (d.initializer as Node) : d))
+        .find(implemented)
+      const fn =
+        direct ??
+        checker
+          .getTypeOfSymbolAtLocation(entry, file)
+          .getCallSignatures()
+          .slice(0, 6)
+          .map((s) => s.declaration)
+          .find(implemented)
+      if (!implemented(fn)) continue
+      const args: string[] = []
+      for (const p of fn.parameters) {
+        if (args.length >= 6) {
+          args.push('…')
+          break
+        }
+        if (isIdentifier(p.name) && p.name.text === 'this') continue
+        const text = isIdentifier(p.name) && p.name.text.length <= 24 ? p.name.text : '…'
+        args.push((p.dotDotDotToken ? '...' : '') + text + (p.questionToken || p.initializer ? '?' : ''))
+      }
+      names.push({ name, parameters: args.join(', ') })
+    }
+  } catch {
+    // Unsupported shapes must never suppress a successful transpilation.
+  }
+  return names
+}
+
 function transpile(task: Extract<Task, { kind: 'transpile' }>): Reply {
   // Use a neutral virtual name for an isolated unit. .mjs and .mts would
   // otherwise force native ESM despite our CommonJS target.
@@ -282,7 +340,12 @@ function transpile(task: Extract<Task, { kind: 'transpile' }>): Reply {
       node.forEachChild(visit)
     }
     tree.forEachChild(visit)
-    return { kind: 'script', source: code, imports: [...imports] }
+    return {
+      kind: 'script',
+      source: code,
+      imports: [...imports],
+      ...(task.suggest && { functions: candidates(program, path) }),
+    }
   }
   return {
     kind: 'script',

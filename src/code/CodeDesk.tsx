@@ -51,6 +51,7 @@ import { FileTimeline, type TimelineRequest } from './FileTimeline'
 import { SymbolDialog } from './SymbolDialog'
 import type { ChangePart, IssuePart } from './context-parts'
 import './code.css'
+import './module-cases/entry.css'
 import './repository/entry.css'
 
 const Editor = lazy(() => import('./Editor').then((module) => ({ default: module.Editor })))
@@ -161,7 +162,7 @@ function ProjectView({
   const linkedScript =
     active &&
     (runnable === 'javascript' || runnable === 'typescript') &&
-    /\b(?:import\b|export\s+(?:type\s*)?[{*]|require\s*\()/.test(active.text)
+    /\b(?:import\b|export\b|exports\s*(?:\.|\[)|module\s*\.\s*exports\b|require\s*\()/.test(active.text)
   const busy = state.opening || state.writing || state.running || reviewingBatch
   const savingBatch = state.draftBatch?.entries.some((entry) => entry.next.path === state.active)
   const saveLabel = savingBatch
@@ -443,20 +444,27 @@ function ProjectView({
       }
     })
   }
-  function reviewModules() {
-    if (!active) return
+  function reviewModules(previous?: import('./module-cases/cases').CaseReport) {
     if (bundling.current) {
       bundling.current.abort()
       return
     }
+    if (!active && !previous) return
     stopInspection()
     const controller = (bundling.current = new AbortController())
     setPreparing(true)
     perform(async () => {
       try {
-        const ready = await workspace.prepareModules(active, controller.signal)
+        const ready = previous
+          ? await (
+              await import('./module-cases/repeat')
+            ).prepareAgain(workspace, previous, controller.signal)
+          : await workspace.prepareModules(active!, controller.signal)
         if (controller.signal.aborted) return
-        if (workspace.active?.path !== active.path || workspace.active.text !== active.text)
+        if (
+          !previous &&
+          (workspace.active?.path !== active?.path || workspace.active?.text !== active?.text)
+        )
           throw Error('入口内容已更改，请重新准备。')
         approve(ready)
       } catch (e) {
@@ -767,6 +775,7 @@ function ProjectView({
                 }}
                 openTask={openTask}
                 approve={approve}
+                repeat={preparing ? undefined : reviewModules}
                 locate={open}
                 stageIssue={canAsk ? (part) => perform(() => stageContext(part)) : undefined}
                 fix={canAsk ? (issue) => send({ intent: 'fix', issue }) : undefined}
@@ -878,15 +887,21 @@ function ProjectView({
                   {/\.(?:csv|tsv)$/i.test(active.path) ? '数据分析' : '工作室'}
                 </button>
               )}
-              {active && linkedScript && (
+              {(preparing || (active && linkedScript)) && (
                 <button
                   className="lyc-button"
-                  title="检查本地相对导入，再按所列快照运行"
-                  onClick={reviewModules}
+                  title="运行模块或核对命名导出的本机用例，先审阅代码快照"
+                  onClick={() => reviewModules()}
                   disabled={busy}
                 >
                   {preparing ? <LoaderCircle className="spin" /> : <Play />}
-                  {preparing ? '停止准备' : '运行模块'}
+                  {preparing ? (
+                    '停止准备'
+                  ) : (
+                    <span>
+                      <span className="lyc-case-lead">运行</span>模块 · 用例
+                    </span>
+                  )}
                 </button>
               )}
               {active && runnable && (
@@ -1063,7 +1078,7 @@ function ProjectView({
           />
         </Suspense>
       )}
-      {command && <CommandApproval action={command} run={() => run(command)} close={cancelCommand} />}
+      {command && <CommandApproval action={command} run={run} close={cancelCommand} />}
       {tasks && (
         <Suspense fallback={null}>
           <TaskPicker

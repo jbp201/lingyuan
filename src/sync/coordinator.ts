@@ -2,6 +2,7 @@ import { receiveSlide, slidePeers } from '../slide-remote/runtime'
 import { create } from 'zustand'
 import { gitLocalOnly } from '../code/repository/agent/names'
 import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
+import { localReview as caseReview, localHint as caseHint } from '../code/module-cases/schema'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
 import { CloudClient, CloudError, type CloudState } from './cloud'
 import {
@@ -1497,6 +1498,10 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
       'confirmed',
     )
   } else if (cmd.kind === 'decision') {
+    if (caseReview(running.approval)) {
+      await receipt(peer, wire.id, caseHint)
+      return
+    }
     if (npmReview(running.approval)) {
       await receipt(peer, wire.id, reviewOnDesktop)
       return

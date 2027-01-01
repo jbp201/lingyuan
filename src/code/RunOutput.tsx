@@ -20,6 +20,8 @@ import { supported, type Scope } from './compiler/protocol'
 import './project-tasks/tasks.css'
 import { testCounts, testLabel } from './project-tasks/counts'
 const PythonResults = lazy(() => import('./python-project/Results'))
+const ModuleReview = lazy(() => import('./module-cases/Review'))
+const ModuleResults = lazy(() => import('./module-cases/Results'))
 
 export interface SyntaxResult {
   path: string
@@ -37,6 +39,7 @@ type Props = {
   openTask?: (runId: string) => void
   approve: (plan: LocalCommand) => void
   tasks?: (previous?: CodeState['runs'][number]) => void
+  repeat?: (report: import('./module-cases/cases').CaseReport) => void
   analysis?: SyntaxResult
   checking?: Scope
   recheck: (scope: Scope) => void
@@ -98,9 +101,15 @@ export function CommandApproval({
   close,
 }: {
   action: LocalCommand
-  run: () => void
+  run: (action: LocalCommand) => void
   close: () => void
 }) {
+  if (action.type === 'isolated' && action.bundle)
+    return (
+      <Suspense fallback={null}>
+        <ModuleReview action={action} run={run} close={close} />
+      </Suspense>
+    )
   return (
     <Modal
       title={action.type === 'isolated' ? '运行本地模块' : '允许执行这条命令？'}
@@ -115,7 +124,7 @@ export function CommandApproval({
           <button className="btn" onClick={close}>
             取消
           </button>
-          <button className="btn primary" onClick={run}>
+          <button className="btn primary" onClick={() => run(action)}>
             执行一次
           </button>
         </>
@@ -193,7 +202,11 @@ export function RunOutput(props: Props) {
             )}
             <small>
               {run.result
-                ? states[run.result.status] +
+                ? (run.checks && run.result.status === 'failed'
+                    ? run.checks.outcomes.every((o) => o.status === 'match' || o.status === 'mismatch')
+                      ? '有不符'
+                      : '未全部通过'
+                    : states[run.result.status]) +
                   (run.task && run.result.exitCode !== null ? ' · 退出码 ' + run.result.exitCode : '') +
                   ' · ' +
                   run.result.durationMs +
@@ -327,6 +340,17 @@ export function RunOutput(props: Props) {
             </>
           )}
         </div>
+      ) : run?.checks ? (
+        <Suspense fallback={<pre className="lyc-console">{run.output}</pre>}>
+          <ModuleResults
+            report={run.checks}
+            again={
+              !state.running && !state.writing && props.repeat
+                ? () => props.repeat?.(run.checks!)
+                : undefined
+            }
+          />
+        </Suspense>
       ) : (
         <pre ref={output} data-code-output="" className="lyc-console">
           {run?.output ||
