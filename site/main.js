@@ -7,6 +7,11 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  folderSwitch:{"title":"同一个项目，\n接着上次做。","text":"侧栏收起时点击文件夹，继续已有对话或在同一目录开始新任务。按 Ctrl+B 展开完整侧栏。","type":"项目　文件夹　切换","alt":"紧凑侧栏中弹出课程资料整理目录及多条对话，右侧保留原草稿","article":"coding","asset":"folder-switch.png"},
+  inReach:{"title":"拍一张图，\n接着提问。","text":"在安卓首页，从输入框上方选择拍照、相册、文件或录音。核对材料再发送。最近的工作仍然可以直接打开。","type":"安卓　拍照　录音","alt":"手机的四个采集入口紧贴输入框，顶部保留三条已有对话","article":"getting-started","asset":"phone-reach.png"},
+  stepAnimation:{"title":"动画的这一秒，\n能停下来细看。","text":"在 SVG 预览里打开检查。选一段循环播放，也可以点四个时点或逐帧核对。发现问题后回到原对话准备修订。","type":"SVG　逐帧　修订","alt":"动画预览暂停在海边骑车的鹈鹕，下方对照四个取样时点","article":"svg-animation","asset":"step-animated-svg.png"},
+  windowSignal:{"title":"点了保存，\n有没有新提示？","text":"在操作前核对按钮和要观察的状态栏。操作后可查提示是否变化。文件是否写入成功，仍需回到目标应用确认。","type":"电脑操作　核对　提示","alt":"核对保存版式的按钮和状态栏位置，为本次查看与操作决定是否批准","article":"computer","asset":"action-signal.png"},
+  inSource:{"title":"从一行代码，\n找到所属方法。","text":"在编程台查看哪些文件直接引用了当前模块。输入行号定位附近的声明，再按范围读取需要的代码。","type":"编程　结构　引用","alt":"在项目结构里查看 TypeScript 函数所在行和建议读取范围","article":"code-map","asset":"function-scope.png"},
   imageScope:{"title":"只给模型看，\n你选中的那一块。","text":"在本机检查文件和接收模型，裁切或遮住敏感内容。确认的图片副本只随下一次模型请求发送。","type":"项目　图片　遮挡","alt":"电脑端查看路线图，遮住中间的标注，等待确认是否提供这份副本","article":"project-images","asset":"review-project-pic.png"},
   afterEdit:{"title":"保存之后，\n直接跳到出错处。","text":"项目助手写入后，会在本机检查小份源码和配置。查看变更时点行列号就能定位。语法问题和写入结果分别记录。","type":"代码　语法　定位","alt":"三份文件已写入，TypeScript 的第一行第二十列有语法提示","article":"coding","asset":"edit-syntax.png"},
   retryPhone:{"title":"带了哪些附件，\n点重发前一眼看清。","text":"安卓会列出原要求、文件名、联网情况和当前方案。可选择重新编辑，或取消并返回原来的位置。","type":"手机　重试　附件","alt":"安卓用户准备重发读书会问题，可以看到两份附件与联网提示","article":"chat-files","asset":"phone-retry-check.png"},
@@ -135,7 +140,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','suggestSkills','stackTables','motionLayers','imageScope','afterEdit','checkRefs'])
+const highlights=new Set(['askSide','suggestSkills','stackTables','stepAnimation','folderSwitch','windowSignal','checkRefs'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

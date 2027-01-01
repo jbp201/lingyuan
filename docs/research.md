@@ -30,6 +30,13 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.12 对项目任务的验证
+
+- [DeepSeek Harness 的按需加载设计](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/.agents/notes/archived/feature/2026-10-08-mcp-on-demand-tool-loading.zh.md)把工具目录和调用时的声明分开。灵元只从本轮已经获准的工具中分组。加载下一组会占用模型请求预算，不能替代文件、仓库和运行权限。
+- [DeepSeek 思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)对启用工具的历史字段有要求。保留必要字段，减少无关工具的声明。同一份合成配置文件和提示词，各运行五次请求。调整前 28 个工具、总计 34,179 Token，调整后 14 个工具、总计 22,569 Token。两次都完成修改、复核并修正语法。这是单组案例，缓存、回复长度和服务定价都会影响实际用量和费用。
+- 对 1,400 行的 TypeScript 文件定位第 740 行。一次测试中模型在写完后反复查找引用，达到测试上限。区分按行定位和按模块查引用后，复测只把第 728 至 752 行的源码带入读文件回执，只修改了第 740 行，并正确列出引用者与测试文件。结构检查在本机处理保存版，不能证明项目测试已经执行。
+- 复核站点的 Astra 文件任务时选择深入思考，四次调用分层生成、预览并保存 960 × 640 的独立动画。对独立 SVG 预览，比较的是取样点的图形几何与样式。遮挡、运动自然度和构图仍需目视核对。
+
 ### 4.11 的实际复核
 
 - 对照 [文件读取的观察策略](https://github.com/deepseek-ai/deepseek-harness/tree/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs) 与 [DeepSeek 图片输入](https://api-docs.deepseek.com/guides/vision/)，把项目目录授权和图片发送分开。使用同一份自制路线图，在官方 DeepSeek Flash 与站点 Astra 各收到一次看图请求。两者都在接收核准副本后答对两个区域、入口和时间。后续清除用模拟的多轮工具请求另行检查。
