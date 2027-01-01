@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronRight, History, ListChecks, Search } from 'lucide-react'
-import { markSeen, unread } from '../core/activity'
+import { unread } from '../core/activity'
 import { data, newest, openThread, safeError, scope, short, toast, useData, when } from '../core/app'
 import { busy } from '../core/runner'
 import { pendingQuestion } from '../core/questions'
@@ -212,7 +212,6 @@ export function DeviceTasks({ peer }: { peer: Peer }) {
       return
     }
     close()
-    markSeen(task.id)
     openThread(task.id)
   }
   return (

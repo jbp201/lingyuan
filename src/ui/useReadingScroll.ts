@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { markSeen } from '../core/activity'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useVisibleActivity } from './useVisibleActivity'
 import type { ChatEntry, Thread } from '../core/types'
 
 // While reading, keep the old page mounted. A burst of new turns can add
@@ -110,14 +110,7 @@ export function useReadingScroll(thread: Thread | undefined, log: readonly ChatE
       observer.disconnect()
     }
   }, [tid, focus, tail, id, more, selecting])
-  useEffect(() => {
-    const read = () => {
-      if (tid && !document.hidden && !below && !focus && following.current) markSeen(tid)
-    }
-    read()
-    document.addEventListener('visibilitychange', read)
-    return () => document.removeEventListener('visibilitychange', read)
-  }, [tid, thread?.activity, below, focus, !!edge])
+  useVisibleActivity(thread, scroller, !!focus || below || !!edge || selecting)
 
   // Chromium can anchor the scrollport to the end of the text being
   // extended, even when the selection itself is near its beginning.

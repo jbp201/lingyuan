@@ -29,6 +29,7 @@ import {
 } from '../core/project-chat'
 import { newest, openThread, patchThread, show, toast, useData, warn } from '../core/app'
 import { goalCommand, type Goal } from '../delivery-goal/model'
+import { SuggestedDelivery } from '../delivery-goal/SuggestedDelivery'
 import { teamCommand } from '../team/consult/contract'
 import { busy, modeHelp, stopEntry, submit, startDirectTeam } from '../core/runner'
 import { composerNames, composeModes, modeForDraft, requestRoute } from '../core/task-mode'
@@ -41,7 +42,7 @@ import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import { useNextEffort } from './use-next-effort'
 import { useThreadPrivacy } from './ThreadPrivacy'
 import { selectConversation, useConversationModel } from '../core/conversation-model'
-import { markSeen } from '../core/activity'
+import { useVisibleActivity } from './useVisibleActivity'
 import type { CodeWorkspace } from '../code/workspace'
 import { chooseSide } from '../writing/state'
 import { ContextPanel, inspectContext } from './ContextPanel'
@@ -132,14 +133,7 @@ export function ProjectAssistant({
   const follow = useRef(true)
   const [below, more] = useState(false)
   const [limit, page] = useState(24)
-  useEffect(() => {
-    const read = () => {
-      if (t?.id && !document.hidden && !below && scroller.current?.clientHeight) markSeen(t.id)
-    }
-    read()
-    document.addEventListener('visibilitychange', read)
-    return () => document.removeEventListener('visibilitychange', read)
-  }, [t?.id, t?.activity, below])
+  useVisibleActivity(t, scroller, below)
   const bottom = () => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
@@ -633,6 +627,14 @@ export function ProjectAssistant({
           </button>
         </div>
         <div className="ly-pa-box">
+          {binding &&
+            !locked &&
+            !running &&
+            !queued &&
+            !choosingGoal &&
+            (draft.mode === 'auto' || draft.mode === 'execute') && (
+              <SuggestedDelivery text={draft.text} open={goalReview} />
+            )}
           {role && (
             <div className="ly-pa-role">
               <button

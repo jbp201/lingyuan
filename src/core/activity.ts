@@ -52,12 +52,30 @@ export function markTasks(
               id: prior?.id || eventOf(t.entries) || 'manual/' + t.id,
               at: prior?.at || t.updated,
               read,
+              manual: read ? undefined : (true as const),
             }
       return { ...t, ...change, activity }
     }),
   }))
 }
-export function markSeen(id: string) {
+export function markSeen(id: string, expected: Seen) {
   const t = data().threads.find((t) => t.id === id)
-  if (t && unread(t)) markTasks(new Set([activityKey(t)]), { read: true })
+  // A delayed paint must not clear a later answer or a fresh manual mark.
+  if (!t || t.activity !== expected || !unread(t)) return
+  const key = activityKey(t)
+  update((s) => ({
+    threads: s.threads.map((item) => {
+      const other = item.activity
+      if (
+        !other ||
+        other.read ||
+        other.id !== expected.id ||
+        other.at !== expected.at ||
+        other.manual !== expected.manual ||
+        activityKey(item) !== key
+      )
+        return item
+      return { ...item, activity: { id: other.id, at: other.at, read: true } }
+    }),
+  }))
 }

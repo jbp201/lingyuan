@@ -106,6 +106,8 @@ export function Modal({
     return () => {
       window.removeEventListener('lingyuan:back', onBack, { capture: true })
       d.close()
+      // React can detach the dialog before its native close event reaches the document.
+      window.dispatchEvent(new Event('lingyuan:dialog-closed'))
     }
   }, [])
   return (

@@ -1,12 +1,15 @@
 import { useSentText } from '../private-paste/useSentText'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReadingScroll } from './useReadingScroll'
+import { activityKey, markTasks, unread } from '../core/activity'
 import {
   ArrowDown,
   ArrowRight,
   Bookmark,
   CalendarDays,
   MonitorSmartphone,
+  Mail,
+  MailOpen,
   MessagesSquare,
   Ellipsis,
   ChevronDown,
@@ -1360,6 +1363,18 @@ export function ThreadMenu({ t, close }: { t: ChatThread; close: () => void }) {
             close()
           }}
         />
+        {!t.archived && !!t.entries.length && (
+          <Row
+            icon={unread(t) ? MailOpen : Mail}
+            title={unread(t) ? '标为已读' : '标为未读'}
+            onClick={() => {
+              const current = threadById(t.id)
+              if (current?.entries.length && !current.archived && current.activity === t.activity)
+                markTasks(new Set([activityKey(current)]), { read: unread(current) })
+              close()
+            }}
+          />
+        )}
         {!t.origin && ui().page === 'thread' && ui().thread === t.id && (
           <Row
             icon={MessagesSquare}

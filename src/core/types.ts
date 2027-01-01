@@ -246,7 +246,7 @@ export type Thread = {
   openPapers?: string[]
   writingDesk?: string
   chatBinding?: string
-  activity?: { id: string; at: number; read: boolean }
+  activity?: { id: string; at: number; read: boolean; manual?: true }
   usePriorMaterials?: boolean
   knowledgeIds?: string[]
   workspace?: { id: string; name: string; access?: FileAccess }

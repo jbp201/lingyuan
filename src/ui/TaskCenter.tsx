@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { create } from 'zustand'
 import { go, newChat, newest, openPlan, openThread, short, toast, useData, warn, when } from '../core/app'
-import { activityKey, markSeen, markTasks, unread } from '../core/activity'
+import { activityKey, markTasks, unread } from '../core/activity'
 import { busy } from '../core/runner'
 import { latestDelivery } from '../outputshelf/search-name'
 import { stateOf, taskDuration, taskPreview, taskStatus, urgentFirst } from './DeviceTasks'
@@ -521,10 +521,7 @@ export default function TaskCenter() {
                     aria-pressed={picking ? picked.has(key) : undefined}
                     onClick={() => {
                       if (picking) toggle(key)
-                      else {
-                        markSeen(t.id)
-                        openThread(t.id, file?.entry)
-                      }
+                      else openThread(t.id, file?.entry)
                     }}
                   >
                     {picking ? (

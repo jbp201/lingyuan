@@ -11,7 +11,6 @@ import {
   useUI,
   when,
 } from '../../core/app'
-import { markSeen } from '../../core/activity'
 import { useDeferredNotice } from '../../core/notifications'
 import { useDraftList } from '../../core/drafts'
 import { hub, useHub } from '../../sync/coordinator'
@@ -107,7 +106,6 @@ export function usePhoneNext() {
       return
     }
     const focus = threadById(action.thread)?.entries.at(-1)?.id === action.entry ? undefined : action.entry
-    markSeen(action.thread)
     openThread(action.thread, focus)
     if (action.entry)
       revealRequest(
