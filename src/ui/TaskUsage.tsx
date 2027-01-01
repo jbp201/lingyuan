@@ -9,6 +9,7 @@ import {
   chargeSummary,
   chargeTable,
   resolveCharge,
+  nextChargeBatch,
   taskCharges,
   type CheckedCharge,
   type ScopeKey,
@@ -64,7 +65,7 @@ export default function TaskUsage({ target, title, close }: Props) {
   const list = focus ? rows.filter((r) => (byPlan ? r.planSection?.id : r.thread) === focus) : rows
   const grouped = chargeSummary(list, costs)
   const cache = cacheShare(list)
-  const pending = list.filter((a) => a.eligible && !costs.has(a.r.id))
+  const { retry, rows: pending } = nextChargeBatch(list, costs)
   const names = new Map<string, string>()
   for (const row of byPlan ? [...rows].reverse() : rows) {
     if (byPlan && row.planSection) names.set(row.planSection.id, row.planSection.title)
@@ -77,6 +78,14 @@ export default function TaskUsage({ target, title, close }: Props) {
   )
   const amount = (value: number) => (site ? formatQuota(site, value) : '—')
   const running = !!progress
+  const resetMatches = () => {
+    commit((known) => {
+      const next = new Map(known)
+      for (const line of list) next.delete(line.r.id)
+      return next
+    })
+    warning('')
+  }
   useEffect(() => () => active.current?.abort(), [])
   const check = async () => {
     if (!site || !payable || !pending.length || active.current) return
@@ -99,7 +108,13 @@ export default function TaskUsage({ target, title, close }: Props) {
         const page = await engine.station.usage(query, signal)
         if (signal.aborted || scope() !== owner) break
         const match = resolveCharge(r.request, page)
-        commit((known) => new Map(known).set(r.id, match))
+        commit((known) => {
+          // A still-missing row goes behind the untried rows, so when
+          // more than twenty are delayed each one gets a turn.
+          const next = new Map(known)
+          next.delete(r.id)
+          return next.set(r.id, match)
+        })
         if (i + 1 < take.length) await new Promise<void>((ok) => setTimeout(ok, 300))
       }
     } catch (e) {
@@ -212,9 +227,11 @@ export default function TaskUsage({ target, title, close }: Props) {
                 <strong>
                   {running
                     ? progress
-                    : pending.length
-                      ? '还有 ' + pending.length + ' 条可以核对'
-                      : '可查询请求已核对'}
+                    : retry
+                      ? pending.length + ' 条暂未查到'
+                      : pending.length
+                        ? '还有 ' + pending.length + ' 条可以核对'
+                        : '可查询请求已核对'}
                 </strong>
                 {running ? (
                   <button className="btn sm" onClick={() => active.current?.abort()}>
@@ -228,17 +245,10 @@ export default function TaskUsage({ target, title, close }: Props) {
                     disabled={!payable || busy}
                   >
                     <CheckCheck size={15} />
-                    核对站点 · {Math.min(20, pending.length)} 条
+                    {retry ? '重查未匹配' : '核对站点'} · {Math.min(20, pending.length)} 条
                   </button>
                 ) : costs.size > 0 ? (
-                  <button
-                    className="text-btn"
-                    disabled={busy}
-                    onClick={() => {
-                      commit(new Map())
-                      warning('')
-                    }}
-                  >
+                  <button className="text-btn" disabled={busy} onClick={resetMatches}>
                     重新核对
                   </button>
                 ) : null}
@@ -249,7 +259,13 @@ export default function TaskUsage({ target, title, close }: Props) {
                   <p>
                     {byReply ? '仅查询本次回复的请求。' : ''}按请求编号查询当前账号，每批最多 20
                     条。只统计唯一匹配的消费记录。未查到、退款和第三方结算均不计入站点合计。
+                    刚完成的请求可能稍后才出现在账单里。重查只查询暂未查到的请求，保留已匹配的明细。
                   </p>
+                  {retry && !running && (
+                    <button type="button" className="text-btn" disabled={busy} onClick={resetMatches}>
+                      重新核对当前范围
+                    </button>
+                  )}
                 </details>
               ) : (
                 <p>切换回原灵元账号后可核对。</p>

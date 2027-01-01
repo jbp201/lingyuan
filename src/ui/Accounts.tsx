@@ -506,7 +506,7 @@ export function AccountDialogs() {
   return null
 }
 export function IdentityRow() {
-  const { snapshot, busy, online, reauth, signingOut } = useAccount()
+  const { snapshot, busy, online, reauth, signingOut, balancePending } = useAccount()
   const profile = snapshot?.profile
   return (
     <button
@@ -531,7 +531,7 @@ export function IdentityRow() {
               ? '重新登录'
               : profile
                 ? online
-                  ? '余额 ' + formatQuota(snapshot, profile.quota)
+                  ? (balancePending ? '上次余额 ' : '余额 ') + formatQuota(snapshot, profile.quota)
                   : '离线资料'
                 : '连接模型和设备'}
         </small>

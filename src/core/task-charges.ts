@@ -82,6 +82,20 @@ export function resolveCharge(request: string, page: UsagePage): CheckedCharge {
   return { state: 'matched', row: { requestId, quota, model, group, at, token, actualModel } }
 }
 
+// A request may reach the ledger after the first lookup. Never use the
+// current balance delta as the charge. Match exact request IDs separately.
+export function nextChargeBatch(rows: TurnCost[], checked: ReadonlyMap<string, CheckedCharge>) {
+  const fresh = rows.filter(({ eligible, r }) => eligible && !checked.has(r.id))
+  if (fresh.length) return { retry: false, rows: fresh }
+  const byId = new Map(rows.filter((row) => row.eligible).map((row) => [row.r.id, row]))
+  const missing: TurnCost[] = []
+  for (const [id, result] of checked) {
+    const row = byId.get(id)
+    if (row && result.state === 'missing') missing.push(row)
+  }
+  return { retry: !!missing.length, rows: missing }
+}
+
 export function chargeSummary(rows: TurnCost[], checked: ReadonlyMap<string, CheckedCharge>) {
   const groups = new Map<
     string,

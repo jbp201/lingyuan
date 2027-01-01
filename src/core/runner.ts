@@ -62,7 +62,7 @@ import { presentTool } from '../code/present/tool'
 import { fileAccess, projectAccess } from './file-access'
 import { openTurnEdits, endTurnEdits, turnMayEdit } from './turn-edits'
 import { remind } from './notifications'
-import { engine, getBinding, refreshAccount, account as currentAccount } from './models'
+import { engine, getBinding, account as currentAccount } from './models'
 import { autoPalette, modeForDraft, requestRoute } from './task-mode'
 import { projectToolsForTurn } from './project-tool-groups'
 import { enableTeam, wantsTeam, consultReceipt } from '../team/consult/contract'
@@ -1271,7 +1271,6 @@ async function run(
             duration: Date.now() - at,
           })
       }
-      if (current() && binding.route.kind === 'station') void refreshAccount(true)
       return
     }
     if (
@@ -1935,7 +1934,6 @@ async function run(
         'thread',
         tid,
       )
-    if (binding.route.kind === 'station') void refreshAccount(true)
   } catch (error) {
     if (current())
       revise(tid, runId, {

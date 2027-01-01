@@ -33,7 +33,7 @@ const typeNames: Record<number, string> = {
 }
 const dateText = (at: number) => new Date(at * 1000).toLocaleString('zh-CN', { hour12: false })
 export default function Usage() {
-  const { snapshot: s } = useAccount()
+  const { snapshot: s, balancePending, balanceRefreshedAt } = useAccount()
   const arrival = useReviewLink('usage')
   const [tab, pick] = useState<'site' | 'local' | 'analysis' | 'review'>(
     arrival ? 'review' : s?.profile ? 'site' : 'local',
@@ -55,6 +55,22 @@ export default function Usage() {
   const [issue, report] = useState('')
   const [count, progress] = useState<number>()
   const running = useRef<AbortController | undefined>(undefined)
+  const lastChecked = useRef(balanceRefreshedAt)
+  useEffect(() => {
+    if (lastChecked.current === balanceRefreshedAt) return
+    lastChecked.current = balanceRefreshedAt
+    if (
+      !balanceRefreshedAt ||
+      tab !== 'site' ||
+      page !== 1 ||
+      detail ||
+      exporting ||
+      receiptAt != null ||
+      Object.values(selected).some(Boolean)
+    )
+      return
+    setTo(now())
+  }, [balanceRefreshedAt, tab, page, detail, exporting, receiptAt, selected])
   const span = Math.min(days, s?.maxLogDays || days)
   const period = useMemo(
     () =>
@@ -134,7 +150,20 @@ export default function Usage() {
       caption="核对站点账单、模型消耗和本机请求回执。"
       action={
         <div className="switch-tabs ly-review-tabs" role="group" aria-label="使用记录视图">
-          <button data-active={tab === 'site'} aria-pressed={tab === 'site'} onClick={() => pick('site')}>
+          <button
+            data-active={tab === 'site'}
+            aria-pressed={tab === 'site'}
+            onClick={() => {
+              if (
+                tab !== 'site' &&
+                page === 1 &&
+                receiptAt == null &&
+                !Object.values(selected).some(Boolean)
+              )
+                setTo(now())
+              pick('site')
+            }}
+          >
             站点账单
           </button>
           <button
@@ -198,7 +227,7 @@ export default function Usage() {
         <>
           <div className="metrics">
             {[
-              ['可用额度', amount(s.profile.quota)],
+              [balancePending ? '可用额度 · 待更新' : '可用额度', amount(s.profile.quota)],
               ['期间用量', log?.stats ? amount(log.stats.quota) : '—'],
               ['符合条件的记录', log?.total?.toLocaleString() || '—'],
             ].map(([k, v]) => (
@@ -209,6 +238,11 @@ export default function Usage() {
             ))}
           </div>
           <BudgetBox s={s} />
+          {balancePending && (
+            <p role="status" className="footnote">
+              任务刚结束，余额可能稍后更新。费用以站点明细为准。
+            </p>
+          )}
           <div className="row spread wrap usage-range">
             {receiptAt != null ? (
               <div className="row wrap">

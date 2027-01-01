@@ -17,6 +17,7 @@ import { data, go, id, openScope, safeError, scope, show, toast, ui, update, use
 import { deviceScope, readData, writeData } from './storage'
 import type { Binding } from './types'
 import { capture, updateBudget } from './receipts'
+import { usageRefresh } from './usage-refresh'
 
 const slot = (key: string) => (key === 'ly.station' ? key : scope() + '.' + key)
 const base = createEngine({
@@ -35,7 +36,14 @@ export const engine: typeof base = {
       void capture(result, at, request.route, snapshot).catch(() =>
         toast('本次用量回执未能写入本机。', 'alert'),
       )
-      if (request.route.kind === 'station') updateBudget(base.station, snapshot, 1800)
+      if (request.route.kind === 'station' && snapshot?.profile && snapshot.sessionId) {
+        const issue = result.failure?.kind
+        if (!['tokenRate', 'rate'].includes(issue ?? ''))
+          balances.queue(
+            { accountId: snapshot.profile.id, sessionId: snapshot.sessionId },
+            !result.rounds.length || issue === 'login' || issue === 'key' || issue === 'quota',
+          )
+      }
     }
     return result
   },
@@ -64,12 +72,42 @@ type AccountState = {
   authBusy?: boolean
   signingOut?: boolean
   pendingRemoteLogout?: boolean
+  balancePending?: boolean
+  balanceRefreshedAt?: number
   error: string
   online: boolean
 }
 export const useAccount = create<AccountState>(() => ({ busy: false, error: '', online: false }))
 export const account = useAccount.getState
 const change = useAccount.setState
+const balances = usageRefresh(
+  ({ accountId, sessionId }) => {
+    const { snapshot, reauth, signingOut, authBusy, busy } = account()
+    if (
+      reauth ||
+      signingOut ||
+      scope() !== 'account-' + accountId ||
+      snapshot?.profile?.id !== accountId ||
+      snapshot.sessionId !== sessionId
+    )
+      return 'retired'
+    return busy || authBusy || document.hidden ? 'paused' : 'ready'
+  },
+  async ({ sessionId }) => {
+    const result = await refreshAccount(true)
+    return !!result && result === account().snapshot && result.sessionId === sessionId
+  },
+  (balancePending, refreshed) =>
+    change({
+      balancePending,
+      ...(refreshed ? { balanceRefreshedAt: Date.now() } : {}),
+    }),
+)
+window.addEventListener('lingyuan:scope-leave', () => {
+  balances.clear()
+  change({ balanceRefreshedAt: undefined })
+})
+document.addEventListener('visibilitychange', balances.resume)
 export function bindingProblem(binding: Binding, s = account().snapshot) {
   const route = binding.route
   if (route.kind !== 'station') return ''
@@ -199,6 +237,7 @@ export async function refreshAccount(quiet = false) {
   } finally {
     clearTimeout(timer)
     if (now === revision) change({ busy: false })
+    balances.resume()
   }
 }
 export async function init() {
@@ -238,10 +277,12 @@ export async function login(value: StationLogin | 'web', signal?: AbortSignal) {
     return false
   } finally {
     if (attempt === revision) change({ busy: false, authBusy: false })
+    balances.resume()
   }
 }
 export async function logout() {
   if (account().signingOut) return
+  balances.clear()
   refreshing?.abort()
   ++revision
   change({
