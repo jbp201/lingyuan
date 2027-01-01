@@ -3,6 +3,11 @@ import { dirname } from 'node:path'
 import type { Control, Surface, Target } from '../../src/computer/contracts'
 
 export type NativeReply = {
+  fields?: Control[]
+  index?: number
+  formStatus?: 'sent' | 'verified' | 'satisfied' | 'blocked' | 'uncertain'
+  more?: boolean
+  failure?: string
   level?: string
   check?: { before?: number | null; after?: number | null; appeared?: boolean }
   statusControl?: Control
@@ -108,7 +113,7 @@ export function worker(program: string, hwnd: string, onExit: () => void): Worke
             reject(
               new NativeError(
                 'timeout',
-                command.op === 'apply'
+                command.op === 'apply' || command.op === 'applyForm'
                   ? '窗口未及时返回结果。请先核对是否已执行，切勿重复提交。'
                   : '等待应用响应超时，请重新选择窗口。',
               ),

@@ -10,6 +10,9 @@ using System.Windows.Automation;
 
 namespace Lingyuan.WindowAccess {
     internal sealed class Request {
+        public FormField[] fields { get; set; }
+        public int[] selected { get; set; }
+        public int? index { get; set; }
         public string level { get; set; }
         public string checkStatus { get; set; }
         public string expect { get; set; }
@@ -80,7 +83,7 @@ namespace Lingyuan.WindowAccess {
         }
     }
 
-    internal sealed class Session {
+    internal sealed partial class Session {
         private readonly IntPtr host;
         private readonly int owner;
         private readonly Dictionary<string, WindowIdentity> candidates = new Dictionary<string,WindowIdentity>();
@@ -88,8 +91,8 @@ namespace Lingyuan.WindowAccess {
         private readonly Stopwatch lease = new Stopwatch();
         private readonly Stopwatch since = new Stopwatch();
         private Rect client;
-        // One approved observation, one new approval per field. No read,
-        // retry, activation or action is started by retaining these ids.
+        // Retaining an id never starts another read or action. A fresh
+        // approval covers one step or the explicit subset of one field list.
         private sealed class Reading {
             internal readonly List<Cell> Items;
             internal readonly Stopwatch Age = new Stopwatch();
@@ -109,6 +112,15 @@ namespace Lingyuan.WindowAccess {
                 if (shape != null && layout.SequenceEqual(shape)) return;
                 if (sent > 0) throw new Block("stale", "表单布局或内容已变化。请重新观察，核对后再操作。");
                 layout = null; // Keep the original one-step behaviour.
+            }
+            internal void RequireForm(int count) {
+                if (layout == null || !Age.IsRunning || Age.ElapsedMilliseconds >= 120000 ||
+                    count < 2 || sent + count > 4) throw Stale();
+            }
+            internal void VerifyForm(Page page, int count) {
+                RequireForm(count);
+                var shape = page.Shape();
+                if (shape == null || !layout.SequenceEqual(shape)) throw Stale();
             }
             internal string[] Remaining(Cell used, string action) {
                 if (layout == null || action != used.FormAction || ++sent >= 4 || Age.ElapsedMilliseconds >= 120000)
@@ -148,6 +160,7 @@ namespace Lingyuan.WindowAccess {
             if (foreground && Win.GetForegroundWindow() != target.Handle) throw Focus();
         }
         private void Reset() {
+            form = null;
             proposed = latest = reviewing = null;
             pending = null;
             message = null;
@@ -419,6 +432,11 @@ namespace Lingyuan.WindowAccess {
                 case "accept": return Accept(request);
                 case "prepare": return Prepare(request);
                 case "apply": return Apply(request);
+                case "prepareForm": return PrepareForm(request);
+                case "applyForm": return ApplyForm(request);
+                case "dropForm":
+                    if (form != null && ticket == request.ticket && form.Selected == null) Reset();
+                    return new { ready=true };
                 case "resume": CheckTarget(false); target.Element(); Reset(); return new { ready=true };
                 default: throw new Block("invalid","未知本机窗口请求。");
             }

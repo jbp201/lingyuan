@@ -1,10 +1,16 @@
 import type { Control, Intent, StepMap, Surface } from '../../src/computer/contracts'
+import { createHash } from 'node:crypto'
+import type { Field as BatchField } from '../../src/computer/batch'
 
 // One accepted page within one local run. The helper independently checks
 // elapsed time and the same form again before preparing and applying a step.
 type Field = Extract<Intent, { control: string }>
-type Write = Exclude<Intent, { action: 'observe' }>
+type Write = Exclude<Intent, { action: 'observe' | 'fill_form' }>
 type Entry = Omit<Control, 'name' | 'state'>
+const fingerprint = (c: Control) =>
+  createHash('sha256')
+    .update(JSON.stringify([c.name, c.state]))
+    .digest('hex')
 const eligible = (c: Entry, action: Field['action']) =>
   c.actions.includes(action) &&
   ((action === 'set_value' && c.kind === '输入框') ||
@@ -16,11 +22,15 @@ export class ApprovedPage {
   private readonly width: number
   private readonly height: number
   private readonly end = performance.now() + 120_000
+  private readonly fields = new Map<string, string>()
   private used = 0
   private allowed?: Set<string>
 
   get deadline() {
     return this.used ? this.end : Infinity
+  }
+  get formDeadline() {
+    return this.end
   }
 
   constructor(
@@ -29,6 +39,10 @@ export class ApprovedPage {
   ) {
     this.width = page.width
     this.height = page.height
+    for (const control of page.controls) {
+      if (control.name && control.actions.some((op) => eligible(control, op)))
+        this.fields.set(control.id, fingerprint(control))
+    }
     this.entries = page.controls.map(({ id, x, y, width, height, kind, actions }) => ({
       id,
       x,
@@ -38,6 +52,39 @@ export class ApprovedPage {
       kind,
       actions,
     }))
+  }
+
+  allowsForm(run: string, fields: BatchField[]) {
+    if (
+      this.run !== run ||
+      performance.now() >= this.end ||
+      fields.length < 2 ||
+      fields.length + this.used > 4
+    )
+      return false
+    return fields.every((field) => {
+      const operation = field.action === 'set_checked' ? 'toggle' : field.action
+      return (
+        this.fields.has(field.control) &&
+        (!this.allowed || this.allowed.has(field.control)) &&
+        this.entries.some((c) => c.id === field.control && eligible(c, operation))
+      )
+    })
+  }
+
+  confirmField(control: Control, field: BatchField) {
+    const op = field.action === 'set_checked' ? 'toggle' : field.action
+    if (
+      control.id !== field.control ||
+      !eligible(control, op) ||
+      this.fields.get(control.id) !== fingerprint(control)
+    )
+      throw Error('字段名称或状态已变化，请重新观察。')
+    this.locate(
+      control,
+      control.x + Math.floor(control.width / 2),
+      control.y + Math.floor(control.height / 2),
+    )
   }
 
   available(run: string, intent: Write) {

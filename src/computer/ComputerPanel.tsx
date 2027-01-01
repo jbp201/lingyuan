@@ -329,7 +329,8 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
             )}
             {own && !paused && session.level !== 'view' && (
               <p>
-                「规划」只可申请查看控件。填写同页表单时仍需逐项批准。如需新的控件清单，请重新申请观察。
+                「规划」只可申请查看控件。同页普通字段可逐项核对，也可在一张核对卡里选择最多 4
+                项并批准一次。
               </p>
             )}
           </>

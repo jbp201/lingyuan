@@ -121,6 +121,9 @@ const SharedFiles = lazy(() => import('../sync/files/SharedFiles'))
 const RenewCopy = lazy(() => import('../sync/renewal/Actions').then((m) => ({ default: m.RenewCopy })))
 const OfficeReview = lazy(() => import('../office/OfficeReview'))
 const WindowReview = lazy(() => import('../computer/WindowReview'))
+const FormReview = lazy(() => import('../computer/FormReview'))
+const FormStatus = lazy(() => import('../computer/FormReview').then((m) => ({ default: m.FormStatus })))
+import { formMarker } from '../computer/batch'
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
 const AnswerReview = lazy(() => import('../answer-review'))
@@ -569,6 +572,20 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       !!thread.origin && !!a && s.reports.some((r) => waitingFor(r, 'decision/' + entry.id + '/' + a.id)),
   )
   if (!a) return null
+  if (a.name === 'computer_act' && a.detail === formMarker)
+    return thread.origin || !thread.private || !entry.windowTask ? (
+      <p className="footnote">请在原电脑当前授权的对话中核对表单。</p>
+    ) : (
+      <Suspense fallback={<Spinner />}>
+        <FormReview
+          key={a.id}
+          request={a}
+          owner={scope()}
+          thread={thread.id}
+          resolve={(allow, note) => decide(thread, entry.id, a.id, allow, note)}
+        />
+      </Suspense>
+    )
   if (thread.origin && npmReview(a)) return <p className="footnote">{reviewOnDesktop}</p>
   if (a.name === 'search_project_chats')
     return thread.origin ? (
@@ -966,6 +983,13 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </Suspense>
       )}
       <ActionTrace entry={m} thread={t} />
+      {m.windowTask &&
+        !t.origin &&
+        m.steps?.some((s) => s.name === 'computer_act' && s.args?.action === 'fill_form') && (
+          <Suspense fallback={null}>
+            <FormStatus owner={scope()} thread={t.id} run={m.id} />
+          </Suspense>
+        )}
       {m.text || m.outputs?.length ? <DeliveryText entry={m} thread={t} /> : null}
       {!t.origin && m.drawing && (
         <Suspense fallback={null}>

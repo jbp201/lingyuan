@@ -1,5 +1,6 @@
 import { ipcRenderer } from 'electron'
 import { validLevel } from '../../src/computer/limits'
+import { formApproval } from './form-approval'
 import {
   windowApproval,
   windowChannel,
@@ -31,6 +32,7 @@ const top = (dialog: HTMLDialogElement) =>
  * Approvals originate here, synchronously with a real click or a keyboard
  * button activation. The generic request bridge has no equivalent channel. */
 export function computerBridge(): ComputerBridge {
+  const form = formApproval()
   let gesture: Gesture | undefined
   const agreed = new WeakMap<HTMLInputElement, { choice: string; level: string }>()
   const selected = new WeakMap<HTMLInputElement, string>()
@@ -38,6 +40,21 @@ export function computerBridge(): ComputerBridge {
     'click',
     (event) => {
       const input = event.target
+      if (
+        input instanceof HTMLInputElement &&
+        input.matches('input[type="checkbox"][data-ly-form-control]')
+      ) {
+        if (
+          event.isTrusted &&
+          event.button === 0 &&
+          navigator.userActivation.isActive &&
+          foreground() &&
+          !document.querySelector('dialog[open]') &&
+          visible(input)
+        )
+          form.choose(input)
+        return
+      }
       if (input instanceof HTMLInputElement && input.matches('[data-ly-window],[data-ly-window-consent]')) {
         const container = input.closest<HTMLDialogElement>(selector)
         agreed.delete(input)
@@ -84,7 +101,9 @@ export function computerBridge(): ComputerBridge {
       if (event.detail === 0 && document.activeElement !== button) return
       const { lyComputerApprove: callId, lyComputerRun: runId, lyWindowAction: op } = button.dataset
       if (callId && runId && button.closest('.approval') && !document.querySelector('dialog[open]')) {
-        ipcRenderer.send(windowApproval, { runId, callId })
+        const selection = form.selection(button, runId, callId)
+        if (selection !== false)
+          ipcRenderer.send(windowApproval, { runId, callId, ...(selection && { selection }) })
         return
       }
       const dialog = button.closest<HTMLDialogElement>(selector)
@@ -143,6 +162,7 @@ export function computerBridge(): ComputerBridge {
   }
   const cancel = () => {
     gesture = undefined
+    form.clear()
     void ipcRenderer.invoke(windowChannel, { op: 'stop' }).catch(() => {})
   }
   for (const name of ['pagehide', 'beforeunload', 'lingyuan:scope-leave', 'lingyuan:sign-out'])
@@ -155,7 +175,10 @@ export function computerBridge(): ComputerBridge {
         !trusted(command)
       )
         throw Error('请在电脑操作面板中手动选择。')
-      return ipcRenderer.invoke(windowChannel, command)
+      form.forget(command)
+      const response = await ipcRenderer.invoke(windowChannel, command)
+      form.remember(command, response)
+      return response
     },
     listen(listener) {
       const received = (_event: Electron.IpcRendererEvent, state: Pulse) => listener(state)

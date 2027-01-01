@@ -1,3 +1,5 @@
+import type { Choice, FormIntent, FormPreview, Progress } from './batch'
+
 /** No native window handles, process identifiers or UIA objects cross into
  * the renderer. All ids are short-lived opaque references. */
 export const windowChannel = 'lingyuan:window-session'
@@ -73,6 +75,7 @@ export type StepMap = {
   expiresAt?: number
 }
 export type Intent =
+  | FormIntent
   | { action: 'observe'; offset: number; match?: string; interactiveOnly?: boolean }
   | ({ action: 'point'; x: number; y: number } & CheckOptions)
   | ({ action: Operation; control: string; text?: string } & CheckOptions)
@@ -89,8 +92,10 @@ export type Request =
   | ({ op: 'prepare'; grant: string; owner: string; threadId: string; intent: Intent } & Call)
   | ({ op: 'execute'; grant: string; ticket: string } & Call)
   | { op: 'drop'; grant: string; ticket: string }
-export type Approval = { runId: string; callId: string }
+export type Approval = Call & { selection?: Choice }
 export type Pulse = {
+  /** A transient local progress event. No labels, text or control ids. */
+  progress?: Progress
   level?: WindowLevel
   recent?: ActionRecord[]
   status: 'active' | 'paused' | 'expired' | 'off'
@@ -104,6 +109,8 @@ export type Pulse = {
   reason?: string
 }
 export type Response = {
+  form?: FormPreview
+  ok?: boolean
   recent?: ActionRecord[]
   windows?: Target[]
   state?: Pulse

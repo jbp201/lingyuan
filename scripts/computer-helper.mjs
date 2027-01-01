@@ -17,7 +17,9 @@ export async function buildWindowHelper(output) {
   const references = ['UIAutomationClient', 'UIAutomationTypes', 'WindowsBase'].map((name) =>
     join(framework, 'WPF', name + '.dll'),
   )
-  const files = ['Window.cs', 'Elements.cs', 'Session.cs', 'Program.cs'].map((name) => join(native, name))
+  const files = ['Window.cs', 'Elements.cs', 'Session.cs', 'FormBatch.cs', 'Program.cs'].map((name) =>
+    join(native, name),
+  )
   for (const file of [compiler, ...references, ...files]) await stat(file)
   const dest = resolve(output)
   await mkdir(dirname(dest), { recursive: true })

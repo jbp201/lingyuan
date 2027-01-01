@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { platform } from '../platform'
+import { endForm, receiveForm } from './form-store'
 import type { Pulse, Request, Response, Surface, WindowLevel } from './contracts'
 
 const bridge = platform.kind === 'desktop' ? platform.computer : undefined
@@ -20,12 +21,14 @@ export const message = (e: unknown) =>
     : '与本机窗口的连接已中断。'
 function update(state: Pulse) {
   const { grant, ...visible } = state
+  if (state.status !== 'active') endForm(state.status !== 'paused')
   if (state.status !== 'active') revision++
   active = state.status === 'active' || state.status === 'paused' ? grant : undefined
   put({ ...visible, available: !!bridge, busy: false }, true)
 }
 bridge?.listen((state) => {
   if (!active || active !== state.grant) return
+  if (state.progress) return receiveForm(active, state.progress)
   update(state)
 })
 export function ownsComputer(owner: string, threadId?: string) {
@@ -45,6 +48,7 @@ export function pauseComputer(reason = '已暂停。请在本机重新确认后�
   const grant = active
   if (!grant || get().status !== 'active') return
   revision++
+  endForm()
   put({ status: 'paused', busy: false, reason })
   if (bridge)
     void bridge.request({ op: 'pause', grant }).catch(() => {

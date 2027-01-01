@@ -61,10 +61,13 @@ namespace Lingyuan.WindowAccess {
                 writer.Write(State == "不可用");
             else writer.Write(State);
         }
-        internal bool SameAs(Cell other) {
+        internal bool SameIdentity(Cell other) {
             return other != null && other.type == type && other.automationId == automationId &&
-                other.Kind == Kind && other.Label == Label && other.State == State && other.Box == Box &&
+                other.Kind == Kind && other.Label == Label && other.Box == Box &&
                 Automation.Compare(Node, other.Node);
+        }
+        internal bool SameAs(Cell other) {
+            return SameIdentity(other) && other.State == State;
         }
 
         private static T Pattern<T>(AutomationElement node, AutomationPattern pattern) where T:class {
@@ -326,12 +329,13 @@ namespace Lingyuan.WindowAccess {
             }
             return null;
         }
-        internal void Apply(string action, string text, bool small, Action guard) {
+        internal void Apply(string action, string text, bool small, Action guard, bool fieldOnly = false) {
             // Obtain only the pattern which was present during review. Verify
             // focus again immediately before that one provider call.
-            if (!Supports(action)) throw new Block("stale", "控件已不支持指定操作。");
+            if (!Supports(action) || (fieldOnly && action != FormAction))
+                throw new Block("stale", "控件已不支持指定操作。");
             var handle = new IntPtr(Node.Current.NativeWindowHandle);
-            if(handle!=IntPtr.Zero && (action=="toggle" || action=="invoke" || action=="select") &&
+            if(!fieldOnly && handle!=IntPtr.Zero && (action=="toggle" || action=="invoke" || action=="select") &&
                 (type==ControlType.Button || type==ControlType.CheckBox || type==ControlType.RadioButton)) {
                 string native = Win.Class(handle);
                 if(native.Equals("Button",StringComparison.OrdinalIgnoreCase) ||

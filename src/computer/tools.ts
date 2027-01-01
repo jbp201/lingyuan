@@ -2,6 +2,8 @@ import type { Tool, ToolArgs, ToolContext, ToolPreview } from '../engine'
 import { actions, maxText, type Intent, type Operation, type CheckOptions } from './contracts'
 import { currentGrant, discardTicket, pauseComputer, toolRequest, useComputer } from './session'
 import { holdMap } from './steps'
+import { fieldLimit, formIntent, formMarker } from './batch'
+import { holdForm } from './form-store'
 import { checks, permits, signals } from './limits'
 
 type Ticket = { grant: string; ticket: string; callId: string; runId: string; raw: string }
@@ -22,6 +24,8 @@ function intent(read: boolean, args: ToolArgs): Intent {
     }
   }
   const action = String(args.action)
+  if (action === 'fill_form') return formIntent(args)
+  if (args.fields !== undefined) throw Error('只有 fill_form 可申请同页表单字段。')
   const check = checks(action, args as CheckOptions)
   if (action === 'point') {
     if (args.control !== undefined || args.text !== undefined)
@@ -68,9 +72,10 @@ export function computerTools(owner: string, threadId: string): Tool[] {
       signal.addEventListener('abort', stop, { once: true })
       try {
         const request = intent(read, args)
+        const level = useComputer.getState().level ?? 'full'
         if (
           request.action !== 'observe' &&
-          !permits(useComputer.getState().level ?? 'full', request.action)
+          (request.action === 'fill_form' ? level === 'view' : !permits(level, request.action))
         )
           throw Error('动作超出本次窗口授权范围，未执行。')
         const result = await toolRequest(
@@ -79,6 +84,15 @@ export function computerTools(owner: string, threadId: string): Tool[] {
         )
         assertSession(ctx)
         if (!result.ticket || !result.summary || !result.detail) throw Error('无法生成完整的窗口操作预览。')
+        if (
+          request.action === 'fill_form' &&
+          (!result.form ||
+            result.detail !== formMarker ||
+            result.form.rows.length !== request.fields.length)
+        ) {
+          discardTicket(expected, result.ticket)
+          throw Error('无法生成本次表单核对卡。')
+        }
         const prepared: Ticket = {
           grant: expected,
           ticket: result.ticket,
@@ -88,9 +102,11 @@ export function computerTools(owner: string, threadId: string): Tool[] {
         }
         issued.add(prepared)
         const forget =
-          !read && result.map
-            ? holdMap({ owner, thread: threadId, grant: expected, runId, callId, map: result.map })
-            : undefined
+          request.action === 'fill_form' && result.form
+            ? holdForm({ owner, thread: threadId, grant: expected, runId, callId, form: result.form })
+            : !read && result.map
+              ? holdMap({ owner, thread: threadId, grant: expected, runId, callId, map: result.map })
+              : undefined
         return {
           prepared,
           summary: result.summary,
@@ -126,7 +142,7 @@ export function computerTools(owner: string, threadId: string): Tool[] {
       ctx.signal,
     )
     if (!response.text) throw Error('未收到操作结果。请先在授权窗口核对，不要重复提交。')
-    return { text: response.text }
+    return { text: response.text, ...(response.ok === false && { ok: false }) }
   }
   const tools: Tool[] = [
     {
@@ -155,7 +171,7 @@ export function computerTools(owner: string, threadId: string): Tool[] {
       name: 'computer_act',
       risk: 'write',
       description:
-        '每次用 control 和 action 申请操作一个控件。set_value 用 text 替换普通文本。回执列出的同页编号可逐项继续，其他操作须重新观察。未核实变化或业务结果时不得声称完成，不要重试。' +
+        '单项用 control 和 action 申请一个控件。set_value 用 text 全部替换。一次核对本轮同页 2–4 个不同的有名普通字段，用 action=fill_form 和 fields。复选框用 set_checked 指定 checked，单选最多一个。只处理本人勾选的项目，批次后结束本轮。未核实结果不声称完成，不补做、不重试。' +
         (level === 'form'
           ? '本次仅限普通输入框、复选框和单选项，禁止点击提交。'
           : 'point 只点已确认控件内 x,y。滚动可用 amount=small 微调。点击时可配对 checkStatus 和 expect 核实一项已观察的公开状态提示，不能猜测其他文字。'),
@@ -164,10 +180,29 @@ export function computerTools(owner: string, threadId: string): Tool[] {
         properties: {
           action: {
             type: 'string',
-            enum: level === 'full' ? [...Object.keys(actions), 'point'] : ['set_value', 'toggle', 'select'],
+            enum:
+              level === 'full'
+                ? [...Object.keys(actions), 'point', 'fill_form']
+                : ['set_value', 'toggle', 'select', 'fill_form'],
           },
           control: { type: 'string', minLength: 1, maxLength: 48 },
           text: { type: 'string', minLength: 1, maxLength: maxText },
+          fields: {
+            type: 'array',
+            minItems: 2,
+            maxItems: 4,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['control', 'action'],
+              properties: {
+                control: { type: 'string', minLength: 15, maxLength: 15 },
+                action: { type: 'string', enum: ['set_value', 'set_checked', 'select'] },
+                text: { type: 'string', minLength: 1, maxLength: fieldLimit },
+                checked: { type: 'boolean' },
+              },
+            },
+          },
           ...(level === 'full' && {
             x: { type: 'integer', minimum: 0, maximum: 32767 },
             y: { type: 'integer', minimum: 0, maximum: 32767 },

@@ -2,7 +2,7 @@ import type { Control, WindowLevel, Operation, CheckOptions, SignalKind } from '
 export const levels: Record<WindowLevel, string> = { full: '逐步操作', form: '仅填表', view: '仅查看' }
 export const explains: Record<WindowLevel, string> = {
   full: '可申请读取、填写、点击、展开和滚动。每次都要你批准。',
-  form: '可申请读取、替换普通输入框、切换复选框和选中单选项。不能点提交按钮，应用自身仍可能自动保存。',
+  form: '可申请读取和填写普通输入框、复选框和单选项。同页可合并最多 4 项，不能点击提交。应用自身仍可能自动保存。',
   view: '只可申请读取可见控件。不能填写、点击或滚动。',
 }
 export const signals: Record<SignalKind, string> = {
