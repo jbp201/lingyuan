@@ -152,6 +152,9 @@ function Arrange({ files, close }: { files: Attachment[]; close: () => void }) {
         </>
       }
     >
+      <div className="ly-draft-tally" role="status" aria-atomic="true">
+        已保留 {left.length} / {files.length} 份
+      </div>
       <ol>
         {order.map((file, index) => (
           <li key={file.id}>
@@ -176,11 +179,13 @@ function Arrange({ files, close }: { files: Attachment[]; close: () => void }) {
               {file.image && <img src={file.image} alt="" />}
               <span>
                 <bdi>{file.name}</bdi>
-                <small>{description(file)}</small>
+                <small>
+                  {description(file)} · {skip.has(file) ? <b>待移除</b> : '已保留'}
+                </small>
               </span>
               <input
                 type="checkbox"
-                aria-label={'保留 ' + file.name}
+                aria-label={file.name + (skip.has(file) ? '，待移除，点按保留' : '，已保留，点按移除')}
                 checked={!skip.has(file)}
                 onChange={(e) => {
                   const next = new Set(skip)

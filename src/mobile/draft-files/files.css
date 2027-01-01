@@ -53,6 +53,16 @@
 .ly-draft-rail .ly-compose-file button:last-child {
   min-width: 40px;
 }
+.ly-draft-tally {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 550;
+  margin-bottom: 3px;
+}
+.ly-draft-order label small b {
+  color: var(--danger);
+  font-weight: 550;
+}
 .ly-draft-order ol {
   padding: 0;
   margin: 0;
