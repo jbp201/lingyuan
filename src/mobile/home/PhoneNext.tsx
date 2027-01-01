@@ -21,6 +21,7 @@ import { openPendingTasks } from '../../ui/TaskCenter'
 import { canResume, phoneNext, sameAction } from './next'
 import { revealRequest } from './reveal'
 import './home.css'
+import './handheld.css'
 
 function current() {
   const s = data()

@@ -163,7 +163,7 @@ function Surface({ phone }: { phone?: ReturnType<typeof usePhoneNext> }) {
           <div className="home-hero">
             <h1 title={role?.description || label}>{label}</h1>
           </div>
-          {mobile ? <CaptureShortcuts /> : <Composer />}
+          {mobile ? !phone && <CaptureShortcuts /> : <Composer />}
         </div>
         <div className="ly-start-library">
           {phone ? <PhoneNext state={phone} /> : <Attention />}
@@ -274,6 +274,7 @@ function Surface({ phone }: { phone?: ReturnType<typeof usePhoneNext> }) {
       </div>
       {mobile && (
         <div className="ly-phone-dock">
+          {phone && <CaptureShortcuts />}
           <Composer />
         </div>
       )}

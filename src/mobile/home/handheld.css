@@ -1,0 +1,270 @@
+/* Keep the mobile drawer's primary actions and recent conversations reachable
+   without changing the user's navigation order. */
+@media (max-width: 760px) {
+  .workspace.android .side-rail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    column-gap: 8px;
+    padding-block-end: calc(var(--bottom) + 8px);
+  }
+  .workspace.android .side-rail > :is(.side-brand, .rail-main, .user-area, .side-nav) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .workspace.android .side-rail .side-brand {
+    height: 56px;
+  }
+  .workspace.android .side-rail .side-brand .icon-btn,
+  .workspace.android .side-rail .history-item .icon-btn {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    color: var(--muted);
+  }
+  .workspace.android .side-rail > :is(.start-task, .search-button) {
+    margin: 0;
+    min-height: 46px;
+    justify-content: center;
+    border-radius: 13px;
+    font-size: 14px;
+    gap: 8px;
+    background: var(--panel);
+  }
+  .workspace.android .side-rail > .start-task {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .workspace.android .side-rail > .start-task svg {
+    color: currentColor;
+  }
+  .workspace.android .side-rail > :is(.start-task, .search-button) kbd {
+    display: none;
+  }
+  .workspace.android .side-rail .rail-main {
+    padding-block: 10px;
+    min-height: 0;
+    overscroll-behavior: contain;
+    scroll-padding-block: 8px;
+  }
+  .workspace.android .side-rail .rail-main > * {
+    flex: none;
+  }
+  .workspace.android .rail-main > .side-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 8px;
+  }
+  .workspace.android .rail-main > .side-nav > button {
+    height: auto;
+    min-height: 45px;
+    padding: 6px 8px;
+    min-width: 0;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .workspace.android .rail-main > .side-nav > button[aria-expanded]:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .workspace.android .rail-main > .side-nav .count {
+    margin-inline-start: auto;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .workspace.android .side-rail .nav-rule {
+    margin: 9px 7px;
+  }
+  .workspace.android .side-rail .history-title {
+    font-size: 13px;
+    padding: 4px 8px 5px;
+  }
+  .workspace.android .side-rail .history-item {
+    padding-inline: 8px 0;
+    gap: 7px;
+    min-height: 46px;
+  }
+  .workspace.android
+    .side-rail
+    :is(.start-task, .search-button, .side-nav > button, .history-item button):active {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .workspace.android .side-rail button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Preserve a clear distinction between section headings and the tap rows. */
+  .workspace.android .settings-page > .page-wrap {
+    padding: 16px clamp(13px, 4vw, 22px) 30px;
+  }
+  .workspace.android .settings-page .page-title {
+    margin-bottom: 15px;
+  }
+  .workspace.android .settings-page .section-title {
+    margin-block: 22px 12px;
+  }
+  .workspace.android .settings-page .group-list > button.link-row {
+    min-height: 68px;
+    padding: 11px 13px;
+  }
+  .workspace.android .settings-page .group-list > button.link-row .row-data > * {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace.android .settings-page .row-data strong {
+    font-size: 15px;
+    font-weight: 570;
+  }
+  .workspace.android .settings-page .row-data small {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .workspace.android .settings-page .group-list .switch-tabs button {
+    min-height: 42px;
+  }
+  .workspace.android .settings-page .user-pill {
+    min-height: 76px;
+    height: auto;
+    padding: 13px;
+  }
+
+  /* Keep menu dialogs and code actions out of message-level hit target rules. */
+  .workspace.android .thread-view .message-inner .msg-aux {
+    gap: 1px;
+    flex-wrap: wrap;
+    justify-content: end;
+    margin-top: -4px;
+    max-width: 100%;
+  }
+  .workspace.android .thread-view .message-inner .msg-actions {
+    margin-top: 6px;
+    gap: 3px;
+  }
+  .workspace.android .thread-view :is(.msg-aux, .msg-actions) > button {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--text);
+    border-radius: 11px;
+  }
+  .workspace.android .thread-view :is(.msg-aux, .msg-actions) > button.text-btn {
+    padding-inline: 8px;
+    font-weight: 520;
+    text-decoration: none;
+  }
+  .workspace.android .thread-view :is(.msg-aux, .msg-actions) > .icon-btn > svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.75;
+  }
+  .workspace.android .thread-view .msg-actions > button.ly-to-work {
+    color: var(--accent);
+  }
+  .workspace.android .thread-view :is(.msg-aux, .msg-actions) > button:active {
+    background: var(--hover);
+  }
+  .workspace.android .thread-view .msg-attachments > button.chip {
+    min-height: 44px;
+    border-radius: 11px;
+    font-size: 13px;
+  }
+  .workspace.android .thread-view .compose-dock textarea[data-composer] {
+    min-height: 44px;
+  }
+  .workspace.android .compose-actions > :is(.tool-btn, .icon-btn, .effort-button) {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .workspace.android .compose-actions > :is(.tool-btn[data-mode], .effort-button, .add-button) {
+    min-width: 44px;
+  }
+  .workspace.android .topbar > .icon-btn {
+    min-width: 44px;
+  }
+}
+@media (max-width: 760px) and (max-height: 450px) {
+  .workspace.android .side-rail {
+    grid-template-rows: repeat(5, max-content);
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace.android .side-rail .rail-main {
+    display: block;
+    overflow: visible;
+    min-height: 0;
+  }
+}
+@media (max-width: 760px) and (max-height: 320px) {
+  .workspace.android .thread-view .compose-dock textarea[data-composer] {
+    min-height: 24px;
+  }
+}
+/* The handset also has a microphone between mode and model. Reserve space
+   for the unconnected model label even at 320px. */
+@media (max-width: 760px) {
+  .workspace.android .compose-actions > .icon-btn {
+    min-width: 44px;
+    width: 44px;
+  }
+  .workspace.android[data-active-page='home'] > .toast {
+    top: calc(var(--top) + 4px);
+    bottom: auto;
+    width: min(480px, calc(100% - var(--left) - var(--right) - 16px));
+    max-width: none;
+    min-height: 44px;
+    max-height: min(26dvh, 165px);
+    overflow: auto;
+    gap: 6px;
+    border-radius: 16px;
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 0 4px 0 12px;
+    background: var(--button-ink);
+    color: var(--button-contrast);
+  }
+  .workspace.android[data-active-page='home'] > .toast span {
+    flex: 1;
+  }
+  .workspace.android[data-active-page='home'] > .toast .icon-btn {
+    width: 44px;
+    height: 44px;
+    color: inherit;
+    border-radius: 14px;
+  }
+  .workspace.android[data-active-page='home'] > .toast .icon-btn:is(:hover, :active) {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}
+@media (max-width: 380px) {
+  .workspace.android .compose-actions {
+    gap: 0;
+    margin-inline: -4px;
+  }
+  .workspace.android .ly-phone-dock .compose-actions {
+    gap: 0;
+  }
+  .workspace.android .compose-actions > :is(.add-button, .model-switch) {
+    margin-inline: 0;
+  }
+  .workspace.android .compose-actions > .model-switch {
+    padding-inline: 1px;
+    font-size: 13px;
+  }
+  .workspace.android .compose-actions > .flex-1 {
+    display: none;
+  }
+}
+@media (max-height: 510px) {
+  .workspace.android[data-active-page='home'] > .toast {
+    top: var(--top);
+    min-height: 40px;
+    max-height: 40px;
+  }
+  .workspace.android[data-active-page='home'] > .toast .icon-btn {
+    height: 40px;
+  }
+}
