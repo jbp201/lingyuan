@@ -110,6 +110,9 @@ export interface ProjectTree {
   /** Picker-only metadata. Never include in the agent's text file tools. */
   documents?: ProjectFile[]
   documentsTruncated?: boolean
+  /** Local project browser only. Not a text listing or agent input. */
+  images?: ProjectFile[]
+  imagesTruncated?: boolean
   truncated: boolean
 }
 export interface FileHit {
@@ -249,6 +252,7 @@ interface Calls {
   read: [Bound & { path: string }, FileSnapshot]
   projectResult: [Bound & { path: string; version?: string }, ProjectResult]
   readDocument: [Bound & { path: string; verify?: string }, { version: string; bytes?: Uint8Array }]
+  readImage: [Bound & { path: string; verify?: string }, import('../project-images/paths').ImageSnapshot]
   search: [Bound & FindOptions, FindResult]
   prepare: [Bound & { title: string; files: FileChange[]; runId?: string }, ChangePlan]
   apply: [Bound & { planId: string; paths?: string[] }, WriteResult]

@@ -23,6 +23,7 @@ import { go, safeError, scope, ui, useData, useStoreStatus, useUI } from '../cor
 import type { Thread } from '../core/types'
 import { copyText } from '../core/clipboard'
 import { useCode } from '../core/workspace'
+import type { ProjectFile } from '../code/contracts'
 import { dirty, type BufferTab, type CodeState } from '../code/workspace'
 import { fileAccess } from '../core/file-access'
 import { readChoice, type Lines, type ProjectQuote } from '../materials/mentions/project'
@@ -51,6 +52,7 @@ const FileView = lazy(() => import('./FileView'))
 const InlineEdit = lazy(() => import('./InlineEdit'))
 const CompareDraft = lazy(() => import('./CompareDraft'))
 const ConfirmQuote = lazy(() => import('./ConfirmQuote'))
+const ImagePane = lazy(() => import('../project-images/Pane'))
 type Props = {
   thread: Thread
   narrow: boolean
@@ -211,6 +213,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
   const hidden = away || size === 'hidden'
   const [column, change] = useState<'auto' | 'files' | 'reader'>('auto')
   const [shown, show] = useState<Shown>()
+  const [picture, inspectImage] = useState<{ file: ProjectFile; key: number }>()
   const [tabs, setTabs] = useState<ReadingTab[]>([])
   const [invalid, flag] = useState<number>()
   const [revoked, lock] = useState(false)
@@ -228,6 +231,8 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
       project,
       state.files,
       state.documents,
+      state.images,
+      state.imagesTruncated,
       openPaths,
       state.active,
       state.truncated,
@@ -237,8 +242,10 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
   )
   const view = shown?.source
   const split = !narrow && size === 'wide'
-  const browsing = !view || column === 'files' || (split && column !== 'reader')
-  const open = !!view && (!browsing || split)
+  const browsing = picture
+    ? split && column !== 'reader'
+    : !view || column === 'files' || (split && column !== 'reader')
+  const open = !picture && !!view && (!browsing || split)
   const current = view ? tree.files.get(view.path) : undefined
   const batch = !!view && inBatch(state, view.path)
   const editable = access !== 'read' && !batch
@@ -287,6 +294,13 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
     if (revoked || access === 'read') book.clear()
     else book.prune(visible, state)
   }, [visible, access, revoked, state.tabs, book])
+  useLayoutEffect(() => {
+    if ((hidden || revoked) && picture) closeImage()
+  }, [hidden, revoked, picture])
+  function closeImage() {
+    inspectImage(undefined)
+    change('files')
+  }
   useLayoutEffect(() => {
     if (visible.length !== tabs.length) {
       setTabs(visible)
@@ -374,6 +388,12 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
       async (signal) => {
         await authorized(signal)
         try {
+          if (item.image) {
+            inspectImage({ file: item.image, key: ++serial.current })
+            change('auto')
+            return
+          }
+          inspectImage(undefined)
           if (item.choice.kind === 'document') {
             const choice = exact(ctx, item.choice)
             const receipt = await readChoice(work, choice, { term: '', lines }, () => {
@@ -475,6 +495,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
   // immediately unmount the writable editor. Reacquire this view only.
   useEffect(() => {
     if (
+      picture ||
       !shown?.editing ||
       editorTab ||
       !current ||
@@ -486,7 +507,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
     )
       return
     opener.current(current, undefined, visible, true)
-  }, [shown, editorTab, current, hidden, blocked, review, revoked, initial, visible])
+  }, [shown, editorTab, current, hidden, blocked, review, revoked, initial, visible, picture])
   // Keep the reader mounted behind the mobile chat. Only check its
   // directory grant when it becomes visible again. Never prefetch tabs.
   useLayoutEffect(() => {
@@ -507,6 +528,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
     previousRequest.current = initial
     cancel()
     closeReview()
+    inspectImage(undefined)
     if (!initial.current) change('files')
   }, [initial])
   useEffect(() => {
@@ -523,7 +545,12 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
       const result = initialTarget(raw, tree)
       if (result?.entry) {
         reveal({ path: result.entry.path })
-        opener.current(result.entry, result.lines)
+        // A path supplied by another view may focus the file, never
+        // cause a background image read on its own.
+        if (result.entry.image) {
+          change('files')
+          tell({ text: '已定位图片，点文件名在本机查看。' })
+        } else opener.current(result.entry, result.lines)
       } else if (result?.folder) {
         reveal({ path: result.folder.path, folder: true })
         change('files')
@@ -714,7 +741,7 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
           readerKey.current?.(event)
       }}
     >
-      {!(narrow && open) && (
+      {!(narrow && (open || picture)) && (
         <Header
           name={project.name}
           narrow={narrow}
@@ -751,16 +778,46 @@ function Browser({ ctx, state, narrow, close, toChat, initial, folders }: Work) 
           </div>
         )
       )}
-      <div className="lypf-columns" data-split={browsing && open}>
+      <div className="lypf-columns" data-split={browsing && (open || !!picture)}>
         <Navigator
           tree={tree}
-          active={view?.path}
+          active={picture?.file.path ?? view?.path}
           pending={pending?.path}
           hidden={!browsing}
           busy={blocked || !!review}
           open={select}
           reveal={focus}
         />
+        {picture && !hidden && (
+          <Suspense
+            fallback={
+              <div className="lypf-empty">
+                <Spinner />
+                准备图片预览…
+              </div>
+            }
+          >
+            <ImagePane
+              key={picture.key}
+              ctx={ctx}
+              file={picture.file}
+              split={split}
+              browsing={browsing}
+              blocked={blocked}
+              back={() => (split ? change(browsing ? 'reader' : 'auto') : closeImage())}
+              close={closeImage}
+              locate={() => {
+                reveal({ path: picture.file.path })
+                closeImage()
+              }}
+              refresh={() => {
+                closeImage()
+                refresh()
+              }}
+              toChat={toChat}
+            />
+          </Suspense>
+        )}
         {shown && view && (
           <div className="lypf-document" hidden={!open}>
             <header className="lypf-path">

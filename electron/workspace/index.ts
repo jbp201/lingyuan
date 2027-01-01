@@ -7,7 +7,7 @@ import type {
   WorkspaceReply,
 } from '../../src/code/contracts'
 import { findFiles, preparePlan, relativeName } from '../../src/code/files'
-import { enumerate, readDisk, readDocument, selectRoot, verifyRoot, type Root } from './disk'
+import { enumerate, readDisk, readDocument, readImage, selectRoot, verifyRoot, type Root } from './disk'
 import { Journal, type WorkspaceVault } from './journal'
 import { outputPath } from '../../src/code/present/records'
 import { projectDocument } from '../../src/code/project-documents'
@@ -61,6 +61,9 @@ export function createWorkspaceService(
   const edits = new Map<string, ChangePlan>()
   const gitLists = new Map<string, { path: string; commits: string[] }>()
   const commands = new Map<string, Awaited<ReturnType<typeof planCommand>>>()
+  // Only the metadata from this root's last local tree can introduce an
+  // image. A guessed path outside that list must not trigger a disk read.
+  let imagePaths = new Set<string>()
   const clones = new CloneActions(
     requireScope,
     () => options.chooseDirectory('clone'),
@@ -80,6 +83,7 @@ export function createWorkspaceService(
     edits.clear()
     gitLists.clear()
     commands.clear()
+    imagePaths.clear()
   }
   function remember<T>(store: Map<string, T>, key: string, value: T) {
     store.set(key, value)
@@ -201,6 +205,7 @@ export function createWorkspaceService(
       case 'tree': {
         const tree = await enumerate(root, true)
         validate(action.lease)
+        imagePaths = new Set(tree.images?.map((file) => file.path))
         return tree
       }
 
@@ -226,6 +231,13 @@ export function createWorkspaceService(
         if (action.version !== undefined && action.version !== version)
           throw Error('项目文件已更新，请重新核对交付版本。')
         return { version, size: bytes.byteLength, ...(action.version === version ? { bytes } : {}) }
+      }
+      case 'readImage': {
+        if (!imagePaths.has(action.path)) throw Error('请刷新项目目录并重新选择图片。')
+        const file = await readImage(root, action.path, action.verify)
+        await verifyRoot(root)
+        validate(action.lease)
+        return file
       }
       case 'readDocument': {
         const file = await readDocument(root, action.path, action.verify)

@@ -1,0 +1,136 @@
+.ly-image-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ly-image-local,
+.ly-image-local span,
+.ly-image-description,
+.ly-image-options,
+.ly-image-actions,
+.ly-image-actions span,
+.ly-image-options .text-btn {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ly-image-local {
+  justify-content: space-between;
+  color: var(--muted);
+}
+.ly-image-local b {
+  color: var(--accent);
+  font-weight: 550;
+}
+.ly-image-facts,
+.ly-image-description {
+  font-variant-numeric: tabular-nums;
+}
+.ly-image-body > small,
+.ly-image-review > small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ly-image-review {
+  container: lyimage / inline-size;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  font-size: 13px;
+}
+.ly-image-surface {
+  position: relative;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  flex: 1 0 clamp(166px, 31dvh, 340px);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.ly-image-surface img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: contain;
+}
+.ly-image-surface img[data-tiny='true'] {
+  image-rendering: pixelated;
+}
+.ly-image-surface > span {
+  position: absolute;
+  bottom: 9px;
+  right: 9px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: rgba(18, 37, 37, 0.75);
+  border-radius: 50%;
+}
+.ly-image-description {
+  justify-content: space-between;
+  color: var(--muted);
+  gap: 2px 10px;
+}
+.ly-image-description b {
+  font-weight: 600;
+  color: var(--accent);
+}
+.ly-image-options {
+  gap: 7px 15px;
+}
+.ly-image-actions {
+  gap: 8px;
+  justify-content: flex-end;
+}
+.ly-image-review [role='alert'] {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ly-image-review :is(.btn, .text-btn) {
+  min-height: 38px;
+}
+.ly-image-review .btn {
+  font-size: 13px;
+  padding-inline: 10px;
+}
+@container lyimage (max-width:270px) {
+  .ly-image-actions .btn {
+    flex: 1 1 auto;
+  }
+  .ly-image-actions {
+    justify-content: flex-start;
+  }
+}
+@media (pointer: coarse), (max-width: 520px) {
+  .ly-image-review :is(.btn, .text-btn) {
+    min-height: 42px;
+  }
+  .ly-image-body {
+    padding: 12px;
+  }
+}

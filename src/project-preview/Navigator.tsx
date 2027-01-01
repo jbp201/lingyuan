@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileCode2,
+  FileImage,
   FileSpreadsheet,
   FileText,
   Folder,
@@ -20,7 +21,12 @@ import { IconButton } from '../ui/primitives'
 import { listing, parents, type Filter, type Item, type Listing, type Node } from './directory'
 import { numbered } from './lines'
 
-const sections: Record<Filter, string> = { files: '目录', written: '最近写入', draft: '未保存' }
+const sections: Record<Filter, string> = {
+  files: '目录',
+  images: '图片',
+  written: '最近写入',
+  draft: '未保存',
+}
 const batch = 120
 function when(at: number) {
   const time = new Date(at)
@@ -30,6 +36,7 @@ function when(at: number) {
     : time.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
 }
 function glyph(item: Item) {
+  if (item.image) return FileImage
   if (/\.xlsx$/i.test(item.path)) return FileSpreadsheet
   if (/\.pptx$/i.test(item.path)) return Presentation
   if (item.choice.kind === 'document' || /\.(?:md|markdown|txt|csv|log|tsv)$/i.test(item.path))
@@ -69,7 +76,12 @@ export default function Navigator({
   )
   const offset = Math.floor(index / batch) * batch
   const flat = !!target.term || mode !== 'files'
-  const counts = { files: tree.all.length, written: tree.written.length, draft: tree.draft.length }
+  const counts = {
+    files: tree.all.length,
+    images: tree.images.length,
+    written: tree.written.length,
+    draft: tree.draft.length,
+  }
   function reset(text: string, section: Filter) {
     locate('')
     query(text)
@@ -213,19 +225,21 @@ export default function Navigator({
         )}
       </div>
       <div className="lypf-sections" role="group" aria-label="文件列表">
-        {(Object.keys(sections) as Filter[]).map((id) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={id === mode}
-            title={sections[id] + ' · ' + counts[id]}
-            aria-label={sections[id]}
-            onClick={() => reset(term, id)}
-          >
-            {sections[id]}
-            {id === 'draft' && !!counts.draft && <i aria-hidden />}
-          </button>
-        ))}
+        {(Object.keys(sections) as Filter[])
+          .filter((id) => id !== 'images' || counts.images || mode === 'images')
+          .map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === mode}
+              title={sections[id] + ' · ' + counts[id]}
+              aria-label={sections[id]}
+              onClick={() => reset(term, id)}
+            >
+              {sections[id]}
+              {id === 'draft' && !!counts.draft && <i aria-hidden />}
+            </button>
+          ))}
       </div>
       {target.lines && <small className="lypf-hint">定位 {numbered(target.lines)}</small>}
       <div className="lypf-list" role="tree" aria-label={sections[mode]} ref={region}>

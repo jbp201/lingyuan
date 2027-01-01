@@ -4,6 +4,8 @@ import { copyFile, link, lstat, mkdir, open, readdir, realpath, rename, unlink }
 import { basename, dirname, isAbsolute, join, parse, relative } from 'node:path'
 import { deliveryExtension } from '../../src/code/delivery'
 import { DOCUMENT_BYTES, projectDocument } from '../../src/code/project-documents'
+import { imageLimit, projectImage, type ImageSnapshot } from '../../src/project-images/paths'
+import { inspectImage } from '../../src/project-images/format'
 import type { FileSnapshot, ProjectFile, ProjectTree, WorkspaceProject } from '../../src/code/contracts'
 import {
   conflict,
@@ -118,6 +120,33 @@ export async function readDocument(root: Root, path: string, verify?: string) {
   return { version, bytes: file.bytes }
 }
 
+export async function readImage(root: Root, path: string, verify?: string): Promise<ImageSnapshot> {
+  if (!projectImage(path)) throw Error('请选择项目内的静态 PNG、JPEG 或 WebP。')
+  const absolute = await resolveParts(root, path.split('/'))
+  const file = await guardedRead(root, path, absolute, imageLimit)
+  if (!file || !absolute) throw Error('项目图片已移动或删除，请刷新目录。')
+  const metadata = inspectImage(path, file.bytes)
+  const version = digest(JSON.stringify([file.proof, digest(file.bytes)]))
+  const after = await resolveParts(root, path.split('/'))
+  const item = after === absolute ? await info(absolute) : null
+  if (
+    !item?.isFile() ||
+    item.isSymbolicLink() ||
+    item.nlink !== 1n ||
+    item.size !== BigInt(file.bytes.length) ||
+    [item.dev, item.ino, item.mtimeNs, item.ctimeNs, item.mode].join('/') !== file.proof ||
+    (verify !== undefined && verify !== version)
+  )
+    throw Error('图片已更新，请刷新目录并重新核对。')
+  return {
+    ...metadata,
+    size: file.bytes.length,
+    modified: file.modified,
+    version,
+    ...(verify === undefined ? { bytes: file.bytes } : {}),
+  }
+}
+
 async function guardedRead(root: Root, path: string, absolute: string | null, limit: number) {
   if (!absolute) return null
   const current = await info(absolute)
@@ -130,6 +159,7 @@ async function guardedRead(root: Root, path: string, absolute: string | null, li
   ) {
     throw new Error('不能打开目录、链接或特殊文件。')
   }
+  if (limit === imageLimit && current.size > limit) throw Error('单张项目图片不能超过 8 MiB。')
   if (current.size > limit)
     throw new Error(limit === FILE_BYTES ? '单个文本文件不能超过 2 MiB。' : '单份项目资料不能超过 50 MiB。')
   const handle = await open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
@@ -167,11 +197,13 @@ async function guardedRead(root: Root, path: string, absolute: string | null, li
 export async function enumerate(root: Root, includeDocuments = false): Promise<ProjectTree> {
   const files: ProjectFile[] = []
   const documents: ProjectFile[] = []
+  const images: ProjectFile[] = []
+  let imagesTruncated = false
   let documentsTruncated = false
   const result = (truncated: boolean) => ({
     files,
     truncated,
-    ...(includeDocuments ? { documents, documentsTruncated } : {}),
+    ...(includeDocuments ? { documents, documentsTruncated, images, imagesTruncated } : {}),
   })
   const folders = ['']
   let visited = 0
@@ -183,6 +215,22 @@ export async function enumerate(root: Root, includeDocuments = false): Promise<P
     for (const entry of entries) {
       if (entry.isSymbolicLink()) continue
       const path = dir ? dir + '/' + entry.name : entry.name
+      if (includeDocuments && entry.isFile() && projectImage(path)) {
+        if (images.length >= MAX_FILES) {
+          imagesTruncated = true
+          continue
+        }
+        const meta = await info(join(root.base, path))
+        if (
+          meta?.isFile() &&
+          !meta.isSymbolicLink() &&
+          meta.nlink === 1n &&
+          meta.size > 0 &&
+          meta.size <= imageLimit
+        )
+          images.push({ path, size: Number(meta.size), modified: Number(meta.mtimeMs) })
+        continue
+      }
       if (includeDocuments && entry.isFile() && projectDocument(path)) {
         if (documents.length >= MAX_FILES) {
           documentsTruncated = true

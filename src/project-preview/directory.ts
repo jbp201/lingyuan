@@ -1,5 +1,6 @@
 import type { CodeState } from '../code/workspace'
-import type { WorkspaceProject } from '../code/contracts'
+import type { ProjectFile, WorkspaceProject } from '../code/contracts'
+import { imageLimit, imageType, projectImage } from '../project-images/paths'
 import { DOCUMENT_BYTES } from '../code/project-documents'
 import {
   fileChoices,
@@ -12,6 +13,7 @@ import type { Source } from '../materials/mentions/catalog'
 import { parseLocation } from './lines'
 
 export type Item = {
+  image?: ProjectFile
   name: string
   path: string
   choice: FileChoice
@@ -27,7 +29,7 @@ export type Folder = {
   unsaved: number
 }
 export type Listing = ReturnType<typeof directory>
-export type Filter = 'files' | 'written' | 'draft'
+export type Filter = 'files' | 'images' | 'written' | 'draft'
 export type Node = {
   entry?: Item
   folder?: Folder
@@ -46,13 +48,52 @@ const branch = (name: string, path: string): Folder => ({
   unsaved: 0,
 })
 
+// Image rows use the existing non-editable document search shape only
+// inside the local browser. They never enter @ suggestions or text tools.
+function imageRow(file: ProjectFile, project: WorkspaceProject): Source {
+  const { path, size, modified } = file
+  const basename = path.slice(path.lastIndexOf('/') + 1)
+  return {
+    key: 'image-' + path,
+    name: path,
+    group: '代码',
+    content: '',
+    time: modified,
+    label: imageType(path).toUpperCase(),
+    file: {
+      path,
+      basename,
+      size,
+      projectId: project.id,
+      lease: project.lease,
+      kind: 'document',
+      filename: basename.normalize('NFKC').toLowerCase(),
+      normalized: path.normalize('NFKC').toLowerCase(),
+      rank: 1,
+    },
+  }
+}
+
 /** Use exactly the workspace picker metadata. No reads, automatic previews,
  * project-wide text search, or candidate paths synthesized from chat text. */
 export function directory(state: CodeState, project: WorkspaceProject) {
   const root = branch('', '')
   const folders = new Map<string, Folder>()
   const files = new Map<string, Item>()
-  for (const source of fileChoices(state, project)) {
+  const sources = fileChoices(state, project)
+  const rasters = new Map<string, ProjectFile>()
+  if (
+    !state.opening &&
+    project.kind === 'desktop' &&
+    state.project?.id === project.id &&
+    state.project.lease === project.lease
+  )
+    for (const file of state.images ?? []) {
+      if (!projectImage(file.path) || file.size <= 0 || file.size > imageLimit) continue
+      rasters.set(file.path, file)
+      sources.push(imageRow(file, project))
+    }
+  for (const source of sources) {
     const choice = source.file
     if (
       !choice ||
@@ -64,7 +105,7 @@ export function directory(state: CodeState, project: WorkspaceProject) {
     if (choice.kind === 'document' && (choice.size ?? 0) > DOCUMENT_BYTES) continue
     const name = choice.basename,
       path = choice.path
-    const item: Item = { path, name, choice, source }
+    const item: Item = { path, name, choice, source, image: rasters.get(path) }
     files.set(path, item)
     let parent = root
     const parts = path.split('/')
@@ -106,9 +147,10 @@ export function directory(state: CodeState, project: WorkspaceProject) {
     files,
     folders,
     all,
+    images: all.filter((item) => item.image).sort((a, b) => order.compare(a.path, b.path)),
     written,
     draft,
-    truncated: state.truncated || state.documentsTruncated,
+    truncated: state.truncated || state.documentsTruncated || state.imagesTruncated,
   }
 }
 
@@ -122,7 +164,7 @@ export function listing(tree: Listing, filter: Filter, expanded: Set<string>, qu
     const base = filter === 'files' ? tree.all : tree[filter]
     const rows = query.term
       ? fileMatches(
-          base.map((f) => f.source),
+          base.filter((f) => !query.lines || !f.image).map((f) => f.source),
           query,
         ).map((s) => tree.files.get(s.file!.path)!)
       : base
@@ -158,5 +200,5 @@ export function initialTarget(
   if (!m) return
   const entry = tree.files.get(m[1])
   const lines = parseLocation(m[2])
-  if (entry && lines) return { entry, lines }
+  if (entry && !entry.image && lines) return { entry, lines }
 }

@@ -37,6 +37,7 @@ import type {
 import { conflict, relativeName, validateText, sourceBytes } from './files'
 import { outputPath } from './present/records'
 import { projectDocument } from './project-documents'
+import { projectImage } from '../project-images/paths'
 import type { ProjectSources, SymbolScan } from './compiler/project'
 import type { DraftFile } from './draft-edits'
 import type { TurnPlan, TurnQuery, TurnSelection } from './turns/contracts'
@@ -110,6 +111,8 @@ export interface CodeState {
   files: ProjectFile[]
   documents?: ProjectFile[]
   documentsTruncated?: boolean
+  images?: ProjectFile[]
+  imagesTruncated?: boolean
   truncated: boolean
   tabs: BufferTab[]
   active: string | null
@@ -132,6 +135,8 @@ const empty = (): CodeState => ({
   repositoryCheck: undefined,
   contextParts: [],
   files: [],
+  images: undefined,
+  imagesTruncated: false,
   truncated: false,
   tabs: [],
   active: null,
@@ -552,6 +557,8 @@ export class CodeWorkspace {
       files: tree.files.sort((a, b) => a.path.localeCompare(b.path)),
       documents: tree.documents,
       documentsTruncated: tree.documentsTruncated,
+      images: tree.images,
+      imagesTruncated: tree.imagesTruncated,
       truncated: tree.truncated,
       history,
     })
@@ -582,6 +589,31 @@ export class CodeWorkspace {
       throw Error('项目资料已变化，请刷新文件列表。')
     const snapshot = await this.#call({ type: 'readDocument', path, lease, verify })
     this.assertCurrent(lease)
+    return snapshot
+  }
+  async readImage(path: string, lease: string, verify?: string) {
+    const listed = () => this.#state.images?.find((f) => f.path === path)
+    const project = this.assertCurrent(lease)
+    if (
+      project.kind !== 'desktop' ||
+      !projectImage(path) ||
+      this.#state.opening ||
+      this.#state.writing ||
+      !listed()
+    )
+      throw Error('请选择当前项目清单内的静态图片。')
+    const snapshot = await this.#call({ type: 'readImage', path, lease, verify })
+    this.assertCurrent(lease)
+    const current = listed()
+    if (
+      this.#state.opening ||
+      this.#state.writing ||
+      !current ||
+      current.size !== snapshot.size ||
+      current.modified !== snapshot.modified ||
+      (verify !== undefined && snapshot.version !== verify)
+    )
+      throw Error('项目图片已变化，请刷新目录并重新选择。')
     return snapshot
   }
   setContextParts(lease: string, parts: ContextPart[]) {
@@ -617,6 +649,8 @@ export class CodeWorkspace {
       files: tree.files.sort((a, b) => a.path.localeCompare(b.path)),
       documents: tree.documents,
       documentsTruncated: tree.documentsTruncated,
+      images: tree.images,
+      imagesTruncated: tree.imagesTruncated,
       truncated: tree.truncated,
     })
   }
