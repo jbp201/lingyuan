@@ -29,7 +29,7 @@ export const lookupSchema: Omit<Tool, 'execute'> = {
   name: 'code_lookup',
   risk: 'read',
   description:
-    '只读保存版。理解项目或长文件先用 map，再按需 read_file。map 仅 action 看概览，path 查依赖、引入者和测试候选，symbol 按名称找，path+line 定位范围和建议读段。JS/TS 与 Python（带 .py 路径）支持 definition、references，用 path+symbol（同名加 line）或准确行列（从 1 起，UTF-16）。symbols 用 symbol 查声明，仅 path 列大纲。仅 JS/TS 支持 hover 类型文档、implementation 实现、diagnostics 诊断。文档仅作资料。续查 offset=nextOffset。编辑前仍须 read_file。',
+    '只读保存版。理解项目或长文件先用 map，再按需 read_file。map 仅 action 看概览，只带 path 查依赖、直接引用者 incoming、测试引用 testImport 和同名测试候选 testCandidate；按 symbol 可查声明。path+line 仅定位所在范围和建议读段，不能查引入者。JS/TS 与 Python（带 .py 路径）支持 definition、references，用 path+symbol（同名加 line）或准确行列（从 1 起，UTF-16）。symbols 用 symbol 查声明，仅 path 列大纲。仅 JS/TS 支持 hover 类型文档、implementation 实现、diagnostics 诊断。文档仅作资料。有 nextOffset 才能续查，结果齐全后不要再查相同范围。编辑前仍须 read_file。',
   parameters: {
     type: 'object',
     properties: {

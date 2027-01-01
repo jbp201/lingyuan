@@ -11,7 +11,7 @@ type Candidate = {
 export type ProjectTools = { tools: Tool[]; pendingTool?: (name: string, round: number) => boolean }
 
 const git =
-  /(?:\bgit(?:hub|lab)?\b|gitee|\.git\b|\b(?:diff|merge|checkout|worktree|commit|pull|push|rebase|fetch|clone|branch|stash|PR)\b|分支|版本库|仓库|提交|工作树|暂存|推送|拉取|合并冲突|变更记录|未提交|代码历史|(?:查看|检查|对比|列出|哪些|当前|本次).{0,6}(?:改动|变动|差异)|版本差异|回退|上个版本|检出|远端)/iu
+  /(?:\bgit(?:hub|lab)?\b|gitee|\.git\b|\b(?:diff|merge|checkout|worktree|commit|pull|push|rebase|fetch|clone|branch|stash|PR)\b|(?:新建|切换|拉取|合并|推送|当前|本地|远程|列出|查看|创建|重命名|比较|同步|管理|删掉|删除|新开).{0,5}分支|主分支|分支(?:管理|历史|名|列表|合并|切换|状态)|版本库|仓库|提交|工作树|暂存|推送|拉取|合并冲突|变更记录|未提交|代码历史|(?:查看|检查|对比|列出|哪些|当前|本次).{0,6}(?:改动|变动|差异)|版本差异|回退|上个版本|检出|远端)/iu
 const office =
   /\b(?:docx?|pptx?|xlsx?|pdf|word|excel|powerpoint)\b|演示|文稿|表格|文档|幻灯片|工作簿|(?:撰写|新建|生成|写一?|一份|制作|汇总).{0,10}报告|附件|导出|生成.{0,4}(?:材料|总结|文件)/iu
 const run =
@@ -56,10 +56,12 @@ export function projectToolsForTurn(input: Tool[], turn: ChatEntry, local: boole
   if (!office.test(text) && !hint.research && (!hint.format || hint.format === 'files'))
     offer('office', '文稿、表格、演示、PDF', ['create_work', 'check_office'])
   if (!web.test(text)) offer('layout', '网页布局检查', ['check_layout'])
-  const executionRequest = text.replace(
-    /(?:不(?:要|能|用|必)|无需|禁止|避免|别|请勿)(?:再|自动|直接|调用|使用|通过|任何|系统|终端|程序|脚本|命令|运行|执行|测试|编译|构建|调试|shell|\s){1,12}/giu,
-    '',
-  )
+  const executionRequest = text
+    .replace(/(?:测试|回归)(?:文件|候选|位置|目录|入口|点|在哪|路径)/gu, '')
+    .replace(
+      /(?:不(?:要|能|用|必)|无需|禁止|避免|别|请勿)(?:再|自动|直接|调用|使用|通过|任何|系统|终端|程序|脚本|命令|运行|执行|测试|编译|构建|调试|shell|\s){1,12}/giu,
+      '',
+    )
   if (!run.test(executionRequest) && !python.test(text))
     offer('run', '项目运行与本机 Python', ['run_project', 'run_python_project'])
 
