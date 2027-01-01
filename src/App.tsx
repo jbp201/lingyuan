@@ -155,7 +155,10 @@ function Nav({ rail }: { rail: Rail }) {
   const threads = useTasks()
   const [menu, setMenu] = useState<string>()
   const [more, setMore] = useState(false)
-  useEffect(() => setMore(false), [page, thread])
+  useEffect(() => {
+    setMore(false)
+    setMenu(undefined)
+  }, [page, thread])
   const recent = newest(threads.filter((t) => !t.archived && (!t.workspace || t.pinned || t.origin))).sort(
     (a, b) => Number(!!b.pinned) - Number(!!a.pinned),
   )
@@ -314,7 +317,7 @@ function Nav({ rail }: { rail: Rail }) {
         </section>
         <nav className="side-nav">{showLink('settings')}</nav>
       </aside>
-      {t && <ThreadMenu t={t} close={() => setMenu(undefined)} />}
+      {t && <ThreadMenu key={t.id} t={t} close={() => setMenu(undefined)} />}
     </>
   )
 }
@@ -822,6 +825,7 @@ export function App() {
   const analysis = useAnalysis((s) => s.request)
   const { ready, error, scope: owner } = useStoreStatus()
   const page = useUI((s) => s.page)
+  const activeThread = useUI((s) => s.thread)
   const rail = useRail()
   const search = useUI((s) => s.search)
   const activeDialog = useUI((s) => s.activeDialog)
@@ -949,7 +953,11 @@ export function App() {
       <Nav rail={rail} />
       {isDesktop && <TrayActivity />}
       <div className="workspace-body">
-        <Top settingUp={settingUp} shortRail={rail.compact} />
+        <Top
+          key={JSON.stringify([owner, page, activeThread])}
+          settingUp={settingUp}
+          shortRail={rail.compact}
+        />
         <NoticeBanner />
         <main className="page-content">
           <Boundary key={page}>

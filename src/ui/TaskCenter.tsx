@@ -618,7 +618,7 @@ export default function TaskCenter() {
           }
         />
       )}
-      {selected && <ThreadMenu t={selected} close={() => details(undefined)} />}
+      {selected && <ThreadMenu key={selected.id} t={selected} close={() => details(undefined)} />}
       {sharingIds && <ShareHistory initial={sharingIds} close={() => transfer(undefined)} />}
     </Page>
   )

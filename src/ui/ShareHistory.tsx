@@ -55,8 +55,12 @@ export function ShareHistory({
       (!q || t.title.toLowerCase().includes(q) || t.entries.some((e) => e.text.toLowerCase().includes(q))),
   )
   const [limit, more] = useState(50)
+  const [review, reviewOnly] = useState(false)
+  const selected = review && ids.length > 0
+  const shown = selected ? available.filter((t) => picked.has(t.id)) : candidates.slice(0, limit)
+  const hidden = ids.length - shown.filter((t) => picked.has(t.id)).length
   const send = async () => {
-    if (submitting || !peer || !ids.length) return
+    if (submitting || !peer || !ids.length || hidden) return
     const owner = scope()
     problem('')
     const left = new Set(ids)
@@ -106,13 +110,15 @@ export function ShareHistory({
           <button
             className="btn primary"
             disabled={submitting || !ids.length || !peer}
-            onClick={() => void send()}
+            onClick={() => (hidden ? reviewOnly(true) : void send())}
           >
             {submitting ? (
               <>
                 <Spinner />
                 {count} / {ids.length}
               </>
+            ) : hidden ? (
+              <>核对已选 {ids.length} 条</>
             ) : (
               <>同步 {ids.length} 条</>
             )}
@@ -139,60 +145,93 @@ export function ShareHistory({
           </select>
         </Field>
       )}
-      <div className="ly-range-filter">
-        <div className="search-box">
-          <Search size={15} />
-          <input
-            type="search"
-            value={query}
-            placeholder="搜索本机对话"
-            onChange={(e) => {
-              set(e.target.value)
-              more(50)
-            }}
-          />
+      {!selected && (
+        <div className="ly-range-filter">
+          <div className="search-box">
+            <Search size={15} />
+            <input
+              type="search"
+              disabled={submitting}
+              value={query}
+              placeholder="搜索本机对话"
+              aria-label="搜索本机对话"
+              onChange={(e) => {
+                reviewOnly(false)
+                set(e.target.value)
+                more(50)
+              }}
+            />
+          </div>
+          {projects.length > 0 && (
+            <select
+              className="input"
+              aria-label="按项目选择"
+              disabled={submitting}
+              value={project}
+              onChange={(e) => {
+                reviewOnly(false)
+                group(e.target.value)
+                more(50)
+              }}
+            >
+              <option value="">所有项目</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
-        {projects.length > 0 && (
-          <select
-            className="input"
-            aria-label="按项目选择"
-            value={project}
-            onChange={(e) => {
-              group(e.target.value)
-              more(50)
+      )}
+      <div className="ly-range-select">
+        {selected ? (
+          <strong role="status">已选 {ids.length} 条</strong>
+        ) : (
+          <button
+            className="text-btn"
+            disabled={submitting}
+            onClick={() => {
+              reviewOnly(false)
+              mark(new Set(candidates.slice(0, 20).map((t) => t.id)))
             }}
           >
-            <option value="">所有项目</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
+            选中最近 20 条
+          </button>
         )}
-      </div>
-      <div className="ly-range-select">
         <button
           className="text-btn"
-          disabled={submitting}
-          onClick={() => mark(new Set(candidates.slice(0, 20).map((t) => t.id)))}
+          disabled={submitting || !ids.length}
+          onClick={() => {
+            reviewOnly(false)
+            mark(new Set())
+          }}
         >
-          选中最近 20 条
-        </button>
-        <button className="text-btn" disabled={submitting || !ids.length} onClick={() => mark(new Set())}>
           清空选择
         </button>
-        <small>
-          {ids.length} / {max}
-        </small>
+        <button
+          className="text-btn ly-range-review"
+          disabled={!ids.length || submitting}
+          aria-pressed={selected}
+          onClick={() => reviewOnly(!selected)}
+        >
+          {selected ? '返回列表' : '已选 ' + ids.length + ' / ' + max}
+        </button>
       </div>
-      <div className="ly-range-list">
-        {!candidates.length && <p>没有可选对话。已归档、仅本机、其他设备上的任务不会列在这里。</p>}
-        {candidates.slice(0, limit).map((t) => (
+      {hidden > 0 && (
+        <p role="status" className="footnote">
+          还有 {hidden} 条已选对话不在当前列表，先核对再同步。
+        </p>
+      )}
+      <div className="ly-range-list" key={selected ? 'chosen' : 'all'}>
+        {!shown.length && <p>没有可选对话。已归档、仅本机、其他设备上的任务不会列在这里。</p>}
+        {shown.map((t) => (
           <label key={t.id}>
             <input
               type="checkbox"
               checked={picked.has(t.id)}
+              aria-checked={picked.has(t.id)}
+              aria-label={t.title || '未命名对话'}
               disabled={submitting || (!picked.has(t.id) && ids.length >= max)}
               onChange={(e) => {
                 const next = new Set(picked)
@@ -207,17 +246,24 @@ export function ShareHistory({
                 {when(t.updated)} · {short(maskText(t.entries.at(-1)?.text || '处理中'), 48)}
               </small>
             </span>
-            {picked.has(t.id) && <Check size={15} />}
+            {picked.has(t.id) && (
+              <span className="ly-range-picked">
+                <Check aria-hidden size={14} />
+                已选
+              </span>
+            )}
           </label>
         ))}
-        {candidates.length > limit && (
+        {!selected && candidates.length > limit && (
           <button className="text-btn" onClick={() => more(limit + 50)}>
             查看更多
           </button>
         )}
       </div>
       <p className="footnote">
-        修改筛选会保留已勾选的任务。点「选中最近 20 条」会替换当前选择。请核对发送内容和目标设备。
+        {selected
+          ? '取消勾选可移出本次同步，不影响原对话。'
+          : '筛选保留勾选。点「已选」可核对全部。选中最近 20 条会替换当前选择。'}
       </p>
     </Modal>
   )

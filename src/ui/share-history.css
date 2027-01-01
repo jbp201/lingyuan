@@ -25,15 +25,41 @@
 }
 .ly-range-select {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 3px 14px;
   align-items: center;
   font-size: 13px;
   margin: 6px 0;
 }
-.ly-range-select small {
-  color: var(--muted);
+.ly-range-select .ly-range-review {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
+}
+.ly-range-select button[aria-pressed='true'] {
+  font-weight: 630;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ly-range-picked {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .ly-range-select button {
+    min-height: 44px;
+  }
+  .ly-range-select {
+    gap: 0 10px;
+  }
+  .ly-range-list label {
+    gap: 8px;
+    padding: 10px;
+  }
 }
 .ly-range-list {
   border: 1px solid var(--line);
