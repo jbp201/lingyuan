@@ -1,3 +1,15 @@
+.lyx-foot .lyx-paper-arrival {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  min-height: 38px;
+  color: var(--x-accent);
+  background: var(--x-tint);
+  font-size: 13px;
+  border-radius: 8px;
+  flex: none;
+}
 .lyx-paper-work {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

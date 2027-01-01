@@ -40,10 +40,12 @@ import { previewMath } from './typesetting'
 import { FormulaDialog, FootnoteDialog } from './FormulaDialog'
 import './paper.css'
 import { outlineOf } from './thesis/plan'
+import { paperOffsets } from './paper-offsets'
 
 const CreateDeck = lazy(() => import('../slides/CreateDeck'))
 const PosterEditor = lazy(() => import('../poster'))
 const ReviewDesk = lazy(() => import('./review/ReviewDesk'))
+
 const ThesisDialog = lazy(() => import('./thesis'))
 const CaptionDialog = lazy(() => import('./thesis/CaptionDialog'))
 const CrossReferences = lazy(() => import('./crossrefs'))
@@ -87,6 +89,16 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
   const [sync, setSync] = useState(true)
   const mode = narrow && pane === 'both' ? 'source' : pane
   const { text, references, citationStyle } = value
+  const offsets = useMemo(() => paperOffsets(text), [text])
+  const latestOffsets = useRef(offsets)
+  latestOffsets.current = offsets
+  const [arrival, arrive] = useState<{ line: number; from: number; to: number }>()
+  useEffect(() => {
+    if (!arrival) return
+    const timer = window.setTimeout(() => arrive(undefined), 6500)
+    return () => window.clearTimeout(timer)
+  }, [arrival])
+  useEffect(() => arrive(undefined), [text, id])
   const citations = useMemo(
     () => compileCitations(text, references, citationStyle),
     [text, references, citationStyle],
@@ -105,7 +117,9 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
   }
   const patch = (item: Partial<Paper>, group?: string) => change({ ...value, ...item }, group)
   const selection = (): [number, number] =>
-    area.current ? [area.current.selectionStart, area.current.selectionEnd] : [text.length, text.length]
+    area.current
+      ? [offsets.toSource(area.current.selectionStart), offsets.toSource(area.current.selectionEnd)]
+      : [text.length, text.length]
 
   useEffect(() => {
     const observer = new ResizeObserver(([size]) => setNarrow(size.contentRect.width < 780))
@@ -128,20 +142,27 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
     const frame = requestAnimationFrame(() => {
       const input = area.current
       if (!input) return
+      const start = offsets.toView(at),
+        stop = offsets.toView(end)
       if (matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true })
-      input.setSelectionRange(at, end)
-      revealOffset(input, at)
+      else {
+        const line = input.value.slice(0, start).split('\n').length
+        arrive({ line, from: start, to: stop })
+      }
+      input.setSelectionRange(start, stop)
+      revealOffset(input, start)
     })
     return () => cancelAnimationFrame(frame)
   }, [locator])
-  function focus(at: number, end = at, scroll = false) {
+  function focus(at: number, end = at, scroll = false, mapping?: ReturnType<typeof paperOffsets>) {
     if (mode === 'view') setPane('source')
     requestAnimationFrame(() => {
       const input = area.current
       if (!input) return
       input.focus()
-      input.setSelectionRange(at, end)
-      if (scroll) revealOffset(input, at)
+      const index = mapping ?? latestOffsets.current
+      input.setSelectionRange(index.toView(at), index.toView(end))
+      if (scroll) revealOffset(input, index.toView(at))
     })
   }
   function splice(start: number, end: number, insert: string, extra: Partial<Paper> = {}) {
@@ -150,10 +171,7 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
   }
   function revealReference(body: string, at: number, end: number) {
     close()
-    // A textarea exposes LF positions even if an older manuscript contains CRLF.
-    const offset = (n: number) =>
-      body.includes('\r\n') ? body.slice(0, n).replace(/\r\n/g, '\n').length : n
-    focus(offset(at), offset(end), true)
+    focus(at, end, true, paperOffsets(body))
   }
   function wrap(prefix: string, suffix: string, fallback: string) {
     const [a, b] = selection()
@@ -308,6 +326,7 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
             ref={area}
             className="lyx-manuscript"
             aria-label="文稿正文"
+            onPointerDown={() => arrive(undefined)}
             spellCheck={false}
             placeholder="输入正文或粘贴 Markdown"
             value={text}
@@ -352,9 +371,27 @@ export default function PaperEditor({ value, title, id, change, locator }: Edito
         )}
       </div>
       <div className="lyx-foot">
-        <span>
-          {count.toLocaleString()} 字词　{structure.length} 个标题　{pageStyles[value.style]}
-        </span>
+        {arrival ? (
+          <button
+            type="button"
+            className="lyx-paper-arrival"
+            onClick={() => {
+              const input = area.current
+              if (!input) return
+              input.focus({ preventScroll: true })
+              input.setSelectionRange(arrival.from, arrival.to)
+              revealOffset(input, arrival.from)
+              arrive(undefined)
+            }}
+          >
+            <span role="status">已定位到第 {arrival.line} 行</span>
+            <b>编辑</b>
+          </button>
+        ) : (
+          <span>
+            {count.toLocaleString()} 字词　{structure.length} 个标题　{pageStyles[value.style]}
+          </span>
+        )}
         {citations.unresolved.length ? (
           <button className="lyx-error" onClick={() => show('cite')}>
             待补题录 {citations.unresolved.length} 条
