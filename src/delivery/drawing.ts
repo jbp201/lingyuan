@@ -1,7 +1,7 @@
 import type { Tool } from '../engine'
 import type { FileSet } from './files'
 import { checkedFiles } from './files'
-import { verifyDrawing } from './vector-check'
+import { verifyDrawing, vectorAdvice } from './vector-check'
 
 export const drawingName = 'compose_svg'
 export type DrawingDraft = { set: FileSet; layers: string[]; width: number; height: number }
@@ -149,7 +149,12 @@ export function drawingTool(
       delivered = pending.finish
       return {
         text: pending.finish
-          ? '已交付 ' + layout.path + '，共 ' + layers.size + ' 层，SVG 可解码。'
+          ? '已交付 ' +
+            layout.path +
+            '，共 ' +
+            layers.size +
+            ' 层，SVG 可解码。' +
+            vectorAdvice(pending.bundle.files[0]?.text ?? '')
           : '已在本机保留可预览草稿。尺寸 ' +
             layout.width +
             '×' +

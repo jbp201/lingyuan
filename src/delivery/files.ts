@@ -292,11 +292,13 @@ export function newFileTool(receive: (output: FileSet) => void, vector?: VectorR
       const files = checkedFiles(args.files)
       let verification = ''
       if (vector && files.length === 1 && /\.svg$/iu.test(files[0].path)) {
-        const { verifyDrawing } = await import('./vector-check')
+        const { verifyDrawing, vectorAdvice } = await import('./vector-check')
         const checked = await verifyDrawing(files[0].text, vector, context.signal)
         files[0] = { ...files[0], text: checked.text }
         validateText(checked.text)
         if (checked.root) verification = [...checked.fixes, 'SVG 已通过解码检查'].join('、')
+        const tip = vectorAdvice(checked.text)
+        if (tip) verification += '。' + tip.replace(/。$/u, '')
       }
       return {
         summary:

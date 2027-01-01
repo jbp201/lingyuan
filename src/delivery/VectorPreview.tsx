@@ -1,82 +1,42 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Pause, Play, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  lazy,
+  Suspense,
+  type CSSProperties,
+} from 'react'
+import { Pause, Play, RotateCcw, ZoomIn, ZoomOut, ChevronLeft, ChevronRight, ScanLine } from 'lucide-react'
 import type { Source } from './files'
 import { titleOf } from './files'
 import { scope, toast, warn } from '../core/app'
-import { checkVector, svgNamespace } from './vector-check'
+import { checkVector } from './vector-check'
 import './vector-preview.css'
 
-// No scripts, navigation, requests, forms, external images or plug-ins. The
-// outer page uses the timeline APIs on this isolated, non-interactive view.
-const blank =
-  "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-src 'none'\"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}</style></head><body data-ly-drawing></body></html>"
-
-function controllable(root?: SVGSVGElement) {
-  if (!root || typeof SVGSVGElement === 'undefined') return false
-  if (
-    !root.hasAttribute('viewBox') &&
-    !['width', 'height'].every((k) => /^\d+(?:\.\d+)?(?:px)?$/u.test(root.getAttribute(k) ?? ''))
-  )
-    return false
-  const elements = root.querySelectorAll('*')
-  if (elements.length > 6000) return false
-  for (const el of [root, ...elements]) {
-    if (
-      el.namespaceURI !== svgNamespace ||
-      /^(?:script|foreignObject|a|iframe|object|image|feImage|audio|video|handler|discard)$/iu.test(
-        el.localName,
-      )
-    )
-      return false
-    if (el.localName === 'style' && /@import|@font-face|url\(\s*['"]?[^#'"\s]/iu.test(el.textContent || ''))
-      return false
-    for (const attr of el.attributes) {
-      if (/^on|^(?:base|tabindex|accesskey|autofocus)$/iu.test(attr.localName)) return false
-      if (attr.localName === 'href' && !/^#[^\s]+$/u.test(attr.value)) return false
-      if (attr.localName === 'attributeName' && /href|^on|base|style|tabindex|accesskey/iu.test(attr.value))
-        return false
-    }
-  }
-  return true
+import { blank, controllable, createPlayer, pictureRatio, setPlayback, type Motion } from './vector/player'
+import { interval, limit, type Range } from './vector/time'
+import type { Spot } from './vector/audit'
+const Panel = lazy(() => import('./vector/Panel'))
+export type VectorState = {
+  time?: number
+  open?: boolean
+  range?: Range
+  running?: boolean
+  loop?: boolean
 }
-
-type Motion = { root: SVGSVGElement; doc: Document }
-function pictureRatio(root: SVGSVGElement | undefined) {
-  if (!root) return 1.5
-  const box = root.viewBox?.baseVal
-  if (box?.width > 0 && box.height > 0) return box.width / box.height
-  const width = parseFloat(root.getAttribute('width') ?? '')
-  const height = parseFloat(root.getAttribute('height') ?? '')
-  return Number.isFinite(width / height) && width > 0 && height > 0 ? width / height : 1.5
-}
-
-function timelineEnd(root: SVGSVGElement) {
-  let end = 10
-  for (const el of root.querySelectorAll('animate,animateMotion,animateTransform,set')) {
-    const length = /^(\d+(?:\.\d+)?)(?:s)?$/.exec(el.getAttribute('dur') || '')
-    if (length) end = Math.max(end, Math.min(120, Math.ceil(Number(length[1]))))
-  }
-  for (const a of root.ownerDocument.getAnimations()) {
-    const duration = a.effect?.getTiming().duration
-    if (typeof duration === 'number' && Number.isFinite(duration))
-      end = Math.max(end, Math.min(120, Math.ceil(duration / 1000)))
-  }
-  return end
-}
-function setPlayback(motion: Motion, play: boolean, seek?: number) {
-  const { root, doc } = motion
-  if (!play) root.pauseAnimations()
-  if (seek !== undefined) root.setCurrentTime(seek)
-  for (const a of doc.getAnimations()) {
-    if (seek !== undefined) a.currentTime = seek * 1000
-    if (!play) a.pause()
-    else if (a.playState === 'paused') a.play()
-  }
-  if (play) root.unpauseAnimations()
-  return Math.max(0, root.getCurrentTime())
-}
-
-export default function VectorPreview({ file, source }: { file: Source; source: () => void }) {
+export default function VectorPreview({
+  file,
+  source,
+  revise,
+  memory,
+}: {
+  file: Source
+  source: (spot?: Spot) => void
+  revise?: (message: string) => void
+  memory?: VectorState
+}) {
   const check = useMemo(() => checkVector(file.text), [file.text])
   const supports = useMemo(() => check.animated && controllable(check.root), [check])
   const [url, setUrl] = useState('')
@@ -84,8 +44,10 @@ export default function VectorPreview({ file, source }: { file: Source; source: 
   const [wide, enlarge] = useState(false)
   const [ready, loaded] = useState(false)
   const [save, saving] = useState(false)
-  const [running, run] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [at, position] = useState(0)
+  const [running, run] = useState(
+    () => memory?.running ?? !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  const [at, position] = useState(memory?.time ?? 0)
   const [end, duration] = useState(10)
   const view = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -100,38 +62,89 @@ export default function VectorPreview({ file, source }: { file: Source; source: 
     setUrl(href)
     return () => URL.revokeObjectURL(href)
   }, [check.text])
+  const [opened, toggle] = useState(!!memory?.open)
+  const [range, select] = useState<Range>(memory?.range ?? { start: 0, end: 4 })
+  const [loop, repeat] = useState(!!memory?.loop)
+  const [problem, trouble] = useState('')
+  const snapshot = useRef({ opened, running, range, loop, at })
+  snapshot.current = { opened, running, range, loop, at }
+  useLayoutEffect(
+    () => () => {
+      if (!memory || !player.current) return
+      const state = snapshot.current
+      memory.time = state.at
+      try {
+        memory.time = player.current.root.getCurrentTime()
+      } catch {
+        /* removed frame */
+      }
+      memory.open = state.opened
+      memory.running = state.running
+      memory.range = state.range
+      memory.loop = state.loop
+    },
+    [memory],
+  )
   function load(frame: HTMLIFrameElement) {
     if (!check.root || !supports) return
-    const doc = frame.contentDocument
-    if (!doc?.body?.hasAttribute('data-ly-drawing')) return
     try {
-      const node = doc.importNode(check.root, true)
-      if (!node.hasAttribute('viewBox'))
-        node.setAttribute(
-          'viewBox',
-          '0 0 ' + parseFloat(node.getAttribute('width')!) + ' ' + parseFloat(node.getAttribute('height')!),
-        )
-      node.style.setProperty('width', '100%', 'important')
-      node.style.setProperty('height', '100%', 'important')
-      node.style.setProperty('display', 'block', 'important')
-      node.style.setProperty('overflow', 'hidden', 'important')
-      doc.body.replaceChildren(node)
-      player.current = { root: node, doc }
-      position(setPlayback(player.current, running, 0))
-      duration(timelineEnd(node))
+      const active = createPlayer(frame, check.root)
+      if (!active) return
+      player.current = active
+      position(setPlayback(active, running, at))
+      const hint = interval(active.root)
+      if (!memory?.range) select({ ...hint, end: Math.min(hint.end, hint.start + 4) })
+      duration(Math.max(0.01, hint.end, at, memory?.range?.end ?? 0))
       loaded(true)
     } catch {
       player.current = null
-      doc.body.replaceChildren()
+      frame.contentDocument?.body?.replaceChildren()
       loaded(false)
     }
   }
   function move(play: boolean, seek?: number) {
     if (!player.current) return
-    const time = setPlayback(player.current, play, seek)
-    if (!play && seek === undefined) duration((last) => Math.max(last, Math.ceil(time / 10) * 10))
-    position(time)
-    run(play)
+    try {
+      const value = setPlayback(player.current, play, seek === undefined ? undefined : Math.max(0, seek))
+      position(value)
+      duration((previous) => Math.max(previous, value))
+      run(play)
+    } catch {
+      trouble('此文件暂时无法控制时间，请重新预览。')
+      run(false)
+    }
+  }
+  useEffect(() => {
+    if (!ready || !running || (!loop && !opened) || !player.current) return
+    const active = player.current
+    let id = 0,
+      last = 0
+    function tick(now: number) {
+      if (!document.hidden && active.root.isConnected) {
+        let n = active.root.getCurrentTime()
+        if (loop && (n >= range.end || n < range.start - 0.001)) {
+          n = setPlayback(active, true, range.start)
+        }
+        if (now - last > 110) {
+          position(n)
+          duration((previous) => (n > previous ? Math.ceil(n + 1) : previous))
+          last = now
+        }
+      }
+      id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [opened, loop, range, running, ready])
+  function change(next: Range, play: boolean) {
+    select(next)
+    repeat(play)
+    duration((previous) => Math.max(previous, next.end))
+    if (play) move(true, next.start)
+  }
+  function jump(time: number) {
+    repeat(false)
+    move(false, Math.min(time, Math.max(end, limit)))
   }
   async function saveRepair() {
     if (save) return
@@ -159,7 +172,7 @@ export default function VectorPreview({ file, source }: { file: Source; source: 
       <div className="ly-vector-error" role="status">
         <strong>暂时无法显示 SVG</strong>
         <p>{check.error || '请检查文件是否完整，以及画布尺寸是否正确。'}</p>
-        <button type="button" className="text-btn" onClick={source}>
+        <button type="button" className="text-btn" onClick={() => source()}>
           检查源码
         </button>
       </div>
@@ -168,6 +181,7 @@ export default function VectorPreview({ file, source }: { file: Source; source: 
     <div
       className="ly-vector"
       data-zoom={wide}
+      data-inspect={opened}
       style={{ '--ly-ratio': pictureRatio(check.root) } as CSSProperties}
     >
       <div className="ly-vector-view" ref={view}>
@@ -193,28 +207,89 @@ export default function VectorPreview({ file, source }: { file: Source; source: 
             <button type="button" onClick={() => move(!running)}>
               {running ? <Pause size={15} /> : <Play size={15} />} {running ? '暂停' : '播放'}
             </button>
-            <button type="button" aria-label="从头播放" title="从头播放" onClick={() => move(true, 0)}>
+            <button
+              type="button"
+              aria-label="从头播放"
+              title="从头播放"
+              onClick={() => {
+                repeat(false)
+                move(true, 0)
+              }}
+            >
               <RotateCcw size={16} />
             </button>
           </>
+        )}
+        {check.root && (
+          <button
+            type="button"
+            className="ly-vector-check"
+            aria-expanded={opened}
+            onClick={() => {
+              if (opened) repeat(false)
+              toggle(!opened)
+            }}
+          >
+            <ScanLine size={15} />
+            检查
+          </button>
         )}
         <button type="button" className="ly-vector-zoom" onClick={() => enlarge(!wide)}>
           {wide ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
           {wide ? '适应窗口' : '放大两倍'}
         </button>
       </div>
-      {ready && !running && (
+      {ready && (!running || opened) && (
         <div className="ly-vector-seek">
+          <button
+            type="button"
+            aria-label="后退 1/30 秒"
+            title="后退 1/30 秒"
+            onClick={() => jump(Math.max(0, at - 1 / 30))}
+            disabled={at <= 0}
+          >
+            <ChevronLeft size={15} />
+          </button>
           <input
             aria-label="画面时间，秒"
             type="range"
             min="0"
             max={end}
+            step="0.001"
             value={at}
-            step="0.05"
-            onChange={(e) => move(false, e.currentTarget.valueAsNumber)}
+            onChange={(e) => jump(e.currentTarget.valueAsNumber)}
           />
-          <output>{at.toFixed(2)} 秒</output>
+          <button
+            type="button"
+            aria-label="前进 1/30 秒"
+            title="前进 1/30 秒"
+            onClick={() => jump(at + 1 / 30)}
+          >
+            <ChevronRight size={15} />
+          </button>
+          <output>{at.toFixed(3)} 秒</output>
+        </div>
+      )}
+      {opened && check.root && (
+        <Suspense fallback={<span className="ly-vector-note">准备核对…</span>}>
+          <Panel
+            root={check.root}
+            text={file.text}
+            motion={(ready && player.current) || undefined}
+            animated={check.animated}
+            playing={running}
+            loop={loop}
+            range={range}
+            change={change}
+            jump={jump}
+            source={source}
+            revise={revise}
+          />
+        </Suspense>
+      )}
+      {problem && (
+        <div role="alert" className="ly-vector-note">
+          {problem}
         </div>
       )}
       {!!check.fixes.length && (

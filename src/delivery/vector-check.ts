@@ -1,6 +1,18 @@
 import type { VectorRequest } from './file-intent'
+import { advice, inspect } from './vector/audit'
 
 export const svgNamespace = 'http://www.w3.org/2000/svg'
+
+/** Optional local guidance only. No element insertion, network, file
+ * changes or new delivery condition, even for partial legacy sources. */
+export function vectorAdvice(text: string): string {
+  try {
+    const parsed = checkVector(text)
+    return parsed.root ? advice(inspect(parsed.root, text)) : ''
+  } catch {
+    return ''
+  }
+}
 
 type Fix = '移除代码围栏' | '补齐命名空间' | '修复文本转义'
 export type VectorCheck = {

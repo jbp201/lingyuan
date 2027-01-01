@@ -87,6 +87,7 @@ export function FileSetCard({
   const [active, wait] = useState(false)
   const [changes, review] = useState<ProjectReview>()
   const [revising, revise] = useState(false)
+  const [svgEdit, editSvg] = useState<{ owner: string; path: string; text: string; thread: string }>()
   const [pageRequests, storeRequest] = useState<ReadonlyMap<string, string>>(new Map())
   const [generation, reopen] = useState(0)
   const [arranging, organize] = useState(false)
@@ -295,11 +296,54 @@ export function FileSetCard({
                 }}
               />
             ) : (
-              <OutputPreview key={preview.path} file={preview} all={files} />
+              <OutputPreview
+                key={preview.path}
+                file={preview}
+                all={files}
+                revise={
+                  runId &&
+                  origin?.state === 'done' &&
+                  !thread.origin &&
+                  ui().thread === thread.id &&
+                  files.some((f) => f.path === preview.path && f.text === preview.text) &&
+                  /\.svg$/iu.test(preview.path)
+                    ? (text) => editSvg({ owner: scope(), thread: thread.id, path: preview.path, text })
+                    : undefined
+                }
+              />
             )}
           </Suspense>
         </Modal>
       )}
+      {svgEdit &&
+        preview &&
+        svgEdit.path === preview.path &&
+        runId &&
+        !thread.origin &&
+        svgEdit.thread === thread.id &&
+        ui().thread === thread.id &&
+        svgEdit.owner === scope() && (
+          <Suspense fallback={<Spinner />}>
+            <ChooseSources
+              thread={thread}
+              choices={[{ entry: runId, set }]}
+              close={() => editSvg(undefined)}
+              page={{
+                owner: svgEdit.owner,
+                path: svgEdit.path,
+                stale:
+                  origin?.state !== 'done' ||
+                  !files.some((f) => f.path === preview.path && f.text === preview.text),
+                requirement: svgEdit.text,
+                edit: (text) => editSvg({ ...svgEdit, text }),
+                complete: () => {
+                  editSvg(undefined)
+                  show(undefined)
+                },
+              }}
+            />
+          </Suspense>
+        )}
       {changes && (
         <Suspense fallback={<Spinner />}>
           <InspectChanges {...changes} close={() => review(undefined)} />

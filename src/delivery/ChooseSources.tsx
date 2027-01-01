@@ -47,6 +47,7 @@ export default function ChooseSources({
   }))
   const { binding } = useConversationModel(thread)
   const choice = choices[index]
+  const svg = !!page && /\.svg$/iu.test(page.path)
   const { set } = choice
   const available = useMemo(() => selectedFocus(page?.focus, paths), [page?.focus, paths])
   const focus = withPosition ? available : undefined
@@ -95,7 +96,7 @@ export default function ChooseSources({
         const file = sourceAttachment(original.owner, thread, choice, paths, focus)
         const current = originalFiles(original.owner, threadById(thread.id), file)
         if (page && (page.stale || !sameFiles(current, set)))
-          throw Error('预览版本已变化，请从原消息重新打开网页核对。')
+          throw Error('预览版本已变化，请从原消息重新打开文件核对。')
         if (ui().attachments.some((f) => f.sourceVersion && f.id !== file.id))
           throw Error('请每次修改一组源文件。')
         if (
@@ -110,10 +111,11 @@ export default function ChooseSources({
           )
         )
           throw Error('草稿中已有其他版本的附件，请先在原对话核对。')
-        selected(file)
         const message = page?.requirement.trim()
           ? original.draft + (original.draft ? '\n\n' : '') + page.requirement
           : original.draft
+        if (page && message.length > 60000) throw Error('合并后的草稿超过 60,000 字符，请先精简要求。')
+        selected(file)
         show({
           mode: ui().mode === 'execute' ? 'execute' : 'auto',
           web: 'off',
@@ -137,9 +139,11 @@ export default function ChooseSources({
       close={close}
       extra={page ? 'ly-choose-sources ly-site-review' : 'ly-choose-sources'}
       hint={
-        page
-          ? '请检查勾选文件的完整源码。预览时输入的值不会带入，修改后生成新副本，原件保留。'
-          : '从这一版生成新副本。未选文件原样保留，不会改动电脑文件夹或运行程序。'
+        svg
+          ? '请核对当前 SVG 的完整源码和修改要求。只放入本机草稿，发送后再由模型修订新副本。'
+          : page
+            ? '请检查勾选文件的完整源码。预览时输入的值不会带入，修改后生成新副本，原件保留。'
+            : '从这一版生成新副本。未选文件原样保留，不会改动电脑文件夹或运行程序。'
       }
       foot={
         <>
