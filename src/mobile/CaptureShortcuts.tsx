@@ -60,7 +60,7 @@ export function AlbumInput({
         const target = pending.current
         pending.current = undefined
         const files = Array.from(e.currentTarget.files ?? [])
-        if (target && files.length) presentPhotos(target, files)
+        if (target && files.length) presentPhotos(target, files, undefined, !!camera)
         if (!usePhoto.getState().frame) e.currentTarget.value = ''
       }}
     />

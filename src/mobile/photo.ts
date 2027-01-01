@@ -5,7 +5,7 @@ import type { UiState } from '../core/types'
 
 type Destination = Pick<UiState, 'page' | 'thread' | 'project' | 'draft' | 'attachments' | 'nextWorkspace'>
 export type PhotoTarget = Destination & { owner: string; fresh: boolean; revision: number }
-export type Frame = PhotoTarget & { key: string; takeFiles: () => File[]; issue?: string }
+export type Frame = PhotoTarget & { key: string; takeFiles: () => File[]; issue?: string; camera?: boolean }
 export const usePhoto = create<{ frame?: Frame; capturing: boolean }>(() => ({ capturing: false }))
 const set = usePhoto.setState
 let revision = 0
@@ -49,7 +49,7 @@ export function currentPhoto(target: PhotoTarget) {
   )
 }
 
-export function presentPhotos(target: PhotoTarget, files: File[], issue?: string) {
+export function presentPhotos(target: PhotoTarget, files: File[], issue?: string, camera = false) {
   if (!currentPhoto(target)) {
     if (target.revision === revision && target.owner === scope())
       toast('对话或草稿已切换，照片没有加入。请在目标对话里重新选择。', 'alert')
@@ -63,7 +63,7 @@ export function presentPhotos(target: PhotoTarget, files: File[], issue?: string
     files = []
     return pending
   }
-  set({ frame: { ...target, key: id(), takeFiles, issue } })
+  set({ frame: { ...target, key: id(), takeFiles, issue, camera } })
 }
 
 async function foreground() {
@@ -108,7 +108,7 @@ export async function takePhoto(fresh = false) {
     if (document.hidden) await foreground()
     if (!currentPhoto(target) || document.hidden) return
     const file = await capturePhoto()
-    if (file) presentPhotos(target, [file])
+    if (file) presentPhotos(target, [file], undefined, true)
   } catch (e) {
     presentPhotos(target, [], e instanceof Error ? e.message : '请重试或从相册选择。')
   } finally {

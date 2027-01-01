@@ -75,7 +75,7 @@ export function usePhotoBatch(frame: Frame) {
     }
   }
 
-  function add(files: File[], replace = false) {
+  function add(files: File[], replace = false, camera = false) {
     if (!files.length || !isHere()) return
     const left = maxPhotos - photos.length
     if (!replace && files.length > left) {
@@ -94,6 +94,7 @@ export function usePhotoBatch(frame: Frame) {
         step(i)
         try {
           const item = await picture(file, signal)
+          if (camera) item.captured = true
           signal.throwIfAborted()
           if (!isHere()) return
           if (replace && photo) {
@@ -138,7 +139,7 @@ export function usePhotoBatch(frame: Frame) {
     window.addEventListener('lingyuan:scope-leave', abort)
     let mounted = true
     queueMicrotask(() => {
-      if (mounted && isHere()) add(frame.takeFiles())
+      if (mounted && isHere()) add(frame.takeFiles(), false, frame.camera)
     })
     return () => {
       mounted = false
@@ -156,6 +157,7 @@ export function usePhotoBatch(frame: Frame) {
         signal.throwIfAborted()
         if (!file || !isHere()) return
         const item = await picture(file, signal)
+        item.captured = true
         signal.throwIfAborted()
         if (!isHere()) return
         if (replace && photo)
@@ -192,7 +194,7 @@ export function usePhotoBatch(frame: Frame) {
     setPhotos((old) =>
       old.map((item) =>
         item.id === original.id
-          ? { ...result, selected: only || item.selected }
+          ? { ...result, captured: item.captured, selected: only || item.selected }
           : only
             ? { ...item, selected: false }
             : item,
@@ -408,11 +410,14 @@ export function usePhotoBatch(frame: Frame) {
       fail(undefined)
       return
     }
-    if (photos.length > 1 || photos.some((item) => item.edited))
+    const singleShot = photos.length === 1 && photo?.captured
+    if (singleShot || photos.length > 1 || photos.some((item) => item.edited))
       ask({
-        title: '放弃本次整理？',
-        detail: '还没有加入草稿的照片和校对文字不会保留。相册原图和旧草稿不变。',
-        action: '放弃整理',
+        title: singleShot ? '放弃刚拍的照片？' : '放弃本次整理？',
+        detail: singleShot
+          ? '还没有加入草稿。退出后灵元不会保留这张照片和校对文字，旧草稿不变。'
+          : '还没有加入草稿的照片和校对文字不会保留。相册原图和旧草稿不变。',
+        action: singleShot ? '放弃照片' : '放弃整理',
         proceed: closePhoto,
       })
     else closePhoto()

@@ -18,6 +18,8 @@ export type Picture = {
   height: number
   thumb: string
   selected: boolean
+  /** Temporary camera result, not a file the user can pick again from the album. */
+  captured?: boolean
   cropped?: boolean
   masked?: boolean
   words?: string
