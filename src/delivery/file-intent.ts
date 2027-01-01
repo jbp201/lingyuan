@@ -101,7 +101,7 @@ export function layeredDrawing(user: ChatEntry) {
   return (
     (!user.goal ||
       (user.goal.target === 'files' && (!user.goal.file || /\.svg$/iu.test(user.goal.file)))) &&
-    (user.composerMode === 'auto' || (!!user.goal && user.composerMode === 'execute')) &&
+    (user.composerMode === 'auto' || user.composerMode === 'execute') &&
     standaloneDrawing(user) &&
     requestedVector(user) === 'animation'
   )

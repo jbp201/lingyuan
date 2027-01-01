@@ -37,8 +37,9 @@ function inert(): never {
  * A recent fixed-size receipt already includes its tool declarations. */
 export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   const tools = progressTools(u)
-  const drawing = !!t.workspace && !t.origin && separateCanvas(u)
-  if (drawing) tools.push(drawingTool(inert))
+  const canDraw = !!t.workspace && !t.origin && separateCanvas(u)
+  const drawing = canDraw && (u.composerMode === 'auto' || !!u.goal)
+  if (canDraw) tools.push(drawingTool(inert))
   if (!drawing && mayOfferTasks(t, u)) tools.push({ ...taskSchema, execute: inert })
   let guidance = 0
   if (!drawing && offerCases(t, u)) guidance += caseOverhead

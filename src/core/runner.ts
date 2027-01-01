@@ -1171,7 +1171,10 @@ async function run(
     user.mode !== 'chat'
       ? currentWorkspace
       : undefined
-  const inChatCanvas = !!boundWorkspace && !windowTask && !thread.origin && separateCanvas(user)
+  const newDrawing = !!boundWorkspace && !windowTask && !thread.origin && separateCanvas(user)
+  // In explicit execution mode retain the existing project tools. A new
+  // standalone drawing can use layers without granting or performing a write.
+  const inChatCanvas = newDrawing && (user.composerMode === 'auto' || !!user.goal)
   const work = inChatCanvas ? undefined : boundWorkspace
   const artifacts: NonNullable<ChatEntry['artifacts']> = []
   const papers = paperRecorder(runId)
@@ -1572,7 +1575,7 @@ async function run(
     if (canDeliver) {
       let latestCopy: FileSet | undefined
       const vector = requestedVector(user)
-      animation = inChatCanvas || (!work && !thread.workspace && !windowTask && layeredDrawing(user))
+      animation = newDrawing || (!work && !thread.workspace && !windowTask && layeredDrawing(user))
       tools.push(
         newFileTool((item) => {
           if (!current() || control.signal.aborted) throw Error('任务已经结束。')
@@ -1769,7 +1772,7 @@ async function run(
           ? replyDirection(user.onlyReply)
           : context.filter(Boolean).join('\n\n'),
         maxRounds: goal?.limit ?? 18,
-        ...(animation && goal?.target === 'files' && { finalDrawing: true }),
+        ...(animation && !work && { finalDrawing: true }),
         maxOutputTokens: fileOutputLimit(user, route),
         maxToolCalls: 42,
         stream: true,
@@ -1812,6 +1815,11 @@ async function run(
                 drawing ||
                 artifacts.length ||
                 !last ||
+                (work &&
+                  history.some(
+                    (step) =>
+                      !['create_files', 'compose_svg', 'update_progress', 'load_skill'].includes(step.name),
+                  )) ||
                 last.status !== 'success' ||
                 last.reference !== 'files:' + item.id ||
                 !['create_files', 'compose_svg'].includes(last.name) ||

@@ -151,7 +151,10 @@ export function taskHint(input: string): TaskHint {
     !explain &&
     (!!target ||
       createPattern.test(text) ||
-      (format === 'files' && /^(?:请|麻烦)?画(?=.{1,80}\bsvg\b)/iu.test(text)) ||
+      (format === 'files' &&
+        /^(?:(?:请|麻烦)?画|(?:please\s+)?(?:draw|animate|illustrate)\b)(?=.{0,120}\bsvg\b)/iu.test(
+          text,
+        )) ||
       (!!format &&
         /(?:准备|来一|来份|来个|搞个|搞一|搞份|给我|需要|我要|想要|帮我|\.pptx|\.docx|\.xlsx)/iu.test(
           text,
