@@ -30,6 +30,14 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.18 的完成提醒、办公清单与正文修订
+
+参考 [DeepSeek Harness 的会话阅读设计](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/.agents/notes/archived/feature/2026-10-23-session-reading-memory.zh.md)区分自然阅读和主动提醒。灵元将标记保存在当前设备，在窗口可见且聚焦、消息实际进入阅读区域后确认。切窗、浏览历史、从搜索结果进入、对话菜单遮住结果、同设备从两个通道收到同一进度均单独验证。设备之间不广播已读状态。
+
+- [多份办公文件](delivery-goal.md)按当前任务的成功操作、作品标识和类型判断，不按文件名或回复文字猜算。使用受控回包观察一次补齐、拒绝、作品被删除、等待用户补答和同轮重复申请。没有新增默认模型调用。清单内的多轮请求仍按服务计费。
+- 开发版分别用 DeepSeek Flash 和 GPT-PRO 组的 Astra 制作「旧书新读」三份文件。两次都调用一次计算、三次生成和三次文件检查。独立解包六份原件，Word 正文的分区数值、Excel 的 B2 至 B4 和 B5 合计公式、三页演示中第二页的原生表相符。该例仅核对指定数字与结构。
+- [正文修订](manuscript-diff.md)在本机另建文字副本，保留 Word 插入、删除及段落标记。18 组自建文稿分别接受、拒绝全部后，36 次独立回读与对应原文一致。另核对仅接受一处修改以及窄屏导出。没有在 Microsoft Word 中逐版本验证显示效果。隐藏修订仍会保留删文。
+
 ### 4.17 的单次思考与本机用例
 
 [DeepSeek Harness 的推理强度设计](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/.agents/notes/archived/architecture/2026-07-24-adapter-owned-reasoning-effort-capabilities.zh.md)把能力列表交由模型适配器声明。灵元这次着重区分对话设置和单条消息选择。参考 [DeepSeek 的思考模式说明](https://api-docs.deepseek.com/guides/thinking_mode/)保留同一轮中模型继续使用工具所需的上下文。不同兼容接口对档位的解释可能不同，灵元无法仅从一个模型名推断所有实际支持的档位。

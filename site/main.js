@@ -7,6 +7,10 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  offerBundle:{"title":"一份要求，\n几种交付格式。","text":"在对话里写清要做的几份材料，点「按清单交付」核对格式和请求上限。也可以照常发送。","type":"Word　Excel　PPT","alt":"输入框里出现三份文件的清单入口","article":"delivery-goal","asset":"office-bundle-entry.png"},
+  bundleOptions:{"title":"先选要交的，\n再逐项核对。","text":"可以选择两到四种格式。不想再提醒模型补做时，关掉「补齐缺少的文件」。","type":"文件　文档　清单","alt":"手机的交付目标勾选 Word、Excel 和 PPT","article":"delivery-goal","asset":"office-bundle-choose.png"},
+  trackedWord:{"title":"两版文稿，\n一份修订副本。","text":"对照旧稿后，导出可在 Word 中逐条接受或拒绝的文字修订。副本保留删文，分享前请核对。","type":"文档　修改　审阅","alt":"文稿副本列出两个版本，显示核对结果和删文提醒","article":"manuscript-diff","asset":"tracked-word.png"},
+  markLater:{"title":"稍后再看，\n留个提醒。","text":"在对话选项中标为未读。切回应用或翻看旧消息时，手动标记会保留到下次进入并看到新回复。","type":"消息　任务　未读","alt":"对话选项中可以直接标为未读","article":"turn-outline","asset":"read-later-mark.png"},
   effortOnce:{"title":"只给下一条，\n换个思考档位。","text":"在对话或项目助手里选「仅下一条」和所需档位。发送或排队后恢复原来的设置。","type":"单次　模型　队列","alt":"思考强度面板提示本次发送或排队后恢复深入档位","article":"accounts","asset":"effort-once.png"},
   moduleCheck:{"title":"给函数几组输入，\n逐例核对结果。","text":"选择 JavaScript 或 TypeScript 的命名导出，检查参数数组和预期值。可先核对草稿，无需改动项目原文件。","type":"编程　函数　用例","alt":"阅读积分函数的三组参数与预期值","article":"module-cases","asset":"module-check.png"},
   checkReplay:{"title":"改好后，\n用原来的条件再试。","text":"在运行记录里选择「核对后复测」。展开结果可以看本机收到的值。原来的记录单独保留。","type":"草稿　复测　结果","alt":"窄屏下本机用例新草稿三例通过，原有两例通过","article":"module-cases","asset":"module-replay.png"},
@@ -160,7 +164,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','effortOnce','moduleCheck','marketMotion','sourceCheck','migrateChats','selectFields'])
+const highlights=new Set(['offerBundle','trackedWord','moduleCheck','effortOnce','askSide','sourceCheck','selectFields'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
