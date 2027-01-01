@@ -30,6 +30,12 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.11 的实际复核
+
+- 对照 [文件读取的观察策略](https://github.com/deepseek-ai/deepseek-harness/tree/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs) 与 [DeepSeek 图片输入](https://api-docs.deepseek.com/guides/vision/)，把项目目录授权和图片发送分开。使用同一份自制路线图，在官方 DeepSeek Flash 与站点 Astra 各收到一次看图请求。两者都在接收核准副本后答对两个区域、入口和时间。后续清除用模拟的多轮工具请求另行检查。
+- 使用有多余逗号的配置文件，让 DeepSeek Flash 按顺序改标签并依据保存回执处理。先收到第 5 行语法提示，随后重读、修正并重新检查。新文件能被本机 JSON 解析器读取，原字段值和无关文件未变化。一次功能测试不能推断任意程序正确，静态语法提示也不替代运行测试。
+- 按 [Android 版本规则](https://developer.android.com/studio/publish/versioning) 使用构建号比较安装包。离线时仍能显示本机版本。普通重发和失败恢复分别处理，带文件的重发先显示清单，轻量捷径只面向尚无成果且没有敏感操作的独立文件请求。
+
 ### 绘图失败的复核方法
 
 使用同一个站点分组、模型和思考强度制作包含脚踏、车轮和滚动背景的独立动画。一次长响应可以在拿到 HTTP 200 以后再收到失败事件，因此按模型结束事件、工具回执、本地文件和实际预览四项分别检查。仅增大输出额度没有解决这次故障。分层版本在一次同条件对照中经过四个完整的图层调用交付了可播放的文件。这是一项功能验证，未据此估算全部模型的成功率。

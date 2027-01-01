@@ -7,6 +7,9 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  imageScope:{"title":"只给模型看，\n你选中的那一块。","text":"在本机检查文件和接收模型，裁切或遮住敏感内容。确认的图片副本只随下一次模型请求发送。","type":"项目　图片　遮挡","alt":"电脑端查看路线图，遮住中间的标注，等待确认是否提供这份副本","article":"project-images","asset":"review-project-pic.png"},
+  afterEdit:{"title":"保存之后，\n直接跳到出错处。","text":"项目助手写入后，会在本机检查小份源码和配置。查看变更时点行列号就能定位。语法问题和写入结果分别记录。","type":"代码　语法　定位","alt":"三份文件已写入，TypeScript 的第一行第二十列有语法提示","article":"coding","asset":"edit-syntax.png"},
+  retryPhone:{"title":"带了哪些附件，\n点重发前一眼看清。","text":"安卓会列出原要求、文件名、联网情况和当前方案。可选择重新编辑，或取消并返回原来的位置。","type":"手机　重试　附件","alt":"安卓用户准备重发读书会问题，可以看到两份附件与联网提示","article":"chat-files","asset":"phone-retry-check.png"},
   motionLayers:{"title":"看到画面，再接着画。","text":"独立 SVG 动画可以分层生成。预览时暂停、拖动时间或放大检查。遇到中断，可把已保留的画面放回输入框继续绘制。","type":"SVG　动画　续绘","alt":"在预览中暂停鹈鹕骑自行车的 SVG 动画，检查踏板和车轮的位置","article":"svg-animation","asset":"motion-layers.png"},
   editBeside:{"title":"在对话旁边，\n直接改这一行。","text":"打开项目文件就能编辑。侧栏与编程台共用草稿，保存前可查看差异。磁盘版本变化时，先核对再保存。","type":"代码　草稿　保存","alt":"项目侧栏编辑计分脚本，未保存状态与文件名同时可见","article":"project-preview","asset":"edit-beside-chat.png"},
   formNext:{"title":"把内容填进正确的字段。","text":"Windows 版在操作前显示目标位置和拟填写内容。同页多个字段可以共用刚核对过的控件位置，每次写入都能单独决定。","type":"窗口　位置　确认","alt":"电脑操作确认卡标出课程活动地点的输入框位置和准备填写的文字","article":"computer","asset":"confirm-field.png"},
@@ -132,7 +135,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','suggestSkills','stackTables','motionLayers','editBeside','formNext','checkRefs'])
+const highlights=new Set(['askSide','suggestSkills','stackTables','motionLayers','imageScope','afterEdit','checkRefs'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
