@@ -7,6 +7,11 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  sourcePassage:{"title":"引用一句话，\n回到它的上下文。","text":"给长文件开启按需查阅，模型先读开头，再查找关键词。在回复里打开实际返回的片段，核对行列和对应原句。","type":"附件　引文　定位","alt":"阅读器在校园阅览区观察记录的文字副本里标出数据处理段落","article":"materials","asset":"study-location.png"},
+  testPage:{"title":"刚做好的网页，\n按钮能用吗？","text":"在电脑上核对本轮网页副本和测试步骤。确认后在隔离页面填入数字、点击按钮、检查结果。本机可复验。","type":"网页　运行　核对","alt":"阅读时长网页经过本机复核，输入三十，点击计算，结果为二百一十分钟","article":"page-check","asset":"checked-web.png"},
+  citationChanges:{"title":"段落变简洁了，\n脚注还在吗？","text":"修订文稿前，对比引文、脚注和插图标记。涉及变动时由本人在原设备逐项看清，再决定是否创建副本。","type":"论文　引文　脚注","alt":"文稿修订前显示三项标记变化，原文和修改后文字并排","article":"office-check","asset":"review-citations.png"},
+  formulaImpact:{"title":"改一个数字，\n先看会影响哪些公式。","text":"修订表格时，提前查看原来正常的公式是否会出错。超出本机检查范围时会提示，保存后仍可回查。","type":"工作簿　公式　引用","alt":"将 C2 改为零之前，提示两张表里的公式会除以零","article":"office-check","asset":"formula-impact.png"},
+  reflowDeck:{"title":"表格太长，\n按完整的行续到下一页。","text":"修订整份演示时，长内容可按原段或表格行拆开。预览会列出续排页数，你可以对照原件再决定。","type":"PPT　表格　排版","alt":"演示修订预览中对照原来第四页与修订后第十页的表格","article":"office-check","asset":"slide-reflow.png"},
   folderSwitch:{"title":"同一个项目，\n接着上次做。","text":"侧栏收起时点击文件夹，继续已有对话或在同一目录开始新任务。按 Ctrl+B 展开完整侧栏。","type":"项目　文件夹　切换","alt":"紧凑侧栏中弹出课程资料整理目录及多条对话，右侧保留原草稿","article":"coding","asset":"folder-switch.png"},
   inReach:{"title":"拍一张图，\n接着提问。","text":"在安卓首页，从输入框上方选择拍照、相册、文件或录音。核对材料再发送。最近的工作仍然可以直接打开。","type":"安卓　拍照　录音","alt":"手机的四个采集入口紧贴输入框，顶部保留三条已有对话","article":"getting-started","asset":"phone-reach.png"},
   stepAnimation:{"title":"动画的这一秒，\n能停下来细看。","text":"在 SVG 预览里打开检查。选一段循环播放，也可以点四个时点或逐帧核对。发现问题后回到原对话准备修订。","type":"SVG　逐帧　修订","alt":"动画预览暂停在海边骑车的鹈鹕，下方对照四个取样时点","article":"svg-animation","asset":"step-animated-svg.png"},
@@ -140,7 +145,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','suggestSkills','stackTables','stepAnimation','folderSwitch','windowSignal','checkRefs'])
+const highlights=new Set(['askSide','testPage','stepAnimation','folderSwitch','sourcePassage','citationChanges','formulaImpact'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

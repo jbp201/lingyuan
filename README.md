@@ -27,7 +27,9 @@
 | --- | --- |
 | 做一份能保存的文件 | 在对话里写明成果和格式，或用 [`/goal`](docs/delivery-goal.md) 限定目标与请求次数 |
 | 找合适的专业方法 | 在「技能」查看与草稿相关的选项，或用 [`/匹配`](docs/skills.md) 按任务挑选 |
-| 沿用之前的讨论 | [查找项目旧对话](docs/project-recall.md)，勾选要提供的片段 |
+| 沿用之前的讨论 | [选择上文范围](docs/conversation-context.md)或[查找项目旧对话](docs/project-recall.md)，勾选要提供的片段 |
+| 阅读长文 | [按需查阅](docs/materials.md)所选副本，查找关键词、核对原句和位置 |
+| 核对做好的网页 | [在原电脑隔离复核](docs/page-check.md)本轮网页的按钮和结果 |
 | 写代码、改项目 | [查看项目结构](docs/code-map.md)，[侧栏编辑](docs/project-preview.md)，[定位源码](docs/reply-links.md)，[保存后自检](docs/coding.md)，用 [Git](docs/git.md) 审阅改动 |
 | 只改指定文件 | 用 [交付目标](docs/delivery-goal.md) 限定可写文件，逐份核对回执。进入[对话上下文](docs/conversation-context.md)查看按需加载情况 |
 | 看截图、对照设计稿 | [在本机检查项目图片](docs/project-images.md)，裁切或遮挡后仅提供选定副本 |

@@ -1,6 +1,6 @@
 # 灵元设计参考
 
-更新于 2027 年 1 月 1 日
+更新于 2027 年 1 月 2 日
 
 我们把一项工作的连续性放在第一位。学生在路上收集的 PDF 能回到课题中，办公室收到的名单能成为通知，开发者在手机上可以看清电脑准备改动哪些内容。这里记录研究来源和设计取舍，功能是否交付以各版本发布说明为准。
 
@@ -29,6 +29,13 @@
 | 控制电脑 | [电脑操作](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/computer-use.zh.md)和[工具挂载](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/computer-use/tool-cua/README.zh.md)把应用许可与每个智能体的可见能力分开。 | Windows 本机选择窗口，可手动还原并重新核对。填表时可在同一轮使用同一页的其他已观察字段，每次写入都能核对位置与内容。 | 范围限于获准窗口。窗口切换、布局变化、暂停或授权到期后需要重新确认。不会自行切换虚拟桌面。 |
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
+
+### 4.13 的范围与交付核对
+
+- 在[对话整理](conversation-context.md)里可以指定下一次提问的历史范围。官方 DeepSeek Flash 真实测试中，前四轮普通问答后选择最近三轮，第五次请求包含第二至第四轮和本次问题。切换不带上文后，第六次请求只有本次问题。切回连续后，历史仍在。验证按客户端提交的请求内容计数。
+- 一份 111,582 字符的合成手册在第 4,025 行给出最终集合点。开启按需查阅后，首轮不含答案，后续查到目标短语的实际行列。模型答对了集合点和时间，但也曾在附加说明中提错开头的行号。原文卡按本机副本核对位置，不保证模型的补充说明准确。
+- [网页交互复核](page-check.md)只面向当次新建的页面副本。实测中模型先交付阅读时长计算页，再请求输入 30、点击计算、核对 210 分钟。第一次拒绝申请后文件仍在。另用相同字节和操作在隔离测试界面复验，三步均通过。
+- [办公修订](office-check.md)使用合成课题组材料检查。对演示的正文、讲稿、表格、图表与图片做导出回读。对文稿列出引文与脚注标记变化，对原公式展示输入变化造成的连带错误。仍需在目标办公软件中复核排版、放映和业务口径。
 
 ### 4.12 对项目任务的验证
 
