@@ -132,6 +132,9 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     summary: call.name,
   }
   const safe = (value: string) => redact(value, [secret])
+  const confirmed: { accepting: boolean; receipt?: { text: string; reference: string } } = {
+    accepting: false,
+  }
   const finish = (status: AuditEntry['status'], value: string): Feedback => {
     const text = clip(safe(value), env.outputChars, ' …[工具返回已缩短，可用更小范围继续读取]')
     entry.status = status
@@ -204,10 +207,48 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
     // seen as uncertain, never as a pristine, unapproved request.
     if (risk !== 'read' && env.checkpoint) await interruptible(env.checkpoint(), signal)
     check(signal)
-    const result = await interruptible(
-      tool.execute(args, { ...context, prepared: proposal?.prepared }),
-      signal,
-    )
+    // Do not create another step, publish a second success, or grant this
+    // hook to prepare, reads, arbitrary writes or a late completion.
+    const execution: ToolContext = { ...context, prepared: proposal?.prepared }
+    if (
+      call.name === 'edit_files' &&
+      tool.name === call.name &&
+      risk === 'write' &&
+      entry.decision === 'allowed' &&
+      execution.prepared &&
+      typeof execution.prepared === 'object' &&
+      'runId' in execution.prepared &&
+      execution.prepared.runId === runId
+    ) {
+      confirmed.accepting = true
+      execution.written = (receipt) => {
+        if (
+          !confirmed.accepting ||
+          confirmed.receipt ||
+          signal.aborted ||
+          entry.endedAt !== undefined ||
+          !receipt ||
+          typeof receipt.text !== 'string' ||
+          receipt.text.length > 4096 ||
+          typeof receipt.reference !== 'string' ||
+          !/^[A-Za-z0-9_-]{1,160}$/.test(receipt.reference)
+        )
+          return
+        confirmed.receipt = { text: receipt.text, reference: receipt.reference }
+      }
+    }
+    const result = await interruptible(tool.execute(args, execution), signal)
+    confirmed.accepting = false
+    if (
+      confirmed.receipt &&
+      (typeof result === 'string' ||
+        result.ok === false ||
+        result.reference !== confirmed.receipt.reference ||
+        !result.text)
+    ) {
+      entry.reference = safe(confirmed.receipt.reference)
+      return finish('success', confirmed.receipt.text)
+    }
     if (typeof result === 'string') return finish('success', result)
     if (result.image !== undefined && result.ok !== false) {
       if (
@@ -226,6 +267,15 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
       entry.reference = clip(safe(result.reference), call.name === 'search_files' ? 3072 : 512)
     return finish(result.ok === false ? 'error' : 'success', str(result.text))
   } catch (error) {
+    confirmed.accepting = false
+    if (confirmed.receipt && entry.endedAt === undefined) {
+      entry.reference = safe(confirmed.receipt.reference)
+      const saved = finish('success', confirmed.receipt.text)
+      // A stopped run cannot request another model round. Keep its one
+      // successful write receipt in the local audit all the same.
+      check(signal)
+      return saved
+    }
     if (signal.aborted) {
       finish(
         'cancelled',

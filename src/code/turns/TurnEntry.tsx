@@ -6,6 +6,7 @@ import { openThread, scope, ui } from '../../core/app'
 import type { ChatEntry, Thread } from '../../core/types'
 import { useCode } from '../../core/workspace'
 import { Spinner } from '../../ui/primitives'
+import { CheckStatus } from '../after-edit/CheckStatus'
 import './entry.css'
 
 const Review = lazy(() => import('./TurnReview'))
@@ -222,6 +223,7 @@ function Receipt({ thread, entry, count }: Props & { count: number }) {
               show(true)
             }}
           />
+          {!!rows.length && <CheckStatus entry={entry} thread={thread} rows={rows} />}
         </div>
       )}
       {open && (

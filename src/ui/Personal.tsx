@@ -1,4 +1,5 @@
 import FileAccessSwitch from './FileAccessSwitch'
+import { CheckSetting } from '../code/after-edit/Setting'
 import { fileAccess } from '../core/file-access'
 import { lazy, Suspense, useState } from 'react'
 import { openTour } from '../onboarding/tour'
@@ -126,6 +127,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
             pick={(value) => update({ defaultFileAccess: value })}
           />
         </Row>
+        <CheckSetting />
         <PresenceSettings />
         <Row
           title="个性化"

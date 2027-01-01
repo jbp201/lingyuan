@@ -119,7 +119,12 @@ export function readPage(file: FileSnapshot, args: ToolArgs, budget: number, pri
 }
 
 /** A supplied position narrows repeated literal matches without fuzzy editing. */
-export function replaceAt(text: string, operation: ToolArgs, path: string) {
+export function replaceAt(
+  text: string,
+  operation: ToolArgs,
+  path: string,
+  mapped?: (from: number, removed: number, inserted: number) => void,
+) {
   if (typeof operation.before !== 'string' || typeof operation.after !== 'string')
     throw Error('局部修改需要 before 与 after 两段文字。')
   const before = normalized(operation.before)
@@ -156,5 +161,6 @@ export function replaceAt(text: string, operation: ToolArgs, path: string) {
     }
   }
   if (index < 0) throw Error('指定位置未找到 ' + path + ' 中的原文，请重新读取。')
+  mapped?.(index, before.length, after.length)
   return text.slice(0, index) + after + text.slice(index + before.length)
 }

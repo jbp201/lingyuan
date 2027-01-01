@@ -1,0 +1,104 @@
+.lyc-after {
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.lyc-after summary,
+.lyc-after-option,
+.lyc-after li > div,
+.lyc-after-points button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+.lyc-after summary {
+  padding: 8px 13px;
+  min-height: 36px;
+  list-style: none;
+  cursor: pointer;
+}
+.lyc-after summary::-webkit-details-marker {
+  display: none;
+}
+.lyc-after summary:hover {
+  background: var(--hover);
+}
+.lyc-after summary svg {
+  flex: none;
+}
+.lyc-after summary svg:last-child {
+  margin-left: auto;
+}
+.lyc-after[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.lyc-after[data-warning='true'] summary,
+.lyc-after .lyc-after-error {
+  color: var(--warning);
+}
+.lyc-after > div {
+  padding: 0 13px 10px;
+}
+.lyc-after ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: min(285px, 36dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.lyc-after li {
+  padding: 5px 0;
+}
+.lyc-after li:first-child {
+  padding-top: 0;
+}
+.lyc-after li > div {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.lyc-after bdi {
+  flex: 1;
+  min-width: 95px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font: 12px/1.6 var(--mono);
+}
+.lyc-after li .lyc-after-points {
+  justify-content: flex-start;
+  margin-top: 5px;
+}
+.lyc-after-points button {
+  font-size: 12px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 5px 8px;
+  min-height: 29px;
+  font-variant-numeric: tabular-nums;
+}
+.lyc-after-points button:hover {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.lyc-after p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.lyc-after-option {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  color: var(--text);
+}
+@media (pointer: coarse), (max-width: 550px) {
+  .lyc-after summary,
+  .lyc-after-points button {
+    min-height: 39px;
+  }
+}

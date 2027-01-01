@@ -8,6 +8,9 @@ import { reviewText } from './patch'
 import { projectSearchTools } from './find/tools'
 import { readReference } from './read-records/reference'
 import type { CodeWorkspace, LocalCommand } from './workspace'
+import { Visibility } from './after-edit/visibility'
+import { receipt, skipped } from './after-edit/receipt'
+import { inspectWritten } from './after-edit/check'
 
 const word = { type: 'string', minLength: 1 }
 const line = { type: 'integer', minimum: 1 }
@@ -18,14 +21,14 @@ const schema = (properties: ToolArgs, required: string[] = []) => ({
   additionalProperties: false,
 })
 
-function edit(request: ToolArgs, previous: FileSnapshot | undefined): FileChange {
+function edit(request: ToolArgs, previous: FileSnapshot | undefined, visible: Visibility): FileChange {
   const path = relativeName(String(request.path))
   const edits = request.edits
   if (Array.isArray(edits) && edits.length) {
     if (!previous || request.text !== undefined)
       throw new Error(path + ' 需要先读取当前版本，且仅提交局部替换。')
     let text = previous.text
-    for (const operation of edits) text = replaceAt(text, operation, path)
+    for (const operation of edits) text = replaceAt(text, operation, path, visible.replace)
     return { path, previous: previous.version, text }
   }
   if (typeof request.text !== 'string') throw new Error('新建文件需提供 text，修改文件可提供 edits。')
@@ -63,6 +66,7 @@ function proposal(workspace: CodeWorkspace, plan: ChangePlan): ToolPreview {
 export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject): Tool[] {
   const lease = project.lease
   const seen = new Map<string, Observation>()
+  const changes = new WeakMap<ChangePlan, Map<string, Visibility>>()
   function current(ctx: ToolContext) {
     ctx.signal.throwIfAborted()
     workspace.assertCurrent(lease)
@@ -132,7 +136,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       name: 'edit_files',
       risk: 'write',
       description:
-        '按授权写入项目。新文件及完整读过的文件可用 text 整体写入。局部修改用 edits 依次按 before 原文精确替换为 after。原文重复时附 line，必要时加 column（从 1 开始，按前一个修改后的行和 UTF-16 列）。',
+        '按授权写入项目。新文件及完整读过的文件可用 text 整体写入。局部修改用 edits 依次按 before 原文精确替换为 after。原文重复时附 line，必要时加 column（从 1 开始，按前一个修改后的行和 UTF-16 列）。saved 表示已写入。syntax 只作语法提示，发现问题先 read_file 再修复，不重复写入。',
       parameters: schema(
         {
           title: word,
@@ -161,6 +165,7 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
       ),
       async prepare(args, ctx) {
         current(ctx)
+        const visible = new Map<string, Visibility>()
         const files = (args.files as ToolArgs[]).map((item) => {
           const path = relativeName(String(item.path))
           clean(path)
@@ -169,24 +174,43 @@ export function projectTools(workspace: CodeWorkspace, project: WorkspaceProject
             throw new Error('请先用 read_file 读取 ' + path)
           if (prior && item.text !== undefined && !completeRead(prior))
             throw Error(path + ' 只读取了部分内容。请用 edits 局部替换，或续读完整后再整体写入。')
-          return edit(item, prior?.file)
+          const allowed = new Visibility(prior)
+          visible.set(path, allowed)
+          return edit(item, prior?.file, allowed)
         })
         const plan = await workspace.prepare(String(args.title).slice(0, 140), files, ctx.runId, lease)
         current(ctx)
+        changes.set(plan, visible)
         return proposal(workspace, plan)
       },
       async execute(_args, ctx) {
         current(ctx)
         const plan = ctx.prepared as ChangePlan
         if (plan?.lease !== lease || plan.runId !== ctx.runId) throw new Error('提交预览已失效。')
+        const visible = changes.get(plan)
+        if (!visible) throw new Error('提交预览已失效。')
+        changes.delete(plan)
         const result = await workspace.apply(plan)
         for (const file of result.files) {
           const key = ctx.runId + '\0' + file.path
           seen.set(key, afterWrite(file, seen.get(key)))
         }
-        return {
-          text: JSON.stringify({ saved: result.checkpoint.paths, checkpoint: result.checkpoint.id }),
-          reference: result.checkpoint.id,
+        const { checkpoint } = result
+        const saved = receipt(checkpoint, skipped(checkpoint.paths.length, 'stopped'), ctx.outputChars)
+        // The write already succeeded. Neither a parser failure nor expiry
+        // of this turn can authorize another write or change its outcome.
+        if (
+          !checkpoint.pending &&
+          checkpoint.runId === ctx.runId &&
+          checkpoint.paths.length === result.files.length &&
+          result.files.every((file) => checkpoint.paths.includes(file.path) && visible.has(file.path))
+        )
+          ctx.written?.(saved)
+        try {
+          const checked = await inspectWritten(workspace, project, result.files, visible, ctx.signal)
+          return receipt(checkpoint, checked, ctx.outputChars)
+        } catch {
+          return saved
         }
       },
     },

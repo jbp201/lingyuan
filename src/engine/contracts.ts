@@ -234,6 +234,9 @@ export interface ToolContext {
   outputChars?: number
   /** Opaque platform plan returned by prepare. Never sent to the model. */
   prepared?: unknown
+  /** Only for the approved edit_files execute phase. Retain the confirmed
+   * checkpoint if an optional post-write check is subsequently interrupted. */
+  written?: (receipt: { text: string; reference: string }) => void
 }
 export interface ToolPreview {
   summary: string
