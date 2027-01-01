@@ -23,6 +23,7 @@ export function offerDelivery(
   if (
     !deliverableTurn(user) ||
     user.onlyReply ||
+    user.attachments?.some((f) => f.onDemand) ||
     user.goal?.target === 'project' ||
     user.windowTask ||
     saved ||

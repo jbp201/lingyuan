@@ -1,4 +1,5 @@
 import type { Attachment, ChatEntry, Thread } from './types'
+import { leadSize } from '../materials/segment-mode'
 import {
   blocked,
   boundary,
@@ -84,7 +85,7 @@ export function earlierMaterials(source: ChatEntry[] | Thread, current: Attachme
     for (const f of m.attachments ?? []) {
       if (seen.has(f.id)) continue
       seen.add(f.id)
-      if (!f.analysis && f.text && f.reuse !== false) results.push({ entry: m.id, file: f })
+      if (!f.analysis && !f.onDemand && f.text && f.reuse !== false) results.push({ entry: m.id, file: f })
       if (count + results.length >= 10) break
     }
   }
@@ -171,6 +172,7 @@ export function inputForTurn(source: ChatEntry[] | Thread, user: ChatEntry, mode
         ? 'W' + ((user.attachments?.indexOf(f) ?? 0) + 1) + ' · ' + f.name
         : f.name,
     text: f.text!,
+    ...(f.onDemand && { lead: leadSize }),
   }))
   const references = attached.map(({ entry, file }) => ({ entry, file: file.id }))
   const evidence = attached.flatMap(({ file }) => (file.evidence ? [file.evidence] : []))

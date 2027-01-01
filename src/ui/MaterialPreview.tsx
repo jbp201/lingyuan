@@ -6,6 +6,7 @@ import type { Attachment, Note } from '../core/types'
 import { formatBytes } from '../shared/lan'
 import { errorCaption, IconButton, Modal, Row, Toggle } from './primitives'
 import { ReadButton } from '../text-reader'
+import { supportsSegments } from '../materials/segment-mode'
 
 export type QuoteRange = {
   file: Attachment
@@ -120,6 +121,9 @@ export default function MaterialPreview({
   const [status, note] = useState('')
   const [error, fail] = useState('')
   const [reuse, later] = useState(file.reuse !== false)
+  const [bySection, section] = useState(!!file.onDemand)
+  const canLookup = !!change && !snapshot && !quote && !imageReview && supportsSegments(file, value)
+  const segmented = bySection && canLookup
   const [summary, share] = useState(!!file.analysis?.shareSummary)
   const [allowEdit, permission] = useState(true)
   const [step, choose] = useState(Math.max(0, (lengths?.length ?? 0) - 1))
@@ -201,7 +205,8 @@ export default function MaterialPreview({
         ...file,
         name: name.trim(),
         text: value,
-        reuse,
+        reuse: segmented ? false : reuse,
+        onDemand: segmented ? true : undefined,
         excerpt: changed || file.excerpt,
         size: changed ? new Blob([value]).size : file.size,
         work: !excerpt && allowEdit ? file.work : undefined,
@@ -265,7 +270,9 @@ export default function MaterialPreview({
         : editable
           ? '这里只调整本次提交的副本，原始材料不变。'
           : position
-            ? '这里显示的是该轮模型请求包含的材料范围。'
+            ? file.onDemand
+              ? '这里核对随提问提供的开头。另行查到的片段见回复下方的「查阅原文」。'
+              : '这里显示的是该轮模型请求包含的材料范围。'
             : '这里显示加入对话时的本机副本。'
   return (
     <Modal
@@ -521,7 +528,9 @@ export default function MaterialPreview({
                   cut
                     ? full
                       ? '已展开本机副本，超过本轮带入范围。'
-                      : '仅查找本轮带入的文字。'
+                      : file.onDemand
+                        ? '这里只含随提问带入的开头，另行查阅的位置见回复下方。'
+                        : '仅查找本轮带入的文字。'
                     : file.excerpt || excerpt
                       ? '仅查找当前副本中的文字，行号相对副本。'
                       : '仅查找已显示的附件文字。'
@@ -569,8 +578,28 @@ export default function MaterialPreview({
           </div>
           {editable && !snapshot && !quote?.remote && (
             <div className="ly-material-options">
+              {canLookup && (
+                <Row
+                  title="按需查阅"
+                  note="本轮先给开头约 2,000 字符。模型可查这份副本的任意段落，可能多次调用。旧附件不会因此开放。"
+                >
+                  <Toggle
+                    label="按需查阅"
+                    value={segmented}
+                    onChange={(v) => {
+                      section(v)
+                      if (v) later(false)
+                    }}
+                  />
+                </Row>
+              )}
               <Row title="追问时继续带入" note="关闭后不会再次自动附上这份文字。对话正文仍可包含相关内容。">
-                <Toggle label="追问时继续带入" value={reuse} onChange={later} />
+                <Toggle
+                  label="追问时继续带入"
+                  value={!segmented && reuse}
+                  disabled={segmented}
+                  onChange={later}
+                />
               </Row>
               {original && (
                 <Row
@@ -615,7 +644,9 @@ export default function MaterialPreview({
                 : '选中文字即可只引用选段。写进提问的内容会成为消息正文，能在后续对话和已授权的接力设备中出现。'
               : file.image
                 ? '请选用支持图片输入的模型，照片可能含有个人信息。'
-                : '材料名称和文字会随问题提交。超出模型容量时将缩短内容，回复下方可核对。'}
+                : segmented
+                  ? '仅在本机智能、规划或执行中可用。请在发送前移除不想交给模型的内容。'
+                  : '材料名称和文字会随问题提交。超出模型容量时将缩短内容，回复下方可核对。'}
         </small>
       )}
     </Modal>

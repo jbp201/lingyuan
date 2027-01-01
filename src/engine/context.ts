@@ -60,9 +60,18 @@ export function contextLimit(request: RunRequest): number {
  * render in D order. A material's used length refers to its exact prefix,
  * excluding the header and the truncation marker. */
 function balanceSources(request: RunRequest, budget: number) {
-  const rows = (request.materials ?? []).map(({ text, name }, index) => {
-    const header = '[D' + (index + 1) + '] ' + clip(name.replace(/[\p{Cc}[\]]+/gu, ' '), 160, '…') + '\n'
-    return { text, header, need: text ? header.length + text.length + 2 : 0, amount: 0 }
+  const rows = (request.materials ?? []).map(({ text, name, lead }, index) => {
+    const header =
+      '[D' +
+      (index + 1) +
+      '] ' +
+      clip(name.replace(/[\p{Cc}[\]]+/gu, ' '), 160, '…') +
+      (lead ? ' 【按需查阅】副本共 ' + text.length + ' 字符' : '') +
+      '\n'
+    // A user-chosen preview is not a context overflow. Reserve only its
+    // intended prefix, while the source ledger keeps the exact original size.
+    const offered = lead ? clip(text, lead, '') : text
+    return { text: offered, header, need: offered ? header.length + offered.length + 2 : 0, amount: 0 }
   })
   const order = [...rows].sort((a, b) => a.need - b.need)
   let left = budget
@@ -76,7 +85,7 @@ function balanceSources(request: RunRequest, budget: number) {
   let omitted = 0
   for (const row of rows) {
     const cap = row.amount - row.header.length - 2
-    const content = row.amount === row.need ? row.text : cap > 16 ? clip(row.text, cap, marker) : ''
+    const content = row.text.length <= cap ? row.text : cap > 16 ? clip(row.text, cap, marker) : ''
     const used =
       content.length < row.text.length ? Math.max(0, content.length - marker.length) : content.length
     lengths.push(used)
@@ -175,7 +184,7 @@ export function buildPrompt(
     : ''
   const wanted =
     quote.length +
-    (request.materials ?? []).reduce((n, v) => n + v.text.length, 0) +
+    (request.materials ?? []).reduce((n, v) => n + Math.min(v.text.length, v.lead ?? v.text.length), 0) +
     (turns.length ? cost(turns[turns.length - 1]) : 0)
   const work = chain(history, remaining, wanted, quote.length)
   remaining -= work.cost
@@ -258,6 +267,9 @@ export function buildPrompt(
       skipped: task.skipped,
       ...(goals ? { goals: { chars: goals.text.length, picked: goals.picked } } : {}),
       ...(request.materials?.length ? { materialSizes: request.materials.map((v) => v.text.length) } : {}),
+      ...(request.materials?.some((v) => v.lead)
+        ? { segmented: request.materials.flatMap((v, i) => (v.lead ? [i + 1] : [])) }
+        : {}),
       ...(history.length ? { continuation: task.counts } : {}),
     },
   }

@@ -127,6 +127,7 @@ const SharePictures = lazy(() => import('../share-pictures'))
 const Activity = lazy(() => import('../activity/Activity'))
 const TaskUsage = lazy(() => import('./TaskUsage'))
 const TurnProblem = lazy(() => import('./TurnProblem'))
+const SegmentLog = lazy(() => import('../materials/SegmentLog'))
 const TurnOutline = lazy(() => import('../turn-outline'))
 const PromptQueue = lazy(() => import('./PromptQueue'))
 const ContinueTask = lazy(() => import('./ContinueTask'))
@@ -1024,6 +1025,11 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
           </Suspense>
         )}
       <Sources entry={m} thread={t} />
+      {!t.origin && m.steps?.some((step) => step.name === 'read_material' && step.status === 'success') && (
+        <Suspense fallback={null}>
+          <SegmentLog entry={m} thread={t} />
+        </Suspense>
+      )}
       {m.planStep && <StepFollowUp entry={m} thread={t} />}
       {m.steps
         ?.filter((step) => step.status === 'success' && step.reference?.startsWith('planner:'))

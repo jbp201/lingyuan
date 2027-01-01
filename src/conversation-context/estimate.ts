@@ -25,6 +25,7 @@ import { offerCheck, checkSchema } from '../office/verification/lane'
 import { forGoal } from '../delivery-goal/model'
 import { enableTeam, consultSchema } from '../team/consult/contract'
 import { presentationSchema } from '../code/present/tool'
+import { materialSchema, validSelection, readGuidance } from '../materials/segment-mode'
 
 function inert(): never {
   throw Error('仅核对上下文，不执行任务。')
@@ -35,6 +36,10 @@ function inert(): never {
 export function dynamicOverhead(t: Thread, u: ChatEntry, route: Route) {
   const tools = progressTools(u)
   let guidance = 0
+  if (validSelection(u)) {
+    tools.push({ ...materialSchema, execute: inert })
+    guidance += readGuidance.length + 2
+  }
   if (offerCheck(t, u)) tools.push({ ...checkSchema, execute: inert })
   if (deliverableTurn(u) && offerPageCheck(t, u)) tools.push({ ...pageSchema, execute: inert })
   if (enableTeam(t, u)) tools.push({ ...consultSchema, execute: inert })
@@ -60,6 +65,7 @@ export function ordinaryOverhead(t: Thread, u: ChatEntry, protocol: Protocol, te
     const tools: Tool[] = [
       arithmeticTool,
       questionTool(inert),
+      ...(validSelection(u) ? [{ ...materialSchema, execute: inert }] : []),
       ...progressTools(u),
       ...(offerCheck(t, u) ? [{ ...checkSchema, execute: inert }] : []),
       ...(enableTeam(t, u) ? [{ ...consultSchema, execute: inert }] : []),

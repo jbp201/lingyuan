@@ -324,19 +324,22 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
         name,
         risk,
         status,
-        summary: deliveryTool(name)
-          ? name === 'check_page'
-            ? '原设备复核网页交互'
-            : '交付文件 · 清单仅在原设备核对'
-          : name === 'analyze_table'
-            ? '原设备本机数据分析'
-            : name === 'search_project_chats'
-              ? '原设备核对项目对话'
-              : name === 'consult_team'
-                ? '原设备团队分工'
-                : name === 'query_tasks'
-                  ? '原设备本机日程查询'
-                  : redactShare(summary.slice(0, 280)),
+        summary:
+          name === 'read_material'
+            ? '原设备查阅附件片段'
+            : deliveryTool(name)
+              ? name === 'check_page'
+                ? '原设备复核网页交互'
+                : '交付文件 · 清单仅在原设备核对'
+              : name === 'analyze_table'
+                ? '原设备本机数据分析'
+                : name === 'search_project_chats'
+                  ? '原设备核对项目对话'
+                  : name === 'consult_team'
+                    ? '原设备团队分工'
+                    : name === 'query_tasks'
+                      ? '原设备本机日程查询'
+                      : redactShare(summary.slice(0, 280)),
         args: {},
         startedAt,
         endedAt,

@@ -23,6 +23,7 @@ const labels: Record<string, string> = {
   present_files: '准备交付清单',
   read_file: '准备读取文件',
   read_image: '申请查看项目图片',
+  read_material: '查阅附件原文',
   search_files: '准备搜索项目',
   code_lookup: '准备查询代码',
   load_tools: '按需加载项目工具',

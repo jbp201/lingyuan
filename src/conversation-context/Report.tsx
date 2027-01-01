@@ -315,6 +315,12 @@ export function Review({
           : ''}
         字符数包含格式和预留空间，实际用量以服务返回的 Token 为准。
       </small>
+      {!!m.segmented?.length && (
+        <small>
+          按需查阅材料 {m.segmented.map((n) => 'D' + n).join('、')}{' '}
+          仅随提问带入开头。工具另行查到的片段可在回复下方查看。
+        </small>
+      )}
       {real && m.toolGroups && (
         <small>
           此次带入 {m.toolGroups.included} 项工具说明，共 {number(m.toolGroups.chars)} 字符。

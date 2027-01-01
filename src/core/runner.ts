@@ -14,6 +14,12 @@ import {
 import { folderGuideRule, folderGuideForTurn, withFolderGuide } from '../folder-guides/request'
 import { clearGoals, goalSources, nextGoals } from '../conversation-context/goals'
 import { inputForTurn } from './history'
+import {
+  handoff as segmentRequest,
+  readGuidance,
+  unableToRead,
+  validSelection as validSegments,
+} from '../materials/segment-mode'
 import { clearLiveRun, liveEvent } from './live-run'
 import { releaseSupplement, supplementFor } from './supplement'
 import { canRewrite, historyAt, nextPoint } from '../conversation-branches/model'
@@ -556,6 +562,23 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const onlyReply = input[replyOnly]
   const direct = input[manualBatch]
   const goal = input.goal
+  if (
+    segmentRequest(input.files) &&
+    (existing?.origin ||
+      direct ||
+      input[userKeyboard] ||
+      !validSegments({
+        attachments: input.files,
+        mode: input.mode,
+        web: input.web,
+        origin: input.origin,
+        sentBy: input.sentBy,
+        writing: input.writing,
+        onlyReply,
+        planStep: input.planStep,
+      }))
+  )
+    throw Error(unableToRead)
   if (goal) {
     if (
       !validGoal(goal) ||
@@ -967,6 +990,7 @@ function system(thread: Thread, user: ChatEntry) {
     .join('\n\n')
 }
 function taskHints(thread: Thread, user: ChatEntry, context: string[]) {
+  if (validSegments(user)) context.push(readGuidance)
   if (enableRecall(thread, user)) context.push(recallInstruction)
   if (offerCheck(thread, user) && asksForChecks(user.text))
     context.push(
@@ -1211,6 +1235,8 @@ async function run(
     else if (!frame) frame = setTimeout(flush, 55)
   }
   try {
+    if (segmentRequest(user.attachments) && (windowTask || direct || thread.origin || !validSegments(user)))
+      throw Error(unableToRead)
     if (direct) {
       try {
         const result = await direct.run(tid, runId, control.signal, (value) => {
@@ -1363,6 +1389,24 @@ async function run(
       }),
       ...workspaceTools,
     ]
+    if (validSegments(user)) {
+      const { materialTool } = await import('../materials/segment-tool')
+      tools.push(
+        materialTool(user, () => {
+          const target = threadById(tid)
+          return (
+            current() &&
+            !control.signal.aborted &&
+            !!target &&
+            !target.origin &&
+            !target.sourceUnavailable &&
+            target.entries.some(
+              (e) => e.id === user.id && e.role === 'user' && e.attachments === user.attachments,
+            )
+          )
+        }),
+      )
+    }
     const context = [user.writing ? writingInstruction : system(thread, user)]
     if (
       user.skill === smart.id &&

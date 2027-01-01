@@ -1,0 +1,39 @@
+.ly-segment-log {
+  margin-block: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ly-segment-log summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+}
+.ly-segment-log summary:hover {
+  color: var(--accent);
+}
+.ly-segment-log summary::-webkit-details-marker {
+  display: none;
+}
+.ly-segment-log[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.ly-segment-log section {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 8px 0;
+}
+.ly-segment-log section strong {
+  color: var(--text);
+}
+.ly-segment-log small {
+  display: block;
+  line-height: 1.6;
+  font-size: 12px;
+}

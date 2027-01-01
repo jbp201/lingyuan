@@ -139,7 +139,10 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
   const finish = (status: AuditEntry['status'], value: string): Feedback => {
     const text = clip(safe(value), env.outputChars, ' …[工具返回已缩短，可用更小范围继续读取]')
     entry.status = status
-    entry.result = clip(text, 4096)
+    entry.result =
+      call.name === 'read_material' && status === 'success'
+        ? '已返回本轮材料的查阅结果。'
+        : clip(text, 4096)
     entry.endedAt = Date.now()
     publish({ ...entry })
     return {
@@ -159,7 +162,7 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
           : '当前模式没有此工具，请改用已列出的工具或直接回答。',
       )
     const args = argumentsFor(call)
-    entry.args = auditArguments(args, secret)
+    entry.args = call.name === 'read_material' ? {} : auditArguments(args, secret)
     validate(args, tool.parameters, 'input')
     const context: ToolContext = {
       signal,

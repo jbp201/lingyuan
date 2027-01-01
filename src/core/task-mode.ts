@@ -181,7 +181,11 @@ export function modeForDraft(
 ): Mode {
   if (input.mode !== 'auto') return input.mode
   if (input.web && input.web !== 'off') return 'chat'
-  if (input.attachments.some((a) => a.analysis || a.work || a.sourceVersion) || computer || workspace)
+  if (
+    input.attachments.some((a) => a.analysis || a.work || a.sourceVersion || a.onDemand) ||
+    computer ||
+    workspace
+  )
     return 'execute'
   const prompt = input.draft.trim()
   if (wantsTeam(prompt) || wantsRecall(prompt)) return 'execute'
@@ -213,6 +217,7 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
   const names = new Set([
     'ask_user',
     'load_skill',
+    'read_material',
     recallName,
     'update_progress',
     'calculate',

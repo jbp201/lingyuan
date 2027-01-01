@@ -99,6 +99,8 @@ export type Note = {
   history?: NoteSnapshot[]
 }
 export type Attachment = {
+  /** Explicit per-attachment permission to read text segments in this local turn. */
+  onDemand?: true
   sourceVersion?: import('../delivery/source-review').SourceSelection
   analysis?: AnalysisTable
   evidence?: KnowledgeHit

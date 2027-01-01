@@ -45,6 +45,7 @@ export function watchRepetition() {
 }
 
 const boundedQueries = new Set([
+  'read_material',
   'read_file',
   'search_files',
   'list_files',

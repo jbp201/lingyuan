@@ -20,15 +20,17 @@ export function MaterialChip({ file, execute }: { file: Attachment; execute: boo
   useLayoutEffect(() => {
     if (open?.image) return watchImage(open.image, close)
   }, [open])
-  const text = file.analysis
-    ? '本机分析 · '
-    : (file.work || file.sourceVersion) && execute
-      ? '可修订 · '
-      : file.excerpt
-        ? '选段 · '
-        : file.reuse === false
-          ? '仅本轮 · '
-          : ''
+  const text = file.onDemand
+    ? '按需查阅 · '
+    : file.analysis
+      ? '本机分析 · '
+      : (file.work || file.sourceVersion) && execute
+        ? '可修订 · '
+        : file.excerpt
+          ? '选段 · '
+          : file.reuse === false
+            ? '仅本轮 · '
+            : ''
   return (
     <>
       <span className="chip ly-compose-file">
@@ -90,7 +92,13 @@ export function SentFiles({ files }: { files: Attachment[] }) {
             <>
               <FileText size={14} />
               <span>
-                {file.analysis ? '本机分析 · ' : file.reuse === false ? '仅本轮 · ' : ''}
+                {file.onDemand
+                  ? '按需查阅 · '
+                  : file.analysis
+                    ? '本机分析 · '
+                    : file.reuse === false
+                      ? '仅本轮 · '
+                      : ''}
                 {file.name}
               </span>
             </>
@@ -216,7 +224,7 @@ export function AnswerText({ entry, thread }: { entry: ChatEntry; thread: Thread
               <button key={i} title={file.name} onClick={() => choose(i)}>
                 <b>D{i}</b>
                 <span>{short(file.name, 33)}</span>
-                {trimmed && <small>有截取</small>}
+                {trimmed && <small>{'onDemand' in file && file.onDemand ? '按需查阅' : '有截取'}</small>}
               </button>
             )
           })}

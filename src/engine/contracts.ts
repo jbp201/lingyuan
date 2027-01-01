@@ -215,6 +215,8 @@ export interface Material {
   id: string
   name: string
   text: string
+  /** An explicit prefix limit. The unabridged source remains local. */
+  lead?: number
 }
 
 export type ToolRisk = 'read' | 'write' | 'command' | 'external'
@@ -337,6 +339,7 @@ export interface ContextMeasure {
   toolGroups?: { included: number; deferred: number; chars: number; fullChars: number }
   /** Sizes of the original text snapshots in [D1, D2, …] order. */
   materialSizes?: number[]
+  segmented?: number[]
   /** Short excerpts from whole turns that would otherwise not fit. */
   goals?: { chars: number; picked: GoalRef[] }
   /** Cost of the nearest older turn that could not be kept whole. */
