@@ -7,6 +7,12 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  motionLayers:{"title":"看到画面，再接着画。","text":"独立 SVG 动画可以分层生成。预览时暂停、拖动时间或放大检查。遇到中断，可把已保留的画面放回输入框继续绘制。","type":"SVG　动画　续绘","alt":"在预览中暂停鹈鹕骑自行车的 SVG 动画，检查踏板和车轮的位置","article":"svg-animation","asset":"motion-layers.png"},
+  editBeside:{"title":"在对话旁边，\n直接改这一行。","text":"打开项目文件就能编辑。侧栏与编程台共用草稿，保存前可查看差异。磁盘版本变化时，先核对再保存。","type":"代码　草稿　保存","alt":"项目侧栏编辑计分脚本，未保存状态与文件名同时可见","article":"project-preview","asset":"edit-beside-chat.png"},
+  formNext:{"title":"把内容填进正确的字段。","text":"Windows 版在操作前显示目标位置和拟填写内容。同页多个字段可以共用刚核对过的控件位置，每次写入都能单独决定。","type":"窗口　位置　确认","alt":"电脑操作确认卡标出课程活动地点的输入框位置和准备填写的文字","article":"computer","asset":"confirm-field.png"},
+  longContext:{"title":"前面的要求，\n这一轮带上了吗？","text":"在「请求回查」里看每次调用实际带了哪些资料。长任务可以只带已完成的交付回执，为补充要求和新资料留出空间。","type":"补充　回执　上下文","alt":"本机测试中第四次请求保留一次补充，文件交付只带回执","article":"conversation-context","asset":"keep-confirmed.png"},
+  arrangeInput:{"title":"发出去之前，\n先把文件排好。","text":"在 Android 点附件数量，查看名称、大小和顺序。点序号换位置，取消勾选就能一起移除多份。","type":"图片　排序　分享","alt":"安卓深色界面的整理附件清单，六份材料勾选保留五份","article":"materials","asset":"phone-attachments-order.png"},
+  checkAngles:{"title":"角度与投影，\n算完还能继续改。","text":"本机核算支持角度、弧度、三角函数、指数和对数。把结果转入工作簿，在 Excel 里保留可编辑的公式。","type":"科学计算　公式　Excel","alt":"使用本机核算得到连杆方向角、横向投影和纵向投影","article":"materials","asset":"scientific-math.png"},
   suggestSkills:{"title":"写下要做的事，\n再挑一个合适的技能。","text":"灵元从当前文字里找相关技能。可以自己选，也能用 /匹配 自动选用公开方法。点回复上的技能名核对本次做法。","type":"技能　草稿　任务","alt":"差旅报销任务匹配报销材料整理员、Excel 表格专家和公式稽核员","article":"skills","asset":"choose-by-draft.png"},
   stackTables:{"title":"各部门交来的表，\n对齐后再合并。","text":"按表头合并明细，列的顺序可以不同。核对来源、原始行号和重复项，确认后另建工作簿。","type":"表头　查重　来源","alt":"把三个部门上报的打印、复印、会议和设备支出合到月报明细中","article":"stack-sheets","asset":"consolidate-sheets.png"},
   recallProject:{"title":"上次定的尺寸，\n只引用那一句。","text":"明确请助手参考项目以前的对话。先在本机筛选，调整范围后只发送勾选的片段。","type":"对话　片段　回查","alt":"选取海报印刷的尺寸，其他打样信息未选","article":"project-recall","asset":"recall-project.png"},
@@ -126,7 +132,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','suggestSkills','stackTables','recallProject','recentFiles','openAtLine','checkRefs'])
+const highlights=new Set(['askSide','suggestSkills','stackTables','motionLayers','editBeside','formNext','checkRefs'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

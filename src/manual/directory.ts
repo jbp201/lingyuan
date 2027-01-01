@@ -119,7 +119,7 @@ export const entries: [string, string, string, PageId, string][] = [
   [
     'project-preview',
     '项目文件侧栏',
-    '浏览目录、定位行号、最近写入、未保存草稿和引用',
+    '在侧栏编辑、审阅差异、核对版本、按行引用文件',
     'code',
     '打开编程工作台',
   ],

@@ -1,6 +1,6 @@
 # 灵元设计参考
 
-2026 年 12 月 29 日
+更新于 2027 年 1 月 1 日
 
 我们把一项工作的连续性放在第一位。学生在路上收集的 PDF 能回到课题中，办公室收到的名单能成为通知，开发者在手机上可以看清电脑准备改动哪些内容。这里记录研究来源和设计取舍，功能是否交付以各版本发布说明为准。
 
@@ -17,6 +17,24 @@
 | [Zotero PDF 阅读器](https://www.zotero.org/support/pdf_reader) | 摘录关联原文和引文 | 文献保留页码、题录和原文位置，区分未验证条目与已匹配题录 |
 | [Cherry Studio](https://github.com/CherryHQ/cherry-studio)和[CC Switch](https://github.com/farion1231/cc-switch) | 多种模型与工作配置 | 把分组、模型、令牌与对应费用放在同一处选择，保留实际请求记录 |
 | [ChatGPT 项目](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) | 把相关对话和文件放在一个上下文中 | 资料按项目组织，选择需要提交的片段，再发给模型 |
+
+## 对照 DeepSeek Harness 0.4.1 测试版
+
+2027 年 1 月 1 日重新核对 [dsh-v0.4.1-alpha.2](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)。下表以其 [361c7c0 提交](https://github.com/deepseek-ai/deepseek-harness/commit/361c7c02f1cdfd9afb63042cbbdf7f909d127754) 和灵元 4.10.0 的可用能力为准。灵元保留独立客户端、模型连接与权限体系，运行时无需安装该项目。
+
+| 任务 | 参考实现 | 灵元中的处理 | 适用边界 |
+| --- | --- | --- | --- |
+| 连续完成任务 | [智能体循环](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/core/agent-loop/README.zh.md)把模型输出、工具批次和新输入分开处理。[目标驱动](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/goal/goal-round-driver/README.zh.md)可以在限定轮数内续行。 | 新建文件按实际工具结果显示。独立 SVG 动画拆成完整图层，收到成品回执可以直接结束。普通文件和修改项目仍按各自流程确认。 | 没有完整回执时不能声称写入。网络错误需要核对，未收完的动作不会重放。 |
+| 长任务和上下文 | [自动压缩](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/compaction/compaction-basic/README.zh.md)及[工具反馈裁剪](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/compaction/compaction-tool-result-pruner/README.zh.md)处理长会话中的信息取舍。 | 大型文件已经生成后，可用确认过的回执代替大段工具输入。保留用户在任务途中追加的要求，按次查看材料的带入范围。 | 使用字符预算，没有假定每个模型的分词完全相同。仍可手动整理旧对话。拒绝记录不会被当成成功交付。 |
+| 控制电脑 | [电脑操作](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/computer-use.zh.md)和[工具挂载](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/computer-use/tool-cua/README.zh.md)把应用许可与每个智能体的可见能力分开。 | Windows 本机选择窗口，可手动还原并重新核对。填表时可在同一轮使用同一页的其他已观察字段，每次写入都能核对位置与内容。 | 范围限于获准窗口。窗口切换、布局变化、暂停或授权到期后需要重新确认。不会自行切换虚拟桌面。 |
+| 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
+| 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
+
+### 绘图失败的复核方法
+
+使用同一个站点分组、模型和思考强度制作包含脚踏、车轮和滚动背景的独立动画。一次长响应可以在拿到 HTTP 200 以后再收到失败事件，因此按模型结束事件、工具回执、本地文件和实际预览四项分别检查。仅增大输出额度没有解决这次故障。分层版本在一次同条件对照中经过四个完整的图层调用交付了可播放的文件。这是一项功能验证，未据此估算全部模型的成功率。
+
+在离线试验中，第二层收到一半时模拟服务失败。重启后仅有第一层草稿。选取这份草图并确认继续后，新文件包含旧层和新层。未完成的参数没有进入文件。
 
 ## 实现依据
 

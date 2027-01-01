@@ -28,7 +28,9 @@
 | 做一份能保存的文件 | 在对话里写明成果和格式，或用 [`/goal`](docs/delivery-goal.md) 限定目标与请求次数 |
 | 找合适的专业方法 | 在「技能」查看与草稿相关的选项，或用 [`/匹配`](docs/skills.md) 按任务挑选 |
 | 沿用之前的讨论 | [查找项目旧对话](docs/project-recall.md)，勾选要提供的片段 |
-| 写代码、改项目 | [并排查阅文件](docs/project-preview.md)，[从回答点进源码](docs/reply-links.md)，用 [Git](docs/git.md) 审阅改动 |
+| 写代码、改项目 | [在对话侧栏编辑文件](docs/project-preview.md)，[从回答点进源码](docs/reply-links.md)，用 [Git](docs/git.md) 审阅改动 |
+| 画可播放的矢量动画 | 在「智能」模式里写明 SVG 动画和想看到的动作，[预览、暂停或继续绘制](docs/svg-animation.md) |
+| 在电脑里填写表单 | [选择可操作的窗口](docs/computer.md)，逐项核对位置和将写入的内容 |
 | 写论文或做报告 | [核对引文和参考文献](docs/refproof.md)、[图表引用](docs/crossrefs.md)和[导出结果](docs/office-check.md) |
 | 汇总几个部门或班级的表格 | [按表头合并记录](docs/stack-sheets.md)，保留来源与原行号 |
 | 手机接着做电脑上的事 | [配对设备](docs/devices.md)，收到待办后直接回复或核对操作 |
