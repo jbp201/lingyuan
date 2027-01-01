@@ -99,18 +99,23 @@ export function computerBridge(): ComputerBridge {
       !top(click.dialog)
     )
       return false
-    if (command.op !== 'grant') return true
+    if (command.op === 'windows')
+      return (command.minimized === true) === (click.button.dataset.lyWindowMinimized === 'true')
+    if (command.op !== 'grant' && command.op !== 'restore') return true
     const choice = click.dialog.querySelector<HTMLInputElement>('input[type=radio][data-ly-window]:checked')
+    if (
+      !choice ||
+      selected.get(choice) !== command.choice ||
+      choice.value !== command.choice ||
+      click.button.dataset.lyWindowChoice !== command.choice
+    )
+      return false
+    if (command.op === 'restore') return choice.dataset.lyWindowMinimized === 'true'
     const consent = click.dialog.querySelector<HTMLInputElement>(
       'input[type=checkbox][data-ly-window-consent]:checked',
     )
     return (
-      !!choice &&
-      !!consent &&
-      selected.get(choice) === command.choice &&
-      agreed.get(consent) === command.choice &&
-      choice.value === command.choice &&
-      click.button.dataset.lyWindowChoice === command.choice
+      choice.dataset.lyWindowMinimized !== 'true' && !!consent && agreed.get(consent) === command.choice
     )
   }
   const cancel = () => {
@@ -122,7 +127,7 @@ export function computerBridge(): ComputerBridge {
   return {
     async request(command) {
       if (!command || typeof command !== 'object') throw Error('无效的本机请求。')
-      if (['windows', 'grant', 'resume', 'inspect'].includes(command.op) && !trusted(command))
+      if (['windows', 'restore', 'grant', 'resume', 'inspect'].includes(command.op) && !trusted(command))
         throw Error('请在电脑操作面板中手动选择。')
       return ipcRenderer.invoke(windowChannel, command)
     },

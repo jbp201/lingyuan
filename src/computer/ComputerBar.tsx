@@ -4,7 +4,7 @@ import { pauseComputer, stopComputer, useComputer } from './session'
 import './bar.css'
 
 export default function ComputerBar({ open }: { open: () => void }) {
-  const { status, title, app, expiresAt, reason } = useComputer()
+  const { status, title, app, expiresAt, reason, sent } = useComputer()
   const [now, update] = useState(Date.now)
   useEffect(() => {
     const refresh = () => update(Date.now())
@@ -24,7 +24,13 @@ export default function ComputerBar({ open }: { open: () => void }) {
         <span>
           <strong>{title || app || '电脑操作'}</strong>
           <small>
-            {paused ? '已暂停 · 点击查看' : left > 0 ? '窗口授权 · 仅本机' : '已过期 · 重新选择窗口'}
+            {paused
+              ? '已暂停 · 点击查看'
+              : left > 0
+                ? sent
+                  ? '已向窗口发送 ' + sent + ' 步 · 仅本机'
+                  : '窗口授权 · 仅本机'
+                : '已过期 · 重新选择窗口'}
           </small>
         </span>
         {left > 0 && (
@@ -41,6 +47,7 @@ export default function ComputerBar({ open }: { open: () => void }) {
       <button title="撤销当前窗口授权" onClick={stopComputer}>
         <X size={15} /> 撤销
       </button>
+      {paused && reason && <p role="status">{reason}</p>}
     </div>
   )
 }

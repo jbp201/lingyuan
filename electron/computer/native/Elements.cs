@@ -34,6 +34,27 @@ namespace Lingyuan.WindowAccess {
             };
         }
         internal bool Supports(string op) { return Array.IndexOf(Actions, op) >= 0; }
+        // Only these three field patterns may refer back to an approved page.
+        // Invoking, opening a list, changing tabs and scrolling always end it.
+        internal string FormAction {
+            get {
+                if (type == ControlType.Edit && Supports("set_value")) return "set_value";
+                if (type == ControlType.CheckBox && Supports("toggle")) return "toggle";
+                if (type == ControlType.RadioButton && Supports("select")) return "select";
+                return null;
+            }
+        }
+        internal void WriteShape(System.IO.BinaryWriter writer) {
+            // Only already-inspected metadata. Do not query any UIA values.
+            writer.Write(type.Id); writer.Write(automationId);
+            writer.Write(Kind); writer.Write(Label);
+            writer.Write(Box.X); writer.Write(Box.Y); writer.Write(Box.Width); writer.Write(Box.Height);
+            // A check or radio change is expected. A disabled field or a
+            // different tab/page, on the other hand, invalidates continuation.
+            if (type == ControlType.CheckBox || type == ControlType.RadioButton)
+                writer.Write(State == "不可用");
+            else writer.Write(State);
+        }
         internal bool SameAs(Cell other) {
             return other != null && other.type == type && other.automationId == automationId &&
                 other.Kind == Kind && other.Label == Label && other.State == State && other.Box == Box &&

@@ -53,6 +53,13 @@
   max-height: min(310px, 38dvh);
   overflow: auto;
 }
+.ly-window-switch {
+  margin-top: -9px;
+}
+.ly-window-switch .text-btn {
+  padding-block: 5px;
+  font-size: 13px;
+}
 .ly-window-list label,
 .ly-window-list p {
   padding: 11px 14px;

@@ -19,7 +19,13 @@ export const actions = {
   scroll_right: '向右滚动',
 } as const
 export type Operation = keyof typeof actions
-export type Target = { id: string; app: string; title: string; placement?: string }
+export type Target = {
+  id: string
+  app: string
+  title: string
+  placement?: string
+  minimized?: boolean
+}
 export type Control = {
   id: string
   kind: string
@@ -38,13 +44,25 @@ export type Surface = {
   truncated: boolean
   next?: number | null
 }
+/** Geometry from the already approved observation, for the local review only. */
+export type StepMap = {
+  width: number
+  height: number
+  boxes: Pick<Control, 'x' | 'y' | 'width' | 'height'>[]
+  selected: number
+  x: number
+  y: number
+  step: number
+  expiresAt?: number
+}
 export type Intent =
   | { action: 'observe'; offset: number; match?: string; interactiveOnly?: boolean }
   | { action: 'point'; x: number; y: number }
   | { action: Operation; control: string; text?: string }
 export type Call = { runId: string; callId: string }
 export type Request =
-  | { op: 'windows'; owner: string }
+  | { op: 'windows'; owner: string; minimized?: boolean }
+  | { op: 'restore'; owner: string; choice: string }
   | { op: 'grant'; owner: string; threadId?: string; choice: string }
   | { op: 'bind'; grant: string; threadId: string }
   | { op: 'inspect'; grant: string; offset?: number }
@@ -62,12 +80,15 @@ export type Pulse = {
   title?: string
   app?: string
   expiresAt?: number
+  sent?: number
   reason?: string
 }
 export type Response = {
   windows?: Target[]
   state?: Pulse
   surface?: Surface
+  map?: StepMap
+  sent?: number
   ticket?: string
   summary?: string
   detail?: string

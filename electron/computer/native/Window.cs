@@ -69,6 +69,7 @@ namespace Lingyuan.WindowAccess {
         [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] internal static extern bool IsWindowEnabled(IntPtr hwnd);
         [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr hwnd);
+        [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr hwnd);
         [DllImport("user32.dll")] internal static extern IntPtr GetAncestor(IntPtr hwnd, uint flag);
@@ -110,11 +111,31 @@ namespace Lingyuan.WindowAccess {
             if (length == 0 || length >= s.Capacity - 1) return "";
             return s.ToString().Trim();
         }
-        internal static bool Visible(IntPtr h) {
+        // Only the documented read-only desktop check. No desktop switching
+        // or relocation. If the shell cannot confirm, leave restore to the user.
+        [ComImport, Guid("a5cd92ff-29be-454c-8d04-d82879fb3f1b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IVirtualDesktopManager {
+            [PreserveSig] int IsWindowOnCurrentVirtualDesktop(IntPtr window, out int here);
+        }
+        private static IVirtualDesktopManager desktop;
+        internal static bool CurrentDesktop(IntPtr h) {
+            try {
+                if (desktop == null) desktop = (IVirtualDesktopManager)Activator.CreateInstance(
+                    Type.GetTypeFromCLSID(new Guid("aa509086-5ca9-4c25-8f95-589d3c07b48a")));
+                int here;
+                return desktop.IsWindowOnCurrentVirtualDesktop(h, out here) == 0 && here != 0;
+            } catch (Exception) { desktop = null; return false; }
+        }
+        internal static bool Offered(IntPtr h, bool minimized) {
             int cloaked;
             return h != IntPtr.Zero && IsWindow(h) && IsWindowEnabled(h) && IsWindowVisible(h)
-                && !IsIconic(h) && Root(h) == h
-                && DwmGetWindowAttribute(h, 14, out cloaked, sizeof(int)) == 0 && cloaked == 0;
+                && IsIconic(h) == minimized && Root(h) == h
+                && DwmGetWindowAttribute(h, 14, out cloaked, sizeof(int)) == 0 && cloaked == 0
+                && (!minimized || CurrentDesktop(h));
+        }
+        internal static bool Visible(IntPtr h) { return Offered(h, false); }
+        internal static bool ShowWithoutActivation(IntPtr h) {
+            return ShowWindowAsync(h, 4); // SW_SHOWNOACTIVATE, never force foreground.
         }
         internal static Rect Bounds(IntPtr h) {
             Box box;
@@ -132,12 +153,14 @@ namespace Lingyuan.WindowAccess {
         internal IntPtr Handle;
         internal int Pid;
         internal string Title, App, Token, ClassName;
+        internal bool Minimized;
+        internal bool Restored;
         private long birth;
         private uint thread;
         private AutomationElement root;
 
-        internal static WindowIdentity TryOpen(IntPtr h, int owner, int helper, int session) {
-            if (!Win.Visible(h) || Win.GetWindow(h, 4) != IntPtr.Zero || Win.Bounds(h).IsEmpty ||
+        internal static WindowIdentity TryOpen(IntPtr h, int owner, int helper, int session, bool minimized) {
+            if (!Win.Offered(h, minimized) || Win.GetWindow(h, 4) != IntPtr.Zero || (!minimized && Win.Bounds(h).IsEmpty) ||
                 (Win.Style(h, -20) & (0x80 | 0x08000000)) != 0) return null;
             uint raw;
             uint tid = Win.GetWindowThreadProcessId(h, out raw);
@@ -149,15 +172,16 @@ namespace Lingyuan.WindowAccess {
                 string app = process.ProcessName;
                 if (process.SessionId != session || Privacy.BlockApp(app)) return null;
                 string title = Win.Title(h);
-                if (title.Length == 0 || Privacy.Sensitive(title)) return null;
+                if (title.Length == 0 || (minimized && title.Length > 96) || Privacy.Sensitive(title)) return null;
                 return new WindowIdentity {
                     Handle = h, Pid = (int)raw, thread = tid, ClassName = kind,
                     App = app, Title = title, birth = process.StartTime.ToUniversalTime().Ticks,
-                    Token = Guid.NewGuid().ToString("N")
+                    Token = Guid.NewGuid().ToString("N"), Minimized = minimized
                 };
             }
         }
         internal object Public() {
+            if (Minimized) return new { id=Token, app=App, title=Privacy.Label(Title), minimized=true };
             var client=Win.Bounds(Handle);
             return new {
                 id=Token, app=App, title=Privacy.Label(Title),
@@ -165,7 +189,7 @@ namespace Lingyuan.WindowAccess {
                     client.Width,client.Height,client.X,client.Y)
             };
         }
-        internal void Check() {
+        private void CheckIdentity() {
             uint pid;
             if (!Win.IsWindow(Handle) || Win.GetWindowThreadProcessId(Handle, out pid) != thread ||
                 pid != Pid || Win.Class(Handle) != ClassName)
@@ -176,11 +200,26 @@ namespace Lingyuan.WindowAccess {
             }
             if (Win.Title(Handle) != Title)
                 throw new Block("gone", "目标窗口标题已变化，请先核对当前文档并重新授权。");
+        }
+        internal void CheckMinimized() {
+            CheckIdentity();
+            if (!Minimized || !Win.Offered(Handle, true) || Win.GetWindow(Handle, 4) != IntPtr.Zero ||
+                (Win.Style(Handle, -20) & (0x80 | 0x08000000)) != 0)
+                throw new Block("stale", "窗口已变化或不在当前桌面，请手动还原后刷新窗口。");
+        }
+        internal void Check() {
+            CheckIdentity();
+            if (Win.IsIconic(Handle))
+                throw new Block("focus", "目标窗口已最小化。请在当前桌面还原该窗口，回到灵元再继续。");
+            if (!Win.IsWindowEnabled(Handle))
+                throw new Block("focus", "目标窗口正被对话框占用，请先在本机处理，再回到灵元。");
             if (!Win.Visible(Handle) || Win.Bounds(Handle).IsEmpty)
-                throw new Block("focus", "窗口已隐藏、最小化或被对话框占用，请恢复之后再继续。");
+                throw new Block("focus", "目标窗口不可见。请将窗口和灵元放在同一桌面，保持可见后再继续。");
         }
         internal AutomationElement Element() {
             Check();
+            if (Restored && !Win.CurrentDesktop(Handle))
+                throw new Block("focus", "无法确认已还原的窗口仍在当前桌面，请手动检查后重新选择。");
             var element = AutomationElement.FromHandle(Handle);
             if (element == null || element.Current.ProcessId != Pid ||
                 (root != null && !Automation.Compare(root, element)))

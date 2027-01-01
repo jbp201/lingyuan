@@ -23,6 +23,7 @@ import {
   message,
   ownsComputer,
   pauseComputer,
+  restoreWindow,
   resumeWindow,
   stopComputer,
   useComputer,
@@ -33,6 +34,8 @@ type Props = { scope: string; threadId?: string; close: () => void; activated?: 
 export default function ComputerPanel({ scope, threadId, close, activated }: Props) {
   const session = useComputer()
   const [windows, setWindows] = useState<Target[]>()
+  const [minimized, minimize] = useState(false)
+  const [restored, restoredOnly] = useState(false)
   const [filter, search] = useState('')
   const [offset, page] = useState(0)
   const [selected, pick] = useState('')
@@ -65,6 +68,8 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
     fail('')
     preview(undefined)
     setWindows(undefined)
+    minimize(false)
+    restoredOnly(false)
     pick('')
     allow(false)
   }
@@ -80,18 +85,45 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
       if (mounted.current) fail(message(e))
     }
   }
-  function refresh() {
+  function refresh(minimal: boolean) {
     setWindows(undefined)
+    minimize(minimal)
+    restoredOnly(false)
     pick('')
     allow(false)
     search('')
     void attempt(async () => {
-      const items = await listWindows(scope)
+      const items = await listWindows(scope, minimal)
       if (mounted.current) setWindows(items)
     })
   }
+  function restore() {
+    if (!minimized || !selected) return
+    void attempt(async () => {
+      try {
+        const items = await restoreWindow(scope, selected)
+        if (mounted.current) {
+          minimize(false)
+          restoredOnly(true)
+          setWindows(items)
+        }
+      } catch (e) {
+        if (mounted.current) {
+          setWindows(undefined)
+          minimize(false)
+        }
+        throw e
+      } finally {
+        if (mounted.current) {
+          pick('')
+          search('')
+          allow(false)
+        }
+      }
+    })
+  }
   const grant = () => {
-    if (!consent || !selected) return
+    if (!consent || !selected || minimized) return
     void attempt(async () => {
       pendingGrant.current = true
       try {
@@ -103,6 +135,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
       }
       if (mounted.current) {
         setWindows(undefined)
+        restoredOnly(false)
         pick('')
         allow(false)
         time(Date.now())
@@ -172,18 +205,32 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
               <button type="button" className="btn" onClick={dismiss}>
                 取消
               </button>
-              {session.available && (
+              {session.available && minimized ? (
                 <button
                   type="button"
                   className="btn primary"
-                  data-ly-window-action="grant"
+                  data-ly-window-action="restore"
                   data-ly-window-choice={selected}
-                  disabled={busy || !name || !consent}
-                  onClick={grant}
+                  disabled={busy || !name?.minimized}
+                  onClick={restore}
                 >
-                  <ShieldCheck size={16} />
-                  授权 5 分钟
+                  <AppWindow size={16} />
+                  还原并核对
                 </button>
+              ) : (
+                session.available && (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    data-ly-window-action="grant"
+                    data-ly-window-choice={selected}
+                    disabled={busy || !name || !consent}
+                    onClick={grant}
+                  >
+                    <ShieldCheck size={16} />
+                    授权 5 分钟
+                  </button>
+                )
               )}
             </>
           )}
@@ -263,7 +310,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
             )}
             {own && !paused && (
               <p>
-                「规划」只可申请查看控件。要实际操作，请用「智能」或「执行」。例如“查看当前表单，先告诉我可填写的字段，再按我的要求录入”。
+                「规划」只可申请查看控件。「智能」或「执行」可逐项申请填写同页表单。每次只批准一个字段，查看新状态需重新核对。
               </p>
             )}
           </>
@@ -278,18 +325,31 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
             )}
             <div className="ly-window-instructions">
               <span>
-                <b>选择要操作的窗口</b>
-                <small>先在电脑上打开目标应用，保持窗口可见。列表只在本机显示。</small>
+                <b>
+                  {minimized
+                    ? '选择要还原的窗口'
+                    : restored
+                      ? '已还原，请重新选择并核对'
+                      : '选择要操作的窗口'}
+                </b>
+                <small>
+                  {minimized
+                    ? '只列出当前桌面可辨认的目标。同名或未列出的窗口请手动还原。'
+                    : restored
+                      ? '核对窗口标题与位置，再决定是否授权。'
+                      : '请把灵元与目标窗口放在同一桌面。列表只在本机显示。'}
+                </small>
               </span>
               <button
                 type="button"
                 className="btn sm"
                 data-ly-window-action="windows"
+                data-ly-window-minimized={minimized}
                 disabled={busy}
-                onClick={refresh}
+                onClick={() => refresh(minimized)}
               >
                 {windows ? <RefreshCw size={15} /> : <Monitor size={16} />}
-                {windows ? '刷新列表' : '查看窗口'}
+                {restored ? '查看全部窗口' : windows ? '刷新列表' : '查看窗口'}
               </button>
             </div>
             {windows && windows.length > 5 && (
@@ -309,13 +369,19 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
               </label>
             )}
             {visible && (
-              <div className="ly-window-list" role="radiogroup" aria-label="可授权窗口">
+              <div
+                className="ly-window-list"
+                role="radiogroup"
+                aria-label={minimized ? '已最小化窗口' : '可授权窗口'}
+              >
                 {visible.map((item) => (
                   <label key={item.id} data-selected={selected === item.id}>
                     <input
                       type="radio"
                       name="ly-window"
                       data-ly-window=""
+                      data-ly-window-minimized={!!item.minimized}
+                      disabled={busy}
                       checked={selected === item.id}
                       value={item.id}
                       onChange={() => {
@@ -327,6 +393,7 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
                       <b>{item.title}</b>
                       <small>
                         {item.app}
+                        {item.minimized ? ' · 已最小化' : ''}
                         {item.placement ? ' · ' + item.placement : ''}
                       </small>
                     </span>
@@ -337,12 +404,31 @@ export default function ComputerPanel({ scope, threadId, close, activated }: Pro
                   <p>
                     {filter
                       ? '没有匹配的窗口，请换个关键词。'
-                      : '没有可选窗口。请打开普通应用并取消最小化，再刷新列表。'}
+                      : minimized
+                        ? '当前桌面未找到可还原的普通窗口，请先手动还原再查看可见窗口。'
+                        : '未找到可操作的普通窗口。请检查窗口是否已打开、最小化或移到了其他桌面。'}
                   </p>
                 )}
               </div>
             )}
-            {name && (
+            {!restored && (
+              <div className="ly-window-switch">
+                <button
+                  type="button"
+                  className="text-btn"
+                  data-ly-window-action="windows"
+                  data-ly-window-minimized={!minimized}
+                  disabled={busy}
+                  onClick={() => refresh(!minimized)}
+                >
+                  {minimized ? '返回可见窗口' : '查看已最小化窗口'}
+                </button>
+              </div>
+            )}
+            {name?.minimized && (
+              <p role="status">将请求系统在本机显示「{name.title}」。还原后仍需单独授权。</p>
+            )}
+            {name && !name.minimized && (
               <label className="ly-window-consent" key={name.id}>
                 <input
                   type="checkbox"

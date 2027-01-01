@@ -81,8 +81,14 @@ async function work(command: Request) {
     if (before === revision) put({ busy: false })
   }
 }
-export async function listWindows(owner: string) {
-  return (await work({ op: 'windows', owner })).windows ?? []
+export async function listWindows(owner: string, minimized = false) {
+  return (await work({ op: 'windows', owner, minimized })).windows ?? []
+}
+export async function restoreWindow(owner: string, choice: string) {
+  const { windows } = await work({ op: 'restore', owner, choice })
+  if (windows?.length !== 1 || windows[0].minimized || windows[0].id === choice)
+    throw Error('窗口未能还原，请手动还原后重新查看。')
+  return windows
 }
 export async function authorize(owner: string, threadId: string | undefined, choice: string) {
   const { state } = await work({ op: 'grant', owner, threadId, choice })
@@ -139,6 +145,14 @@ export async function toolRequest(
     throw Error('当前对话的窗口授权已暂停或结束。')
   const result = await work(command)
   signal.throwIfAborted()
+  if (
+    command.op === 'execute' &&
+    result.sent &&
+    active === command.grant &&
+    before === revision &&
+    get().status === 'active'
+  )
+    put({ sent: result.sent })
   return result
 }
 export function discardTicket(grant: string, ticket: string) {

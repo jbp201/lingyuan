@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
@@ -16,6 +18,7 @@ namespace Lingyuan.WindowAccess {
         public int offset { get; set; }
         public string match { get; set; }
         public bool interactiveOnly { get; set; }
+        public bool minimized { get; set; }
         public int? x { get; set; }
         public int? y { get; set; }
         public string ticket { get; set; }
@@ -58,6 +61,19 @@ namespace Lingyuan.WindowAccess {
                 next=offset+items.Count<count ? (int?)(offset+items.Count) : null
             };
         }
+        // The opaque layout guard stays in this helper. Never keep a second
+        // copy of the labels or expose the rest of a filtered page.
+        internal byte[] Shape() {
+            if (shortened) return null;
+            using (var stream = new MemoryStream())
+            using (var writer = new BinaryWriter(stream))
+            using (var hash = SHA256.Create()) {
+                foreach (var cell in Cells) cell.WriteShape(writer);
+                writer.Flush();
+                stream.Position = 0;
+                return hash.ComputeHash(stream);
+            }
+        }
     }
 
     internal sealed class Session {
@@ -68,7 +84,38 @@ namespace Lingyuan.WindowAccess {
         private readonly Stopwatch lease = new Stopwatch();
         private readonly Stopwatch since = new Stopwatch();
         private Rect client;
-        private List<Cell> latest, proposed;
+        // One approved observation, one new approval per field. No read,
+        // retry, activation or action is started by retaining these ids.
+        private sealed class Reading {
+            internal readonly List<Cell> Items;
+            internal readonly Stopwatch Age = new Stopwatch();
+            private byte[] layout;
+            private int sent;
+            internal Reading(List<Cell> items, Page page) {
+                Items = items;
+                if (items.Count(c => c.FormAction != null) > 1) layout = page.Shape();
+            }
+            internal void Check(string action, Cell item) {
+                if (sent > 0 && (Age.ElapsedMilliseconds >= 120000 || action != item.FormAction || sent >= 4))
+                    throw Stale();
+            }
+            internal void Verify(Page page) {
+                if (layout == null) return;
+                var shape = page.Shape();
+                if (shape != null && layout.SequenceEqual(shape)) return;
+                if (sent > 0) throw new Block("stale", "表单布局或内容已变化。请重新观察，核对后再操作。");
+                layout = null; // Keep the original one-step behaviour.
+            }
+            internal string[] Remaining(Cell used, string action) {
+                if (layout == null || action != used.FormAction || ++sent >= 4 || Age.ElapsedMilliseconds >= 120000)
+                    return new string[0];
+                // FindCurrent built a fresh UIA view with fresh ids. SameAs
+                // already matched the rectangle, so consume all its aliases.
+                Items.RemoveAll(c => c.FormAction == null || c.Box == used.Box);
+                return Items.Select(c => c.Id).ToArray();
+            }
+        }
+        private Reading latest, proposed, reviewing;
         private Cell pending;
         private string ticket, action, text;
         private bool point;
@@ -94,12 +141,12 @@ namespace Lingyuan.WindowAccess {
             if (foreground && Win.GetForegroundWindow() != target.Handle) throw Focus();
         }
         private void Reset() {
-            proposed = latest = null;
+            proposed = latest = reviewing = null;
             pending = null;
             point = false;
             ticket = action = text = null;
         }
-        private object ListWindows() {
+        private object ListWindows(Request request) {
             CheckHost(true);
             if (target != null) throw Stale();
             candidates.Clear();
@@ -109,18 +156,52 @@ namespace Lingyuan.WindowAccess {
             }
             Win.EnumWindows(delegate(IntPtr hwnd, IntPtr param) {
                 try {
-                    var item = WindowIdentity.TryOpen(hwnd, owner, self, session);
+                    var item = WindowIdentity.TryOpen(hwnd, owner, self, session, request.minimized);
                     if (item != null) candidates.Add(item.Token, item);
                 } catch (Exception) { /* Protected or disappearing windows are not offered. */ }
                 return candidates.Count < 96;
             }, IntPtr.Zero);
+            if (request.minimized) {
+                // Unlike visible windows, two minimized windows cannot be
+                // distinguished by their position. Don't guess which to show.
+                var ambiguous = candidates.Values.GroupBy(c => c.App + "\n" + Privacy.Label(c.Title),
+                    StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).SelectMany(g => g).ToArray();
+                foreach (var item in ambiguous) candidates.Remove(item.Token);
+            }
             CheckHost(true);
             return new { windows=candidates.Values.Select(e => e.Public()).ToArray() };
+        }
+        private object Restore(Request request) {
+            CheckHost(true);
+            WindowIdentity selected;
+            if (target != null || !candidates.TryGetValue(request.choice ?? "", out selected) || !selected.Minimized)
+                throw new Block("stale", "请在本机重新选择一个最小化的窗口。");
+            candidates.Clear();
+            selected.CheckMinimized();
+            CheckHost(true);
+            if (!Win.ShowWithoutActivation(selected.Handle))
+                throw new Block("invalid", "系统未接受还原请求，请手动还原窗口后刷新。");
+            for (int i=0; i<48 && Win.IsIconic(selected.Handle); i++) {
+                Thread.Sleep(20);
+                CheckHost(true);
+            }
+            selected.Check();
+            if (!Win.CurrentDesktop(selected.Handle) || Win.GetWindow(selected.Handle, 4) != IntPtr.Zero ||
+                (Win.Style(selected.Handle, -20) & (0x80 | 0x08000000)) != 0)
+                throw new Block("stale", "请确认目标窗口与灵元在同一桌面，再刷新列表。");
+            CheckHost(true);
+            // A restore never grants access. A fresh local choice and
+            // consent are required for the now visible window.
+            selected.Minimized = false;
+            selected.Restored = true;
+            selected.Token = Guid.NewGuid().ToString("N");
+            candidates.Add(selected.Token, selected);
+            return new { target=selected.Public() };
         }
         private object Grant(Request request) {
             CheckHost(true);
             WindowIdentity selected;
-            if (target != null || !candidates.TryGetValue(request.choice ?? "", out selected))
+            if (target != null || !candidates.TryGetValue(request.choice ?? "", out selected) || selected.Minimized)
                 throw new Block("gone", "可选窗口已变化，请重新选择。");
             selected.Element();
             CheckHost(true);
@@ -131,6 +212,7 @@ namespace Lingyuan.WindowAccess {
         }
         private object Observe(Request request, bool local) {
             CheckTarget(false);
+            if (!local) Reset();
             if (request.offset < 0 || request.offset > 511) throw Stale();
             var page = new Page(target);
             CheckTarget(false);
@@ -140,8 +222,7 @@ namespace Lingyuan.WindowAccess {
                 (query.Length==0 || (c.Label+" "+c.Kind+" "+c.State).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0)).ToList();
             var items = matches.Skip(request.offset).Take(local ? 90 : 32).ToList();
             if (!local) {
-                Reset();
-                proposed = items;
+                proposed = new Reading(items, page);
                 client = page.Client;
                 ticket = request.ticket;
                 since.Restart();
@@ -157,6 +238,7 @@ namespace Lingyuan.WindowAccess {
             VerifyTicket(request);
             if (proposed==null || client!=Win.Bounds(target.Handle)) throw Stale();
             latest = proposed;
+            latest.Age.Restart();
             proposed = null;
             ticket = null;
             return new { accepted=true };
@@ -164,6 +246,7 @@ namespace Lingyuan.WindowAccess {
         private Cell FindCurrent(Cell reference) {
             var page = new Page(target);
             if (page.Client!=client) throw Stale();
+            reviewing.Verify(page);
             if (point && page.Cells.Count(c=>c.Supports("invoke") && c.Contains(x,y))!=1)
                 throw new Block("stale","此位置有多个候选控件，请重新观察并按编号操作。");
             var found = page.Cells.FirstOrDefault(c => c.SameAs(reference));
@@ -174,8 +257,9 @@ namespace Lingyuan.WindowAccess {
         private object Prepare(Request request) {
             CheckTarget(false);
             if (latest==null) throw Stale();
-            var choices = latest;
+            var source = latest;
             Reset();
+            var choices = source.Items;
             Cell item;
             if (request.action == "point") {
                 point=true;
@@ -195,11 +279,13 @@ namespace Lingyuan.WindowAccess {
                 y=(int)(item.Box.Top+Math.Floor(item.Box.Height/2));
             }
             if (!item.Supports(action))throw new Block("invalid", "此控件不支持请求的动作。");
+            source.Check(action, item);
             if (action=="set_value") {
                 if (String.IsNullOrWhiteSpace(request.text) || request.text.Length>800 || request.text.Any(c=>char.IsControl(c)||c=='\u2028'||c=='\u2029') ||
                     Privacy.Sensitive(request.text))throw new Block("invalid", "只允许一次填写不含敏感内容的普通单行文字。");
                 text=request.text;
             } else if(request.text!=null)throw Stale();
+            reviewing = source;
             pending = FindCurrent(item);
             CheckTarget(false);
             ticket=request.ticket;
@@ -227,8 +313,10 @@ namespace Lingyuan.WindowAccess {
             pending=null;
             bool issued=false, activated=false;
             var executing=Stopwatch.StartNew();
+            Reading remaining = null;
             try {
                 CheckTarget(false);
+                reviewing.Check(action, original);
                 if(client!=Win.Bounds(target.Handle))throw Stale();
                 Activate();
                 activated=true;
@@ -237,6 +325,7 @@ namespace Lingyuan.WindowAccess {
                 if(!current.Hit(target,x,y))throw Stale();
                 string after=current.Apply(action,text,delegate {
                     CheckTarget(true);
+                    reviewing.Check(action, original);
                     if (Win.Bounds(target.Handle)!=client || !current.StillCurrent(target,client,action) ||
                         !current.Hit(target,x,y) || Win.GetForegroundWindow()!=target.Handle ||
                         since.ElapsedMilliseconds>75000 || lease.ElapsedMilliseconds>=300000 ||
@@ -244,19 +333,23 @@ namespace Lingyuan.WindowAccess {
                     issued=true;
                 });
                 CheckTarget(true);
-                return new { completed=true, state=after };
+                var unused = reviewing.Remaining(current, action);
+                if (unused.Length > 0) remaining = reviewing;
+                return new { completed=true, state=after, unused=unused };
             } catch (Exception) {
                 if (issued)throw new Block("uncertain","操作已交给目标窗口，但未能核对结果。请在本机确认，勿直接重试。");
                 throw;
             } finally {
                 Reset();
+                latest = remaining;
                 if (activated && Win.GetForegroundWindow()==target.Handle && Win.Visible(host))Win.SetForegroundWindow(host);
             }
         }
 
         internal object Dispatch(Request request) {
             switch (request.op) {
-                case "windows": return ListWindows();
+                case "windows": return ListWindows(request);
+                case "restore": return Restore(request);
                 case "grant": return Grant(request);
                 case "inspect": return Observe(request,true);
                 case "observe": return Observe(request,false);

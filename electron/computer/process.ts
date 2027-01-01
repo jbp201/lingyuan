@@ -12,6 +12,7 @@ export type NativeReply = {
   state?: string
   completed?: boolean
   accepted?: boolean
+  unused?: string[]
   ready?: boolean
 }
 export interface Worker {

@@ -118,6 +118,7 @@ const PythonApproval = lazy(() => import('../code/python-project/agent/Approval'
 const SharedFiles = lazy(() => import('../sync/files/SharedFiles'))
 const RenewCopy = lazy(() => import('../sync/renewal/Actions').then((m) => ({ default: m.RenewCopy })))
 const OfficeReview = lazy(() => import('../office/OfficeReview'))
+const WindowReview = lazy(() => import('../computer/WindowReview'))
 const ConversationTransfer = lazy(() => import('./ConversationTransfer'))
 const DialogueExport = lazy(() => import('../dialogue'))
 const AnswerReview = lazy(() => import('../answer-review'))
@@ -649,7 +650,11 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
       </div>
       <p>{a.summary}</p>
       {a.detail &&
-        (!thread.origin && ['revise_document', 'revise_slides', 'revise_workbook'].includes(a.name) ? (
+        (localWindow ? (
+          <Suspense fallback={<pre>{a.detail}</pre>}>
+            <WindowReview request={a} owner={scope()} thread={thread.id} />
+          </Suspense>
+        ) : !thread.origin && ['revise_document', 'revise_slides', 'revise_workbook'].includes(a.name) ? (
           <Suspense fallback={<Spinner />}>
             <OfficeReview request={a} />
           </Suspense>
