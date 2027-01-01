@@ -7,6 +7,9 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  effortOnce:{"title":"只给下一条，\n换个思考档位。","text":"在对话或项目助手里选「仅下一条」和所需档位。发送或排队后恢复原来的设置。","type":"单次　模型　队列","alt":"思考强度面板提示本次发送或排队后恢复深入档位","article":"accounts","asset":"effort-once.png"},
+  moduleCheck:{"title":"给函数几组输入，\n逐例核对结果。","text":"选择 JavaScript 或 TypeScript 的命名导出，检查参数数组和预期值。可先核对草稿，无需改动项目原文件。","type":"编程　函数　用例","alt":"阅读积分函数的三组参数与预期值","article":"module-cases","asset":"module-check.png"},
+  checkReplay:{"title":"改好后，\n用原来的条件再试。","text":"在运行记录里选择「核对后复测」。展开结果可以看本机收到的值。原来的记录单独保留。","type":"草稿　复测　结果","alt":"窄屏下本机用例新草稿三例通过，原有两例通过","article":"module-cases","asset":"module-replay.png"},
   migrateChats:{"title":"带上想继续的，\n保留原来的。","text":"选择 DeepSeek 或 ChatGPT 导出文件。在本机按标题或正文搜索、勾选，新的记录以独立副本保存。","type":"历史　迁移　预览","alt":"ChatGPT 的对话导出分片在灵元里合并为三条可选记录","article":"import-chats","asset":"import-conversations.png"},
   mobileArchive:{"title":"翻到那次讨论，\n再决定要不要带走。","text":"导入之前点标题阅读当前分支的问答。默认不带上文，可以在继续提问前自己切换范围。","type":"手机　迁移　旧问答","alt":"手机在导入前预览阅读课活动安排的四条合成问答","article":"import-chats","asset":"read-transcript.png"},
   marketMotion:{"title":"选好动画师，\n描述你想看的动作。","text":"在技能市场按名称或类别选择。输入框输入 /svg-animator 也能直接带入，确认发送后才开始生成。","type":"动画　绘制　技能","alt":"手机上搜索 SVG 动画师，显示对应专题和直接安装入口","article":"skills","asset":"find-svg-artist.png"},
@@ -157,7 +160,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['askSide','migrateChats','marketMotion','editableGrid','sourceCheck','taskCodeSpot','selectFields'])
+const highlights=new Set(['askSide','effortOnce','moduleCheck','marketMotion','sourceCheck','migrateChats','selectFields'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

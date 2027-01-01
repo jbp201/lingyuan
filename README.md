@@ -32,6 +32,7 @@
 | 阅读长文 | [按需查阅](docs/materials.md)所选副本，查找关键词、核对原句和位置 |
 | 核对做好的网页 | [在原电脑隔离复核](docs/page-check.md)本轮网页的按钮和结果 |
 | 修复后复测 | 在原电脑核对并运行[项目任务](docs/project-tasks.md)，查看退出码与统计，点诊断位置回到源码 |
+| 核对函数 | 点「运行模块 · 用例」选择函数，提交[本机用例](docs/module-cases.md)。改完草稿，可从原记录再次核对 |
 | 记住一项要求 | 在[对话上下文](docs/conversation-context.md)固定本对话要点，发送前核对带入范围 |
 | 审阅两版材料 | [对照旧稿](docs/manuscript-diff.md)的原文、引文、图表，或按编号[对照旧表](docs/sheet-diff.md)并导出变化清单 |
 | 写代码、改项目 | [查看项目结构](docs/code-map.md)，[侧栏编辑](docs/project-preview.md)，[定位源码](docs/reply-links.md)，[保存后自检](docs/coding.md)，用 [Git](docs/git.md) 审阅改动 |

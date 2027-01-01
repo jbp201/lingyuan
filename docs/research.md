@@ -30,6 +30,14 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.17 的单次思考与本机用例
+
+[DeepSeek Harness 的推理强度设计](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/.agents/notes/archived/architecture/2026-07-24-adapter-owned-reasoning-effort-capabilities.zh.md)把能力列表交由模型适配器声明。灵元这次着重区分对话设置和单条消息选择。参考 [DeepSeek 的思考模式说明](https://api-docs.deepseek.com/guides/thinking_mode/)保留同一轮中模型继续使用工具所需的上下文。不同兼容接口对档位的解释可能不同，灵元无法仅从一个模型名推断所有实际支持的档位。
+
+- 在开发版桌面应用上用 DeepSeek Flash 连发三条消息，核对发出的轻量、关闭、深入请求。另用可控响应验证排队、切换对话、项目助手恢复与窄屏操作。接收状态只反映客户端收到的内容，无法估计服务端完成百分比。
+- 在两个独立临时项目中分别用 DeepSeek Flash 与 GPT-PRO 组的 Astra 申请同一组 TypeScript 装箱计算。第三个预期故意与实现不符。核对后两者均收到前两项通过、第三项不符。工具回执只有例号和状态。源文件未改写。
+- 在编程台另用阅读积分函数核对三例。从保存版两例通过，到修改草稿后三例通过，旧记录仍保留。可直接用[本机用例](module-cases.md)复测，避免为同一组输入再次请求模型。此功能面向内置环境支持的函数，涉及系统能力的完整项目检查仍请使用[项目任务](project-tasks.md)。
+
 ### 4.16 的迁移与作品交付
 
 参考 [DeepSeek Harness 的聊天导入说明](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/deepseek-chat-import.zh.md)及其[归档格式说明](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/account/deepseek-chat-import/src/format.ts)。[DeepSeek 的导出入口](https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html)和 [ChatGPT 的对话 JSON 与分片说明](https://help.openai.com/zh-hans-cn/articles/9106926-transfer-exported-conversations-between-chatgpt-accounts)分别由对应服务维护。
