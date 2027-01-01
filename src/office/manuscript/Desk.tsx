@@ -14,6 +14,7 @@ export type View<T extends OfficeText> = {
   version?: PaperVersion
   busy: boolean
   check: (run: () => void) => void
+  verify: () => Promise<void>
 }
 type Previous<T extends OfficeText> = { older: Work<T> } | { version: PaperVersion }
 type Group = 'thread' | 'history' | 'shelf'
@@ -127,11 +128,19 @@ export default function Desk<T extends OfficeText>({
       return () => select({ older })
     })
   }
+  async function verify() {
+    const epoch = serial.current
+    if (!current || !previous || pending || stale) throw Error('选择已变化，请重新载入后核对。')
+    session.guard()
+    if ('older' in previous) await session.verify(previous.older)
+    await session.verify(current)
+    if (epoch !== serial.current) throw Error('选择已变化，请重新载入后核对。')
+    session.guard()
+  }
   function check(run: () => void) {
     if (!current || !previous || pending || stale) return
     guard(async () => {
-      if ('older' in previous) await session.verify(previous.older)
-      await session.verify(current)
+      await verify()
       return run
     })
   }
@@ -226,7 +235,7 @@ export default function Desk<T extends OfficeText>({
                 历史版本只保存正文。可核对文字和标记，无法比对当时的题录字段与原图。
               </p>
             )}
-            {children({ current, ...previous, busy: pending, check })}
+            {children({ current, ...previous, busy: pending, check, verify })}
           </>
         ) : (
           <>

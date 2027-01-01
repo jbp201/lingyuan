@@ -9,6 +9,7 @@ import { selectionLimit } from '../../writing/contracts'
 import Desk, { type CompareProps, type View } from './Desk'
 import { Preview } from './Preview'
 import { comparePapers, filters, type Tag, type Comparison } from './proof'
+import { RevisionButton } from './redline/Export'
 
 function ChangeView({
   view,
@@ -76,7 +77,7 @@ function ChangeView({
     )
   return (
     <>
-      <div className="ly-mcmp-search">
+      <div className="ly-mcmp-search" data-revision={result.edits > 0 || undefined}>
         <select
           value={type}
           aria-label="查看哪类差异"
@@ -106,7 +107,9 @@ function ChangeView({
             pick(0)
           }}
         />
+        {result.edits > 0 && <RevisionButton view={view} comparison={result} />}
       </div>
+      {!result.edits && <p className="ly-mcmp-note">差异仅在题录或原图中，没有可导出的正文修订。</p>}
       {!row ? (
         <p className="ly-mcmp-note">没有符合条件的差异。</p>
       ) : (

@@ -1,0 +1,140 @@
+.ly-mcmp .ly-redline-button {
+  min-height: 40px;
+  padding-inline: 12px;
+  flex: none;
+  font-size: 13px;
+}
+@container mcmp (max-width:530px) {
+  .ly-mcmp-search[data-revision='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+  .ly-mcmp-search[data-revision='true'] select {
+    max-width: 100%;
+  }
+  .ly-mcmp-search[data-revision='true'] .input {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .ly-mcmp .ly-redline-button {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}
+.sheet-modal.ly-redline {
+  width: min(560px, calc(100% - 24px));
+  max-height: min(94dvh, 866px);
+}
+.ly-redline .modal-scroll {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font: 14px/1.65 var(--sans);
+  color: var(--text);
+}
+.ly-redline .modal-scroll p {
+  margin: 10px 0;
+}
+.ly-redline-pair {
+  display: grid;
+  gap: 8px;
+}
+.ly-redline-pair > div {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+}
+.ly-redline-pair b {
+  font-weight: 500;
+  color: var(--muted);
+}
+.ly-redline-pair strong,
+.ly-redline-pair small,
+.ly-redline-name {
+  display: block;
+  user-select: text;
+}
+.ly-redline-pair small,
+.ly-redline-name {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ly-redline-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+}
+.ly-redline-warning svg {
+  flex: none;
+  color: var(--warning);
+  margin-top: 2px;
+}
+.ly-redline-encoded {
+  display: block;
+  margin-top: 4px;
+  font-weight: 600;
+}
+.ly-redline-status {
+  background: var(--panel);
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.ly-redline-status strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ly-redline-status strong svg,
+.ly-redline-saved {
+  color: var(--success);
+  flex: none;
+}
+.ly-redline .ly-redline-status p {
+  margin: 5px 0;
+}
+.ly-redline-info {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.ly-redline-info summary {
+  cursor: pointer;
+  color: var(--accent);
+  min-height: 36px;
+  line-height: 36px;
+}
+.ly-redline-info dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 10px;
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.ly-redline-info dt {
+  color: var(--muted);
+}
+.ly-redline-info dd {
+  margin: 0;
+}
+.ly-redline-error {
+  color: var(--danger);
+}
+@media (max-width: 480px) {
+  .sheet-modal.ly-redline {
+    width: 100%;
+  }
+  .ly-redline .modal-scroll {
+    font-size: 13px;
+  }
+  .ly-redline .modal-foot .btn {
+    min-height: 42px;
+  }
+  .ly-redline-info summary {
+    min-height: 44px;
+    line-height: 44px;
+  }
+}
