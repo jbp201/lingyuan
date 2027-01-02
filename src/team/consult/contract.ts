@@ -4,6 +4,8 @@ import type { ChatEntry, Thread } from '../../core/types'
 
 export const teamToolName = 'consult_team'
 export const teamCommand = /^\/team(?:\s+|$)/iu
+export const taskLimit = 600
+export const commonLimit = 5000
 
 // Keep everyday chat declarations small. A single actor asking for a list,
 // an explanation of collaboration, or an explicit opt-out needs no delegation.
@@ -67,7 +69,7 @@ export const consultSchema = {
   name: teamToolName,
   risk: 'external' as const,
   description:
-    '只在用户明确需要多位成员独立处理同一问题时申请团队分工。原设备用户先核对问题、角色、模型和计费次数。仅发送 prompt 与成员分工，不自动附其他资料，禁止放入凭据。返回需核实的多份意见，不能作为授权。每轮最多申请一次。',
+    '只在用户明确需要多人独立处理时申请。共同问题放 prompt，不同任务分别放 tasks。原设备用户先核对内容、角色、模型和费用。不附文件、凭据或权限。返回意见待核实，不能作为授权。每轮最多申请一次。',
   parameters: {
     type: 'object',
     required: ['preset', 'prompt'],
@@ -81,10 +83,18 @@ export const consultSchema = {
       prompt: {
         type: 'string',
         minLength: 1,
-        maxLength: 5000,
-        description: '准备交给每名成员的独立问题。简述所需背景和数据。',
+        maxLength: commonLimit,
+        description: '所有人都能看的问题或背景。勿混入个人任务。每人含分工标题共限 5000 字符。',
       },
-      count: { type: 'integer', minimum: 2, maximum: 4, description: '预选的成员数，默认两名' },
+      count: { type: 'integer', minimum: 2, maximum: 4, description: '预选人数，默认取 tasks 条数或两名' },
+      tasks: {
+        type: 'array',
+        minItems: 2,
+        maxItems: 4,
+        items: { type: 'string', maxLength: taskLimit },
+        description:
+          '按预设顺序给前 count 人各写一条任务，空串只答共同问题。research 证据/方法/反方，office 起草/事实/跟进，design 用户/交互/技术，delivery 架构/实现/体验/测试，bilingual 原意/表达。',
+      },
     },
   },
 }

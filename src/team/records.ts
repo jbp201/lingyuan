@@ -101,7 +101,9 @@ export function compared(doc: TeamRecord) {
         '## ' + label(doc, answer),
         [answer.channel, answer.model, states[answer.state]].join(' · '),
       )
-      if (answer.instruction) parts.push('追加要求\n\n' + answer.instruction)
+      // Per-member tasks stay in the corresponding local call, not in a
+      // comparison export or the shared draft made from that export.
+      if (answer.instruction && !answer.consult) parts.push('追加要求\n\n' + answer.instruction)
       if (answer.text) parts.push(answer.text)
       if (answer.error) parts.push('> ' + answer.error)
       if (answer.warning) parts.push('> ' + answer.warning)

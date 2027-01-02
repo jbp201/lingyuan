@@ -9,6 +9,7 @@ import type { Intent, Proposal } from './plans'
 import { Badge, BindingPicker } from './inputs'
 import { letters } from './presets'
 import { completed, forSeat, label, latest, markNames, version } from './records'
+import TaskField from './consult/TaskField'
 
 type Close = { close: () => void }
 type Make = { doc: TeamRecord; review: (intent: Intent) => void }
@@ -24,6 +25,7 @@ export function ConfirmRequests({
   const { doc, items } = proposal
   const [error, warn] = useState('')
   const retry = proposal.intent.type === 'retry'
+  const assignedRetry = retry && items[0].attempt.consult
   const synthesis = items[0].attempt.action === 'merge'
   const shared = items[0].attempt.includeMaterials
   const files = shared ? doc.attachments : []
@@ -74,8 +76,8 @@ export function ConfirmRequests({
         <div>
           <span>本轮输入</span>
           <strong>
-            {doc.prompt.length.toLocaleString()}
-            {cross ? ' 个字符摘录' : ' 字问题'}
+            {(assignedRetry ? items[0].preview.messages[0].content : doc.prompt).length.toLocaleString()}
+            {cross ? ' 个字符摘录' : assignedRetry ? ' 字符正文' : ' 字问题'}
             {files.length ? ' + ' + files.length + ' 份材料' : ''}
           </strong>
         </div>
@@ -113,6 +115,14 @@ export function ConfirmRequests({
         </>
       )}
       {files.length > 0 && <p className="lyt-file-list">{files.map((file) => file.name).join('、')}</p>}
+      {assignedRetry && (
+        <div className="lyt-payload">
+          <strong>共同问题</strong>
+          <pre>{doc.prompt}</pre>
+          <strong>本次分工 · {items[0].attempt.role}</strong>
+          <p className="lyt-follow-up">{items[0].attempt.instruction || '仅回答共同问题'}</p>
+        </div>
+      )}
       {duplicateNames && (
         <p className="lyt-caution">
           <AlertCircle size={15} />
@@ -219,13 +229,19 @@ export function Configure({ doc, action, review, close }: Close & Make & { actio
   )
   const [notes, mark] = useState<string[]>([])
   const [binding, route] = useState(retry?.binding ?? '')
-  const [instruction, edit] = useState('')
+  const [instruction, edit] = useState(retry?.consult ? retry.instruction : '')
   const [history, prior] = useState(doc.mode === 'roles')
   const [materials, include] = useState(false)
   const [error, warn] = useState('')
   function next() {
     try {
-      if (retry) review({ type: 'retry', attempt: retry.id, binding })
+      if (retry)
+        review({
+          type: 'retry',
+          attempt: retry.id,
+          binding,
+          ...(retry.consult && { assignment: instruction }),
+        })
       else if (merge)
         review({ type: 'merge', inputs: selected, marks: notes, binding, materials, instruction })
       else review({ type: 'follow', members: selected, instruction, history })
@@ -273,7 +289,16 @@ export function Configure({ doc, action, review, close }: Close & Make & { actio
             <span>
               {retry.channel} · {retry.model}
             </span>
-            <p>{retry.instruction || doc.prompt}</p>
+            {retry.consult ? (
+              <>
+                <p>{doc.prompt}</p>
+                <strong>本次分工</strong>
+                <TaskField member={retry.role} value={instruction} change={edit} />
+                <small>只改本次请求。留空时仅发送共同问题和原角色说明。</small>
+              </>
+            ) : (
+              <p>{retry.instruction || doc.prompt}</p>
+            )}
           </div>
         ) : (
           <>

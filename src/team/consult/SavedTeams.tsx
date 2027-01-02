@@ -124,7 +124,7 @@ export default function SavedTeams({ draft, ticket, apply, close }: Props) {
               .map((m) => m.name)
               .join('、') || '未选成员'}
           </small>
-          <p>只保存角色、模型方案和思考档位。问题和附件留在当前任务。</p>
+          <p>只保存角色、模型方案和思考档位。共同问题和本次任务不存入常用分工。</p>
           <div className="ly-team-edit">
             <button
               className="text-btn"

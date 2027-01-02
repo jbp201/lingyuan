@@ -51,6 +51,8 @@ export type Attempt = {
   inputs?: string[]
   notes?: string[]
   instruction: string
+  /** Conversation-origin initial call. instruction is only this member's task. */
+  consult?: true
   includeMaterials: boolean
   error?: string
   warning?: string

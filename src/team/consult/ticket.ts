@@ -6,7 +6,9 @@ import { fresh, presets, roster } from '../presets'
 import { team, type Desk } from '../session'
 import { propose, verify, type Proposal } from '../plans'
 import type { TeamPreset, TeamRecord } from '../contracts'
-import { teamToolName, type ConsultLink } from './contract'
+import { commonLimit, teamToolName, type ConsultLink } from './contract'
+import { maskText } from '../../shared/credential-preview'
+import { suggestedTasks } from './assignments'
 
 export type LocalProposal = {
   owner: string
@@ -26,6 +28,8 @@ export type Choices = {
   prompt: string
   selected: ReadonlySet<string>
   members: TeamRecord['members']
+  individual: boolean
+  tasks: ReadonlyMap<string, string>
 }
 type Pending = { ticket: LocalProposal; draft: Choices }
 export const useConsult = create<ReadonlyMap<string, Pending>>(() => new Map())
@@ -41,10 +45,18 @@ export function changeConsult(ticket: LocalProposal, patch: Partial<Choices>) {
     true,
   )
 }
-export const proposalFor = (doc: TeamRecord) => {
-  if (!doc.prompt.trim() || doc.prompt.length > 5000) throw Error('共同问题需要 1 至 5,000 个字符。')
-  if (doc.members.some((member) => !member.binding)) throw Error('请为每名成员选择模型方案。')
-  return propose(doc, { type: 'initial' })
+export const proposalFor = (doc: TeamRecord, draft: Choices) => {
+  const members = draft.members.filter((m) => draft.selected.has(m.id)).map((m) => ({ ...m }))
+  if (members.some((member) => !member.binding)) throw Error('请为每名成员选择模型方案。')
+  const assignments = new Map(
+    members.map((m) => [m.id, draft.individual ? draft.tasks.get(m.id)?.trim() || '' : ''] as const),
+  )
+  if (assignments.size !== draft.selected.size || members.length !== assignments.size)
+    throw Error('成员已变化，请重新核对本次分工。')
+  return propose(
+    { ...doc, preset: draft.preset, prompt: draft.prompt.trim(), members },
+    { type: 'initial', assignments },
+  )
 }
 
 function detail(p: Proposal) {
@@ -53,6 +65,8 @@ function detail(p: Proposal) {
       request.route,
       preview.system,
       preview.messages,
+      attempt.member,
+      attempt.instruction,
       attempt.role,
       attempt.binding,
       attempt.skill,
@@ -90,9 +104,15 @@ function limited(doc: TeamRecord, max: number) {
     ? '分工记录已保存在本机，当前可用空间不足以提供意见。请勿声称已看过成员的回答。'
     : body
 }
-export function createReview(preset: TeamPreset, binding: string, prompt: string, number = 2) {
+export function createReview(
+  preset: TeamPreset,
+  binding: string,
+  prompt: string,
+  number?: number,
+  tasks?: unknown,
+) {
   const doc = fresh(preset, 'roles')
-  doc.prompt = prompt.trim()
+  doc.prompt = prompt.trim().replace(/\r\n?/g, '\n')
   doc.members = doc.members.map((m) => ({ ...m, binding }))
   doc.maxTokens = 2048
   doc.thinking = 'auto'
@@ -105,14 +125,17 @@ export function createReview(preset: TeamPreset, binding: string, prompt: string
     rosters.set(name, next)
     return next
   }
-  const count = Math.min(doc.members.length, Math.max(2, number))
+  const assignments = suggestedTasks(doc.members, number, tasks)
+  const count = Math.min(doc.members.length, Math.max(2, number ?? (assignments.size || 2)))
   const draft: Choices = {
     preset,
     prompt: doc.prompt,
     members: doc.members,
     selected: new Set(doc.members.slice(0, count).map((m) => m.id)),
+    tasks: assignments,
+    individual: Array.from(assignments.values()).some(Boolean),
   }
-  const validate = (plan: Proposal) => {
+  const validate = (plan: Proposal, current: Choices) => {
     if (
       plan.doc.id !== doc.id ||
       plan.doc.maxTokens !== doc.maxTokens ||
@@ -131,8 +154,11 @@ export function createReview(preset: TeamPreset, binding: string, prompt: string
     )
       throw Error('成员分工已变化，请重新核对。')
     verify(plan, plan.doc)
-    if (detail(plan) !== detail(proposalFor(plan.doc)))
-      throw Error('模型、费率或成员设置已更新，请重新核对。')
+    // Rebuild from the still-visible draft, not the old preview. The sealed
+    // batch owns fresh, per-seat messages and no unselected task text.
+    const sealed = proposalFor(doc, current)
+    if (detail(plan) !== detail(sealed)) throw Error('模型、费率或成员设置已更新，请重新核对。')
+    return sealed
   }
   return { doc, count, membersFor, draft, validate }
 }
@@ -152,7 +178,7 @@ export async function prepare(
     !Object.hasOwn(presets, preset) ||
     typeof raw.prompt !== 'string' ||
     !raw.prompt.trim() ||
-    raw.prompt.length > 5000
+    raw.prompt.length > commonLimit
   )
     throw Error('请核对团队和共同问题。')
   const { runId: run, callId: call } = ctx
@@ -178,8 +204,9 @@ export async function prepare(
   const { doc, count, membersFor, draft, validate } = createReview(
     preset,
     binding,
-    raw.prompt,
-    Number(raw.count ?? 2),
+    maskText(raw.prompt),
+    raw.count === undefined ? undefined : Number(raw.count),
+    raw.tasks,
   )
   let accepted: Proposal | undefined
   let launched = false
@@ -195,16 +222,16 @@ export async function prepare(
     approve(plan) {
       ready()
       const current = threadById(thread)?.entries.find((e) => e.id === run)?.approval
+      const pending = useConsult.getState().get(run)
       if (
         current?.name !== teamToolName ||
         current.id !== call ||
         accepted ||
         launched ||
-        useConsult.getState().get(run)?.ticket !== ticket
+        pending?.ticket !== ticket
       )
         throw Error('请求已变化。')
-      validate(plan)
-      accepted = plan
+      accepted = validate(plan, pending.draft)
     },
     async runTeam(context) {
       ready()

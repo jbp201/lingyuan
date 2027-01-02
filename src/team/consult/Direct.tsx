@@ -65,10 +65,10 @@ export default function Direct({ binding, text, thread, target, skill, code, sta
       live = false
     }
   }, [base])
-  const confirm = async (plan: Proposal) => {
+  const confirm = async (preview: Proposal) => {
     if (locked.current || !current || base.owner !== scope())
       throw Error('原对话或模型已变化，请重新打开。')
-    base.setup.validate(plan)
+    const plan = base.setup.validate(preview, draft)
     const desk = team(base.owner)
     desk.checkConsult(plan)
     locked.current = true

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, useEffect } from 'react'
+import { lazy, Suspense, useId, useMemo, useState, useEffect } from 'react'
 import { ArrowUpRight, Bookmark, Check, ChevronDown, UsersRound, Square, Copy } from 'lucide-react'
 import { go, id, safeError, scope, threadById, toast, useData, ui, useUI } from '../../core/app'
 import { bindingProblem, useAccount } from '../../core/models'
@@ -17,7 +17,8 @@ import { team } from '../session'
 import { useBatch } from './batch'
 import type { Proposal } from '../plans'
 import { useConsult, changeConsult, proposalFor, type Choices, type LocalProposal } from './ticket'
-import { localConsult, type ConsultLink } from './contract'
+import { commonLimit, localConsult, type ConsultLink } from './contract'
+import TaskField, { useFitText } from './TaskField'
 import './consult.css'
 
 type Vote = (allow: boolean, note?: string) => void
@@ -39,7 +40,9 @@ export function Prepare({
   direct?: boolean
 }) {
   const { doc, count } = ticket
-  const { preset, prompt, selected, members } = draft
+  const { preset, prompt, selected, members, individual } = draft
+  const question = useId()
+  const common = useFitText(prompt)
   const [reason, explain] = useState('')
   const [sent, sending] = useState(false)
   const [picker, showPicker] = useState(false)
@@ -48,17 +51,12 @@ export function Prepare({
   const reauth = useAccount((s) => s.reauth)
   const tasks = useMemo(() => {
     try {
-      const plan = proposalFor({
-        ...doc,
-        preset,
-        prompt: prompt.trim(),
-        members: members.filter((r) => selected.has(r.id)),
-      })
+      const plan = proposalFor(doc, draft)
       return { plan }
     } catch (e) {
       return { problem: safeError(e) }
     }
-  }, [doc, preset, prompt, selected, members, bindings, snapshot, reauth])
+  }, [doc, draft, bindings, snapshot, reauth])
   const submit = async () => {
     if (!tasks.plan || sent) return
     try {
@@ -70,7 +68,7 @@ export function Prepare({
     }
   }
   return (
-    <section className="ly-consult" aria-label="核对团队分工">
+    <section className="ly-consult" aria-label="核对团队分工" data-individual={individual} inert={sent}>
       <header>
         <UsersRound size={17} />
         <div className="ly-consult-options ly-consult-roster">
@@ -123,22 +121,46 @@ export function Prepare({
           />
         </Suspense>
       )}
-      <label className="ly-consult-question">
-        共同问题
+      <div className="ly-consult-question">
+        <div className="ly-consult-mode">
+          <label htmlFor={question}>共同问题</label>
+          <div role="group" aria-label="选择分工方式">
+            {[false, true].map((own) => (
+              <button
+                type="button"
+                key={String(own)}
+                aria-pressed={own === individual}
+                onClick={() => {
+                  update({ individual: own })
+                  explain('')
+                }}
+              >
+                {own ? '本次分工' : '同题作答'}
+              </button>
+            ))}
+          </div>
+        </div>
         <textarea
+          id={question}
+          ref={common}
           className="input"
           aria-label="发给成员的共同问题"
           autoFocus={direct}
-          placeholder={direct ? '请写下希望他们分别判断的问题' : undefined}
+          placeholder={direct ? '所有成员都能看的背景和问题' : undefined}
           rows={2}
-          maxLength={5000}
+          maxLength={commonLimit}
           value={prompt}
           onChange={(e) => {
             update({ prompt: e.target.value })
             explain('')
           }}
         />
-      </label>
+        {individual ? (
+          <small>共同问题发给所有勾选成员。分工只给对应成员，回答可能复述。</small>
+        ) : members.some((m) => selected.has(m.id) && draft.tasks.get(m.id)?.trim()) ? (
+          <small>已切回同题，暂存的单独任务不会发送。</small>
+        ) : null}
+      </div>
       <div className="ly-consult-list">
         {members.map((m) => {
           const active = selected.has(m.id)
@@ -231,13 +253,23 @@ export function Prepare({
                   )}
                 </div>
               )}
+              {active && individual && (
+                <TaskField
+                  member={m.name}
+                  value={draft.tasks.get(m.id) ?? ''}
+                  change={(value) => {
+                    update({ tasks: new Map(draft.tasks).set(m.id, value) })
+                    explain('')
+                  }}
+                />
+              )}
             </div>
           )
         })}
       </div>
       <p className="ly-consult-cost">
-        只发共同问题和分工，不附历史或文件。成员各回答一次，不能调用工具。
-        {direct ? '不调用主模型。分工意见仅保存在本机。' : '节选交回主模型，主对话另计。'}
+        每人独立回答一次，不附历史、文件或工具。
+        {direct ? '不另发主对话请求，成员意见保存在本机。' : '仅将已完成的意见节选交回主模型，主对话另计。'}
       </p>
       {(reason || (tasks.problem && (!direct || prompt.trim()))) && (
         <p role="alert">{reason || tasks.problem}</p>
@@ -491,6 +523,12 @@ function ConsultRecord({
               </summary>
               <p>{record.prompt}</p>
             </details>
+            {row.consult && row.instruction && (
+              <p className="ly-consult-task">
+                <b>本次分工</b>
+                {row.instruction}
+              </p>
+            )}
             {row.warning && <p className="footnote">{row.warning}</p>}
             {row.state === 'done' ? (
               <div

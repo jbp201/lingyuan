@@ -321,7 +321,8 @@ class TeamSession {
         }, 65)
     }
     try {
-      const onlyReply = flight.isolated || !!this.#cache.get(flight.doc)?.answerReview
+      const onlyReply =
+        flight.isolated || !!flight.attempt.consult || !!this.#cache.get(flight.doc)?.answerReview
       const result = await engine.run(request, {
         signal: flight.controller.signal,
         tools: [],
@@ -411,9 +412,11 @@ class TeamSession {
   /** Start only the user-approved tasks; keep any open team draft intact. */
   checkConsult(proposal: Proposal) {
     const { doc, items, intent } = proposal
+    const assignments = intent.type === 'initial' ? intent.assignments : undefined
     if (!this.#live() || !this.#indexed || this.#view.busy) throw Error('请等待本机协作记录载入。')
     if (
-      intent.type !== 'initial' ||
+      !assignments ||
+      assignments.size !== doc.members.length ||
       doc.mode !== 'roles' ||
       doc.calls.length ||
       doc.attachments.length ||
@@ -422,22 +425,10 @@ class TeamSession {
       items.length > 4 ||
       items.length !== doc.members.length ||
       this.#view.cards.some((c) => c.id === doc.id) ||
-      items.some(
-        ({ request, attempt }) =>
-          attempt.action !== 'initial' ||
-          request.mode !== 'chat' ||
-          (request.web && request.web !== 'off') ||
-          request.maxRounds !== 1 ||
-          request.materials?.length ||
-          request.contextNote ||
-          request.messages.length !== 1 ||
-          request.messages[0].role !== 'user' ||
-          request.messages[0].images?.length ||
-          request.messages[0].content !== doc.prompt ||
-          request.messages[0].reasoning,
-      )
+      items.some(({ attempt }, index) => !attempt.consult || attempt.member !== doc.members[index].id)
     )
       throw Error('分工内容已变化，请重新核对。')
+    // The one-message, no-tools/no-files gate also applies to later retries.
     verify(proposal, doc)
     if (this.#active.size + items.length > 4) throw Error('请等待其他并行请求完成，或减少本次成员。')
   }

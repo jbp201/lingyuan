@@ -31,6 +31,42 @@
   display: block;
   font-size: 13px;
 }
+.ly-consult-mode,
+.ly-consult-mode > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.ly-consult-mode {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ly-consult-mode button {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 5px 9px;
+  min-height: 32px;
+  border-radius: 7px;
+}
+.ly-consult-mode button[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-weight: 580;
+}
+.ly-consult-question > small {
+  display: block;
+  padding-top: 6px;
+}
+.ly-consult .ly-consult-task {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 4px 0 10px;
+}
+.ly-consult-task b {
+  margin-right: 8px;
+  color: var(--accent);
+}
 .ly-consult-question .input {
   display: block;
   width: 100%;
@@ -277,6 +313,9 @@
     gap: 0 4px;
     padding: 5px 0;
   }
+  .ly-consult .ly-consult-route {
+    grid-template-columns: minmax(0, 1fr) max(98px, 6.8rem);
+  }
   .ly-consult :is(input[type='checkbox'], select, textarea) {
     font-size: 16px;
   }
@@ -290,6 +329,7 @@
     min-height: 44px;
   }
   .ly-consult-options select,
+  .ly-consult-mode button,
   .ly-consult-role > label,
   .ly-consult .btn,
   .ly-consult-link,
@@ -330,7 +370,7 @@
   margin: 0;
   max-width: none;
 }
-.ly-direct-team .ly-consult textarea.input {
+.ly-direct-team .ly-consult-question textarea.input {
   min-height: 105px;
 }
 .ly-direct-team .ly-consult footer {
@@ -338,6 +378,9 @@
   bottom: 0;
   padding: 8px 0;
   background: var(--bg);
+}
+.ly-direct-team .ly-consult[data-individual='true'] footer {
+  position: static;
 }
 .ly-consult-record .ly-consult-usage {
   font-size: 13px;
