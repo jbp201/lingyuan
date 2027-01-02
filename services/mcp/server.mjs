@@ -2,14 +2,16 @@ import { createServer } from 'node:http'
 import { publicSources } from './sources.mjs'
 
 const version = '2026-07-28'
+const previous = '2025-11-25'
+const serverInfo = { name: 'lingyuan-public', version: '1.2.0' }
 const maxBody = 16 * 1024
 const cache = { ttlMs: 60_000, cacheScope: 'public' }
 const discovery = {
   resultType: 'complete',
-  supportedVersions: [version],
+  supportedVersions: [version, previous],
   capabilities: { tools: {} },
   ...cache,
-  _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.1.0' } },
+  _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo },
 }
 const inputSchema = {
   type: 'object',
@@ -75,47 +77,83 @@ function accepts(header) {
   return types.has('application/json') && types.has('text/event-stream')
 }
 
+function legacyRequest(headers, method, params) {
+  // Neither missing headers nor malformed modern metadata are a version
+  // negotiation. Only initialize may arrive without a version header.
+  if ('mcp-method' in headers || 'mcp-name' in headers) return false
+  const meta = params._meta
+  if (meta && Object.keys(meta).some((key) => key.startsWith('io.modelcontextprotocol/'))) return false
+  return (
+    headers['mcp-protocol-version'] === previous ||
+    (method === 'initialize' && !('mcp-protocol-version' in headers))
+  )
+}
+
+const validClient = (info) => object(info) && label(info.name) && label(info.version)
+
 async function dispatch(req, res, body, sources) {
   if (
     !object(body) ||
     body.jsonrpc !== '2.0' ||
     !label(body.method) ||
-    !(Number.isSafeInteger(body.id) || typeof body.id === 'string') ||
+    ('params' in body && !object(body.params)) ||
+    (body.params?._meta !== undefined && !object(body.params._meta)) ||
     !only(body, ['jsonrpc', 'method', 'id', 'params'])
   )
     return error(res, 400, null, -32600, 'Invalid Request')
 
-  const { id, method, params } = body
+  const { id, method, params = {} } = body
   const headers = req.headers
-  const meta = params?._meta
-  const protocol = meta?.['io.modelcontextprotocol/protocolVersion']
-  const call = method === 'tools/call'
-  if (
-    headers['mcp-method'] !== method ||
-    !label(protocol) ||
-    headers['mcp-protocol-version'] !== protocol ||
-    (call ? !label(params.name) || headers['mcp-name'] !== params.name : 'mcp-name' in headers)
-  )
-    return error(res, 400, id, -32020, 'MCP header mismatch')
-  if (protocol !== version)
-    return error(res, 400, id, -32022, 'Unsupported protocol version', { supported: [version] })
-
-  const info = meta['io.modelcontextprotocol/clientInfo']
+  const legacy = legacyRequest(headers, method, params)
+  if (legacy && id === undefined && method === 'notifications/initialized' && only(params, ['_meta'])) {
+    res.writeHead(202, { 'Cache-Control': 'no-store' })
+    return res.end()
+  }
+  if (!Number.isSafeInteger(id) && typeof id !== 'string')
+    return error(res, 400, null, -32600, 'Invalid Request')
   const invalid = () => error(res, 200, id, -32602, 'Invalid params')
   const result = (value) => send(res, 200, { jsonrpc: '2.0', id, result: value })
-  if (
-    !object(info) ||
-    !label(info.name) ||
-    !label(info.version) ||
-    !object(meta['io.modelcontextprotocol/clientCapabilities'])
-  )
-    return invalid()
-  if (!call) {
-    if (method !== 'server/discover' && method !== 'tools/list')
-      return error(res, 200, id, -32601, 'Method not found')
-    if (!only(params, ['_meta'])) return invalid()
-    return result(method === 'server/discover' ? discovery : { resultType: 'complete', tools, ...cache })
+  if (legacy) {
+    if (method === 'initialize') {
+      if (
+        !only(params, ['_meta', 'protocolVersion', 'clientInfo', 'capabilities']) ||
+        !validClient(params.clientInfo) ||
+        !object(params.capabilities) ||
+        !label(params.protocolVersion)
+      )
+        return invalid()
+      return result({ protocolVersion: previous, capabilities: { tools: {} }, serverInfo })
+    }
+    if (method === 'ping') return only(params, ['_meta']) ? result({}) : invalid()
+  } else {
+    const meta = params._meta
+    const protocol = meta?.['io.modelcontextprotocol/protocolVersion']
+    if (
+      headers['mcp-method'] !== method ||
+      !label(protocol) ||
+      headers['mcp-protocol-version'] !== protocol ||
+      (method === 'tools/call'
+        ? !label(params.name) || headers['mcp-name'] !== params.name
+        : 'mcp-name' in headers)
+    )
+      return error(res, 400, id, -32020, 'MCP header mismatch')
+    if (protocol !== version)
+      return error(res, 400, id, -32022, 'Unsupported protocol version', {
+        supported: discovery.supportedVersions,
+        ...(/^\d{4}-\d{2}-\d{2}$/.test(protocol) && { requested: protocol }),
+      })
+    if (
+      !validClient(meta['io.modelcontextprotocol/clientInfo']) ||
+      !object(meta['io.modelcontextprotocol/clientCapabilities'])
+    )
+      return invalid()
+    if (method === 'server/discover') return only(params, ['_meta']) ? result(discovery) : invalid()
   }
+  if (method === 'tools/list') {
+    if (!only(params, ['_meta'])) return invalid()
+    return result(legacy ? { tools } : { resultType: 'complete', tools, ...cache })
+  }
+  if (method !== 'tools/call') return error(res, 200, id, -32601, 'Method not found')
 
   const args = params.arguments
   if (
@@ -129,7 +167,7 @@ async function dispatch(req, res, body, sources) {
   )
     return invalid()
   const reply = (text, isError) =>
-    result({ resultType: 'complete', content: [{ type: 'text', text }], isError })
+    result({ ...(!legacy && { resultType: 'complete' }), content: [{ type: 'text', text }], isError })
   try {
     return reply(await sources[params.name](args.query), false)
   } catch {

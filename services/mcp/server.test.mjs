@@ -85,11 +85,11 @@ test('discovery and list declare the two stateless, read-only tools', async () =
     id: 0,
     result: {
       resultType: 'complete',
-      supportedVersions: [version],
+      supportedVersions: [version, '2025-11-25'],
       capabilities: { tools: {} },
       ttlMs: 60_000,
       cacheScope: 'public',
-      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.1.0' } },
+      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.2.0' } },
     },
   })
   const { result } = await rpc('tools/list', {}, { Origin: 'https://tonkenbyg.com' })
@@ -106,6 +106,58 @@ test('discovery and list declare the two stateless, read-only tools', async () =
     assert.equal(tool.inputSchema.additionalProperties, false)
     assert.equal(tool.inputSchema.properties.query.maxLength, 120)
   }
+})
+
+test('legacy initialization is stateless and never downgrades modern calls with missing headers', async () => {
+  const old = '2025-11-25'
+  const legacyHeaders = { ...headers, 'MCP-Protocol-Version': old }
+  const post = (method, params, h = legacyHeaders, status = 200) =>
+    request(
+      '/mcp',
+      {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ jsonrpc: '2.0', id: 0, method, params }),
+      },
+      status,
+    )
+  const initialHeaders = { 'Content-Type': headers['Content-Type'], Accept: headers.Accept }
+  const params = { clientInfo: { name: 'reader', version: '1.0' }, capabilities: {}, protocolVersion: old }
+  const reply = await post('initialize', params, initialHeaders)
+  assert.deepEqual(reply.result, {
+    protocolVersion: old,
+    capabilities: { tools: {} },
+    serverInfo: { name: 'lingyuan-public', version: '1.2.0' },
+  })
+  const ack = await fetch(base + '/mcp', {
+    method: 'POST',
+    headers: legacyHeaders,
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+  })
+  assert.equal(ack.status, 202)
+  assert.equal(await ack.text(), '')
+  assert.equal(ack.headers.has('mcp-session-id'), false)
+  assert.deepEqual((await post('ping')).result, {})
+  const legacyList = (await post('tools/list')).result
+  assert.deepEqual(legacyList, { tools: (await rpc('tools/list')).result.tools })
+  const call = { name: 'find_skills', arguments: { query: '制作PPT' } }
+  const legacyAnswer = (await post('tools/call', call)).result
+  assert.match(legacyAnswer.content[0].text, /\/slides/)
+  assert.equal(legacyAnswer.resultType, undefined)
+  assert.equal(
+    (await post('tools/call', { ...call, arguments: { query: 'x', extra: 1 } })).error.code,
+    -32602,
+  )
+  assert.equal((await post('tools/call', call, initialHeaders, 400)).error.code, -32020)
+  assert.equal(
+    (await post('tools/call', { ...call, _meta: metadata }, legacyHeaders, 400)).error.code,
+    -32020,
+  )
+  assert.equal((await post('tools/list', undefined, headers, 400)).error.code, -32020)
+  assert.equal(
+    (await post('initialize', { ...params, capabilities: [] }, initialHeaders)).error.code,
+    -32602,
+  )
 })
 
 test('extensions expose only the signed public projection, chapters include a real source and excerpt', async () => {
@@ -183,7 +235,7 @@ test('protocol errors fail before running a tool', async () => {
   const _meta = { ...metadata, 'io.modelcontextprotocol/protocolVersion': old }
   const reply = await rpc('tools/list', { _meta }, { 'MCP-Protocol-Version': old }, 400)
   assert.equal(reply.error.code, -32022)
-  assert.deepEqual(reply.error.data, { supported: [version] })
+  assert.deepEqual(reply.error.data, { supported: [version, old], requested: old })
   assert.equal((await rpc('initialize')).error.code, -32601)
   assert.equal((await rpc('tools/call', { ...params, name: 'counts' })).error.code, -32602)
   for (const args of [

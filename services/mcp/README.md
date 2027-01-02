@@ -14,7 +14,23 @@ docker run --read-only --cap-drop ALL --security-opt no-new-privileges \
 
 - 将容器放在 HTTPS 网关的私有网络中。仅代理 `POST /mcp`，保留标准 MCP 请求头，移除凭据并关闭请求内容日志。服务接受无 Origin 或 `https://tonkenbyg.com`，不开启 CORS，不创建会话，也不访问外网。
 - `GET /healthz` 校验资料，成功时返回技能和章节数量，资料不可用时返回 503。程序只读取 `LINGYUAN_PUBLIC`（默认 `/public`）下的 `skills/catalog.json` 和 `manual.html`。目录按仓库 `src/catalog/signers.json` 的内置 v1 公钥验签。替换文件后，下次读取时刷新索引。也可单独只读挂载技能目录和手册文件，宿主机原子替换单文件挂载时需重新挂载。
-- 使用 MCP `2026-07-28` Streamable HTTP。每次提交一条 JSON-RPC 请求，正文上限 16 KiB。支持 `server/discover`、`tools/list`、`tools/call`。两个工具都只接收必填字符串 `query`，最长 120 字，空格分词，最多返回 6 条。`find_skills` 返回技能名、斜杠命令和用途。`search_manual` 返回章节标题、站内锚点和短摘录。
+- 同一地址支持两种 Streamable HTTP 客户端。使用 [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) 可以直接调用 `server/discover` 或 `tools/list`。使用 [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) 时先发 `initialize`，再发 `notifications/initialized`。服务不分配会话标识，不保持事件流。两种方式都支持列出和调用工具。
+- 每次提交一条 JSON-RPC 请求，正文上限 16 KiB。两个工具都只接收必填字符串 `query`，最长 120 字，空格分词，最多返回 6 条。`find_skills` 返回技能名、斜杠命令和用途。`search_manual` 返回章节标题、站内链接和短摘录。
+
+## 其他客户端
+
+在灵元对话中输入 `/mcp`，点「灵元工具服务」即可填入地址。其他支持 Streamable HTTP 的客户端可直接填写 `https://tonkenbyg.com/lingyuan/mcp`。不需要添加密钥或账号。查询只需写关键词，请勿发送工作文件或个人资料。
+
+若使用 [DeepSeek Harness 的 MCP 客户端](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/mcp/mcp-client/README.zh.md)，可在相应的插件列表中添加以下配置。查询结果来自服务器公开资料，不能读取本机对话、操作文件或安装技能。
+
+```yaml
+- id: lingyuan-handbook
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: lingyuan
+    transport: streamable-http
+    url: https://tonkenbyg.com/lingyuan/mcp
+```
 
 ## 在 HTTPS 网关后运行
 

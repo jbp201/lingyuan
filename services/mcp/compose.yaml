@@ -3,7 +3,7 @@ services:
     build:
       context: .
       network: none
-    image: lingyuan-public-mcp:1.1.0
+    image: lingyuan-public-mcp:1.2.0
     restart: unless-stopped
     user: "1000:1000"
     read_only: true
