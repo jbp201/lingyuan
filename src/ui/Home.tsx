@@ -201,7 +201,7 @@ function Surface({ phone }: { phone?: ReturnType<typeof usePhoneNext> }) {
                 {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}常用工具
               </button>
               <div className="row">
-                <DraftShelf small />
+                {!(phone?.active && phone.first?.kind === 'saved') && <DraftShelf small />}
                 {expanded && (
                   <>
                     <button

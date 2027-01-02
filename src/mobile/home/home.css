@@ -40,6 +40,33 @@
   border-radius: 0;
 }
 
+.ly-phone-drafts .binding-row {
+  padding-inline-end: 6px;
+}
+.ly-phone-drafts .choose-binding {
+  gap: 9px;
+  padding: 12px 8px 12px 14px;
+  touch-action: manipulation;
+}
+.ly-phone-drafts .choose-binding[aria-current] > svg,
+.ly-phone-drafts .choose-binding[aria-current] small {
+  color: var(--accent);
+}
+.ly-phone-drafts .row-data small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ly-phone-drafts .binding-row > .icon-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+}
+
 .ly-home-handoff {
   background: var(--surface);
   min-width: 0;
@@ -99,6 +126,30 @@
 }
 .ly-home-open > svg {
   color: var(--subtle);
+}
+.ly-home-next[data-kind='saved'] > .ly-phone-draft-trigger {
+  position: relative;
+  flex: none;
+  min-height: 44px;
+  min-width: 60px;
+  border-radius: 11px;
+  padding-inline: 8px;
+  font-size: 14px;
+  color: var(--accent);
+  touch-action: manipulation;
+}
+.ly-home-next[data-kind='saved'] > .ly-phone-draft-trigger::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -3px;
+  height: 20px;
+  border-inline-start: 1px solid var(--divider);
+}
+.ly-home-next[data-kind='saved'] > .ly-phone-draft-trigger > svg {
+  display: none;
+}
+.ly-home-next[data-kind='saved'] > .ly-phone-draft-trigger:active {
+  background: var(--hover);
 }
 .ly-home-all {
   flex: none;
@@ -319,10 +370,26 @@
   .workspace.android .ly-start-touch .home-inner {
     padding-block: 4px;
   }
+  /* On a short split screen Android may keep focus after the IME closes. */
+  :root:not([data-ly-ime])
+    .workspace.android
+    .ly-start-touch:not(:has(.ly-draft-size[data-expanded='true']))
+    .home-inner:has(.ly-phone-draft-trigger, .ly-home-next) {
+    display: flex;
+  }
   :root[data-ly-ime] .workspace.android .ly-start-touch .ly-phone-dock {
     padding-block: 3px;
   }
   :root[data-ly-ime] .workspace.android .ly-start-touch .ly-start-main {
+    display: none;
+  }
+  :root[data-ly-ime] .workspace.android .ly-start-touch .home-inner:has(.ly-home-next[data-kind='saved']) {
+    justify-content: safe flex-end;
+  }
+  :root[data-ly-ime]
+    .workspace.android
+    .ly-start-library:has(.ly-home-next[data-kind='saved'])
+    > :is(.home-recent, .ly-start-shelf[data-open='false']) {
     display: none;
   }
   :root[data-ly-ime]

@@ -14,9 +14,6 @@ import { pythonLocalOnly } from '../../code/python-project/agent/names'
 import { deliveryTool } from '../../sync/files/source'
 
 type Action = {
-  kind: 'question' | 'review' | 'draft'
-  thread: string
-  created: number
   entry?: string
   key: string
   route?: string
@@ -24,7 +21,10 @@ type Action = {
   channel?: Peer['channel']
   pinned?: boolean
   at: number
-}
+} & (
+  | { kind: 'question' | 'review' | 'draft'; thread: string; created: number }
+  | { kind: 'saved'; thread?: never; created?: never; files: number }
+)
 
 export function canResume(view: UiState, defaults: Data['defaultMode']) {
   return (
@@ -44,7 +44,26 @@ export function canResume(view: UiState, defaults: Data['defaultMode']) {
   )
 }
 
-function draftFor(threads: Thread[], drafts: DraftItem[]) {
+function draftFor(threads: Thread[], drafts: DraftItem[]): Action | undefined {
+  // New chat puts the previous composer aside. Offer only the latest such
+  // draft, and leave private or specially configured drafts in the shelf.
+  const last = drafts[0]
+  if (last && !last.thread && last.key.startsWith('draft-')) {
+    const v = last.value
+    if (
+      !v.localOnly &&
+      !v.project &&
+      !v.nextWorkspace &&
+      !v.nextBinding &&
+      !v.knowledgeIds?.length &&
+      !v.skillId &&
+      !v.effort &&
+      (!v.web || v.web === 'off') &&
+      v.mode !== 'execute' &&
+      (v.draft.trim() || v.attachments.length)
+    )
+      return { kind: 'saved', key: last.key, files: v.attachments.length, at: last.when }
+  }
   const local = new Map(threads.filter((t) => !t.origin).map((t) => [t.id, t]))
   for (const draft of drafts) {
     // Only the canonical draft of an existing local conversation can be
@@ -176,7 +195,7 @@ export function phoneNext(
   }
   const count = reviews + handoffs + calendars
   if (!count && !notice && drafts?.length) first = draftFor(current, drafts)
-  if (first) omit.add(first.thread)
+  if (first?.thread) omit.add(first.thread)
   return { first, count, reviews, handoffs, calendars, omit }
 }
 

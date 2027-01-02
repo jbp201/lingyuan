@@ -3,6 +3,7 @@ import { ChevronRight, CircleHelp, FilePenLine, Inbox, ShieldCheck } from 'lucid
 import {
   data,
   openThread,
+  resumeDraft,
   threadById,
   toast,
   ui,
@@ -16,6 +17,7 @@ import { useDraftList } from '../../core/drafts'
 import { hub, useHub } from '../../sync/coordinator'
 import { usePlanLinks } from '../../sync/plan-bridge'
 import { DeviceActions } from '../../ui/DeviceActions'
+import { DraftShelf } from '../../ui/DraftShelf'
 import { openPendingTasks } from '../../ui/TaskCenter'
 import { canResume, phoneNext, sameAction } from './next'
 import { revealRequest } from './reveal'
@@ -87,6 +89,26 @@ export function usePhoneNext() {
   const open = () => {
     const action = next.first
     if (!action || !here()) return
+    if (action.kind === 'saved') {
+      const view = ui()
+      const input = document.querySelector<HTMLTextAreaElement>('.ly-phone-dock [data-composer]')
+      if (
+        document.hidden ||
+        view.activeDialog ||
+        view.search ||
+        view.sidebar ||
+        document.querySelector('dialog[open]') ||
+        !input ||
+        input.disabled ||
+        input.readOnly ||
+        input.value ||
+        drafts !== useDraftList.getState().items ||
+        !sameAction(action, current().first)
+      )
+        return
+      resumeDraft(action.key)
+      return
+    }
     if (!sameAction(action, current().first)) return toast('待处理内容已变化，请重新查看。')
     if (action.kind === 'draft') {
       openThread(action.thread)
@@ -126,26 +148,30 @@ export function usePhoneNext() {
 export function PhoneNext({ state }: { state: ReturnType<typeof usePhoneNext> }) {
   const { active, first, count, handoffs, calendars, reviews, open, all, paired } = state
   if (!active || (!first && !count && !paired)) return null
-  const Icon =
-    first?.kind === 'draft'
-      ? FilePenLine
-      : first?.kind === 'question'
-        ? CircleHelp
-        : first
-          ? ShieldCheck
-          : Inbox
+  const draft = first?.kind === 'draft' || first?.kind === 'saved'
+  const Icon = draft ? FilePenLine : first?.kind === 'question' ? CircleHelp : first ? ShieldCheck : Inbox
   const source = first?.from === 'desktop' ? '电脑' : first?.from === 'android' ? '另一台手机' : '本机'
-  const label =
-    first?.kind === 'draft'
-      ? '继续未发草稿'
-      : first
-        ? first.kind === 'question'
-          ? source + (first.from === 'android' ? '等你回答' : '任务等你回答')
-          : source + '任务待确认'
-        : handoffs
-          ? handoffs + ' 个接力请求'
-          : calendars + ' 条日程待确认'
-  const channel = first?.channel === 'lan' ? '局域网' : first?.channel === 'account' ? '账号接力' : '本机'
+  const label = draft
+    ? first.kind === 'saved'
+      ? '继续编辑'
+      : '继续未发草稿'
+    : first
+      ? first.kind === 'question'
+        ? source + (first.from === 'android' ? '等你回答' : '任务等你回答')
+        : source + '任务待确认'
+      : handoffs
+        ? handoffs + ' 个接力请求'
+        : calendars + ' 条日程待确认'
+  const channel =
+    first?.kind === 'saved'
+      ? first.files
+        ? first.files + ' 个附件'
+        : '新对话'
+      : first?.channel === 'lan'
+        ? '局域网'
+        : first?.channel === 'account'
+          ? '账号接力'
+          : '本机'
   const summary = [
     reviews && reviews + ' 项任务',
     handoffs && handoffs + ' 个接力请求',
@@ -159,7 +185,7 @@ export function PhoneNext({ state }: { state: ReturnType<typeof usePhoneNext> })
         <div className="ly-home-next" data-kind={first?.kind || 'inbox'}>
           <button
             type="button"
-            key={first ? first.key + '/' + first.thread : 'inbox'}
+            key={first ? first.key + '/' + (first.thread ?? 'new') : 'inbox'}
             className="ly-home-open"
             onClick={first ? open : all}
           >
@@ -177,8 +203,9 @@ export function PhoneNext({ state }: { state: ReturnType<typeof usePhoneNext> })
               )}
             </span>
             {!first && <span>全部待处理</span>}
-            <ChevronRight size={16} />
+            {first?.kind !== 'saved' && <ChevronRight size={16} />}
           </button>
+          {first?.kind === 'saved' && <DraftShelf small />}
           {first && count > 0 && (
             <button
               className="ly-home-all"
