@@ -30,6 +30,12 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.21 的模型入口
+
+参考 [DeepSeek Harness 的模型设置](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/providers.zh.md)和[设置界面的凭据管理](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-settings-models/README.zh.md)，灵元把账号登录和第三方 API 分开。官方接入默认使用 [DeepSeek 文档](https://api-docs.deepseek.com/zh-cn/)中的 `deepseek-flash`。自定义服务可直接录入模型 ID。
+
+在独立桌面资料目录验证官方入口和自定义入口。两条路径都只向 DeepSeek 官方域名发送测试请求，分别获取模型列表并实际提问。另用离线服务验证从已有对话切换接口，保留未发送的草稿与其他对话的默认模型。读取列表不代表该服务支持所有工具。兼容协议和模型 ID 由服务商提供。
+
 ### 4.20 的上下文选择、任务收尾和故障恢复
 
 [DeepSeek Harness 的编辑工具配置](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/.agents/notes/archived/feature/2026-11-23-apply-patch-follows-edit.zh.md)讨论了补丁编辑与常规编辑的一致性。灵元在已有的 `edit_files` 上扩展[单文件统一差异](coding.md)，沿用同一组读写记录、审批和撤销，不执行外部补丁命令。原文、路径、行号和读取范围都需要对应。多文件重命名和 Git 补丁格式不属于这次扩展。

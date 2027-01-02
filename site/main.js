@@ -7,6 +7,8 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  apiFlash:{"title":"粘贴密钥，\n连接 DeepSeek。","text":"从输入框打开「添加 API」，默认使用 deepseek-flash。已有模型时，点模型名即可添加。","type":"API　密钥　模型","alt":"新对话的 DeepSeek API 设置，默认 deepseek-flash","article":"accounts","asset":"direct-deepseek-api.png"},
+  customProvider:{"title":"填好地址，\n选择模型。","text":"选择服务商使用的协议，读取可用模型。没有返回列表时，也可以直接填写模型 ID。","type":"自定义　协议　接口","alt":"手机深色模式下的自定义 API 表单","article":"accounts","asset":"custom-api-select.png"},
   coastRide:{"title":"从一句话，\n画到会动的作品。","text":"这是用 Astra 实测生成的 SVG 画面。打开文件预览可以暂停、定位和查看源码。确认后再决定是否写入当前项目。","type":"SVG　动画　鹈鹕","alt":"白鹈鹕系着红围巾骑车经过海岸，截自灵元生成的 SVG 动画","article":"svg-animation","asset":"coast-ride.png"},
   compactTalk:{"title":"常用的操作，\n就在手边。","text":"置顶、未读、归档在顶部。选择设备与隐私可交接任务，展开导出与副本可保留记录。","type":"菜单　接力　归档","alt":"手机浅色主题下的对话菜单，置顶、标为未读、归档三项并列","article":"turn-outline","asset":"compact-conversation.png"},
   freshTurn:{"title":"临时问一句，\n接着原话题。","text":"输入 /fresh 再写问题。自动上文跳过这轮，下一次恢复原范围。记录保留，设备同步设置不变。","type":"问答　上文　上下文","alt":"手机对话输入框显示本轮不带上文，可以直接取消","article":"conversation-context","asset":"fresh-question.png"},
@@ -172,7 +174,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['coastRide','freshTurn','chooseTarget','offerBundle','trackedWord','moduleCheck','compactTalk'])
+const highlights=new Set(['apiFlash','coastRide','chooseTarget','offerBundle','trackedWord','moduleCheck','compactTalk'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
