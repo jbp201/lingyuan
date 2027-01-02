@@ -1,6 +1,7 @@
 import { usePrivatePaste } from '../private-paste/usePrivatePaste'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDraftArea } from '../mobile/draft-area/useDraftArea'
+import { useDraftKeys } from '../desktop-input/useDraftKeys'
 import {
   ArrowUp,
   Camera,
@@ -257,6 +258,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   const touch = isAndroid || narrow
   const {
     draft,
+    draftRevision,
     mode,
     attachments,
     skillId,
@@ -333,7 +335,8 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   const [loading, setLoading] = useState(false)
   const [codePanel, inspectCode] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const area = useRef<HTMLTextAreaElement>(null)
+  const typing = useDraftKeys(thread?.id, activeCode?.id, draftRevision)
+  const area = typing.area
   const file = useRef<HTMLInputElement>(null)
   const album = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -602,7 +605,15 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     draft,
     edit: (value) => show({ draft: value }),
     disabled:
-      isRemote || loading || !!menu || mention.shown || modelMenu || sets || consult || choosingGoal,
+      typing.composing ||
+      isRemote ||
+      loading ||
+      !!menu ||
+      mention.shown ||
+      modelMenu ||
+      sets ||
+      consult ||
+      choosingGoal,
     access: activeCode && {
       value: fileAccess(activeCode.access),
       pick: (access) => {
@@ -647,7 +658,12 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     },
     skill: (skill) => show({ skillId: skill.id }),
   })
-  const writing = useDraftArea(area, draft, thread?.id, !!menu || mention.shown || commands.opened)
+  const writing = useDraftArea(
+    area,
+    draft,
+    thread?.id,
+    typing.composing || !!menu || mention.shown || commands.opened,
+  )
   const guarded = usePrivatePaste({
     area,
     text: draft,
@@ -1335,6 +1351,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
       {guarded.notice}
       {writing.button}
       <textarea
+        key={typing.identity}
         id={writing.id}
         data-composer
         {...commands.attrs}
@@ -1371,12 +1388,22 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
         aria-label="输入任务"
         onChange={(e) => {
           commands.changed()
-          edit(e.target.value)
           const input = e.nativeEvent as InputEvent
+          if (typing.literal(input)) {
+            show({ draft: e.currentTarget.value })
+            mention.close()
+            return
+          }
+          edit(e.target.value)
           if (input.inputType === 'insertFromPaste' || input.inputType === 'insertFromDrop') mention.close()
           else if (!input.isComposing) mention.typed(e.currentTarget)
         }}
-        onCompositionEnd={(e) => mention.typed(e.currentTarget)}
+        onCompositionStart={typing.start}
+        onCompositionEnd={(e) => {
+          typing.finish()
+          mention.typed(e.currentTarget)
+        }}
+        onBlur={typing.blur}
         onPointerDown={mention.close}
         onPaste={(e) => {
           if (e.clipboardData.files.length) {
@@ -1385,9 +1412,10 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
           } else guarded.pasted(e)
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+          if (typing.handled(e)) return
           if (mention.pressed(e)) return
           if (commands.handle(e)) return
+          if (!menu && !mention.shown && !commands.opened && typing.indent(e, draft)) return
           if (e.key === 'Escape') {
             close()
             return

@@ -1,6 +1,8 @@
 import { Maximize2, Minimize2 } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ui, useStoreStatus } from '../../core/app'
+import { isDesktop } from '../../platform'
+import { DraftSize } from '../../desktop-input/draft-size'
 import './area.css'
 
 const compactLimit = 164
@@ -32,24 +34,28 @@ export function useDraftArea(
   const owner = useStoreStatus((s) => s.scope)
   const control = useRef<HTMLButtonElement>(null)
   const [expanded, expand] = useState(false)
+  const [size] = useState(() => (isDesktop ? new DraftSize() : undefined))
+  useLayoutEffect(() => () => size?.reset(), [size, thread, owner, draft, field])
   const keepEnd = useRef(false)
   const resize = useCallback(
     (value: boolean) => {
       // Compact CSS can shrink the textarea before layout effects see its previous scroll position.
       keepEnd.current = !!field.current && atEnd(field.current)
+      if (field.current) size?.before(field.current, value, keepEnd.current)
       expand(value)
     },
-    [field],
+    [field, size],
   )
   const [long, more] = useState(false)
   const writing = expanded && !!draft
-  useLayoutEffect(() => expand(false), [thread, owner, !!draft])
+  useLayoutEffect(() => expand(false), [thread, owner, !!draft, field])
 
   // Leave the same textarea, value, selection and native undo stack in place.
   // While expanded there is no need to collapse and measure on every input.
   const fit = useCallback(() => {
     const area = field.current
     if (!area?.isConnected || !area.clientWidth) return
+    if (size?.animating()) return
     const last = keepEnd.current || atEnd(area)
     keepEnd.current = false
     if (writing) {
@@ -63,8 +69,8 @@ export function useDraftArea(
         !!area.value && area.scrollHeight > area.clientHeight + 1 && room(area) >= area.clientHeight + 20,
       )
     }
-    if (last) area.scrollTop = area.scrollHeight
-  }, [field, writing])
+    if (!size?.after(area) && last) area.scrollTop = area.scrollHeight
+  }, [field, writing, size])
   useLayoutEffect(fit, [fit, writing ? '' : draft])
   useLayoutEffect(() => {
     const area = field.current

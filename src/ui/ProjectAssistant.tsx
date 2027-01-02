@@ -1,4 +1,6 @@
 import { usePrivatePaste } from '../private-paste/usePrivatePaste'
+import { useDraftKeys } from '../desktop-input/useDraftKeys'
+import { useProjectCaret } from '../desktop-input/useProjectCaret'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowUp,
@@ -133,7 +135,8 @@ export function ProjectAssistant({
   const privacy = useThreadPrivacy(t, () => editCodeDraft({ local: !t?.private }))
   const [menu, toggle] = useState(false)
   const [locked, setLocked] = useState(false)
-  const area = useRef<HTMLTextAreaElement>(null)
+  const typing = useDraftKeys(s?.active, project?.lease)
+  const area = typing.area
   const scroller = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const [below, more] = useState(false)
@@ -163,7 +166,8 @@ export function ProjectAssistant({
     if (!area.current) return
     area.current.style.height = '1px'
     area.current.style.height = Math.min(158, Math.max(50, area.current.scrollHeight)) + 'px'
-  }, [draft.text])
+  }, [draft.text, area])
+  const keepCaret = useProjectCaret(area, s?.active, project?.lease)
   useLayoutEffect(() => {
     page(24)
     bottom()
@@ -227,6 +231,7 @@ export function ProjectAssistant({
     folder: project?.id,
     draft: draft.text,
     disabled:
+      typing.composing ||
       !s ||
       !project ||
       locked ||
@@ -347,6 +352,7 @@ export function ProjectAssistant({
       })
       if (thread) {
         once.consume()
+        if (projectReady(project) && workspace.project?.lease === project.lease) keepCaret(thread)
         markCodeSent(project, s.active, draft, thread)
         bottom()
         if (t?.queueHold) toast('已加入暂停的队列。')
@@ -708,6 +714,7 @@ export function ProjectAssistant({
           )}
           {guarded.notice}
           <textarea
+            key={typing.identity}
             onPaste={guarded.pasted}
             ref={area}
             rows={2}
@@ -723,10 +730,15 @@ export function ProjectAssistant({
                     : '询问项目或描述一项改动…'
             }
             value={draft.text}
+            onCompositionStart={typing.start}
+            onCompositionEnd={typing.finish}
+            onBlur={typing.blur}
             onChange={(e) => {
               commands.changed()
               const text = e.currentTarget.value
-              const named = !(e.nativeEvent as InputEvent).isComposing && text.match(/^\/(\S+)\s+([\s\S]*)/)
+              const input = e.nativeEvent as InputEvent
+              const named =
+                !input.isComposing && !typing.literal(input) && text.match(/^\/(\S+)\s+([\s\S]*)/)
               const chosen =
                 named &&
                 !teamCommand.test(text) &&
@@ -742,8 +754,9 @@ export function ProjectAssistant({
               else editCodeDraft({ text, location: text ? draft.location : undefined })
             }}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+              if (typing.handled(e)) return
               if (commands.handle(e)) return
+              if (!menu && !commands.opened && !locked && typing.indent(e, draft.text)) return
               if (e.key === 'Enter' && !e.shiftKey && (!isAndroid || e.ctrlKey)) {
                 e.preventDefault()
                 void send()

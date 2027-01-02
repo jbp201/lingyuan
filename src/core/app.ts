@@ -336,6 +336,11 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   }
   if (page === 'thread' || page === 'home') {
     const item = threadById(extra.thread)
+    const savedDraft = drafts.get(extra.thread)
+    // Returning to the same stored draft keeps native undo. A new draft or
+    // an explicitly restored copy must not inherit the previous editor.
+    if (same && 'draft' in extra && extra !== savedDraft)
+      base.draftRevision = (prev.draftRevision ?? 0) + 1
     Object.assign(
       base,
       {
@@ -353,7 +358,7 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
         project: item?.project,
         knowledgeIds: item?.knowledgeIds,
       },
-      drafts.get(extra.thread),
+      savedDraft,
     )
   }
   show({ ...base, ...extra, page })

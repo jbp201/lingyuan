@@ -396,6 +396,8 @@ export type UiState = {
     | 'pdfPlans'
     | 'pdfFromDraft'
   draft: string
+  /** In-memory only. Distinguish an explicitly replaced draft even when its text is identical. */
+  draftRevision?: number
   localOnly?: boolean
   web?: WebMode
   skillId?: string
