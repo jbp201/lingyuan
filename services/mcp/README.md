@@ -2,7 +2,10 @@
 
 服务以普通用户运行，使用 Node.js 24 内置模块，监听 `0.0.0.0:8092`。从仓库根目录运行测试和构建镜像。
 
+内置目录来自客户端公开的技能名、命令和用途。修改客户端技能后，在装好开发依赖的仓库运行 `node services/mcp/sync-builtins.mjs` 更新 `builtins.json`，核对后重建镜像。生成器仅读取 TypeScript 字面量，用发布公钥验签扩展目录，并检查命令是否重名。镜像里无需安装开发依赖。扩展目录和手册仍从网站目录读取，原子替换后自动刷新。
+
 ```sh
+node services/mcp/sync-builtins.mjs --check
 node --test services/mcp/server.test.mjs
 docker build -t lingyuan-public services/mcp
 docker run --read-only --cap-drop ALL --security-opt no-new-privileges \
@@ -14,6 +17,8 @@ docker run --read-only --cap-drop ALL --security-opt no-new-privileges \
 - 使用 MCP `2026-07-28` Streamable HTTP。每次提交一条 JSON-RPC 请求，正文上限 16 KiB。支持 `server/discover`、`tools/list`、`tools/call`。两个工具都只接收必填字符串 `query`，最长 120 字，空格分词，最多返回 6 条。`find_skills` 返回技能名、斜杠命令和用途。`search_manual` 返回章节标题、站内锚点和短摘录。
 
 ## 在 HTTPS 网关后运行
+
+`find_skills` 可同时查询内置技能和市场扩展，结果会标明是否需要安装。`search_manual` 优先定位功能名或常用说法对应的段落，标题和摘录取自当前手册。关键词表只提供查找线索，不生成答案。健康检查返回的 `skills` 是 `builtin` 与 `extensions` 之和。
 
 以下路径指向只含公开资料的网站目录。首次部署时创建内部网络，已有该网络时跳过创建。网关容器名请按实际部署填写。
 

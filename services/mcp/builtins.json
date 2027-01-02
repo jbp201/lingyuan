@@ -1,0 +1,262 @@
+[
+  {
+    "id": "research-team",
+    "name": "专业科研团队",
+    "description": "围绕研究问题，综合文献、方法和反例。"
+  },
+  {
+    "id": "office-clerk",
+    "name": "专业办公文员",
+    "description": "把原始材料整理成通知、纪要和公文。"
+  },
+  {
+    "id": "full-stack",
+    "name": "全栈开发工程师",
+    "description": "从项目现状到可验证的修改。"
+  },
+  {
+    "id": "game-modeler",
+    "name": "3D 游戏建模师",
+    "description": "设计原创道具、材质和可复用的游戏资产。"
+  },
+  {
+    "id": "fortune",
+    "name": "专业算命师傅",
+    "description": "以传统文化为线索进行趣味解读。"
+  },
+  {
+    "id": "evidence",
+    "name": "循证文献研究员",
+    "description": "建立可回查的文献筛选记录和证据矩阵。"
+  },
+  {
+    "id": "academic",
+    "name": "学术英文编辑",
+    "description": "保留论证强度，打磨摘要和英文段落。"
+  },
+  {
+    "id": "review",
+    "name": "论文返修核对员",
+    "description": "对照评审意见、修订前后正文和答复信。"
+  },
+  {
+    "id": "statistics",
+    "name": "统计分析顾问",
+    "description": "选择合适的分析方法，解释结果与限制。"
+  },
+  {
+    "id": "defense",
+    "name": "答辩陪练",
+    "description": "生成演讲节奏，模拟追问并复盘。"
+  },
+  {
+    "id": "meeting",
+    "name": "组会与会议秘书",
+    "description": "分清讨论意见、决议和待确认的行动项。"
+  },
+  {
+    "id": "spreadsheet",
+    "name": "Excel 表格专家",
+    "description": "整理名单、设计公式和复核工作表。"
+  },
+  {
+    "id": "slides",
+    "name": "演示设计师",
+    "description": "用清楚的视觉论点组织汇报。"
+  },
+  {
+    "id": "minutes-mail",
+    "name": "双语商务沟通",
+    "description": "起草有明确目的和下一步的中英文邮件。"
+  },
+  {
+    "id": "project",
+    "name": "项目经理",
+    "description": "将目标拆成里程碑、依赖和可验收成果。"
+  },
+  {
+    "id": "architecture",
+    "name": "软件架构师",
+    "description": "审查接口、数据边界和迁移方案。"
+  },
+  {
+    "id": "debug",
+    "name": "故障排查工程师",
+    "description": "根据日志定位错误，给出最小可验证修复。"
+  },
+  {
+    "id": "ui",
+    "name": "交互设计师",
+    "description": "优化页面结构、空状态与移动端体验。"
+  },
+  {
+    "id": "writer",
+    "name": "长篇故事创作者",
+    "description": "建立人物、冲突和叙事节奏。"
+  },
+  {
+    "id": "product",
+    "name": "产品研究员",
+    "description": "对照用户场景分析需求和产品机会。"
+  },
+  {
+    "id": "translate",
+    "name": "专业翻译",
+    "description": "统一语境、指代、数字和专业术语。"
+  },
+  {
+    "id": "tutor",
+    "name": "一对一家教",
+    "description": "从已有知识出发，解释概念并安排练习。"
+  },
+  {
+    "id": "interview",
+    "name": "求职面试教练",
+    "description": "围绕岗位能力进行模拟面试和简历复盘。"
+  },
+  {
+    "id": "planner",
+    "name": "个人计划助手",
+    "description": "平衡日程、精力和可调整的优先级。"
+  },
+  {
+    "id": "grant",
+    "name": "课题申报顾问",
+    "description": "对照指南检查研究任务和预期成果。"
+  },
+  {
+    "id": "survey",
+    "name": "问卷设计师",
+    "description": "从研究变量到可理解、可编码的问题。"
+  },
+  {
+    "id": "database",
+    "name": "数据建模师",
+    "description": "从业务事件规划表结构和查询逻辑。"
+  },
+  {
+    "id": "class",
+    "name": "教师备课助理",
+    "description": "把课程目标转为教学活动和评分标准。"
+  },
+  {
+    "id": "calendar-study",
+    "name": "复习计划师",
+    "description": "安排错题回顾和分阶段自测。"
+  },
+  {
+    "id": "copy",
+    "name": "内容策划",
+    "description": "把产品事实变成清楚的内容提纲。"
+  },
+  {
+    "id": "visualize",
+    "name": "数据可视化师",
+    "description": "按比较问题选择合适的图和注释。"
+  },
+  {
+    "id": "scene",
+    "name": "分镜设计师",
+    "description": "编排原创短片的镜头、空间与时间。"
+  },
+  {
+    "id": "card-coach",
+    "name": "复习卡片教练",
+    "description": "把课堂材料做成可回查和自测的问答卡组。"
+  },
+  {
+    "id": "interview-coding",
+    "name": "访谈编码助理",
+    "description": "将带时间的访谈原句、初始代码和分析备忘分栏。"
+  },
+  {
+    "id": "survey-audit",
+    "name": "问卷计分复核员",
+    "description": "核对计分规则、反向题、缺失处理和量表报告。"
+  },
+  {
+    "id": "assembly-guide",
+    "name": "三维拆装讲解师",
+    "description": "把原创道具的部件表、分解图与动作步骤编成讲解演示。"
+  },
+  {
+    "id": "thesis-zh",
+    "name": "中文论文写作导师",
+    "description": "把章节初稿改成有依据、有边界的中文论述。"
+  },
+  {
+    "id": "advisor-log",
+    "name": "导师意见整理员",
+    "description": "把多轮指导意见整理为按章节跟踪的修改台账。"
+  },
+  {
+    "id": "field-notes",
+    "name": "田野笔记整理师",
+    "description": "分开观察事实、访谈原话、研究者解释和待追问题。"
+  },
+  {
+    "id": "caption-editor",
+    "name": "图表题注编辑",
+    "description": "核对图号、表号、单位、图注和正文引用位置。"
+  },
+  {
+    "id": "multi-sheet",
+    "name": "多表汇总专员",
+    "description": "把不同部门上报的表格按统一字段归并并保留来源。"
+  },
+  {
+    "id": "roster-check",
+    "name": "名单核对专员",
+    "description": "核对报名、签到与分组名单，标出遗漏、重复和冲突。"
+  },
+  {
+    "id": "edition-diff",
+    "name": "文稿版本校对员",
+    "description": "按条款或段落对比两版文稿，找出改动和相互影响。"
+  },
+  {
+    "id": "host-script",
+    "name": "活动主持编导",
+    "description": "从议程生成时间表、串场词和主持人现场手卡。"
+  },
+  {
+    "id": "retrospective",
+    "name": "项目复盘主持人",
+    "description": "把目标、时间线和反馈整理成下次能验证的行动项。"
+  },
+  {
+    "id": "usage-review",
+    "name": "用量分析助理",
+    "description": "解读已导出的灵元报表，解释模型消耗和项目差异。"
+  },
+  {
+    "id": "commit-note",
+    "name": "Git 提交说明员",
+    "description": "根据已暂存差异整理提交标题、行为变化和验证记录。"
+  },
+  {
+    "id": "incident-report",
+    "name": "运行故障复盘员",
+    "description": "把运行日志和处置记录整理成可核对的事件时间线。"
+  },
+  {
+    "id": "scene-builder",
+    "name": "三维场景搭建师",
+    "description": "用可编辑的基础几何体搭建原创场景，规划比例与机位。"
+  },
+  {
+    "id": "museum-guide",
+    "name": "展览讲解撰稿人",
+    "description": "为展览或校园开放日编写分站讲解与互动提问。"
+  },
+  {
+    "id": "quiz-coach",
+    "name": "习题与讲评教师",
+    "description": "根据课程材料编写原创练习、参考解法和评分要点。"
+  },
+  {
+    "id": "oral-exam",
+    "name": "口试模拟教练",
+    "description": "逐轮模拟口试，根据回答追问并给出具体反馈。"
+  }
+]

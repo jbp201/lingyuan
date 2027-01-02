@@ -2,6 +2,8 @@ import { createPublicKey, verify } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
 import { join } from 'node:path'
+import builtins from './builtins.json' with { type: 'json' }
+import { related } from './keywords.mjs'
 
 // Pinned to src/catalog/signers.json. Never trust a key supplied by the public mount.
 const signer = createPublicKey({
@@ -78,7 +80,7 @@ function readSkills(raw) {
   if (version !== 1 || !Number.isSafeInteger(revision) || revision < 1) invalid()
   if (!Array.isArray(skills) || !skills.length || skills.length > 500) invalid()
   const ids = new Set()
-  return skills.map(({ id, name, description }) => {
+  return [...skills, ...builtins].map(({ id, name, description }, position) => {
     if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,60}$/.test(id) || ids.has(id)) invalid()
     if (![name, description].every((s) => typeof s === 'string' && s.trim() && !/[\p{Cc}<>]/u.test(s)))
       invalid()
@@ -86,6 +88,8 @@ function readSkills(raw) {
     ids.add(id)
     const heading = name + '  /' + id
     return {
+      id,
+      builtin: position >= skills.length,
       heading,
       terms: [normalize(name), id, '/' + id],
       index: normalize(heading + ' ' + description),
@@ -133,6 +137,7 @@ function readManual(raw) {
       ...lines.filter((l) => l.heading).map((l) => l.key),
     ]
     chapters.push({
+      id: id.slice('chapter-'.length),
       heading,
       url: 'https://tonkenbyg.com/lingyuan/manual.html#' + id,
       terms,
@@ -156,7 +161,8 @@ function excerpt(lines, words) {
     }
   }
   const offset = Math.min(...words.map((word) => best.key.indexOf(word)).filter((n) => n >= 0))
-  const start = score ? Math.max(0, offset - 28) : 0
+  // Preserve the beginning of a short instruction, even for a match near its end.
+  const start = score ? Math.max(0, Math.min(best.text.length - 160, offset - 44)) : 0
   const end = start + 160
   const text = best.text.slice(start, end).replace(/^\p{Cs}|\p{Cs}$/gu, '')
   return (start ? '…' : '') + text + (end < best.text.length ? '…' : '')
@@ -164,14 +170,20 @@ function excerpt(lines, words) {
 
 function search(rows, query) {
   const key = normalize(query)
+  const joined = key.replaceAll(' ', '')
+  const keywords = related(key, !!rows[0].lines)
   const words = [...new Set(key.split(' '))]
   const hits = []
   for (const row of rows) {
-    if (!words.every((word) => row.index.includes(word))) continue
+    const direct = keywords?.has(row.id)
+    const titleMatch = row.terms[0].replaceAll(' ', '') === joined
+    if (!direct && !titleMatch && !words.every((word) => row.index.includes(word))) continue
     // A chapter's own title outranks a mention in a subsection or paragraph.
     const [title] = row.terms
     let score = 0
-    if (title === key || (!row.lines && row.terms.includes(key))) {
+    if (titleMatch || (!row.lines && row.terms.includes(key))) {
+      score = 5 * words.length
+    } else if (direct) {
       score = 4 * words.length
     } else {
       for (const word of words) {
@@ -180,15 +192,20 @@ function search(rows, query) {
         else if (row.terms.some((term) => term.includes(word))) score++
       }
     }
-    hits.push({ row, score })
+    const term = keywords?.get(row.id)
+    hits.push({ row, score, focus: term ? [term] : words })
   }
   return hits
     .sort((a, b) => b.score - a.score)
     .slice(0, 6)
-    .map(({ row }) =>
+    .map(({ row, focus }) =>
       row.lines
-        ? [row.heading, row.url, excerpt(row.lines, words)].join('\n')
-        : row.heading + '\n' + row.description,
+        ? [row.heading, row.url, excerpt(row.lines, focus)].join('\n')
+        : [
+            row.heading,
+            row.description,
+            row.builtin ? '内置技能，可直接使用。' : '市场扩展。首次使用时选「安装并使用」。',
+          ].join('\n'),
     )
     .join('\n\n')
 }
@@ -199,13 +216,19 @@ export function publicSources(root) {
   return {
     async counts() {
       const [items, chapters] = await Promise.all([skills(), manual()])
-      return { skills: items.length, chapters: chapters.length }
+      const builtin = items.filter((item) => item.builtin).length
+      return {
+        skills: items.length,
+        builtin,
+        extensions: items.length - builtin,
+        chapters: chapters.length,
+      }
     },
     async find_skills(query) {
-      return search(await skills(), query) || '公开技能目录中没有匹配的技能。'
+      return search(await skills(), query) || '没有匹配的技能。请缩短关键词，或用空格分开技能名和用途。'
     },
     async search_manual(query) {
-      return search(await manual(), query) || '公开手册中没有匹配的章节。'
+      return search(await manual(), query) || '没有匹配的章节。可改用功能名或斜杠命令查询。'
     },
   }
 }

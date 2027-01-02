@@ -9,7 +9,7 @@ const discovery = {
   supportedVersions: [version],
   capabilities: { tools: {} },
   ...cache,
-  _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.0.0' } },
+  _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.1.0' } },
 }
 const inputSchema = {
   type: 'object',
@@ -29,7 +29,7 @@ const tools = [
   {
     name: 'find_skills',
     title: '查找灵元技能',
-    description: '按关键词检索灵元公开技能目录，返回匹配的技能名称、斜杠命令和用途。',
+    description: '查找灵元内置技能和市场扩展，返回名称、斜杠命令和用途，标明哪些需要安装。',
     inputSchema,
     annotations,
   },

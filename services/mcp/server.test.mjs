@@ -89,7 +89,7 @@ test('discovery and list declare the two stateless, read-only tools', async () =
       capabilities: { tools: {} },
       ttlMs: 60_000,
       cacheScope: 'public',
-      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.0.0' } },
+      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.1.0' } },
     },
   })
   const { result } = await rpc('tools/list', {}, { Origin: 'https://tonkenbyg.com' })
@@ -108,12 +108,13 @@ test('discovery and list declare the two stateless, read-only tools', async () =
   }
 })
 
-test('skills expose only the signed public projection, chapters include a real source and excerpt', async () => {
+test('extensions expose only the signed public projection, chapters include a real source and excerpt', async () => {
   const counts = await request('/healthz')
   assert.equal(counts.ok, true)
   assert.equal(counts.chapters, manual.match(/<details /g).length)
   const rows = JSON.parse(JSON.parse(catalog).payload).skills
-  assert.equal(counts.skills, rows.length)
+  assert.equal(counts.extensions, rows.length)
+  assert.equal(counts.skills, counts.builtin + rows.length)
   const item = rows.find((s) => s.id === 'paper-map')
   for (const query of ['／ＰＡＰＥＲ-MAP', item.name, '综述 证据']) {
     const answer = await call('find_skills', query)
@@ -132,6 +133,36 @@ test('skills expose only the signed public projection, chapters include a real s
   assert.match((await call('search_manual', '技能')).content[0].text, /^技能与工作流\n/)
   assert.match((await call('search_manual', 'composePresentation,')).content[0].text, /没有匹配/)
   assert.match((await call('find_skills', '无'.repeat(120))).content[0].text, /没有匹配/)
+})
+
+test('plain Chinese questions locate a relevant paragraph or an actual command', async () => {
+  for (const [query, id, anchor] of [
+    ['怎么接自己的 API？', 'accounts', '/api'],
+    ['切换分组', 'accounts', '打开「模型与分组」'],
+    ['模型怎么切换', 'accounts', '模型名即可切换'],
+    ['如何找到旧对话', 'chat-quotes', '可以搜标题'],
+    ['团队分工', 'team-consult', '/team'],
+    ['打开项目文件夹', 'chat-files', '/folder'],
+    ['压缩上下文', 'conversation-context', '/compact'],
+    ['手机连接电脑', 'devices', '设备接力'],
+    ['怎么让灵元直接写文件', 'chat-files', '/permission'],
+  ]) {
+    const answer = await call('search_manual', query)
+    const [, url, line] = answer.content[0].text.split('\n')
+    assert.ok(url?.endsWith('#chapter-' + id), query)
+    assert.ok(line?.includes(anchor), query)
+  }
+  for (const [query, command, status] of [
+    ['做一个ＰＰＴ', '/slides', '内置技能'],
+    ['3D游戏建模师', '/game-modeler', '内置技能'],
+    ['专业科研团队', '/research-team', '内置技能'],
+    ['行政文员', '/office-clerk', '内置技能'],
+    ['文献综述', '/paper-map', '市场扩展'],
+  ]) {
+    const answer = await call('find_skills', query)
+    const [entry, , note] = answer.content[0].text.split('\n')
+    assert.ok(entry.endsWith('  ' + command) && note?.includes(status), query)
+  }
 })
 
 test('protocol errors fail before running a tool', async () => {
