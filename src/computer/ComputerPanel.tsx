@@ -63,9 +63,16 @@ export default function ComputerPanel({
   const [now, time] = useState(Date.now)
   const mounted = useRef(false)
   const pendingGrant = useRef(false)
+  const checking = useRef(false)
   const current = session.status === 'active' || session.status === 'paused'
   const own = ownsComputer(scope, threadId)
   const paused = session.status === 'paused'
+  const recovery = own && paused ? session.recovery : undefined
+  const reveal = recovery?.stage === 'minimized'
+  const target = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (recovery) target.current?.scrollIntoView({ block: 'nearest' })
+  }, [recovery, error])
   const busy = session.busy
   const remaining = Math.max(0, Math.ceil(((session.expiresAt ?? 0) - now) / 1000))
   const clock = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')
@@ -76,6 +83,7 @@ export default function ComputerPanel({
       mounted.current = false
       clearInterval(timer)
       if (pendingGrant.current && useComputer.getState().status !== 'active') stopComputer()
+      if (checking.current && ownsComputer(scope, threadId)) stopComputer()
     }
   }, [])
   useEffect(() => {
@@ -92,7 +100,7 @@ export default function ComputerPanel({
     allow(false)
   }
   const dismiss = () => {
-    if (!current) stop()
+    if (!current || checking.current) stop()
     close()
   }
   async function attempt(work: () => Promise<void>) {
@@ -102,6 +110,17 @@ export default function ComputerPanel({
     } catch (e) {
       if (mounted.current) fail(message(e))
     }
+  }
+  function checkPaused(display: boolean) {
+    if (busy || checking.current || !own || !paused || display !== reveal) return
+    checking.current = true
+    void attempt(async () => {
+      try {
+        await resumeWindow(scope, threadId, recovery?.key, display)
+      } finally {
+        checking.current = false
+      }
+    })
   }
   function refresh(minimal: boolean) {
     setWindows(undefined)
@@ -202,19 +221,21 @@ export default function ComputerPanel({
                   暂停
                 </button>
               )}
-              {own && paused ? (
+              {own && paused && !reveal ? (
                 <button
+                  key={recovery?.key || 'resume'}
                   type="button"
                   className="btn primary"
                   disabled={busy}
                   data-ly-window-action="resume"
-                  onClick={() => void attempt(resumeWindow)}
+                  data-ly-window-review-key={recovery?.key}
+                  onClick={() => checkPaused(false)}
                 >
-                  <Play size={14} />
-                  继续授权
+                  {recovery?.stage === 'manual' ? <RefreshCw size={14} /> : <Play size={14} />}
+                  {recovery?.stage === 'manual' ? '重新核对' : '继续授权'}
                 </button>
               ) : (
-                <button type="button" className="btn primary" onClick={dismiss}>
+                <button type="button" className={reveal ? 'btn' : 'btn primary'} onClick={dismiss}>
                   返回对话
                   <ArrowRight size={15} />
                 </button>
@@ -274,13 +295,18 @@ export default function ComputerPanel({
       <div className="ly-window-body">
         {current ? (
           <>
-            <section className="ly-window-current">
+            <section
+              className="ly-window-current"
+              ref={target}
+              data-ly-window-review={recovery?.key}
+              data-ly-window-stage={recovery?.stage}
+            >
               <div>
                 <AppWindow size={21} />
                 <span>
-                  <b>{session.title}</b>
-                  <small>
-                    {session.app} · {paused ? '已暂停' : '授权中'}
+                  <b data-ly-window-name="">{session.title}</b>
+                  <small data-ly-window-app="">
+                    {session.app} · {paused ? '已暂停 · ' + levels[session.level ?? 'full'] : '授权中'}
                   </small>
                 </span>
                 <time>
@@ -288,7 +314,7 @@ export default function ComputerPanel({
                   {clock}
                 </time>
               </div>
-              <p>
+              <p role="status">
                 {!own
                   ? '此窗口已绑定其他对话。请回到原对话或撤销后再选择。'
                   : paused
@@ -297,6 +323,37 @@ export default function ComputerPanel({
                       ? '只有当前对话能够申请操作。'
                       : '授权将在本机发送新对话后绑定，未发送前不会交给模型。'}
               </p>
+              {recovery && (
+                <div className="ly-window-recovery" key={recovery.key}>
+                  {reveal ? (
+                    <>
+                      <span>
+                        <b>还原后授权仍暂停</b>
+                        <small>还原可能露出窗口内容。已手动还原时，只核对原窗口。</small>
+                      </span>
+                      <button
+                        type="button"
+                        className="btn sm primary"
+                        disabled={busy}
+                        data-ly-window-action="restorePaused"
+                        data-ly-window-review-key={recovery.key}
+                        onClick={() => checkPaused(true)}
+                      >
+                        <AppWindow size={15} />
+                        还原并核对
+                      </button>
+                    </>
+                  ) : recovery.stage === 'review' ? (
+                    <span>
+                      <b data-ly-window-placement="">{recovery.placement}</b>
+                      <small>确认是原窗口后再继续。旧操作不会重复执行。</small>
+                    </span>
+                  ) : (
+                    <small>仍无法核对时，请撤销授权后重新选择窗口。</small>
+                  )}
+                </div>
+              )}
+              {recovery && errorCaption(error)}
             </section>
             {own && !paused && (
               <Restrict
@@ -503,7 +560,7 @@ export default function ComputerPanel({
             )}
           </>
         )}
-        {errorCaption(error)}
+        {!recovery && errorCaption(error)}
         <div className="ly-window-limits">
           <b>操作前请核对</b>
           <p>仅支持应用公开的可见控件。请避开登录、支付和含隐私信息的窗口。</p>

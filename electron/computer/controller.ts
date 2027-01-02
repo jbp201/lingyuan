@@ -13,6 +13,7 @@ import {
   type Surface,
   type Target,
   type WindowLevel,
+  type WindowRecovery,
   type ActionRecord,
   type Approval,
 } from '../../src/computer/contracts'
@@ -42,6 +43,7 @@ type Lease = {
   recent: ActionRecord[]
   formRuns: Set<string>
   paused?: string
+  recovery?: WindowRecovery
 }
 type Ticket = Call & {
   id: string
@@ -178,6 +180,7 @@ export class WindowController {
           level: s.level,
           recent: [...s.recent],
           reason: s.paused,
+          recovery: s.recovery,
         }
       : { status: 'off' }
   }
@@ -257,6 +260,78 @@ export class WindowController {
       if (child === this.child) this.applying = false
     }
   }
+  /** A paused window stays bound to its original native worker. Restoring
+   * changes only its visibility. A different click reviews its new position. */
+  private async resume(
+    s: Lease,
+    req: Extract<Request, { op: 'resume' | 'restorePaused' }>,
+  ): Promise<Response> {
+    if (!s.paused || this.operation) throw Error('请先核对当前授权状态。')
+    if (req.owner !== s.owner || req.threadId !== s.threadId) throw Error('请回到原对话核对窗口。')
+    const prior = s.recovery
+    const show = req.op === 'restorePaused'
+    if (req.recovery !== prior?.key || show !== (prior?.stage === 'minimized'))
+      throw Error('窗口状态已变化，请重新核对。')
+    this.pending = undefined
+    this.observed = undefined
+    let result
+    try {
+      // No HWND, title or app identifier can be supplied by the renderer.
+      result = await this.send({ op: req.op })
+    } catch (e) {
+      if (
+        this.lease !== s ||
+        !(e instanceof NativeError) ||
+        !['focus', 'stale', 'invalid'].includes(e.code)
+      )
+        throw e
+      this.current(s.id, true)
+      s.paused = e.message
+      s.recovery = { stage: 'manual', key: randomUUID() }
+      return { state: this.status() }
+    }
+    this.current(s.id, true)
+    if (!this.host.foreground()) {
+      s.paused = '核对时焦点已变化，请回到灵元重新核对。'
+      s.recovery = { stage: 'manual', key: randomUUID() }
+      return { state: this.status() }
+    }
+    const { target, ready } = result
+    const minimized = target?.minimized === true
+    if (
+      !target ||
+      target.id !== s.target.id ||
+      target.app !== s.target.app ||
+      target.title !== s.target.title ||
+      (show && minimized) ||
+      ready !== (!show && !minimized) ||
+      (!minimized && !valid(target.placement, 128))
+    ) {
+      this.stop('无法确认原窗口，授权已结束。')
+      throw Error('请重新选择窗口。')
+    }
+    if (minimized) {
+      s.paused = '目标窗口已最小化。'
+      s.recovery = { stage: 'minimized', key: randomUUID() }
+    } else {
+      const moved = s.target.placement !== target.placement
+      s.target = target
+      if (show || moved || (prior && prior.stage !== 'review')) {
+        s.paused =
+          show || prior?.stage === 'minimized'
+            ? '窗口已还原，请核对标题和位置。'
+            : moved
+              ? '窗口位置或大小已变化，请重新核对。'
+              : '请核对标题和位置。'
+        s.recovery = { stage: 'review', placement: target.placement!, key: randomUUID() }
+      } else {
+        s.recovery = undefined
+        s.paused = undefined
+      }
+    }
+    return { state: this.status() }
+  }
+
   approve(call: Approval) {
     const p = this.pending
     if (
@@ -379,21 +454,15 @@ export class WindowController {
       return { state: this.status() }
     }
     if (!('grant' in req)) throw Error(idle)
-    const s = this.current(req.grant, req.op === 'resume')
+    const s = this.current(req.grant, req.op === 'resume' || req.op === 'restorePaused')
     switch (req.op) {
       case 'bind':
         if (s.threadId || !valid(req.threadId, 160)) throw Error('授权已经绑定到其他对话。')
         s.threadId = req.threadId
         return {}
-      case 'resume': {
-        if (!s.paused) throw Error('当前窗口没有暂停。')
-        const result = await this.send({ op: 'resume' })
-        this.requireForeground()
-        this.current(s.id, true)
-        if (!result.ready) throw Error(idle)
-        s.paused = undefined
-        return { state: this.status() }
-      }
+      case 'resume':
+      case 'restorePaused':
+        return this.resume(s, req)
       case 'restrict': {
         if (!validLevel(req.level) || !narrower(s.level, req.level))
           throw Error('需要扩大操作范围时，请先撤销并重新授权。')

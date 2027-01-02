@@ -115,6 +115,24 @@
 .ly-window-current p {
   margin-top: 10px;
 }
+.ly-window-current .ly-window-recovery {
+  margin-top: 10px;
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ly-window-recovery .btn {
+  min-height: 36px;
+  flex-shrink: 0;
+}
+@media (max-width: 560px) {
+  .ly-window-current .ly-window-recovery {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
 .ly-window-current time {
   font-size: 14px;
   gap: 5px;

@@ -123,11 +123,41 @@ export async function restrictWindow(level: WindowLevel) {
   }
   update(state)
 }
-export async function resumeWindow() {
-  if (!active || get().status !== 'paused') throw Error('授权已结束，请重新选择窗口。')
-  const { state } = await work({ op: 'resume', grant: active })
-  if (state?.status !== 'active' || state.grant !== active) throw Error('无法恢复，请重新授权。')
-  revision++
+export async function resumeWindow(
+  owner: string,
+  threadId: string | undefined,
+  key?: string,
+  restore = false,
+) {
+  const grant = active
+  const before = get()
+  if (!grant || before.status !== 'paused' || !ownsComputer(owner, threadId))
+    throw Error('请回到原对话核对窗口。')
+  if (before.recovery?.key !== key || restore !== (before.recovery?.stage === 'minimized'))
+    throw Error('窗口状态已变化，请重新核对。')
+  const { state } = await work(
+    restore && key
+      ? { op: 'restorePaused', grant, owner, threadId, recovery: key }
+      : { op: 'resume', grant, owner, threadId, recovery: key },
+  )
+  if (
+    !state ||
+    state.grant !== grant ||
+    grant !== active ||
+    state.scope !== owner ||
+    state.threadId !== threadId ||
+    state.level !== before.level ||
+    state.expiresAt !== before.expiresAt ||
+    state.app !== before.app ||
+    state.title !== before.title ||
+    (state.status === 'active'
+      ? restore || before.recovery?.stage === 'manual' || !!state.recovery
+      : state.status !== 'paused' || !state.recovery?.key || state.recovery.key === key)
+  ) {
+    if (grant === active) stopComputer()
+    throw Error('无法核对原窗口，请重新授权。')
+  }
+  if (state.status === 'active') revision++
   update(state)
 }
 export async function inspectWindow(offset = 0): Promise<Surface> {

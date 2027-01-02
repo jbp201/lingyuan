@@ -80,6 +80,10 @@ export type Intent =
   | ({ action: 'point'; x: number; y: number } & CheckOptions)
   | ({ action: Operation; control: string; text?: string } & CheckOptions)
 export type Call = { runId: string; callId: string }
+/** One local panel decision. Never a native id or a model action. */
+export type WindowRecovery = { key: string } & (
+  { stage: 'minimized' | 'manual' } | { stage: 'review'; placement: string }
+)
 export type Request =
   | { op: 'windows'; owner: string; minimized?: boolean }
   | { op: 'restore'; owner: string; choice: string }
@@ -87,13 +91,16 @@ export type Request =
   | { op: 'restrict'; grant: string; level: WindowLevel }
   | { op: 'bind'; grant: string; threadId: string }
   | { op: 'inspect'; grant: string; offset?: number }
-  | { op: 'resume' | 'pause'; grant: string }
+  | { op: 'pause'; grant: string }
+  | { op: 'resume'; grant: string; owner: string; threadId?: string; recovery?: string }
+  | { op: 'restorePaused'; grant: string; owner: string; threadId?: string; recovery: string }
   | { op: 'stop' }
   | ({ op: 'prepare'; grant: string; owner: string; threadId: string; intent: Intent } & Call)
   | ({ op: 'execute'; grant: string; ticket: string } & Call)
   | { op: 'drop'; grant: string; ticket: string }
 export type Approval = Call & { selection?: Choice }
 export type Pulse = {
+  recovery?: WindowRecovery
   /** A transient local progress event. No labels, text or control ids. */
   progress?: Progress
   level?: WindowLevel

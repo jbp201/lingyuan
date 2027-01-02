@@ -180,9 +180,14 @@ namespace Lingyuan.WindowAccess {
                 };
             }
         }
+        internal object MinimizedLabel() {
+            return new { id=Token, app=App, title=Privacy.Label(Title), minimized=true };
+        }
         internal object Public() {
-            if (Minimized) return new { id=Token, app=App, title=Privacy.Label(Title), minimized=true };
-            var client=Win.Bounds(Handle);
+            if (Minimized) return MinimizedLabel();
+            return Placement(Win.Bounds(Handle));
+        }
+        internal object Placement(Rect client) {
             return new {
                 id=Token, app=App, title=Privacy.Label(Title),
                 placement=String.Format(CultureInfo.InvariantCulture, "{0} × {1}，左上角 ({2}, {3})",
@@ -201,16 +206,23 @@ namespace Lingyuan.WindowAccess {
             if (Win.Title(Handle) != Title)
                 throw new Block("gone", "目标窗口标题已变化，请先核对当前文档并重新授权。");
         }
-        internal void CheckMinimized() {
-            CheckIdentity();
-            if (!Minimized || !Win.Offered(Handle, true) || Win.GetWindow(Handle, 4) != IntPtr.Zero ||
+        internal void CheckMinimized(bool authorized) {
+            if ((authorized ? Minimized || root == null : !Minimized) || Title.Length > 96 ||
+                !Win.Offered(Handle, true) || Win.GetWindow(Handle, 4) != IntPtr.Zero ||
                 (Win.Style(Handle, -20) & (0x80 | 0x08000000)) != 0)
-                throw new Block("stale", "窗口已变化或不在当前桌面，请手动还原后刷新窗口。");
+                throw new Block("stale", "无法核对最小化的窗口。请手动还原，并将它与灵元放在同一桌面。");
+            CheckIdentity();
+        }
+        internal void CheckShown() {
+            if (!Win.Visible(Handle) || !Win.CurrentDesktop(Handle) ||
+                Win.GetWindow(Handle, 4) != IntPtr.Zero || (Win.Style(Handle, -20) & (0x80 | 0x08000000)) != 0)
+                throw new Block("focus", "无法确认原窗口在当前桌面可用。请将它与灵元放在同一桌面，先处理弹窗。");
+            Check();
         }
         internal void Check() {
             CheckIdentity();
             if (Win.IsIconic(Handle))
-                throw new Block("focus", "目标窗口已最小化。请在当前桌面还原该窗口，回到灵元再继续。");
+                throw new Block("focus", "目标窗口已最小化。点「继续授权」核对原窗口，或手动还原后再继续。");
             if (!Win.IsWindowEnabled(Handle))
                 throw new Block("focus", "目标窗口正被对话框占用，请先在本机处理，再回到灵元。");
             if (!Win.Visible(Handle) || Win.Bounds(Handle).IsEmpty)

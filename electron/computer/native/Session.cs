@@ -138,6 +138,7 @@ namespace Lingyuan.WindowAccess {
         private Cell message;
         private string ticket, action, text;
         private bool point;
+        private bool restoreOffered;
         private int x,y;
 
         internal Session(IntPtr host, int owner) {
@@ -152,14 +153,18 @@ namespace Lingyuan.WindowAccess {
                 throw new Block("gone", "灵元主窗口已不可用。");
             if (foreground && Win.GetForegroundWindow() != host) throw Focus();
         }
-        private void CheckTarget(bool foreground) {
+        private void CheckLease() {
             if (target == null || !lease.IsRunning || lease.ElapsedMilliseconds >= 300000)
                 throw new Block("gone", "窗口授权已结束，请在本机重新选择。");
+        }
+        private void CheckTarget(bool foreground) {
+            CheckLease();
             target.Check();
             CheckHost(!foreground);
             if (foreground && Win.GetForegroundWindow() != target.Handle) throw Focus();
         }
         private void Reset() {
+            restoreOffered = false;
             form = null;
             proposed = latest = reviewing = null;
             pending = null;
@@ -200,26 +205,64 @@ namespace Lingyuan.WindowAccess {
             if (target != null || !candidates.TryGetValue(request.choice ?? "", out selected) || !selected.Minimized)
                 throw new Block("stale", "请在本机重新选择一个最小化的窗口。");
             candidates.Clear();
-            selected.CheckMinimized();
+            ShowSelected(selected, false);
+            // A restore never grants access. A fresh local choice and
+            // consent are required for the now visible window.
+            selected.Minimized = false;
+            selected.Token = Guid.NewGuid().ToString("N");
+            candidates.Add(selected.Token, selected);
+            return new { target=selected.Public() };
+        }
+        private void ShowSelected(WindowIdentity selected, bool authorized) {
+            selected.CheckMinimized(authorized);
             CheckHost(true);
+            if (authorized) CheckLease();
             if (!Win.ShowWithoutActivation(selected.Handle))
                 throw new Block("invalid", "系统未接受还原请求，请手动还原窗口后刷新。");
             for (int i=0; i<48 && Win.IsIconic(selected.Handle); i++) {
                 Thread.Sleep(20);
                 CheckHost(true);
+                if (authorized) CheckLease();
             }
-            selected.Check();
-            if (!Win.CurrentDesktop(selected.Handle) || Win.GetWindow(selected.Handle, 4) != IntPtr.Zero ||
-                (Win.Style(selected.Handle, -20) & (0x80 | 0x08000000)) != 0)
-                throw new Block("stale", "请确认目标窗口与灵元在同一桌面，再刷新列表。");
+            selected.CheckShown();
             CheckHost(true);
-            // A restore never grants access. A fresh local choice and
-            // consent are required for the now visible window.
-            selected.Minimized = false;
             selected.Restored = true;
-            selected.Token = Guid.NewGuid().ToString("N");
-            candidates.Add(selected.Token, selected);
-            return new { target=selected.Public() };
+        }
+        // No enumeration, new target, control tree or activation. The first
+        // check can offer a restore. Only a separate local click can request it.
+        private object Resume(bool show) {
+            bool offered = restoreOffered;
+            Reset();
+            CheckHost(true);
+            CheckLease();
+            if (show && !offered) throw Stale();
+            if (!Win.IsWindow(target.Handle))
+                throw new Block("gone", "原窗口已关闭，请重新选择。");
+            if (Win.IsIconic(target.Handle)) {
+                if (!show) {
+                    target.CheckMinimized(true);
+                    CheckHost(true);
+                    CheckLease();
+                    restoreOffered = true;
+                    return new { ready=false, target=target.MinimizedLabel() };
+                }
+                ShowSelected(target, true);
+            } else {
+                // A manually restored or moved window must still be an
+                // ordinary, visible target on this desktop. Check before UIA.
+                target.CheckShown();
+                if (offered) target.Restored = true;
+            }
+            CheckTarget(false);
+            target.Element(); // compare with the original UIA root only once visible
+            var area = Win.Bounds(target.Handle);
+            target.CheckShown();
+            CheckHost(true);
+            CheckLease();
+            if (area.IsEmpty || !area.Equals(Win.Bounds(target.Handle)))
+                throw new Block("stale", "位置还在变化，请等窗口稳定后重新核对。");
+            // A display request is never a resume confirmation.
+            return new { ready=!show, target=target.Placement(area) };
         }
         private object Grant(Request request) {
             CheckHost(true);
@@ -437,7 +480,8 @@ namespace Lingyuan.WindowAccess {
                 case "dropForm":
                     if (form != null && ticket == request.ticket && form.Selected == null) Reset();
                     return new { ready=true };
-                case "resume": CheckTarget(false); target.Element(); Reset(); return new { ready=true };
+                case "resume": return Resume(false);
+                case "restorePaused": return Resume(true);
                 default: throw new Block("invalid","未知本机窗口请求。");
             }
         }

@@ -34,6 +34,15 @@ const top = (dialog: HTMLDialogElement) =>
 export function computerBridge(): ComputerBridge {
   const form = formApproval()
   let gesture: Gesture | undefined
+  // Match the visible card to the last local reply. Do not retain control
+  // labels, form values, or a stale review after the grant has ended.
+  let review:
+    Pick<Pulse, 'grant' | 'scope' | 'threadId' | 'title' | 'app' | 'expiresAt' | 'recovery'> | undefined
+  let revision = 0
+  function clearReview() {
+    review = undefined
+    revision++
+  }
   const agreed = new WeakMap<HTMLInputElement, { choice: string; level: string }>()
   const selected = new WeakMap<HTMLInputElement, string>()
   window.addEventListener(
@@ -133,6 +142,36 @@ export function computerBridge(): ComputerBridge {
       return (command.minimized === true) === (click.button.dataset.lyWindowMinimized === 'true')
     if (command.op === 'restrict')
       return validLevel(command.level) && click.button.dataset.lyWindowLevel === command.level
+    if (command.op === 'resume' || command.op === 'restorePaused') {
+      if (click.event.detail > 1) return false
+      const prompt = click.dialog.querySelector<HTMLElement>('[data-ly-window-review]')
+      if (!prompt) return !review && command.op === 'resume' && command.recovery === undefined
+      const name = prompt.querySelector('[data-ly-window-name]')
+      const app = prompt.querySelector('[data-ly-window-app]')
+      const placement = prompt.querySelector('[data-ly-window-placement]')
+      const state = review?.recovery
+      return (
+        !!state &&
+        !!review &&
+        command.grant === review.grant &&
+        command.owner === review.scope &&
+        command.threadId === review.threadId &&
+        Date.now() < (review.expiresAt ?? 0) &&
+        state.key === command.recovery &&
+        prompt.dataset.lyWindowReview === command.recovery &&
+        click.button.dataset.lyWindowReviewKey === command.recovery &&
+        prompt.dataset.lyWindowStage === state.stage &&
+        (state.stage === 'minimized') === (command.op === 'restorePaused') &&
+        !!name &&
+        visible(name) &&
+        name.textContent === review.title &&
+        !!app &&
+        visible(app) &&
+        !!app.textContent?.startsWith(review.app + ' · ') &&
+        (state.stage !== 'review' ||
+          (!!placement && visible(placement) && placement.textContent === state.placement))
+      )
+    }
     if (command.op !== 'grant' && command.op !== 'restore') return true
     const choice = click.dialog.querySelector<HTMLInputElement>('input[type=radio][data-ly-window]:checked')
     if (
@@ -162,6 +201,7 @@ export function computerBridge(): ComputerBridge {
   }
   const cancel = () => {
     gesture = undefined
+    clearReview()
     form.clear()
     void ipcRenderer.invoke(windowChannel, { op: 'stop' }).catch(() => {})
   }
@@ -171,17 +211,36 @@ export function computerBridge(): ComputerBridge {
     async request(command) {
       if (!command || typeof command !== 'object') throw Error('无效的本机请求。')
       if (
-        ['windows', 'restore', 'grant', 'restrict', 'resume', 'inspect'].includes(command.op) &&
+        ['windows', 'restore', 'grant', 'restrict', 'resume', 'restorePaused', 'inspect'].includes(
+          command.op,
+        ) &&
         !trusted(command)
       )
-        throw Error('请在电脑操作面板中手动选择。')
+        throw Error(
+          command.op === 'resume' || command.op === 'restorePaused'
+            ? '请回到面板顶部，核对原窗口信息后再点击。'
+            : '请在电脑操作面板中手动选择。',
+        )
       form.forget(command)
+      if (['windows', 'grant', 'stop', 'pause'].includes(command.op)) clearReview()
+      const start = revision
       const response = await ipcRenderer.invoke(windowChannel, command)
+      if (start === revision && (command.op === 'resume' || command.op === 'restorePaused')) {
+        const state: Pulse | undefined = response?.state
+        clearReview()
+        if (state?.status === 'paused' && state.recovery && state.grant === command.grant) {
+          const { grant, scope, threadId, title, app, expiresAt, recovery } = state
+          review = { grant, scope, threadId, title, app, expiresAt, recovery }
+        }
+      }
       form.remember(command, response)
       return response
     },
     listen(listener) {
-      const received = (_event: Electron.IpcRendererEvent, state: Pulse) => listener(state)
+      const received = (_event: Electron.IpcRendererEvent, state: Pulse) => {
+        if (state.status === 'off' || state.status === 'expired') clearReview()
+        listener(state)
+      }
       ipcRenderer.on(windowUpdates, received)
       return () => ipcRenderer.removeListener(windowUpdates, received)
     },
