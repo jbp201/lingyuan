@@ -101,12 +101,37 @@ export function usePhoneNext() {
         !input ||
         input.disabled ||
         input.readOnly ||
+        input.value
+      )
+        return
+      // Android can reset the caret to 0 when focusing a pre-filled textarea.
+      // Focus while empty so restoring the value leaves it at the end, without
+      // a deferred selection write that could override the user's next tap.
+      input.focus({ preventScroll: true })
+      if (
+        !here() ||
+        ui() !== view ||
+        document.activeElement !== input ||
         input.value ||
         drafts !== useDraftList.getState().items ||
         !sameAction(action, current().first)
       )
         return
       resumeDraft(action.key)
+      const restored = ui()
+      if (restored.draft)
+        requestAnimationFrame(() => {
+          // The collapsed editor now has its final height. Don't scroll away
+          // from a fresh selection or a newer draft.
+          if (
+            here() &&
+            ui() === restored &&
+            document.activeElement === input &&
+            input.selectionStart === input.value.length &&
+            !input.scrollTop
+          )
+            input.scrollTop = input.scrollHeight
+        })
       return
     }
     if (!sameAction(action, current().first)) return toast('待处理内容已变化，请重新查看。')
