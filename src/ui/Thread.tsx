@@ -15,6 +15,7 @@ import {
   MessagesSquare,
   Ellipsis,
   ChevronDown,
+  ChevronUp,
   Copy,
   FileDown,
   FileText,
@@ -1002,7 +1003,7 @@ export function Message({ entry: m, thread: t, edit }: MessageProps) {
         </Suspense>
       )}
       {m.thinking && (
-        <details className="fold">
+        <details className="fold" data-search-thinking="">
           <summary>
             <ChevronDown size={14} />
             模型思考过程
@@ -1603,6 +1604,24 @@ export default function ThreadView() {
   const tid = useUI((s) => s.thread)
   const thread = useData((s) => s.threads.find((t) => t.id === tid))
   const focus = useUI((s) => s.focusEntry)
+  const hit = useUI((s) => s.searchTarget)
+  const trail = useUI((s) => s.searchTrail)
+  const cursor = trail?.items[trail.cursor]
+  const activeTrail =
+    trail && trail.thread === tid && cursor?.entry === focus && cursor?.target === hit ? trail : undefined
+  const scan = (direction: 1 | -1) => {
+    if (!activeTrail || !thread) return
+    const { items, cursor } = activeTrail
+    const next = (cursor + direction + items.length) % items.length
+    const match = items[next]
+    if (!thread.entries.some((m) => m.id === match.entry))
+      return show({ search: true, searchWithin: thread.id })
+    show({
+      focusEntry: match.entry,
+      searchTarget: match.target,
+      searchTrail: { ...activeTrail, cursor: next },
+    })
+  }
   const log = useMemo(
     () => (thread?.origin ? thread.entries : (thread?.entries.filter((m) => !pending(m)) ?? [])),
     [thread?.entries, thread?.origin],
@@ -1623,7 +1642,7 @@ export default function ThreadView() {
     later,
   } = useReadingScroll(thread, log, focus)
   const goBottom = () => {
-    if (focus) show({ focusEntry: undefined })
+    if (focus) show({ focusEntry: undefined, searchTarget: undefined, searchTrail: undefined })
     latest()
   }
   useLayoutEffect(() => {
@@ -1632,6 +1651,32 @@ export default function ThreadView() {
     if (focus && target.current) target.current.scrollIntoView({ block: 'center' })
     else if (focus) show({ focusEntry: undefined })
   }, [tid, focus])
+  useLayoutEffect(() => {
+    if (!hit || hit.entry !== focus || !target.current || !thread || thread.origin) return
+    const row = thread.entries.find((m) => m.id === focus)
+    if (!row || row.windowTask || row.contextForeign) return
+    if (hit.type === 'step' && row.steps?.[hit.index]?.id !== hit.step) return
+    const selector =
+      hit.type === 'step'
+        ? 'details[data-ly-step-ordinal="' + hit.index + '"]'
+        : 'details[data-search-thinking]'
+    const panel = target.current.querySelector<HTMLDetailsElement>(selector)
+    if (!panel) return
+    const outer = panel.closest<HTMLDetailsElement>('details.ly-action-trace')
+    if (outer) outer.open = true
+    panel.open = true
+    panel.setAttribute('data-search-hit', '')
+    const frame = requestAnimationFrame(() => {
+      if (!panel.isConnected || !panel.open || !target.current?.contains(panel)) return
+      const title = panel.querySelector('summary')
+      title?.focus({ preventScroll: true })
+      title?.scrollIntoView({ block: 'center' })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      panel.removeAttribute('data-search-hit')
+    }
+  }, [hit, tid, focus])
   if (!thread)
     return (
       <div className="blank">
@@ -1648,7 +1693,17 @@ export default function ThreadView() {
       <div className="thread-view">
         {center >= 0 && (
           <div className="ly-found-row">
-            第 {center + 1} 条消息
+            {activeTrail && activeTrail.items.length > 1 ? (
+              <span className="ly-found-nav">
+                <IconButton icon={ChevronUp} label="上一条结果" onClick={() => scan(-1)} />
+                <span aria-live="polite" title={'第 ' + (center + 1) + ' 条消息'}>
+                  {activeTrail.cursor + 1} / {activeTrail.items.length}
+                </span>
+                <IconButton icon={ChevronDown} label="下一条结果" onClick={() => scan(1)} />
+              </span>
+            ) : (
+              <>第 {center + 1} 条消息</>
+            )}
             <button className="text-btn" onClick={() => show({ search: true, searchWithin: tid })}>
               继续查找
             </button>

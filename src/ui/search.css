@@ -16,6 +16,29 @@
 .ly-find .modal-title h2 {
   font-size: 16px;
 }
+.ly-find .modal-title > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.ly-find-range {
+  flex: none;
+  margin-inline-start: auto;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .ly-find-range {
+    min-height: 42px;
+    padding-inline: 5px;
+  }
+}
 .ly-find-top {
   padding: 5px 22px 8px;
   flex: none;
@@ -202,6 +225,37 @@
   min-height: 30px;
   padding: 0 4px;
 }
+.ly-found-nav {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ly-found-nav .icon-btn {
+  color: inherit;
+}
+.ly-found-message details[data-search-hit] > summary {
+  background: var(--accent-soft);
+  border-radius: 6px;
+  color: var(--accent);
+}
+@media (max-width: 670px) {
+  .ly-found-row:has(.ly-found-nav) {
+    gap: 6px;
+    padding: 2px 4px;
+    flex-wrap: wrap;
+  }
+  .ly-found-nav .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .ly-found-row .text-btn {
+    min-height: 40px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+}
 @media (max-width: 670px) {
   .sheet-modal[open].ly-find {
     width: 100%;
@@ -215,7 +269,7 @@
     min-height: 42px;
   }
   .ly-find-filters button {
-    min-height: 34px;
+    min-height: 40px;
   }
   .ly-find-bottom {
     padding: 10px 16px calc(10px + var(--bottom));

@@ -1,12 +1,14 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { CornerDownLeft, Search, X, Pin, PinOff } from 'lucide-react'
-import { data, newChat, scope, show, useUI, short } from '../core/app'
+import { data, newChat, scope, show, useUI, short, ui } from '../core/app'
+import { maskText } from '../shared/credential-preview'
 import { Modal, Spinner } from './primitives'
 import { hub } from '../sync/coordinator'
 import { visibleThreads } from '../sync/paths'
 import { baseIndex, find, groups, moreIndex, searchGroup, type Group, type Result } from './search-index'
 import './search.css'
 import { pinKey, togglePin, useHomePins } from './pins'
+import { fields, type MessageField } from './search-fields'
 
 function Painted({ text, query }: { text: string; query: string }) {
   const token = query.replace(/^[/>]/, '').trim().toLowerCase().split(/\s+/)[0]
@@ -24,9 +26,18 @@ export function SearchAll() {
   const within = useUI((s) => s.searchWithin)
   const [threads] = useState(() => visibleThreads(data().threads, hub().peers, within))
   const current = threads.find((t) => t.id === within)
-  const [query, set] = useState('')
+  const [last] = useState(() => {
+    const { searchTrail, focusEntry } = ui()
+    return current &&
+      searchTrail?.thread === current.id &&
+      searchTrail.items[searchTrail.cursor]?.entry === focusEntry
+      ? searchTrail
+      : undefined
+  })
+  const [query, set] = useState(last?.query || '')
   const term = useDeferredValue(query)
   const [group, filter] = useState<Group>('全部')
+  const [field, selectField] = useState<MessageField>(last?.field || 'all')
   const [active, move] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const [base] = useState(baseIndex)
@@ -46,20 +57,24 @@ export function SearchAll() {
         .catch(() => {
           if (live) add([])
         })
-    const frame = requestAnimationFrame(() => input.current?.focus())
+    const frame = requestAnimationFrame(() => {
+      input.current?.focus()
+      if (current && last?.query) input.current?.select()
+    })
     return () => {
       live = false
       cancelAnimationFrame(frame)
     }
   }, [current])
   const rows = useMemo(
-    () => find(term, group, current?.id, [...base, ...(more || [])], threads),
-    [term, group, current, base, more, threads],
+    () => find(term, group, current?.id, [...base, ...(more || [])], threads, field),
+    [term, group, current, base, more, threads, field],
   )
   const choice = Math.max(0, Math.min(rows.length - 1, active))
   const pins = useHomePins()
   const itemKey = pinKey(rows[choice])
-  const selectedGroup = searchGroup(term, group)
+  const selectedGroup = current ? '对话' : searchGroup(term, group)
+  const details = selectedGroup === '对话' && field !== 'all' && field !== 'text'
   useEffect(() => {
     const box = filters.current
     const active = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
@@ -79,13 +94,52 @@ export function SearchAll() {
     move(0)
     area.current?.scrollTo({ top: 0 })
   }
-  const open = (item?: Result) => {
+  const open = (item?: Result, options = rows) => {
     if (!item) return
     close()
     item.open()
+    const mark = item.location
+    if (!mark || ui().thread !== mark.thread || ui().focusEntry !== mark.entry) return
+    const items = options.flatMap((row) => (row.location?.thread === mark.thread ? [row.location] : []))
+    const cursor = items.indexOf(mark)
+    if (cursor < 0) return
+    const phrase = query.trim()
+    show({
+      searchTrail: {
+        thread: mark.thread,
+        items,
+        cursor,
+        field: selectedGroup === '对话' ? field : 'all',
+        query: phrase.length < 180 && maskText(phrase) === phrase ? phrase : '',
+      },
+    })
   }
   return (
-    <Modal title={current ? '在当前对话中搜索' : '搜索与跳转'} close={close} extra="ly-find">
+    <Modal
+      title={current ? '搜索当前对话' : '搜索'}
+      close={close}
+      extra="ly-find"
+      headerControls={
+        selectedGroup === '对话' ? (
+          <select
+            value={field}
+            className="ly-find-range"
+            aria-label="搜索范围"
+            onChange={(e) => {
+              selectField(e.target.value as MessageField)
+              reset()
+              input.current?.focus()
+            }}
+          >
+            {Object.entries(fields).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        ) : undefined
+      }
+    >
       <div className="ly-find-top">
         <div className="search-box">
           <Search size={18} />
@@ -97,7 +151,13 @@ export function SearchAll() {
             aria-controls="ly-results"
             aria-label={current ? '搜索当前对话' : '全局搜索'}
             aria-activedescendant={rows.length ? 'ly-result-' + choice : undefined}
-            placeholder={current ? '搜索消息和附件名' : '搜对话、作品、草稿和工具…'}
+            placeholder={
+              details
+                ? '搜索' + fields[field]
+                : selectedGroup === '对话'
+                  ? '搜消息、附件或操作'
+                  : '搜对话、作品、草稿和工具…'
+            }
             value={query}
             onChange={(e) => {
               set(e.target.value)
@@ -116,11 +176,11 @@ export function SearchAll() {
               }
               if (e.key === 'Enter') {
                 e.preventDefault()
-                const exact =
-                  term === query
-                    ? rows[choice]
-                    : find(query, group, current?.id, [...base, ...(more || [])], threads)[0]
-                open(exact)
+                if (term === query) open(rows[choice])
+                else {
+                  const fresh = find(query, group, current?.id, [...base, ...(more || [])], threads, field)
+                  open(fresh[0], fresh)
+                }
               }
             }}
           />
@@ -146,6 +206,8 @@ export function SearchAll() {
               className="text-btn"
               onClick={() => {
                 show({ searchWithin: undefined })
+                filter('全部')
+                selectField('all')
                 reset()
               }}
             >
@@ -160,6 +222,7 @@ export function SearchAll() {
                 aria-pressed={key === selectedGroup}
                 onClick={() => {
                   filter(key)
+                  if (key !== '对话') selectField('all')
                   set((q) => q.replace(/^[/>]/, ''))
                   reset()
                   input.current?.focus()
@@ -225,9 +288,11 @@ export function SearchAll() {
         {!busy && !rows.length && (
           <div className="ly-find-empty">
             <Search size={22} />
-            <strong>没有搜索结果</strong>
-            <span>换个关键词，或调整搜索范围。</span>
-            {query.trim() && !current && (
+            <strong>
+              {details && field === 'thought' && !term.trim() ? '输入关键词查找思考记录' : '没有搜索结果'}
+            </strong>
+            <span>{details ? '只查找本机记录。' : '换个关键词，或调整搜索范围。'}</span>
+            {query.trim() && !current && !details && (
               <button
                 className="btn sm"
                 onClick={() => {

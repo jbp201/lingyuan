@@ -345,6 +345,9 @@ export type Data = {
   memories: string[]
   autoTitle: boolean
 }
+export type MessageField = 'all' | 'text' | 'action' | 'model' | 'thought'
+export type SearchTarget =
+  { entry: string; type: 'step'; index: number; step: string } | { entry: string; type: 'thought' }
 export type UiState = {
   page: PageId
   nextWorkspace?: Thread['workspace']
@@ -360,6 +363,15 @@ export type UiState = {
   search: boolean
   searchWithin?: string
   focusEntry?: string
+  searchTarget?: SearchTarget
+  /** Identifiers for the results on this page. Never part of a saved Thread. */
+  searchTrail?: {
+    thread: string
+    query: string
+    field: MessageField
+    cursor: number
+    items: { entry: string; target?: SearchTarget }[]
+  }
   activeDialog?:
     | 'login'
     | 'api'

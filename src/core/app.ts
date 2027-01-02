@@ -319,6 +319,8 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
     studyRequest: undefined,
     delivery: undefined,
     focusEntry: undefined,
+    searchTarget: undefined,
+    searchTrail: undefined,
     searchWithin: undefined,
     thread: undefined,
     sidebar: false,
@@ -356,9 +358,9 @@ export function go(page: PageId, extra: Partial<UiState> = {}, pop = false) {
   }
   show({ ...base, ...extra, page })
 }
-export function openThread(thread: string, focusEntry?: string) {
+export function openThread(thread: string, focusEntry?: string, searchTarget?: UiState['searchTarget']) {
   const t = threadById(thread)
-  if (t) go('thread', { thread, project: t.project, focusEntry })
+  if (t) go('thread', { thread, project: t.project, focusEntry, searchTarget })
 }
 export function newChat(
   prompt = '',

@@ -15,6 +15,9 @@ import {
   Presentation,
   Sparkles,
   SquarePen,
+  Wrench,
+  Brain,
+  Cpu,
 } from 'lucide-react'
 import { pendingQuestion } from '../core/questions'
 import { findDelivery, latestDelivery } from '../outputshelf/search-name'
@@ -37,13 +40,14 @@ import { shortcuts } from './layout'
 import { kindLabels } from '../core/tools'
 import { pinChat, pinForm } from './pins'
 import { useDraftList } from '../core/drafts'
-import type { Thread } from '../core/types'
+import type { Thread, SearchTarget } from '../core/types'
 import type { StudioKind } from '../studio/contract'
 import { planner } from '../planner/store'
 import { dateLabel } from '../planner/dates'
 import { invokeSkill } from './Composer'
 import { pages } from './navigation'
 import type { Glyph } from './primitives'
+import { detailHits, fields, type MessageField } from './search-fields'
 
 export const groups = [
   '全部',
@@ -65,6 +69,7 @@ export function searchGroup(query: string, group: Group): Group {
 }
 export type Result = {
   key: string
+  location?: { thread: string; entry: string; target?: SearchTarget }
   homeKey?: string
   group: Exclude<Group, '全部'>
   title: string
@@ -366,13 +371,17 @@ export function find(
   within: string | undefined,
   base: Result[],
   threads: Thread[],
+  field: MessageField = 'all',
 ) {
   const q = query.trim()
   const group = within ? '对话' : searchGroup(q, filter)
+  const area = group === '对话' ? field : 'all'
+  const detailsOnly = area !== 'all' && area !== 'text'
   const text = compare((within ? q : q.replace(/^[/>]/, '')).trim())
   const words = text ? text.split(/\s+/).slice(0, 12) : []
   const found: { item: Result; score: number }[] = []
   for (const item of base) {
+    if (detailsOnly) break
     if (group !== '全部' && item.group !== group) continue
     const api =
       item.key === 'connect-api' &&
@@ -392,7 +401,7 @@ export function find(
   if (group === '全部' || group === '对话') {
     for (const t of threads) {
       if ((within && t.id !== within) || (!within && !words.length && t.archived)) continue
-      const titleMatch = within ? 0 : match(t.title, words, t.origin?.name)
+      const titleMatch = within || detailsOnly ? 0 : match(t.title, words, t.origin?.name)
       const open = (entry?: string) => {
         show({ search: false, searchWithin: undefined })
         openThread(t.id, entry)
@@ -415,8 +424,10 @@ export function find(
             open: () => open(),
           },
         })
-      if ((!words.length && !within) || (titleMatch && group === '全部' && !exactFile)) continue
+      if ((!words.length && !within && !detailsOnly) || (titleMatch && group === '全部' && !exactFile))
+        continue
       let count = 0
+      const allowance = within ? 100 : group === '全部' ? 1 : detailsOnly ? 24 : 6
       for (let j = exactFile?.index ?? t.entries.length - 1; j >= 0; j--) {
         const m = t.entries[j]
         const files = [
@@ -427,19 +438,47 @@ export function find(
           m.questions?.length || m.plan
             ? [pendingQuestion(m)?.title, entryText(m)].filter(Boolean).join('\n')
             : m.text
-        const output = exactFile?.name ?? findDelivery(t, m, words)
-        const score = output
-          ? output.normalize('NFKC').toLocaleLowerCase() === text.normalize('NFKC')
-            ? 100
-            : 10 * words.length
-          : match('', words, files, body)
-        if (!score || (!body && !files && !output)) continue
+        const output = detailsOnly ? undefined : (exactFile?.name ?? findDelivery(t, m, words))
+        const score = detailsOnly
+          ? 0
+          : output
+            ? output.normalize('NFKC').toLocaleLowerCase() === text.normalize('NFKC')
+              ? 100
+              : 10 * words.length
+            : match('', words, files, body)
+        if (!score || (!body && !files && !output)) {
+          const details = detailHits(t, m, area, words)
+          for (const row of details) {
+            const name = fields[row.kind]
+            const note = sample(row.text, words)
+            const key = row.target?.type === 'step' ? String(row.target.index) : row.kind
+            found.push({
+              score: words.length ? words.length * 5 : 1,
+              item: {
+                group: '对话',
+                key: t.id + '/' + m.id + '/' + key,
+                location: { thread: t.id, entry: m.id, target: row.target },
+                homeKey: pinChat(t.id, m.id),
+                at: m.at,
+                title: within ? note : t.title,
+                icon: row.kind === 'action' ? Wrench : row.kind === 'model' ? Cpu : Brain,
+                note: within ? name + ' · ' + when(m.at) : note,
+                open: () => openThread(t.id, m.id, row.target),
+              },
+            })
+            count++
+            if (count >= allowance || !detailsOnly) break
+          }
+          if (count >= allowance) break
+          continue
+        }
         const snippet = output ? '交付文件 · ' + output : sample(body, words)
         found.push({
           score,
           item: {
             group: '对话',
             key: t.id + '/' + m.id,
+            location: { thread: t.id, entry: m.id },
             homeKey: pinChat(t.id, m.id),
             at: m.at,
             icon: MessageSquare,
@@ -448,7 +487,7 @@ export function find(
             open: () => open(m.id),
           },
         })
-        if (++count >= (within ? 150 : group === '全部' ? 1 : 6)) break
+        if (++count >= allowance) break
       }
     }
   }
