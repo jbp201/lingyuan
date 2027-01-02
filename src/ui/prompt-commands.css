@@ -179,3 +179,61 @@
     font-size: 11px;
   }
 }
+
+/* Android typed commands only. Keep the close control fixed while the list
+   scrolls, and keep skill installation hints on the candidate itself. */
+.ly-prompt-menu[data-strip] {
+  height: 52px;
+  flex-direction: row-reverse;
+  border-radius: 12px;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-top {
+  min-height: 0;
+  padding: 0;
+  border-bottom: 0;
+  border-inline-start: 1px solid var(--divider);
+}
+.ly-prompt-menu[data-strip] .ly-prompt-top > :not(.ly-prompt-close) {
+  display: none;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-close {
+  min-height: 0;
+  height: 100%;
+  width: 44px;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 0 2px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-padding-inline: 2px;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-list button {
+  flex: none;
+  width: max-content;
+  max-width: min(220px, 98%);
+  min-height: 0;
+  padding: 0 9px;
+  gap: 6px;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-list button:not(:has(small)) > svg {
+  display: none;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-list button kbd {
+  max-width: 44%;
+  font-size: 11px;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-list button > span:has(small) {
+  line-height: 1.15;
+}
+.ly-prompt-menu[data-strip] .ly-prompt-list button > span small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+.ly-prompt-menu[data-strip] button:has(small) kbd {
+  display: none;
+}

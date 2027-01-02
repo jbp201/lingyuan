@@ -347,15 +347,32 @@ export function usePromptCommands(props: Props) {
       const left = Math.max(10, Math.min(w - width - 10, usable ? bounds.left : input.left - 9))
       const above = anchor.top - y - 12,
         below = h + y - anchor.bottom - 12
-      const up = above >= below
-      const height = Math.min(h - 8, 324, Math.max(104, up ? above : below))
+      // A landscape IME can leave less room above the field than one full
+      // menu row and its header. Keep typed completions off the input and Send.
+      const strip =
+        !independent &&
+        !options &&
+        document.documentElement.hasAttribute('data-ly-android') &&
+        !!bounds &&
+        Math.max(bounds.top - y, h + y - bounds.bottom) < 116
+      const changed = menu.hasAttribute('data-strip') !== strip
+      menu.toggleAttribute('data-strip', strip)
+      const edge = strip && bounds.top - y >= 38 ? bounds.top : anchor.top
+      const up = strip || above >= below
+      const height = strip
+        ? Math.max(0, Math.min(52, Math.floor(edge - y) - 4))
+        : Math.min(h - 8, 324, Math.max(104, up ? above : below))
       Object.assign(menu.style, {
         width: width + 'px',
         left: left + 'px',
         maxHeight: height + 'px',
         top: up ? 'auto' : Math.min(h + y - height, anchor.bottom + 4) + 'px',
-        bottom: up ? Math.max(0, window.innerHeight - anchor.top + 4) + 'px' : 'auto',
+        bottom: up ? Math.max(0, window.innerHeight - edge + (strip ? 2 : 4)) + 'px' : 'auto',
       })
+      if (changed)
+        menu
+          .querySelector<HTMLElement>('[data-active="true"]')
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     }
     position()
     const watch = new ResizeObserver(position)
@@ -431,6 +448,21 @@ export function usePromptCommands(props: Props) {
   }
   const submit = () => {
     if (!open) return false
+    const menu = box.current
+    if (menu?.hasAttribute('data-strip')) {
+      // Swiping only browses commands. Don't activate a highlighted item
+      // that has moved out of sight, even if the submit button was tapped.
+      const item = menu.querySelector<HTMLElement>('[data-active="true"]')
+      const list = item?.parentElement?.getBoundingClientRect()
+      if (!item || !list) return true
+      const r = item.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      if (r.left < list.left - 1 || r.right > list.right + 1 || !item.contains(hit)) {
+        item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+        focus()
+        return true
+      }
+    }
     if (rows[marked]) choose(rows[marked])
     return true
   }
@@ -505,8 +537,8 @@ export function usePromptCommands(props: Props) {
     if ((e.key === 'Enter' || e.key === 'Tab') && rows[marked]) {
       e.preventDefault()
       e.stopPropagation()
-      choose(rows[marked])
-      return true
+      if (e.repeat && box.current?.hasAttribute('data-strip')) return true
+      return submit()
     }
     return false
   }
