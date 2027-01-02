@@ -2,7 +2,7 @@ import { clock } from './time'
 
 export type Spot = { line: number; from: number; to: number }
 export type Finding = {
-  type: 'repeat' | 'missing' | 'time' | 'event'
+  type: 'repeat' | 'missing' | 'time' | 'event' | 'position'
   label: string
   note: string
   spot?: Spot
@@ -49,6 +49,29 @@ const timing = /^(?:animate|animateTransform|animateMotion|animateColor|set)$/u
 const paints = /^(?:fill|stroke|filter|clip-path|mask|marker|marker-start|marker-mid|marker-end|style)$/u
 const depends =
   /^(?:use|mpath|textPath|linearGradient|radialGradient|pattern|filter|animate|animateTransform|animateMotion|set)$/u
+
+// A replacing scale on the same group as a translation scales about the
+// coordinate origin. Point to the scale without rewriting the author's SVG.
+function dropsTranslation(node: Element) {
+  if (
+    node.localName !== 'animateTransform' ||
+    node.getAttribute('attributeName')?.trim() !== 'transform' ||
+    node.getAttribute('type')?.trim() !== 'scale' ||
+    node.getAttribute('additive')?.trim() === 'sum' ||
+    node.hasAttribute('href') ||
+    node.hasAttributeNS('http://www.w3.org/1999/xlink', 'href') ||
+    !(node.hasAttribute('values') || node.hasAttribute('from'))
+  )
+    return false
+  const transform = node.parentElement?.getAttribute('transform')?.trim()
+  const translation = transform?.match(/^translate\s*\(([^()]+)\)$/u)
+  if (!translation) return false
+  const offsets = translation[1]
+    .trim()
+    .split(/[\s,]+/u)
+    .map(Number)
+  return offsets.length <= 2 && offsets.every(Number.isFinite) && offsets.some((n) => n !== 0)
+}
 
 export function inspect(root: SVGSVGElement, text: string): Review {
   const out: Review = { items: [], total: 0, tracks: 0, limited: false }
@@ -122,6 +145,14 @@ export function inspect(root: SVGSVGElement, text: string): Review {
     }
     if (timing.test(name)) {
       out.tracks++
+      if (dropsTranslation(node))
+        add(
+          node,
+          'position',
+          '缩放可能让图形跳回原点',
+          '缩放会替换这组图形的平移。要保留位置，把平移放到外层，或在缩放动画上加 additive="sum"。',
+          'type',
+        )
       if (name !== 'set' && clock(node.getAttribute('dur')) === 0)
         add(node, 'time', name + ' 的时长为零', '若需要连续过渡，请给 dur 设置正时长。')
       const starts = node
@@ -154,6 +185,7 @@ export function advice(review: Review) {
     repeat: '有重复 id',
     event: '部分动画等待事件',
     time: '部分过渡时长为零',
+    position: '缩放可能改变图形位置',
   }
   return kinds.length
     ? '本机检查提示' + kinds.map((k) => titles[k]).join('、') + '，可在预览中点「检查」核对。'

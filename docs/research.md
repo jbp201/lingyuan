@@ -30,6 +30,14 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.25 发布后的实测与调整
+
+用 [DeepSeek Harness 0.4.1-alpha.2 的 MCP 客户端](https://github.com/deepseek-ai/deepseek-harness/tree/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/mcp/mcp-client)发布包里的目录探测和连接模块读取灵元公开服务，核对了模型接入说明、三维建模与文献综述的命令。另用同一版客户端依赖 `@modelcontextprotocol/client@2.2.0` 检查自动协商和默认握手。两种路径现在都能读取目录和调用查询。客户端不依赖 Harness 进程。接入方法见[公开工具服务](../services/mcp/README.md)。
+
+在 4.25 Windows 正式版中，Astra 按项目说明创建了离线字数统计页。输入空白、汉字、扩展区汉字和表情，核对计数与清空行为。DeepSeek Flash 读取四个独立文件，调用计算工具后把合计和周报写入项目，四份输入保持原样。两次都使用单独的测试目录。
+
+两种模型都生成并导出了自行车动画。逐帧查看时发现一处局部错位。图形用平移定位，同一组的缩放动画又替换了平移，导致眼睛跳到画布边缘。分开外层定位和内层缩放后，眨眼时仍保留位置。发布后的源码新增了对这种写法的提醒，保留原图，由作者决定是否调整。该提醒尚未包含在 4.25.0 安装包里。
+
 ### 4.25 的工具服务
 
 参考 [Harness 的 MCP 客户端](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/mcp/mcp-client/README.zh.md)，把读取目录、选择工具、模型提出调用、用户确认和接收结果分开。只把本次勾选的定义发给模型。执行前核对目录版本、参数、资料空间和目标对话。每次调用都要确认，超时不会自动重发操作。工具选择不跟随队列或设备接力。

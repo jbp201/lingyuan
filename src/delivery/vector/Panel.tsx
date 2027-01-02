@@ -30,6 +30,7 @@ function brief(review: Review, range: Range, measure?: Measurement) {
         repeat: '检查重复 id 与对应引用',
         event: '检查是否需要自动开始',
         time: '检查过渡时长是否为零',
+        position: '核对缩放前后的位置，把定位和缩放放在不同的组里',
       }[i.type],
   )
   return [
@@ -187,7 +188,7 @@ export default function Panel({
         </div>
       ) : (
         <small>
-          {review.limited ? '图形过多，已跳过引用检查。' : '常见本地引用、id 和开始条件未见明显异常。'}
+          {review.limited ? '图形过多，已跳过结构检查。' : '常见引用、定位和动画设置未见明显异常。'}
         </small>
       )}
       <div className="ly-vfx-draft">
