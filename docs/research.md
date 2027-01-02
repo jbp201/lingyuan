@@ -30,6 +30,16 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.23 的工具调度与上下文
+
+参考 [Harness 的批量工具调度](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/core/tools/src/batch.ts)，灵元在模型调用和 Windows 文件队列两层为独立读取安排并行。连续的不同文件一次最多读四份，返回顺序跟随原请求。读相同文件、需要审批、写入和执行命令时先等待前一批完成。停止后不再启动余下的读取或写操作。
+
+对照 [近期消息的保留方式](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/compaction/compaction-basic/src/recent-messages.ts)和[模型设置](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-settings-models/src/client/DeepSeekModelsEditor.tsx)。灵元按完整问答保留用户选定的近期正文。较早部分可在本机手写摘录，整理不发送额外请求。模型设置分开标明本机字符预算和每次生成的 Token 上限。
+
+在独立访客目录用 DeepSeek Flash 实测四份合成 JSON。首个回复并列读取四份，实际读取时段重叠，随后核算到 105 册，文件未改变。另一组五轮对话保留最近两轮和已改的摘录，得到 17 + 23 + 12 = 52。核对请求确认已删除的旧句未再发送，独立提问不携带这些问答。
+
+[Harness 0.4.1-alpha.2](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)提到了最小化窗口。灵元的还原动作要求用户在本机核对，原窗口还原后仍保持暂停，原有的授权时限不变。模拟窗口检查覆盖身份、位置和焦点变化，第三方窗口的实际行为取决于系统和应用。
+
 ### 4.22 的模型、搜索与文件编辑
 
 参考 [Harness 的服务模型列表](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-settings-models/src/client/ModelListEditor.tsx)和[密钥输入](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-settings-models/src/client/ApiKeyInput.tsx)。灵元按凭据和地址区分服务，多选只影响模型列表，当前对话只使用一个模型。修改地址不会把原密钥交给新地址。

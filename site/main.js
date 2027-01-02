@@ -7,6 +7,9 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  fileGroup:{"title":"四份文件，\n一次核对。","text":"模型在同一步请求多份文件时，灵元能同时读取。展开操作记录可查看文件名。","type":"并行　文件　工具调用","alt":"打开项目文件夹，同时读取四份周报数据","article":"coding","asset":"read-project-group.png"},
+  keepRecent:{"title":"整理旧消息，\n保留最近的问答。","text":"在本机核对摘录和保留的原文。最近几轮与摘录分开，旧附件不自动带入。","type":"摘录　上下文　原文","alt":"整理较早消息，保留最后两轮问答","article":"conversation-context","asset":"recent-context.png"},
+  modelBudget:{"title":"为常用模型\n单独设置上限。","text":"修改显示名称、上下文预算和每次生成的上限。留空由灵元自动分配。","type":"模型　输出上限　设置","alt":"调整 DeepSeek Flash 的显示名称和上限","article":"accounts","asset":"saved-model-settings.png"},
   findSteps:{"title":"查找对话中的\n工具调用","text":"在「对话」里选「工具调用」。点搜索结果，回到当时的操作。","type":"查找　模型　技能","alt":"按操作摘要和工具名称查找原对话","article":"getting-started","asset":"find-model-step.png"},
   mergeDrafts:{"title":"同一处改了两次，\n自己选保留哪版。","text":"文件在别处改过时，可对照草稿和磁盘上的内容。更新草稿后，保存才会改写文件。","type":"文件　合并　冲突","alt":"项目侧栏比较两份对同一行代码的修改","article":"project-preview","asset":"merge-project-draft.png"},
   resumeMobile:{"title":"手机上的草稿，\n点一下继续写。","text":"未发的消息和附件可从首页恢复。要找更早的内容，点右侧的「草稿」。","type":"手机　草稿　附件","alt":"手机首页的继续编辑和草稿箱入口","article":"getting-started","asset":"resume-mobile-draft.png"},
@@ -177,7 +180,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['findSteps','mergeDrafts','apiFlash','coastRide','offerBundle','trackedWord','resumeMobile'])
+const highlights=new Set(['fileGroup','keepRecent','apiFlash','findSteps','coastRide','offerBundle','resumeMobile'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')
