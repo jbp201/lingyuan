@@ -73,6 +73,7 @@ import BranchTitle from './conversation-branches/BranchTitle'
 import { WritingToggle } from './writing/Frame'
 import { ExchangeHost } from './exchange/host'
 import { IdentityRow, AccountDialogs, Models } from './ui/Accounts'
+import { McpDialog } from './mcp/Chip'
 import { SettingsPage } from './ui/Personal'
 import Tasks from './ui/TaskCenter'
 import { SearchAll } from './ui/SearchAll'
@@ -983,6 +984,7 @@ export function App() {
         </Suspense>
       )}
       <AccountDialogs />
+      <McpDialog />
       {(activeDialog === 'pdfPlans' || activeDialog === 'pdfFromDraft') && (
         <Suspense fallback={null}>
           <PdfPlansDialog />

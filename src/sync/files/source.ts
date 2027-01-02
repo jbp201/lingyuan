@@ -1,3 +1,4 @@
+import { mcpOperation } from '../../mcp/names'
 import type { ChatEntry, Thread } from '../../core/types'
 import { npmReview, reviewOnDesktop } from '../../code/project-tasks/protocol'
 import { localReview as caseReview, localHint as caseHint } from '../../code/module-cases/schema'
@@ -71,6 +72,7 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
     if (
       m.approval &&
       (deliveryTool(m.approval.name) ||
+        mcpOperation(m.approval.name) ||
         m.approval.name === 'consult_team' ||
         m.approval.name === 'search_project_chats')
     ) {
@@ -79,6 +81,14 @@ export function protectQueued(packet: Snapshot, thread?: Thread) {
     }
     for (const step of m.steps || []) {
       delete step.taskFiles
+      if (mcpOperation(step.name)) {
+        step.name = 'mcp__external'
+        step.summary = '原设备调用外部工具'
+        step.args = {}
+        step.result = undefined
+        step.reference = undefined
+        continue
+      }
       if (caseReview(step)) {
         step.args = {}
         step.result = undefined

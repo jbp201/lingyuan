@@ -6,6 +6,8 @@ export type NativeRequest = {
   headers: Record<string, string>
   body?: string
   stream?: boolean
+  /** Dedicated MCP transport. No station cookies, account or model authentication. */
+  mcp?: boolean
   pin?: string // LAN only, lower case SHA-256 hex of server certificate DER, required for paired access
   probe?: boolean // LAN only, no request body or headers, show the server pin for explicit confirmation
 }

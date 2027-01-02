@@ -1,0 +1,371 @@
+.sheet-modal.lymcp {
+  width: min(596px, calc(100vw - 28px));
+  max-height: min(90dvh, 816px);
+}
+.lymcp .modal-scroll {
+  padding-top: 4px;
+}
+.lymcp .modal-title {
+  align-items: center;
+  padding-bottom: 15px;
+}
+.lymcp .modal-foot {
+  gap: 8px;
+}
+.lymcp .modal-foot .btn {
+  min-height: 40px;
+}
+.lymcp-body,
+.lymcp-fields,
+.lymcp-info,
+.lymcp-confirm,
+.lymcp-tools {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lymcp-body {
+  gap: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lymcp-body .input,
+.lymcp-body .search-box,
+.lymcp-body input {
+  min-width: 0;
+  max-width: 100%;
+}
+.lymcp-body .input {
+  font-weight: 400;
+  min-height: 42px;
+}
+.lymcp-body small,
+.lymcp-note,
+.lymcp-count,
+.lymcp-usage,
+.lymcp-empty {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.lymcp-fields {
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.lymcp-fields > label,
+.lymcp-token-title,
+.lymcp-advanced > label {
+  font-weight: 560;
+  font-size: 14px;
+}
+.lymcp-fields > label,
+.lymcp-advanced > label {
+  display: block;
+}
+.lymcp-fields label > .input,
+.lymcp-fields .secret {
+  margin-top: 6px;
+}
+.lymcp-fields label > .input + small,
+.lymcp-fields .lymcp-note {
+  display: block;
+  margin: 6px 0 0;
+}
+.lymcp-forget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-top: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lymcp input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lymcp-preset {
+  order: -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  text-align: left;
+  background: var(--panel);
+}
+.lymcp-preset:hover,
+.lymcp-preset:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lymcp-preset span:first-of-type {
+  display: grid;
+  gap: 1px;
+}
+.lymcp-preset strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.lymcp-preset span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 560;
+}
+.lymcp-preset span:last-child svg {
+  transform: rotate(180deg);
+}
+.lymcp-advanced {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.lymcp-advanced summary {
+  cursor: pointer;
+  min-height: 32px;
+  line-height: 32px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lymcp-advanced summary small {
+  float: right;
+  line-height: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.lymcp-advanced label {
+  margin-top: 10px;
+}
+.lymcp-info {
+  gap: 3px;
+}
+.lymcp-info > span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  user-select: text;
+}
+.lymcp-service,
+.lymcp-actions,
+.lymcp-search {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lymcp-service label {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.lymcp-service label > svg {
+  color: var(--muted);
+  pointer-events: none;
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  translate: 0 -50%;
+}
+.lymcp-service .input {
+  width: 100%;
+  appearance: none;
+  font-weight: 560;
+  padding-right: 36px;
+  text-overflow: ellipsis;
+}
+.lymcp-service .btn,
+.lymcp-search .btn {
+  min-height: 40px;
+}
+.lymcp-actions {
+  gap: 3px 14px;
+  flex-wrap: wrap;
+}
+.lymcp-actions small {
+  margin-right: auto;
+}
+.lymcp-actions .text-btn,
+.lymcp-clear,
+.lymcp-more {
+  font-size: 13px;
+  min-height: 32px;
+}
+.lymcp-actions button:last-child {
+  color: var(--danger);
+}
+.lymcp-search {
+  position: sticky;
+  top: -4px;
+  z-index: 2;
+  background: var(--surface);
+  padding-block: 5px 8px;
+}
+.lymcp-search .search-box {
+  flex: 1;
+}
+.lymcp-search input {
+  flex: 1;
+}
+.lymcp-search .btn[aria-pressed='true'] {
+  border-color: transparent;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lymcp-count {
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+.lymcp-tools ul {
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  overflow: clip;
+}
+.lymcp-tools li {
+  min-width: 0;
+  scroll-margin-top: 64px;
+}
+.lymcp-tools li + li {
+  border-top: 1px solid var(--line);
+}
+.lymcp-tools li[data-selected='true'] {
+  background: var(--accent-soft);
+}
+.lymcp-row {
+  display: flex;
+  padding: 13px 14px;
+  gap: 12px;
+  min-width: 0;
+  align-items: flex-start;
+}
+.lymcp-row input[type='checkbox'] {
+  margin-top: 2px;
+}
+.lymcp-row > span {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 9px;
+}
+.lymcp-row bdi {
+  font-size: 14px;
+  font-weight: 570;
+}
+.lymcp-row code,
+.lymcp-row .lymcp-description,
+.lymcp-row .lymcp-problem {
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 13px;
+}
+.lymcp-row code {
+  font-size: 12px;
+}
+.lymcp-row .lymcp-description,
+.lymcp-row .lymcp-problem {
+  flex-basis: 100%;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.lymcp-row .lymcp-problem {
+  color: var(--warning);
+}
+.lymcp-tools label:has(input:enabled) {
+  cursor: pointer;
+}
+.lymcp-tools label:has(input:disabled) {
+  color: var(--muted);
+}
+.lymcp-tools label:has(input:enabled):hover {
+  background: var(--hover);
+}
+.lymcp-tools .lymcp-more {
+  margin: -8px 14px 8px;
+}
+.lymcp-usage {
+  font-size: 12.5px;
+  flex-basis: 100%;
+  margin: 0 0 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lymcp-clear {
+  margin-right: auto;
+}
+.lymcp-error {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lymcp-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 25px;
+}
+.lymcp-confirm {
+  gap: 10px;
+}
+.lymcp-confirm p {
+  color: var(--muted);
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .sheet-modal.lymcp {
+    width: calc(100% - 16px);
+    max-height: min(94dvh, calc(100dvh - var(--top) - var(--bottom) - 8px));
+  }
+  .lymcp .modal-title,
+  .lymcp .modal-scroll,
+  .lymcp .modal-foot {
+    padding-inline: 14px;
+  }
+  .lymcp .modal-foot {
+    padding-block: 12px;
+    gap: 6px;
+  }
+  .lymcp .modal-foot .btn {
+    min-height: 43px;
+    padding-inline: 12px;
+  }
+  .lymcp-actions {
+    gap: 2px 12px;
+  }
+  .lymcp-actions small {
+    flex-basis: 100%;
+  }
+  .lymcp-actions .text-btn,
+  .lymcp-clear,
+  .lymcp-advanced summary,
+  .lymcp-forget {
+    min-height: 40px;
+  }
+  .lymcp-service,
+  .lymcp-search {
+    gap: 7px;
+  }
+  .lymcp-search .btn,
+  .lymcp-service .btn {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .lymcp-row {
+    padding: 13px 11px;
+    gap: 9px;
+  }
+}

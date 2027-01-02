@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { createService } from './server.mjs'
+
+const version = '2026-07-28'
+const metadata = {
+  'io.modelcontextprotocol/protocolVersion': version,
+  'io.modelcontextprotocol/clientInfo': { name: 'lingyuan', version: '1.0.0' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+}
+const headers = {
+  'Content-Type': 'application/json; charset=utf-8',
+  Accept: 'application/json, text/event-stream',
+  'MCP-Protocol-Version': version,
+}
+const catalog = await readFile(new URL('../../site/skills/catalog.json', import.meta.url), 'utf8')
+const manual = await readFile(new URL('../../site/manual.html', import.meta.url), 'utf8')
+const root = await mkdtemp(join(tmpdir(), 'lingyuan-mcp-'))
+const skills = join(root, 'skills', 'catalog.json')
+const book = join(root, 'manual.html')
+let server, base
+
+before(async () => {
+  await mkdir(join(root, 'skills'))
+  await writeFile(skills, catalog)
+  await writeFile(book, manual)
+  process.env.LINGYUAN_PUBLIC = root
+  server = createService()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  base = 'http://127.0.0.1:' + server.address().port
+})
+
+after(async () => {
+  server.close()
+  await once(server, 'close')
+  await unlink(skills)
+  await unlink(book)
+  await rmdir(join(root, 'skills'))
+  await rmdir(root)
+})
+
+async function request(path, options, status = 200) {
+  const res = await fetch(base + path, { ...options, redirect: 'error', signal: AbortSignal.timeout(5000) })
+  assert.equal(res.status, status)
+  for (const name of ['Access-Control-Allow-Origin', 'Set-Cookie', 'Mcp-Session-Id'])
+    assert.equal(res.headers.has(name), false)
+  assert.match(res.headers.get('content-type'), /^application\/json/)
+  return res.json()
+}
+
+function rpc(method, params = {}, extra = {}, status = 200) {
+  return request(
+    '/mcp',
+    {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'Mcp-Method': method,
+        ...(params.name && { 'Mcp-Name': params.name }),
+        ...extra,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 0, method, params: { _meta: metadata, ...params } }),
+    },
+    status,
+  )
+}
+
+async function call(name, query) {
+  const { result } = await rpc('tools/call', { name, arguments: { query } })
+  assert.equal(result.resultType, 'complete')
+  assert.equal(result.content.length, 1)
+  assert.equal(result.content[0].type, 'text')
+  return result
+}
+
+test('discovery and list declare the two stateless, read-only tools', async () => {
+  const discovery = await rpc('server/discover')
+  assert.deepEqual(discovery, {
+    jsonrpc: '2.0',
+    id: 0,
+    result: {
+      resultType: 'complete',
+      supportedVersions: [version],
+      capabilities: { tools: {} },
+      ttlMs: 60_000,
+      cacheScope: 'public',
+      _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lingyuan-public', version: '1.0.0' } },
+    },
+  })
+  const { result } = await rpc('tools/list', {}, { Origin: 'https://tonkenbyg.com' })
+  assert.equal(result.resultType, 'complete')
+  assert.equal(result.ttlMs, 60_000)
+  assert.equal(result.cacheScope, 'public')
+  assert.deepEqual(
+    result.tools.map((t) => t.name),
+    ['find_skills', 'search_manual'],
+  )
+  for (const tool of result.tools) {
+    assert.equal(tool.annotations.readOnlyHint, true)
+    assert.deepEqual(tool.inputSchema.required, ['query'])
+    assert.equal(tool.inputSchema.additionalProperties, false)
+    assert.equal(tool.inputSchema.properties.query.maxLength, 120)
+  }
+})
+
+test('skills expose only the signed public projection, chapters include a real source and excerpt', async () => {
+  const counts = await request('/healthz')
+  assert.equal(counts.ok, true)
+  assert.equal(counts.chapters, manual.match(/<details /g).length)
+  const rows = JSON.parse(JSON.parse(catalog).payload).skills
+  assert.equal(counts.skills, rows.length)
+  const item = rows.find((s) => s.id === 'paper-map')
+  for (const query of ['／ＰＡＰＥＲ-MAP', item.name, '综述 证据']) {
+    const answer = await call('find_skills', query)
+    assert.equal(answer.isError, false)
+    assert.ok(answer.content[0].text.includes(item.name + '  /paper-map\n' + item.description))
+    assert.ok(!answer.content[0].text.includes(item.system))
+  }
+  const answer = await call('search_manual', '回到 PDF 原句')
+  assert.equal(answer.isError, false)
+  const [title, url, excerpt] = answer.content[0].text.split('\n')
+  assert.equal(title, '回到 PDF 原句')
+  assert.equal(url, 'https://tonkenbyg.com/lingyuan/manual.html#chapter-pdf-evidence')
+  assert.ok(manual.includes('id="' + url.split('#')[1] + '"'))
+  assert.ok(excerpt.length > 0 && excerpt.length <= 162)
+  assert.ok(!answer.content[0].text.includes('<script'))
+  assert.match((await call('search_manual', '技能')).content[0].text, /^技能与工作流\n/)
+  assert.match((await call('search_manual', 'composePresentation,')).content[0].text, /没有匹配/)
+  assert.match((await call('find_skills', '无'.repeat(120))).content[0].text, /没有匹配/)
+})
+
+test('protocol errors fail before running a tool', async () => {
+  const params = { name: 'find_skills', arguments: { query: '文献' } }
+  for (const header of [
+    { 'Mcp-Method': 'tools/list' },
+    { 'Mcp-Name': '' },
+    { 'MCP-Protocol-Version': '1' },
+  ])
+    assert.equal((await rpc('tools/call', params, header, 400)).error.code, -32020)
+  assert.equal((await rpc('tools/list', {}, { 'Mcp-Name': params.name }, 400)).error.code, -32020)
+  assert.equal((await rpc('tools/list', { _meta: {} }, {}, 400)).error.code, -32020)
+  for (const key of ['clientInfo', 'clientCapabilities']) {
+    const incomplete = { ...metadata, ['io.modelcontextprotocol/' + key]: undefined }
+    assert.equal((await rpc('tools/list', { _meta: incomplete })).error.code, -32602)
+  }
+  const old = '2025-11-25'
+  const _meta = { ...metadata, 'io.modelcontextprotocol/protocolVersion': old }
+  const reply = await rpc('tools/list', { _meta }, { 'MCP-Protocol-Version': old }, 400)
+  assert.equal(reply.error.code, -32022)
+  assert.deepEqual(reply.error.data, { supported: [version] })
+  assert.equal((await rpc('initialize')).error.code, -32601)
+  assert.equal((await rpc('tools/call', { ...params, name: 'counts' })).error.code, -32602)
+  for (const args of [
+    null,
+    [],
+    {},
+    { query: 1 },
+    { query: ' ' },
+    { query: '\ud800' },
+    { query: '字'.repeat(121) },
+    { query: '文献', path: '.' },
+  ])
+    assert.equal((await rpc('tools/call', { ...params, arguments: args })).error.code, -32602)
+})
+
+test('HTTP constraints cover origins, media types, credentials, malformed and oversized messages', async () => {
+  await request('/mcp', {}, 405)
+  await request('/mcp', { method: 'OPTIONS' }, 405)
+  await request('/mcp?query=1', {}, 404)
+  for (const header of [
+    'Origin',
+    'Cookie',
+    'Authorization',
+    'Mcp-Session-Id',
+    'Mcp-Param-Query',
+    'X-Api-Key',
+    'X-Token',
+  ])
+    await rpc('tools/list', {}, { [header]: 'invalid' }, 403)
+  for (const accept of ['*/*', 'application/json', 'application/json, text/event-stream;q=0'])
+    await rpc('tools/list', {}, { Accept: accept }, 406)
+  for (const type of ['text/plain', 'application/json; charset=latin1'])
+    await rpc('tools/list', {}, { 'Content-Type': type }, 415)
+  const raw = (body, status) => request('/mcp', { headers, method: 'POST', body, duplex: 'half' }, status)
+  for (const input of ['[', new Uint8Array([255])]) assert.equal((await raw(input, 400)).error.code, -32700)
+  for (const input of ['[]', '{}', 'null']) assert.equal((await raw(input, 400)).error.code, -32600)
+  await raw('a'.repeat(16385), 413)
+  async function* chunks() {
+    yield 'a'.repeat(8192)
+    yield 'b'.repeat(8193)
+  }
+  await raw(chunks(), 413)
+})
+
+test('atomic replacements invalidate caches, bad signatures fail closed and sources recover independently', async () => {
+  async function replace(path, contents) {
+    await writeFile(path + '.next', contents)
+    await rename(path + '.next', path)
+  }
+  const counts = await request('/healthz')
+  const bad = catalog.replace('paper-map', 'paper-mop')
+  assert.notEqual(catalog, bad)
+  await replace(skills, bad)
+  assert.deepEqual(await request('/healthz', {}, 503), { ok: false })
+  const failure = await call('find_skills', '/paper-map')
+  assert.equal(failure.isError, true)
+  assert.ok(!failure.content[0].text.includes('paper-map'))
+  assert.equal((await call('search_manual', 'PDF')).isError, false)
+  await replace(skills, catalog)
+  await replace(book, manual.replace(/<details [\s\S]*?<\/details>/, ''))
+  assert.deepEqual(await request('/healthz'), { ...counts, chapters: counts.chapters - 1 })
+  await replace(book, '')
+  assert.equal((await call('search_manual', 'PDF')).isError, true)
+  assert.equal((await call('find_skills', '/paper-map')).isError, false)
+  await replace(book, manual)
+  assert.deepEqual(await request('/healthz'), counts)
+})

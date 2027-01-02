@@ -57,7 +57,9 @@ import { usePromptCommands } from './PromptCommands'
 import { builtin, commandSkill } from '../core/skills'
 import { smart } from '../method-match/choice'
 import type { ChatEntry, ComposerMode, FileAccess, Skill, ModelSet } from '../core/types'
-import { isAndroid } from '../platform'
+import { isAndroid, platform } from '../platform'
+import { McpChip, openServices } from '../mcp/Chip'
+import { picked } from '../mcp/selection'
 import { IconButton, Mark, Spinner } from './primitives'
 import { Message } from './Thread'
 import { useReplyChoice } from './Questions'
@@ -250,6 +252,7 @@ export function ProjectAssistant({
     actions: {
       model: chooseModel,
       api: () => show({ activeDialog: 'api' }),
+      mcp: platform.kind !== 'browser' ? openServices : undefined,
       preset: openSets,
       team: teamReview,
       goal: goalReview,
@@ -299,7 +302,7 @@ export function ProjectAssistant({
   const isPrivate = t ? !!t.private : !!draft.local
   const send = () =>
     commands.submit() ||
-    (fresh
+    (fresh || picked(true)
       ? void sendRequest()
       : goalCommand.test(draft.text.trim())
         ? goalReview()
@@ -336,11 +339,13 @@ export function ProjectAssistant({
       throw Error('当前项目或草稿已变化。')
     setLocked(true)
     try {
+      const mcp = picked(true)
       const thread = await submit({
         thread: t?.id,
         text,
         goal,
-        mode: goal ? 'execute' : mode,
+        mcp,
+        mode: goal || (mcp && draft.mode === 'auto') ? 'execute' : mode,
         composerMode: draft.mode,
         nextBinding: t ? undefined : draft.nextBinding,
         effort,
@@ -654,6 +659,7 @@ export function ProjectAssistant({
           </button>
         </div>
         <div className="ly-pa-box">
+          <McpChip code />
           {binding &&
             !locked &&
             !running &&

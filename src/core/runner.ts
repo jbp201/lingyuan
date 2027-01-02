@@ -67,7 +67,9 @@ import { fileAccess, projectAccess } from './file-access'
 import { openTurnEdits, endTurnEdits, turnMayEdit } from './turn-edits'
 import { remind } from './notifications'
 import { engine, getBinding, account as currentAccount } from './models'
-import { autoPalette, modeForDraft, requestRoute } from './task-mode'
+import { autoPalette, modeForDraft, requestRoute, toolsDeclined } from './task-mode'
+import { picked, clearPicked, checkPicked, type Picked } from '../mcp/selection'
+import { mcpOperation } from '../mcp/names'
 import { requestLimits, selectedLimits } from './model-limits'
 import { projectToolsForTurn } from './project-tool-groups'
 import { enableTeam, wantsTeam, consultReceipt } from '../team/consult/contract'
@@ -420,6 +422,8 @@ export type NextEffort = {
   valid: () => boolean
 }
 export type Submission = {
+  /** Ephemeral selection from the local composer only. Never a queued or shared grant. */
+  mcp?: Picked
   [retryOnce]?: true
   [manualBatch]?: DirectConsult
   goal?: Goal
@@ -453,6 +457,7 @@ export type Submission = {
 /** No queued replays or inherited keyboard, file or window authority.
  * The original model, scope and receipt must still be on screen on click. */
 export function textRetry(thread: Thread, answer: ChatEntry, kind: 'light' | 'original') {
+  if (answer.usedMcp) return
   const owner = scope()
   const binding = selectConversation(thread, thread.project, undefined, true)
   if (!binding) return
@@ -599,6 +604,32 @@ export async function submit(input: Submission): Promise<string | undefined> {
   const onlyReply = input[replyOnly]
   const direct = input[manualBatch]
   const goal = input.goal
+  const mcp = input.mcp
+  if (mcp) {
+    checkPicked(mcp)
+    if (
+      input.mode !== 'execute' ||
+      (input.composerMode !== 'execute' && input.composerMode !== 'auto') ||
+      input.goal ||
+      input.planStep ||
+      input.writing ||
+      input.origin ||
+      input.sentBy ||
+      input[userKeyboard] ||
+      direct ||
+      onlyReply ||
+      existing?.origin ||
+      existing?.sourceUnavailable ||
+      existing?.remoteSpace ||
+      input.thread !== mcp.target.thread ||
+      (input.web && input.web !== 'off') ||
+      input.files?.some((file) => file.analysis || file.work || file.sourceVersion) ||
+      ownsComputer(scope(), input.thread)
+    )
+      throw Error('请在本机选择「智能」或「执行」。工具服务不能和电脑操作、联网或专用任务同时使用。')
+    if (toolsDeclined(input.text)) throw Error('消息要求不调用工具，请先移除选中的工具服务。')
+    if (busy(existing) || hasQueue(existing)) throw Error('请等当前任务和队列结束再使用工具服务。')
+  }
   if (
     input.freshTurn &&
     (direct || goal || input.origin || input.sentBy || input.writing || input.planStep || existing?.origin)
@@ -780,6 +811,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     composerMode: input.composerMode ?? input.mode,
     requestProtocol: endpoint.protocol,
     modelLimits: direct ? undefined : selectedLimits(route.limits),
+    usedMcp: mcp ? true : undefined,
     effort: effectiveThinking(endpoint, once?.level ?? input.effort ?? existing?.effort ?? data().thinking),
     effortOnce: once ? true : undefined,
     freshTurn: input.freshTurn,
@@ -843,6 +875,10 @@ export async function submit(input: Submission): Promise<string | undefined> {
     thread.private = true
     user.windowTask = true
   }
+  if (mcp) {
+    checkPicked(mcp)
+    clearPicked()
+  }
   replaceThread(thread)
   if (!input.quiet) {
     show({ draft: '', attachments: [], web: 'off', focusEntry: undefined })
@@ -858,7 +894,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   // Keep the receiver free to process peer approvals while a remote step is running.
   if (input.planStep && !input.sentBy) await run(thread.id, user, route)
-  else void run(thread.id, user, route, windowTask, direct).catch(warn)
+  else void run(thread.id, user, route, windowTask, direct, mcp).catch(warn)
   return thread.id
 }
 export async function sendDraft(delivery?: { goal: Goal; text: string }, nextEffort?: NextEffort) {
@@ -874,7 +910,11 @@ export async function sendDraft(delivery?: { goal: Goal; text: string }, nextEff
     toast('写下这一次的问题，或移除 /fresh。')
     return
   }
-  const mode = delivery ? 'execute' : modeForDraft({ ...s, draft: text }, !!folder, granted)
+  const mcp = picked(false)
+  const mode =
+    delivery || (mcp && s.mode === 'auto')
+      ? 'execute'
+      : modeForDraft({ ...s, draft: text }, !!folder, granted)
   if (delivery && (granted || thread?.origin || busy(thread) || hasQueue(thread)))
     throw Error('请等待当前任务结束，并关闭电脑操作后再开始。')
   if (granted && mode !== 'chat' && (busy(thread) || hasQueue(thread))) {
@@ -921,6 +961,7 @@ export async function sendDraft(delivery?: { goal: Goal; text: string }, nextEff
   }
   return submit({
     [userKeyboard]: granted,
+    mcp,
     private: s.localOnly,
     web: s.web,
     text,
@@ -1130,6 +1171,7 @@ async function run(
   binding: Binding,
   windowTask = false,
   direct?: DirectConsult,
+  mcp?: Picked,
 ) {
   const thread = threadById(tid)
   if (!thread) return
@@ -1155,6 +1197,7 @@ async function run(
     aim,
     writingResult: user.writing ? { request: user.id } : undefined,
     windowTask: windowTask || undefined,
+    usedMcp: mcp ? true : undefined,
     planStep: user.planStep,
     text: '',
     role: 'assistant',
@@ -1793,6 +1836,13 @@ async function run(
       user,
       !!work?.project && !!access && !windowTask && !thread.origin && !thread.sourceUnavailable,
     )
+    const rejected = new Set<string>()
+    if (mcp) {
+      const { externalTools, mcpHint } = await import('../mcp/runtime')
+      const external = externalTools(mcp, tid, () => current() && !control.signal.aborted)
+      selection.tools = [...selection.tools, ...external]
+      context.push(mcpHint)
+    }
     if (selection.pendingTool)
       context.push(
         '需要用到未列出的项目工具时，先用 load_tools 加载对应组，看到正式参数后再调用。加载工具本身不会读取文件或执行命令。',
@@ -1979,6 +2029,14 @@ async function run(
                 )
             : undefined,
         approve: (request, signal) => {
+          if (mcpOperation(request.name)) {
+            if (!mcp || request.risk !== 'external' || !current() || rejected.has(request.name))
+              return Promise.resolve(false)
+            return localDecision(tid, request, signal).then((answer) => {
+              if (!answer.allow) rejected.add(request.name)
+              return answer
+            })
+          }
           if (request.name === 'read_image')
             return imageReview?.approve(request, signal) ?? Promise.resolve(false)
           const projectTool =

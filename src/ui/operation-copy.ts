@@ -2,6 +2,7 @@ import type { Approval, ChatEntry } from '../core/types'
 import type { AuditEntry } from '../engine'
 import { actionLabel, displayStep, localReadLabel, states } from '../activity/labels'
 import { maskText } from '../shared/credential-preview'
+import { mcpOperation } from '../mcp/names'
 
 const formats = new Map([
   ['document', 'Word 文稿'],
@@ -12,6 +13,7 @@ const formats = new Map([
 
 // A tool name or untrusted argument is never an approval scope.
 export function approvalTitle(a: Pick<Approval, 'name' | 'risk'>) {
+  if (mcpOperation(a.name)) return '确认调用外部工具'
   if (a.risk === 'command') return '确认运行命令'
   if (a.risk === 'external')
     return a.name === 'find_papers' ? '确认向 Crossref 发送检索内容' : '确认访问外部服务'

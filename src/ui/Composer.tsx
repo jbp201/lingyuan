@@ -109,6 +109,9 @@ import { ContextPanel, inspectContext } from './ContextPanel'
 import { rangeNames } from '../conversation-context/policy'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
+import { Plug } from 'lucide-react'
+import { McpChip, openServices } from '../mcp/Chip'
+import { picked } from '../mcp/selection'
 import { chooseFiles as chooseProjectFiles, choosePaper, chooseSide } from '../writing/state'
 import { openChatRepository } from '../code/repository/agent/Entry'
 import { profiles } from '../guides/specialists'
@@ -484,6 +487,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   }
   const send = () => {
     if (commands.submit()) return
+    if (picked()) return queueOrSend()
     if (!isRemote && goalCommand.test(draft.trim())) return goalReview()
     if (!isRemote && teamCommand.test(draft.trim())) return teamReview()
     if (windowHint) return connectWindow()
@@ -626,6 +630,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     actions: {
       model: switchModel,
       api: () => show({ activeDialog: 'api' }),
+      mcp: platform.kind !== 'browser' ? openServices : undefined,
       preset: openSets,
       team: teamReview,
       goal: goalReview,
@@ -785,6 +790,17 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                 <Sparkles size={17} />
                 选择技能
               </button>
+              {platform.kind !== 'browser' && (
+                <button
+                  onClick={() => {
+                    close()
+                    openServices()
+                  }}
+                >
+                  <Plug size={17} />
+                  工具服务
+                </button>
+              )}
               {voice.alternative}
               {showWindows && (
                 <button
@@ -1232,6 +1248,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
           <ChevronRight size={14} />
         </button>
       )}
+      {!isRemote && <McpChip />}
       {(fresh ||
         localChat ||
         (!!(thread?.localContext || thread?.historyRange || thread?.brief) && !isRemote) ||

@@ -1,10 +1,12 @@
 import { isIP } from 'node:net'
 import type { NativeRequest } from '../src/platform/contracts'
 import type { NativeCalls, NetworkStop } from '../src/platform/desktop-contract'
+import { mcpReadFailure, prepareMcp } from './mcp-request'
 
 export type ResponseStart = NativeCalls['net.open'][1]
 type Live = {
   control: AbortController
+  mcp?: ReturnType<typeof prepareMcp>['action']
   stopped?: NetworkStop['stopped']
   stream?: ReadableStreamDefaultReader<string>
   timer?: NodeJS.Timeout
@@ -101,28 +103,44 @@ export class Requests {
   }
   async open(id: string, options: NativeRequest): Promise<ResponseStart> {
     if (!id || this.live.has(id)) throw new Error('请求编号重复')
-    const { url, headers } = validate(options, this.version)
-    const item: Live = { control: new AbortController(), count: 0 }
+    if (options.mcp !== undefined && typeof options.mcp !== 'boolean') throw Error('请求通道无效')
+    const route = options.mcp === true ? prepareMcp(options) : validate(options, this.version)
+    const item: Live = {
+      control: new AbortController(),
+      count: 0,
+      mcp: 'send' in route ? route.action : undefined,
+    }
     this.live.set(id, item)
     this.touch(id, item, options.stream ? 185000 : 75000)
     try {
-      const res = await fetch(url, {
-        method: options.method,
-        headers,
-        body: options.body,
-        redirect: 'manual',
-        signal: item.control.signal,
-      })
-      if (item.stopped) return { stopped: item.stopped }
+      const res =
+        'send' in route
+          ? await route.send(item.control.signal)
+          : await fetch(route.url, {
+              method: options.method,
+              headers: route.headers,
+              body: options.body,
+              redirect: 'manual',
+              signal: item.control.signal,
+            })
+      if (item.stopped) {
+        if (item.mcp) void res.body?.cancel().catch(() => {})
+        return { stopped: item.stopped }
+      }
       const responseHeaders = Object.fromEntries([...res.headers].filter(([name]) => name !== 'set-cookie'))
-      const cookies = url.origin === 'https://tonkenbyg.com' ? res.headers.getSetCookie() : []
-      const start = { status: res.status, headers: responseHeaders, cookies }
+      const start = {
+        status: res.status,
+        headers: responseHeaders,
+        ...('send' in route
+          ? {}
+          : { cookies: route.url.origin === 'https://tonkenbyg.com' ? res.headers.getSetCookie() : [] }),
+      }
       if (Number(res.headers.get('content-length')) > maxSize) throw new Error('服务器返回的数据过大')
       if (!res.body) {
         this.abort(id)
         return { ...start, text: '' }
       }
-      item.stream = res.body.pipeThrough(new TextDecoderStream()).getReader()
+      item.stream = res.body.pipeThrough(new TextDecoderStream('utf-8', { fatal: !!item.mcp })).getReader()
       // Read error payloads directly so an early HTTP error cannot leave a
       // streaming handle waiting for a consumer which never starts reading.
       if (options.stream && res.ok) return start
@@ -138,6 +156,7 @@ export class Requests {
     } catch (err) {
       if (item.stopped) return { stopped: item.stopped }
       this.release(id, item)
+      if (item.mcp) throw mcpReadFailure(err, item.mcp === 'tools/call' && !!item.stream)
       if (err instanceof TypeError) throw new Error('无法连接到服务。请检查网络或模型地址。')
       throw err
     }
@@ -158,6 +177,7 @@ export class Requests {
     } catch (e) {
       if (request.stopped) return { stopped: request.stopped }
       this.release(id, request)
+      if (request.mcp) throw mcpReadFailure(e, request.mcp === 'tools/call')
       if (request.count > maxSize) throw e
       throw new Error('连接中断，请检查网络')
     }

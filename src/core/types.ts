@@ -164,6 +164,8 @@ export type ChatEntry = {
   requestProtocol?: import('../engine').Protocol
   /** A local snapshot at enqueue time, independent of later edits to the saved model. */
   modelLimits?: import('./model-limits').ModelLimits
+  /** The service grant is never persisted. This only prevents a silent replay. */
+  usedMcp?: true
   writing?: WritingTarget
   writingResult?: WritingResult
   questions?: TaskQuestion[]
@@ -383,6 +385,7 @@ export type UiState = {
   activeDialog?:
     | 'login'
     | 'api'
+    | 'mcp'
     | 'route'
     | 'account'
     | 'skill'

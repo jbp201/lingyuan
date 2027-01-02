@@ -1,0 +1,31 @@
+services:
+  lingyuan-public-mcp:
+    build:
+      context: .
+      network: none
+    image: lingyuan-public-mcp:4.25.0
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 48
+    mem_limit: 160m
+    cpus: 0.50
+    networks:
+      - mcp
+    volumes:
+      - type: bind
+        source: ${LINGYUAN_SITE:?Choose the public website directory}
+        target: /public
+        read_only: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
+networks:
+  mcp:
+    name: lingyuan-public-mcp-net
+    external: true

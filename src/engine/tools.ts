@@ -10,6 +10,7 @@ import type {
 } from './contracts'
 import { check, EngineError, errorText, interruptible, object, redact, str, strings } from './common'
 import { clip } from './context'
+import { mcpOperation } from '../mcp/names'
 import type { FunctionCall } from './turn'
 import type { Feedback } from './wire'
 
@@ -170,7 +171,8 @@ export async function invoke(call: FunctionCall, env: Invocation): Promise<Feedb
           : '当前模式没有此工具，请改用已列出的工具或直接回答。',
       )
     const args = argumentsFor(call)
-    entry.args = call.name === 'read_material' ? {} : auditArguments(args, secret)
+    entry.args =
+      call.name === 'read_material' || mcpOperation(call.name) ? {} : auditArguments(args, secret)
     validate(args, tool.parameters, 'input')
     const context: ToolContext = {
       signal,

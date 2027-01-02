@@ -4,6 +4,7 @@ import type { Artifact, ChatEntry, SourceLink, Thread, SharedResult } from '../c
 import type { Mode, WebSource } from '../engine'
 import { validId } from '../shared/lan'
 import { gitLocalOnly } from '../code/repository/agent/names'
+import { mcpOperation } from '../mcp/names'
 import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
 import { localReview as caseReview, localHint as caseHint } from '../code/module-cases/schema'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
@@ -323,11 +324,12 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
       .map(({ round, id, name, risk, status, summary, startedAt, endedAt }) => ({
         round,
         id,
-        name,
+        name: mcpOperation(name) ? 'mcp__external' : name,
         risk,
         status,
-        summary:
-          name === 'read_material'
+        summary: mcpOperation(name)
+          ? '原设备调用外部工具'
+          : name === 'read_material'
             ? '原设备查阅附件片段'
             : deliveryTool(name)
               ? name === 'check_page'
@@ -355,6 +357,7 @@ function syncEntry(m: ChatEntry, peer: Peer, thread: Thread): ChatEntry {
     if (
       m.approval.name !== 'analyze_table' &&
       !gitLocalOnly(m.approval.name) &&
+      !mcpOperation(m.approval.name) &&
       !pythonLocalOnly(m.approval.name) &&
       m.approval.name !== 'query_tasks' &&
       m.approval.name !== 'consult_team' &&

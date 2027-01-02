@@ -65,6 +65,7 @@ export const states: Record<AuditEntry['status'], string> = {
 }
 
 export function actionLabel(name: string) {
+  if (name.startsWith('mcp__')) return '调用外部工具'
   return Object.hasOwn(names, name) ? names[name] : '工具操作'
 }
 // This caption is local to the reading UI. Do not add source paths to

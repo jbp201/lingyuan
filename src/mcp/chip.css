@@ -1,0 +1,54 @@
+.ly-mcp-tag {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  gap: 2px;
+  background: var(--accent-soft);
+  border-radius: 10px;
+  color: var(--accent);
+  margin: 0 0 7px;
+}
+.ly-mcp-tag button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 10px;
+}
+.ly-mcp-tag button:first-child {
+  min-width: 0;
+}
+.ly-mcp-tag button:last-child {
+  flex: none;
+  min-width: 32px;
+}
+.ly-mcp-tag span,
+.ly-mcp-tag small {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ly-mcp-tag small {
+  font-size: 12px;
+  max-width: 210px;
+}
+.ly-mcp-tag svg {
+  flex: none;
+}
+.ly-mcp-tag button:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-mcp-tag button {
+    min-height: 42px;
+  }
+  .ly-mcp-tag button:last-child {
+    min-width: 42px;
+  }
+}

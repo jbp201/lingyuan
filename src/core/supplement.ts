@@ -6,6 +6,7 @@ import { endTurnEdits } from './turn-edits'
 const independent = (m: ChatEntry) =>
   !!(
     m.windowTask ||
+    m.usedMcp ||
     m.freshTurn ||
     m.goal ||
     m.aim ||

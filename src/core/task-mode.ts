@@ -230,7 +230,7 @@ export function modeForDraft(
 ): Mode {
   if (input.mode !== 'auto') return input.mode
   if (input.web && input.web !== 'off') return 'chat'
-  if (noTools.test(withoutCode(input.draft))) return 'chat'
+  if (toolsDeclined(input.draft)) return 'chat'
   if (
     input.attachments.some((a) => a.analysis || a.work || a.sourceVersion || a.onDemand) ||
     computer ||
@@ -253,6 +253,8 @@ export function modeForDraft(
   if (requestedUtilities(prompt, hint)) return 'execute'
   return hint.explain && !hint.schedule && !hint.research && !hint.notes ? 'chat' : 'execute'
 }
+
+export const toolsDeclined = (draft: string) => noTools.test(withoutCode(draft))
 
 export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolean): Tool[] {
   if (

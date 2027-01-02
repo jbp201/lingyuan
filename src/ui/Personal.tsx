@@ -12,6 +12,7 @@ import {
   ArrowDownToLine,
   LockKeyhole,
   KeyRound,
+  Plug,
   Monitor,
   MonitorSmartphone,
   Palette,
@@ -30,7 +31,7 @@ import { Field, Modal, Page, Row } from './primitives'
 import { PresenceSettings } from './Presence'
 import { DownloadBox } from './Download'
 import { clientVersion } from '../catalog/release'
-import { isAndroid } from '../platform'
+import { isAndroid, platform } from '../platform'
 const Diagnostics = lazy(() => import('./Diagnostics'))
 const LoginDevices = lazy(() => import('./LoginDevices'))
 
@@ -75,6 +76,14 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
           onClick={() => go('models')}
         />
         {isAndroid && updates}
+        {platform.kind !== 'browser' && (
+          <Row
+            icon={Plug}
+            title="工具服务"
+            note="管理 MCP 连接和工具"
+            onClick={() => show({ activeDialog: 'mcp' })}
+          />
+        )}
         <Row icon={Wallet} title="使用记录" note="用量和费用明细" onClick={() => go('usage')} />
         {snapshot?.sessionId && snapshot.profile && (
           <Row

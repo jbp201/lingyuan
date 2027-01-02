@@ -48,6 +48,7 @@ export const entries: [string, string, string, PageId, string][] = [
   ['projects', '项目空间', '目标、里程碑、固定资料与进度简报', 'spaces', '打开项目空间'],
   ['devices', '手机与电脑接力', '配对、同步、后台提醒', 'link', '打开设备接力'],
   ['accounts', '模型、账号与费用', '第三方 API、DeepSeek、自定义接口、密钥、分组和用量', 'models', '选择模型与分组'],
+  ['mcp', '工具服务（MCP）', '/mcp、查手册和技能、连接服务、核对工具参数', 'settings', '打开设置'],
   [
     'route-review',
     '按分组复盘使用记录',

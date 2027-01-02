@@ -9,6 +9,7 @@ import {
   Folder,
   Globe2,
   KeyRound,
+  Plug,
   MessageSquare,
   Network,
   NotebookPen,
@@ -38,6 +39,7 @@ import {
 import { allSkills, skillCommand } from '../core/skills'
 import { shortcuts } from './layout'
 import { kindLabels } from '../core/tools'
+import { platform } from '../platform'
 import { pinChat, pinForm } from './pins'
 import { useDraftList } from '../core/drafts'
 import type { Thread, SearchTarget } from '../core/types'
@@ -64,7 +66,7 @@ export const groups = [
 export type Group = (typeof groups)[number]
 export function searchGroup(query: string, group: Group): Group {
   const q = query.trimStart()
-  if (q.startsWith('>') || /^\/api\s*$/i.test(q)) return '工具'
+  if (q.startsWith('>') || /^\/(?:api|mcp)\s*$/i.test(q)) return '工具'
   return q.startsWith('/') ? '技能' : group
 }
 export type Result = {
@@ -117,6 +119,19 @@ const kinds: Record<StudioKind, Glyph> = {
 export function baseIndex(): Result[] {
   const d = data()
   const collect: Result[] = [
+    ...(platform.kind === 'browser'
+      ? []
+      : [
+          {
+            key: 'tool-mcp',
+            title: '工具服务',
+            note: '添加或选择 MCP 工具',
+            group: '工具' as const,
+            icon: Plug,
+            words: 'MCP 外部工具 接入工具 服务连接',
+            open: () => show({ activeDialog: 'mcp' }),
+          },
+        ]),
     {
       key: 'new',
       title: '开始新对话',
@@ -388,7 +403,10 @@ export function find(
       /^(?:(?:添加|配置|第三方|自定义|deepseek)?\s*api(?:\s*key)?|密钥|deepseek|自定义接口|中转站|第三方模型|三方api)$/iu.test(
         text,
       )
-    const score = api ? 105 : match(item.title, words, item.words, item.body)
+    const score =
+      api || (item.key === 'tool-mcp' && text === 'mcp')
+        ? 105
+        : match(item.title, words, item.words, item.body)
     if (score)
       found.push({
         item:

@@ -1,6 +1,7 @@
 import { receiveSlide, slidePeers } from '../slide-remote/runtime'
 import { create } from 'zustand'
 import { gitLocalOnly } from '../code/repository/agent/names'
+import { mcpOperation } from '../mcp/names'
 import { npmReview, reviewOnDesktop } from '../code/project-tasks/protocol'
 import { localReview as caseReview, localHint as caseHint } from '../code/module-cases/schema'
 import { pythonLocalOnly } from '../code/python-project/agent/names'
@@ -1514,6 +1515,7 @@ async function processCommand(peer: Peer, wire: Wire, target: string, cmd: Remot
       !peer.permission.review ||
       running.approval?.name === 'analyze_table' ||
       gitLocalOnly(running.approval?.name) ||
+      mcpOperation(running.approval?.name) ||
       pythonLocalOnly(running.approval?.name) ||
       running.approval?.name === 'query_tasks' ||
       running.approval?.name === 'consult_team' ||
