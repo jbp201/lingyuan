@@ -234,7 +234,15 @@ export function SearchAll() {
           </div>
         )}
       </div>
-      <div className="ly-find-results" id="ly-results" role="listbox" aria-label="搜索结果" ref={area}>
+      <div
+        className="ly-find-results"
+        id="ly-results"
+        role="listbox"
+        aria-label="搜索结果"
+        ref={area}
+        aria-busy={query !== term}
+        inert={query !== term}
+      >
         {rows.map((item, i) => {
           const Icon = item.icon
           const key = pinKey(item)
@@ -250,6 +258,7 @@ export function SearchAll() {
                 id={'ly-result-' + i}
                 type="button"
                 role="option"
+                disabled={query !== term}
                 aria-selected={i === choice}
                 onPointerMove={(e) => {
                   if (e.pointerType === 'mouse') move(i)
@@ -278,6 +287,7 @@ export function SearchAll() {
                   aria-pressed={!!fixed}
                   aria-label={title + ' · ' + item.title}
                   onClick={() => togglePin(key)}
+                  disabled={query !== term}
                 >
                   {fixed ? <PinOff size={15} /> : <Pin size={15} />}
                 </button>

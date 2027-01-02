@@ -5,7 +5,7 @@ import { copyText } from '../core/clipboard'
 import { toast, warn } from '../core/app'
 import { maskText } from '../shared/credential-preview'
 import { Modal } from '../ui/primitives'
-import { states, displayStep } from './labels'
+import { states, displayStep, localReadLabel } from './labels'
 import {
   elapsed,
   phaseNames,
@@ -263,7 +263,7 @@ export default function Activity({ entry, close }: { entry: ChatEntry; close: ()
                   </span>
                   <i data-type={row.kind} />
                   <span className="ly-time-item">
-                    {row.label}
+                    {row.kind === 'action' ? (localReadLabel(row.entry) ?? row.label) : row.label}
                     <small>
                       {state}
                       {!act && row.issue ? ' · 需核对' : ''}

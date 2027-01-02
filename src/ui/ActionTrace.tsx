@@ -166,13 +166,20 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
   const rechecked =
     problems && !working && !thread.origin && !thread.sourceUnavailable ? repeatedCheck(visible) : undefined
   const recovered = !thread.origin && !working && problems > 0 && retryDelivered(visible, entry)
-  const label = working
-    ? headline(working, !!thread.origin)
-    : rechecked
-      ? rechecked
-      : recovered
-        ? '已生成文件 · 此前有 ' + problems + ' 次尝试未成功'
-        : traceLabel(visible, active)
+  const runningFiles =
+    working && active && !thread.sourceUnavailable
+      ? visible.filter((s) => s.name === 'read_file' && s.status === 'running').length
+      : 0
+  const label =
+    runningFiles > 1
+      ? '同时读取 ' + runningFiles + ' 个文件'
+      : working
+        ? headline(working, !!thread.origin)
+        : rechecked
+          ? rechecked
+          : recovered
+            ? '已生成文件 · 此前有 ' + problems + ' 次尝试未成功'
+            : traceLabel(visible, active)
   const needsReview = problems > 0 && !recovered && !rechecked
   const Icon = working
     ? working.status === 'pending'

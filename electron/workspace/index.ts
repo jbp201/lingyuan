@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { WorkspaceQueue, fileReadKey } from '../../src/shared/read-queue'
 import type {
   ChangePlan,
   WorkspaceAction,
@@ -56,7 +57,7 @@ export function createWorkspaceService(
     | undefined
   let closed = false
   let closing: string | undefined
-  let tail = Promise.resolve()
+  const queue = new WorkspaceQueue()
   const executions = new Map<string, AbortController>()
   const edits = new Map<string, ChangePlan>()
   const gitLists = new Map<string, { path: string; commits: string[] }>()
@@ -247,6 +248,8 @@ export function createWorkspaceService(
       }
       case 'read': {
         const file = await read(action.path)
+        await verifyRoot(root)
+        validate(action.lease)
         if (!file) throw new Error('文件已不存在，请刷新项目。')
         return file
       }
@@ -470,15 +473,13 @@ export function createWorkspaceService(
       // Register before queueing so an immediate Stop can also cancel a pending launch.
       executions.set(request.requestId, new AbortController())
     }
-    const operation = tail
-      .then(() => perform(request))
+    const key =
+      request.type === 'read' && typeof request.path === 'string' ? fileReadKey(request.path) : undefined
+    const operation = queue
+      .schedule(key, () => perform(request))
       .finally(() => {
         if (request.type === 'run') executions.delete(request.requestId)
       })
-    tail = operation.then(
-      () => undefined,
-      () => undefined,
-    )
     return operation as Promise<WorkspaceReply<A>>
   }
   return {

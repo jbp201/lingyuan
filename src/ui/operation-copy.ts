@@ -1,6 +1,6 @@
 import type { Approval, ChatEntry } from '../core/types'
 import type { AuditEntry } from '../engine'
-import { actionLabel, displayStep, states } from '../activity/labels'
+import { actionLabel, displayStep, localReadLabel, states } from '../activity/labels'
 import { maskText } from '../shared/credential-preview'
 
 const formats = new Map([
@@ -67,6 +67,8 @@ export function stepState(step: AuditEntry, active: boolean, offline: boolean) {
 }
 
 export function headline(step: AuditEntry, remote: boolean) {
+  const read = !remote && localReadLabel(step)
+  if (read) return read
   const title = step.summary?.trim()
   if (title && title !== step.name) return title
   if (!remote && step.name === 'create_work' && typeof step.args?.kind === 'string') {

@@ -1,4 +1,6 @@
 import type { AuditEntry } from '../engine'
+import { maskText } from '../shared/credential-preview'
+import { readPrefix } from '../code/read-records/reference'
 export const names: Record<string, string> = {
   local_time: '读取本地时间',
   list_files: '浏览项目文件',
@@ -64,6 +66,20 @@ export const states: Record<AuditEntry['status'], string> = {
 
 export function actionLabel(name: string) {
   return Object.hasOwn(names, name) ? names[name] : '工具操作'
+}
+// This caption is local to the reading UI. Do not add source paths to
+// model feedback, paired task summaries or the exported timing report.
+export function localReadLabel(step: AuditEntry) {
+  if (step.name !== 'read_file' || step.status !== 'success' || !step.reference?.startsWith(readPrefix))
+    return
+  const path = step.args?.path
+  if (typeof path !== 'string' || !path) return
+  const parts = path.replaceAll('\\', '/').split('/')
+  const name = maskText(parts.slice(-2).join('/')).replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '')
+  if (!name) return
+  const file = name.length > 84 ? '…' + name.slice(-82) : name
+  const line = step.args?.startLine
+  return '读取 ' + file + (typeof line === 'number' && line > 1 ? ' · 从第 ' + line + ' 行' : '')
 }
 export const displayStep = (s: AuditEntry, remote: boolean) =>
   s.name === 'consult_team'

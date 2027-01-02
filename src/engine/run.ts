@@ -26,6 +26,7 @@ import { frames } from './stream'
 import { checkExchange, publicReceipt, visibleOutput } from './visible-output'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
+import { readCount, orderedReads } from './read-group'
 import { finalWork, pendingOffice } from './final-work'
 import { observeReads, watchRepetition } from './repetition'
 import { approvedPicture, type ReviewedPicture } from './reviewed-picture'
@@ -531,14 +532,12 @@ export async function runAgent(
         120,
         Math.min(16_000, Math.floor((contextLimit(request) * 0.4) / turn.calls.length)),
       )
-      for (const call of turn.calls) {
-        check(signal)
-        const index = result.steps.length
+      const dispatch = (call: Turn['calls'][number], index: number) => {
         const publish = (entry: AuditEntry) => {
           result.steps[index] = entry
           notify({ type: 'tool', runId: id, round, entry })
         }
-        const reply = await invoke(call, {
+        return invoke(call, {
           pendingTool: pending,
           onImage: options.imageContextCurrent
             ? (id, image) => {
@@ -557,6 +556,22 @@ export async function runAgent(
           secret,
           approve: options.approve ?? host.approve,
         })
+      }
+      for (let pos = 0; pos < turn.calls.length;) {
+        check(signal)
+        const index = result.steps.length
+        const count = office || closing ? 1 : readCount(turn.calls, pos, tools)
+        if (count > 1) {
+          const start = pos
+          const replies = await orderedReads(count, signal, (i) =>
+            dispatch(turn.calls[start + i], index + i),
+          )
+          verifyImages(approved)
+          feedback.push(...replies)
+          pos += count
+          continue
+        }
+        const reply = await dispatch(turn.calls[pos++], index)
         if (office) {
           const finish = await office.after(result.steps[index])
           if (finish) return { ...result, ...finish, text: localText(finish.text) }

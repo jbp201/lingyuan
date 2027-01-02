@@ -270,6 +270,8 @@ export interface Tool {
   description: string
   parameters: Record<string, unknown>
   risk: ToolRisk
+  /** Pure, local conflict key. Opt-in for non-interactive reads only. */
+  readKey?: (args: ToolArgs) => string
   prepare?(args: ToolArgs, context: ToolContext): Promise<ToolPreview>
   execute(args: ToolArgs, context: ToolContext): Promise<ToolResult | string>
 }

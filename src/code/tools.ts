@@ -1,3 +1,4 @@
+import { fileReadKey } from '../shared/read-queue'
 import type { Tool, ToolArgs, ToolContext, ToolPreview } from '../engine/contracts'
 import type { ChangePlan, FileChange, WorkspaceCommand, WorkspaceProject } from './contracts'
 import { normalized, relativeName } from './files'
@@ -127,8 +128,9 @@ export function projectTools(
     {
       name: 'read_file',
       risk: 'read',
+      readKey: (args) => fileReadKey(relativeName(String(args.path))),
       description:
-        '按行读取保存版，修改前必须先读。行号和 UTF-16 列号从 1 开始，endLine 含末行。长文件或长行按可用空间分页，有 next 时用其中的 startLine 和 startColumn 续读。',
+        '按行读取保存版，修改前必须先读。需独立查看多个文件时，可在同一回复并列调用，最多四份同时读。行号和 UTF-16 列号从 1 开始，endLine 含末行。长文件或长行按可用空间分页，有 next 时用其中的 startLine 和 startColumn 续读。',
       parameters: schema({ path: word, startLine: line, startColumn: line, endLine: line }, ['path']),
       async execute(args, ctx) {
         current(ctx)

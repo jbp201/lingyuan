@@ -1,4 +1,4 @@
-import { actionLabel, displayStep, states } from '../activity/labels'
+import { actionLabel, displayStep, localReadLabel, states } from '../activity/labels'
 import type { ChatEntry, Thread, SearchTarget, MessageField } from '../core/types'
 import { maskText } from '../shared/credential-preview'
 
@@ -23,14 +23,16 @@ function visibleDetails(entry: ChatEntry) {
   const list: DetailHit[] = []
   for (const [index, step] of (entry.steps ?? []).entries()) {
     if (!displayStep(step, false) || step.name.startsWith('computer_')) continue
-    const label = actionLabel(step.name)
+    const label = localReadLabel(step) ?? actionLabel(step.name)
     const summary = step.summary?.trim()
     const line = maskText(
       [label, summary && summary !== label && summary !== step.name ? summary : '', states[step.status]]
         .filter(Boolean)
         .join(' · '),
     )
-    const terms = [line, step.name, step.status === 'error' ? '失败 出错' : ''].join(' ').toLowerCase()
+    const terms = [line, actionLabel(step.name), step.name, step.status === 'error' ? '失败 出错' : '']
+      .join(' ')
+      .toLowerCase()
     list.push({
       kind: 'action',
       text: line,
