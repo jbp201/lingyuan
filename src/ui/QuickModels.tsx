@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useId, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Bookmark, Check, ChevronDown, Gauge, RefreshCw, Search, Settings2, X } from 'lucide-react'
+import { Bookmark, Check, ChevronDown, Gauge, Plus, RefreshCw, Search, Settings2, X } from 'lucide-react'
 import { safeError, show, useData } from '../core/app'
 import type { Thread } from '../core/types'
 import { refreshAccount, useAccount } from '../core/models'
@@ -201,6 +201,19 @@ export default function QuickModels({
     <Modal
       small
       title="切换模型"
+      headerControls={
+        <button
+          type="button"
+          className="text-btn qm-add-api"
+          onClick={() => {
+            close()
+            show({ activeDialog: 'api' })
+          }}
+        >
+          <Plus size={15} />
+          添加 API
+        </button>
+      }
       extra="ly-quick-model"
       close={close}
       foot={
@@ -228,7 +241,7 @@ export default function QuickModels({
           </button>
           <button className="text-btn" type="button" onClick={manage}>
             <Settings2 size={15} />
-            {reauth ? '重新登录' : '管理方案'}
+            {reauth ? '重新登录' : '管理模型'}
           </button>
         </>
       }
@@ -248,7 +261,7 @@ export default function QuickModels({
             aria-expanded="true"
             aria-activedescendant={active === undefined ? undefined : identifier + '-' + active}
             value={query}
-            placeholder={group === undefined ? '搜索已保存方案' : '搜索当前分组'}
+            placeholder={group === undefined ? '搜索已保存的模型' : '搜索当前分组'}
             onChange={(e) => {
               changeQuery(e.target.value)
               more(40)
@@ -304,7 +317,7 @@ export default function QuickModels({
                 value={group === undefined ? '' : 'g:' + group}
                 onChange={(e) => selectGroup(e.target.value)}
               >
-                <option value="">已保存的方案</option>
+                <option value="">已保存的模型</option>
                 {group !== undefined && !groups.includes(group) && (
                   <option value={'g:' + group} disabled>
                     {group} · 已变更
@@ -399,7 +412,13 @@ export default function QuickModels({
           </div>
         )}
         {!invalid && !loading && !status && !matches.length && (
-          <p className="footnote">{query ? '未找到匹配项' : '暂无可用方案'}</p>
+          <p className="footnote">
+            {query
+              ? '没有匹配的模型'
+              : group === undefined
+                ? '可添加 API，或选择灵元分组'
+                : '这个分组没有可用模型'}
+          </p>
         )}
         {matches.length > limit && (
           <button type="button" className="text-btn qm-more" onClick={() => more(limit + 40)}>

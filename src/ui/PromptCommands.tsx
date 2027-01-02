@@ -20,6 +20,7 @@ import {
   CircleHelp,
   ListFilter,
   Cpu,
+  KeyRound,
   FolderOpen,
   FolderTree,
   Gauge,
@@ -64,6 +65,7 @@ type Item = {
 }
 type Name =
   | 'model'
+  | 'api'
   | 'preset'
   | 'effort'
   | 'context'
@@ -88,6 +90,7 @@ type Name =
 type Actions = Partial<Record<Name, () => void>>
 const labels: [Name, string, LucideIcon, string?][] = [
   ['model', '切换模型', Cpu, '模型 分组 令牌 model'],
+  ['api', '添加 API', KeyRound, '第三方 接口 密钥 自定义 模型 DeepSeek API Base URL'],
   ['effort', '思考强度', Gauge, '思考 推理 think reasoning'],
   ['side', '打开侧聊', MessagesSquare, '侧聊 sidechat'],
   ['goal', '交付目标', Target, '目标 成果 验收 文件 交付 请求上限 goal'],

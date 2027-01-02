@@ -195,7 +195,7 @@ export function ProjectAssistant({
   }
   useEffect(() => showSkills(false), [s?.active, project?.id])
   const chooseModel = () => {
-    if (!useData.getState().bindings.length && !station?.profile) show({ activeDialog: 'login' })
+    if (!useData.getState().bindings.length && !station?.profile) show({ activeDialog: 'api' })
     else openModels(true)
   }
   useModelRequest(t, true, chooseModel)
@@ -242,6 +242,7 @@ export function ProjectAssistant({
     access: { value: access, pick: pickAccess },
     actions: {
       model: chooseModel,
+      api: () => show({ activeDialog: 'api' }),
       preset: openSets,
       team: teamReview,
       goal: goalReview,
@@ -781,10 +782,12 @@ export function ProjectAssistant({
             >
               <span>
                 {problem
-                  ? '更换方案'
+                  ? '重新选择模型'
                   : binding
                     ? (source === 'default' ? '' : '固定 · ') + binding.route.model
-                    : '连接模型'}
+                    : station?.profile || useData.getState().bindings.length
+                      ? '选择模型'
+                      : '添加 API'}
               </span>
               <ChevronDown size={12} />
             </button>

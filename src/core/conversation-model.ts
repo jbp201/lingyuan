@@ -46,7 +46,7 @@ export function selectConversation(thread?: Thread, project?: string, draft?: st
           ? 'login'
           : choice.id || account().snapshot?.profile || data().bindings.length
             ? 'route'
-            : 'login',
+            : 'api',
     })
   return choice.binding
 }

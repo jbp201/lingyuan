@@ -17,8 +17,6 @@ import {
   RefreshCw,
   Search,
   Server,
-  ShieldCheck,
-  Sparkles,
   Trash2,
   UserRound,
   WalletCards,
@@ -33,13 +31,12 @@ import {
   type StationSnapshot,
   type Token,
 } from '../engine'
-import { go, id, safeError, show, toast, update, useData, useUI, warn, scope } from '../core/app'
+import { go, safeError, show, toast, update, useData, useUI, warn, scope } from '../core/app'
+import ApiSetup from './ApiSetup'
 import {
   account,
   bindingProblem,
   activate,
-  directFlash,
-  inspectModels,
   engine,
   login,
   logout,
@@ -111,14 +108,6 @@ function Login() {
   const { authBusy: busy, error } = useAccount()
   const [view, setView] = useState<'web' | 'pat' | 'deepseek' | 'custom'>('web')
   const [pat, setPat] = useState('')
-  const [working, setWorking] = useState(false)
-  const [message, setMessage] = useState('')
-  const [base, setBase] = useState('')
-  const [model, setModel] = useState('')
-  const [names, setNames] = useState<string[]>([])
-  const [protocol, setProtocol] = useState<Protocol>('chat')
-  const [secretId] = useState(id)
-  const [title, setTitle] = useState('')
   const operation = useRef<AbortController | undefined>(undefined)
   const cancel = () => {
     operation.current?.abort()
@@ -131,196 +120,69 @@ function Login() {
       cancel()
     }
   }, [])
-  const connect = async (query = false) => {
-    cancel()
-    const ctrl = (operation.current = new AbortController())
-    const owner = scope()
-    const current = () => !ctrl.signal.aborted && operation.current === ctrl && owner === scope()
-    if (view === 'web') {
-      await login('web', ctrl.signal)
-      return
-    }
-    if (view === 'pat') {
-      await login({ kind: 'pat', pat }, ctrl.signal)
-      return
-    }
-    const route =
-      view === 'deepseek'
-        ? directFlash
-        : { kind: 'custom' as const, baseUrl: base.trim(), model: model.trim(), protocol, secretId }
-    setWorking(true)
-    setMessage('')
-    try {
-      if (!pat.trim()) throw new Error('输入个人 API 密钥。')
-      if (!query && !route.model) throw new Error('输入或选择模型名称。')
-      if (query) {
-        const list = await inspectModels(route, pat.trim(), ctrl.signal)
-        if (!current()) return
-        if (!list.length) throw new Error('服务未返回模型列表，可手动输入。')
-        setNames(list)
-        setModel((v) => v || list[0])
-        toast('读取到 ' + list.length + ' 个模型')
-      } else {
-        if (
-          view === 'deepseek' &&
-          !(await inspectModels(route, pat.trim(), ctrl.signal)).includes(route.model)
-        )
-          throw new Error('密钥未开通该模型。')
-        if (!current()) return
-        await engine.setApiKey(route, pat.trim())
-        if (!current()) return
-        activate(title, route)
-      }
-    } catch (e) {
-      if (current()) setMessage(safeError(e))
-    } finally {
-      if (current()) setWorking(false)
-    }
-  }
   const change = (mode: typeof view) => {
     cancel()
-    setWorking(false)
     setPat('')
-    setMessage('')
     setView(mode)
   }
+  const close = () => {
+    cancel()
+    closeDialog()
+  }
+  if (view === 'deepseek' || view === 'custom')
+    return <ApiSetup initial={view} close={close} back={() => change('web')} />
+  function connect() {
+    cancel()
+    const controller = (operation.current = new AbortController())
+    void login(view === 'pat' ? { kind: 'pat', pat: pat.trim() } : 'web', controller.signal)
+  }
   return (
-    <Modal
-      title={
-        view === 'custom'
-          ? '自定义模型服务'
-          : view === 'deepseek'
-            ? '连接 DeepSeek'
-            : view === 'pat'
-              ? '使用个人访问令牌'
-              : '登录灵元'
-      }
-      close={() => {
-        cancel()
-        closeDialog()
-      }}
-      small
-    >
+    <Modal title={view === 'pat' ? '使用个人访问令牌' : '登录灵元'} close={close} small>
       {view === 'web' ? (
         <>
           <div className="sign-in">
-            <Mark size={58} />
-            <h2>在各台设备上继续工作</h2>
-            <p>登录后可使用账号下的模型、令牌与额度，配对自己的手机和电脑。</p>
+            <Mark size={52} />
+            <p>使用灵元的分组、模型和余额，或连接你的电脑和手机。</p>
           </div>
-          <button className="btn primary fill big" disabled={busy} onClick={() => void connect()}>
-            {busy ? <Spinner /> : <Fingerprint size={19} />}使用灵元账号登录
+          <button className="btn primary fill big" disabled={busy} onClick={connect}>
+            {busy ? <Spinner /> : <Fingerprint size={19} />} 使用灵元账号登录
             <ArrowRight size={16} />
           </button>
-          <button className="btn fill big" onClick={() => change('pat')}>
+          <button className="btn fill big" disabled={busy} onClick={() => change('pat')}>
             <KeyRound size={17} />
             个人访问令牌登录
           </button>
           {errorCaption(error)}
-          <div className="divider-caption">也可以使用自己的模型</div>
+          <div className="divider-caption">使用自己的 API</div>
           <div className="inline-options">
-            <button className="btn" onClick={() => change('deepseek')}>
-              <Sparkles size={17} />
-              DeepSeek
+            <button className="btn" disabled={busy} onClick={() => change('deepseek')}>
+              <KeyRound size={16} />
+              DeepSeek API
             </button>
-            <button className="btn" onClick={() => change('custom')}>
-              <Server size={17} />
-              自定义接口
+            <button className="btn" disabled={busy} onClick={() => change('custom')}>
+              <Server size={16} />
+              自定义 API
             </button>
           </div>
-          <p className="footnote center">办公、资料整理和本机文件工具无需登录</p>
         </>
       ) : (
         <div className="form-stack">
-          {view === 'custom' && (
-            <>
-              <Field label="服务地址" hint="可填写完整的 API 前缀，裸域名会使用 /v1。">
-                <input
-                  placeholder="https://example.com/v1"
-                  type="url"
-                  value={base}
-                  onChange={(e) => {
-                    setBase(e.target.value)
-                    setNames([])
-                  }}
-                />
-              </Field>
-              <Field label="协议">
-                <select value={protocol} onChange={(e) => setProtocol(e.target.value as Protocol)}>
-                  {Object.entries(protocols).map(([k, t]) => (
-                    <option key={k} value={k}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </>
-          )}
-          {view === 'deepseek' && (
-            <div className="soft-box">
-              <strong>DeepSeek Flash</strong>
-              <p>直连 api.deepseek.com，使用 deepseek-flash。用量计入你自己的 DeepSeek 账号。</p>
-            </div>
-          )}
-          <Field
-            label={view === 'pat' ? '灵元个人访问令牌' : 'API 密钥'}
-            hint={view === 'pat' ? '在灵元网站的个人设置中获取。模型令牌不能用于账号登录。' : undefined}
-          >
+          <Field label="灵元个人访问令牌" hint="在灵元网站的个人设置中获取。">
             <Secret
               value={pat}
               change={(v) => {
                 cancel()
-                setWorking(false)
                 setPat(v)
               }}
-              placeholder={view === 'pat' ? 'nap_…' : '输入自己的密钥'}
+              placeholder="nap_…"
             />
           </Field>
-          {view === 'custom' && (
-            <>
-              <Field label="模型">
-                <div className="inline-options">
-                  <input
-                    list="api-models"
-                    placeholder="模型 ID"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                  />
-                  <button className="btn" disabled={working} onClick={() => void connect(true)}>
-                    读取列表
-                  </button>
-                </div>
-                <datalist id="api-models">
-                  {names.map((n) => (
-                    <option value={n} key={n} />
-                  ))}
-                </datalist>
-              </Field>
-              <Field label="方案名称">
-                <input
-                  placeholder="例如，工作项目"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={64}
-                />
-              </Field>
-            </>
-          )}
-          {errorCaption(message || (view === 'pat' ? error : ''))}
-          <div className="muted row">
-            <ShieldCheck size={15} />
-            仅保存在本机的安全存储中
-          </div>
-          <button
-            className="btn primary big fill"
-            disabled={working || busy || !pat.trim()}
-            onClick={() => void connect()}
-          >
-            {(working || busy) && <Spinner />}
-            {view === 'pat' ? '验证并登录' : '连接并启用'}
+          {errorCaption(error)}
+          <button className="btn primary big fill" disabled={busy || !pat.trim()} onClick={connect}>
+            {busy && <Spinner />}验证并登录
           </button>
           <button className="text-btn" onClick={() => change('web')}>
-            返回登录方式
+            返回
           </button>
         </div>
       )}
@@ -383,14 +245,15 @@ function BindingRows({
       })}
       {remove && (
         <Confirm
-          title="删除模型方案？"
+          title="移除这个模型？"
           danger
           action="删除"
           close={() => setRemove(undefined)}
           confirm={() => removeBinding(remove)}
         >
           「{remove.name}
-          」将从本机移除。使用该方案的固定对话和项目将暂停调用，重新选择后可继续。站点上的令牌将保留。
+          」将从本机移除。使用它的对话和项目需要重新选择模型。
+          {remove.route.kind === 'station' ? '站点令牌会保留。' : ''}
         </Confirm>
       )}
     </>
@@ -438,7 +301,7 @@ function RoutePicker() {
     else return
     closeDialog()
     const name = bindings.find((item) => item.id === id)?.name
-    toast(applyLabels[target] + ' · ' + (name || '已恢复跟随上级方案'))
+    toast(applyLabels[target] + ' · ' + (name || '已恢复默认模型'))
   }
   return (
     <Modal title="切换模型" small close={closeDialog}>
@@ -453,10 +316,10 @@ function RoutePicker() {
           </div>
           <small>
             {target === 'thread'
-              ? '固定此对话的模型、分组和令牌。来自配对设备的回复也按本机选择处理。'
+              ? '只更改这条对话。配对设备回复时也使用这个模型。'
               : target === 'project'
-                ? '项目「' + project?.title + '」的对话共用此方案，单独固定过的对话保持原选择。'
-                : '用于未单独指定方案的对话与工具。'}
+                ? '用于「' + project?.title + '」。已固定模型的对话不变。'
+                : '新对话和工具默认使用这个模型。'}
           </small>
           {plan.saved && (
             <p>
@@ -487,14 +350,18 @@ function RoutePicker() {
         <Row
           icon={Layers3}
           title="模型与分组"
-          note={profile ? '选择分组、令牌和模型' : '查看模型目录和分组价格'}
+          note={profile ? '选择灵元分组、令牌和模型' : '查看灵元模型和价格'}
           onClick={() => go('models')}
         />
         <Row
           icon={Plus}
-          title={profile ? '添加其他模型' : '登录或连接自己的模型'}
-          onClick={() => show({ activeDialog: 'login' })}
+          title="添加 API"
+          note="DeepSeek API 或自定义接口"
+          onClick={() => show({ activeDialog: 'api' })}
         />
+        {!profile && (
+          <Row icon={UserRound} title="登录灵元" onClick={() => show({ activeDialog: 'login' })} />
+        )}
       </div>
     </Modal>
   )
@@ -502,6 +369,7 @@ function RoutePicker() {
 export function AccountDialogs() {
   const d = useUI((s) => s.activeDialog)
   if (d === 'login') return <Login />
+  if (d === 'api') return <ApiSetup close={closeDialog} />
   if (d === 'route') return <RoutePicker />
   return null
 }
@@ -547,7 +415,7 @@ export function LogoutRow() {
       <Row icon={LogOut} title="退出当前账号" onClick={() => set(true)} />
       {confirm && (
         <Confirm title="退出灵元？" action="退出" close={() => set(false)} confirm={logout}>
-          当前任务会停止，账号的对话和作品仍留在本机。下次登录同一账号后可继续查看。
+          退出会停止当前任务。对话和作品保留在本机，用原账号登录可继续查看。
         </Confirm>
       )}
     </>
@@ -600,7 +468,7 @@ function NewTokenDialog({
           (t) => t.name === name.trim() && t.group === group && !s.tokens.some((old) => old.id === t.id),
         )
         complete(group, token, group === preset.group ? preset.model : undefined)
-        toast(token ? '已创建并选中令牌，启用方案后生效。' : '令牌已创建。可在令牌列表中选择。')
+        toast(token ? '令牌已选中。选择模型后生效。' : '令牌已创建。')
       } else {
         close()
         toast('令牌已创建，稍后请刷新查看。')
@@ -1017,7 +885,7 @@ function ModelGrid({ s }: { s: StationSnapshot }) {
                 })}
               </div>
             )}
-            <p className="footnote">发送请求后按所选方案计费。执行任务可能需要多轮调用。</p>
+            <p className="footnote">按实际调用计费，一项任务可能请求多次。</p>
             <button
               className="text-btn"
               disabled={validating}
@@ -1044,7 +912,6 @@ export function Models() {
   return (
     <Page
       title="模型与分组"
-      caption="选择常用组合，随时切换。"
       action={
         <>
           <IconButton
@@ -1054,12 +921,23 @@ export function Models() {
             disabled={busy}
             onClick={() => void refreshAccount()}
           />
-          <button className="btn primary" onClick={() => show({ activeDialog: 'login' })}>
-            {snapshot?.profile ? '添加模型' : '登录灵元'}
+          <button className="btn primary" onClick={() => show({ activeDialog: 'api' })}>
+            <Plus size={16} />
+            添加 API
           </button>
         </>
       }
     >
+      {!snapshot?.profile && (
+        <div className="group-list">
+          <Row
+            icon={UserRound}
+            title="登录灵元"
+            note="使用账号中的分组和令牌"
+            onClick={() => show({ activeDialog: 'login' })}
+          />
+        </div>
+      )}
       {errorCaption(error)}
       {snapshot?.profile && (
         <div className="group-list">
@@ -1080,7 +958,7 @@ export function Models() {
       )}
       {bindings.length > 0 && (
         <>
-          <h2 className="section-title">我的方案</h2>
+          <h2 className="section-title">已保存的模型</h2>
           <section className="group-list">
             <BindingRows />
           </section>

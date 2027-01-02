@@ -362,6 +362,7 @@ export type UiState = {
   focusEntry?: string
   activeDialog?:
     | 'login'
+    | 'api'
     | 'route'
     | 'account'
     | 'skill'

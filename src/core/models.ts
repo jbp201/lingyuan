@@ -131,7 +131,7 @@ export function useBinding() {
 }
 export const providerName = (route: Route) =>
   route.kind === 'station' ? route.group : route.kind === 'deepseek' ? 'DeepSeek' : '自定义'
-export function activate(name: string, route: Route) {
+export function activate(name: string, route: Route, makeDefault = true) {
   const same = data().bindings.find((b) => JSON.stringify(b.route) === JSON.stringify(route))
   const entry: Binding = {
     id: same?.id || id(),
@@ -141,7 +141,7 @@ export function activate(name: string, route: Route) {
   }
   update((s) => ({
     bindings: [entry, ...s.bindings.filter((v) => v.id !== entry.id)],
-    activeBinding: entry.id,
+    activeBinding: makeDefault ? entry.id : s.activeBinding,
   }))
   show({ activeDialog: undefined })
   toast('已启用 ' + entry.name)
@@ -166,7 +166,7 @@ export function stationBinding(s: StationSnapshot, token: Token, model: string, 
 export function chooseRoute() {
   const bind = getBinding()
   if (!bind) {
-    show({ activeDialog: account().snapshot?.profile || data().bindings.length ? 'route' : 'login' })
+    show({ activeDialog: account().snapshot?.profile || data().bindings.length ? 'route' : 'api' })
     return
   }
   return bind

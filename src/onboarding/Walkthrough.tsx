@@ -27,14 +27,11 @@ import './tour.css'
 
 const examples = [
   [
-    '做演示',
-    '帮我做一份 4 页的 PPT，主题是「怎么把会议开得更短」。给出封面、会前准备、会上决策、会后跟进四页，用短句和可编辑的版式。',
+    '做 PPT',
+    '做一份 4 页的可编辑 PPT《怎么把会议开得更短》。封面、会前准备、会上决策、会后跟进各一页，用短句。',
   ],
-  [
-    '写代码',
-    '请创建一个离线计时器网页。用一个完整的 index.html 文件交付，包含开始、暂停和重置，支持键盘操作。',
-  ],
-  ['做表格', '生成一份活动预算 Excel，列出物品、数量、单价和小计。用虚构数据展示三行，加上合计公式。'],
+  ['写网页', '用一个 index.html 文件写个离线计时器。可以点按钮或用键盘开始、暂停和重置。'],
+  ['做表格', '做一份 Excel 活动预算表，列出物品、数量、单价和小计。填 3 行虚构数据，用公式求合计。'],
 ]
 export default function Tour() {
   const at = useTour((s) => s.at)
@@ -64,7 +61,7 @@ export default function Tour() {
           '灵元上手清单\r\n\r\n□ 明确要交付的文件和格式\r\n□ 核对所选模型、项目和材料\r\n□ 修改原件前先查看差异\r\n□ 保存并复核结果\r\n',
         ),
       )
-      toast('示例清单已保存。')
+      toast('清单已保存。')
     } catch (e) {
       if (!(e instanceof Error && e.message.includes('取消'))) warn(e)
     } finally {
@@ -74,43 +71,43 @@ export default function Tour() {
   const steps = [
     {
       icon: PanelsTopLeft,
-      title: '先选一个模型',
-      note: '在输入框旁选择模型。登录灵元后，可以挑选分组、令牌和模型。点「思考」只会调整当前对话，发送后才使用模型额度。',
+      title: '选择模型',
+      note: '用自己的密钥，点「添加 API → DeepSeek API」。用灵元的分组和令牌，先登录灵元。',
     },
     isAndroid
       ? {
           icon: Camera,
-          title: '把眼前的资料带进来',
-          note: '拍一张照片，或从相册选图。可以只在手机上识字，先改正姓名和数字，再决定是否要发给模型。',
+          title: '拍照识字',
+          note: '拍照或从相册选图，可在手机上识别文字。核对姓名和数字后，再决定是否发给模型。',
         }
       : {
           icon: FolderOpen,
-          title: '选个文件夹继续工作',
-          note: '点项目文件夹，选择本机目录。侧栏里点同一目录旁的加号，可以新开对话。会话各自保存，项目文件共用。平时问答可以跳过。',
+          title: '打开项目文件夹',
+          note: '在侧栏点文件夹旁的「+」新建对话。同一项目里的对话共用文件，记录各自保存。',
         },
     {
       icon: MessageSquareText,
-      title: '说清你要的结果',
-      note: '用「智能」直接交代任务，写上格式或页数。想只听建议选「对话」，先检查步骤选「规划」。挑一个例子，试着改成自己的要求。',
+      title: '描述任务',
+      note: '用「智能」描述任务，可指定格式或页数。提问用「对话」，先看步骤用「规划」。',
     },
     {
       icon: ShieldCheck,
-      title: '写入前先看一眼',
+      title: '核对操作',
       note: isAndroid
-        ? '收到电脑任务的审核请求时，先看内容会写到哪里。窗口控制等需要本人确认的操作只能在原电脑批准。'
-        : '写入项目或运行命令前，先看目标和差异。操作其他应用时，选择一个可见窗口授权，读取和操作都需要你在本机确认。',
+        ? '批准前，先核对电脑上要改的文件和内容。窗口操作只能在原电脑批准。'
+        : '写入前核对文件差异，运行前核对命令。使用「电脑操作」时先选窗口，查看和操作都要在本机确认。',
     },
     {
       icon: FileDown,
-      title: '拿到实际文件',
-      note: '点结果卡片可以查看作品、另存文件或交给配对设备。找以前的文件，到「工具箱 → 对话文件」。试着保存下面这份本机示例，不调用模型。',
+      title: '保存文件',
+      note: '点结果卡片预览、另存或发给配对设备。以前的文件在「工具箱 → 对话文件」。保存下方清单不调用模型。',
     },
     {
       icon: isAndroid ? Laptop : Smartphone,
-      title: '换台设备，接着做',
+      title: '连接手机和电脑',
       note: isAndroid
-        ? '打开「设备接力」。同一网络下用手机扫电脑配对码。跨网络时，两端登录同一灵元账号，发送邀请并核对校验码。'
-        : '同一网络下让手机扫描电脑配对码。跨网络时，两端登录同一灵元账号，发送邀请并核对校验码。原设备保持在线，另一台就能跟进任务。',
+        ? '同一网络下，扫描电脑上的配对码。跨网络时，两端登录同一灵元账号，发送邀请并核对校验码。'
+        : '同一网络下，用手机扫码配对。跨网络时，两端登录同一灵元账号，发送邀请并核对校验码。接力时请保持原设备在线。',
     },
   ]
   const current = steps[at]
@@ -158,16 +155,16 @@ export default function Tour() {
         <p>{current.note}</p>
         {at === 0 && (
           <div className="ly-tour-box">
-            <strong>{model?.route.model || '还没有选择模型'}</strong>
+            <strong>{model?.route.model || '未选择模型'}</strong>
             <button className="text-btn" onClick={() => visit(() => show({ activeDialog: 'route' }))}>
-              {model ? '切换模型' : '连接模型'}
+              {model ? '切换模型' : '选择模型'}
               <ArrowRight size={15} />
             </button>
           </div>
         )}
         {at === 1 && (
           <div className="ly-tour-box">
-            <strong>{isAndroid ? '拍好后可以取消' : '暂时没有项目也能开始'}</strong>
+            <strong>{isAndroid ? '拍照后可取消' : '日常问答可跳过'}</strong>
             <button
               className="text-btn"
               onClick={() =>
@@ -183,7 +180,7 @@ export default function Tour() {
                 })
               }
             >
-              {isAndroid ? '试试拍照' : '项目文件夹'}
+              {isAndroid ? '拍照' : '选择文件夹'}
               <ArrowRight size={15} />
             </button>
           </div>
@@ -202,19 +199,19 @@ export default function Tour() {
               className="text-btn"
               onClick={() => visit(() => newChat(examples[choice][1], { mode: 'auto' }))}
             >
-              放入新草稿，稍后发送
+              用此示例新建草稿
               <ArrowRight size={15} />
             </button>
           </>
         )}
         {at === 3 && (
           <div className="ly-tour-demo">
-            <small>审核演练 · 不会修改真实文件</small>
+            <small>模拟审核 · 不会写入文件</small>
             <strong>新建　行程清单.md</strong>
             {lesson === undefined ? (
               <div className="row">
                 <button className="btn" onClick={() => tryIt(false)}>
-                  拒绝演练
+                  模拟拒绝
                 </button>
                 <button className="btn" onClick={() => tryIt(true)}>
                   模拟允许
@@ -222,10 +219,10 @@ export default function Tour() {
               </div>
             ) : (
               <div className="row">
-                <span role="status">{lesson ? '已模拟同意本次新建。' : '已拒绝，原文件保持不变。'}</span>
+                <span role="status">{lesson ? '已允许，未写入文件。' : '已拒绝，未写入文件。'}</span>
                 <button className="text-btn" onClick={() => tryIt(undefined)}>
                   <RotateCcw size={15} />
-                  再试
+                  再试一次
                 </button>
               </div>
             )}
@@ -237,16 +234,16 @@ export default function Tour() {
             <strong>灵元上手清单.txt</strong>
             <button className="text-btn" disabled={saving} onClick={() => void demo()}>
               <Download size={16} />
-              保存示例
+              保存清单
             </button>
           </div>
         )}
         {at === 5 && (
           <div className="ly-tour-box">
             <ListChecks size={20} />
-            <strong>需要时再连接</strong>
+            <strong>可稍后配对</strong>
             <button className="text-btn" onClick={() => visit(() => go('link'))}>
-              去设备接力
+              打开设备接力
               <ArrowRight size={15} />
             </button>
           </div>

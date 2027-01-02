@@ -370,7 +370,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
   const voice = useDictation(area, loading, close)
   const switchModel = () => {
     close()
-    if (reauth || (!data().bindings.length && !station?.profile)) show({ activeDialog: 'login' })
+    if (!data().bindings.length && !station?.profile) show({ activeDialog: 'api' })
     else openModels(true)
   }
   useModelRequest(thread, false, switchModel)
@@ -613,6 +613,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     },
     actions: {
       model: switchModel,
+      api: () => show({ activeDialog: 'api' }),
       preset: openSets,
       team: teamReview,
       goal: goalReview,
@@ -1346,28 +1347,26 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
               ? '松开添加文件，或选择一个项目文件夹'
               : '松开以添加文件'
             : reply.question
-              ? '回答当前问题，或补充下一条要求…'
+              ? '回复或补充要求…'
               : isRemote
                 ? '回复 ' + thread?.origin?.name + ' 上的任务…'
                 : thread?.queueHold
                   ? '添加到待发队列…'
                   : working
                     ? ownsWindow
-                      ? '可以先写下一条，当前电脑任务结束后再发送'
-                      : '补充要求，将在当前任务结束后继续…'
+                      ? '窗口操作结束后再发送'
+                      : '输入下一条消息…'
                     : role
                       ? role.id === smart.id
-                        ? '描述任务，按内容选择技能…'
-                        : '交给' + role.name + '处理…'
+                        ? '输入任务，自动匹配技能…'
+                        : '发给' + role.name + '…'
                       : linked
-                        ? '提问后先从已选资料里找证据…'
+                        ? '在所选资料中查找…'
                         : activeCode
                           ? '描述任务，输入 @ 选择文件'
                           : thread
                             ? '继续提问…'
-                            : touch
-                              ? '发消息或交代任务'
-                              : '发消息或交代任务'
+                            : '输入问题或任务…'
         }
         aria-label="输入任务"
         onChange={(e) => {
@@ -1470,7 +1469,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
               aria-haspopup="dialog"
               aria-expanded={modelMenu}
               onClick={switchModel}
-              title="切换模型"
+              title={binding ? '切换模型' : '连接模型或添加 API'}
               aria-description={
                 binding
                   ? [
@@ -1488,7 +1487,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                 {reauth ? (
                   '重新登录'
                 ) : plan.problem ? (
-                  '更换方案'
+                  '重新选择模型'
                 ) : binding ? (
                   <>
                     {binding.route.kind === 'station' && (
@@ -1496,8 +1495,10 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                     )}
                     {binding.route.model}
                   </>
+                ) : station?.profile || data().bindings.length ? (
+                  '选择模型'
                 ) : (
-                  '连接模型'
+                  '添加 API'
                 )}
               </span>
               <ChevronDown size={14} />

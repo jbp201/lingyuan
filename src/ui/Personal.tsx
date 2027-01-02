@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   ArrowDownToLine,
   LockKeyhole,
+  KeyRound,
   Monitor,
   MonitorSmartphone,
   Palette,
@@ -53,9 +54,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
     <Page title="我的灵元" extra="settings-page">
       {pendingRemoteLogout && (
         <div className="alert-panel" role="status">
-          <p>
-            此前有一次退出未收到站点确认。可登录对应账号，在「登录设备」中核对那次记录。若使用过设备接力，请另外检查配对关系。
-          </p>
+          <p>上次退出未收到服务器确认。请在「登录设备」查看记录，配对设备在「设备接力」里管理。</p>
           <button className="text-btn" onClick={() => useAccount.setState({ pendingRemoteLogout: false })}>
             知道了
           </button>
@@ -64,18 +63,19 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
       <div className="group-list">
         <IdentityRow />
         <Row
+          icon={KeyRound}
+          title="第三方 API"
+          note="DeepSeek API 或自定义接口"
+          onClick={() => show({ activeDialog: 'api' })}
+        />
+        <Row
           icon={Layers3}
           title="模型与分组"
-          note={binding?.name || '连接灵元账号或使用自己的模型'}
+          note={binding?.name || '灵元分组、令牌和已保存的模型'}
           onClick={() => go('models')}
         />
         {isAndroid && updates}
-        <Row
-          icon={Wallet}
-          title="使用记录"
-          note="查看用量、消费明细和请求回执"
-          onClick={() => go('usage')}
-        />
+        <Row icon={Wallet} title="使用记录" note="用量和费用明细" onClick={() => go('usage')} />
         {snapshot?.sessionId && snapshot.profile && (
           <Row
             icon={ShieldCheck}
@@ -87,7 +87,7 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
         <Row
           icon={MonitorSmartphone}
           title="设备接力"
-          note="同账号或同一局域网内连接"
+          note="通过账号或局域网连接"
           onClick={() => go('link')}
         />
       </div>
@@ -151,19 +151,19 @@ export function SettingsPage({ theme, setTheme }: { theme: Theme; setTheme: (v: 
         <Row
           icon={GraduationCap}
           title="新手引导"
-          note="六步了解模型、材料、操作确认与双端接力"
+          note="从连接模型到保存文件"
           onClick={() => openTour(true)}
         />
         <Row
           icon={Activity}
           title="连接检查"
-          note="检查站点、配对和通知状态，不调用模型"
+          note="查看服务、配对和通知状态"
           onClick={() => inspect(true)}
         />
         <Row
           icon={BookOpenText}
           title="灵元使用手册"
-          note="离线查找功能与操作步骤，电脑端可按 F1"
+          note="离线可用，电脑端按 F1 打开"
           onClick={() => show({ activeDialog: 'manual' })}
         />
         <Row
