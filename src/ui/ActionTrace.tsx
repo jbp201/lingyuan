@@ -14,12 +14,47 @@ const PythonRecord = lazy(() =>
   import('../code/python-project/agent/Output').then((m) => ({ default: m.RecordButton })),
 )
 
-import { names, states, displayStep } from '../activity/labels'
+import { displayStep } from '../activity/labels'
+import {
+  headline,
+  problemStep,
+  retryDelivered,
+  stepHint,
+  stepState,
+  traceLabel,
+  unfinished,
+} from './operation-copy'
+import './operation-trace.css'
 
-function headline(s: AuditEntry) {
-  const title = s.summary?.trim()
-  if (title && title !== s.name) return title
-  return names[s.name] || title || '工具操作'
+function Outcome({ step, entry }: { step: AuditEntry; entry: ChatEntry }) {
+  const [raw, show] = useState(false)
+  const result = step.result?.trim()
+  const hint = stepHint(step, entry)
+  const simple =
+    result && result.length <= 220 && result.split('\n').length <= 4 && !/^[{\[<]/u.test(result)
+  if (simple && !hint) return <p className="ly-step-text">{result}</p>
+  const details = result ? result !== hint : Object.keys(step.args ?? {}).length > 0
+  return (
+    <>
+      {hint && <p className="ly-step-text">{hint}</p>}
+      {details && (
+        <details className="ly-step-payload" onToggle={(e) => show(e.currentTarget.open)}>
+          <summary>
+            <ChevronDown size={13} aria-hidden />
+            {result
+              ? step.status === 'error'
+                ? '查看错误详情'
+                : problemStep(step)
+                  ? '查看操作记录'
+                  : '查看完整结果'
+              : '查看操作参数'}
+          </summary>
+          {raw && <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>}
+        </details>
+      )}
+      {!hint && !details && <p>没有额外的结果记录。</p>}
+    </>
+  )
 }
 
 function Step({
@@ -28,12 +63,14 @@ function Step({
   offline,
   entry,
   thread,
+  reveal,
 }: {
   step: AuditEntry
   remote: boolean
   offline: boolean
   entry: ChatEntry
   thread: Thread
+  reveal?: () => void
 }) {
   const file = step.name === 'search_files' || step.name === 'read_file'
   const projectTask = (step.name === taskList || npmReview(step)) && !!step.result
@@ -45,7 +82,8 @@ function Step({
       ? /^本机用例 · ([0-6] \/ [1-6] 通过)(?:\n|$)/u.exec(step.result ?? '')?.[1]
       : undefined
   const [open, toggle] = useState(false)
-  const working = step.status === 'pending' || step.status === 'running'
+  const active = entry.state === 'running' || entry.state === 'review'
+  const working = active && unfinished(step)
   const Icon =
     step.status === 'success' ? Check : working ? Clock3 : step.status === 'error' ? CircleAlert : Pause
   return (
@@ -53,17 +91,20 @@ function Step({
       className="tool-call"
       data-state={step.status}
       data-ly-step-ordinal={entry.steps?.indexOf(step)}
-      onToggle={(event) => toggle(event.currentTarget.open)}
+      onToggle={(event) => {
+        if (event.currentTarget.open && step.status === 'success') reveal?.()
+        toggle(event.currentTarget.open)
+      }}
     >
       <summary>
-        {working && !offline ? <Spinner /> : <Icon size={15} aria-hidden />}
-        <span>{headline(step)}</span>
-        <small>{working && offline ? '设备离线' : count || states[step.status]}</small>
+        {working && step.status === 'running' && !offline ? <Spinner /> : <Icon size={15} aria-hidden />}
+        <span>{headline(step, remote)}</span>
+        <small>{count || stepState(step, active, offline)}</small>
         <ChevronDown size={14} />
       </summary>
       {open && (
         <>
-          {!file && !projectTask && step.note && <p>{step.note}</p>}
+          {!remote && !file && !projectTask && step.note && <p>{step.note}</p>}
           {remote ? (
             <p className="footnote">操作参数和详细结果仅在原设备上显示。</p>
           ) : file ? (
@@ -79,7 +120,7 @@ function Step({
               <ModuleRecord step={step} thread={thread} entry={entry} />
             </Suspense>
           ) : (
-            <pre>{step.result || JSON.stringify(step.args, null, 2)}</pre>
+            <Outcome step={step} entry={entry} />
           )}
           {!remote &&
             step.name === 'search_project_chats' &&
@@ -103,8 +144,9 @@ function Step({
 }
 
 export default function ActionTrace({ entry, thread }: { entry: ChatEntry; thread: Thread }) {
+  const [filter, limit] = useState(false)
   const visible = entry.steps?.filter((s) => displayStep(s, !!thread.origin))
-  if (!visible?.length) return null
+  if (!visible?.length || entry.state === 'queued') return null
   if (visible.length === 1)
     return (
       <div className="ly-action-trace ly-single-step">
@@ -118,52 +160,61 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
         />
       </div>
     )
-  const working = visible.find((s) => s.status === 'running' || s.status === 'pending')
-  const complete = visible.filter((s) => s.status === 'success').length
-  const problems = visible.length - complete - (working ? 1 : 0)
+  const active = entry.state === 'running' || entry.state === 'review'
+  const working = active ? visible.find(unfinished) : undefined
+  const problems = visible.filter((s) => problemStep(s) || (!active && unfinished(s))).length
   const rechecked =
     problems && !working && !thread.origin && !thread.sourceUnavailable ? repeatedCheck(visible) : undefined
-  const recovered =
-    problems > 0 &&
-    (entry.artifacts?.length || entry.outputs?.length) &&
-    visible.every(
-      (step, i) =>
-        step.status === 'success' ||
-        (step.status === 'error' &&
-          [
-            'create_work',
-            'create_files',
-            'compose_svg',
-            'revise_document',
-            'revise_slides',
-            'revise_workbook',
-            'revise_files',
-          ].includes(step.name) &&
-          visible
-            .slice(i + 1)
-            .some(
-              (v) => v.name === step.name && v.status === 'success' && v.args?.kind === step.args?.kind,
-            )),
-    )
+  const recovered = !thread.origin && !working && problems > 0 && retryDelivered(visible, entry)
   const label = working
-    ? headline(working)
+    ? headline(working, !!thread.origin)
     : rechecked
       ? rechecked
       : recovered
         ? '已生成文件 · 此前有 ' + problems + ' 次尝试未成功'
-        : problems
-          ? '完成 ' + complete + ' 步，另有 ' + problems + ' 步未完成'
-          : '已完成 ' + complete + ' 步'
+        : traceLabel(visible, active)
   const needsReview = problems > 0 && !recovered && !rechecked
-  const Icon = working ? TimerReset : needsReview ? CircleAlert : ListChecks
+  const Icon = working
+    ? working.status === 'pending'
+      ? Clock3
+      : TimerReset
+    : needsReview
+      ? CircleAlert
+      : ListChecks
+  const filterable = !working && problems > 0 && problems < visible.length
+  const focused = filterable && filter
+  const state = working && stepState(working, active, !!thread.sourceUnavailable)
   return (
-    <details className="ly-action-trace" data-state={working ? 'active' : needsReview ? 'review' : 'done'}>
-      <summary aria-label={'查看操作记录 · ' + label}>
-        {working && !thread.sourceUnavailable ? <Spinner /> : <Icon size={16} />}
+    <details
+      className="ly-action-trace"
+      data-state={working ? 'active' : needsReview ? 'review' : 'done'}
+      data-issues={focused || undefined}
+    >
+      <summary aria-label={['查看操作记录', label, state].filter(Boolean).join(' · ')}>
+        {working?.status === 'running' && !thread.sourceUnavailable ? <Spinner /> : <Icon size={16} />}
         <span>{label}</span>
-        {working && <small>{thread.sourceUnavailable ? '设备离线' : states[working.status]}</small>}
+        {state && <small>{state}</small>}
         <ChevronDown size={15} />
       </summary>
+      {filterable && (
+        <button
+          className="ly-step-filter"
+          type="button"
+          aria-pressed={focused}
+          onClick={(event) => {
+            // Keep every record addressable from the task timing panel.
+            if (!focused)
+              event.currentTarget.parentElement
+                ?.querySelectorAll<HTMLDetailsElement>('.tool-call[data-state="success"][open]')
+                .forEach((el) => {
+                  el.open = false
+                })
+            limit(!focused)
+          }}
+        >
+          {focused ? '显示全部 ' + visible.length + ' 步' : '只看未完成的 ' + problems + ' 步'}
+        </button>
+      )}
       <div className="ly-action-history">
         {visible.map((step) => (
           <Step
@@ -173,6 +224,7 @@ export default function ActionTrace({ entry, thread }: { entry: ChatEntry; threa
             key={step.id}
             remote={!!thread.origin}
             offline={!!thread.sourceUnavailable}
+            reveal={focused ? () => limit(false) : undefined}
           />
         ))}
       </div>

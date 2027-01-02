@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { RunEvent } from '../engine'
+import { actionLabel } from '../activity/labels'
 
 type Status = {
   round: number
@@ -73,7 +74,7 @@ export function liveEvent(event: RunEvent) {
         round,
         started,
         received: now,
-        title: labels[event.name] || '准备工具请求',
+        title: Object.hasOwn(labels, event.name) ? labels[event.name] : '准备' + actionLabel(event.name),
         characters: event.characters,
         total: event.total,
       })

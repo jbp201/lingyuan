@@ -27,11 +27,7 @@ function ViewDrafts({ close }: { close: () => void }) {
   return (
     <Modal
       title="草稿箱"
-      hint={
-        isAndroid
-          ? '仅保存在本机，点草稿继续编辑。'
-          : '草稿仅保存在本机。切换对话或重启后可继续编辑。'
-      }
+      hint={isAndroid ? '仅保存在本机，点草稿继续编辑。' : '草稿仅保存在本机。切换对话或重启后可继续编辑。'}
       extra={isAndroid ? 'ly-phone-drafts' : ''}
       close={close}
     >

@@ -1,0 +1,117 @@
+.ly-action-trace[data-issues] .tool-call[data-state='success']:not([open]) {
+  display: none;
+}
+.ly-action-trace .ly-step-filter,
+.ly-action-trace .ly-step-payload > summary {
+  display: inline-flex;
+  min-height: 32px;
+  gap: 6px;
+  cursor: pointer;
+  align-items: center;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  border-radius: 7px;
+  margin-inline-start: 20px;
+  padding: 4px 7px;
+  width: fit-content;
+  max-width: calc(100% - 22px);
+}
+.ly-action-trace .ly-step-filter {
+  margin-bottom: 4px;
+  background: var(--panel);
+}
+.ly-action-trace .ly-step-filter[aria-pressed='true'],
+.ly-action-trace .ly-step-filter:hover,
+.ly-action-trace .ly-step-payload > summary:hover {
+  background: var(--accent-soft);
+}
+.ly-action-trace .ly-step-payload:not([open]) > summary > svg {
+  rotate: -90deg;
+}
+.ly-action-trace .ly-step-payload > pre {
+  max-height: min(300px, 43dvh);
+  overflow: auto;
+  user-select: text;
+}
+.ly-action-trace .tool-call .ly-step-text {
+  white-space: pre-wrap;
+  color: var(--text);
+  margin-bottom: 2px;
+  user-select: text;
+}
+.ly-action-trace .tool-call[data-state='denied'] summary > svg:first-child,
+.ly-action-trace .tool-call[data-state='cancelled'] summary > svg:first-child {
+  color: var(--muted);
+}
+.stream-pulse .ly-live-copy {
+  display: flex;
+  gap: 3px 10px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.stream-pulse .ly-live-copy b {
+  font-weight: inherit;
+}
+.stream-pulse .ly-live-copy small {
+  margin: 0;
+}
+
+/* Approval can be docked in a narrow project pane on a wide display.
+   The reviewed diff and the single-use choices always remain in view. */
+.approval[data-file-options] {
+  container: approval-files / inline-size;
+}
+.agent-msg .approval > :is(p, pre, .row) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.approval .ly-more-grants {
+  display: none;
+}
+@container approval-files (max-width: 482px) {
+  .approval[data-file-options] .ly-more-grants {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-self: start;
+    color: var(--accent);
+    font-size: 13px;
+    min-height: 40px;
+    margin-block: -5px;
+    padding: 2px;
+  }
+  .approval[data-file-options='open'] .ly-more-grants svg {
+    rotate: 180deg;
+  }
+  .approval[data-file-options='closed'] .ly-grant-help,
+  .approval[data-file-options='closed'] .ly-grant-long,
+  .approval[data-file-options] .ly-grant-suffix {
+    display: none;
+  }
+  .approval[data-file-options] .ly-grant-help {
+    margin: 0;
+  }
+  .approval[data-file-options] .row.wrap.end {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .approval[data-file-options] .row.wrap.end > .btn {
+    width: 100%;
+    padding-inline: 4px;
+    min-height: 42px;
+    white-space: normal;
+  }
+  .approval[data-file-options='open']:not([data-file-grant]) .btn.primary {
+    grid-column: 1 / -1;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .ly-action-trace .ly-step-payload > summary,
+  .ly-action-trace .ly-step-filter,
+  .ly-action-trace > summary,
+  .ly-action-trace .tool-call > summary {
+    min-height: 40px;
+  }
+}

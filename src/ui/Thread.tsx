@@ -163,6 +163,7 @@ import { useHub, withdrawRequest, loadEarlier, stopSharing } from '../sync/coord
 import { waitingFor } from '../sync/dispatch'
 import { platform } from '../platform'
 import ActionTrace from './ActionTrace'
+import { approvalTitle } from './operation-copy'
 import { AppliedMethod } from '../method-match/AppliedMethod'
 import '../activity/trigger.css'
 import LiveRun from './LiveRun'
@@ -582,6 +583,7 @@ export function MessageActions({ entry, thread, edit }: MessageProps) {
 export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatThread }) {
   const [note, setNote] = useState('')
   const [feedback, showFeedback] = useState(false)
+  const [more, showMore] = useState(false)
   const a = entry.approval
   const isSending = useHub(
     (s) =>
@@ -681,7 +683,11 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
   if (localWindow && thread.origin) return <p className="footnote">窗口操作需在原电脑确认。</p>
   if (pageCheck && thread.origin) return <p className="footnote">请在原电脑复核网页交互。</p>
   return (
-    <section className="approval" data-file-grant={turnFiles || undefined}>
+    <section
+      className="approval"
+      data-file-grant={turnFiles || undefined}
+      data-file-options={allowFuture ? (more ? 'open' : 'closed') : undefined}
+    >
       <div className="row">
         <ShieldCheck size={17} />
         <strong>
@@ -695,11 +701,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
                 ? '确认核对项目成果'
                 : a.name === 'query_tasks'
                   ? '确认向模型提供日程'
-                  : a.risk === 'command'
-                    ? '确认运行命令'
-                    : a.risk === 'external'
-                      ? '确认访问外部服务'
-                      : '确认修改'}
+                  : approvalTitle(a)}
         </strong>
         {turnFiles && !feedback && (
           <button type="button" className="ly-grant-note" onClick={() => showFeedback(true)}>
@@ -741,7 +743,22 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
           onChange={(e) => setNote(e.target.value)}
         />
       )}
-      {turnFiles && <small className="ly-grant-help">直接改仅限项目文件。命令和 Git 变更仍需确认。</small>}
+      {allowFuture && (
+        <button
+          type="button"
+          className="ly-more-grants"
+          aria-expanded={more}
+          onClick={() => showMore(!more)}
+        >
+          更多授权选项 <ChevronDown size={14} aria-hidden />
+        </button>
+      )}
+      {allowFuture && (
+        <small className="ly-grant-help">
+          {turnFiles && '「本轮直接改」仅到这次任务结束。'}
+          「本对话直接改」也适用于后续消息。直接改只限项目文件，命令和 Git 变更仍需确认。
+        </small>
+      )}
       <div className="row wrap end">
         <button
           className="btn"
@@ -753,7 +770,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         {allowFuture && (
           <button
             type="button"
-            className="btn"
+            className="btn ly-grant-long"
             title="允许这次文件修改，此对话后续可直接修改项目文件"
             disabled={isSending}
             onClick={() => {
@@ -771,7 +788,7 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
         {turnFiles && (
           <button
             type="button"
-            className="btn"
+            className="btn ly-grant-long"
             title="允许这次和本轮后续文件修改。下一条消息恢复确认。"
             onClick={() => permitTurnFiles(thread.id, entry.id, a.id, note)}
           >
@@ -787,15 +804,23 @@ export function ApprovalBox({ entry, thread }: { entry: ChatEntry; thread: ChatT
           disabled={isSending}
           onClick={() => decide(thread, entry.id, a.id, true, note)}
         >
-          {isSending
-            ? '已提交，等待确认'
-            : localWindow
-              ? a.name === 'computer_observe'
-                ? '同意发送预览'
-                : '批准这一步'
-              : pageCheck
-                ? '复核一次'
-                : '允许本次操作'}
+          {isSending ? (
+            '已提交，等待确认'
+          ) : localWindow ? (
+            a.name === 'computer_observe' ? (
+              '同意发送预览'
+            ) : (
+              '批准这一步'
+            )
+          ) : pageCheck ? (
+            '复核一次'
+          ) : allowFuture ? (
+            <span>
+              允许本次<span className="ly-grant-suffix">操作</span>
+            </span>
+          ) : (
+            '允许本次操作'
+          )}
         </button>
       </div>
     </section>

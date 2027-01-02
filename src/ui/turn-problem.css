@@ -93,6 +93,15 @@
   white-space: pre-wrap;
   user-select: text;
 }
+.agent-msg [data-ly-located]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.ly-turn-problem .ly-problem-details > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 760px), (pointer: coarse) {
   .ly-turn-problem button,
   .ly-turn-problem summary {
