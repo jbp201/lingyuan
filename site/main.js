@@ -7,6 +7,8 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  perMember:{"title":"一个共同问题，\n按成员分配任务。","text":"每个人都能看到共同问题，各自只收到自己的任务。发送前可查看每人用的模型和内容。","type":"团队　协作　分工","alt":"在对话里为起草与复核分配两项工作","article":"team-consult","asset":"assign-tasks.png"},
+  sendNext:{"title":"暂停之后，\n可以只发下一条。","text":"输入框为空时点播放图标，第一条发出后其他消息继续等待。点「继续全部」会按顺序发送。","type":"队列　暂停　继续","alt":"停止正在执行的任务后保留两条消息，点下一条单独发送","article":"chat-files","asset":"send-next-only.png"},
   fileGroup:{"title":"四份文件，\n一次核对。","text":"模型在同一步请求多份文件时，灵元能同时读取。展开操作记录可查看文件名。","type":"并行　文件　工具调用","alt":"打开项目文件夹，同时读取四份周报数据","article":"coding","asset":"read-project-group.png"},
   keepRecent:{"title":"整理旧消息，\n保留最近的问答。","text":"在本机核对摘录和保留的原文。最近几轮与摘录分开，旧附件不自动带入。","type":"摘录　上下文　原文","alt":"整理较早消息，保留最后两轮问答","article":"conversation-context","asset":"recent-context.png"},
   modelBudget:{"title":"为常用模型\n单独设置上限。","text":"修改显示名称、上下文预算和每次生成的上限。留空由灵元自动分配。","type":"模型　输出上限　设置","alt":"调整 DeepSeek Flash 的显示名称和上限","article":"accounts","asset":"saved-model-settings.png"},
@@ -180,7 +182,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['fileGroup','keepRecent','apiFlash','findSteps','coastRide','offerBundle','resumeMobile'])
+const highlights=new Set(['perMember','fileGroup','keepRecent','apiFlash','coastRide','offerBundle','resumeMobile'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

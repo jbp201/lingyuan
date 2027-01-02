@@ -30,6 +30,12 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.24 的协作、输入和队列
+
+对照 [Harness 的智能体分工](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/subagent/tool-subagent/README.zh.md)和[团队](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/team/agent-team/README.zh.md)。灵元保留同题作答，也允许把本次的个人任务绑定到成员。发送前可检查每份请求。用同一 DeepSeek Flash 分两次独立请求验证，成员分别起草通知和核算余座，发出的每份消息都只有共同背景和一项分工。
+
+参考 [0.4.1-alpha.2 的中文输入和长草稿修复](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)和[消息收取方式](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/core/agent-loop/src/inbox.ts)。用输入法组字、同文不同对话、连续按键和长草稿复现问题后，按资料空间、项目及对话区分输入框的原生撤销记录。队列暂停时可以只发下一条，余下消息不自动跟进。
+
 ### 4.23 的工具调度与上下文
 
 参考 [Harness 的批量工具调度](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/core/tools/src/batch.ts)，灵元在模型调用和 Windows 文件队列两层为独立读取安排并行。连续的不同文件一次最多读四份，返回顺序跟随原请求。读相同文件、需要审批、写入和执行命令时先等待前一批完成。停止后不再启动余下的读取或写操作。
