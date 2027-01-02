@@ -20,6 +20,11 @@
   color: var(--muted);
   font-weight: 500;
 }
+.ly-cctx .ly-cctx-retain > div {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
 .ly-cctx .ly-cctx-range label input {
   appearance: none;
   position: absolute;
@@ -518,6 +523,22 @@
   background: var(--panel);
   padding: 10px 13px;
   border-radius: 9px;
+}
+.ly-cctx .ly-cctx-pair {
+  display: grid;
+  gap: 5px;
+  padding: 9px 0 3px;
+  border-top: 1px solid var(--line);
+}
+.ly-cctx .ly-cctx-pair p {
+  padding: 0;
+  background: transparent;
+}
+.ly-cctx .ly-cctx-pair p b {
+  color: var(--accent);
+  font-size: 12px;
+  margin-right: 10px;
+  white-space: nowrap;
 }
 .ly-cctx .ly-cctx-notes,
 .ly-cctx .ly-cctx-active {

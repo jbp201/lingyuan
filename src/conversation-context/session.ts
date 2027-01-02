@@ -3,7 +3,7 @@ import { account } from '../core/models'
 import { useProjectChat } from '../core/project-chat'
 import type { Thread } from '../core/types'
 import { checkpoint } from './extract'
-import { occupied, type HistoryRange } from './policy'
+import { occupied, type HistoryRange, type RecentTurn } from './policy'
 import { clearGoals } from './goals'
 import { briefText } from './brief'
 
@@ -67,9 +67,9 @@ export function setGoalRelay(owner: string, base: Thread, enabled: boolean) {
   patchThread(live.id, () => ({ goalRelay: enabled ? undefined : { off: true } }))
   void saveLocal().catch(() => {})
 }
-export function applyContext(owner: string, base: Thread, text?: string) {
+export function applyContext(owner: string, base: Thread, text?: string, reviewed?: RecentTurn[]) {
   const live = editable(owner, base)
-  const localContext = text === undefined ? undefined : checkpoint(live, text, id(), Date.now())
+  const localContext = text === undefined ? undefined : checkpoint(live, text, id(), Date.now(), reviewed)
   // No message, timestamp or sync event. Profile.save persists the thread
   // header in the same account's encrypted local transaction as other fields.
   patchThread(live.id, () => ({ localContext, historyRange: undefined, goalRelay: clearGoals(live) }))

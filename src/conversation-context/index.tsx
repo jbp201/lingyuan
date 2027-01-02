@@ -151,7 +151,8 @@ function Inspector({
   function commit(restore = false) {
     if (!restore && (!edit || !info || info.error)) return
     try {
-      applyContext(owner, restore ? thread : edit!.base, restore ? undefined : info!.text)
+      if (restore) applyContext(owner, thread)
+      else applyContext(owner, edit!.base, info!.text, info!.recent)
       close()
       toast(restore ? '已恢复原先的上文规则。' : '本机摘录已应用，草稿未发送。')
     } catch (e) {
@@ -289,8 +290,14 @@ function Inspector({
                   <b>{status.note ? '正在使用本机摘录' : '整理记录已失效'}</b>
                   <small>
                     {status.note
-                      ? '用摘录替代前 ' + number(status.cut) + ' 条消息，之后只带入完整的本机问答。'
-                      : '原记录位置已变化，暂不带入摘录和上文。请重新整理或恢复原规则。'}
+                      ? '用摘录替代前 ' +
+                        number(status.cut) +
+                        ' 条消息。' +
+                        (status.note.recent
+                          ? '整理时另留了 ' + status.note.recent.count + ' 轮问答原文。'
+                          : '') +
+                        '后续问答按可用空间带入。'
+                      : '原消息或关联范围已变化，暂不带入摘录和上文。请重新整理或恢复原规则。'}
                     旧附件不再自动带入。
                   </small>
                   <details>

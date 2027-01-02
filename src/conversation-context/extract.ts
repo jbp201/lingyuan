@@ -1,12 +1,28 @@
 import type { Thread } from '../core/types'
 import { clip } from '../engine/context'
-import { boundary, cleaned, excerpt, noteLimit, occupied, pairs, usable, type LocalContext } from './policy'
+import {
+  boundary,
+  cleaned,
+  excerpt,
+  noteLimit,
+  occupied,
+  pairs,
+  reasons,
+  recentCheck,
+  recentTurns,
+  usable,
+  type LocalContext,
+  type RecentTurn,
+} from './policy'
 
 export type Highlight = { index: number; order: number; question: string; answer: string; weight: number }
 export type Collection = {
   carry: string
   rows: Highlight[]
   skipped: number
+  excluded: Map<string, number>
+  recent: RecentTurn[]
+  keep: number
   prior: number
   stale: boolean
 }
@@ -79,16 +95,21 @@ export function collect(thread: Thread): Collection {
   // reintroduce passages deliberately removed during an earlier edit.
   const prior = b.state === 'active' ? b.cut : 0
   const rows: Highlight[] = []
-  let skipped = 0
+  const excluded = new Map<string, number>()
+  const skip = (reason: string) => excluded.set(reason, 1 + (excluded.get(reason) ?? 0))
   for (const row of pairs(thread.entries, prior)) {
     if (row.reason) {
-      skipped++
+      skip(reasons[row.reason])
       continue
     }
-    const question = passage(excerpt(thread.entries[row.user]), 240)
-    const answer = passage(excerpt(thread.entries[row.answer]), 360)
+    // Preserve the existing choice of visible sentences for the editable
+    // recap. Only the separately retained turns require the stricter gate.
+    const q = excerpt(thread.entries[row.user]),
+      a = excerpt(thread.entries[row.answer])
+    const question = passage(q, 240)
+    const answer = passage(a, 360)
     if (!question || !answer) {
-      skipped++
+      skip(usable(q) && usable(a) ? '无可摘取原句' : reasons.empty)
       continue
     }
     rows.push({
@@ -99,7 +120,33 @@ export function collect(thread: Thread): Collection {
       weight: score(question) + score(answer),
     })
   }
-  return { carry: b.note?.text || '', rows, skipped, prior, stale: b.state === 'invalid' }
+  const stale = b.state === 'invalid'
+  // Always leave an earlier source for the note, and never retreat past
+  // the old cut. Re-opening an unchanged review keeps its explicit choice.
+  const recent = stale
+    ? []
+    : recentTurns(thread, prior).filter((turn) => prior > 0 || rows[0]?.index < turn.user)
+  const previous = b.note?.recent
+  const keep = previous?.through === thread.entries.length ? previous.count : 0
+  const skipped = Array.from(excluded.values()).reduce((n, k) => n + k, 0)
+  return { carry: b.note?.text || '', rows, skipped, excluded, recent, keep, prior, stale }
+}
+
+/** Retain the original checkbox choices in the editor. Only earlier rows
+ * are available for extraction. Hidden recent rows are never appended too. */
+export function split(source: Collection, keep: number) {
+  if (!Number.isSafeInteger(keep) || keep < 1 || keep > source.recent.length)
+    return { early: source, recent: [] as RecentTurn[] }
+  const recent = source.recent.slice(-keep)
+  const rows = source.rows.filter((row) => row.index < recent[0].user)
+  const short = recent.length - (source.rows.length - rows.length)
+  const excluded = new Map(source.excluded)
+  if (short) {
+    const left = (excluded.get('无可摘取原句') ?? 0) - short
+    if (left > 0) excluded.set('无可摘取原句', left)
+    else excluded.delete('无可摘取原句')
+  }
+  return { early: { ...source, rows, excluded, skipped: source.skipped - short }, recent }
 }
 export function recommend({ rows, stale }: Collection, detail = false) {
   const count = detail ? 10 : 6
@@ -126,6 +173,26 @@ export function compose(source: Collection, selected: Set<number>, include: bool
   return parts.join('\n\n')
 }
 
+/** Offer a local cleanup only for entire unchanged, auto-suggested blocks.
+ * The user may have changed the scope after editing. Never rewrite their
+ * prior approved note or a partially edited paragraph automatically. */
+export function withoutRepeats(source: Collection, recent: RecentTurn[], manual?: string) {
+  if (!manual || manual === source.carry || !recent.length || manual.length > noteLimit) return
+  const prefix = source.carry && manual.startsWith(source.carry + '\n\n') ? source.carry + '\n\n' : ''
+  const indexes = new Set(recent.map((turn) => turn.user))
+  const blocks = new Set(
+    [false, true]
+      .flatMap((detail) => compose(source, indexes, false, detail).split('\n\n'))
+      .filter(Boolean),
+  )
+  const parts = manual.slice(prefix.length).split('\n\n')
+  const rest = parts.filter((part) => !blocks.has(part))
+  if (rest.length !== parts.length) {
+    const text = rest.length ? prefix + rest.join('\n\n') : prefix.trimEnd()
+    if (text.trim()) return text
+  }
+}
+
 /** Return exactly the text approved for the next request. Review is local
  * and never silently drops user edits or reveals old redacted content. */
 export function inspectNote(input: string) {
@@ -138,10 +205,48 @@ export function inspectNote(input: string) {
   if (text.length > noteLimit) return { text: '', error: '清理后超过 8,000 字符，请缩短后继续。' }
   return { text, error: '', changed: text !== raw }
 }
-export function checkpoint(thread: Thread, input: string, id: string, at: number): LocalContext {
+export function checkpoint(
+  thread: Thread,
+  input: string,
+  id: string,
+  at: number,
+  reviewed: RecentTurn[] = [],
+): LocalContext {
   if (thread.origin || !thread.entries.length) throw Error('请在有消息的本机对话中整理。')
   if (occupied(thread)) throw Error('请等待当前任务和排队消息结束。')
   const { text, error } = inspectNote(input)
   if (error) throw Error(error)
-  return { version: 1, id, thread: thread.id, at, covered: thread.entries.map((m) => m.id), text }
+  let cut = thread.entries.length
+  let recent: LocalContext['recent']
+  const keep = reviewed.length
+  if (keep) {
+    const b = boundary(thread)
+    const start = reviewed[0].user
+    if (b.state === 'invalid' || keep > 3 || !Number.isSafeInteger(start) || start < Math.max(1, b.cut))
+      throw Error('原问答范围已失效，请重新整理。')
+    // Only the reviewed tail needs to be walked on every preview edit.
+    const turns = recentTurns(thread, start)
+    if (
+      turns.length !== keep ||
+      turns.some(
+        (t, i) =>
+          t.user !== reviewed[i].user ||
+          t.answer !== reviewed[i].answer ||
+          t.question !== reviewed[i].question ||
+          t.response !== reviewed[i].response,
+      )
+    )
+      throw Error('原问答已变化，请重新核对保留范围。')
+    cut = turns[0].user
+    recent = { count: keep, through: thread.entries.length, check: recentCheck(thread, turns) }
+  }
+  return {
+    version: 1,
+    id,
+    thread: thread.id,
+    at,
+    covered: thread.entries.slice(0, cut).map((m) => m.id),
+    text,
+    ...(recent && { recent }),
+  }
 }

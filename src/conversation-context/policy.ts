@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
 import type { ChatEntry, Thread } from '../core/types'
 import { editable } from '../share-pictures/privacy'
 import { mask, noUrl, maxEditable } from '../share-pictures/model'
@@ -10,6 +12,8 @@ export type LocalContext = {
   at: number
   covered: string[]
   text: string
+  /** Reviewed tail only. Later questions follow the normal history rules. */
+  recent?: { count: number; through: number; check: string }
 }
 
 /** Index ranges refer to the conversation before this question. Do not
@@ -122,7 +126,7 @@ export function usable(value: string) {
   return !!value.replace(/〔(?:已遮盖|代码略|图片略|网址略)〕/g, '').trim()
 }
 
-const cache = new WeakMap<ChatEntry, { raw: string; text: string }>()
+const cache = new WeakMap<ChatEntry, { raw: string; text: string; check?: string }>()
 export function excerpt(entry: ChatEntry): string {
   if (privateReason(entry) || !entry.text || entry.text.length > maxEditable) return ''
   const previous = cache.get(entry)
@@ -159,6 +163,103 @@ export function pairs(log: ChatEntry[], start = 0, end = log.length): Pair[] {
   return out
 }
 
+export type RecentTurn = { user: number; answer: number; question: string; response: string }
+
+export function specialised(m: ChatEntry) {
+  return !!(
+    m.interrupted ||
+    m.plan ||
+    m.planStep ||
+    m.consult ||
+    m.attachments?.some((f) => f.analysis || f.sourceVersion || f.work?.focused)
+  )
+}
+
+/** Match the recap branch of inputForTurn, including short replies such as
+ * “好的” that cannot stand alone as highlight sentences. Never select across
+ * a specialised turn which that branch would then include as ordinary text. */
+export function recentTurns(thread: Thread, start: number, end = thread.entries.length): RecentTurn[] {
+  if (
+    thread.origin ||
+    thread.originNode ||
+    thread.sourceUnavailable ||
+    thread.remoteSpace ||
+    thread.historyGaps?.length
+  )
+    return []
+  const turns: RecentTurn[] = []
+  const log = thread.entries
+  const rows = pairs(log, start, end)
+  for (let i = rows.length - 1; i >= 0 && turns.length < 3; i--) {
+    const { user, answer, reason } = rows[i]
+    if (reason) continue
+    const q = log[user],
+      a = log[answer]
+    const question = excerpt(q),
+      response = excerpt(a)
+    if (!usable(question) || !usable(response)) continue
+    if (specialised(q) || specialised(a)) break
+    turns.unshift({ user, answer, question, response })
+  }
+  return turns
+}
+
+const digest = (value: unknown[]) => bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(value))))
+
+// Forecasting runs on each draft edit. Do not re-hash long unchanged answers.
+function textCheck(entry: ChatEntry, value: string) {
+  if (value.length < 1024) return value
+  const item = cache.get(entry)
+  if (!item || item.text !== value) return digest([value])
+  return (item.check ??= digest([value]))
+}
+
+/** No second copy of the recent messages. Check the *visible* text, their
+ * positions and local scope before using them, including after a restart. */
+export function recentCheck(thread: Thread, turns: RecentTurn[], through = thread.entries.length) {
+  return digest([
+    thread.id,
+    thread.project,
+    thread.workspace?.id,
+    through,
+    ...turns.map(({ user, answer, question, response }) => [
+      user,
+      thread.entries[user].id,
+      textCheck(thread.entries[user], question),
+      answer,
+      thread.entries[answer].id,
+      textCheck(thread.entries[answer], response),
+    ]),
+  ])
+}
+
+function matchesRecent(thread: Thread, note: LocalContext, end: number) {
+  const r = note.recent
+  if (r === undefined) return true
+  const cut = note.covered.length
+  if (
+    !r ||
+    !Number.isSafeInteger(r.count) ||
+    r.count < 1 ||
+    r.count > 3 ||
+    !Number.isSafeInteger(r.through) ||
+    r.through < cut + 2 * r.count ||
+    r.through > end
+  )
+    return false
+  // An orphan question at the old edge must not acquire a new answer.
+  if (
+    r.through < end &&
+    thread.entries[r.through - 1].role === 'user' &&
+    thread.entries[r.through].role === 'assistant'
+  )
+    return false
+  const turns = recentTurns(thread, cut, r.through)
+  return (
+    turns.length === r.count && turns[0].user === cut && recentCheck(thread, turns, r.through) === r.check
+  )
+}
+
 export type Boundary = { state: 'plain' | 'active' | 'invalid'; cut: number; note?: LocalContext }
 export function boundary(thread: Thread, end = thread.entries.length): Boundary {
   const note = thread.localContext
@@ -175,7 +276,8 @@ export function boundary(thread: Thread, end = thread.entries.length): Boundary 
     Array.isArray(note.covered) &&
     note.covered.length > 0 &&
     note.covered.length <= end &&
-    note.covered.every((id, i) => thread.entries[i]?.id === id)
+    note.covered.every((id, i) => thread.entries[i]?.id === id) &&
+    matchesRecent(thread, note, end)
   )
     return { state: 'active', cut: note.covered.length, note }
   // A removed boundary must never cause a fallback to the full conversation.
