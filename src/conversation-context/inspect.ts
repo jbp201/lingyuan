@@ -265,7 +265,7 @@ export function forecast(
   const simulated = { ...thread, entries: log }
   const request = {
     route,
-    contextChars: selectedLimits(binding.limits)?.contextChars,
+    contextChars: selectedLimits(binding.limits, binding.route)?.contextChars,
     mode,
     materials,
     messages,

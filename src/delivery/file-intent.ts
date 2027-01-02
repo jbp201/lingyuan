@@ -34,8 +34,8 @@ export function vectorInstruction(kind: VectorRequest, layered = false) {
     .join('\n')
 }
 
-// Explicit file tasks can spend most of the old 8k allowance on reasoning and
-// serialized tool arguments. Keep normal replies and unknown endpoints unchanged.
+// Only apply the legacy task-specific cap on the routes below. Direct
+// DeepSeek models use the wire budget or the user's explicit setting.
 export function fileOutputLimit(user: ChatEntry, route: Route): number | undefined {
   if (
     user.mode !== 'execute' ||
@@ -53,7 +53,7 @@ export function fileOutputLimit(user: ChatEntry, route: Route): number | undefin
     route.kind === 'station' && /^(?:gpt-6\.\d+-astra|gpt-5(?:\.\d+)?(?:-codex)?)$/i.test(route.model)
   if (
     (station && route.protocol === 'responses') ||
-    (route.kind === 'deepseek' && /^deepseek-(?:flash|pro)$/i.test(route.model))
+    (route.kind === 'deepseek' && /^deepseek-pro$/i.test(route.model))
   ) {
     return 32_768
   }

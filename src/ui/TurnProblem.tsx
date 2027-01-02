@@ -139,6 +139,7 @@ export default function TurnProblem({
     entry.artifacts?.some((a) => a.fromReplyTable === undefined)
   )
   const saved = interrupted && hasFiles
+  const cut = issue.kind === 'generation' ? entry.rounds?.at(-1) : undefined
   return (
     <section className="ly-turn-problem" aria-label="处理本次问题">
       <div className="ly-problem-title">
@@ -147,6 +148,15 @@ export default function TurnProblem({
         {preparing && issue.kind !== 'tokenRate' && <span>未发给模型</span>}
         {canReview && <span>已请求模型 {entry.rounds?.length} 次</span>}
       </div>
+      {cut?.outputLimit && (
+        <p>
+          本次上限 {cut.outputLimit.toLocaleString('zh-CN')} Token
+          {cut.usage && cut.usage.reasoning > 0
+            ? '，其中思考用了 ' + cut.usage.reasoning.toLocaleString('zh-CN') + ' Token'
+            : ''}
+          。
+        </p>
+      )}
       <p role="status">
         {partial
           ? '已保留动画草稿。点「继续绘制」可放回输入框，再次发送会使用模型额度。'
@@ -158,7 +168,9 @@ export default function TurnProblem({
                 ? '服务提示最多输出 ' +
                   issue.suggestedOutput.toLocaleString('zh-CN') +
                   ' Token。调整后再发送。'
-                : guide.help}
+                : cut && !entry.text.trim()
+                  ? '回复还没生成完。可调高输出上限，或降低思考强度后重发。'
+                  : guide.help}
         {retry && retry > Date.now() ? ' 建议在 ' + date(retry) + ' 之后尝试。' : ''}
       </p>
       {!code && interrupted && !partial && !saved && <RetryActions thread={thread} entry={entry} />}

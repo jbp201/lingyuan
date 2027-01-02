@@ -5,6 +5,7 @@ import { withPictures, type ReviewedPicture } from './reviewed-picture'
 import { recordExchange, withSupplement } from './continuity'
 import { bounded, EngineError, type JsonObject } from './common'
 import { hostedTools } from './web-sources'
+import { automaticOutput, outputBudget } from './output-budget'
 import { effectiveThinking, deepRoute as deepSeek, modernClaude as usesAdaptiveThinking } from './effort'
 
 export function declareTools(tools: readonly Tool[], protocol: Protocol): JsonObject[] {
@@ -91,7 +92,7 @@ export function payload(
     definitions = hostedTools(route, request.web)
     if (!definitions.length) throw new EngineError('所选模型暂不支持这类联网请求。', 'web_protocol')
   }
-  const output = bounded(request.maxOutputTokens, 8192, 1, 128_000)
+  const output = bounded(request.maxOutputTokens, automaticOutput(request), 1, outputBudget(route).maximum)
   const stream = request.stream !== false
   if (pictures.length) {
     const total =

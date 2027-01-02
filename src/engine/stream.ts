@@ -43,6 +43,7 @@ export async function* frames(
   body: HttpReply['body'],
   signal: AbortSignal,
   pulse: () => void,
+  streamSize = limit,
 ): AsyncGenerator<Frame> {
   let pending = ''
   let plain = ''
@@ -93,7 +94,7 @@ export async function* frames(
     if (!chunk) continue
     pulse()
     total += chunk.length
-    if (total > limit) throw new EngineError('单轮模型响应超过容量限制。', 'size')
+    if (total > streamSize) throw new EngineError('单轮模型响应超过容量限制。', 'size')
     pending += start ? chunk.replace(/^\uFEFF/, '') : chunk
     start = false
     let offset = 0
@@ -110,6 +111,7 @@ export async function* frames(
       }
     }
     pending = pending.slice(offset)
+    if (pending.length + plain.length > limit) throw new EngineError('单条模型消息超过容量限制。', 'size')
   }
   if (pending) {
     const last = line(pending.replace(/\r$/, ''))

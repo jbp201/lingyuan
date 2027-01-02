@@ -222,7 +222,7 @@ function BindingRows({
     <>
       {bindings.map((b) => {
         const r = b.route
-        const limits = selectedLimits(b.limits)
+        const limits = selectedLimits(b.limits, b.route)
         const source = r.kind === 'station' ? snapshot?.tokens.find((t) => t.id === r.tokenId) : undefined
         const reason = bindingProblem(b, snapshot)
         return (

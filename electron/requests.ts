@@ -2,6 +2,7 @@ import { isIP } from 'node:net'
 import type { NativeRequest } from '../src/platform/contracts'
 import type { NativeCalls, NetworkStop } from '../src/platform/desktop-contract'
 import { mcpReadFailure, prepareMcp } from './mcp-request'
+import { deepSeekStreamSize } from '../src/engine/output-budget'
 
 export type ResponseStart = NativeCalls['net.open'][1]
 type Live = {
@@ -11,6 +12,7 @@ type Live = {
   stream?: ReadableStreamDefaultReader<string>
   timer?: NodeJS.Timeout
   count: number
+  responseLimit: number
 }
 const allowedHeaders = new Set([
   'content-type',
@@ -108,6 +110,7 @@ export class Requests {
     const item: Live = {
       control: new AbortController(),
       count: 0,
+      responseLimit: maxSize,
       mcp: 'send' in route ? route.action : undefined,
     }
     this.live.set(id, item)
@@ -135,7 +138,16 @@ export class Requests {
           ? {}
           : { cookies: route.url.origin === 'https://tonkenbyg.com' ? res.headers.getSetCookie() : [] }),
       }
-      if (Number(res.headers.get('content-length')) > maxSize) throw new Error('服务器返回的数据过大')
+      if (
+        options.stream &&
+        res.ok &&
+        'url' in route &&
+        route.url.origin === 'https://api.deepseek.com' &&
+        /^text\/event-stream\b/i.test(res.headers.get('content-type') ?? '')
+      )
+        item.responseLimit = deepSeekStreamSize
+      if (Number(res.headers.get('content-length')) > item.responseLimit)
+        throw new Error('服务器返回的数据过大')
       if (!res.body) {
         this.abort(id)
         return { ...start, text: '' }
@@ -172,13 +184,13 @@ export class Requests {
         clearTimeout(request.timer)
       } else this.touch(id, request, 185000)
       if (value) request.count += Buffer.byteLength(value)
-      if (request.count > maxSize) throw new Error('数据量超出限制')
+      if (request.count > request.responseLimit) throw new Error('数据量超出限制')
       return { done, text: value }
     } catch (e) {
       if (request.stopped) return { stopped: request.stopped }
       this.release(id, request)
       if (request.mcp) throw mcpReadFailure(e, request.mcp === 'tools/call')
-      if (request.count > maxSize) throw e
+      if (request.count > request.responseLimit) throw e
       throw new Error('连接中断，请检查网络')
     }
   }

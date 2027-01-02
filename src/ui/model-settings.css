@@ -58,6 +58,29 @@
   border-top: 1px solid var(--line);
   margin: 0;
 }
+.ly-output-sizes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+.ly-output-sizes button {
+  min-height: 36px;
+  padding: 2px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ly-output-sizes button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.ly-output-sizes button:hover {
+  color: var(--accent);
+}
 .ly-limit-fill {
   margin-top: 5px;
   min-height: 38px;
@@ -81,6 +104,9 @@
   .ly-limit-form label .input {
     min-height: 44px;
     font-size: 16px;
+  }
+  .ly-output-sizes button {
+    min-height: 44px;
   }
   .ly-settings-model .modal-foot button,
   .binding-row .icon-btn.ly-tune-trigger {

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Binding } from '../core/types'
 import { data, update, scope, saveLocal, toast, safeError } from '../core/app'
 import { parseLimits, selectedLimits } from '../core/model-limits'
+import { deepSeekOutput, outputBudget } from '../engine/output-budget'
 import { sensitiveParts } from '../shared/credential-preview'
 import { Modal, Spinner, errorCaption } from './primitives'
 import './model-settings.css'
@@ -17,13 +18,14 @@ export default function ModelSettings({
   suggestion?: number
 }) {
   const [owner] = useState(scope)
-  const initial = selectedLimits(model.limits)
+  const initial = selectedLimits(model.limits, model.route)
   const [name, rename] = useState(model.name)
   const [context, changeContext] = useState(initial?.contextChars?.toString() ?? '')
   const [output, changeOutput] = useState(initial?.maxOutputTokens?.toString() ?? '')
   const [busy, working] = useState(false)
   const [error, fail] = useState('')
   const route = model.route
+  const isDeepSeek = outputBudget(route) === deepSeekOutput
   const site =
     route.kind === 'deepseek' ? 'DeepSeek API' : route.kind === 'station' ? route.group : '自定义 API'
   const apply = async () => {
@@ -34,7 +36,7 @@ export default function ModelSettings({
       if (!title) throw Error('请填写显示名称。')
       if (title !== model.name && sensitiveParts(title).length)
         throw Error('名称里可能有密钥，请换个名称。')
-      const limits = parseLimits(context, output)
+      const limits = parseLimits(context, output, route)
       if (scope() !== owner || !data().bindings.includes(model)) throw Error('模型已变化，请重新打开设置。')
       working(true)
       const next = { ...model, name: title, limits }
@@ -143,7 +145,7 @@ export default function ModelSettings({
               type="text"
               inputMode="numeric"
               value={output}
-              placeholder="自动 · 按任务分配"
+              placeholder={isDeepSeek ? '自动 · 执行 128K，普通回复 64K' : '自动 · 按任务分配'}
               maxLength={14}
               disabled={busy}
               onChange={(e) => {
@@ -152,6 +154,29 @@ export default function ModelSettings({
               }}
             />
           </label>
+          {isDeepSeek && (
+            <div className="ly-output-sizes" role="group" aria-label="快速设置输出上限">
+              {[0, deepSeekOutput.reply, deepSeekOutput.execute, 262144, deepSeekOutput.maximum].map(
+                (size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={
+                      size ? Number(output.normalize('NFKC').replaceAll(',', '')) === size : !output.trim()
+                    }
+                    title={size ? size.toLocaleString('zh-CN') + ' Token' : '按任务分配'}
+                    onClick={() => {
+                      changeOutput(size ? String(size) : '')
+                      fail('')
+                    }}
+                  >
+                    {size ? size / 1024 + 'K' : '自动'}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           {suggestion && Number(output.replaceAll(',', '')) !== suggestion && (
             <button
               type="button"
@@ -165,7 +190,11 @@ export default function ModelSettings({
               填入服务返回的上限 {suggestion.toLocaleString('zh-CN')}
             </button>
           )}
-          <p>一次任务可能请求多次。调高上限可能增加用量。</p>
+          <p>
+            {isDeepSeek
+              ? '思考和生成内容共用上限。自动模式下，执行任务或最高思考用 128K，其他请求用 64K。按实际用量计费。'
+              : '一次任务可能请求多次。调高上限可能增加用量。'}
+          </p>
         </div>
         {errorCaption(error)}
         <p className="ly-limit-scope">下次提问生效，已排队的消息不变。</p>

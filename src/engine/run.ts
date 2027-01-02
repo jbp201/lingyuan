@@ -23,6 +23,7 @@ import { buildPrompt, contextLimit, type Exchange } from './context'
 import type { Connection, Providers } from './providers'
 import { explainFailure } from './failures'
 import { frames } from './stream'
+import { deepSeekOutput, deepSeekStreamSize, outputBudget } from './output-budget'
 import { checkExchange, publicReceipt, visibleOutput } from './visible-output'
 import { TurnReader, combineUsage, zeroUsage, type Turn } from './turn'
 import { invoke, permittedTools } from './tools'
@@ -99,7 +100,9 @@ async function submit({
       }
       throw remoteError(context, response, [connection.key])
     }
-    for await (const packet of frames(response.body, controller.signal, pulse)) {
+    const streamSize =
+      stream && outputBudget(request.route) === deepSeekOutput ? deepSeekStreamSize : undefined
+    for await (const packet of frames(response.body, controller.signal, pulse, streamSize)) {
       check(controller.signal)
       reader.read(packet)
     }

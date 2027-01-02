@@ -96,7 +96,7 @@ function rejectedOutput(message: string, requested?: number) {
     /(?:\bmax[_ ](?:completion[_ ]|output[_ ])?tokens\b|最大输出(?:长度|令牌)?|输出上限)[:'"\s]*(?:(?:must be |valid )?(?:between \d{1,6} and |(?:less than or equal to|at most|up to|no more than) )|(?:cannot|must not) exceed |(?:不能超过|不得高于|最多为|至多|不能大于)\s*|(?:must be )?(?:in (?:the )?range )?\[\d{1,6},\s*)(\d{3,6})(?![.\d]\d|\d)/iu,
   )
   const n = Number(exact?.[1])
-  return Number.isInteger(n) && n >= 128 && n < requested && n <= 128000 ? n : undefined
+  return Number.isInteger(n) && n >= 128 && n < requested ? n : undefined
 }
 
 function label(error: EngineError, sent: boolean): FailureKind | undefined {
