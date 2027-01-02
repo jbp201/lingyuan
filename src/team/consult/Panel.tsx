@@ -156,7 +156,7 @@ export function Prepare({
           }}
         />
         {individual ? (
-          <small>共同问题发给所有勾选成员。分工只给对应成员，回答可能复述。</small>
+          <small>每人收到共同问题和自己的任务。回答中可能提到任务内容。</small>
         ) : members.some((m) => selected.has(m.id) && draft.tasks.get(m.id)?.trim()) ? (
           <small>已切回同题，暂存的单独任务不会发送。</small>
         ) : null}
@@ -208,10 +208,17 @@ export function Prepare({
                         </option>
                       )}
                       {bindings.map((b) => (
-                        <option key={b.id} value={b.id} disabled={!!bindingProblem(b, snapshot)}>
-                          {b.route.kind === 'station' && b.name.includes(b.route.group)
-                            ? routeTitle(b)
-                            : routeTitle(b) + ' · ' + destination(b.route)}
+                        <option
+                          key={b.id}
+                          value={b.id}
+                          title={destination(b.route) + ' · ' + routeTitle(b)}
+                          disabled={!!bindingProblem(b, snapshot)}
+                        >
+                          {b.route.kind === 'deepseek' && b.name === 'DeepSeek · ' + b.route.model
+                            ? b.route.model
+                            : b.route.kind === 'station' && b.name.includes(b.route.group)
+                              ? routeTitle(b)
+                              : routeTitle(b) + ' · ' + destination(b.route)}
                         </option>
                       ))}
                     </select>
@@ -269,7 +276,7 @@ export function Prepare({
       </div>
       <p className="ly-consult-cost">
         每人独立回答一次，不附历史、文件或工具。
-        {direct ? '不另发主对话请求，成员意见保存在本机。' : '仅将已完成的意见节选交回主模型，主对话另计。'}
+        {direct ? '只按成员请求计费，结果保存在本机。' : '主模型会收到已完成的意见节选，主对话另计费。'}
       </p>
       {(reason || (tasks.problem && (!direct || prompt.trim()))) && (
         <p role="alert">{reason || tasks.problem}</p>

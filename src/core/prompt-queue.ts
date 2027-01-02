@@ -7,7 +7,7 @@ export const holdNames = {
   failed: '上一条未完成',
   stopped: '已停止当前任务',
   restored: '应用重新打开',
-  model: '原方案不可用',
+  model: '原模型不可用',
   project: '请先打开原项目',
   changed: '关联项目已变化',
   peer: '原设备连接已变化',
@@ -38,6 +38,29 @@ export function needsWorkspace(thread: Thread, entry: ChatEntry) {
     !entry.onlyReply &&
     !entry.attachments?.some((item) => item.analysis || item.work?.focused || item.sourceVersion)
   )
+}
+
+/** The empty primary action may start just the waiting head. Never repair
+ * an expired grant or silently skip a different user's pending request. */
+export function nextLocal(thread?: Thread) {
+  if (
+    !thread ||
+    thread.origin ||
+    thread.sourceUnavailable ||
+    !thread.queueHold ||
+    !['stopped', 'manual', 'failed', 'unread'].includes(thread.queueHold)
+  )
+    return
+  const first = thread.entries.find(pending)
+  if (
+    !first ||
+    !localEditable(first) ||
+    first.supplementFor ||
+    first.consultOnly ||
+    queueTargetChanged(thread, first)
+  )
+    return
+  return first
 }
 
 export function shiftQueue(entries: ChatEntry[], key: string, to: number) {

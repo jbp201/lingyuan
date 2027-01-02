@@ -50,7 +50,8 @@ import type { CodeWorkspace } from '../code/workspace'
 import { chooseSide } from '../writing/state'
 import { ContextPanel, inspectContext } from './ContextPanel'
 import { rangeNames } from '../conversation-context/policy'
-import { pending, hasQueue } from '../core/prompt-queue'
+import { pending, hasQueue, nextLocal } from '../core/prompt-queue'
+import QueueNext from './QueueNext'
 import { useModelRequest } from './model-request'
 import { usePromptCommands } from './PromptCommands'
 import { builtin, commandSkill } from '../core/skills'
@@ -137,6 +138,7 @@ export function ProjectAssistant({
   const [locked, setLocked] = useState(false)
   const typing = useDraftKeys(s?.active, project?.lease)
   const area = typing.area
+  const next = !locked && !running && !draft.text.trim() && !typing.composing && nextLocal(t)
   const scroller = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const [below, more] = useState(false)
@@ -355,8 +357,8 @@ export function ProjectAssistant({
         if (projectReady(project) && workspace.project?.lease === project.lease) keepCaret(thread)
         markCodeSent(project, s.active, draft, thread)
         bottom()
-        if (t?.queueHold) toast('已加入暂停的队列。')
-        else if (running) toast('已加入待发队列。')
+        if ((t?.queueHold || running) && useProjectChat.getState().session?.active !== thread)
+          toast('消息已排队')
       }
       return !!thread
     } catch (error) {
@@ -722,11 +724,11 @@ export function ProjectAssistant({
             {...commands.attrs}
             placeholder={
               reply.question
-                ? '回答当前问题，或继续补充…'
+                ? '回复或补充要求…'
                 : t?.queueHold
                   ? '添加到待发队列…'
                   : running
-                    ? '补充下一步要求…'
+                    ? '输入下一条消息…'
                     : '询问项目或描述一项改动…'
             }
             value={draft.text}
@@ -819,16 +821,20 @@ export function ProjectAssistant({
                 onClick={() => stopEntry(t, running.id)}
               />
             )}
-            {(!running || !!draft.text.trim()) && (
-              <IconButton
-                icon={ArrowUp}
-                label={
-                  commands.opened ? '执行所选快捷操作' : t?.queueHold ? '加入待发队列' : '发送项目任务'
-                }
-                extra="ly-pa-send"
-                disabled={locked || !draft.text.trim()}
-                onClick={() => void send()}
-              />
+            {next && t && !commands.opened ? (
+              <QueueNext code thread={t} item={next} onSent={bottom} />
+            ) : (
+              (!running || !!draft.text.trim()) && (
+                <IconButton
+                  icon={ArrowUp}
+                  label={
+                    commands.opened ? '执行所选快捷操作' : t?.queueHold ? '加入待发队列' : '发送项目任务'
+                  }
+                  extra="ly-pa-send"
+                  disabled={locked || !draft.text.trim()}
+                  onClick={() => void send()}
+                />
+              )
             )}
           </div>
         </div>

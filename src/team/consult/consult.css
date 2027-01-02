@@ -371,7 +371,27 @@
   max-width: none;
 }
 .ly-direct-team .ly-consult-question textarea.input {
-  min-height: 105px;
+  min-height: 84px;
+}
+.ly-consult :is(.ly-consult-question, .ly-team-assignment) textarea.input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 9px 11px;
+}
+.ly-consult :is(.ly-consult-question, .ly-team-assignment) textarea.input:focus {
+  border-color: var(--accent);
+}
+.ly-consult-mode > div {
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.ly-consult-mode button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px #0001;
+  color: var(--text);
 }
 .ly-direct-team .ly-consult footer {
   position: sticky;

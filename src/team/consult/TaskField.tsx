@@ -67,7 +67,7 @@ export default function TaskField({
         ref={ref}
         rows={1}
         aria-label={member + '的本次分工'}
-        placeholder="单独任务，留空只答共同问题"
+        placeholder="分配任务，留空只回答共同问题"
         maxLength={taskLimit}
         value={value}
         onPaste={(e) => {

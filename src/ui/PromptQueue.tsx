@@ -151,11 +151,12 @@ export default function PromptQueue({ thread, edit }: Props) {
           aria-haspopup="dialog"
         >
           <ListOrdered size={15} />
-          <strong>
-            {held ? '待继续' : supplement ? '待补充' : '排队中'} · {rows.length}
+          <strong aria-live="polite" aria-atomic="true">
+            {held ? '待发' : supplement ? '待补充' : '排队中'} · {rows.length}
           </strong>
           <span>
-            {held && held !== 'manual' ? reason : (top.freshTurn ? '不带上文 · ' : '') + maskText(top.text)}
+            {held && held !== 'manual' ? reason + ' · ' : ''}
+            {(top.freshTurn ? '不带上文 · ' : '') + maskText(top.text)}
           </span>
           <ChevronRight size={14} />
         </button>
@@ -171,9 +172,14 @@ export default function PromptQueue({ thread, edit }: Props) {
             {supplement ? '取消补充' : '补充本轮'}
           </button>
         )}
-        <button type="button" aria-label={label} title={label} onClick={toggle}>
+        <button
+          type="button"
+          aria-label={label}
+          title={held && rows.length > 1 ? '依次发送所有待发消息' : label}
+          onClick={toggle}
+        >
           {held ? <Play size={14} /> : <Pause size={14} />}
-          {held ? '继续' : '暂停'}
+          {held ? (rows.length > 1 ? '继续全部' : '继续') : '暂停'}
         </button>
       </div>
       {opened &&
@@ -187,8 +193,8 @@ export default function PromptQueue({ thread, edit }: Props) {
                   ? '保存后沿用这条要求的模型和附件。'
                   : '只移除这条要求，保留原文件。'
                 : held
-                  ? reason + '。继续后依次发送，沿用每条要求原来的模型方案。'
-                  : '按顺序发送。暂停队列不会中断正在执行的任务。'
+                  ? reason + '。继续后依次发送，保留每条消息原来的模型。'
+                  : '按顺序发送。暂停队列不影响当前任务。'
             }
             extra="ly-queue-modal"
             foot={

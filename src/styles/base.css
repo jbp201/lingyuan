@@ -749,6 +749,17 @@ button.link-row:active,
 .toast.alert > svg {
   color: #ffa294;
 }
+@media (min-width:761px) {
+  .workspace:is([data-active-page='thread'],[data-active-page='home'],[data-active-page='code'])>.toast{
+    top:calc(60px + var(--top));
+    bottom:auto;
+    border-radius:12px;
+    max-height:26dvh;
+    overflow:auto;
+  }
+  .workspace>.toast.ok{pointer-events:none}
+  .workspace>.toast.ok .icon-btn{pointer-events:auto}
+}
 .alert-panel,
 .soft-box {
   border-radius: 12px;

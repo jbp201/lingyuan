@@ -6,6 +6,7 @@ import {
   pending,
   hasQueue,
   queueTargetChanged,
+  nextLocal,
   localEditable,
   shiftQueue,
   needsWorkspace,
@@ -851,7 +852,8 @@ export async function submit(input: Submission): Promise<string | undefined> {
   }
   if (enqueue) {
     notifyThread(thread.id)
-    if (!input.quiet) toast(thread.queueHold ? '已加入暂停的队列' : '已加入待发队列')
+    if (!input.quiet && ui().thread !== thread.id)
+      toast(thread.queueHold ? '已加入暂停的队列' : '已加入待发队列')
     return thread.id
   }
   // Keep the receiver free to process peer approvals while a remote step is running.
@@ -961,11 +963,13 @@ export function holdQueue(tid: string, reason: QueueHold) {
   notifyThread(tid, true)
 }
 
-export function resumeQueue(tid: string, manual = true) {
+export function resumeQueue(tid: string, manual = true, single?: ChatEntry) {
   const thread = threadById(tid)
   if (!thread || thread.origin) return false
   const next = thread.entries.find(pending)
   if (!next || (!manual && thread.queueHold)) return false
+  if (single && (!manual || single !== nextLocal(thread) || busy(thread) || ownsComputer(scope(), tid)))
+    return false
   const block = (reason: QueueHold, message: string) => {
     holdQueue(tid, reason)
     if (manual) toast(message, 'alert')
@@ -976,11 +980,16 @@ export function resumeQueue(tid: string, manual = true) {
   if (next.sentBy && !queuePeer?.(tid, next.sentBy))
     return block('peer', '原设备已经停止共享，请移除旧请求。')
   const binding = next.bindingId ? getBinding(next.bindingId) : undefined
-  if (!binding) return block('model', '排队时选择的方案不可用。取回后可以重新选择模型。')
+  if (!binding) return block('model', '原模型不可用。请先取回消息，再选模型。')
   if (needsWorkspace(thread, next) && useCode.getState().workspace?.project?.id !== thread.workspace?.id)
     return block('project', '重新打开原项目后，再继续队列。')
-  if (thread.queueHold)
-    patchThread(tid, (t) => ({ queueHold: undefined, updated: Math.max(t.updated + 1, Date.now()) }))
+  if (thread.queueHold) {
+    const keep = single && thread.entries.some((m) => m !== single && pending(m))
+    patchThread(tid, (t) => ({
+      queueHold: keep ? 'manual' : undefined,
+      updated: Math.max(t.updated + 1, Date.now()),
+    }))
+  }
   if (!busy(thread)) void run(tid, next, binding).catch(warn)
   else notifyThread(tid, true)
   return true

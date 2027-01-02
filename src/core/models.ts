@@ -148,7 +148,9 @@ export function saveProviderModels(
   update((s) => ({ bindings, activeBinding: makeDefault ? primary.id : s.activeBinding }))
   show({ activeDialog: undefined })
   toast(
-    count > 1 ? '已保存 ' + count + ' 个模型，正在使用 ' + primary.route.model : '已使用 ' + primary.name,
+    count > 1
+      ? '已保存 ' + count + ' 个模型，当前为 ' + primary.route.model
+      : '已切换到 ' + modelChip(primary),
   )
   return primary
 }

@@ -96,7 +96,8 @@ import { goalCommand } from '../delivery-goal/model'
 import { freshRequest, withoutDirective } from '../conversation-context/fresh'
 import { SuggestedDelivery } from '../delivery-goal/SuggestedDelivery'
 import { teamCommand } from '../team/consult/contract'
-import { hasQueue } from '../core/prompt-queue'
+import { hasQueue, nextLocal } from '../core/prompt-queue'
+import QueueNext from './QueueNext'
 import { busy, modeHelp, sendDraft, stopEntry, startDirectTeam } from '../core/runner'
 import { composerNames as modeLabels, composeModes, requestRoute, taskHint } from '../core/task-mode'
 import { modelChip, useAccount } from '../core/models'
@@ -676,6 +677,15 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
     },
   })
   const ModeIcon = mode === 'execute' ? Zap : mode === 'plan' ? ClipboardList : MessagesSquare
+  const next =
+    !working &&
+    !draft.trim() &&
+    !attachments.length &&
+    !loading &&
+    !commands.opened &&
+    !typing.composing &&
+    !ownsWindow &&
+    nextLocal(thread)
   const plainTask =
     mode === 'chat' && !isRemote && !analysis && (!web || web === 'off') ? taskHint(draft) : undefined
   return (
@@ -1565,38 +1575,42 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
             size={15}
           />
         )}
-        {(!working || draft.trim() || attachments.length > 0) && (
-          <button
-            className="send"
-            title={
-              commands.opened
-                ? '执行所选快捷操作'
-                : windowHint
-                  ? '选择窗口后再发送'
-                  : usePages
-                    ? '先在本机核对 PDF 页序，不发送附件'
-                    : '发送'
-            }
-            aria-label={
-              commands.opened
-                ? '执行所选快捷操作'
-                : windowHint
-                  ? '选择窗口后再发送'
-                  : usePages
-                    ? '核对 PDF 页序'
-                    : thread?.queueHold
-                      ? '加入待发队列'
-                      : '发送任务'
-            }
-            disabled={
-              loading ||
-              (analysis && mode !== 'execute' && mode !== 'auto') ||
-              (!draft.trim() && !attachments.length)
-            }
-            onClick={send}
-          >
-            <ArrowUp size={21} strokeWidth={2.4} />
-          </button>
+        {next && thread ? (
+          <QueueNext thread={thread} item={next} onSent={onSent} />
+        ) : (
+          (!working || draft.trim() || attachments.length > 0) && (
+            <button
+              className="send"
+              title={
+                commands.opened
+                  ? '执行所选快捷操作'
+                  : windowHint
+                    ? '选择窗口后再发送'
+                    : usePages
+                      ? '先在本机核对 PDF 页序，不发送附件'
+                      : '发送'
+              }
+              aria-label={
+                commands.opened
+                  ? '执行所选快捷操作'
+                  : windowHint
+                    ? '选择窗口后再发送'
+                    : usePages
+                      ? '核对 PDF 页序'
+                      : thread?.queueHold
+                        ? '加入待发队列'
+                        : '发送任务'
+              }
+              disabled={
+                loading ||
+                (analysis && mode !== 'execute' && mode !== 'auto') ||
+                (!draft.trim() && !attachments.length)
+              }
+              onClick={send}
+            >
+              <ArrowUp size={21} strokeWidth={2.4} />
+            </button>
+          )
         )}
       </div>
     </div>
