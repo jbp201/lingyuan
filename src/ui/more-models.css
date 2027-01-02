@@ -1,0 +1,104 @@
+.ly-api-also span,
+.ly-api-catalogue label span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ly-api-also {
+  margin-top: 6px;
+}
+.ly-api-multiple {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.ly-api-more {
+  display: flex;
+  align-items: center;
+  padding: 9px 11px;
+  font-size: 13px;
+  gap: 7px;
+  width: 100%;
+  min-height: 38px;
+}
+.ly-api-more span {
+  flex: 1;
+  text-align: start;
+}
+.ly-api-more small {
+  color: var(--accent);
+}
+.ly-api-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.ly-api-multiple .search-box {
+  margin: 0 8px 7px;
+  width: auto;
+  min-width: 0;
+}
+.ly-api-multiple .search-box input {
+  min-width: 0;
+  flex: 1;
+}
+.ly-api-catalogue {
+  max-height: min(29dvh, 245px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 10px;
+  border-top: 1px solid var(--line);
+}
+.ly-api-catalogue > div,
+.ly-api-catalogue label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ly-api-catalogue > div + div {
+  border-top: 1px solid var(--line);
+}
+.ly-api-catalogue label {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+.ly-api-catalogue label input,
+.ly-api-form .ly-api-also input {
+  flex: none;
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.ly-api-catalogue .text-btn,
+.ly-api-multiple > .text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 39px;
+  font-size: 13px;
+  padding: 0 5px;
+}
+.ly-api-catalogue .text-btn:disabled {
+  color: var(--muted);
+}
+.ly-api-multiple > .text-btn {
+  margin-inline: 6px;
+}
+.ly-api-form .ly-api-ready + .ly-api-also {
+  display: flex;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .ly-api-multiple .search-box input {
+    font-size: 16px;
+  }
+  .ly-api-more,
+  .ly-api-catalogue label,
+  .ly-api-catalogue .text-btn,
+  .ly-api-multiple > .text-btn {
+    min-height: 44px;
+  }
+}

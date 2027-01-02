@@ -4,7 +4,7 @@ import { data, newChat, scope, show, useUI, short } from '../core/app'
 import { Modal, Spinner } from './primitives'
 import { hub } from '../sync/coordinator'
 import { visibleThreads } from '../sync/paths'
-import { baseIndex, find, groups, moreIndex, type Group, type Result } from './search-index'
+import { baseIndex, find, groups, moreIndex, searchGroup, type Group, type Result } from './search-index'
 import './search.css'
 import { pinKey, togglePin, useHomePins } from './pins'
 
@@ -59,7 +59,7 @@ export function SearchAll() {
   const choice = Math.max(0, Math.min(rows.length - 1, active))
   const pins = useHomePins()
   const itemKey = pinKey(rows[choice])
-  const selectedGroup = term.startsWith('/') ? '技能' : term.startsWith('>') ? '工具' : group
+  const selectedGroup = searchGroup(term, group)
   useEffect(() => {
     const box = filters.current
     const active = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
@@ -157,9 +157,7 @@ export function SearchAll() {
             {groups.map((key) => (
               <button
                 key={key}
-                aria-pressed={
-                  key === (term.startsWith('/') ? '技能' : term.startsWith('>') ? '工具' : group)
-                }
+                aria-pressed={key === selectedGroup}
                 onClick={() => {
                   filter(key)
                   set((q) => q.replace(/^[/>]/, ''))
@@ -227,8 +225,8 @@ export function SearchAll() {
         {!busy && !rows.length && (
           <div className="ly-find-empty">
             <Search size={22} />
-            <strong>没有找到匹配的记录</strong>
-            <span>试试更短的词，或更换搜索范围。</span>
+            <strong>没有搜索结果</strong>
+            <span>换个关键词，或调整搜索范围。</span>
             {query.trim() && !current && (
               <button
                 className="btn sm"
@@ -237,7 +235,7 @@ export function SearchAll() {
                   newChat(query.trim())
                 }}
               >
-                把搜索内容带入新对话
+                用这段话新建对话
               </button>
             )}
           </div>

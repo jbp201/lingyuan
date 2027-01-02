@@ -1,14 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react'
 import { id, safeError, scope, show, threadById, ui, useData } from '../core/app'
-import { activate, directFlash, engine, inspectModels, useAccount } from '../core/models'
+import { saveProviderModels, directFlash, engine, inspectModels, useAccount } from '../core/models'
+import { savedServices } from '../core/provider-models'
 import { modelTarget, isModelTarget, pinModel } from '../core/quick-binding'
 import { useProjectChat } from '../core/project-chat'
 import type { DirectRoute, Protocol } from '../engine'
 import { Modal, IconButton, Spinner, errorCaption } from './primitives'
 import './api-setup.css'
+import MoreModels from './MoreModels'
+import './more-models.css'
 
 type Source = 'deepseek' | 'custom'
+type Draft = {
+  base: string
+  protocol: Protocol
+  model: string
+  title: string
+  key: string
+  available: string[]
+  extra: string[]
+  advanced: boolean
+}
 const protocols: Record<Protocol, string> = {
   chat: 'OpenAI · Chat Completions',
   responses: 'OpenAI · Responses',
@@ -39,7 +52,8 @@ export default function ApiSetup({
   const station = useAccount((s) => s.snapshot?.profile)
   const active = useData((s) => s.activeBinding)
   const saved = useData((s) => s.bindings)
-  const custom = saved.filter((b) => b.route.kind === 'custom')
+  const services = useMemo(() => savedServices(saved), [saved])
+  const custom = services.map((s) => s.entry)
   const [previous, select] = useState('')
   const old = custom.find((b) => b.id === previous)
   const [slot, renewSlot] = useState(id)
@@ -50,6 +64,9 @@ export default function ApiSetup({
   const [key, enter] = useState('')
   const [reveal, showKey] = useState(false)
   const [available, list] = useState<string[]>([])
+  const [extra, setExtra] = useState<string[]>([])
+  const drafts = useRef(new Map<string, Draft>())
+  const lastService = useRef('')
   const [savedKey, foundKey] = useState(false)
   const [checking, work] = useState<'list' | 'save'>()
   const [message, fail] = useState('')
@@ -78,14 +95,18 @@ export default function ApiSetup({
   }
   useEffect(() => {
     mounted.current = true
+    const mask = () => showKey(false)
     const dispose = () => {
       mounted.current = false
+      drafts.current.clear()
       stop()
     }
     window.addEventListener('lingyuan:scope-leave', dispose)
+    window.addEventListener('blur', mask)
     return () => {
       dispose()
       window.removeEventListener('lingyuan:scope-leave', dispose)
+      window.removeEventListener('blur', mask)
     }
   }, [mounted])
   useEffect(() => {
@@ -93,7 +114,7 @@ export default function ApiSetup({
     foundKey(false)
     if (official || unchanged) {
       const savedRoute = official ? directFlash : old?.route
-      if (savedRoute && savedRoute.kind !== 'station')
+      if (savedRoute)
         void engine
           .hasApiKey(savedRoute)
           .then((ok) => {
@@ -105,32 +126,51 @@ export default function ApiSetup({
       alive = false
     }
   }, [official, previous, unchanged])
-  const reset = () => {
+  const clearList = () => {
+    list([])
+    setExtra([])
+    expand(false)
+    fail('')
+  }
+  const selectModel = (name: string) => {
+    choose(name)
+    expand(false)
+    setExtra((items) => items.filter((x) => x !== name))
+    fail('')
+  }
+  function change(next: Source, bind = next === 'custom' ? lastService.current : '') {
+    if (checking === 'save') return
+    // Form-local only. Switching tabs cannot send an unfinished key to another service.
+    drafts.current.set(type + ':' + previous, {
+      base,
+      protocol,
+      model,
+      title,
+      key,
+      available,
+      extra,
+      advanced,
+    })
+    if (next === 'custom') lastService.current = bind
     stop()
     work(undefined)
-    fail('')
-    list([])
-    enter('')
+    clearList()
     showKey(false)
     foundKey(false)
-    expand(false)
     renewSlot(id())
-  }
-  function change(next: Source, bind = '') {
-    reset()
     select(bind)
     pick(next)
-    const b = custom.find((s) => s.id === bind)
-    if (b?.route.kind === 'custom') {
-      address(b.route.baseUrl)
-      changeProtocol(b.route.protocol)
-      choose(b.route.model)
-      rename(b.name)
-    } else {
-      address('')
-      changeProtocol('chat')
-      choose(next === 'deepseek' ? directFlash.model : '')
-      rename('')
+    const previousForm = drafts.current.get(next + ':' + bind)
+    const b = next === 'custom' ? custom.find((s) => s.id === bind) : undefined
+    address(previousForm?.base ?? b?.route.baseUrl ?? '')
+    changeProtocol(previousForm?.protocol ?? b?.route.protocol ?? 'chat')
+    choose(previousForm?.model ?? b?.route.model ?? (next === 'deepseek' ? directFlash.model : ''))
+    rename(previousForm?.title ?? '')
+    enter(previousForm?.key ?? '')
+    if (previousForm) {
+      list(previousForm.available)
+      setExtra(previousForm.extra)
+      expand(previousForm.advanced)
     }
   }
   async function run(op: 'list' | 'save') {
@@ -147,16 +187,19 @@ export default function ApiSetup({
       if (!value && !hasKey) throw Error('填写 API 密钥。')
       if (op === 'save' && !route.model) throw Error('填写模型 ID，或从列表中选择。')
       if (op === 'list' || (official && !available.length)) {
-        const result = value
+        const models = value
           ? await inspectModels(route, value, ctrl.signal)
           : await engine.listModels(route, ctrl.signal)
         if (!current()) return
+        const result = [...new Set(models.map((n) => n.trim()).filter(Boolean))]
         if (!result.length)
           throw Error(official ? '没有可用模型。' : '没有返回模型列表，请手动填写模型 ID。')
         list(result)
-        expand(false)
+        const currentModel = route.model
+        setExtra((items) => items.filter((n) => result.includes(n) && n !== currentModel))
+        expand(!official && !!currentModel && !result.includes(currentModel))
         if (op === 'list') {
-          if (!route.model || (official && !result.includes(route.model))) choose(result[0])
+          if (!currentModel || (official && !result.includes(currentModel))) selectModel(result[0])
           return
         }
         if (!result.includes(route.model))
@@ -168,13 +211,14 @@ export default function ApiSetup({
       if (value) await engine.setApiKey(route, value)
       if (!current()) return
       if (target && !isModelTarget(target)) throw Error('对话已切换，请重新选择模型。')
-      const name =
-        title.trim() ||
-        (official ? 'DeepSeek · ' + route.model : new URL(base.trim()).hostname + ' · ' + route.model)
-      const b = activate(name, route, global)
+      const others = extra.filter((n) => available.includes(n) && n !== route.model)
+      const b = saveProviderModels(route, title, others, global)
       if (target) pinModel(target, b.id)
     } catch (e) {
-      if (current()) fail(safeError(e))
+      if (current()) {
+        if (op === 'list') clearList()
+        fail(safeError(e))
+      }
     } finally {
       if (current()) {
         controller.current = undefined
@@ -244,6 +288,7 @@ export default function ApiSetup({
           <button
             type="button"
             aria-pressed={official}
+            disabled={checking === 'save'}
             onClick={() => {
               if (!official) change('deepseek')
             }}
@@ -253,6 +298,7 @@ export default function ApiSetup({
           <button
             type="button"
             aria-pressed={!official}
+            disabled={checking === 'save'}
             onClick={() => {
               if (official) change('custom')
             }}
@@ -266,18 +312,20 @@ export default function ApiSetup({
           </p>
         ) : (
           <>
-            {custom.length > 0 && (
+            {services.length > 0 && (
               <label>
                 服务
                 <select
                   className="input"
                   value={previous}
+                  disabled={checking === 'save'}
                   onChange={(e) => change('custom', e.target.value)}
                 >
                   <option value="">添加新服务</option>
-                  {custom.map((item) => (
+                  {services.map(({ entry: item, count }) => (
                     <option value={item.id} key={item.id}>
                       {item.name}
+                      {count > 1 ? ' · ' + count + ' 个模型' : ''}
                     </option>
                   ))}
                 </select>
@@ -305,10 +353,8 @@ export default function ApiSetup({
                     changeProtocol(
                       suffix === 'messages' ? 'anthropic' : suffix === 'responses' ? 'responses' : 'chat',
                     )
-                  if (base && key) enter('')
-                  list([])
-                  expand(false)
-                  fail('')
+                  if (base.trim() && key && (endpoint?.[1] ?? raw).trim() !== base.trim()) enter('')
+                  clearList()
                   showKey(false)
                 }}
               />
@@ -321,8 +367,7 @@ export default function ApiSetup({
                 disabled={busy}
                 onChange={(e) => {
                   changeProtocol(e.target.value as Protocol)
-                  list([])
-                  fail('')
+                  clearList()
                 }}
               >
                 {Object.entries(protocols).map(([k, v]) => (
@@ -336,7 +381,12 @@ export default function ApiSetup({
         )}
         <div>
           <label htmlFor="ly-api-secret">API 密钥</label>
-          <div className="secret">
+          <div
+            className="secret"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) showKey(false)
+            }}
+          >
             <input
               id="ly-api-secret"
               className="input"
@@ -350,8 +400,7 @@ export default function ApiSetup({
               onChange={(e) => {
                 enter(e.target.value)
                 showKey(false)
-                list([])
-                fail('')
+                clearList()
               }}
             />
             {key && (
@@ -390,7 +439,7 @@ export default function ApiSetup({
                 if (e.target.value === '') {
                   expand(true)
                   choose('')
-                } else choose(e.target.value)
+                } else selectModel(e.target.value)
                 fail('')
               }}
             >
@@ -424,9 +473,18 @@ export default function ApiSetup({
           {available.length > 0 && (
             <p className="ly-api-ready" role="status">
               <Check size={15} />
-              已连接 · {available.length} 个模型
+              已读取 {available.length} 个模型
             </p>
           )}
+          <MoreModels
+            key={slot}
+            items={available}
+            active={route.model}
+            selected={extra}
+            busy={busy}
+            choose={selectModel}
+            change={setExtra}
+          />
         </div>
         {!official && (
           <details className="ly-api-naming">
@@ -438,7 +496,11 @@ export default function ApiSetup({
               onChange={(e) => rename(e.target.value)}
               disabled={busy}
               maxLength={64}
-              placeholder="默认使用域名和模型 ID"
+              placeholder={
+                old?.route.model === route.model && unchanged && !key.trim()
+                  ? old.name
+                  : '默认使用域名和模型 ID'
+              }
             />
           </details>
         )}

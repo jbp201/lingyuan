@@ -18,6 +18,7 @@ import { deviceScope, readData, writeData } from './storage'
 import type { Binding } from './types'
 import { capture, updateBudget } from './receipts'
 import { usageRefresh } from './usage-refresh'
+import { providerRows } from './provider-models'
 
 const slot = (key: string) => (key === 'ly.station' ? key : scope() + '.' + key)
 const base = createEngine({
@@ -131,6 +132,20 @@ export function useBinding() {
 }
 export const providerName = (route: Route) =>
   route.kind === 'station' ? route.group : route.kind === 'deepseek' ? 'DeepSeek' : '自定义'
+export function saveProviderModels(
+  route: DirectRoute,
+  name: string,
+  other: string[],
+  makeDefault: boolean,
+) {
+  const { primary, bindings, count } = providerRows(data().bindings, route, name, other, id)
+  update((s) => ({ bindings, activeBinding: makeDefault ? primary.id : s.activeBinding }))
+  show({ activeDialog: undefined })
+  toast(
+    count > 1 ? '已保存 ' + count + ' 个模型，正在使用 ' + primary.route.model : '已使用 ' + primary.name,
+  )
+  return primary
+}
 export function activate(name: string, route: Route, makeDefault = true) {
   const same = data().bindings.find((b) => JSON.stringify(b.route) === JSON.stringify(route))
   const entry: Binding = {

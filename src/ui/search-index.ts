@@ -8,6 +8,7 @@ import {
   FileText,
   Folder,
   Globe2,
+  KeyRound,
   MessageSquare,
   Network,
   NotebookPen,
@@ -57,6 +58,11 @@ export const groups = [
   '工具',
 ] as const
 export type Group = (typeof groups)[number]
+export function searchGroup(query: string, group: Group): Group {
+  const q = query.trimStart()
+  if (q.startsWith('>') || /^\/api\s*$/i.test(q)) return '工具'
+  return q.startsWith('/') ? '技能' : group
+}
 export type Result = {
   key: string
   homeKey?: string
@@ -83,7 +89,7 @@ const hints: Record<string, string> = {
   usage: '开销 账单 预算 token 费用 明细 日志',
   organize: '分类 去重 重命名 压缩 文件清单 报销',
   link: '连接 安卓 手机 电脑 配对 扫码 内网 远程 接力 收件箱 发送文件',
-  models: 'deepseek 模型配置 供应商 分组 切换 令牌 token',
+  models: 'deepseek 模型配置 供应商 分组 切换 令牌 token 模型管理 已保存的模型 默认模型',
   python: 'csv 数据分析 numpy pandas 统计 代码 画图',
   creative: '3d glb obj 建模 渲染 设计 游戏',
   board: '白板 思维导图 流程图 甘特图 画布',
@@ -113,6 +119,16 @@ export function baseIndex(): Result[] {
       note: 'Ctrl + N',
       icon: SquarePen,
       open: () => newChat(),
+    },
+    {
+      key: 'connect-api',
+      title: '第三方 API',
+      group: '工具',
+      note: '添加 DeepSeek 或自定义接口',
+      icon: KeyRound,
+      words:
+        '添加 API 密钥 API Key apikey 接口地址 base url 自定义 API 自定义模型 第三方模型 三方接口 第三方接口 DeepSeek API 直连 中转站 服务商 模型配置 openai anthropic',
+      open: () => show({ activeDialog: 'api' }),
     },
     {
       key: 'todo',
@@ -352,13 +368,18 @@ export function find(
   threads: Thread[],
 ) {
   const q = query.trim()
-  const group = within ? '对话' : q.startsWith('/') ? '技能' : q.startsWith('>') ? '工具' : filter
+  const group = within ? '对话' : searchGroup(q, filter)
   const text = compare((within ? q : q.replace(/^[/>]/, '')).trim())
   const words = text ? text.split(/\s+/).slice(0, 12) : []
   const found: { item: Result; score: number }[] = []
   for (const item of base) {
     if (group !== '全部' && item.group !== group) continue
-    const score = match(item.title, words, item.words, item.body)
+    const api =
+      item.key === 'connect-api' &&
+      /^(?:(?:添加|配置|第三方|自定义|deepseek)?\s*api(?:\s*key)?|密钥|deepseek|自定义接口|中转站|第三方模型|三方api)$/iu.test(
+        text,
+      )
+    const score = api ? 105 : match(item.title, words, item.words, item.body)
     if (score)
       found.push({
         item:
