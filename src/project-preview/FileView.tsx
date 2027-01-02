@@ -343,7 +343,7 @@ export default function FileView({
   const excerpt = selection?.display || (area && selected ? doc.text.slice(area.from, area.to) : '')
   function start() {
     // A highlighted line is a location, not permission to replace it on
-    // the next keystroke. Keep exact single-line text selections only.
+    // the next keystroke. Only preserve actual text selections and hits.
     const anchor =
       area && selection?.kind !== 'selection' && selection?.kind !== 'hit'
         ? doc.area(area.from, area.from)

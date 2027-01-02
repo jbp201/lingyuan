@@ -49,9 +49,11 @@ export function cursor(ctx: Context, path: string): Position | undefined {
 export class EditBook {
   cache = new Map<string, EditorSnapshot>()
   private readonly places = new Map<string, Mark>()
+  private readonly merges = new Map<string, { next: BufferTab; undo: () => void }>()
   private active?: { path: string; invoke: (method: 'save' | 'refresh') => void }
 
   mark(tab: BufferTab, position?: Position) {
+    if (this.merges.get(tab.path)?.next !== tab) this.merges.delete(tab.path)
     this.cache.delete(tab.path)
     this.places.set(tab.path, { stamp: bufferStamp(tab), cursor: position, editing: true })
   }
@@ -66,7 +68,16 @@ export class EditBook {
   }
   forget(path: string) {
     this.cache.delete(path)
+    this.merges.delete(path)
     this.places.delete(path)
+  }
+  merged(change: { next: BufferTab; undo: () => void }) {
+    this.reset(change.next.path)
+    this.merges.set(change.next.path, change)
+  }
+  undoMerge(tab: BufferTab) {
+    const change = this.merges.get(tab.path)
+    return change?.next === tab ? change.undo : undefined
   }
   reset(path: string) {
     // The outgoing editor will still cache its last state in its layout
@@ -95,6 +106,7 @@ export class EditBook {
   }
   clear() {
     this.places.clear()
+    this.merges.clear()
     this.cache.clear()
     this.active = undefined
   }
@@ -157,7 +169,7 @@ export async function activateEditor(
           path,
           line: area.lines.from,
           column: area.column,
-          length: area.lines.from === area.lines.to ? area.to - area.from : 0,
+          length: area.to - area.from,
         }
       : record && book.cache.has(path)
         ? undefined

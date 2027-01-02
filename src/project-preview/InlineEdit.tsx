@@ -60,6 +60,7 @@ export default function InlineEdit({
   const [target, aim] = useState(entry.target)
   const [review, examine] = useState<Review>()
   const [contrast, compare] = useState<Comparison>()
+  const comparing = useRef<Comparison | undefined>(undefined)
   const [conflict, warn] = useState<Conflict>()
   const [notice, message] = useState<{ stamp: number; text: string }>()
   const status = notice?.stamp === bufferStamp(tab) ? notice.text : ''
@@ -74,8 +75,17 @@ export default function InlineEdit({
   const here = useRef(false)
   const locked = busy || running || !visible || !!review || !!contrast
   const point = cursor(ctx, path)
+  const selection = work.codeSelection
+  const lastLine = selection && selection.toLine - (selection.toColumn === 1 ? 1 : 0)
+  const undoMerge = book.undoMerge(tab)
   const ask = access !== 'write'
   const save = useCallback(() => book.request(path), [book, path])
+  useLayoutEffect(() => {
+    comparing.current = visible ? contrast : undefined
+    return () => {
+      comparing.current = undefined
+    }
+  }, [contrast, visible])
   useLayoutEffect(() => {
     here.current = visible
     if (!visible) {
@@ -295,7 +305,54 @@ export default function InlineEdit({
     if (!signal) throw Error('此文件已关闭。')
     await authorized(signal)
     signal.throwIfAborted()
+    confirmCurrent(data)
+  }
+  function confirmCurrent(data: Comparison) {
+    if (comparing.current !== data) throw Error('比较已结束，请重新核对。')
     writeReady(data.tab, access)
+  }
+  async function recheck(data: Comparison) {
+    await verified(data)
+    const file = await work.read(path, project.lease)
+    confirmCurrent(data)
+    checkId.current++
+    if (file.version === data.tab.base?.version) {
+      warn(undefined)
+      compare(undefined)
+      say('文件已恢复到原版本，草稿仍保留。')
+    } else {
+      warn('changed')
+      compare({ tab: data.tab, saved: file })
+    }
+  }
+  async function reconcile(data: Comparison, text: string, line: number) {
+    if (!data.saved || data.unavailable) throw Error('请重新核对当前文件。')
+    await verified(data)
+    const change = await work.reconcileDraft(project.lease, data.tab, data.saved, text, () =>
+      confirmCurrent(data),
+    )
+    book.merged(change)
+    checkId.current++
+    warn(undefined)
+    aim({ path, line, column: 1 })
+  }
+  function revertMerge() {
+    if (!undoMerge || locked) return
+    void run(
+      '核对草稿',
+      async (signal) => {
+        await authorized(signal)
+        signal.throwIfAborted()
+        writeReady(tab, access)
+        if (book.undoMerge(tab) !== undoMerge) throw Error('草稿已经变化，请重新比较。')
+        undoMerge()
+        book.reset(path)
+        checkId.current++
+        warn('changed')
+        aim({ path, line: 1, column: 1 })
+      },
+      path,
+    )
   }
   async function restore(data: Comparison) {
     await verified(data)
@@ -307,7 +364,7 @@ export default function InlineEdit({
       return
     }
     await work.openFile(path, 0, 1, true, 0, undefined, (file) => {
-      writeReady(data.tab, access)
+      confirmCurrent(data)
       if (file.path !== path || file.version !== original.version || file.text !== original.text)
         throw Error('已保存的文件又有变化。草稿未删除，请重新比较。')
       return true
@@ -388,6 +445,14 @@ export default function InlineEdit({
         )}
         <IconButton label="在编程台继续编辑" icon={Code2} size={16} disabled={busy} onClick={desk} />
       </header>
+      {undoMerge && (
+        <div className="lypf-edit-notice lypf-edit-merged" role="status">
+          <span>{modified ? '草稿已更新，尚未保存。' : '已与保存版一致，文件未改写。'}</span>
+          <button className="text-btn" type="button" disabled={locked} onClick={revertMerge}>
+            撤销合并
+          </button>
+        </div>
+      )}
       {conflict ? (
         <div className="lypf-warn" role="alert">
           {conflict === 'changed' ? '项目中有其他版本，已暂停保存。' : '无法读取已保存版，当前内容仍保留。'}
@@ -396,6 +461,7 @@ export default function InlineEdit({
           </button>
         </div>
       ) : (
+        !undoMerge &&
         status && (
           <div className="lypf-edit-notice" role="status">
             {status}
@@ -420,7 +486,13 @@ export default function InlineEdit({
           disabled={busy}
           onClick={() => editorControl(mount.current, 'Mod-Alt-g')}
         >
-          <b>{point ? '第 ' + point.line + ' 行 · ' + point.column + ' 列' : '编辑中'}</b>
+          <b>
+            {point && lastLine && lastLine > point.line
+              ? '选区 · 第 ' + point.line + '–' + lastLine + ' 行'
+              : point
+                ? '第 ' + point.line + ' 行 · ' + point.column + ' 列'
+                : '编辑中'}
+          </b>
           <small>
             {access === 'write' ? '直接改' : '先确认'} ·{' '}
             {tab.base ? tab.base.eol.toUpperCase() + (tab.base.bom ? ' · BOM' : '') : '新文件'}
@@ -476,6 +548,11 @@ export default function InlineEdit({
               : undefined
           }
           restore={contrast.unavailable ? undefined : () => restore(contrast)}
+          merge={{
+            desktop: project.kind === 'desktop',
+            refresh: () => recheck(contrast),
+            apply: (text, line) => reconcile(contrast, text, line),
+          }}
         />
       )}
     </section>

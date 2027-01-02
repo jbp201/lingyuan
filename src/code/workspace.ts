@@ -1083,6 +1083,60 @@ export class CodeWorkspace {
     }
     this.#set({ active: path, target: line > 0 ? { path, line, column, length } : undefined, error: '' })
   }
+  /** Replace the base and editor text together. No intermediate clean tab is
+   * exposed to draft persistence. Saving still goes through prepare/apply. */
+  async reconcileDraft(
+    lease: string,
+    draft: BufferTab,
+    saved: FileSnapshot,
+    text: string,
+    check: () => void,
+  ) {
+    const path = relativeName(draft.path)
+    const ready = (expected: BufferTab) => {
+      this.assertCurrent(lease)
+      if (
+        this.#disposed ||
+        this.#opening ||
+        this.#state.writing ||
+        this.#state.running ||
+        this.active !== expected ||
+        this.#state.draftBatch?.entries.some(({ next }) => next.path === path)
+      )
+        throw Error('草稿或项目已变化，请重新核对。')
+    }
+    const replace = (current: BufferTab, next: BufferTab) => {
+      ready(current)
+      this.#focus++
+      this.#range = undefined
+      this.#selection = ''
+      this.#set({
+        tabs: this.#state.tabs.map((item) => (item === current ? next : item)),
+        target: undefined,
+      })
+    }
+    ready(draft)
+    check()
+    if (!draft.base || !dirty(draft) || draft.base.path !== path || saved.path !== path)
+      throw Error('请重新打开原文件核对草稿。')
+    validateText(text)
+    sourceBytes(text, saved)
+    const focus = this.#focus
+    const latest = await this.read(path, lease)
+    check()
+    if (
+      this.#focus !== focus ||
+      latest.path !== path ||
+      latest.version !== saved.version ||
+      latest.text !== saved.text ||
+      latest.eol !== saved.eol ||
+      latest.bom !== saved.bom
+    )
+      throw Error('文件又有变化。草稿已保留，请重新比较。')
+    const next = { path, base: latest, text }
+    replace(draft, next)
+    return { next, undo: () => replace(next, draft) }
+  }
   newFile(input: string) {
     const path = relativeName(input.trim())
     this.#lease()

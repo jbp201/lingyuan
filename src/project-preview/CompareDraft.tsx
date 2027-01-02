@@ -6,6 +6,7 @@ import { DiffView } from '../code/DiffView'
 import { fileDiff } from '../code/patch'
 import { dirty } from '../code/workspace'
 import type { Comparison } from './inline'
+import MergeDraft, { type MergeActions } from './MergeDraft'
 import '../code/code.css'
 import './inline.css'
 
@@ -14,12 +15,14 @@ type Props = {
   close: () => void
   copy?: () => Promise<void>
   restore?: () => Promise<void>
+  merge?: MergeActions
 }
-export default function CompareDraft({ data, close, copy, restore }: Props) {
+export default function CompareDraft({ data, close, copy, restore, merge }: Props) {
   const { tab, saved } = data
   const [busy, hold] = useState(false)
   const [error, issue] = useState('')
   const [copied, mark] = useState(false)
+  const [merging, combine] = useState(false)
   const changed = !!saved && saved.version !== tab.base?.version
   const patch = useMemo(
     () =>
@@ -48,6 +51,19 @@ export default function CompareDraft({ data, close, copy, restore }: Props) {
     }
   }
   const draft = dirty(tab)
+  const canMerge = !!(merge && restore && draft && tab.base && saved && changed)
+  if (merging && canMerge && saved && tab.base && merge)
+    return (
+      <MergeDraft
+        key={saved.version}
+        base={tab.base.text}
+        mine={tab.text}
+        saved={saved}
+        {...merge}
+        back={() => combine(false)}
+        close={close}
+      />
+    )
   const label = !saved ? '放弃新文件草稿' : draft ? '放弃草稿并载入此版' : '载入此版'
   return (
     <Modal
@@ -79,6 +95,11 @@ export default function CompareDraft({ data, close, copy, restore }: Props) {
               {label}
             </button>
           )}
+          {canMerge && (
+            <button className="btn primary" type="button" disabled={busy} onClick={() => combine(true)}>
+              合并修改
+            </button>
+          )}
         </>
       }
     >
@@ -88,7 +109,9 @@ export default function CompareDraft({ data, close, copy, restore }: Props) {
       </div>
       {restore && draft && (
         <p className="footnote">
-          放弃会清除编程台共用的这份草稿，不会改写项目文件。可先复制需要保留的内容。
+          {canMerge
+            ? '选「合并修改」可保留两边的改动。放弃草稿会同时清除编程台里的修改。'
+            : '放弃会清除编程台共用的这份草稿，不会改写项目文件。可先复制需要保留的内容。'}
         </p>
       )}
       {data.unavailable && (

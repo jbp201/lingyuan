@@ -309,11 +309,14 @@ export function Editor({
     const line = view.state.doc.line(Math.min(Math.max(1, target.line), view.state.doc.lines))
     const offset = Math.min(line.to, line.from + Math.max(0, target.column - 1))
     view.dispatch({
-      selection: { anchor: offset, head: Math.min(line.to, offset + (target.length ?? 0)) },
+      selection: {
+        anchor: offset,
+        head: Math.min(singleFile ? view.state.doc.length : line.to, offset + (target.length ?? 0)),
+      },
       effects: EditorView.scrollIntoView(offset, { y: 'center' }),
     })
     view.focus()
-  }, [target, path])
+  }, [target, path, singleFile])
   function apply(action: (view: EditorView) => unknown) {
     const view = instance.current
     if (!view) return

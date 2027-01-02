@@ -1,0 +1,150 @@
+.lypf-edit-merged,
+.lypf-merge-top,
+.lypf-merge-tools,
+.lypf-merge-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.lypf-edit-merged .text-btn,
+.lypf-merge .text-btn {
+  font-size: 13px;
+  min-height: 32px;
+}
+.lypf-merge-top {
+  outline: none;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.lypf-merge-top span {
+  display: inline-flex;
+  gap: 16px;
+}
+.lypf-merge-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.lypf-merge-options > div {
+  min-width: 0;
+  padding: 0 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.lypf-merge-options > div[data-picked='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lypf-merge-options button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 40px;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 550;
+}
+.lypf-merge button[aria-pressed='true'],
+.lypf-merge-options button:hover {
+  color: var(--accent);
+}
+.lypf-merge pre,
+.lypf-merge textarea {
+  max-height: min(24dvh, 220px);
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  white-space: pre-wrap;
+  font: 13px/1.65 var(--mono);
+  color: var(--text);
+  user-select: text;
+  margin: 0 0 8px;
+}
+.lypf-merge small,
+.lypf-merge .footnote {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.lypf-merge-tools {
+  align-items: flex-start;
+  margin: 8px 0;
+}
+.lypf-merge-tools details {
+  flex: 1;
+  min-width: 0;
+}
+.lypf-merge-tools details[open] {
+  flex-basis: 100%;
+}
+.lypf-merge-tools mark {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.lypf-merge details {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lypf-merge summary {
+  line-height: 32px;
+  cursor: pointer;
+}
+.lypf-merge-manual {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.lypf-merge textarea {
+  width: 100%;
+  min-height: 88px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  border-radius: 8px;
+  margin: 0;
+}
+.lypf-merge-info {
+  margin-top: 8px;
+}
+.lypf-merge-info p {
+  line-height: 1.6;
+  margin: 0;
+}
+.lypf-merge-switch {
+  width: fit-content;
+  padding: 3px;
+  gap: 3px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.lypf-merge-switch button {
+  font-size: 13px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.lypf-merge-switch button[aria-pressed='true'] {
+  background: var(--surface);
+}
+@media (max-width: 650px) {
+  .lypf-merge-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .lypf-merge pre {
+    max-height: 14dvh;
+  }
+  .lypf-merge .text-btn,
+  .lypf-merge-switch button {
+    min-height: 40px;
+  }
+  .lypf-merge summary {
+    line-height: 40px;
+  }
+}
