@@ -177,6 +177,52 @@ export function taskHint(input: string): TaskHint {
   }
 }
 
+const withoutCode = (prompt: string) =>
+  prompt
+    .slice(0, 4800)
+    .normalize('NFKC')
+    .replace(/[\x60]{3}[\s\S]*?(?:[\x60]{3}|$)/gu, ' ')
+const noTools =
+  /(?:不要|不用|不准|不许|请勿|无需|别|禁止|不能|不必|不可以|不允许)(?:再|自动|调用|使用|动用|借助|通过|用|任何|本机|内置|的|\s){0,8}工具(?!箱|栏|人|包|类)|\b(?:do not|don't|never|without|no)\s+(?:call(?:ing)?\s+|us(?:e|ing)\s+|any\s+|the\s+|a\s+|local\s+){0,5}tools?\b/iu
+
+// “只回数字” describes the answer, not how to compute it. Keep a narrow
+// set of local utilities when the user explicitly asks for a verified answer.
+function requestedUtilities(prompt: string, hint: TaskHint) {
+  if (
+    !hint.explain ||
+    hint.schedule ||
+    hint.notes ||
+    hint.research ||
+    wantsTeam(prompt) ||
+    wantsRecall(prompt)
+  )
+    return
+  const text = withoutCode(prompt)
+  if (advicePattern.test(text) || /(?:如何|怎样|怎么)\s*(?:使用|调用|用)|\bhow to use\b/iu.test(text))
+    return
+  if (
+    /(?:不要|别|请勿|无需|不用|禁止|不许|不必|不能)\s*(?:再|调用|使用|动用|借助|任何|本机|内置|外部|的|\s){0,8}(?:工具|计算器|核算|计算|读取时间)|\b(?:do not|don't|without|no|never)\s+(?:call(?:ing)?\s+|us(?:e|ing)\s+|any\s+|the\s+|a\s+|local\s+)*(?:calculator|tools?|calculate|local_time)\b/iu.test(
+      text,
+    )
+  )
+    return
+  const calculate =
+    /(?:调用|使用|用|通过|借助)(?:一下|内置|本机|本地|的|自带|数值|\s){0,5}(?:计算器|计算工具|核算工具|算术工具|calculate\b)|\b(?:use|call|run)\s+(?:the\s+)?(?:calculator|calculate|arithmetic tool)\b/iu.test(
+      text,
+    )
+  const clock =
+    /(?:调用|使用|用|读取|查一下|核对)(?:一下|系统|本机|设备|当地|内置|当前|本地|的|\s){0,6}(?:时间工具|时钟|local_time\b)|(?:读取|查询|核对)(?:当前|这台|的|\s){0,3}(?:设备|系统|本机)(?:当前|的|\s){0,3}(?:日期|时间|时区)|\b(?:use|call)\s+(?:the\s+)?local_time\b/iu.test(
+      text,
+    )
+  if (calculate || clock)
+    return new Set([
+      'ask_user',
+      'read_material',
+      ...(calculate ? ['calculate'] : []),
+      ...(clock ? ['local_time'] : []),
+    ])
+}
+
 export function modeForDraft(
   input: { mode: ComposerMode; draft: string; attachments: Attachment[]; web?: WebMode; skillId?: string },
   workspace: boolean,
@@ -184,6 +230,7 @@ export function modeForDraft(
 ): Mode {
   if (input.mode !== 'auto') return input.mode
   if (input.web && input.web !== 'off') return 'chat'
+  if (noTools.test(withoutCode(input.draft))) return 'chat'
   if (
     input.attachments.some((a) => a.analysis || a.work || a.sourceVersion || a.onDemand) ||
     computer ||
@@ -203,6 +250,7 @@ export function modeForDraft(
   // Let the model decide on ambiguous follow-ups. Only a user action can grant
   // the active project, desktop window, or local resources to a tool.
   const hint = taskHint(prompt)
+  if (requestedUtilities(prompt, hint)) return 'execute'
   return hint.explain && !hint.schedule && !hint.research && !hint.notes ? 'chat' : 'execute'
 }
 
@@ -216,6 +264,8 @@ export function autoPalette(tools: Tool[], turn: ChatEntry, hasWorkspace: boolea
   )
     return tools
   const h = taskHint(turn.text)
+  const utilities = !hasWorkspace && !turn.windowTask && !turn.goal && requestedUtilities(turn.text, h)
+  if (utilities) return tools.filter((tool) => tool.risk === 'read' && utilities.has(tool.name))
   const role = turn.skill ?? ''
   const names = new Set([
     'ask_user',
