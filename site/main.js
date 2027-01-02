@@ -7,6 +7,9 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  findSteps:{"title":"查找对话中的\n工具调用","text":"在「对话」里选「工具调用」。点搜索结果，回到当时的操作。","type":"查找　模型　技能","alt":"按操作摘要和工具名称查找原对话","article":"getting-started","asset":"find-model-step.png"},
+  mergeDrafts:{"title":"同一处改了两次，\n自己选保留哪版。","text":"文件在别处改过时，可对照草稿和磁盘上的内容。更新草稿后，保存才会改写文件。","type":"文件　合并　冲突","alt":"项目侧栏比较两份对同一行代码的修改","article":"project-preview","asset":"merge-project-draft.png"},
+  resumeMobile:{"title":"手机上的草稿，\n点一下继续写。","text":"未发的消息和附件可从首页恢复。要找更早的内容，点右侧的「草稿」。","type":"手机　草稿　附件","alt":"手机首页的继续编辑和草稿箱入口","article":"getting-started","asset":"resume-mobile-draft.png"},
   apiFlash:{"title":"粘贴密钥，\n连接 DeepSeek。","text":"从输入框打开「添加 API」，默认使用 deepseek-flash。已有模型时，点模型名即可添加。","type":"API　密钥　模型","alt":"新对话的 DeepSeek API 设置，默认 deepseek-flash","article":"accounts","asset":"direct-deepseek-api.png"},
   customProvider:{"title":"填好地址，\n选择模型。","text":"选择服务商使用的协议，读取可用模型。没有返回列表时，也可以直接填写模型 ID。","type":"自定义　协议　接口","alt":"手机深色模式下的自定义 API 表单","article":"accounts","asset":"custom-api-select.png"},
   coastRide:{"title":"从一句话，\n画到会动的作品。","text":"这是用 Astra 实测生成的 SVG 画面。打开文件预览可以暂停、定位和查看源码。确认后再决定是否写入当前项目。","type":"SVG　动画　鹈鹕","alt":"白鹈鹕系着红围巾骑车经过海岸，截自灵元生成的 SVG 动画","article":"svg-animation","asset":"coast-ride.png"},
@@ -174,7 +177,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['apiFlash','coastRide','chooseTarget','offerBundle','trackedWord','moduleCheck','compactTalk'])
+const highlights=new Set(['findSteps','mergeDrafts','apiFlash','coastRide','offerBundle','trackedWord','resumeMobile'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

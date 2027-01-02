@@ -30,6 +30,16 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.22 的模型、搜索与文件编辑
+
+参考 [Harness 的服务模型列表](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-settings-models/src/client/ModelListEditor.tsx)和[密钥输入](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-settings-models/src/client/ApiKeyInput.tsx)。灵元按凭据和地址区分服务，多选只影响模型列表，当前对话只使用一个模型。修改地址不会把原密钥交给新地址。
+
+对照 [Harness 的会话字段提取](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/session-search/session-search-sqlite/src/extract.ts)，灵元在本机按消息对象缓存工具摘要，搜索命中后按消息 ID 与步骤序号定位。原始工具结果不入索引，只有手动选择「思考记录」才会查找模型显示过的思考文字。
+
+任务状态参考 [Harness 对话界面的中文文本](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-chat/src/client/locale.ts)和[操作审批](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-approval/src/client/ApprovalCard.tsx)。准备、执行和收到结果分开显示，未完成项可直接定位，不自动重试。
+
+[0.4.1-alpha.2 发布说明](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)列出侧栏编辑与保存。灵元原有侧栏编辑，本轮解决编辑过程中磁盘文件也发生变化的情况。草稿与磁盘内容都对照开始编辑时的版本，合并后仍由用户决定是否保存。
+
 ### 4.21 的模型入口
 
 参考 [DeepSeek Harness 的模型设置](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/docs/user/guide/providers.zh.md)和[设置界面的凭据管理](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-settings-models/README.zh.md)，灵元把账号登录和第三方 API 分开。官方接入默认使用 [DeepSeek 文档](https://api-docs.deepseek.com/zh-cn/)中的 `deepseek-flash`。自定义服务可直接录入模型 ID。
