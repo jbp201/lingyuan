@@ -7,25 +7,29 @@ type Help = { title: string; help: string; action?: Remedy }
 export const failureGuide = {
   login: { title: '灵元登录已失效', help: '重新登录原账号后再发送。', action: 'login' },
   key: {
-    title: '模型令牌不可用',
-    help: '核对令牌的状态、分组与模型范围，或换一个可用方案。',
+    title: '密钥或令牌不可用',
+    help: '用第三方 API 时请检查密钥。用灵元账号时请检查令牌和分组。',
     action: 'model',
   },
-  quota: { title: '可用额度不足', help: '核对余额和令牌限额，或选用其他可用方案。', action: 'model' },
+  quota: { title: '可用额度不足', help: '请核对余额和令牌限额，或切换模型。', action: 'model' },
   providerGroup: {
-    title: '模型服务的分组授权已变化',
-    help: '服务拒绝了当前密钥所属的专属分组。可切换其他已授权的分组或模型。若通过中转站使用，请让站点管理员核对上游渠道和分组。',
+    title: '当前密钥无法使用这个分组',
+    help: '可切换分组或模型。使用中转站时，请管理员核对上游渠道的分组授权。',
     action: 'model',
   },
-  denied: { title: '当前方案无权调用', help: '请检查分组、模型和令牌的访问范围。', action: 'model' },
+  denied: { title: '没有调用权限', help: '请检查分组、模型和令牌的访问范围。', action: 'model' },
   model: {
     title: '模型或接口不可用',
-    help: '换一个可用模型，或在管理方案中核对协议和服务地址。',
+    help: '请检查模型 ID、协议和服务地址，或切换模型。',
     action: 'model',
   },
-  tools: { title: '此接口不接受工具调用', help: '要让灵元实际操作，请换支持工具的方案。', action: 'model' },
+  tools: {
+    title: '此接口不接受工具调用',
+    help: '可切换到支持工具的模型。只想提问时，选「对话」即可。',
+    action: 'model',
+  },
   tokenRate: { title: '站点限制读取令牌', help: '本次问题还没有发给模型。稍后可以再次发送。' },
-  rate: { title: '请求过于频繁', help: '请稍后再发，或改用其他可用方案。', action: 'model' },
+  rate: { title: '请求过于频繁', help: '请稍后再发，或切换模型。', action: 'model' },
   upstream: { title: '模型服务暂时不可用', help: '请稍后再发，或换一个分组或模型。', action: 'model' },
   server: {
     title: '模型服务返回内部错误',
@@ -44,7 +48,12 @@ export const failureGuide = {
     action: 'usage',
   },
   empty: { title: '没有收到有效内容', help: '查看本次用量或切换模型后再试。', action: 'model' },
-  format: { title: '服务响应格式不符', help: '请在模型方案里核对接口地址和协议。', action: 'model' },
+  format: { title: '服务响应格式不符', help: '请核对接口地址和协议。', action: 'model' },
+  outputLimit: {
+    title: '服务不接受当前的输出上限',
+    help: '按服务商支持的范围调整输出上限，再发送。',
+    action: 'model',
+  },
   context: { title: '本次输入过长', help: '可以减少附件，或整理前文后再发。', action: 'context' },
   images: { title: '图片大小超出限制', help: '请减少图片数量或缩小图片后再发。' },
   imageScope: {
@@ -75,6 +84,19 @@ export type RunFailure = {
   retryAt?: number
   request?: string
   detail?: string
+  suggestedOutput?: number
+}
+
+/** A numeric suggestion from an explicit rejection. Never apply it or resend
+ * automatically. Ignore a context size, a price or the submitted value. */
+function rejectedOutput(message: string, requested?: number) {
+  if (!requested) return
+  const text = message.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu, '$1')
+  const exact = text.match(
+    /(?:\bmax[_ ](?:completion[_ ]|output[_ ])?tokens\b|最大输出(?:长度|令牌)?|输出上限)[:'"\s]*(?:(?:must be |valid )?(?:between \d{1,6} and |(?:less than or equal to|at most|up to|no more than) )|(?:cannot|must not) exceed |(?:不能超过|不得高于|最多为|至多|不能大于)\s*|(?:must be )?(?:in (?:the )?range )?\[\d{1,6},\s*)(\d{3,6})(?![.\d]\d|\d)/iu,
+  )
+  const n = Number(exact?.[1])
+  return Number.isInteger(n) && n >= 128 && n < requested && n <= 128000 ? n : undefined
 }
 
 function label(error: EngineError, sent: boolean): FailureKind | undefined {
@@ -117,6 +139,21 @@ function label(error: EngineError, sent: boolean): FailureKind | undefined {
   )
     return 'context'
   if (reason === 'invalid_api_key' || reason === 'authentication_error') return 'key'
+  if (
+    sent &&
+    code === 'provider' &&
+    (status === 400 || status === 422) &&
+    (/^(?:max_tokens_exceeded|max_output_tokens_exceeded|max_completion_tokens_exceeded)$/iu.test(
+      reason ?? '',
+    ) ||
+      (/\bmax[_ ](?:completion[_ ]|output[_ ])?tokens\b|输出上限|最大输出(?:长度|令牌)/iu.test(
+        error.message,
+      ) &&
+        /(?:too (?:big|large|high|small|low)|must be|at most|no more than|exceed|greater than|between|out of range|less than|range of|超过|至多|小于|大于|应在|必须|介于|超出)/iu.test(
+          error.message,
+        )))
+  )
+    return 'outputLimit'
   if (reason === 'permission_denied') return 'denied'
   if (
     reason === 'no_available_channel' ||
@@ -201,6 +238,9 @@ export function explainFailure(
     kind,
     during: sent ? 'model' : 'setup',
     http: http && http >= 400 && http <= 599 ? http : undefined,
+    ...(kind === 'outputLimit'
+      ? { suggestedOutput: rejectedOutput(error.message, rounds.at(-1)?.outputLimit) }
+      : {}),
     code: error.serviceCode || error.code,
     retryAt:
       error.retryAt && Number.isFinite(error.retryAt) && error.retryAt <= 8640000000000000

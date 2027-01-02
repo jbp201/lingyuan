@@ -49,7 +49,7 @@ function Split({ report, active }: { report: Detail; active?: number }) {
 }
 function Numbers({ row, jump }: { row: RecordRow; jump: (num: number) => void }) {
   if (row.kind === 'model') {
-    const { usage, requestId, context, model } = row.request
+    const { usage, requestId, context, model, outputLimit } = row.request
     return (
       <div className="ly-time-info">
         <strong>
@@ -82,6 +82,7 @@ function Numbers({ row, jump }: { row: RecordRow; jump: (num: number) => void })
             本次带入 {context.included} 条历史消息，省略 {context.omitted} 条。
           </span>
         )}
+        {outputLimit && <span>本次输出上限 {outputLimit.toLocaleString('zh-CN')} Token</span>}
         {requestId && (
           <button
             className="text-btn"

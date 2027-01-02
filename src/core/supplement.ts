@@ -49,6 +49,8 @@ export function supplementTarget(t: Thread, queued: ChatEntry) {
     independent(answer) ||
     ask.attachments?.some((a) => a.work || a.sourceVersion || a.analysis) ||
     ask.bindingId !== queued.bindingId ||
+    ask.modelLimits?.contextChars !== queued.modelLimits?.contextChars ||
+    ask.modelLimits?.maxOutputTokens !== queued.modelLimits?.maxOutputTokens ||
     ask.mode !== queued.mode ||
     ask.composerMode !== queued.composerMode ||
     ask.effort !== queued.effort ||

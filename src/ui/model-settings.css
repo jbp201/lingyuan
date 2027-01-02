@@ -1,0 +1,90 @@
+.sheet-modal.ly-settings-model {
+  width: min(442px, calc(100vw - 28px));
+}
+.ly-settings-model .modal-foot {
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.ly-limit-buttons {
+  display: flex;
+  gap: 8px;
+}
+.ly-limit-form {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.ly-limit-form > *,
+.ly-limit-form label {
+  display: block;
+  min-width: 0;
+  font-weight: 550;
+  font-size: 14px;
+}
+.ly-limit-form .ly-limit-source {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ly-limit-source strong {
+  min-width: 0;
+}
+.ly-limit-source small {
+  font-weight: 400;
+  color: var(--muted);
+  text-align: right;
+}
+.ly-limit-form label .input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ly-limit-form p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.ly-limit-form .ly-limit-scope {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.ly-limit-fill {
+  margin-top: 5px;
+  min-height: 38px;
+  font-size: 13px;
+}
+.ly-bind-tuned {
+  font-size: 12px;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent);
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .sheet-modal.ly-settings-model {
+    width: 100%;
+  }
+  .ly-limit-form {
+    gap: 13px;
+  }
+  .ly-limit-form label .input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .ly-settings-model .modal-foot button,
+  .binding-row .icon-btn.ly-tune-trigger {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

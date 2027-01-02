@@ -1,0 +1,68 @@
+.workspace .compose-dock .hint.ly-context-foot {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  margin: 5px 0 -4px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.ly-context-read,
+.ly-context-adjust {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  min-width: 0;
+  font: inherit;
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+.ly-context-read svg {
+  flex: none;
+}
+.ly-context-read span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ly-context-read:hover,
+.ly-context-adjust:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+.ly-context-foot[data-compact='true'] svg,
+.ly-context-adjust {
+  color: var(--accent);
+}
+.ly-context-reminder {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 11px;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .workspace .compose-dock .hint.ly-context-foot {
+    margin: 0 0 -6px;
+    gap: 0;
+    font-size: 12px;
+  }
+  .ly-context-read,
+  .ly-context-adjust {
+    min-height: 40px;
+  }
+  .ly-context-adjust {
+    flex: none;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .ly-context-reminder,
+  .workspace .compose-dock .hint.ly-context-foot[data-compact='false'] {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .workspace .compose-dock .hint.ly-context-foot {
+    display: none;
+  }
+}

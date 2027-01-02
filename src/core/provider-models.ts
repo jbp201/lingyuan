@@ -47,6 +47,7 @@ export function providerRows(
     return {
       id: old?.id ?? nextId(),
       created: old?.created ?? now,
+      limits: old?.limits,
       name: title || old?.name || provider + ' · ' + model,
       route,
     }

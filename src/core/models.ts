@@ -132,6 +132,12 @@ export function useBinding() {
 }
 export const providerName = (route: Route) =>
   route.kind === 'station' ? route.group : route.kind === 'deepseek' ? 'DeepSeek' : '自定义'
+export function modelChip(binding: Binding) {
+  const { route, name } = binding
+  if (!name) return route.model
+  const prefix = providerName(route) + ' · '
+  return name.startsWith(prefix) ? name.slice(prefix.length) || route.model : name
+}
 export function saveProviderModels(
   route: DirectRoute,
   name: string,
@@ -151,8 +157,9 @@ export function activate(name: string, route: Route, makeDefault = true) {
   const entry: Binding = {
     id: same?.id || id(),
     route,
-    name: name.trim() || providerName(route) + ' · ' + route.model,
+    name: name.trim() || same?.name || providerName(route) + ' · ' + route.model,
     created: same?.created ?? Date.now(),
+    limits: same?.limits,
   }
   update((s) => ({
     bindings: [entry, ...s.bindings.filter((v) => v.id !== entry.id)],

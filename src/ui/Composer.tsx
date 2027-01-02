@@ -98,7 +98,7 @@ import { teamCommand } from '../team/consult/contract'
 import { hasQueue } from '../core/prompt-queue'
 import { busy, modeHelp, sendDraft, stopEntry, startDirectTeam } from '../core/runner'
 import { composerNames as modeLabels, composeModes, requestRoute, taskHint } from '../core/task-mode'
-import { useAccount } from '../core/models'
+import { modelChip, useAccount } from '../core/models'
 import { commandSkill, skillById } from '../core/skills'
 import { smart } from '../method-match/choice'
 import { chooseAccess, fileAccess } from '../core/file-access'
@@ -1493,7 +1493,7 @@ export function Composer({ thread, onSent }: { thread?: Thread; onSent?: () => v
                     {binding.route.kind === 'station' && (
                       <span className="ly-model-group">{binding.route.group} · </span>
                     )}
-                    {binding.route.model}
+                    {modelChip(binding)}
                   </>
                 ) : station?.profile || data().bindings.length ? (
                   '选择模型'

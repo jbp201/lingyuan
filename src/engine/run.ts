@@ -294,6 +294,8 @@ export async function runAgent(
       const started = Date.now()
       const receipt: Round = { round, model, startedAt: started, elapsedMs: 0, finish: '' }
       if (options.measureContext) {
+        const cap = packet.max_output_tokens ?? packet.max_completion_tokens ?? packet.max_tokens
+        if (typeof cap === 'number') receipt.outputLimit = cap
         // Chat sends a system message, the selected history, the active
         // question and then complete groups of tool calls. Count only the
         // actual fields on the wire, separately for past turns and this task.

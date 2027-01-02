@@ -1,11 +1,11 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { AlertCircle, ChevronDown, Copy } from 'lucide-react'
-import { show, toast, useUI, warn } from '../core/app'
+import { show, toast, useUI, useData, warn } from '../core/app'
 import { useConversationModel } from '../core/conversation-model'
 import { textRetry } from '../core/runner'
 import { useComputer } from '../computer/session'
 import { copyText } from '../core/clipboard'
-import type { Thread, ChatEntry } from '../core/types'
+import type { Thread, ChatEntry, Binding } from '../core/types'
 import { failureGuide, type RunFailure } from '../engine/failures'
 import { inspectContext } from './ContextPanel'
 import { requestModel } from './model-request'
@@ -13,6 +13,33 @@ import { firstProblem } from './operation-copy'
 import './turn-problem.css'
 
 const Usage = lazy(() => import('./TaskUsage'))
+const ModelSettings = lazy(() => import('./ModelSettings'))
+
+function AdjustLimits({ thread, entry }: { thread: Thread; entry: ChatEntry }) {
+  const i = thread.entries.findIndex((m) => m.id === entry.id)
+  const prior = i > 0 ? thread.entries[i - 1] : undefined
+  const binding = useData((s) =>
+    prior?.role === 'user' ? s.bindings.find((b) => b.id === prior.bindingId) : undefined,
+  )
+  const [editing, edit] = useState<Binding>()
+  if (!binding || thread.origin || entry.contextForeign || prior?.sentBy || prior?.origin) return null
+  return (
+    <>
+      <button type="button" onClick={() => edit(binding)}>
+        调整模型上限
+      </button>
+      {editing && (
+        <Suspense fallback={null}>
+          <ModelSettings
+            model={editing}
+            close={() => edit(undefined)}
+            suggestion={entry.failure?.suggestedOutput}
+          />
+        </Suspense>
+      )}
+    </>
+  )
+}
 
 // Navigation is deliberately local to this message. Focusing a card does
 // not approve, open, repeat or send its contents.
@@ -127,7 +154,11 @@ export default function TurnProblem({
             ? '本条回复已有文件记录。请先核对文件和用量，避免重复生成。'
             : issue.kind === 'server' && !entry.steps?.length && !entry.text.trim()
               ? '服务没有返回完整回复。当前没有本机操作记录，请先核对用量。'
-              : guide.help}
+              : issue.kind === 'outputLimit' && issue.suggestedOutput
+                ? '服务提示最多输出 ' +
+                  issue.suggestedOutput.toLocaleString('zh-CN') +
+                  ' Token。调整后再发送。'
+                : guide.help}
         {retry && retry > Date.now() ? ' 建议在 ' + date(retry) + ' 之后尝试。' : ''}
       </p>
       {!code && interrupted && !partial && !saved && <RetryActions thread={thread} entry={entry} />}
@@ -159,6 +190,9 @@ export default function TurnProblem({
         )}
         {action === 'context' && (
           <button onClick={() => inspectContext(thread, 'compact')}>整理上下文</button>
+        )}
+        {['generation', 'context', 'outputLimit'].includes(issue.kind) && (
+          <AdjustLimits thread={thread} entry={entry} />
         )}
         {action === 'login' && <button onClick={() => show({ activeDialog: 'login' })}>重新登录</button>}
         {action === 'model' && <button onClick={() => requestModel(thread.id, code)}>切换模型</button>}

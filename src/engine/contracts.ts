@@ -373,6 +373,8 @@ export interface ContextMeasure {
 }
 export interface Round {
   context?: ContextMeasure
+  /** Effective ceiling in the submitted request, not actual consumption. */
+  outputLimit?: number
   web?: WebReport
   /** Start of this model request in Unix milliseconds. Missing on older receipts. */
   startedAt?: number

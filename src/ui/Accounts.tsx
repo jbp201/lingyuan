@@ -16,6 +16,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Server,
   Trash2,
   UserRound,
@@ -33,6 +34,8 @@ import {
 } from '../engine'
 import { go, safeError, show, toast, update, useData, useUI, warn, scope } from '../core/app'
 import ApiSetup from './ApiSetup'
+import ModelSettings from './ModelSettings'
+import { selectedLimits } from '../core/model-limits'
 import {
   account,
   bindingProblem,
@@ -203,10 +206,23 @@ function BindingRows({
   const global = useData((s) => s.activeBinding)
   const active = choose ? selected : global
   const [remove, setRemove] = useState<Binding>()
+  const [tune, editModel] = useState<Binding>()
+  const removed = remove?.route
+  const shared =
+    removed &&
+    removed.kind !== 'station' &&
+    bindings.some(
+      (item) =>
+        item !== remove &&
+        (removed.kind === 'deepseek'
+          ? item.route.kind === 'deepseek'
+          : item.route.kind === 'custom' && item.route.secretId === removed.secretId),
+    )
   return (
     <>
       {bindings.map((b) => {
         const r = b.route
+        const limits = selectedLimits(b.limits)
         const source = r.kind === 'station' ? snapshot?.tokens.find((t) => t.id === r.tokenId) : undefined
         const reason = bindingProblem(b, snapshot)
         return (
@@ -236,13 +252,38 @@ function BindingRows({
                   {reason && <b className="danger">{reason} · </b>}
                   {[providerName(r), r.model, source?.suffix, r.protocol].filter(Boolean).join(' · ')}
                 </small>
+                {limits && (
+                  <span className="ly-bind-tuned">
+                    {[
+                      limits.contextChars &&
+                        '上下文 ' + limits.contextChars.toLocaleString('zh-CN') + ' 字符',
+                      limits.maxOutputTokens &&
+                        '输出 ' + limits.maxOutputTokens.toLocaleString('zh-CN') + ' Token',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                )}
               </span>
               {active === b.id && <Check size={18} className="accent" />}
             </button>
-            <IconButton label="删除方案" icon={Trash2} size={15} onClick={() => setRemove(b)} />
+            <IconButton
+              label={'模型设置 · ' + b.name}
+              extra="ly-tune-trigger"
+              icon={SlidersHorizontal}
+              size={16}
+              onClick={() => editModel(b)}
+            />
+            <IconButton
+              label={'移除模型 · ' + b.name}
+              icon={Trash2}
+              size={15}
+              onClick={() => setRemove(b)}
+            />
           </div>
         )
       })}
+      {tune && <ModelSettings model={tune} close={() => editModel(undefined)} />}
       {remove && (
         <Confirm
           title="移除这个模型？"
@@ -253,7 +294,11 @@ function BindingRows({
         >
           「{remove.name}
           」将从本机移除。使用它的对话和项目需要重新选择模型。
-          {remove.route.kind === 'station' ? '站点令牌会保留。' : ''}
+          {remove.route.kind === 'station'
+            ? '站点令牌会保留。'
+            : shared
+              ? '其他模型仍在用这份密钥，密钥会保留。'
+              : '这份本机密钥也会移除。'}
         </Confirm>
       )}
     </>
@@ -307,7 +352,7 @@ function RoutePicker() {
     <Modal title="切换模型" small close={closeDialog}>
       {canPin && (
         <section className="ly-route-scope">
-          <div role="group" aria-label="方案生效范围">
+          <div role="group" aria-label="模型适用范围">
             {modes.map((key) => (
               <button key={key} aria-pressed={key === target} onClick={() => setTarget(key)}>
                 {applyLabels[key]}

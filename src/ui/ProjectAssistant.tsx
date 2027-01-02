@@ -38,7 +38,7 @@ import { fileAccess, chooseAccess } from '../core/file-access'
 import { FolderGuideButton } from '../folder-guides/Button'
 import FileAccessSwitch from './FileAccessSwitch'
 import TurnEditNotice from './TurnEditNotice'
-import { useAccount } from '../core/models'
+import { modelChip, useAccount } from '../core/models'
 import { ThinkingButton, ThinkingPicker } from './ThinkingPicker'
 import { useNextEffort } from './use-next-effort'
 import { useThreadPrivacy } from './ThreadPrivacy'
@@ -784,7 +784,7 @@ export function ProjectAssistant({
                 {problem
                   ? '重新选择模型'
                   : binding
-                    ? (source === 'default' ? '' : '固定 · ') + binding.route.model
+                    ? (source === 'default' ? '' : '固定 · ') + modelChip(binding)
                     : station?.profile || useData.getState().bindings.length
                       ? '选择模型'
                       : '添加 API'}

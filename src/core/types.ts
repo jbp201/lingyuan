@@ -162,6 +162,8 @@ export type ChatEntry = {
   deliveryOffer?: import('../delivery/compatibility').DeliveryOffer
   composerMode?: ComposerMode
   requestProtocol?: import('../engine').Protocol
+  /** A local snapshot at enqueue time, independent of later edits to the saved model. */
+  modelLimits?: import('./model-limits').ModelLimits
   writing?: WritingTarget
   writingResult?: WritingResult
   questions?: TaskQuestion[]
@@ -285,7 +287,13 @@ export type ModelSet = {
   effort: Thinking
   mode: ComposerMode
 }
-export type Binding = { id: string; name: string; route: Route; created: number }
+export type Binding = {
+  id: string
+  name: string
+  route: Route
+  created: number
+  limits?: import('./model-limits').ModelLimits
+}
 export type Skill = {
   id: string
   name: string

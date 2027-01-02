@@ -104,6 +104,7 @@ import { Composer } from './Composer'
 import { pending } from '../core/prompt-queue'
 import { copyText } from '../core/clipboard'
 import { inspectContext } from './ContextPanel'
+import { ContextStatus } from './ContextStatus'
 import { lazy, Suspense } from 'react'
 import { localConsult } from '../team/consult/contract'
 import { gitLocalOnly } from '../code/repository/agent/names'
@@ -1815,7 +1816,7 @@ export default function ThreadView() {
                 </Suspense>
               )}
               <Composer thread={thread} onSent={goBottom} />
-              <div className="hint">重要内容请对照原始材料核实</div>
+              <ContextStatus thread={thread} />
             </>
           )}
         </div>

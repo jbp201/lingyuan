@@ -3,6 +3,7 @@ import type { ContextMeasure, Mode, Protocol, Round, StationSnapshot, WebMode } 
 import { inputForTurn, unanswered } from '../core/history'
 import { freshRequest, withoutDirective } from './fresh'
 import { modeForDraft, requestRoute } from '../core/task-mode'
+import { selectedLimits } from '../core/model-limits'
 import { buildPrompt, clip } from '../engine/context'
 import { webCapability } from '../engine/web-sources'
 import { dynamicOverhead, ordinaryOverhead } from './estimate'
@@ -264,6 +265,7 @@ export function forecast(
   const simulated = { ...thread, entries: log }
   const request = {
     route,
+    contextChars: selectedLimits(binding.limits)?.contextChars,
     mode,
     materials,
     messages,

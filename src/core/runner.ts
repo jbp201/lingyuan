@@ -67,6 +67,7 @@ import { openTurnEdits, endTurnEdits, turnMayEdit } from './turn-edits'
 import { remind } from './notifications'
 import { engine, getBinding, account as currentAccount } from './models'
 import { autoPalette, modeForDraft, requestRoute } from './task-mode'
+import { requestLimits, selectedLimits } from './model-limits'
 import { projectToolsForTurn } from './project-tool-groups'
 import { enableTeam, wantsTeam, consultReceipt } from '../team/consult/contract'
 import { enableRecall, recallInstruction, discreet } from '../project-recall/policy'
@@ -777,6 +778,7 @@ export async function submit(input: Submission): Promise<string | undefined> {
     mode: input.mode,
     composerMode: input.composerMode ?? input.mode,
     requestProtocol: endpoint.protocol,
+    modelLimits: direct ? undefined : selectedLimits(route.limits),
     effort: effectiveThinking(endpoint, once?.level ?? input.effort ?? existing?.effort ?? data().thinking),
     effortOnce: once ? true : undefined,
     freshTurn: input.freshTurn,
@@ -1809,7 +1811,7 @@ async function run(
           : context.filter(Boolean).join('\n\n'),
         maxRounds: goal?.limit ?? 18,
         ...(animation && !work && { finalDrawing: true }),
-        maxOutputTokens: fileOutputLimit(user, route),
+        ...requestLimits(user.modelLimits, fileOutputLimit(user, route)),
         maxToolCalls: 42,
         stream: true,
       },
