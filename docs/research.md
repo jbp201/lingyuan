@@ -30,6 +30,14 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.25 的工具服务
+
+参考 [Harness 的 MCP 客户端](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/mcp/mcp-client/README.zh.md)，把读取目录、选择工具、模型提出调用、用户确认和接收结果分开。只把本次勾选的定义发给模型。执行前核对目录版本、参数、资料空间和目标对话。每次调用都要确认，超时不会自动重发操作。工具选择不跟随队列或设备接力。
+
+按 [Streamable HTTP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) 和 [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 分别处理请求元数据和会话握手。本版只开放 HTTP 工具与常用参数类型，连接范围和限制见[工具服务](mcp.md)。
+
+在 Windows 客户端用 DeepSeek Flash 分别调用本机带令牌的测试服务和公网手册。前者用事件流返回座位数与核对编号，后者用 JSON 返回手册章节和命令。另行检查拒绝时不会发送查询、下一轮不沿用工具。灵元的[公开服务](../services/mcp/README.md)只读取发布目录里的手册与已验签的技能目录。
+
 ### 4.24 的协作、输入和队列
 
 对照 [Harness 的智能体分工](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/subagent/tool-subagent/README.zh.md)和[团队](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/team/agent-team/README.zh.md)。灵元保留同题作答，也允许把本次的个人任务绑定到成员。发送前可检查每份请求。用同一 DeepSeek Flash 分两次独立请求验证，成员分别起草通知和核算余座，发出的每份消息都只有共同背景和一项分工。
