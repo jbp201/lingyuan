@@ -7,6 +7,7 @@ const reference=(title,url,style)=>{
   return a
 }
 const examples={
+  deepOutput:{"title":"给长代码和思考\n留出空间。","text":"DeepSeek 执行任务默认用 128K。打开「管理模型 → 模型设置」，可以为这套方案单独调整上限。","type":"DeepSeek　输出上限　思考","alt":"在 DeepSeek 模型设置中选择每次输出上限 384K","article":"accounts","asset":"deepseek-output.png"},
   toolService:{"title":"这条消息，\n用哪些工具？","text":"输入 /mcp 选择服务，勾选需要的工具。下一条任务结束后，工具自动取消选用。","type":"MCP　手册　技能","alt":"灵元工具服务里选中查询灵元手册，保留查找技能为未选","article":"mcp","asset":"service-choice.png"},
   checkTool:{"title":"调用前，\n先看发给谁。","text":"核对这次请求的工具、地址和参数。点「允许本次操作」才会发出查询。","type":"MCP　确认　调用","alt":"手册查询的确认卡显示工具名、接收地址和查询关键词","article":"mcp","asset":"service-review.png"},
   perMember:{"title":"一个共同问题，\n按成员分配任务。","text":"每个人都能看到共同问题，各自只收到自己的任务。发送前可查看每人用的模型和内容。","type":"团队　协作　分工","alt":"在对话里为起草与复核分配两项工作","article":"team-consult","asset":"assign-tasks.png"},
@@ -184,7 +185,7 @@ function select(key){
 }
 const allViews=[...document.querySelectorAll('[data-mode]')]
 let views=allViews
-const highlights=new Set(['keepRecent','fileGroup','apiFlash','perMember','toolService','coastRide','resumeMobile'])
+const highlights=new Set(['deepOutput','fileGroup','apiFlash','perMember','toolService','coastRide','resumeMobile'])
 const picker=$('#scene-picker')
 const query=picker.querySelector('input')
 const options=$('#scene-options')

@@ -30,6 +30,12 @@
 | 文件与编程 | [工作区文件树](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-files/README.zh.md)、[预览编辑](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/client/ui-sidebar-documentpreview/README.zh.md)、[语言服务](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/lsp/tool-lsp/README.zh.md)和[文件工具](https://github.com/deepseek-ai/deepseek-harness/blob/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/fs/tool-fs/README.zh.md)让读、写、定位与交付可分别核对。 | 侧栏和编程台共享同一份草稿。保存按当前项目权限处理，并核实磁盘版本。智能体可以在 JS、TS 和 Python 中查找符号与引用。 | 项目语言和构建环境各异，不能把内置查询等同于任意外部语言服务器。 |
 | 输入与附件 | [本版变更](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.2)包含长输入展开与中文输入法选区修正。 | 长稿在同一个输入框中展开，改变窗口宽度时保留编辑状态。安卓多份附件收进一行，发送前可逐一核对和调整顺序。 | 网页端的合成输入事件和键盘仿真无法代表所有设备输入法。 |
 
+### 4.25.1 的 DeepSeek 输出预算
+
+用「帮我做个网页版的赛车游戏」对照检查了实际请求。4.25.0 的文件任务上限是 32,768 Token。一次实测中，模型在首个工具请求里输出了 28,137 Token，思考占 18,549 Token。即使把方案数值调大，原先的文件任务上限仍会截低请求。新版把直连模型的自动值和用户手动选择分开处理，核对发送内容和中断时显示的上限。
+
+范围与计量参考 [DeepSeek Chat Completions](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion/) 和[思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)。同名中转模型不自动套用官方接口上限。生成内容被截断时不会执行未完成的工具参数或自动重发。
+
 ### 4.25 发布后的实测与调整
 
 用 [DeepSeek Harness 0.4.1-alpha.2 的 MCP 客户端](https://github.com/deepseek-ai/deepseek-harness/tree/361c7c02f1cdfd9afb63042cbbdf7f909d127754/packages/mcp/mcp-client)发布包里的目录探测和连接模块读取灵元公开服务，核对了模型接入说明、三维建模与文献综述的命令。另用同一版客户端依赖 `@modelcontextprotocol/client@2.2.0` 检查自动协商和默认握手。两种路径现在都能读取目录和调用查询。客户端不依赖 Harness 进程。接入方法见[公开工具服务](../services/mcp/README.md)。
